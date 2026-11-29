@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SignalCellularAlt
@@ -145,6 +146,20 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
                     index = 2,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { context.startActivity(Intent().setClassName(context, "com.hoisly.launcher.controlcenter.CcLayoutPickerActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
+                )
+            }
+        }
+        item {
+            Box(Modifier.padding(bottom = 14.dp)) {
+                BentoTile(
+                    icon = Icons.Rounded.Lock,
+                    title = "Lock Screen",
+                    subtitle = pick(indo, "Jam liquid glass, wallpaper, widget, dan tombol", "Liquid glass clock, wallpaper, widgets and shortcuts"),
+                    color = T.Indigo,
+                    kind = TileKind.Wide,
+                    index = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { navigate(SettingsRoute.LockScreen) },
                 )
             }
         }

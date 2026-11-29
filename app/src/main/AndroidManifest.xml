@@ -49,7 +49,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-        <activity android:name=".lockscreen.HoislyLockScreenActivity" android:exported="false" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@style/Theme.Hoisly" />
+        <activity android:name=".lockscreen.HoislyLockScreenActivity" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|fontScale|keyboardHidden" android:exported="false" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@style/Theme.Hoisly" />
         <activity android:name=".SettingsActivity" android:configChanges="locale|layoutDirection" android:exported="true" android:screenOrientation="portrait" android:theme="@style/Theme.Hoisly.Settings" tools:ignore="DiscouragedApi,LockedOrientationActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

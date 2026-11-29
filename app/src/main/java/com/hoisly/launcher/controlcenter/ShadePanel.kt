@@ -251,8 +251,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 Crossfade(targetState = page, label = "page") { pg ->
                                     when (pg) {
                                         0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout) { frac(controller.expansion.value, 1f, 2f) }
-                                        1 -> MusicPage(media, host)
-                                        2 -> ConnectivityPage(states, tiles, host)
+                                        1 -> MusicPageLarge(media, host)
+                                        2 -> ConnectivityPageList(states, tiles, host)
                                         else -> ControlCenterSettingsPage(ccPrefs, ctx)
                                     }
                                 }
@@ -493,7 +493,7 @@ private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
             }
         }
     } else {
-        val ys = listOf(256f, 306f, 354f, 402f)
+        val ys = listOf(256f, 306f, 356f, 406f) // jarak sama, tersusun rapi ke bawah
         icons.indices.forEach { Item(it, Modifier.offset(328.u, ys[it].u)) }
     }
 }

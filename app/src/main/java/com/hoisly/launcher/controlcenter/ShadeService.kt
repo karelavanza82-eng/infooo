@@ -71,7 +71,23 @@ class ShadeService : AccessibilityService(), TileHost {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             if (i.action == Intent.ACTION_SCREEN_OFF) controller.closeNow()
+            if (i.action == Intent.ACTION_SCREEN_ON) showHoislyLockScreen()
             updateCatcher()
+        }
+    }
+
+    /** Menampilkan lockscreen Hiosly di atas Keyguard. Android tetap memegang kunci dan autentikasi. */
+    private fun showHoislyLockScreen() {
+        com.hoisly.launcher.lockscreen.LockScreenPreferences.init(this)
+        if (!com.hoisly.launcher.lockscreen.LockScreenPreferences.state.value.enabled) return
+        val km = getSystemService(android.app.KeyguardManager::class.java)
+        if (km?.isKeyguardLocked != true) return
+        try {
+            startActivity(
+                Intent(this, com.hoisly.launcher.lockscreen.HoislyLockScreenActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            )
+        } catch (_: Exception) {
         }
     }
 
