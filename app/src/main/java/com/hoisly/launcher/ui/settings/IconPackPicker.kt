@@ -161,9 +161,7 @@ private fun auroraBrush(shift: Float): Brush = Brush.linearGradient(
 )
 
 /**
- * Full-screen icon pack picker: the three bundled iOS looks (Light, Dark, Liquid Glass) and the
- * installed packs, as animated cards that each preview real apps in their pack. [selected] is
- * null for Hoisly's default, a bundled [IosIconPack.Variant.id] or an installed pack's package.
+ * Full-screen icon pack picker. Only installed third-party icon packs are listed.
  */
 @Composable
 internal fun IconPackPicker(
@@ -189,8 +187,6 @@ internal fun IconPackPicker(
         animationSpec = infiniteRepeatable(tween(7000, easing = LinearEasing)),
         label = "shift",
     )
-    val bundled = remember { listOf<String?>(null) + IosIconPack.Variant.entries.map { it.id } }
-
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
             Modifier
@@ -203,21 +199,6 @@ internal fun IconPackPicker(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item { PickerHeader(shift) }
-                item { SectionLabel("BAWAAN HOISLY") }
-                itemsIndexed(bundled, key = { _, id -> id ?: "default" }) { index, id ->
-                    val variant = IosIconPack.Variant.fromId(id)
-                    PackCard(
-                        index = index,
-                        pack = id,
-                        title = variant?.title ?: "Hoisly Default",
-                        subtitle = variant?.subtitle ?: "Ikon iOS 26 mengikuti Appearance di pengaturan",
-                        badge = null,
-                        apps = apps,
-                        selected = selected == id,
-                        shift = shift,
-                        onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onSelect(id) },
-                    )
-                }
                 item { SectionLabel("TERPASANG DI HP") }
                 if (packs.isEmpty()) {
                     if (scanning) {
@@ -236,7 +217,7 @@ internal fun IconPackPicker(
                 itemsIndexed(packs, key = { _, pack -> pack.pkg }) { index, pack ->
                     val count by produceState<Int?>(null, pack.pkg) { value = loader.packIconCount(pack.pkg) }
                     PackCard(
-                        index = index + bundled.size,
+                        index = index,
                         pack = pack.pkg,
                         title = pack.label,
                         subtitle = when (count) {

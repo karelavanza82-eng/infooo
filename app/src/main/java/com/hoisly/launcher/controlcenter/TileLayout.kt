@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 val LocalTileSizes = staticCompositionLocalOf<Map<String, Float>> { emptyMap() }
 
-/** Which tiles are in the shade: two wide tiles on top, then the round tiles in order. */
+/** Which tiles are in the shade: up to five configurable wide tiles and up to fifteen round tiles. */
 data class TileLayout(val highlight: List<String>, val grid: List<String>) {
     /** Tiles not placed anywhere, for the editor's "available" list. */
     fun unused(ctx: Context? = null): List<String> = TileCatalog.builtIn.filter { it !in highlight && it !in grid && (ctx == null || TileCatalog.isSupported(it, ctx)) }
@@ -95,7 +95,8 @@ object TileLayoutStore {
     fun layout(ctx: Context): StateFlow<TileLayout> = flow ?: MutableStateFlow(load(ctx)).also { flow = it }
 
     fun save(ctx: Context, layout: TileLayout) {
-        val clean = layout.copy(highlight = layout.highlight.take(2), grid = layout.grid.distinct().filter { it !in layout.highlight })
+        val cleanHighlights = layout.highlight.distinct().take(5)
+        val clean = layout.copy(highlight = cleanHighlights, grid = layout.grid.distinct().filter { it !in cleanHighlights }.take(15))
         prefs(ctx).edit()
             .putString("highlight", clean.highlight.joinToString(","))
             .putString("grid", clean.grid.joinToString(","))

@@ -1,9 +1,11 @@
 package com.hoisly.launcher.controlcenter
 
 import android.content.Intent
+import android.content.Context
 import android.provider.Settings
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -41,6 +44,8 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.WifiTethering
@@ -48,6 +53,9 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -58,9 +66,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,6 +86,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Date
 import com.hoisly.launcher.ui.glass.GlassSource
 import com.hoisly.launcher.ui.glass.LocalGlassSource
@@ -106,6 +115,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     ControlCenterPreferences.init(ctx)
     val ccPrefs by ControlCenterPreferences.state.collectAsState()
     var page by remember { mutableIntStateOf(0) }
+    var showAddControls by remember { mutableStateOf(false) }
     val sidePager = rememberPagerState(initialPage = 1, pageCount = { 2 })
     val shadeScope = rememberCoroutineScope()
     val closed by remember(controller) { derivedStateOf { controller.expansion.value == 0f } }
@@ -189,7 +199,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         ) {
                             Crossfade(targetState = page, label = "page") { pg ->
                                 when (pg) {
-                                    0 -> MainPage(states, placed, media, tiles, host)
+                                    0 -> MainPage(states, placed, media, tiles, host, onAddControl = { showAddControls = true })
                                     1 -> MusicPage(media, host)
                                     2 -> ConnectivityPage(states, tiles, host)
                                     else -> ControlCenterSettingsPage(ccPrefs, ctx)
@@ -200,6 +210,98 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     }
                 }
             }
+        }
+    }
+    if (showAddControls) {
+        AddControlDialog(
+            context = ctx,
+            currentIds = placed.grid.map { it.id } + placed.highlight.map { it.id },
+            onDismiss = { showAddControls = false },
+            onAdd = { id ->
+                val current = TileLayoutStore.layout(ctx).value
+                if (id !in current.grid && id !in current.highlight && current.grid.size < 15) {
+                    TileLayoutStore.save(ctx, current.copy(grid = current.grid + id))
+                    tiles.refresh()
+                }
+                showAddControls = false
+            },
+        )
+    }
+}
+
+/** iOS-style in-shade control browser: controls are added without leaving Control Center. */
+@Composable
+private fun AddControlDialog(
+    context: Context,
+    currentIds: List<String>,
+    onDismiss: () -> Unit,
+    onAdd: (String) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    var appsOnly by remember { mutableStateOf(false) }
+    val apps by produceState(initialValue = emptyList<Pair<String, String>>(), context) {
+        value = withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val pm = context.packageManager
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(intent, 0).mapNotNull { it.activityInfo?.let { info ->
+                info.packageName to pm.getApplicationLabel(info.applicationInfo).toString()
+            }}.distinctBy { it.first }.filter { it.first != context.packageName }.sortedBy { it.second.lowercase() }
+        }
+    }
+    val controls = TileCatalog.builtIn.filter { id -> id !in currentIds && TileCatalog.isSupported(id, context) }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 640.dp).clip(RoundedCornerShape(28.dp))
+                .background(Color(0xFF242631)).padding(18.dp),
+        ) {
+            Text("Add a Control", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            BasicTextField(
+                value = query, onValueChange = { query = it }, singleLine = true,
+                textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(Color.White),
+                modifier = Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(16.dp))
+                    .background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 13.dp),
+                decorationBox = { inner ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Search, null, tint = Color.White.copy(alpha = 0.65f), modifier = Modifier.size(18.dp))
+                        Box(Modifier.padding(start = 8.dp)) {
+                            if (query.isBlank()) Text("Search Controls", color = Color.White.copy(alpha = 0.55f), fontSize = 15.sp)
+                            inner()
+                        }
+                    }
+                },
+            )
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(false to "System", true to "Apps").forEach { (appTab, label) ->
+                    Text(label, color = Color.White, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (appsOnly == appTab) Color(0xFF5269A8) else Color.White.copy(alpha = 0.10f))
+                            .clickable { appsOnly = appTab }.padding(horizontal = 16.dp, vertical = 9.dp))
+                }
+            }
+            LazyColumn(Modifier.weight(1f, fill = false)) {
+                if (!appsOnly) {
+                    item { Text("SYSTEM CONTROLS", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp)) }
+                    items(controls.filter { id ->
+                        val label = runCatching { TileCatalog.create(id, context)?.read(context)?.label }.getOrNull() ?: id
+                        label.contains(query, true)
+                    }, key = { it }) { id ->
+                        val label = runCatching { TileCatalog.create(id, context)?.read(context)?.label }.getOrNull() ?: id
+                        Row(Modifier.fillMaxWidth().clickable { onAdd(id) }.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, color = Color.White, modifier = Modifier.weight(1f))
+                            Icon(Icons.Rounded.AddCircle, null, tint = Color(0xFF9DB4FF))
+                        }
+                    }
+                } else {
+                    item { Text("INSTALLED APPS", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp)) }
+                    items(apps.filter { (pkg, label) -> (query.isBlank() || label.contains(query, true) || pkg.contains(query, true)) && "app:$pkg" !in currentIds }, key = { it.first }) { (pkg, label) ->
+                        Row(Modifier.fillMaxWidth().clickable { onAdd("app:$pkg") }.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, color = Color.White, modifier = Modifier.weight(1f))
+                            Icon(Icons.Rounded.AddCircle, null, tint = Color(0xFF9DB4FF))
+                        }
+                    }
+                }
+            }
+            Text("Tap + to add directly to Control Center", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
         }
     }
 }
@@ -298,7 +400,7 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
 // region pages
 
 @Composable
-private fun MainPage(states: Map<String, TileUi>, placed: PlacedTiles, media: List<MediaItem>, tiles: TileRepository, host: ShadeService) {
+private fun MainPage(states: Map<String, TileUi>, placed: PlacedTiles, media: List<MediaItem>, tiles: TileRepository, host: ShadeService, onAddControl: () -> Unit) {
     if (LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
         LandscapeMainPage(states, placed, media, tiles, host)
         return
@@ -330,6 +432,18 @@ private fun MainPage(states: Map<String, TileUi>, placed: PlacedTiles, media: Li
 
         TileRow(placed.grid.take(4), states, tiles, host, 430f)
         TileRow(placed.grid.drop(4).take(4), states, tiles, host, 506f)
+        TileRow(placed.grid.drop(8).take(4), states, tiles, host, 582f)
+        TileRow(placed.grid.drop(12).take(3), states, tiles, host, 658f)
+        Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(bottom = 12.u), contentAlignment = Alignment.Center) {
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f))
+                    .clickable(onClick = onAddControl).padding(horizontal = 18.u, vertical = 10.u),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.AddCircle, null, tint = Color.White, modifier = Modifier.size(18.u))
+                Text("Add a Control", color = Color.White, fontSize = 13.us, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.u))
+            }
+        }
     }
 }
 

@@ -204,9 +204,16 @@ class ShadeService : AccessibilityService(), TileHost {
 
     @SuppressLint("ClickableViewAccessibility")
     private fun addCatcherWindow() {
+        // A narrow, centered invisible handle zone replaces the full-width transparent strip.
+        // Only this small hit target receives touch; the rest of the app remains interactive.
         catcher = View(this)
-        catcherParams = baseParams(statusBarHeight(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-            .apply { title = "OpShadeCatcher" }
+        catcherParams = baseParams((32 * resources.displayMetrics.density).roundToInt(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+            .apply {
+                width = (88 * resources.displayMetrics.density).roundToInt()
+                height = (32 * resources.displayMetrics.density).roundToInt()
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                title = "HoislyControlCenterSwipeHandle"
+            }
         applyCatcherGeometry()
         val slop = ViewConfiguration.get(this).scaledTouchSlop
         var downY = 0f
@@ -275,14 +282,15 @@ class ShadeService : AccessibilityService(), TileHost {
     }
 
     /**
-     * The swipe-down zone: a band that starts [ControlCenterPreferences.triggerTop] dp below the top
-     * edge, so a pull from the very top still opens the phone's own shade and the two don't stack.
+     * The swipe-down hit target is a narrow centered handle zone. Its top edge follows
+     * [ControlCenterPreferences.triggerTop], while the rest of the screen remains touch-through.
      */
     private fun applyCatcherGeometry() {
         if (!::catcherParams.isInitialized) return
         val density = resources.displayMetrics.density
         catcherParams.y = (ControlCenterPreferences.state.value.triggerTop * density).roundToInt()
-        catcherParams.height = maxOf(statusBarHeight(), (48 * density).roundToInt())
+        catcherParams.width = (88 * density).roundToInt()
+        catcherParams.height = (32 * density).roundToInt()
         if (::catcher.isInitialized && catcher.isAttachedToWindow) wm.updateViewLayout(catcher, catcherParams)
     }
 
