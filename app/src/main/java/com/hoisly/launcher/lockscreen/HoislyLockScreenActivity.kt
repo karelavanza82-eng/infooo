@@ -128,6 +128,13 @@ class HoislyLockScreenActivity : ComponentActivity() {
                         Toast.makeText(this, "Kamera tidak tersedia", Toast.LENGTH_SHORT).show()
                     }
                 },
+                onPickWallpaper = {
+                    wallpaperPicker.launch(
+                        androidx.activity.result.PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                        )
+                    )
+                },
             )
         }
     }
@@ -227,7 +234,12 @@ private val IosMedium = FontFamily(Font(R.font.ios_sf_medium, FontWeight.Medium)
 private val IosBold = FontFamily(Font(R.font.ios_sf_bold, FontWeight.Bold))
 
 @Composable
-private fun HoislyLockScreen(onUnlock: () -> Unit, onTorch: () -> Unit, onCamera: () -> Unit) {
+private fun HoislyLockScreen(
+    onUnlock: () -> Unit,
+    onTorch: () -> Unit,
+    onCamera: () -> Unit,
+    onPickWallpaper: () -> Unit,
+) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val prefs by LockScreenPreferences.state.collectAsState()
     var now by remember { mutableStateOf(Date()) }
@@ -247,11 +259,13 @@ private fun HoislyLockScreen(onUnlock: () -> Unit, onTorch: () -> Unit, onCamera
         label = "unlockPull",
     )
     // Decode wallpaper off the main thread and sample it to the screen size to avoid bitmap OOM.
-    val custom by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, prefs.wallpaperUri) {
+    val customState = produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, prefs.wallpaperUri) {
         value = if (prefs.wallpaperUri.isBlank()) null else withContext(Dispatchers.IO) {
             decodeLockWallpaper(ctx, prefs.wallpaperUri)?.asImageBitmap()
         }
     }
+    // Read delegated Compose state through its State.value into a stable local snapshot.
+    val customBitmap = customState.value
     val battery = remember(now) {
         val i = ctx.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
         val l = i?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
@@ -280,8 +294,6 @@ private fun HoislyLockScreen(onUnlock: () -> Unit, onTorch: () -> Unit, onCamera
         val s = (minOf(maxWidth.value, maxHeight.value * if (landscape) 1.8f else 0.56f) / 360f).coerceIn(0.75f, 1.4f)
         val clockSize = (minOf(maxWidth.value * 0.47f, maxHeight.value * if (landscape) 0.5f else 0.3f) * prefs.clockScale).dp
         val topPad = if (landscape) 24.dp else maxOf(48.dp, maxHeight * 0.07f)
-        // Snapshot delegated state into a local value so Kotlin can safely smart-cast it.
-        val customBitmap = custom
         if (customBitmap != null) {
             Image(customBitmap, null, modifier = Modifier.fillMaxSize().scale(1.04f).blur(prefs.wallpaperBlur.dp), contentScale = ContentScale.Crop)
         } else {
@@ -392,7 +404,7 @@ private fun HoislyLockScreen(onUnlock: () -> Unit, onTorch: () -> Unit, onCamera
                     notifications = notifications,
                     prefs = prefs,
                     onUpdate = { change -> LockScreenPreferences.update(ctx, change) },
-                    onPickWallpaper = { wallpaperPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onPickWallpaper = onPickWallpaper,
                     onLiveWallpaper = {
                         runCatching { ctx.startActivity(android.content.Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     },
