@@ -82,6 +82,9 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -132,11 +135,16 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         if (closed) {
             page = 0
             sidePager.scrollToPage(1)
+            ShadeBackdrop.clearSnapshot()
         }
     }
+    // A new wallpaper changes the fallback brightness too.
+    val wallpaperVersion = com.hoisly.launcher.ui.glass.rememberWallpaperVersion()
+    LaunchedEffect(wallpaperVersion) { ShadeBackdrop.loadWallpaper(ctx) }
+    val appSnapshot by ShadeBackdrop.snapshot.collectAsState()
 
     // Only used when the system cannot blur the live content behind the shade: then the blurred wallpaper stands in.
-    val glassSource by produceState<GlassSource?>(initialValue = null, ctx, blurEnabled) {
+    val glassSource by produceState<GlassSource?>(initialValue = null, ctx, blurEnabled, wallpaperVersion) {
         value = if (blurEnabled) null else try {
             val sharp = WallpaperBlur.loadPreview(ctx)
             WallpaperBlur.load(ctx, sharp)
@@ -173,10 +181,11 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // One backdrop for both sides (Control Center and notifications), so they look the same:
             // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
             Box(Modifier.fillMaxSize()) {
-                val backdrop = glassSource
-                if (!blurEnabled && backdrop != null) {
+                // Without window blur: the app that was open behind the shade (blurred), else the wallpaper.
+                val backdropImage = appSnapshot ?: glassSource?.image
+                if (!blurEnabled && backdropImage != null) {
                     Image(
-                        backdrop.image, null, contentScale = ContentScale.Crop,
+                        backdropImage, null, contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
                             alpha = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
@@ -475,26 +484,71 @@ private fun ConnectivityPage(states: Map<String, TileUi>, tiles: TileRepository,
     }
 }
 
-/** The three page icons down the right edge: favourites, music, connectivity. */
+/**
+ * The page icons down the right edge: favourites, music, connectivity, settings.
+ * Touch anywhere on the rail and slide up/down: the page under the finger opens at once,
+ * so there is no need to tap each icon. A plain tap still works.
+ */
 @Composable
 private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
     val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.MusicNote, Icons.Rounded.CellTower, Icons.Rounded.Settings)
+    // Icon centres and the rail's top edge, all in root coordinates.
+    val centers = remember { FloatArray(icons.size) }
+    val railTop = remember { FloatArray(1) }
+    val currentPage by rememberUpdatedState(page)
+    val currentOnPage by rememberUpdatedState(onPage)
+
+    val rail = Modifier
+        .onGloballyPositioned { railTop[0] = it.positionInRoot().y }
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                fun pick(localY: Float) {
+                    val y = localY + railTop[0]
+                    var best = 0
+                    var bestDist = Float.MAX_VALUE
+                    for (i in centers.indices) {
+                        val d = kotlin.math.abs(centers[i] - y)
+                        if (d < bestDist) { bestDist = d; best = i }
+                    }
+                    if (best != currentPage) currentOnPage(best)
+                }
+                pick(down.position.y)
+                down.consume()
+                do {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull() ?: break
+                    pick(change.position.y)
+                    change.consume()
+                } while (event.changes.any { it.pressed })
+            }
+        }
+
     @Composable
     fun Item(i: Int, modifier: Modifier) {
-        Box(modifier.size(28.u).clip(CircleShape).clickable { onPage(i) }, contentAlignment = Alignment.Center) {
+        Box(
+            modifier.size(28.u).clip(CircleShape).onGloballyPositioned { c ->
+                centers[i] = c.positionInRoot().y + c.size.height / 2f
+            },
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(icons[i], null, tint = if (page == i) Color.White else Color.White.copy(alpha = 0.42f), modifier = Modifier.size(if (i == 0) 17.u else 18.u))
         }
     }
     if (landscape) {
         // Landscape: the layout sits in the middle, the rail on the right edge of the screen.
         Box(Modifier.fillMaxSize()) {
-            Column(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                icons.indices.forEach { Item(it, Modifier) }
+            Box(Modifier.align(Alignment.CenterEnd).then(rail)) {
+                Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    icons.indices.forEach { Item(it, Modifier) }
+                }
             }
         }
     } else {
-        val ys = listOf(256f, 306f, 356f, 406f) // jarak sama, tersusun rapi ke bawah
-        icons.indices.forEach { Item(it, Modifier.offset(328.u, ys[it].u)) }
+        // Same icon positions as before (x 328, y 256/306/356/406), inside one 44 x 200 touch strip.
+        Box(Modifier.offset(316.u, 238.u).size(44.u, 200.u).then(rail)) {
+            icons.indices.forEach { Item(it, Modifier.offset(12.u, (18f + 50f * it).u)) }
+        }
     }
 }
 

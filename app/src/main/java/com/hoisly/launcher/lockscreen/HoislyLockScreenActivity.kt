@@ -302,7 +302,8 @@ private fun HoislyLockScreen(
     val media by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
     // Reuse HOISLY's shared wallpaper glass renderer (Frosted fallback on unsupported devices).
-    val glassState = produceState<com.hoisly.launcher.ui.glass.GlassSource?>(null) {
+    val wallpaperVersion = com.hoisly.launcher.ui.glass.rememberWallpaperVersion()
+    val glassState = produceState<com.hoisly.launcher.ui.glass.GlassSource?>(null, wallpaperVersion) {
         value = withContext(Dispatchers.IO) { runCatching { WallpaperBlur.load(ctx) }.getOrNull() }
     }
     val lockGlass = glassState.value
@@ -558,7 +559,7 @@ private fun LockScreenInlineEditor(
 
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .glass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), Color(0x66E9EAF0), GlassProfile.Panel)
+                .glass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), tint = Color(0x66E9EAF0), profile = GlassProfile.Panel)
                 .background(Color(0x3DE8EAF0), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .padding(start = 17.dp, end = 17.dp, top = 10.dp, bottom = 22.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp),

@@ -169,7 +169,8 @@ private fun AppRoot(launcherSettingsRequest: Int) {
     var glassSource by remember { mutableStateOf<GlassSource?>(null) }
     LaunchedEffect(Unit) { if (tab !in 0..2) tab = 0 }
     val context = LocalContext.current
-    LaunchedEffect(context) {
+    val wallpaperVersion = com.hoisly.launcher.ui.glass.rememberWallpaperVersion()
+    LaunchedEffect(context, wallpaperVersion) {
         val sharp = WallpaperBlur.loadPreview(context)
         glassSource = WallpaperBlur.load(context, sharp)
     }

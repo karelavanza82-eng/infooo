@@ -57,6 +57,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /** Sharp wallpaper for the live home screen preview. */
     val wallpaper: StateFlow<ImageBitmap?> = _wallpaper
 
+    private var glassJob: kotlinx.coroutines.Job? = null
     private val _glass = MutableStateFlow<GlassSource?>(null)
     /** Blurred wallpaper used as the background of sub pages. */
     val glass: StateFlow<GlassSource?> = _glass
@@ -72,9 +73,20 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { layoutRepository.load() }
     }
 
-    /** Reloads wallpaper-based images (e.g. after the user granted access). */
+    private var glassWallpaperVersion = Int.MIN_VALUE
+
+    /** Reloads the blurred wallpaper only when [version] (see rememberWallpaperVersion) changed. */
+    fun refreshGlassFor(version: Int) {
+        if (version == glassWallpaperVersion) return
+        val first = glassWallpaperVersion == Int.MIN_VALUE
+        glassWallpaperVersion = version
+        if (!first) refreshGlass()
+    }
+
+    /** Reloads wallpaper-based images (e.g. after the user granted access or changed wallpaper). */
     fun refreshGlass() {
-        viewModelScope.launch {
+        glassJob?.cancel()
+        glassJob = viewModelScope.launch {
             // The sharp preview doubles as the rim of Liquid glass in the glass preview.
             val sharp = WallpaperBlur.loadPreview(getApplication())
             _wallpaper.value = sharp

@@ -66,7 +66,8 @@ fun glassPalette(): ShadePalette = ShadePalette(
 @Composable
 fun rememberGlassSource(): GlassSource? {
     val ctx = LocalContext.current
-    val source by produceState<GlassSource?>(initialValue = null, ctx) {
+    val wallpaperVersion = com.hoisly.launcher.ui.glass.rememberWallpaperVersion()
+    val source by produceState<GlassSource?>(initialValue = null, ctx, wallpaperVersion) {
         value = try {
             WallpaperBlur.load(ctx, WallpaperBlur.loadPreview(ctx))
         } catch (_: Throwable) {

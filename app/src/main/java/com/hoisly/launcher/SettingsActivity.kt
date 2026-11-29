@@ -87,6 +87,8 @@ class SettingsActivity : ComponentActivity(), SettingsActions {
         setContent {
             val settings by vm.settings.state.collectAsStateWithLifecycle()
             val glass by vm.glass.collectAsStateWithLifecycle()
+            val wallpaperVersion = com.hoisly.launcher.ui.glass.rememberWallpaperVersion()
+            androidx.compose.runtime.LaunchedEffect(wallpaperVersion) { vm.refreshGlassFor(wallpaperVersion) }
             CompositionLocalProvider(
                 LocalSettingsState provides settings,
                 LocalGlassSource provides glass,
