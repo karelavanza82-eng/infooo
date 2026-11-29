@@ -77,7 +77,7 @@ internal fun widgetCallbacks(
             WidgetKind.Clock -> actions.openClock()
             WidgetKind.Calendar -> if (environment.calendarAllowed) actions.openCalendar() else actions.requestCalendarPermission()
             WidgetKind.Weather -> actions.openWeatherSettings()
-            WidgetKind.Photo -> if (entry.photo == null) actions.pickWidgetPhoto(entry.id) else actions.openGallery()
+            WidgetKind.Photo -> if (entry.photo == null) actions.pickWidgetPhoto(entry.id) else actions.openWidgetPhoto(entry.id)
             WidgetKind.Battery -> actions.openBatterySettings()
             WidgetKind.Music -> MediaWidgetBridge.onTap(position.x, position.y)
             WidgetKind.Suggestions -> suggestionAt(entry, environment.suggestions, position)?.let { actions.launch(it, bounds) }

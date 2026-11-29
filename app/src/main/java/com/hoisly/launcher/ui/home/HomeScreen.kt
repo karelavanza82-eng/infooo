@@ -84,6 +84,8 @@ interface LauncherActions {
     fun pickWidgetPhoto(widgetId: String)
     /** Opens the phone's gallery app (a tap on a photo widget that already has its photo). */
     fun openGallery()
+    /** Opens the photo of a photo widget straight in the gallery/viewer; falls back to [openGallery]. */
+    fun openWidgetPhoto(widgetId: String)
     /** Binds (asking the user if needed), configures and places another app's widget. */
     fun addAppWidget(info: AppWidgetProviderInfo, target: WidgetTarget)
 }

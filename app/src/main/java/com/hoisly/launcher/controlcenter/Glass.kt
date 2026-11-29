@@ -2,6 +2,8 @@ package com.hoisly.launcher.controlcenter
 
 import com.hoisly.launcher.ui.glass.glass as hoislyGlass
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.composed
 
 import android.app.NotificationManager
 import android.media.session.PlaybackState
@@ -107,7 +109,26 @@ fun Modifier.glass(
     shape: Shape,
     fill: Color = G.fill,
     profile: com.hoisly.launcher.ui.glass.GlassProfile = com.hoisly.launcher.ui.glass.GlassProfile.Panel,
-): Modifier = this.hoislyGlass(shape = shape, tint = fill, profile = profile)
+): Modifier = this.composed {
+    // The shade draws plain frosted surfaces over the live blur of whatever is behind it; the
+    // setup/editor screens keep the launcher's Liquid glass.
+    if (LocalCcFrost.current) frostedSurface(shape, frostFill(fill)) else Modifier.hoislyGlass(shape = shape, tint = fill, profile = profile)
+}
+
+/** True inside the Control Center shade: surfaces are frosted (no Liquid lens, no wallpaper sampling). */
+val LocalCcFrost = staticCompositionLocalOf { false }
+
+/** The grey glass of the shade is near-black over the blur, like the reference; other fills pass through. */
+internal fun frostFill(fill: Color): Color = when (fill) {
+    G.fill -> Color(0x6B1B1B1D)
+    G.fillDeep -> Color(0x40FFFFFF)
+    else -> fill
+}
+
+private val frostRim = Brush.verticalGradient(listOf(Color(0x3DFFFFFF), Color(0x0FFFFFFF)))
+
+private fun frostedSurface(shape: Shape, body: Color): Modifier =
+    Modifier.clip(shape).background(body).border(0.75.dp, frostRim, shape)
 
 /** The shared Hoisly renderer already draws its optical edge; do not add a second rim. */
 fun Modifier.rim(shape: Shape): Modifier = this
@@ -133,7 +154,8 @@ fun GlassButton(
         spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 440f),
         label = "press",
     )
-    val bg by animateColorAsState(fill, tween(200, easing = Op.ColorEasing), label = "glassFill")
+    val frost = LocalCcFrost.current
+    val bg by animateColorAsState(if (frost) frostFill(fill) else fill, tween(200, easing = Op.ColorEasing), label = "glassFill")
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -435,3 +457,68 @@ private fun SeekWithTimes(item: MediaItem?) {
 }
 
 // endregion
+
+/**
+ * Compact square music card of the iOS layout: artwork and output button on top, title and artist,
+ * then previous / play-pause / next. "Not Playing" and dimmed buttons with no player.
+ */
+@Composable
+fun IosMediaCompact(item: MediaItem?, host: ShadeService, modifier: Modifier) {
+    val enabled = item != null
+    Box(modifier.glass(RoundedCornerShape(30.u), G.fill)) {
+        Column(Modifier.fillMaxSize().padding(start = 12.u, end = 12.u, top = 12.u, bottom = 10.u)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Box(
+                    Modifier.size(46.u).clip(RoundedCornerShape(10.u)).background(Color(0x33FFFFFF)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val art = item?.art
+                    if (art != null) Image(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    else Icon(Icons.Rounded.MusicNote, null, tint = G.dim, modifier = Modifier.size(22.u))
+                }
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier
+                        .size(30.u)
+                        .clip(CircleShape)
+                        .background(Color(0x33FFFFFF))
+                        .combinedClickable(enabled = enabled, onClick = { item?.let { host.openOutputSwitcher(it.pkg, it.token) } }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(IosIcons.AirPlay, null, tint = Color.White.copy(alpha = if (enabled) 0.9f else 0.4f), modifier = Modifier.size(18.u))
+                }
+            }
+            Spacer(Modifier.height(8.u))
+            Text(
+                item?.title ?: "Not Playing", color = Color.White, fontSize = 14.5.us, lineHeight = 17.us,
+                fontFamily = Op.Display, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                item?.artist.orEmpty(), color = Color.White.copy(alpha = 0.5f), fontSize = 14.5.us, lineHeight = 17.us,
+                fontFamily = Op.Display, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                CompactTransport(Icons.Rounded.FastRewind, enabled && item!!.has(PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {
+                    item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.PREV) }
+                }
+                CompactTransport(if (item?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, enabled, big = true) {
+                    item?.let { MediaRepo.command(it.token, if (it.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY) }
+                }
+                CompactTransport(Icons.Rounded.FastForward, enabled && item!!.has(PlaybackState.ACTION_SKIP_TO_NEXT)) {
+                    item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.NEXT) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactTransport(icon: ImageVector, enabled: Boolean, big: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier.size(34.u).clip(CircleShape).combinedClickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, tint = Color.White.copy(alpha = if (enabled) 1f else 0.35f), modifier = Modifier.size(if (big) 28.u else 26.u))
+    }
+}

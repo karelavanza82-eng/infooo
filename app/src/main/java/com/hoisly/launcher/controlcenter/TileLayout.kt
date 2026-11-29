@@ -15,6 +15,16 @@ data class TileLayout(val highlight: List<String>, val grid: List<String>) {
     fun unused(ctx: Context? = null): List<String> = TileCatalog.builtIn.filter { it !in highlight && it !in grid && (ctx == null || TileCatalog.isSupported(it, ctx)) }
 }
 
+/** Tiles of the iOS layout, in reading order: 4 wide, rotation lock, dark mode, DND, Shazam, airplane, torch, 4 wide. */
+object IosSlots {
+    val ids = listOf(
+        "wifi", "cell", "hotspot", "bt",
+        "rotlock", "darkmode", "dnd",
+        "shazam", "airplane", "flashlight",
+        "battery", "screenrecord", "night", "extradim",
+    )
+}
+
 /** Every tile the shade knows, by id. App shortcuts ("app:<package>") are created on demand. */
 object TileCatalog {
     /** Tiles that can be wide: they have an on/off state and a details screen. */

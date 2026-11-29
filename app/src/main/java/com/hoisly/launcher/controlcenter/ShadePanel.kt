@@ -3,6 +3,7 @@ package com.hoisly.launcher.controlcenter
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -27,6 +28,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -66,6 +69,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -85,7 +91,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Date
-import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.GlassSource
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.glass.LocalGlassSource
@@ -99,6 +104,9 @@ private const val CONTENT_W = 291f
 
 /** Height of the portrait main page in reference dp: media, connectivity, 5 wide tiles, 4 rows of round ones. */
 private const val MAIN_DESIGN_HEIGHT = 830f
+
+/** Height of the iOS layout in reference dp (tiles end at 663). */
+private const val IOS_DESIGN_HEIGHT = 690f
 
 /**
  * The whole shade, laid out like the reference control center. One stage: pulling the shade
@@ -127,8 +135,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         }
     }
 
-    val glassSource by produceState<GlassSource?>(initialValue = null, ctx) {
-        value = try {
+    // Only used when the system cannot blur the live content behind the shade: then the blurred wallpaper stands in.
+    val glassSource by produceState<GlassSource?>(initialValue = null, ctx, blurEnabled) {
+        value = if (blurEnabled) null else try {
             val sharp = WallpaperBlur.loadPreview(ctx)
             WallpaperBlur.load(ctx, sharp)
         } catch (_: Throwable) {
@@ -144,19 +153,21 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             minOf(maxWidth.value / 568f, maxHeight.value / 360f)
         } else {
             // Five wide tiles + sixteen round slots need ~830 reference dp: shrink on short screens.
-            minOf(maxWidth.value / 360f, maxHeight.value / MAIN_DESIGN_HEIGHT)
+            minOf(maxWidth.value / 360f, maxHeight.value / (if (ccPrefs.layout == CcLayout.Ios) IOS_DESIGN_HEIGHT else MAIN_DESIGN_HEIGHT))
         }
         val panelMaxStage = if (landscape) 2f else 1f
         CompositionLocalProvider(
             LocalUnit provides unit,
             LocalPalette provides palette,
-            LocalGlassSource provides glassSource,
-            LocalGlassStyle provides LocalGlassStyle.current.copy(mode = GlassMode.Liquid),
+            // The shade is frosted glass over the live blur of whatever is behind it: no Liquid lens here.
+            LocalCcFrost provides true,
+            LocalGlassSource provides null,
             LocalTileSizes provides tileSizes,
         ) {
             val pxPerU = with(LocalDensity.current) { 1.u.toPx() }
-            // Almost transparent: the user's wallpaper shows through the liquid glass.
-            val scrimAlpha = (if (blurEnabled) 0.10f else 0.30f) * ccPrefs.backgroundOpacity
+            // Darkness of the backdrop, set by the user (0 = clear .. 85% = dark). The glass on top
+            // stays see-through at every value: only the dim behind it changes.
+            val scrimAlpha = ccPrefs.backgroundDim
 
             // Page 0 is the notification shade; a rightward swipe from Control Center reveals it.
             HorizontalPager(
@@ -171,6 +182,16 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     }
                 } else {
                     Box(Modifier.fillMaxSize()) {
+                        val backdrop = glassSource
+                        if (!blurEnabled && backdrop != null) {
+                            Image(
+                                backdrop.image, null, contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().graphicsLayer {
+                                    val expansion = controller.expansion.value.coerceIn(0f, 2f)
+                                    alpha = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
+                                },
+                            )
+                        }
                         Box(
                             Modifier
                                 .fillMaxSize()
@@ -207,7 +228,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                             ) {
                                 Crossfade(targetState = page, label = "page") { pg ->
                                     when (pg) {
-                                        0 -> MainPage(states, placed, media, tiles, host)
+                                        0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout)
                                         1 -> MusicPage(media, host)
                                         2 -> ConnectivityPage(states, tiles, host)
                                         else -> ControlCenterSettingsPage(ccPrefs, ctx)
@@ -290,7 +311,7 @@ private fun NotificationPage(host: ShadeService, onClose: () -> Unit, modifier: 
 @Composable
 private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: android.content.Context) {
     Column(
-        Modifier.fillMaxSize().padding(start = 38.u, end = 38.u, top = 56.u, bottom = 24.u),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 38.u, end = 38.u, top = 56.u, bottom = 24.u),
         verticalArrangement = Arrangement.spacedBy(10.u),
     ) {
         Text("Control Center", color = Color.White, fontSize = 22.us, fontWeight = FontWeight.SemiBold)
@@ -300,8 +321,28 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
         Slider(value.offsetX, { v -> ControlCenterPreferences.update(context) { it.copy(offsetX = v) } }, valueRange = -48f..48f)
         Text("Vertical position · ${value.offsetY.toInt()} dp", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
         Slider(value.offsetY, { v -> ControlCenterPreferences.update(context) { it.copy(offsetY = v) } }, valueRange = -48f..48f)
-        Text("Background transparency · ${((1f - value.backgroundOpacity) * 100).toInt()}%", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
-        Slider(value.backgroundOpacity, { v -> ControlCenterPreferences.update(context) { it.copy(backgroundOpacity = v) } }, valueRange = 0.1f..1f)
+        Text("Gelap latar · ${(value.backgroundDim * 100).toInt()}% (kaca tetap transparan)", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
+        Slider(
+            value.backgroundDim,
+            { v -> ControlCenterPreferences.update(context) { it.copy(backgroundDim = v) } },
+            valueRange = 0f..ControlCenterPreferences.MAX_DIM,
+        )
+        Text("Layout (iOS, atau musik di atas / tengah / bawah)", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.u)) {
+            listOf(CcLayout.Ios to "iOS", CcLayout.MusicTop to "Atas", CcLayout.MusicMiddle to "Tengah", CcLayout.MusicBottom to "Bawah").forEach { (option, label) ->
+                val selected = value.layout == option
+                Text(
+                    label,
+                    color = if (selected) G.ink else Color.White,
+                    fontSize = 13.us,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (selected) Color.White.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.18f))
+                        .clickable { ControlCenterPreferences.update(context) { it.copy(layout = option) } }
+                        .padding(horizontal = 16.u, vertical = 8.u),
+                )
+            }
+        }
         Text("Mulai swipe dari ${value.triggerTop.toInt()} dp di bawah tepi atas", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
         Slider(value.triggerTop, { v -> ControlCenterPreferences.update(context) { it.copy(triggerTop = v) } }, valueRange = 0f..300f)
         Text("Changes are saved automatically", color = Color.White.copy(alpha = 0.55f), fontSize = 11.us)
@@ -317,42 +358,82 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
 // region pages
 
 @Composable
-private fun MainPage(states: Map<String, TileUi>, placed: PlacedTiles, media: List<MediaItem>, tiles: TileRepository, host: ShadeService) {
+private fun MainPage(
+    states: Map<String, TileUi>,
+    placed: PlacedTiles,
+    media: List<MediaItem>,
+    tiles: TileRepository,
+    host: ShadeService,
+    layout: CcLayout,
+) {
     if (LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
         LandscapeMainPage(states, placed, media, tiles, host)
+        return
+    }
+    if (layout == CcLayout.Ios) {
+        IosMainPage(states, media, tiles, host)
         return
     }
     Box(Modifier.fillMaxSize()) {
         // Status indicators (carrier, signal and battery) belong to the dedicated status-bar
         // overlay, never inside Control Center. This avoids duplicated Indosat/battery labels.
 
-        // Music card (swipe sideways when more than one player is active).
-        if (media.size > 1) {
-            val pager = rememberPagerState { media.size }
-            HorizontalPager(
-                state = pager, modifier = Modifier.at(LEFT, 47f, CONTENT_W, 139f), pageSpacing = 10.u,
-                key = { media[it].token.hashCode() },
-            ) { i -> IosMediaCard(media[i], host, Modifier.fillMaxSize()) }
-        } else {
-            IosMediaCard(media.firstOrNull(), host, Modifier.at(LEFT, 47f, CONTENT_W, 139f))
-        }
-
-        ConnectivityBlock(states, tiles, host, Modifier.at(LEFT, 200f, 138f, 138f))
-        Sliders(brightnessModifier = Modifier.at(187f, 200f, 62f, 138f), volumeModifier = Modifier.at(263f, 200f, 62f, 138f))
-
-        // Up to five wide tiles: two per row, a lone last one spans the full width.
         val wide = placed.highlight.take(TileLayoutStore.MAX_HIGHLIGHT)
-        wide.forEachIndexed { i, t ->
-            val s = states[t.id] ?: return@forEachIndexed
-            val full = i == wide.lastIndex && i % 2 == 0
-            val x = if (full || i % 2 == 0) LEFT else 187f
-            val w = if (full) CONTENT_W else 138f
-            WidePill(s, { tiles.click(t, host) }, { t.longClick(host) }, Modifier.at(x, 353f + (i / 2) * 60f, w, 54f))
+        val wideHeight = if (wide.isEmpty()) 0f else ((wide.size + 1) / 2) * 60f + 6f
+        val gridCount = placed.grid.size.coerceAtMost(TileLayoutStore.MAX_GRID)
+        val gridHeight = (gridCount / 4 + 1) * 68f
+
+        // Blocks are stacked top to bottom in the order the chosen layout asks for. MusicTop gives
+        // exactly the original positions (music 47, controls 200, wide tiles 353).
+        val order = when (layout) {
+            CcLayout.MusicTop, CcLayout.Ios -> listOf(Block.Music, Block.Controls, Block.Wide, Block.Grid)
+            CcLayout.MusicMiddle -> listOf(Block.Controls, Block.Wide, Block.Music, Block.Grid)
+            CcLayout.MusicBottom -> listOf(Block.Controls, Block.Wide, Block.Grid, Block.Music)
         }
-        val gridTop = if (wide.isEmpty()) 353f else 353f + ((wide.size + 1) / 2) * 60f + 6f
-        TileGrid(placed.grid, states, tiles, host, gridTop)
+        var y = 47f
+        order.forEach { block ->
+            when (block) {
+                Block.Music -> {
+                    // Music card (swipe sideways when more than one player is active).
+                    if (media.size > 1) {
+                        val pager = rememberPagerState { media.size }
+                        HorizontalPager(
+                            state = pager, modifier = Modifier.at(LEFT, y, CONTENT_W, 139f), pageSpacing = 10.u,
+                            key = { media[it].token.hashCode() },
+                        ) { i -> IosMediaCard(media[i], host, Modifier.fillMaxSize()) }
+                    } else {
+                        IosMediaCard(media.firstOrNull(), host, Modifier.at(LEFT, y, CONTENT_W, 139f))
+                    }
+                    y += 139f + 14f
+                }
+                Block.Controls -> {
+                    ConnectivityBlock(states, tiles, host, Modifier.at(LEFT, y, 138f, 138f))
+                    Sliders(brightnessModifier = Modifier.at(187f, y, 62f, 138f), volumeModifier = Modifier.at(263f, y, 62f, 138f))
+                    y += 138f + 15f
+                }
+                Block.Wide -> {
+                    // Up to five wide tiles: two per row, a lone last one spans the full width.
+                    val top = y
+                    wide.forEachIndexed { i, t ->
+                        val s = states[t.id] ?: return@forEachIndexed
+                        val full = i == wide.lastIndex && i % 2 == 0
+                        val x = if (full || i % 2 == 0) LEFT else 187f
+                        val w = if (full) CONTENT_W else 138f
+                        WidePill(s, { tiles.click(t, host) }, { t.longClick(host) }, Modifier.at(x, top + (i / 2) * 60f, w, 54f))
+                    }
+                    y += wideHeight
+                }
+                Block.Grid -> {
+                    TileGrid(placed.grid, states, tiles, host, y)
+                    y += gridHeight + 6f
+                }
+            }
+        }
     }
 }
+
+/** Blocks of the portrait main page, see [CcLayout]. */
+private enum class Block { Music, Controls, Wide, Grid }
 
 @Composable
 private fun LandscapeMainPage(
@@ -654,6 +735,128 @@ private fun Modifier.panelDrag(controller: ShadeController, maxStage: Float) = p
             }
             controller.settle(tracker.calculateVelocity().y, maxStage = allowedStage)
         }
+    }
+}
+
+// endregion
+
+
+// region iOS layout
+
+/** Accent colour of a tile's glyph on its white (active) surface. */
+private fun accentFor(id: String): Color = when (id) {
+    "wifi", "bt" -> G.blue
+    "cell", "hotspot" -> G.green
+    "airplane" -> G.orange
+    "dnd" -> G.purple
+    "rotlock" -> Color(0xFFFF453A)
+    "battery", "night" -> Color(0xFFFFB800)
+    else -> G.ink
+}
+
+private fun iconFor(ui: TileUi): ImageVector = when (ui.id) {
+    "hotspot" -> Icons.Rounded.LinkOff
+    else -> IosIcons.forTile(ui.id) ?: ui.icon
+}
+
+/**
+ * The layout of the reference screenshot (positions in reference dp, 360 wide): two columns of wide
+ * tiles, a middle band with rotation lock / dark mode, the music card between two sliders and the
+ * Do Not Disturb pill, then torch / airplane / Shazam and two more rows of wide tiles.
+ */
+@Composable
+private fun IosMainPage(states: Map<String, TileUi>, media: List<MediaItem>, tiles: TileRepository, host: ShadeService) {
+    val ctx = LocalContext.current
+    val ids = IosSlots.ids
+    val colL = LEFT
+    val colR = 187f
+    val rowA = 70f
+
+    @Composable
+    fun Wide(index: Int, x: Float, y: Float) {
+        val tile = tiles.byId(ids[index]) ?: return
+        val ui = states[tile.id] ?: return
+        IosPill(ui, { tiles.click(tile, host) }, { tile.longClick(host) }, Modifier.at(x, y, 138f, 61f))
+    }
+
+    @Composable
+    fun Round(index: Int, x: Float, y: Float) {
+        val tile = tiles.byId(ids[index]) ?: return
+        val ui = states[tile.id] ?: return
+        IosCircle(ui, 61.u, { tiles.click(tile, host) }, { tile.longClick(host) }, Modifier.offset(x.u, y.u))
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        // Add / power, top corners (the status bar itself is Hoisly's own).
+        TopIcon(Icons.Rounded.Add, "Atur Control Center", Modifier.offset(colL.u, 24.u)) {
+            host.launch(Intent(ctx, TileEditActivity::class.java))
+        }
+        TopIcon(Icons.Rounded.PowerSettingsNew, "Power", Modifier.offset((colL + 291f - 30f).u, 24.u)) {
+            host.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
+        }
+
+        Wide(0, colL, rowA); Wide(1, colR, rowA)
+        Wide(2, colL, rowA + 76f); Wide(3, colR, rowA + 76f)
+
+        Round(4, colL, 221f)
+        IosMediaCompact(media.firstOrNull(), host, Modifier.at(111f, 221f, 138f, 138f))
+        Round(5, 263f, 221f)
+
+        Sliders(brightnessModifier = Modifier.at(colL, 298f, 62f, 138f), volumeModifier = Modifier.at(262f, 298f, 62f, 138f))
+
+        // Do Not Disturb sits under the music card.
+        tiles.byId(ids[6])?.let { tile ->
+            states[tile.id]?.let { ui -> IosPill(ui, { tiles.click(tile, host) }, { tile.longClick(host) }, Modifier.at(111f, 374f, 138f, 61f)) }
+        }
+
+        Round(7, colL, 450f)
+        tiles.byId(ids[8])?.let { tile ->
+            states[tile.id]?.let { ui -> IosPill(ui, { tiles.click(tile, host) }, { tile.longClick(host) }, Modifier.at(111f, 450f, 138f, 61f)) }
+        }
+        Round(9, 263f, 450f)
+
+        Wide(10, colL, 526f); Wide(11, colR, 526f)
+        Wide(12, colL, 602f); Wide(13, colR, 602f)
+    }
+}
+
+@Composable
+private fun TopIcon(icon: ImageVector, description: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.size(30.u).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, description, tint = Color.White, modifier = Modifier.size(24.u))
+    }
+}
+
+/** Rounded rectangle tile: glyph on the left, label and state on the right; white with dark text when on. */
+@Composable
+private fun IosPill(ui: TileUi, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier) {
+    val on = ui.active && !ui.stateless
+    val text = if (on) G.ink else Color.White
+    GlassButton(modifier, RoundedCornerShape(26.u), if (on) G.white else G.fill, onClick, onLongClick) {
+        Row(Modifier.fillMaxSize().padding(start = 14.u, end = 8.u), verticalAlignment = Alignment.CenterVertically) {
+            Icon(iconFor(ui), null, tint = if (on) accentFor(ui.id) else Color.White, modifier = Modifier.size(28.u))
+            Column(Modifier.weight(1f).padding(start = 10.u)) {
+                Text(
+                    ui.label, color = text, fontSize = 14.us, lineHeight = 16.us, fontFamily = Op.Body,
+                    fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                if (!ui.stateless && ui.id != "wifi") {
+                    Text(
+                        if (ui.active) "On" else "Off", color = text.copy(alpha = 0.55f), fontSize = 13.us, lineHeight = 15.us,
+                        fontFamily = Op.Body, maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Round tile: dark when off, white with a coloured glyph when on. */
+@Composable
+private fun IosCircle(ui: TileUi, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier) {
+    val on = ui.active && !ui.stateless
+    GlassButton(modifier.size(size), CircleShape, if (on) G.white else G.fill, onClick, onLongClick) {
+        Icon(iconFor(ui), null, tint = if (on) accentFor(ui.id) else Color.White, modifier = Modifier.size(size * 0.46f))
     }
 }
 

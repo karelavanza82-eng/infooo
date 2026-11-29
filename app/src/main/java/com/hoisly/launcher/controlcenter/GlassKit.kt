@@ -27,12 +27,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.hoisly.launcher.ui.glass.GlassMode
+import com.hoisly.launcher.settings.LauncherSettings
 import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.GlassSource
 import com.hoisly.launcher.ui.glass.LocalGlassSource
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.glass.WallpaperBlur
+import com.hoisly.launcher.ui.glass.glassStyle
+import androidx.compose.runtime.collectAsState
 
 /**
  * Shared pieces for the Control Center screens (setup, tile editor, add shortcut): a transparent
@@ -81,11 +83,12 @@ fun rememberGlassSource(): GlassSource? {
 @Composable
 fun GlassScreen(content: @Composable () -> Unit) {
     val source = rememberGlassSource()
-    val style = LocalGlassStyle.current
+    // Same glass look as the launcher: Liquid / Frosted, edge, refraction and blur on/off all follow the settings.
+    val settings by LauncherSettings.get(LocalContext.current).state.collectAsState()
     CompositionLocalProvider(
         LocalPalette provides glassPalette(),
-        LocalGlassSource provides source,
-        LocalGlassStyle provides style.copy(mode = GlassMode.Liquid),
+        LocalGlassSource provides source.takeIf { settings.blurEffect },
+        LocalGlassStyle provides settings.glassStyle(),
     ) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.16f))) { content() }
     }

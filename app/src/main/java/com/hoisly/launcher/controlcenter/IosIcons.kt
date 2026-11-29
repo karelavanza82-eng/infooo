@@ -112,4 +112,84 @@ object IosIcons {
             curveTo(15.2f, 17.8f, 9.4f, 18.2f, 7.6f, 15.6f)
         }
     }
+
+    /** Three Wi-Fi arcs over a dot. */
+    val Wifi: ImageVector = icon("IosWifi") {
+        path(stroke = ink, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
+            moveTo(2.8f, 9.4f); arcTo(13f, 13f, 0f, false, true, 21.2f, 9.4f)
+            moveTo(5.8f, 12.6f); arcTo(9f, 9f, 0f, false, true, 18.2f, 12.6f)
+            moveTo(8.9f, 15.7f); arcTo(5f, 5f, 0f, false, true, 15.1f, 15.7f)
+        }
+        path(fill = ink) { circle(12f, 19.2f, 1.5f) }
+    }
+
+    /** Four rising signal bars: mobile data. */
+    val Cellular: ImageVector = icon("IosCellular") {
+        path(fill = ink) {
+            rrect(2.6f, 14.6f, 5.8f, 20f, 1.2f)
+            rrect(7.8f, 10.6f, 11f, 20f, 1.2f)
+            rrect(13f, 6.6f, 16.2f, 20f, 1.2f)
+            rrect(18.2f, 2.6f, 21.4f, 20f, 1.2f)
+        }
+    }
+
+    /** The Bluetooth rune. */
+    val Bluetooth: ImageVector = icon("IosBluetooth") {
+        path(stroke = ink, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+            moveTo(7.2f, 8.2f); lineTo(16.8f, 15.8f); lineTo(12f, 19.8f); verticalLineTo(4.2f)
+            lineTo(16.8f, 8.2f); lineTo(7.2f, 15.8f)
+        }
+    }
+
+    /** A circle with its right half filled: dark mode. */
+    val Contrast: ImageVector = icon("IosContrast") {
+        path(stroke = ink, strokeLineWidth = 2f) { circle(12f, 12f, 8.8f) }
+        path(fill = ink) { moveTo(12f, 3.2f); arcTo(8.8f, 8.8f, 0f, false, true, 12f, 20.8f); close() }
+    }
+
+    /** Crescent moon: Do Not Disturb. */
+    val Moon: ImageVector = icon("IosMoon") {
+        path(fill = ink) {
+            moveTo(12f, 3f); arcTo(9f, 9f, 0f, true, false, 21f, 12f); arcTo(7f, 7f, 0f, false, true, 12f, 3f); close()
+        }
+    }
+
+    /** Torch. */
+    val Flashlight: ImageVector = icon("IosFlashlight") {
+        path(fill = ink, pathFillType = PathFillType.EvenOdd) {
+            rrect(7.6f, 2.2f, 16.4f, 7.4f, 1.6f)
+            rrect(9.4f, 8.6f, 14.6f, 21.8f, 1.8f)
+            rrect(11.3f, 12.2f, 12.7f, 15.6f, 0.7f)
+        }
+    }
+
+    /** Sun with eight rays: reduce white point. */
+    val Sun: ImageVector = icon("IosSun") {
+        path(fill = ink) { circle(12f, 12f, 4f) }
+        path(stroke = ink, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round) {
+            for (k in 0 until 8) {
+                val a = Math.toRadians(k * 45.0)
+                val c = kotlin.math.cos(a).toFloat()
+                val si = kotlin.math.sin(a).toFloat()
+                moveTo(12f + 7f * c, 12f + 7f * si)
+                lineTo(12f + 9.6f * c, 12f + 9.6f * si)
+            }
+        }
+    }
+
+    /** Looks for tiles of the iOS layout; null keeps the tile's own icon. */
+    fun forTile(id: String): ImageVector? = when (id) {
+        "wifi" -> Wifi
+        "cell" -> Cellular
+        "bt" -> Bluetooth
+        "darkmode" -> Contrast
+        "dnd" -> Moon
+        "flashlight" -> Flashlight
+        "battery" -> Battery
+        "screenrecord" -> ScreenRecord
+        "shazam" -> Shazam
+        "rotlock" -> RotationLock
+        "extradim" -> Sun
+        else -> null
+    }
 }
