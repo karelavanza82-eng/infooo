@@ -60,18 +60,7 @@ internal fun PresetCanvas(
     assignment: TileLayout? = null,
 ) {
     // Which tile fills each wide / round slot, worked out once (pure, so recomposition cannot shift it).
-    val slotTiles: List<String?> = run {
-        var pill = 0
-        var round = 0
-        preset.items.map { item ->
-            when {
-                item.kind != ItemKind.Pill && item.kind != ItemKind.Round -> null
-                assignment == null -> item.tile
-                item.kind == ItemKind.Pill -> assignment.highlight.getOrNull(pill++)
-                else -> assignment.grid.getOrNull(round++)
-            }
-        }
-    }
+    val slotTiles: List<String?> = resolveSlotTiles(preset, assignment)
     Box(modifier.fillMaxSize()) {
         preset.items.forEachIndexed { index, item ->
             when (item.kind) {
@@ -104,6 +93,20 @@ internal fun PresetCanvas(
         // Drawn last so nothing in any layout can ever cover them: + opens the editor, power opens the power menu.
         TopButton(Icons.Rounded.Add, "Atur Control Center", CC_LEFT, actions.onAdd)
         TopButton(Icons.Rounded.PowerSettingsNew, "Power", CC_LEFT + CC_CONTENT_W - 30f, actions.onPower)
+    }
+}
+
+/** Which tile fills each slot of [preset]: wide tiles fill the wide slots, round tiles the round slots, in order. */
+internal fun resolveSlotTiles(preset: CcPreset, assignment: TileLayout?): List<String?> {
+    var pill = 0
+    var round = 0
+    return preset.items.map { item ->
+        when {
+            item.kind != ItemKind.Pill && item.kind != ItemKind.Round -> null
+            assignment == null -> item.tile
+            item.kind == ItemKind.Pill -> assignment.highlight.getOrNull(pill++)
+            else -> assignment.grid.getOrNull(round++)
+        }
     }
 }
 

@@ -1,6 +1,10 @@
 package com.hoisly.launcher.controlcenter
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +41,12 @@ class ShadeController(
 
     val isOpen: Boolean get() = shown
 
+    /**
+     * True for a split second while we take over from SystemUI's own shade (it was started by the same
+     * swipe). The panel draws a dark cover so the phone's shade is never seen under ours.
+     */
+    val systemCover = mutableStateOf(false)
+
     private fun show(v: Boolean) {
         if (v != shown) {
             shown = v
@@ -71,9 +81,10 @@ class ShadeController(
         animateTo(target, stageVel, from = cur)
     }
 
-    fun open(stage: Float = 1f) = animateTo(stage, 0f)
+    /** Opening and closing from a tap or a take-over use a short eased tween, so the animation is always visible. */
+    fun open(stage: Float = 1f) = animateTo(stage, 0f, smooth = true)
 
-    fun close() = animateTo(0f, 0f)
+    fun close() = animateTo(0f, 0f, smooth = true)
 
     fun closeNow() {
         job?.cancel()
@@ -84,19 +95,22 @@ class ShadeController(
         }
     }
 
-    private fun animateTo(target: Float, velocity: Float, from: Float = -1f) {
+    private fun animateTo(target: Float, velocity: Float, from: Float = -1f, smooth: Boolean = false) {
         job?.cancel()
         dragValue = -1f
         if (target > 0f) show(true)
         // OxygenOS drives the panel with critically damped springs; closing is a little softer.
-        val stiffness = if (target >= expansion.value) 380f else 300f
+        val opening = target >= expansion.value
+        val stiffness = if (opening) 380f else 300f
         job = scope.launch {
             if (from >= 0f) expansion.snapTo(from)
-            expansion.animateTo(
-                target,
-                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = stiffness, visibilityThreshold = 0.001f),
-                initialVelocity = velocity,
-            )
+            // Finger release: a spring that keeps the finger's velocity. Programmatic: eased tween.
+            val spec = if (smooth) {
+                tween<Float>(if (opening) 340 else 230, easing = if (opening) CubicBezierEasing(0.2f, 0f, 0f, 1f) else FastOutLinearInEasing)
+            } else {
+                spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = stiffness, visibilityThreshold = 0.001f)
+            }
+            expansion.animateTo(target, spec, initialVelocity = velocity)
             if (target == 0f) show(false)
         }
     }

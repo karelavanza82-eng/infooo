@@ -194,6 +194,14 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         .background(Color(0xFF0B0B0C)),
                 )
 
+                // While we take over from the phone's own shade, hide it under a quick dark cover (no double panel).
+                val coverAlpha by androidx.compose.animation.core.animateFloatAsState(
+                    if (controller.systemCover.value) 0.9f else 0f,
+                    androidx.compose.animation.core.tween(if (controller.systemCover.value) 60 else 160),
+                    label = "systemCover",
+                )
+                if (coverAlpha > 0.001f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha }.background(Color.Black))
+
                 // Page 0 is the notification shade; a rightward swipe from Control Center reveals it.
                 HorizontalPager(
                     state = sidePager,
@@ -223,12 +231,12 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     val progress = if (landscapeStage) frac(o, 1f, 2f) else frac(o, 0f, 1f)
                                     // Ease-out on the motion only: the finger still drives `progress` 1:1,
                                     // but the panel glides in and settles softly instead of stopping dead.
-                                    val eased = 1f - (1f - progress) * (1f - progress)
+                                    val eased = 1f - (1f - progress) * (1f - progress) * (1f - progress)
                                     alpha = if (landscapeStage) progress else frac(progress, 0.02f, 0.5f)
-                                    translationY = -(1f - eased) * 36f * pxPerU + ccPrefs.offsetY * pxPerU
+                                    translationY = -(1f - eased) * 56f * pxPerU + ccPrefs.offsetY * pxPerU
                                     translationX = ccPrefs.offsetX * pxPerU
-                                    scaleX = (0.955f + 0.045f * eased) * ccPrefs.scale
-                                    scaleY = (0.955f + 0.045f * eased) * ccPrefs.scale
+                                    scaleX = (0.90f + 0.10f * eased) * ccPrefs.scale
+                                    scaleY = (0.90f + 0.10f * eased) * ccPrefs.scale
                                     transformOrigin = TransformOrigin(0.5f, 0f)
                                     // No offscreen buffer for the whole panel: alpha is applied per draw call,
                                     // far cheaper with dozens of glass tiles.
@@ -236,19 +244,22 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 },
                         ) {
                             Box(
-                                if (landscape) Modifier.fillMaxSize()
+                                // Landscape: the main page uses the whole width itself; the other pages are a centred column.
+                                if (landscape && page == 0) Modifier.fillMaxSize()
                                 else Modifier.align(Alignment.TopCenter).width(360.u).fillMaxHeight(),
                             ) {
                                 Crossfade(targetState = page, label = "page") { pg ->
                                     when (pg) {
-                                        0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout)
+                                        0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout) { frac(controller.expansion.value, 1f, 2f) }
                                         1 -> MusicPage(media, host)
                                         2 -> ConnectivityPage(states, tiles, host)
                                         else -> ControlCenterSettingsPage(ccPrefs, ctx)
                                     }
                                 }
-                                PageRail(page, landscape) { page = it }
+                                if (!landscape) PageRail(page, false) { page = it }
                             }
+                            // Landscape: the page rail sits on the right edge of the screen, outside the centred column.
+                            if (landscape) PageRail(page, true) { page = it }
                         }
                     }
                 }
@@ -363,21 +374,15 @@ private fun MainPage(
     tiles: TileRepository,
     host: ShadeService,
     layout: CcLayout,
+    progress: () -> Float,
 ) {
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     if (!landscape) {
         IosMainPage(states, placed, media, tiles, host, layout)
         return
     }
-    // Landscape shows the very same layout (same tiles, icons, colours, + and power), scaled to the screen height.
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val k = minOf(maxHeight.value / CcPresets.DESIGN_HEIGHT, maxWidth.value / 360f)
-        CompositionLocalProvider(LocalUnit provides k) {
-            Box(Modifier.align(Alignment.Center).width(360.u).height(CcPresets.DESIGN_HEIGHT.u)) {
-                IosMainPage(states, placed, media, tiles, host, layout)
-            }
-        }
-    }
+    // Landscape: same tiles / icons / colours, packed over the whole screen width (see CcLandscape).
+    LandscapeMain(states, placed, media, tiles, host, layout, progress)
 }
 
 @Composable

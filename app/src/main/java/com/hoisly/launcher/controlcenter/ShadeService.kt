@@ -9,6 +9,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
+import com.akira.island.core.IslandBus
 import android.graphics.PixelFormat
 import android.os.Build
 import android.view.Gravity
@@ -110,7 +112,7 @@ class ShadeService : AccessibilityService(), TileHost {
                 applyBlur(expansion)
                 val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                 // Keep the custom status bar visible between the first and second landscape pulls.
-                com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(landscape && expansion > 0.01f)
+                com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(landscape && (expansion > 0.01f || controller.isOpen))
             }
         }
     }
@@ -120,16 +122,29 @@ class ShadeService : AccessibilityService(), TileHost {
     private fun takeOverFromSystemShade(stage: Float) {
         tiles.refresh()
         controller.open(stage)
-        dismissSystemShadeAfterGesture()
+        dismissSystemShadeAfterGesture(cover = true)
     }
 
-    /** Dismiss SystemUI's shade even when it finishes the same pull with ACTION_UP (not CANCEL). */
-    private fun dismissSystemShadeAfterGesture() {
+    /**
+     * Dismiss SystemUI's shade even when it finishes the same pull with ACTION_UP (not CANCEL).
+     * The first attempts are fast (a few tens of ms apart) so the phone's panel never gets a chance to
+     * be seen; later attempts only run while Island still reports the system shade as open.
+     * With [cover] the panel hides whatever the phone draws under it for that short time.
+     */
+    private fun dismissSystemShadeAfterGesture(cover: Boolean = false) {
         takeoverJob?.cancel()
+        if (cover) controller.systemCover.value = true
         takeoverJob = scope.launch {
-            for (d in longArrayOf(0, 120, 250, 400, 650, 1000, 1500)) {
-                performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
-                delay(if (d == 0L) 120 else d / 2)
+            try {
+                val gaps = longArrayOf(0, 40, 60, 90, 130, 200, 300, 450, 650)
+                for ((i, gap) in gaps.withIndex()) {
+                    if (gap > 0) delay(gap)
+                    if (i >= 4 && !IslandBus.shadeOpen.value) break
+                    performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+                }
+                if (cover) delay(120)
+            } finally {
+                controller.systemCover.value = false
             }
         }
     }
@@ -174,6 +189,11 @@ class ShadeService : AccessibilityService(), TileHost {
     private val BLUR_STEPS = 5
 
     override fun onInterrupt() {}
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyCatcherGeometry()
+    }
 
     override fun onDestroy() {
         running = null
@@ -284,7 +304,10 @@ class ShadeService : AccessibilityService(), TileHost {
     private fun applyCatcherGeometry() {
         if (!::catcherParams.isInitialized) return
         val density = resources.displayMetrics.density
-        catcherParams.y = (ControlCenterPreferences.state.value.triggerTop * density).roundToInt()
+        // Landscape (games hide the system bar): the zone starts at the very top edge, so the FIRST swipe is
+        // ours and shows Hoisly's status bar instead of the phone's. Portrait keeps the user's offset.
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        catcherParams.y = if (landscape) 0 else (ControlCenterPreferences.state.value.triggerTop * density).roundToInt()
         catcherParams.height = maxOf(statusBarHeight(), (48 * density).roundToInt())
         if (::catcher.isInitialized && catcher.isAttachedToWindow) wm.updateViewLayout(catcher, catcherParams)
     }
