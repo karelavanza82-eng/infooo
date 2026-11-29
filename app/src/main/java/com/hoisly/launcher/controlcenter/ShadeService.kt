@@ -92,8 +92,10 @@ class ShadeService : AccessibilityService(), TileHost {
             onShownChange = ::setShadeShown,
         )
 
+        ControlCenterPreferences.init(this)
         addShadeWindow()
         addCatcherWindow()
+        scope.launch { ControlCenterPreferences.state.collect { applyCatcherGeometry() } }
 
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -205,6 +207,7 @@ class ShadeService : AccessibilityService(), TileHost {
         catcher = View(this)
         catcherParams = baseParams(statusBarHeight(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
             .apply { title = "OpShadeCatcher" }
+        applyCatcherGeometry()
         val slop = ViewConfiguration.get(this).scaledTouchSlop
         var downY = 0f
         var lastY = 0f
@@ -269,6 +272,18 @@ class ShadeService : AccessibilityService(), TileHost {
             true
         }
         wm.addView(catcher, catcherParams)
+    }
+
+    /**
+     * The swipe-down zone: a band that starts [ControlCenterPreferences.triggerTop] dp below the top
+     * edge, so a pull from the very top still opens the phone's own shade and the two don't stack.
+     */
+    private fun applyCatcherGeometry() {
+        if (!::catcherParams.isInitialized) return
+        val density = resources.displayMetrics.density
+        catcherParams.y = (ControlCenterPreferences.state.value.triggerTop * density).roundToInt()
+        catcherParams.height = maxOf(statusBarHeight(), (48 * density).roundToInt())
+        if (::catcher.isInitialized && catcher.isAttachedToWindow) wm.updateViewLayout(catcher, catcherParams)
     }
 
     private fun addShadeWindow() {

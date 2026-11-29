@@ -32,3 +32,11 @@
 ## Not verified
 Not compiled or run (no Gradle network here). Run the GitHub Actions build first. Dark/Liquid are
 procedural heuristics on the PNGs and may look off on some icons.
+
+## Update: build fix, Control Center swipe zone, photo widget
+- Build fix: missing `animateFloat` import in IconPackPicker.kt.
+- Control Center: the swipe-down zone now starts `triggerTop` dp below the top edge (default 40 dp,
+  0..300 dp slider on the Control Center settings page), so the phone's own shade keeps the very
+  top and the two no longer stack. Applies live (ShadeService.applyCatcherGeometry).
+- Photo widget: tapping a widget that already has a photo opens the gallery app
+  (`LauncherActions.openGallery`); an empty widget still opens the photo picker.

@@ -283,6 +283,8 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
         Slider(value.offsetY, { v -> ControlCenterPreferences.update(context) { it.copy(offsetY = v) } }, valueRange = -48f..48f)
         Text("Background transparency · ${((1f - value.backgroundOpacity) * 100).toInt()}%", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
         Slider(value.backgroundOpacity, { v -> ControlCenterPreferences.update(context) { it.copy(backgroundOpacity = v) } }, valueRange = 0.1f..1f)
+        Text("Mulai swipe dari ${value.triggerTop.toInt()} dp di bawah tepi atas", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
+        Slider(value.triggerTop, { v -> ControlCenterPreferences.update(context) { it.copy(triggerTop = v) } }, valueRange = 0f..300f)
         Text("Changes are saved automatically", color = Color.White.copy(alpha = 0.55f), fontSize = 11.us)
         Text(
             "Reset",

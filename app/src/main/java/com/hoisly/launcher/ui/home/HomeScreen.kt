@@ -82,6 +82,8 @@ interface LauncherActions {
     fun openBatterySettings()
     fun openWeatherSettings()
     fun pickWidgetPhoto(widgetId: String)
+    /** Opens the phone's gallery app (a tap on a photo widget that already has its photo). */
+    fun openGallery()
     /** Binds (asking the user if needed), configures and places another app's widget. */
     fun addAppWidget(info: AppWidgetProviderInfo, target: WidgetTarget)
 }
