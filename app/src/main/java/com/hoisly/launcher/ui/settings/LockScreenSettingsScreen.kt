@@ -46,7 +46,7 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
             SettingsCard {
                 SwitchRow(
                     title = "Aktifkan Lock Screen Hiosly",
-                    description = "Tampil otomatis saat layar menyala. PIN, pola, dan sidik jari tetap ditangani Android.",
+                    description = "Tampil otomatis saat layar menyala. PIN, pola, dan sidik jari tetap ditangani keamanan Android.",
                     checked = prefs.enabled,
                     onCheckedChange = { v -> set { it.copy(enabled = v) } },
                 )
@@ -72,7 +72,7 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                     onValueChange = { scale = it },
                     onValueChangeFinished = { set { p -> p.copy(clockScale = scale) } },
                     onValueChangeCancelled = { scale = prefs.clockScale },
-                    valueRange = 0.7f..1.3f,
+                    valueRange = 0.7f..2f,
                 )
                 SliderRow(
                     title = "Redup wallpaper",

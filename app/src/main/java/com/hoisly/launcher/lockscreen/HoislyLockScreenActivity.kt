@@ -16,8 +16,18 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Button
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -122,8 +132,12 @@ class HoislyLockScreenActivity : ComponentActivity() {
                 onUnlock = ::requestSystemUnlock,
                 onTorch = ::toggleTorch,
                 onCamera = {
+                    val capture = android.content.Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                    val cameraApp = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_APP_CAMERA)
                     runCatching {
-                        startActivity(android.content.Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE))
+                        if (capture.resolveActivity(packageManager) != null) startActivity(capture)
+                        else if (cameraApp.resolveActivity(packageManager) != null) startActivity(cameraApp)
+                        else error("Kamera tidak tersedia")
                     }.onFailure {
                         Toast.makeText(this, "Kamera tidak tersedia", Toast.LENGTH_SHORT).show()
                     }
@@ -244,6 +258,10 @@ private fun HoislyLockScreen(
     val prefs by LockScreenPreferences.state.collectAsState()
     var now by remember { mutableStateOf(Date()) }
     var dragDistance by remember { mutableFloatStateOf(0f) }
+    var editorOpen by remember { mutableStateOf(false) }
+    var clockEditorOpen by remember { mutableStateOf(false) }
+    var notificationsExpanded by remember { mutableStateOf(false) }
+    var dragStartY by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         while (true) {
             now = Date()
@@ -274,19 +292,23 @@ private fun HoislyLockScreen(
     }
     val media by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
-    val pagerState = rememberPagerState(pageCount = { 4 })
 
     BoxWithConstraints(
         Modifier.fillMaxSize().pointerInput(Unit) {
             detectVerticalDragGestures(
-                onVerticalDrag = { _, amount -> dragDistance = (dragDistance - amount).coerceIn(0f, 220f) },
+                onDragStart = { start -> dragStartY = start.y },
+                onVerticalDrag = { _, amount ->
+                    // Gesture unlock hanya aktif dari area bawah agar scroll notifikasi tidak tertangkap.
+                    if (dragStartY > size.height * 0.72f) dragDistance = (dragDistance - amount).coerceIn(0f, 220f)
+                },
                 onDragEnd = {
-                    // Hanya meminta Android membuka kunci; keamanan tetap di tangan Keyguard sistem.
-                    if (dragDistance > 72f) onUnlock()
+                    if (dragStartY > size.height * 0.72f && dragDistance > 72f) onUnlock()
                     dragDistance = 0f
                 },
                 onDragCancel = { dragDistance = 0f },
             )
+        }.pointerInput(Unit) {
+            detectTapGestures(onLongPress = { editorOpen = true })
         },
     ) {
         // Responsif: semua ukuran mengikuti lebar dan tinggi layar, orientasi, dan area aman (notch, navigasi).
@@ -307,7 +329,7 @@ private fun HoislyLockScreen(
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = prefs.dim)))
 
         Column(
-            Modifier.fillMaxSize().graphicsLayer { alpha = if (pagerState.currentPage == 0) 1f else 0f }
+            Modifier.fillMaxSize()
                 .windowInsetsPadding(WindowInsets.displayCutout)
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(horizontal = (20 * s).dp)
@@ -324,7 +346,63 @@ private fun HoislyLockScreen(
                 }
             }
             Spacer(Modifier.height(4.dp))
-            LiquidClock(clock, prefs.liquidClock, clockSize, Modifier.scale(1f - pull * 0.06f), Color(prefs.clockColor))
+            LiquidClock(
+                clock, prefs.liquidClock, clockSize,
+                Modifier.scale(1f - pull * 0.06f),
+                Color(prefs.clockColor),
+                prefs.clockVerticalScale,
+                prefs.clockFont,
+                prefs.clockLayout,
+                prefs.clockArrangement,
+            )
+            if (notifications.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .height(maxHeight * if (notificationsExpanded) 0.46f else 0.20f)
+                        .background(Color.Black.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
+                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { notificationsExpanded = !notificationsExpanded }
+                            .pointerInput(notificationsExpanded) {
+                                var total = 0f
+                                detectVerticalDragGestures(
+                                    onVerticalDrag = { _, dy -> total += dy },
+                                    onDragEnd = {
+                                        if (!notificationsExpanded && total < -28f) notificationsExpanded = true
+                                        else if (notificationsExpanded && total > 28f) notificationsExpanded = false
+                                        total = 0f
+                                    },
+                                    onDragCancel = { total = 0f },
+                                )
+                            }.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Notifikasi", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.weight(1f))
+                        Text("${notifications.size} · ${if (notificationsExpanded) "Tutup" else "Geser ke atas"}", color = Color.White.copy(.72f), fontSize = 10.sp)
+                    }
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f, fill = true),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        items(if (notificationsExpanded) notifications else notifications.take(2), key = { it.key }) { n ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { runCatching { n.contentIntent?.send() } },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0x99303030)),
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 9.dp)) {
+                                Text(n.header, color = Color.White.copy(.7f), fontSize = 10.sp, maxLines = 1)
+                                Text(n.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (n.text.isNotBlank()) Text(n.text, color = Color.White.copy(.86f), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                }
+            }
             Spacer(Modifier.weight(1f))
             if (prefs.showWidgets && !landscape) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -391,84 +469,126 @@ private fun HoislyLockScreen(
             Spacer(Modifier.height(12.dp))
             Box(Modifier.size(width = 120.dp, height = 5.dp).background(Color.White.copy(alpha = 0.95f), CircleShape))
         }
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxSize(),
-            userScrollEnabled = true,
-            beyondViewportPageCount = 1,
-        ) { page ->
-            if (page > 0) {
-                LockSwipePage(
-                    page = page,
-                    media = media,
-                    notifications = notifications,
-                    prefs = prefs,
-                    onUpdate = { change -> LockScreenPreferences.update(ctx, change) },
-                    onPickWallpaper = onPickWallpaper,
-                    onLiveWallpaper = {
-                        runCatching { ctx.startActivity(android.content.Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    },
-                    onReset = { LockScreenPreferences.reset(ctx) },
-                    context = ctx,
-                )
-            }
+        if (editorOpen) {
+            LockScreenInlineEditor(
+                prefs = prefs,
+                onUpdate = { change -> LockScreenPreferences.update(ctx, change) },
+                onClose = { editorOpen = false; clockEditorOpen = false },
+                clockEditorOpen = clockEditorOpen,
+                onOpenClock = { clockEditorOpen = true },
+                onBack = { clockEditorOpen = false },
+                onPickWallpaper = onPickWallpaper,
+            )
         }
-        if (pagerState.currentPage > 0) {
-            Row(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
-                    .background(Color.Black.copy(.42f), CircleShape).padding(horizontal = 12.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                listOf("Utama", "Musik", "Notifikasi", "Editor").forEachIndexed { index, label ->
-                    Text(
-                        label,
-                        color = if (pagerState.currentPage == index) Color.White else Color.White.copy(.55f),
-                        fontSize = 9.sp,
-                        modifier = Modifier.background(if (pagerState.currentPage == index) Color.White.copy(.16f) else Color.Transparent, CircleShape)
-                            .padding(horizontal = 5.dp, vertical = 3.dp),
-                    )
+    }
+}
+
+@Composable
+private fun LockScreenInlineEditor(
+    prefs: LockScreenPreferences,
+    onUpdate: ((LockScreenPreferences) -> LockScreenPreferences) -> Unit,
+    onClose: () -> Unit,
+    clockEditorOpen: Boolean,
+    onOpenClock: () -> Unit,
+    onBack: () -> Unit,
+    onPickWallpaper: () -> Unit,
+) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+        Column(
+            Modifier.fillMaxWidth().background(Color(0xF21A1A1A), RoundedCornerShape(26.dp)).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(if (clockEditorOpen) "Edit Clock" else "Edit Lockscreen", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            if (!clockEditorOpen) {
+                Text("Pilih elemen yang ingin diedit", color = Color.White.copy(.7f), fontSize = 12.sp)
+                Button(onClick = onOpenClock, modifier = Modifier.fillMaxWidth()) { Text("Clock") }
+                TextButton(onClick = onPickWallpaper, modifier = Modifier.fillMaxWidth()) { Text("Wallpaper", color = Color.White) }
+                Text("PIN, pola, dan biometrik tetap memakai keamanan layar Android.", color = Color.White.copy(.58f), fontSize = 11.sp)
+            } else {
+                TextButton(onClick = onBack) { Text("‹ Kembali", color = Color.White) }
+                Text("Ukuran · ${(prefs.clockScale * 100).toInt()}%", color = Color.White)
+                Slider(prefs.clockScale, { v -> onUpdate { it.copy(clockScale = v) } }, valueRange = .7f..2f)
+                Text("Panjang vertikal · ${(prefs.clockVerticalScale * 100).toInt()}%", color = Color.White)
+                Slider(prefs.clockVerticalScale, { v -> onUpdate { it.copy(clockVerticalScale = v) } }, valueRange = 1f..4f)
+                Text("Susunan angka", color = Color.White)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("HORIZONTAL" to "Sejajar", "MINUTES_BOTTOM" to "Menit bawah", "MINUTES_TOP" to "Menit atas").forEach { (key, label) ->
+                        FilterChip(selected = prefs.clockArrangement == key, onClick = { onUpdate { it.copy(clockArrangement = key) } }, label = { Text(label) })
+                    }
+                }
+                Text("Font style", color = Color.White)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("REGULAR" to "Regular", "MEDIUM" to "Medium", "BOLD" to "Bold").forEach { (key, label) ->
+                        FilterChip(selected = prefs.clockFont == key, onClick = { onUpdate { it.copy(clockFont = key) } }, label = { Text(label) })
+                    }
+                }
+                Text("Layout clock", color = Color.White)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("TOP" to "Atas", "CENTER" to "Tengah", "BOTTOM" to "Bawah").forEach { (key, label) ->
+                        FilterChip(selected = prefs.clockLayout == key, onClick = { onUpdate { it.copy(clockLayout = key) } }, label = { Text(label) })
+                    }
                 }
             }
+            TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) { Text("Selesai", color = Color.White) }
         }
     }
 }
 
 /** Jam liquid glass: huruf tinggi dan sempit, isi kaca bening dengan tepi terang dan bayangan lembut. */
 @Composable
-private fun LiquidClock(text: String, liquid: Boolean, sizeDp: androidx.compose.ui.unit.Dp, modifier: Modifier, tint: Color) {
-    // Ukuran dari dp (bukan sp) supaya jam tidak melebar ketika font sistem diperbesar.
+private fun LiquidClock(
+    text: String, liquid: Boolean, sizeDp: androidx.compose.ui.unit.Dp, modifier: Modifier, tint: Color,
+    verticalScale: Float, fontStyle: String, layout: String, arrangement: String,
+) {
     val size = with(androidx.compose.ui.platform.LocalDensity.current) { sizeDp.toSp() }
-    val base = androidx.compose.ui.text.TextStyle(
-        fontFamily = IosRegular, fontSize = size, lineHeight = size, letterSpacing = 2.sp, textAlign = TextAlign.Center,
-    )
+    val parts = text.split(":", limit = 2)
+    val top = if (parts.size == 2) parts[0] else text
+    val bottom = if (parts.size == 2) parts[1] else ""
+    val alignment = when (layout) { "TOP" -> Alignment.TopCenter; "BOTTOM" -> Alignment.BottomCenter; else -> Alignment.Center }
     Box(
-        modifier.fillMaxWidth().height(sizeDp * 0.98f).graphicsLayer { scaleX = 0.7f },
-        contentAlignment = Alignment.Center,
+        modifier.fillMaxWidth().height(sizeDp * (if (arrangement == "HORIZONTAL") 1.12f else 1.9f) * verticalScale),
+        contentAlignment = alignment,
     ) {
-        if (!liquid) {
-            Text(text, style = base.copy(color = tint.copy(alpha = 0.95f)), maxLines = 1, softWrap = false, modifier = Modifier.wrapContentWidth(unbounded = true))
+        if (arrangement == "HORIZONTAL") {
+            ClockFaceText(text, liquid, size, tint, fontStyle, Modifier.graphicsLayer { scaleY = verticalScale })
         } else {
-            // Bayangan lembut di bawah kaca.
-            Text(
-                text, maxLines = 1, softWrap = false, modifier = Modifier.wrapContentWidth(unbounded = true),
-                style = base.copy(color = Color.Transparent, shadow = androidx.compose.ui.graphics.Shadow(Color(0x66000000), androidx.compose.ui.geometry.Offset(0f, 6f), 24f)),
-            )
-            // Isi kaca: gradien bening, lebih terang di atas dan bawah.
-            Text(
-                text, maxLines = 1, softWrap = false, modifier = Modifier.wrapContentWidth(unbounded = true),
-                style = base.copy(
-                    brush = Brush.verticalGradient(listOf(tint.copy(alpha = 0.62f), tint.copy(alpha = 0.22f), tint.copy(alpha = 0.5f))),
-                ),
-            )
-            // Tepi terang (rim light).
-            Text(
-                text, maxLines = 1, softWrap = false, modifier = Modifier.wrapContentWidth(unbounded = true),
-                style = base.copy(
-                    brush = Brush.verticalGradient(listOf(tint.copy(alpha = 0.95f), tint.copy(alpha = 0.35f), tint.copy(alpha = 0.8f))),
-                    drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f),
-                ),
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                if (arrangement == "MINUTES_TOP") {
+                    ClockFaceText(bottom, liquid, size * 0.92f, tint, fontStyle, Modifier.graphicsLayer { scaleY = verticalScale })
+                    ClockFaceText(top, liquid, size * 0.92f, tint, fontStyle, Modifier.graphicsLayer { scaleY = verticalScale })
+                } else {
+                    ClockFaceText(top, liquid, size * 0.92f, tint, fontStyle, Modifier.graphicsLayer { scaleY = verticalScale })
+                    ClockFaceText(bottom, liquid, size * 0.92f, tint, fontStyle, Modifier.graphicsLayer { scaleY = verticalScale })
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun ClockFaceText(text: String, liquid: Boolean, size: androidx.compose.ui.unit.TextUnit, tint: Color, fontStyle: String, modifier: Modifier) {
+    val base = androidx.compose.ui.text.TextStyle(
+        fontFamily = when (fontStyle) { "MEDIUM" -> IosMedium; "BOLD" -> IosBold; else -> IosRegular },
+        fontSize = size, lineHeight = size * 0.92f, letterSpacing = 1.sp, textAlign = TextAlign.Center,
+    )
+    if (!liquid) {
+        Text(text, style = base.copy(color = tint), maxLines = 1, softWrap = false, modifier = modifier)
+    } else {
+        Text(
+            text, maxLines = 1, softWrap = false, modifier = modifier,
+            style = base.copy(color = Color.Transparent, shadow = androidx.compose.ui.graphics.Shadow(Color(0x66000000), androidx.compose.ui.geometry.Offset(0f, 5f), 18f)),
+        )
+        Text(
+            text, maxLines = 1, softWrap = false, modifier = modifier,
+            style = base.copy(brush = Brush.verticalGradient(listOf(tint.copy(alpha = 0.72f), tint.copy(alpha = 0.3f), tint.copy(alpha = 0.62f)))),
+        )
+        Text(
+            text, maxLines = 1, softWrap = false, modifier = modifier,
+            style = base.copy(
+                brush = Brush.verticalGradient(listOf(tint.copy(alpha = 0.95f), tint.copy(alpha = 0.35f), tint.copy(alpha = 0.8f))),
+                drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.4f),
+            ),
+        )
     }
 }
 

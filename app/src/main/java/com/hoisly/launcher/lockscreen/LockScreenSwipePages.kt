@@ -46,7 +46,7 @@ internal fun LockSwipePage(
 ) {
     when (page) {
         1 -> MusicPage(media, prefs.musicGlass, prefs.theme)
-        2 -> NotificationsPage(notifications.take(prefs.notificationLimit), context, prefs.notificationGlass, prefs.theme)
+        2 -> NotificationsPage(notifications, context, prefs.notificationGlass, prefs.theme)
         3 -> LockEditorPage(prefs, onUpdate, onPickWallpaper, onLiveWallpaper, onReset)
     }
 }
@@ -165,8 +165,7 @@ private fun LockEditorPage(
             item {
                 EditorCard("Notifikasi") {
                     EditorSwitch("Kartu Liquid Glass", prefs.notificationGlass) { v -> onUpdate { it.copy(notificationGlass = v) } }
-                    Text("Jumlah kartu: ${prefs.notificationLimit} / 6", color = Color.White, fontSize = 12.sp)
-                    Slider(prefs.notificationLimit.toFloat(), { v -> onUpdate { it.copy(notificationLimit = v.toInt().coerceIn(1, 6)) } }, valueRange = 1f..6f, steps = 4)
+                    Text("Semua notifikasi aktif ditampilkan tanpa batas jumlah kartu buatan HOISLY.", color = Color.White, fontSize = 12.sp)
                 }
             }
             item {
