@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import com.hoisly.launcher.data.AppInfo
 import com.hoisly.launcher.settings.LocalSettingsState
+import com.hoisly.launcher.ui.glass.GlassMode
+import com.hoisly.launcher.ui.glass.GlassProfile
+import com.hoisly.launcher.ui.glass.LocalGlassStyle
+import com.hoisly.launcher.ui.glass.glass
+import com.hoisly.launcher.ui.shape.IconShape
 import com.hoisly.launcher.ui.theme.Tokens
 import kotlin.math.roundToInt
 
@@ -78,6 +84,12 @@ fun AppIconImage(
     val badges = LocalBadges.current.takeIf { badge != IconBadge.None }
     val count = if (badges != null && badge == IconBadge.Shown) badgeCount(badges, app.badgeKey) else 0
     val label = if (count > 0) pluralStringResource(R.plurals.icon_badge_description, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), app.label, count) else app.label
+    // The Liquid Glass pack draws icons as a see-through tinted tile with an opaque glyph: the
+    // glass shader of the home screen is drawn under the bitmap, so the wallpaper refracts through.
+    val liquid = loader.packVariant == IosIconPack.Variant.Liquid
+    val glassStyle = LocalGlassStyle.current
+    val iconCorner = LocalSettingsState.current.iconCorner
+    CompositionLocalProvider(LocalGlassStyle provides if (liquid) glassStyle.copy(mode = GlassMode.Liquid) else glassStyle) {
     Spacer(
         modifier
             .size(size)
@@ -85,6 +97,7 @@ fun AppIconImage(
                 contentDescription = label
                 role = Role.Image
             }
+            .then(if (liquid) Modifier.glass(IconShape(iconCorner), profile = GlassProfile.Tile) else Modifier)
             .then(if (badges != null) Modifier.notificationBadge(count, badges.style == BadgeStyle.Dot) else Modifier)
             // The bitmap is read in the draw phase: loading it only redraws, never recomposes.
             .drawBehind {
@@ -97,6 +110,7 @@ fun AppIconImage(
                 )
             },
     )
+    }
 }
 
 /** Bitmap shown by [AppIconImage] and the cache key it was loaded for; the bitmap is snapshot state. */

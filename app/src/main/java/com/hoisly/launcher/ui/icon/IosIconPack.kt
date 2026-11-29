@@ -1,12 +1,14 @@
 package com.hoisly.launcher.ui.icon
 
 import android.content.res.Resources
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
 import com.hoisly.launcher.R
@@ -149,8 +151,19 @@ object IosIconPack {
     /** Number of Android packages that have a pack icon. */
     val size: Int get() = byPackage.size
 
+    /** The three bundled looks of the iOS pack. [id] is what Settings stores in `iconPackPackage`. */
+    enum class Variant(val id: String, val title: String, val subtitle: String) {
+        Light("hoisly:ios-light", "iOS Light", "Ikon iOS 26 terang, apa adanya"),
+        Dark("hoisly:ios-dark", "iOS Dark", "Latar digelapkan, simbol tetap terang"),
+        Liquid("hoisly:ios-liquid", "iOS Liquid Glass", "Kaca cair dengan shader liquid glass Hoisly");
+
+        companion object {
+            fun fromId(id: String?): Variant? = entries.firstOrNull { it.id == id }
+        }
+    }
+
     /** Renders the pack icon of [packageName] into a [sizePx] square, or `null` without a match or if decoding fails. */
-    fun load(resources: Resources, packageName: String, sizePx: Int): ImageBitmap? {
+    fun load(resources: Resources, packageName: String, sizePx: Int, variant: Variant = Variant.Light): ImageBitmap? {
         val id = drawableFor(packageName) ?: return null
         val options = BitmapFactory.Options().apply { inScaled = false }
         val source = BitmapFactory.decodeResource(resources, id, options) ?: return null
@@ -164,6 +177,151 @@ object IosIconPack {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         Canvas(out).drawBitmap(source, null, RectF(left, top, left + w, top + h), paint)
         source.recycle()
+        when (variant) {
+            Variant.Light -> Unit
+            Variant.Dark -> toDark(out)
+            Variant.Liquid -> toGlassTile(out)
+        }
         return out.asImageBitmap()
     }
+
+    // region Variants
+
+    /** Turns an already rendered, mutable icon into the Liquid look (see [toGlassTile]). */
+    fun glassify(image: ImageBitmap): ImageBitmap {
+        val bitmap = image.asAndroidBitmap()
+        if (bitmap.isMutable) toGlassTile(bitmap)
+        return image
+    }
+
+    private class Backdrop(val luma: Float, val saturation: Float, val r: Float, val g: Float, val b: Float)
+
+    /** Average colour of a thin ring near the icon's edge: what the artwork's backdrop looks like. */
+    private fun sampleBackdrop(px: IntArray, w: Int, h: Int): Backdrop {
+        val inset = (minOf(w, h) * 0.05f).toInt().coerceAtLeast(1)
+        var n = 0
+        var sr = 0f; var sg = 0f; var sb = 0f
+        fun add(x: Int, y: Int) {
+            val p = px[y.coerceIn(0, h - 1) * w + x.coerceIn(0, w - 1)]
+            if ((p ushr 24) < 200) return
+            sr += (p shr 16) and 0xFF; sg += (p shr 8) and 0xFF; sb += p and 0xFF; n++
+        }
+        val steps = 24
+        for (i in 1 until steps) {
+            val t = i / steps.toFloat()
+            val x = (t * (w - 1)).toInt()
+            val y = (t * (h - 1)).toInt()
+            add(x, inset * 3); add(x, h - 1 - inset * 3)
+            add(inset * 3, y); add(w - 1 - inset * 3, y)
+        }
+        if (n == 0) return Backdrop(0.5f, 1f, 128f, 128f, 128f)
+        val r = sr / n; val g = sg / n; val b = sb / n
+        val mx = maxOf(r, g, b); val mn = minOf(r, g, b)
+        val luma = (0.2126f * r + 0.7152f * g + 0.0722f * b) / 255f
+        return Backdrop(luma, if (mx <= 0f) 0f else (mx - mn) / mx, r, g, b)
+    }
+
+    /**
+     * Dark look: a light backdrop (Calendar, Gmail, ...) is inverted so the glyph turns bright
+     * on near-black; a coloured backdrop is darkened and its white glyph is kept. Pixels blend
+     * smoothly between the two by saturation, so antialiased edges stay clean.
+     */
+    private fun toDark(bitmap: Bitmap) {
+        val w = bitmap.width; val h = bitmap.height
+        val px = IntArray(w * h)
+        bitmap.getPixels(px, 0, w, 0, 0, w, h)
+        val bg = sampleBackdrop(px, w, h)
+        val lightBackdrop = bg.luma > 0.78f && bg.saturation < 0.16f
+        for (i in px.indices) {
+            val p = px[i]
+            val a = p ushr 24
+            if (a == 0) continue
+            val r = ((p shr 16) and 0xFF) / 255f
+            val g = ((p shr 8) and 0xFF) / 255f
+            val b = (p and 0xFF) / 255f
+            val mx = maxOf(r, g, b); val mn = minOf(r, g, b)
+            val sat = if (mx <= 0f) 0f else (mx - mn) / mx
+            val neutral = ((0.30f - sat) / 0.18f).coerceIn(0f, 1f)
+            val luma = 0.2126f * r + 0.7152f * g + 0.0722f * b
+            var or: Float; var og: Float; var ob: Float
+            if (lightBackdrop) {
+                // Neutral pixels flip (white plate to near-black, black glyph to white); colour stays.
+                val flipped = (1f - luma) * 0.90f + 0.05f
+                or = r + (flipped - r) * neutral
+                og = g + (flipped - g) * neutral
+                ob = b + (flipped - b) * neutral
+            } else {
+                // Colour is darkened; neutral (white) glyph pixels keep their brightness.
+                val k = 0.34f
+                or = r * k + (r - r * k) * neutral
+                og = g * k + (g - g * k) * neutral
+                ob = b * k + (b - b * k) * neutral
+            }
+            px[i] = (a shl 24) or
+                ((or.coerceIn(0f, 1f) * 255f + 0.5f).toInt() shl 16) or
+                ((og.coerceIn(0f, 1f) * 255f + 0.5f).toInt() shl 8) or
+                (ob.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+        }
+        bitmap.setPixels(px, 0, w, 0, 0, w, h)
+    }
+
+    /**
+     * Liquid look: the artwork's backdrop becomes a see-through, tinted layer and only the glyph
+     * stays opaque. The home screen draws Hoisly's Liquid Glass shader under this bitmap
+     * (see [com.hoisly.launcher.ui.icon.AppIconImage]), so the wallpaper refracts through the tile.
+     * The glyph is told from the backdrop by its distance to the backdrop colour of the same row.
+     */
+    private fun toGlassTile(bitmap: Bitmap) {
+        val w = bitmap.width; val h = bitmap.height
+        val px = IntArray(w * h)
+        bitmap.getPixels(px, 0, w, 0, 0, w, h)
+        val bg = sampleBackdrop(px, w, h)
+        val edge = (w * 0.07f).toInt().coerceIn(1, w / 4)
+        // Tile tint: the backdrop colour, a little more saturated, laid over the glass.
+        val tintR = bg.r / 255f; val tintG = bg.g / 255f; val tintB = bg.b / 255f
+        val tileAlpha = 0.46f
+        for (y in 0 until h) {
+            // Backdrop colour of this row: left and right edge, blended across the row.
+            fun rowAvg(x0: Int, x1: Int): FloatArray {
+                var sr = 0f; var sg = 0f; var sb = 0f; var n = 0
+                for (x in x0 until x1) {
+                    val p = px[y * w + x]
+                    if ((p ushr 24) < 200) continue
+                    sr += (p shr 16) and 0xFF; sg += (p shr 8) and 0xFF; sb += p and 0xFF; n++
+                }
+                return if (n == 0) floatArrayOf(bg.r, bg.g, bg.b) else floatArrayOf(sr / n, sg / n, sb / n)
+            }
+            val left = rowAvg(edge, edge * 2)
+            val right = rowAvg(w - edge * 2, w - edge)
+            for (x in 0 until w) {
+                val i = y * w + x
+                val p = px[i]
+                val a = (p ushr 24) / 255f
+                if (a <= 0f) continue
+                val t = x / (w - 1f)
+                val br = left[0] + (right[0] - left[0]) * t
+                val bgc = left[1] + (right[1] - left[1]) * t
+                val bb = left[2] + (right[2] - left[2]) * t
+                val pr = ((p shr 16) and 0xFF).toFloat()
+                val pg = ((p shr 8) and 0xFF).toFloat()
+                val pb = (p and 0xFF).toFloat()
+                val dist = maxOf(kotlin.math.abs(pr - br), kotlin.math.abs(pg - bgc), kotlin.math.abs(pb - bb)) / 255f
+                val glyph = ((dist - 0.10f) / 0.22f).coerceIn(0f, 1f)
+                val ta = tileAlpha * a
+                val ga = glyph * a
+                val outA = ga + ta * (1f - ga)
+                if (outA <= 0f) { px[i] = 0; continue }
+                val or = (pr / 255f * ga + tintR * ta * (1f - ga)) / outA
+                val og = (pg / 255f * ga + tintG * ta * (1f - ga)) / outA
+                val ob = (pb / 255f * ga + tintB * ta * (1f - ga)) / outA
+                px[i] = ((outA * 255f + 0.5f).toInt().coerceIn(0, 255) shl 24) or
+                    ((or.coerceIn(0f, 1f) * 255f + 0.5f).toInt() shl 16) or
+                    ((og.coerceIn(0f, 1f) * 255f + 0.5f).toInt() shl 8) or
+                    (ob.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+            }
+        }
+        bitmap.setPixels(px, 0, w, 0, 0, w, h)
+    }
+
+    // endregion
 }

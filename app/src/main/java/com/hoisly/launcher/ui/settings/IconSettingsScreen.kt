@@ -44,6 +44,7 @@ import com.hoisly.launcher.settings.IconArea
 import com.hoisly.launcher.settings.SettingsState
 import com.hoisly.launcher.ui.icon.ICON_TINT_PALETTE
 import com.hoisly.launcher.ui.icon.IconAppearance
+import com.hoisly.launcher.ui.icon.IosIconPack
 import com.hoisly.launcher.ui.icon.LocalIconLoader
 
 private val Defaults = SettingsState()
@@ -91,7 +92,18 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
                     value = scale,
                     valueText = percent(scale),
                     onValueChange = { scale = it },
-                    onValueChangeFinished = { vm.settings.update { it.copy(iconScale = scale) } },
+                    onValueChangeFinished = {
+                        // Home, dock and folders may carry their own size; the general slider
+                        // must win, otherwise it looks like the setting "doesn't change".
+                        vm.settings.update {
+                            it.copy(
+                                iconScale = scale,
+                                homeStyle = it.homeStyle.copy(iconScale = null),
+                                dockStyle = it.dockStyle.copy(iconScale = null),
+                                folderStyle = it.folderStyle.copy(iconScale = null),
+                            )
+                        }
+                    },
                     valueRange = SettingsState.MIN_ICON_SCALE..SettingsState.MAX_ICON_SCALE,
                 )
                 SliderRow(
@@ -111,15 +123,18 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
             }
         }
         item { SectionFooter(stringResource(R.string.icons_footer)) }
+        if (scale > 1.25f) {
+            item {
+                SectionFooter("Ukuran di atas 125% dibatasi lebar kolom dan tinggi baris grid. Untuk ikon sampai 300%, kurangi jumlah kolom di Pengaturan Grid.")
+            }
+        }
         item {
             SettingsCard {
                 NavRow(
                     Icons.Rounded.Wallpaper,
-                    "Third-party icon pack",
+                    "Icon pack",
                     onClick = { showIconPackPicker = true },
-                    value = settings.iconPackPackage?.let { packageName ->
-                        runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(packageName, 0)).toString() }.getOrNull()
-                    } ?: "Hoisly default",
+                    value = iconPackName(context, settings.iconPackPackage),
                 )
             }
         }
@@ -168,31 +183,22 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
         }
     }
     if (showIconPackPicker) {
-        val packs = remember(context) {
-            context.packageManager.getInstalledApplications(PackageManager.GET_META_DATA).mapNotNull { info ->
-                val hasAppFilter = runCatching {
-                    val pc = context.createPackageContext(info.packageName, 0)
-                    pc.resources.getIdentifier("appfilter", "xml", info.packageName) != 0 ||
-                        runCatching { pc.assets.open("appfilter.xml").use { true } }.getOrDefault(false)
-                }.getOrDefault(false)
-                if (hasAppFilter) info.packageName to context.packageManager.getApplicationLabel(info).toString() else null
-            }.sortedBy { it.second.lowercase() }
-        }
-        AlertDialog(
-            onDismissRequest = { showIconPackPicker = false },
-            title = { Text("Choose icon pack") },
-            text = {
-                androidx.compose.foundation.lazy.LazyColumn {
-                    item { TextButton(onClick = { vm.settings.update { it.copy(iconPackPackage = null) }; showIconPackPicker = false }) { Text("Hoisly default") } }
-                    packs.forEach { (pkg, label) ->
-                        item { TextButton(onClick = { vm.settings.update { it.copy(iconPackPackage = pkg) }; showIconPackPicker = false }) { Text(label) } }
-                    }
-                    if (packs.isEmpty()) item { Text("No compatible icon packs found. Install an icon pack that includes appfilter.xml.") }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showIconPackPicker = false }) { Text("Close") } },
+        IconPackPicker(
+            selected = settings.iconPackPackage,
+            apps = sampleApps(vm, 4),
+            onSelect = { id -> vm.settings.update { it.copy(iconPackPackage = id) } },
+            onDismiss = { showIconPackPicker = false },
         )
     }
+}
+
+/** Name of the selected pack for the row: a bundled look, an installed pack's label or the default. */
+private fun iconPackName(context: android.content.Context, pack: String?): String {
+    if (pack == null) return "Hoisly default"
+    IosIconPack.Variant.fromId(pack)?.let { return it.title }
+    return runCatching {
+        context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(pack, 0)).toString()
+    }.getOrDefault(pack)
 }
 
 /** "From wallpaper" followed by the palette; the selected one has a ring. Swatches show the vivid hue. */

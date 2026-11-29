@@ -43,12 +43,12 @@ fun IconPreviewRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .height(Tokens.IconSize * SettingsState.MAX_ICON_SCALE + 48.dp),
+            .height(PREVIEW_MAX_ICON + 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         apps.forEach { app ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                AppIconImage(app, Modifier.clip(IconShape(corner)), size = Tokens.IconSize * scale, renderSize = Tokens.IconSize * savedScale)
+                AppIconImage(app, Modifier.clip(IconShape(corner)), size = (Tokens.IconSize * scale).coerceAtMost(PREVIEW_MAX_ICON), renderSize = (Tokens.IconSize * savedScale).coerceAtMost(PREVIEW_MAX_ICON))
                 if (showLabels) {
                     Spacer(Modifier.height(6.dp))
                     IconLabel(settings.customLabels[app.key] ?: app.label, scale = labelScale)
@@ -57,6 +57,9 @@ fun IconPreviewRow(
         }
     }
 }
+
+/** The preview never draws an icon bigger than this, so 300% still fits the card. */
+private val PREVIEW_MAX_ICON = 112.dp
 
 /** Default / Dark / Tinted / Automatic as check rows, for use inside a [SettingsCard]. */
 @Composable

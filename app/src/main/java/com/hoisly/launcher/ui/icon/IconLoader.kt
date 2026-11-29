@@ -64,7 +64,13 @@ class IconLoader(
 ) {
     private val resources = activity.resources
     private val appContext = activity.applicationContext
-    @Volatile private var iconPackMappings: Pair<String, Map<String, String>>? = null
+    /** Parsed appfilter.xml of every icon pack seen so far; parsing is serialised so a burst of icons parses once. */
+    private val packMappings = java.util.concurrent.ConcurrentHashMap<String, PackMapping>()
+    private val packParseLock = Any()
+
+    /** Why the last third-party pack read failed (shown in the picker); null when it worked. */
+    @Volatile var lastPackError: String? = null
+        private set
 
     private val cache = object : LruCache<String, ImageBitmap>(MAX_CACHE_BYTES) {
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
@@ -78,6 +84,16 @@ class IconLoader(
     /** `null` while it waits for the wallpaper colors. Snapshot state, see the class docs. */
     private var spec: IconSpec? by mutableStateOf(prefs.iconSpec(baseSizePx, nightMode, wallpaper))
     private var customIcons: Map<String, Long> by mutableStateOf(prefs.customIcons)
+
+    /**
+     * The selected icon pack: null (Hoisly default), a bundled iOS look ([IosIconPack.Variant.id])
+     * or an installed pack's package name. Snapshot state, so choosing another pack redraws every
+     * icon at once (before, it only did so when some other icon setting changed too).
+     */
+    private var iconPack: String? by mutableStateOf(prefs.iconPackPackage)
+
+    /** The bundled iOS look in use, or null. Snapshot state. */
+    val packVariant: IosIconPack.Variant? get() = IosIconPack.Variant.fromId(iconPack)
 
     /** Key suffixes of the current spec; renders of an older spec are not cached. */
     @Volatile private var liveSuffixes: Set<String> = spec?.keySuffixes().orEmpty()
@@ -105,6 +121,7 @@ class IconLoader(
             settings.state.collect { state ->
                 prefs = state
                 customIcons = state.customIcons
+                iconPack = state.iconPackPackage
                 refresh()
             }
         }
@@ -142,55 +159,72 @@ class IconLoader(
         cache.snapshot().keys.forEach { key -> if (keep.none(key::endsWith)) cache.remove(key) }
     }
 
+    private fun keyFor(app: AppInfo, sizePx: Int, spec: IconSpec, pack: String?): String =
+        iconCacheKey(app.key, app.iconVersion, customIcons[app.key], sizePx, spec) + "@pack:${pack.orEmpty()}"
+
     /**
      * Cache key of the icon currently shown for [app], or `null` while the spec is not known yet.
-     * It changes with a custom icon, an app update or any setting baked into the bitmap, so
-     * callers can use it as an effect key to reload.
+     * It changes with a custom icon, an app update, the icon pack or any setting baked into the
+     * bitmap, so callers can use it as an effect key to reload.
      */
     fun cacheKey(app: AppInfo, sizePx: Int): String? {
         val spec = spec ?: return null
-        return iconCacheKey(app.key, app.iconVersion, customIcons[app.key], sizePx, spec) + "@pack:${prefs.iconPackPackage.orEmpty()}"
+        return keyFor(app, sizePx, spec, iconPack)
     }
 
     /** Returns the icon of [sizePx] if it is already rendered, without blocking. */
     fun cached(app: AppInfo, sizePx: Int): ImageBitmap? = cacheKey(app, sizePx)?.let(cache::get)
 
     /**
-     * Returns the cached icon or renders it (custom image first, then the app's own icon) off
-     * the main thread. `null` while the spec is not known yet.
+     * Returns the cached icon or renders it (custom image first, then the icon pack, then the
+     * app's own icon) off the main thread. `null` while the spec is not known yet.
      */
-    suspend fun load(app: AppInfo, sizePx: Int): ImageBitmap? {
+    suspend fun load(app: AppInfo, sizePx: Int): ImageBitmap? = loadForPack(app, sizePx, iconPack)
+
+    /** Like [load] for an explicit [pack], without selecting it: the icon pack picker previews with it. */
+    suspend fun loadForPack(app: AppInfo, sizePx: Int, pack: String?): ImageBitmap? {
         val spec = spec ?: return null
         val stamp = customIcons[app.key]
-        val key = iconCacheKey(app.key, app.iconVersion, stamp, sizePx, spec) + "@pack:${prefs.iconPackPackage.orEmpty()}"
+        val key = keyFor(app, sizePx, spec, pack)
         cache.get(key)?.let { return it }
         return withContext(Dispatchers.IO) {
             val density = resources.displayMetrics.densityDpi
-            // A selected third-party pack takes precedence. If it has no mapping for an app,
-            // keep that app's real icon instead of silently substituting Hoisly's monochrome pack.
-            // The bundled iOS pack is used only when the user has not selected an external pack.
-            val externalPackSelected = prefs.iconPackPackage != null
+            val variant = IosIconPack.Variant.fromId(pack)
+            val external = pack != null && variant == null
+            // Parsed once per pack; a failure is not cached so the next draw tries again.
+            val mapping = if (external) packMapping(pack!!) else null
+            val mappingFailed = external && mapping == null
+            val own = { drawable: Drawable, sp: IconSpec -> render(drawable, sp, sizePx) }
             val icon = stamp?.let { loadCustom(app, spec, sizePx) }
-                ?: loadThirdPartyIcon(app, spec, sizePx)
-                ?: if (externalPackSelected) {
-                    render(app.info.getIcon(density), spec, sizePx)
-                } else {
-                    IosIconPack.load(resources, app.packageName, sizePx)
-                        ?: render(app.info.getIcon(density), spec, sizePx)
+                ?: when {
+                    external -> mapping?.let { loadThirdPartyIcon(it, pack!!, app, spec, sizePx) }
+                        ?: own(app.info.getIcon(density), spec)
+                    variant != null -> IosIconPack.load(resources, app.packageName, sizePx, variant)
+                        ?: when (variant) {
+                            IosIconPack.Variant.Dark -> own(app.info.getIcon(density), spec.copy(style = IconStyle.Dark))
+                            IosIconPack.Variant.Liquid -> IosIconPack.glassify(own(app.info.getIcon(density), spec.copy(style = IconStyle.Plain)))
+                            IosIconPack.Variant.Light -> own(app.info.getIcon(density), spec.copy(style = IconStyle.Plain))
+                        }
+                    else -> IosIconPack.load(resources, app.packageName, sizePx) ?: own(app.info.getIcon(density), spec)
                 }
-            if (liveSuffixes.any(key::contains)) cache.put(key, icon)
+            if (!mappingFailed && liveSuffixes.any(key::contains)) cache.put(key, icon)
             icon
         }
     }
 
+    /** Number of icons the installed [pack] maps, 0 if it can't be read. */
+    suspend fun packIconCount(pack: String): Int = withContext(Dispatchers.IO) { packMapping(pack)?.byComponent?.size ?: 0 }
 
-    /** Loads standard ADW/Nova-style appfilter.xml mappings from a selected installed icon pack. */
-    private fun loadThirdPartyIcon(app: AppInfo, spec: IconSpec, sizePx: Int): ImageBitmap? {
-        val pack = prefs.iconPackPackage ?: return null
-        return runCatching {
-            val mapping = iconPackMappings?.takeIf { it.first == pack }?.second ?: run {
-                val parsed = HashMap<String, String>()
-                val packContext = appContext.createPackageContext(pack, Context.CONTEXT_IGNORE_SECURITY)
+    private class PackMapping(val byComponent: Map<String, String>, val byPackage: Map<String, String>)
+
+    /** The pack's appfilter.xml, parsed once and shared by every icon being loaded; `null` if unreadable. */
+    private fun packMapping(pack: String): PackMapping? {
+        packMappings[pack]?.let { return it }
+        synchronized(packParseLock) {
+            packMappings[pack]?.let { return it }
+            return try {
+                val byComponent = HashMap<String, String>()
+                val byPackage = HashMap<String, String>()
                 fun readMappings(parser: XmlPullParser) {
                     var event = parser.eventType
                     while (event != XmlPullParser.END_DOCUMENT) {
@@ -198,13 +232,18 @@ class IconLoader(
                             val component = parser.getAttributeValue(null, "component")
                             val drawable = parser.getAttributeValue(null, "drawable")
                             if (!component.isNullOrBlank() && !drawable.isNullOrBlank()) {
-                                val normalized = component.removePrefix("ComponentInfo{").removeSuffix("}")
-                                parsed[normalized] = drawable
+                                val normalized = component.trim().removePrefix("ComponentInfo{").removeSuffix("}")
+                                byComponent[normalized] = drawable
+                                // A second index by package: apps whose launcher activity differs
+                                // between versions or regions still get the pack's icon.
+                                val pkg = normalized.substringBefore('/')
+                                if (pkg.isNotEmpty()) byPackage.putIfAbsent(pkg, drawable)
                             }
                         }
                         event = parser.next()
                     }
                 }
+                val packContext = appContext.createPackageContext(pack, Context.CONTEXT_IGNORE_SECURITY)
                 val xmlId = packContext.resources.getIdentifier("appfilter", "xml", pack)
                 if (xmlId != 0) {
                     packContext.resources.getXml(xmlId).use(::readMappings)
@@ -215,26 +254,36 @@ class IconLoader(
                         readMappings(parser)
                     }
                 }
-                iconPackMappings = pack to parsed
-                parsed
+                lastPackError = null
+                PackMapping(byComponent, byPackage).also { packMappings[pack] = it }
+            } catch (e: Throwable) {
+                lastPackError = "$pack: ${e.javaClass.simpleName} ${e.message}"
+                android.util.Log.w("HoislyIconPack", "Cannot read appfilter.xml of $pack", e)
+                null
             }
+        }
+    }
+
+    /** The icon [pack] draws for [app], or `null` when it has none (the app then keeps its own). */
+    private fun loadThirdPartyIcon(mapping: PackMapping, pack: String, app: AppInfo, spec: IconSpec, sizePx: Int): ImageBitmap? =
+        runCatching {
             val component = app.component.flattenToString()
             val shortClass = app.component.className.removePrefix(app.packageName)
-            val drawableName = mapping[component]
-                ?: mapping["${app.packageName}/${app.component.className}"]
-                ?: mapping["${app.packageName}/$shortClass"]
-                ?: return null
+            val drawableName = mapping.byComponent[component]
+                ?: mapping.byComponent["${app.packageName}/${app.component.className}"]
+                ?: mapping.byComponent["${app.packageName}/$shortClass"]
+                ?: mapping.byPackage[app.packageName]
+                ?: return@runCatching null
             val packContext = appContext.createPackageContext(pack, Context.CONTEXT_IGNORE_SECURITY)
             val drawableId = packContext.resources.getIdentifier(drawableName, "drawable", pack)
                 .takeIf { it != 0 } ?: packContext.resources.getIdentifier(drawableName, "mipmap", pack)
-            if (drawableId == 0) return null
+            if (drawableId == 0) return@runCatching null
             val drawable = packContext.resources.getDrawable(drawableId, packContext.theme)
             // Icon-pack artwork is already designed by its author. Draw it onto a transparent
             // canvas instead of passing it through drawLegacy(), which adds an opaque white
             // plate behind transparent PNG icons. Also do not recolor a Liquid Glass pack.
             renderIconPack(drawable, spec, sizePx)
         }.getOrNull()
-    }
 
     private fun renderIconPack(drawable: Drawable, spec: IconSpec, sizePx: Int): ImageBitmap {
         val bitmap = createBitmap(sizePx, sizePx)
@@ -258,7 +307,10 @@ class IconLoader(
         return finish(icon, spec, s)
     }
 
-    fun clear(): Unit = cache.evictAll()
+    fun clear() {
+        packMappings.clear()
+        cache.evictAll()
+    }
 
     /** Renders any drawable into an icon-sized square bitmap in the current style. Also used for shortcut icons. */
     fun render(drawable: Drawable): ImageBitmap {
@@ -320,8 +372,8 @@ class IconLoader(
     }
 
     private companion object {
-        /** About 300 icons at the default size, fewer at bigger sizes. */
-        const val MAX_CACHE_BYTES = 36 * 1024 * 1024
+        /** About 600 icons at the default size; icons up to 300% are much bigger, so the cache is larger than it was. */
+        const val MAX_CACHE_BYTES = 72 * 1024 * 1024
     }
 }
 

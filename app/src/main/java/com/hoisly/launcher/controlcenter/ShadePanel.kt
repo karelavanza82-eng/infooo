@@ -79,11 +79,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Date
-import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.GlassSource
-import com.hoisly.launcher.ui.glass.GlassStyle
 import com.hoisly.launcher.ui.glass.LocalGlassSource
-import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.glass.WallpaperBlur
 
 private fun frac(v: Float, start: Float, end: Float) = ((v - start) / (end - start)).coerceIn(0f, 1f)
@@ -142,7 +139,6 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             LocalUnit provides unit,
             LocalPalette provides palette,
             LocalGlassSource provides glassSource,
-            LocalGlassStyle provides GlassStyle(mode = GlassMode.Liquid),
             LocalTileSizes provides tileSizes,
         ) {
             val pxPerU = with(LocalDensity.current) { 1.u.toPx() }

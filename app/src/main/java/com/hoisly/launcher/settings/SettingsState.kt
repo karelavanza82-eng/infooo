@@ -251,7 +251,7 @@ data class SettingsState(
         const val DEFAULT_MENU_DIM = 0.45f
         const val MAX_MENU_DIM = 0.85f
         const val MIN_ICON_SCALE = 0.75f
-        const val MAX_ICON_SCALE = 1.25f
+        const val MAX_ICON_SCALE = 3f
         const val DEFAULT_ICON_CORNER = 0.225f
         const val MAX_ICON_CORNER = 0.5f
         const val DEFAULT_TINT_SATURATION = 0.7f
