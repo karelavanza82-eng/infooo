@@ -16,6 +16,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CameraAlt
@@ -41,9 +44,12 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.blur
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,7 +77,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.hoisly.launcher.R
 import com.hoisly.launcher.controlcenter.MediaRepo
+import com.hoisly.launcher.controlcenter.NotifListener
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -81,6 +91,12 @@ import java.util.Locale
  */
 class HoislyLockScreenActivity : ComponentActivity() {
     private var torchEnabled = false
+    private val wallpaperPicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            runCatching { contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            LockScreenPreferences.update(this) { it.copy(wallpaperUri = uri.toString()) }
+        }
+    }
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) setTorch() else Toast.makeText(this, "Izin kamera diperlukan untuk senter", Toast.LENGTH_SHORT).show()
     }
@@ -125,7 +141,14 @@ class HoislyLockScreenActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    override fun onStart() {
+        super.onStart()
+        LockScreenPreferences.visible = true
+        LockScreenPreferences.lastLaunch.value = "Layar Hiosly tampil"
+    }
+
     override fun onStop() {
+        LockScreenPreferences.visible = false
         if (torchEnabled && checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             runCatching {
                 val manager = getSystemService(CameraManager::class.java)
@@ -183,6 +206,22 @@ class HoislyLockScreenActivity : ComponentActivity() {
     }
 }
 
+private fun decodeLockWallpaper(context: android.content.Context, uriString: String): android.graphics.Bitmap? {
+    val uri = android.net.Uri.parse(uriString)
+    val resolver = context.contentResolver
+    return runCatching {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+        val metrics = context.resources.displayMetrics
+        val targetW = (metrics.widthPixels * 1.5f).toInt().coerceAtLeast(720)
+        val targetH = (metrics.heightPixels * 1.5f).toInt().coerceAtLeast(1280)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= targetW && bounds.outHeight / (sample * 2) >= targetH) sample *= 2
+        val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1); inPreferredConfig = android.graphics.Bitmap.Config.RGB_565 }
+        resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
+    }.getOrNull()
+}
+
 private val IosRegular = FontFamily(Font(R.font.ios_sf_regular, FontWeight.Normal))
 private val IosMedium = FontFamily(Font(R.font.ios_sf_medium, FontWeight.Medium))
 private val IosBold = FontFamily(Font(R.font.ios_sf_bold, FontWeight.Bold))
@@ -200,19 +239,18 @@ private fun HoislyLockScreen(onUnlock: () -> Unit, onTorch: () -> Unit, onCamera
         }
     }
     val loc = Locale("id", "ID")
-    val clock = remember(now) { SimpleDateFormat("HH:mm", loc).format(now) }
+    val clock = remember(now, prefs.clock24Hour) { SimpleDateFormat(if (prefs.clock24Hour) "HH:mm" else "h:mm", loc).format(now) }
     val date = remember(now) { SimpleDateFormat("EEE, d", loc).format(now).replaceFirstChar { it.titlecase(loc) } }
     val pull by animateFloatAsState(
         targetValue = (dragDistance / 180f).coerceIn(0f, 1f),
         animationSpec = tween(180, easing = FastOutSlowInEasing),
         label = "unlockPull",
     )
-    val custom = remember(prefs.wallpaperUri) {
-        if (prefs.wallpaperUri.isBlank()) null else runCatching {
-            ctx.contentResolver.openInputStream(android.net.Uri.parse(prefs.wallpaperUri))?.use {
-                android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap()
-            }
-        }.getOrNull()
+    // Decode wallpaper off the main thread and sample it to the screen size to avoid bitmap OOM.
+    val custom by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, prefs.wallpaperUri) {
+        value = if (prefs.wallpaperUri.isBlank()) null else withContext(Dispatchers.IO) {
+            decodeLockWallpaper(ctx, prefs.wallpaperUri)?.asImageBitmap()
+        }
     }
     val battery = remember(now) {
         val i = ctx.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
@@ -221,6 +259,8 @@ private fun HoislyLockScreen(onUnlock: () -> Unit, onTorch: () -> Unit, onCamera
         if (l < 0) 0 else l * 100 / sc
     }
     val media by MediaRepo.items.collectAsState()
+    val notifications by NotifListener.items.collectAsState()
+    val pagerState = rememberPagerState(pageCount = { 4 })
 
     BoxWithConstraints(
         Modifier.fillMaxSize().pointerInput(Unit) {
@@ -241,19 +281,19 @@ private fun HoislyLockScreen(onUnlock: () -> Unit, onTorch: () -> Unit, onCamera
         val clockSize = (minOf(maxWidth.value * 0.47f, maxHeight.value * if (landscape) 0.5f else 0.3f) * prefs.clockScale).dp
         val topPad = if (landscape) 24.dp else maxOf(48.dp, maxHeight * 0.07f)
         if (custom != null) {
-            Image(custom, null, modifier = Modifier.fillMaxSize().scale(1.04f), contentScale = ContentScale.Crop)
+            Image(custom, null, modifier = Modifier.fillMaxSize().scale(1.04f).blur(prefs.wallpaperBlur.dp), contentScale = ContentScale.Crop)
         } else {
             Image(
                 painter = painterResource(R.drawable.ios26_lock_wallpaper),
                 contentDescription = "Wallpaper Hiosly",
-                modifier = Modifier.fillMaxSize().scale(1.04f),
+                modifier = Modifier.fillMaxSize().scale(1.04f).blur(prefs.wallpaperBlur.dp),
                 contentScale = ContentScale.Crop,
             )
         }
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = prefs.dim)))
 
         Column(
-            Modifier.fillMaxSize()
+            Modifier.fillMaxSize().graphicsLayer { alpha = if (pagerState.currentPage == 0) 1f else 0f }
                 .windowInsetsPadding(WindowInsets.displayCutout)
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(horizontal = (20 * s).dp)
@@ -270,7 +310,7 @@ private fun HoislyLockScreen(onUnlock: () -> Unit, onTorch: () -> Unit, onCamera
                 }
             }
             Spacer(Modifier.height(4.dp))
-            LiquidClock(clock, prefs.liquidClock, clockSize, Modifier.scale(1f - pull * 0.06f))
+            LiquidClock(clock, prefs.liquidClock, clockSize, Modifier.scale(1f - pull * 0.06f), Color(prefs.clockColor))
             Spacer(Modifier.weight(1f))
             if (prefs.showWidgets && !landscape) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -287,18 +327,39 @@ private fun HoislyLockScreen(onUnlock: () -> Unit, onTorch: () -> Unit, onCamera
                         }
                     }
                     val item = media.firstOrNull()
-                    Box(
-                        Modifier.size((76 * s).dp).background(Color.White, CircleShape).clickable(enabled = item != null) {
-                            item?.let { MediaRepo.command(it.token, if (it.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY) }
-                        },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            if (item?.playing == true) Icons.Rounded.Pause else Icons.Rounded.MusicNote, "Musik",
-                            tint = Color.Black, modifier = Modifier.size(38.dp),
-                        )
+                    if (item != null) {
+                        Column(
+                            Modifier.weight(1.65f).padding(start = 10.dp)
+                                .background(Color.Black.copy(alpha = 0.34f), androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                                .padding(9.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(52.dp).background(Color.White.copy(alpha = 0.16f), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                                    if (item.art != null) Image(item.art, contentDescription = "Cover ${item.title}", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    else Icon(Icons.Rounded.MusicNote, null, tint = Color.White, modifier = Modifier.size(26.dp))
+                                }
+                                Column(Modifier.weight(1f).padding(horizontal = 9.dp)) {
+                                    Text(item.title, color = Color.White, fontFamily = IosBold, fontSize = 12.sp, maxLines = 1)
+                                    Text(item.artist, color = Color.White.copy(alpha = 0.76f), fontFamily = IosRegular, fontSize = 10.sp, maxLines = 1)
+                                    Spacer(Modifier.height(6.dp))
+                                    val progress = if (item.duration > 0) (item.positionAt(android.os.SystemClock.elapsedRealtime()).toFloat() / item.duration).coerceIn(0f, 1f) else 0f
+                                    Box(Modifier.fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.3f), CircleShape)) {
+                                        Box(Modifier.fillMaxWidth(progress).height(3.dp).background(Color.White, CircleShape))
+                                    }
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Icons.Rounded.SkipPrevious, "Sebelumnya", tint = Color.White, modifier = Modifier.size(22.dp).clickable { MediaRepo.command(item.token, MediaRepo.Cmd.PREV) })
+                                    Icon(if (item.playing) Icons.Rounded.Pause else Icons.Rounded.MusicNote, "Putar atau jeda", tint = Color.White, modifier = Modifier.size(24.dp).clickable { MediaRepo.command(item.token, if (item.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY) })
+                                    Icon(Icons.Rounded.SkipNext, "Berikutnya", tint = Color.White, modifier = Modifier.size(22.dp).clickable { MediaRepo.command(item.token, MediaRepo.Cmd.NEXT) })
+                                }
+                            }
+                        }
+                    } else {
+                        Box(Modifier.size((58 * s).dp).background(Color.White.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.MusicNote, "Tidak ada musik", tint = Color.White, modifier = Modifier.size(28.dp))
+                        }
                     }
-                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.weight(0.2f))
                 }
                 Spacer(Modifier.height(14.dp))
             }
@@ -316,12 +377,51 @@ private fun HoislyLockScreen(onUnlock: () -> Unit, onTorch: () -> Unit, onCamera
             Spacer(Modifier.height(12.dp))
             Box(Modifier.size(width = 120.dp, height = 5.dp).background(Color.White.copy(alpha = 0.95f), CircleShape))
         }
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            userScrollEnabled = true,
+            beyondViewportPageCount = 1,
+        ) { page ->
+            if (page > 0) {
+                LockSwipePage(
+                    page = page,
+                    media = media,
+                    notifications = notifications,
+                    prefs = prefs,
+                    onUpdate = { change -> LockScreenPreferences.update(ctx, change) },
+                    onPickWallpaper = { wallpaperPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onLiveWallpaper = {
+                        runCatching { ctx.startActivity(android.content.Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    },
+                    onReset = { LockScreenPreferences.reset(ctx) },
+                    context = ctx,
+                )
+            }
+        }
+        if (pagerState.currentPage > 0) {
+            Row(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
+                    .background(Color.Black.copy(.42f), CircleShape).padding(horizontal = 12.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                listOf("Utama", "Musik", "Notifikasi", "Editor").forEachIndexed { index, label ->
+                    Text(
+                        label,
+                        color = if (pagerState.currentPage == index) Color.White else Color.White.copy(.55f),
+                        fontSize = 9.sp,
+                        modifier = Modifier.background(if (pagerState.currentPage == index) Color.White.copy(.16f) else Color.Transparent, CircleShape)
+                            .padding(horizontal = 5.dp, vertical = 3.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
 /** Jam liquid glass: huruf tinggi dan sempit, isi kaca bening dengan tepi terang dan bayangan lembut. */
 @Composable
-private fun LiquidClock(text: String, liquid: Boolean, sizeDp: androidx.compose.ui.unit.Dp, modifier: Modifier) {
+private fun LiquidClock(text: String, liquid: Boolean, sizeDp: androidx.compose.ui.unit.Dp, modifier: Modifier, tint: Color) {
     // Ukuran dari dp (bukan sp) supaya jam tidak melebar ketika font sistem diperbesar.
     val size = with(androidx.compose.ui.platform.LocalDensity.current) { sizeDp.toSp() }
     val base = androidx.compose.ui.text.TextStyle(
@@ -332,7 +432,7 @@ private fun LiquidClock(text: String, liquid: Boolean, sizeDp: androidx.compose.
         contentAlignment = Alignment.Center,
     ) {
         if (!liquid) {
-            Text(text, style = base.copy(color = Color.White.copy(alpha = 0.95f)), maxLines = 1, softWrap = false, modifier = Modifier.wrapContentWidth(unbounded = true))
+            Text(text, style = base.copy(color = tint.copy(alpha = 0.95f)), maxLines = 1, softWrap = false, modifier = Modifier.wrapContentWidth(unbounded = true))
         } else {
             // Bayangan lembut di bawah kaca.
             Text(
@@ -343,14 +443,14 @@ private fun LiquidClock(text: String, liquid: Boolean, sizeDp: androidx.compose.
             Text(
                 text, maxLines = 1, softWrap = false, modifier = Modifier.wrapContentWidth(unbounded = true),
                 style = base.copy(
-                    brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.62f), Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.5f))),
+                    brush = Brush.verticalGradient(listOf(tint.copy(alpha = 0.62f), tint.copy(alpha = 0.22f), tint.copy(alpha = 0.5f))),
                 ),
             )
             // Tepi terang (rim light).
             Text(
                 text, maxLines = 1, softWrap = false, modifier = Modifier.wrapContentWidth(unbounded = true),
                 style = base.copy(
-                    brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.8f))),
+                    brush = Brush.verticalGradient(listOf(tint.copy(alpha = 0.95f), tint.copy(alpha = 0.35f), tint.copy(alpha = 0.8f))),
                     drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f),
                 ),
             )

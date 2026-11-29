@@ -78,16 +78,54 @@ class ShadeService : AccessibilityService(), TileHost {
 
     /** Menampilkan lockscreen Hiosly di atas Keyguard. Android tetap memegang kunci dan autentikasi. */
     private fun showHoislyLockScreen() {
-        com.hoisly.launcher.lockscreen.LockScreenPreferences.init(this)
-        if (!com.hoisly.launcher.lockscreen.LockScreenPreferences.state.value.enabled) return
-        val km = getSystemService(android.app.KeyguardManager::class.java)
-        if (km?.isKeyguardLocked != true) return
+        val prefs = com.hoisly.launcher.lockscreen.LockScreenPreferences
+        prefs.init(this)
+        if (!prefs.state.value.enabled) {
+            prefs.lastLaunch.value = "Lock Screen Hiosly belum diaktifkan di pengaturan"
+            return
+        }
+        val intent = Intent(this, com.hoisly.launcher.lockscreen.HoislyLockScreenActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         try {
-            startActivity(
-                Intent(this, com.hoisly.launcher.lockscreen.HoislyLockScreenActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            startActivity(intent)
+            prefs.lastLaunch.value = "startActivity dipanggil saat layar menyala"
+        } catch (e: Exception) {
+            prefs.lastLaunch.value = "startActivity gagal: ${e.javaClass.simpleName}"
+        }
+        // Cadangan: jika Android memblokir peluncuran dari latar belakang, pakai full-screen intent.
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (!prefs.visible) postLockScreenFullScreenIntent(intent)
+        }, 700)
+    }
+
+    private fun postLockScreenFullScreenIntent(intent: Intent) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                com.hoisly.launcher.lockscreen.LockScreenPreferences.lastLaunch.value =
+                    "Diblokir Android. Izinkan notifikasi Hiosly agar cadangan full-screen bisa jalan"
+                return
+            }
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            nm.createNotificationChannel(
+                android.app.NotificationChannel("hoisly_lockscreen", "Lock Screen Hiosly", android.app.NotificationManager.IMPORTANCE_HIGH),
             )
-        } catch (_: Exception) {
+            val pi = android.app.PendingIntent.getActivity(
+                this, 4242, intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+            )
+            val n = android.app.Notification.Builder(this, "hoisly_lockscreen")
+                .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+                .setContentTitle("Lock Screen Hiosly")
+                .setCategory(android.app.Notification.CATEGORY_ALARM)
+                .setFullScreenIntent(pi, true)
+                .setAutoCancel(true)
+                .build()
+            nm.notify(4242, n)
+            com.hoisly.launcher.lockscreen.LockScreenPreferences.lastLaunch.value = "Cadangan full-screen intent dikirim"
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ nm.cancel(4242) }, 2500)
+        } catch (e: Exception) {
+            com.hoisly.launcher.lockscreen.LockScreenPreferences.lastLaunch.value = "Cadangan gagal: ${e.javaClass.simpleName}"
         }
     }
 
