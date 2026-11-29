@@ -14,6 +14,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -63,6 +64,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -88,6 +90,13 @@ import androidx.core.view.WindowCompat
 import com.hoisly.launcher.R
 import com.hoisly.launcher.controlcenter.MediaRepo
 import com.hoisly.launcher.controlcenter.NotifListener
+import com.hoisly.launcher.ui.glass.GlassMode
+import com.hoisly.launcher.ui.glass.GlassProfile
+import com.hoisly.launcher.ui.glass.GlassStyle
+import com.hoisly.launcher.ui.glass.LocalGlassSource
+import com.hoisly.launcher.ui.glass.LocalGlassStyle
+import com.hoisly.launcher.ui.glass.WallpaperBlur
+import com.hoisly.launcher.ui.glass.glass
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -132,14 +141,12 @@ class HoislyLockScreenActivity : ComponentActivity() {
                 onUnlock = ::requestSystemUnlock,
                 onTorch = ::toggleTorch,
                 onCamera = {
-                    val cameraIntent = android.content.Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-                    val captureIntent = android.content.Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                    val capture = android.content.Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                    val cameraApp = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory("android.intent.category.APP_CAMERA")
                     runCatching {
-                        when {
-                            cameraIntent.resolveActivity(packageManager) != null -> startActivity(cameraIntent)
-                            captureIntent.resolveActivity(packageManager) != null -> startActivity(captureIntent)
-                            else -> error("Kamera tidak tersedia")
-                        }
+                        if (capture.resolveActivity(packageManager) != null) startActivity(capture)
+                        else if (cameraApp.resolveActivity(packageManager) != null) startActivity(cameraApp)
+                        else error("Kamera tidak tersedia")
                     }.onFailure {
                         Toast.makeText(this, "Kamera tidak tersedia", Toast.LENGTH_SHORT).show()
                     }
@@ -294,7 +301,16 @@ private fun HoislyLockScreen(
     }
     val media by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
+    // Reuse HOISLY's shared wallpaper glass renderer (Frosted fallback on unsupported devices).
+    val glassState = produceState<com.hoisly.launcher.ui.glass.GlassSource?>(null) {
+        value = withContext(Dispatchers.IO) { runCatching { WallpaperBlur.load(ctx) }.getOrNull() }
+    }
+    val lockGlass = glassState.value
 
+    CompositionLocalProvider(
+        LocalGlassSource provides lockGlass,
+        LocalGlassStyle provides GlassStyle(mode = GlassMode.Liquid),
+    ) {
     BoxWithConstraints(
         Modifier.fillMaxSize().pointerInput(Unit) {
             detectVerticalDragGestures(
@@ -314,12 +330,10 @@ private fun HoislyLockScreen(
         },
     ) {
         // Responsif: semua ukuran mengikuti lebar dan tinggi layar, orientasi, dan area aman (notch, navigasi).
-        val screenMaxHeight = maxHeight
-        val screenMaxWidth = maxWidth
-        val landscape = screenMaxWidth > screenMaxHeight
-        val s = (minOf(screenMaxWidth.value, screenMaxHeight.value * if (landscape) 1.8f else 0.56f) / 360f).coerceIn(0.75f, 1.4f)
-        val clockSize = (minOf(screenMaxWidth.value * 0.47f, screenMaxHeight.value * if (landscape) 0.5f else 0.3f) * prefs.clockScale).dp
-        val topPad = if (landscape) 24.dp else maxOf(48.dp, screenMaxHeight * 0.07f)
+        val landscape = maxWidth > maxHeight
+        val s = (minOf(maxWidth.value, maxHeight.value * if (landscape) 1.8f else 0.56f) / 360f).coerceIn(0.75f, 1.4f)
+        val clockSize = (minOf(maxWidth.value * 0.47f, maxHeight.value * if (landscape) 0.5f else 0.3f) * prefs.clockScale).dp
+        val topPad = if (landscape) 24.dp else maxOf(48.dp, maxHeight * 0.07f)
         if (customBitmap != null) {
             Image(customBitmap, null, modifier = Modifier.fillMaxSize().scale(1.04f).blur(prefs.wallpaperBlur.dp), contentScale = ContentScale.Crop)
         } else {
@@ -363,7 +377,7 @@ private fun HoislyLockScreen(
                 Spacer(Modifier.height(8.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth()
-                        .height(screenMaxHeight * if (notificationsExpanded) 0.46f else 0.20f)
+                        .height(maxHeight * (if (notificationsExpanded) 0.46f else 0.20f))
                         .background(Color.Black.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
                         .padding(horizontal = 6.dp, vertical = 5.dp),
                 ) {
@@ -485,6 +499,7 @@ private fun HoislyLockScreen(
             )
         }
     }
+    }
 }
 
 @Composable
@@ -497,43 +512,121 @@ private fun LockScreenInlineEditor(
     onBack: () -> Unit,
     onPickWallpaper: () -> Unit,
 ) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
-        Column(
-            Modifier.fillMaxWidth().background(Color(0xF21A1A1A), RoundedCornerShape(26.dp)).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    var tab by remember { mutableStateOf("Time") }
+    var selectedElement by remember { mutableStateOf("Clock") }
+    val colors = listOf(
+        0xFFFFFFFF, 0xFFF4F1E8, 0xFFFFD54F, 0xFFFF8A80, 0xFFFFB74D,
+        0xFF80D8FF, 0xFF80CBC4, 0xFFB9F6CA, 0xFFE1BEE7, 0xFF212121,
+    )
+    val fontChoices = listOf(
+        "REGULAR" to "12 12", "MEDIUM" to "12 12", "BOLD" to "12 12",
+        "INTER" to "12 12", "INTER_MEDIUM" to "12 12", "INTER_BOLD" to "12 12",
+    )
+    Box(Modifier.fillMaxSize().background(Color(0x30000000))) {
+        // Editing chrome follows the reference video: complete/customize at top and live selection frame.
+        Row(
+            Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = 18.dp, vertical = 22.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(if (clockEditorOpen) "Edit Clock" else "Edit Lockscreen", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            if (!clockEditorOpen) {
-                Text("Pilih elemen yang ingin diedit", color = Color.White.copy(.7f), fontSize = 12.sp)
-                Button(onClick = onOpenClock, modifier = Modifier.fillMaxWidth()) { Text("Clock") }
-                TextButton(onClick = onPickWallpaper, modifier = Modifier.fillMaxWidth()) { Text("Wallpaper", color = Color.White) }
-                Text("PIN, pola, dan biometrik tetap memakai keamanan layar Android.", color = Color.White.copy(.58f), fontSize = 11.sp)
-            } else {
-                TextButton(onClick = onBack) { Text("‹ Kembali", color = Color.White) }
-                Text("Ukuran · ${(prefs.clockScale * 100).toInt()}%", color = Color.White)
-                Slider(prefs.clockScale, { v -> onUpdate { it.copy(clockScale = v) } }, valueRange = .7f..2f)
-                Text("Panjang vertikal · ${(prefs.clockVerticalScale * 100).toInt()}%", color = Color.White)
-                Slider(prefs.clockVerticalScale, { v -> onUpdate { it.copy(clockVerticalScale = v) } }, valueRange = 1f..4f)
-                Text("Susunan angka", color = Color.White)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("HORIZONTAL" to "Sejajar", "MINUTES_BOTTOM" to "Menit bawah", "MINUTES_TOP" to "Menit atas").forEach { (key, label) ->
-                        FilterChip(selected = prefs.clockArrangement == key, onClick = { onUpdate { it.copy(clockArrangement = key) } }, label = { Text(label) })
+            TextButton(onClick = onClose) { Text("Complete", color = Color(0xFF8AB4FF), fontWeight = FontWeight.SemiBold) }
+            Text("Customize", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            TextButton(onClick = onPickWallpaper) { Text("Wallpaper", color = Color.White) }
+        }
+
+        // Selectable preview targets. Tap an element to switch the inline editor tab.
+        Column(
+            Modifier.align(Alignment.TopCenter).padding(top = 66.dp).fillMaxWidth(0.88f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.fillMaxWidth().border(1.dp, Color.White.copy(.72f), RoundedCornerShape(16.dp)).clickable { tab = "Date" }.padding(8.dp), contentAlignment = Alignment.Center) {
+                Text("Sunday, November 29", color = Color.White.copy(.88f), fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(5.dp))
+            Box(Modifier.fillMaxWidth().border(1.dp, Color.White, RoundedCornerShape(16.dp)).clickable { tab = "Time" }.padding(vertical = 3.dp), contentAlignment = Alignment.Center) {
+                Text("10:05", color = Color.White, fontSize = 62.sp, fontFamily = IosRegular, textAlign = TextAlign.Center)
+            }
+            Spacer(Modifier.height(7.dp))
+            Row(Modifier.fillMaxWidth().border(1.dp, Color.White.copy(.65f), RoundedCornerShape(14.dp)).clickable { tab = "Utilities" }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.PhoneAndroid, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.size(6.dp))
+                Text("63%  ·  Battery and widgets", color = Color.White, fontSize = 11.sp)
+            }
+        }
+
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .glass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), Color(0x66E9EAF0), GlassProfile.Panel)
+                .background(Color(0x3DE8EAF0), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .padding(start = 17.dp, end = 17.dp, top = 10.dp, bottom = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 38.dp, height = 4.dp).background(Color.White.copy(.75f), CircleShape))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                listOf("Date", "Time", "Utilities").forEach { item ->
+                    TextButton(onClick = { tab = item; selectedElement = item }) {
+                        Text(item, color = if (tab == item) Color(0xFF1769D2) else Color(0xFF34343A), fontWeight = if (tab == item) FontWeight.Bold else FontWeight.Medium)
                     }
                 }
-                Text("Font style", color = Color.White)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("REGULAR" to "Regular", "MEDIUM" to "Medium", "BOLD" to "Bold").forEach { (key, label) ->
-                        FilterChip(selected = prefs.clockFont == key, onClick = { onUpdate { it.copy(clockFont = key) } }, label = { Text(label) })
+                TextButton(onClick = onClose) { Text("×", color = Color.DarkGray, fontSize = 20.sp) }
+            }
+            when (tab) {
+                "Date" -> {
+                    Text("Date style", color = Color(0xFF25252B), fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = prefs.showDate, onClick = { onUpdate { it.copy(showDate = true) } }, label = { Text("Show date") })
+                        FilterChip(selected = !prefs.showDate, onClick = { onUpdate { it.copy(showDate = false) } }, label = { Text("Hide date") })
+                    }
+                    Text("Date appears above the clock in the live lockscreen.", color = Color(0xFF55555D), fontSize = 11.sp)
+                }
+                "Time" -> {
+                    Text("Font", color = Color(0xFF25252B), fontWeight = FontWeight.SemiBold)
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(fontChoices, key = { it.first }) { (key, preview) ->
+                            val selected = prefs.clockFont == key
+                            Card(
+                                Modifier.size(width = 76.dp, height = 58.dp).clickable { onUpdate { it.copy(clockFont = key) } },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFFD8E8FF) else Color(0x55FFFFFF)),
+                            ) {
+                                Text(preview, Modifier.fillMaxSize().padding(5.dp), textAlign = TextAlign.Center, color = Color(0xFF22232A), fontSize = 19.sp,
+                                    fontWeight = when (key) { "BOLD", "INTER_BOLD" -> FontWeight.Bold; "MEDIUM", "INTER_MEDIUM" -> FontWeight.Medium; else -> FontWeight.Normal })
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Appearance", color = Color(0xFF25252B), fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            FilterChip(selected = !prefs.liquidClock, onClick = { onUpdate { it.copy(liquidClock = false, clockStyle = "NORMAL") } }, label = { Text("Normal") })
+                            FilterChip(selected = prefs.liquidClock, onClick = { onUpdate { it.copy(liquidClock = true, clockStyle = "LIQUID") } }, label = { Text("Glass") })
+                        }
+                    }
+                    Text("Layout", color = Color(0xFF25252B), fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf("HORIZONTAL" to "10:05", "MINUTES_BOTTOM" to "10\n05", "MINUTES_TOP" to "05\n10").forEach { (key, label) ->
+                            FilterChip(selected = prefs.clockArrangement == key, onClick = { onUpdate { it.copy(clockArrangement = key) } }, label = { Text(label) })
+                        }
+                    }
+                    Text("Size  ${(prefs.clockScale * 100).toInt()}%", color = Color(0xFF25252B), fontSize = 12.sp)
+                    Slider(value = prefs.clockScale, onValueChange = { v -> onUpdate { it.copy(clockScale = v) } }, valueRange = 0.7f..2f)
+                    Text("Height  ${(prefs.clockVerticalScale * 100).toInt()}%", color = Color(0xFF25252B), fontSize = 12.sp)
+                    Slider(value = prefs.clockVerticalScale, onValueChange = { v -> onUpdate { it.copy(clockVerticalScale = v) } }, valueRange = 1f..4f)
+                    Text("Color", color = Color(0xFF25252B), fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        colors.forEach { color ->
+                            Box(Modifier.size(23.dp).background(Color(color), CircleShape).border(if (prefs.clockColor == color) 2.dp else 0.dp, Color(0xFF3478D4), CircleShape).clickable { onUpdate { it.copy(clockColor = color) } })
+                        }
                     }
                 }
-                Text("Layout clock", color = Color.White)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("TOP" to "Atas", "CENTER" to "Tengah", "BOTTOM" to "Bawah").forEach { (key, label) ->
-                        FilterChip(selected = prefs.clockLayout == key, onClick = { onUpdate { it.copy(clockLayout = key) } }, label = { Text(label) })
+                else -> {
+                    Text("Widgets & shortcuts", color = Color(0xFF25252B), fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        FilterChip(selected = prefs.showWidgets, onClick = { onUpdate { it.copy(showWidgets = !it.showWidgets) } }, label = { Text("Battery / Media") })
+                        FilterChip(selected = prefs.showShortcuts, onClick = { onUpdate { it.copy(showShortcuts = !it.showShortcuts) } }, label = { Text("Camera / Flash") })
                     }
+                    Text("System PIN, pattern and biometrics stay protected by Android Keyguard.", color = Color(0xFF55555D), fontSize = 11.sp)
                 }
             }
-            TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) { Text("Selesai", color = Color.White) }
         }
     }
 }
@@ -572,7 +665,13 @@ private fun LiquidClock(
 @Composable
 private fun ClockFaceText(text: String, liquid: Boolean, size: androidx.compose.ui.unit.TextUnit, tint: Color, fontStyle: String, modifier: Modifier) {
     val base = androidx.compose.ui.text.TextStyle(
-        fontFamily = when (fontStyle) { "MEDIUM" -> IosMedium; "BOLD" -> IosBold; else -> IosRegular },
+        fontFamily = when (fontStyle) {
+            "MEDIUM" -> IosMedium; "BOLD" -> IosBold;
+            "INTER" -> FontFamily(Font(R.font.inter_regular, FontWeight.Normal));
+            "INTER_MEDIUM" -> FontFamily(Font(R.font.inter_medium, FontWeight.Medium));
+            "INTER_BOLD" -> FontFamily(Font(R.font.inter_bold, FontWeight.Bold));
+            else -> IosRegular
+        },
         fontSize = size, lineHeight = size * 0.92f, letterSpacing = 1.sp, textAlign = TextAlign.Center,
     )
     if (!liquid) {
