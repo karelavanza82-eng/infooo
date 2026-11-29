@@ -135,6 +135,20 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
             }
         }
         item {
+            Box(Modifier.padding(bottom = 12.dp)) {
+                BentoTile(
+                    icon = Icons.Rounded.GridView,
+                    title = pick(indo, "Layout Pusat Kontrol", "Control Center layout"),
+                    subtitle = pick(indo, "Pilih tata letak Hiosly 1-4, lengkap dengan contoh gambar", "Pick a Hiosly 1-4 arrangement, with previews"),
+                    color = T.Cyan,
+                    kind = TileKind.Wide,
+                    index = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { context.startActivity(Intent().setClassName(context, "com.hoisly.launcher.controlcenter.CcLayoutPickerActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
+                )
+            }
+        }
+        item {
             Box(Modifier.padding(bottom = 14.dp)) {
                 BentoTile(
                     icon = Icons.Rounded.Science,

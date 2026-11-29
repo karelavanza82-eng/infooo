@@ -102,11 +102,6 @@ private fun frac(v: Float, start: Float, end: Float) = ((v - start) / (end - sta
 private const val LEFT = 34f
 private const val CONTENT_W = 291f
 
-/** Height of the portrait main page in reference dp: media, connectivity, 5 wide tiles, 4 rows of round ones. */
-private const val MAIN_DESIGN_HEIGHT = 830f
-
-/** Height of the iOS layout in reference dp (tiles end at 663). */
-private const val IOS_DESIGN_HEIGHT = 690f
 
 /**
  * The whole shade, laid out like the reference control center. One stage: pulling the shade
@@ -152,8 +147,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         val unit = if (landscape) {
             minOf(maxWidth.value / 568f, maxHeight.value / 360f)
         } else {
-            // Five wide tiles + sixteen round slots need ~830 reference dp: shrink on short screens.
-            minOf(maxWidth.value / 360f, maxHeight.value / (if (ccPrefs.layout == CcLayout.Ios) IOS_DESIGN_HEIGHT else MAIN_DESIGN_HEIGHT))
+            // Every preset fits in CcPresets.DESIGN_HEIGHT reference dp: shrink on short screens.
+            minOf(maxWidth.value / 360f, maxHeight.value / CcPresets.DESIGN_HEIGHT)
         }
         val panelMaxStage = if (landscape) 2f else 1f
         CompositionLocalProvider(
@@ -169,42 +164,47 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // stays see-through at every value: only the dim behind it changes.
             val scrimAlpha = ccPrefs.backgroundDim
 
-            // Page 0 is the notification shade; a rightward swipe from Control Center reveals it.
-            HorizontalPager(
-                state = sidePager,
-                modifier = Modifier.fillMaxSize(),
-                userScrollEnabled = true,
-                key = { it },
-            ) { side ->
-                if (side == 0) {
-                    Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0C).copy(alpha = scrimAlpha))) {
-                        NotificationPage(host, onClose = { shadeScope.launch { sidePager.animateScrollToPage(1) } }, modifier = Modifier.fillMaxSize())
-                    }
-                } else {
-                    Box(Modifier.fillMaxSize()) {
-                        val backdrop = glassSource
-                        if (!blurEnabled && backdrop != null) {
-                            Image(
-                                backdrop.image, null, contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().graphicsLayer {
-                                    val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                                    alpha = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
-                                },
-                            )
+            // One backdrop for both sides (Control Center and notifications), so they look the same:
+            // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
+            Box(Modifier.fillMaxSize()) {
+                val backdrop = glassSource
+                if (!blurEnabled && backdrop != null) {
+                    Image(
+                        backdrop.image, null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            val expansion = controller.expansion.value.coerceIn(0f, 2f)
+                            alpha = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
+                        },
+                    )
+                }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val expansion = controller.expansion.value.coerceIn(0f, 2f)
+                            val scrimProgress = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
+                            alpha = scrimProgress * scrimAlpha
                         }
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                                    val scrimProgress = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
-                                    alpha = scrimProgress * scrimAlpha
-                                }
-                                .background(Color(0xFF0B0B0C))
-                                .panelDrag(controller, panelMaxStage)
-                                .tapToClose(controller),
-                        )
+                        .background(Color(0xFF0B0B0C)),
+                )
 
+                // Page 0 is the notification shade; a rightward swipe from Control Center reveals it.
+                HorizontalPager(
+                    state = sidePager,
+                    modifier = Modifier.fillMaxSize(),
+                    userScrollEnabled = true,
+                    key = { it },
+                ) { side ->
+                    if (side == 0) {
+                        NotificationPage(
+                            host, onClose = { shadeScope.launch { sidePager.animateScrollToPage(1) } },
+                            modifier = Modifier.fillMaxSize().graphicsLayer {
+                                val o = controller.expansion.value.coerceIn(0f, 2f)
+                                val progress = if (landscape) frac(o, 1f, 2f) else frac(o, 0f, 1f)
+                                alpha = if (landscape) progress else frac(progress, 0.05f, 0.6f)
+                            },
+                        )
+                    } else {
                         Box(
                             Modifier
                                 .fillMaxSize()
@@ -327,22 +327,7 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
             { v -> ControlCenterPreferences.update(context) { it.copy(backgroundDim = v) } },
             valueRange = 0f..ControlCenterPreferences.MAX_DIM,
         )
-        Text("Layout (iOS, atau musik di atas / tengah / bawah)", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.u)) {
-            listOf(CcLayout.Ios to "iOS", CcLayout.MusicTop to "Atas", CcLayout.MusicMiddle to "Tengah", CcLayout.MusicBottom to "Bawah").forEach { (option, label) ->
-                val selected = value.layout == option
-                Text(
-                    label,
-                    color = if (selected) G.ink else Color.White,
-                    fontSize = 13.us,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (selected) Color.White.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.18f))
-                        .clickable { ControlCenterPreferences.update(context) { it.copy(layout = option) } }
-                        .padding(horizontal = 16.u, vertical = 8.u),
-                )
-            }
-        }
+        Text("Layout: Pengaturan Hiosly → Layout Pusat Kontrol", color = Color.White.copy(alpha = 0.6f), fontSize = 12.us)
         Text("Mulai swipe dari ${value.triggerTop.toInt()} dp di bawah tepi atas", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
         Slider(value.triggerTop, { v -> ControlCenterPreferences.update(context) { it.copy(triggerTop = v) } }, valueRange = 0f..300f)
         Text("Changes are saved automatically", color = Color.White.copy(alpha = 0.55f), fontSize = 11.us)
@@ -370,70 +355,8 @@ private fun MainPage(
         LandscapeMainPage(states, placed, media, tiles, host)
         return
     }
-    if (layout == CcLayout.Ios) {
-        IosMainPage(states, media, tiles, host)
-        return
-    }
-    Box(Modifier.fillMaxSize()) {
-        // Status indicators (carrier, signal and battery) belong to the dedicated status-bar
-        // overlay, never inside Control Center. This avoids duplicated Indosat/battery labels.
-
-        val wide = placed.highlight.take(TileLayoutStore.MAX_HIGHLIGHT)
-        val wideHeight = if (wide.isEmpty()) 0f else ((wide.size + 1) / 2) * 60f + 6f
-        val gridCount = placed.grid.size.coerceAtMost(TileLayoutStore.MAX_GRID)
-        val gridHeight = (gridCount / 4 + 1) * 68f
-
-        // Blocks are stacked top to bottom in the order the chosen layout asks for. MusicTop gives
-        // exactly the original positions (music 47, controls 200, wide tiles 353).
-        val order = when (layout) {
-            CcLayout.MusicTop, CcLayout.Ios -> listOf(Block.Music, Block.Controls, Block.Wide, Block.Grid)
-            CcLayout.MusicMiddle -> listOf(Block.Controls, Block.Wide, Block.Music, Block.Grid)
-            CcLayout.MusicBottom -> listOf(Block.Controls, Block.Wide, Block.Grid, Block.Music)
-        }
-        var y = 47f
-        order.forEach { block ->
-            when (block) {
-                Block.Music -> {
-                    // Music card (swipe sideways when more than one player is active).
-                    if (media.size > 1) {
-                        val pager = rememberPagerState { media.size }
-                        HorizontalPager(
-                            state = pager, modifier = Modifier.at(LEFT, y, CONTENT_W, 139f), pageSpacing = 10.u,
-                            key = { media[it].token.hashCode() },
-                        ) { i -> IosMediaCard(media[i], host, Modifier.fillMaxSize()) }
-                    } else {
-                        IosMediaCard(media.firstOrNull(), host, Modifier.at(LEFT, y, CONTENT_W, 139f))
-                    }
-                    y += 139f + 14f
-                }
-                Block.Controls -> {
-                    ConnectivityBlock(states, tiles, host, Modifier.at(LEFT, y, 138f, 138f))
-                    Sliders(brightnessModifier = Modifier.at(187f, y, 62f, 138f), volumeModifier = Modifier.at(263f, y, 62f, 138f))
-                    y += 138f + 15f
-                }
-                Block.Wide -> {
-                    // Up to five wide tiles: two per row, a lone last one spans the full width.
-                    val top = y
-                    wide.forEachIndexed { i, t ->
-                        val s = states[t.id] ?: return@forEachIndexed
-                        val full = i == wide.lastIndex && i % 2 == 0
-                        val x = if (full || i % 2 == 0) LEFT else 187f
-                        val w = if (full) CONTENT_W else 138f
-                        WidePill(s, { tiles.click(t, host) }, { t.longClick(host) }, Modifier.at(x, top + (i / 2) * 60f, w, 54f))
-                    }
-                    y += wideHeight
-                }
-                Block.Grid -> {
-                    TileGrid(placed.grid, states, tiles, host, y)
-                    y += gridHeight + 6f
-                }
-            }
-        }
-    }
+    IosMainPage(states, media, tiles, host, layout)
 }
-
-/** Blocks of the portrait main page, see [CcLayout]. */
-private enum class Block { Music, Controls, Wide, Grid }
 
 @Composable
 private fun LandscapeMainPage(
@@ -760,63 +683,46 @@ private fun iconFor(ui: TileUi): ImageVector = when (ui.id) {
 }
 
 /**
- * The layout of the reference screenshot (positions in reference dp, 360 wide): two columns of wide
- * tiles, a middle band with rotation lock / dark mode, the music card between two sliders and the
- * Do Not Disturb pill, then torch / airplane / Shazam and two more rows of wide tiles.
+ * Draws the chosen preset (see [CcPresets]): every block sits at its own reference-dp position, so a
+ * preset is only data. Preset 1 also has the + (edit) and power buttons in the top corners.
  */
 @Composable
-private fun IosMainPage(states: Map<String, TileUi>, media: List<MediaItem>, tiles: TileRepository, host: ShadeService) {
+private fun IosMainPage(states: Map<String, TileUi>, media: List<MediaItem>, tiles: TileRepository, host: ShadeService, layout: CcLayout) {
     val ctx = LocalContext.current
-    val ids = IosSlots.ids
-    val colL = LEFT
-    val colR = 187f
-    val rowA = 70f
-
-    @Composable
-    fun Wide(index: Int, x: Float, y: Float) {
-        val tile = tiles.byId(ids[index]) ?: return
-        val ui = states[tile.id] ?: return
-        IosPill(ui, { tiles.click(tile, host) }, { tile.longClick(host) }, Modifier.at(x, y, 138f, 61f))
-    }
-
-    @Composable
-    fun Round(index: Int, x: Float, y: Float) {
-        val tile = tiles.byId(ids[index]) ?: return
-        val ui = states[tile.id] ?: return
-        IosCircle(ui, 61.u, { tiles.click(tile, host) }, { tile.longClick(host) }, Modifier.offset(x.u, y.u))
-    }
-
+    val preset = remember(layout) { CcPresets.get(layout) }
     Box(Modifier.fillMaxSize()) {
-        // Add / power, top corners (the status bar itself is Hoisly's own).
-        TopIcon(Icons.Rounded.Add, "Atur Control Center", Modifier.offset(colL.u, 24.u)) {
-            host.launch(Intent(ctx, TileEditActivity::class.java))
+        if (preset.topButtons) {
+            TopIcon(Icons.Rounded.Add, "Atur Control Center", Modifier.offset(LEFT.u, 24.u)) {
+                host.launch(Intent(ctx, TileEditActivity::class.java))
+            }
+            TopIcon(Icons.Rounded.PowerSettingsNew, "Power", Modifier.offset((LEFT + CONTENT_W - 30f).u, 24.u)) {
+                host.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
+            }
         }
-        TopIcon(Icons.Rounded.PowerSettingsNew, "Power", Modifier.offset((colL + 291f - 30f).u, 24.u)) {
-            host.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
+        preset.items.forEach { item ->
+            when (item.kind) {
+                ItemKind.Pill, ItemKind.Round -> {
+                    val tile = item.tile?.let { tiles.byId(it) }
+                    val ui = tile?.let { states[it.id] }
+                    if (tile != null && ui != null) {
+                        if (item.kind == ItemKind.Pill) {
+                            IosPill(ui, { tiles.click(tile, host) }, { tile.longClick(host) }, Modifier.at(item.x, item.y, item.w, item.h))
+                        } else {
+                            IosCircle(ui, item.w.u, { tiles.click(tile, host) }, { tile.longClick(host) }, Modifier.offset(item.x.u, item.y.u))
+                        }
+                    }
+                }
+                ItemKind.Connectivity -> ConnectivityBlock(states, tiles, host, Modifier.at(item.x, item.y, item.w, item.h))
+                ItemKind.MediaWide -> IosMediaCard(media.firstOrNull(), host, Modifier.at(item.x, item.y, item.w, item.h))
+                ItemKind.MediaCompact -> IosMediaCompact(media.firstOrNull(), host, Modifier.at(item.x, item.y, item.w, item.h))
+                ItemKind.Brightness, ItemKind.Volume -> Unit // drawn together below
+            }
         }
-
-        Wide(0, colL, rowA); Wide(1, colR, rowA)
-        Wide(2, colL, rowA + 76f); Wide(3, colR, rowA + 76f)
-
-        Round(4, colL, 221f)
-        IosMediaCompact(media.firstOrNull(), host, Modifier.at(111f, 221f, 138f, 138f))
-        Round(5, 263f, 221f)
-
-        Sliders(brightnessModifier = Modifier.at(colL, 298f, 62f, 138f), volumeModifier = Modifier.at(262f, 298f, 62f, 138f))
-
-        // Do Not Disturb sits under the music card.
-        tiles.byId(ids[6])?.let { tile ->
-            states[tile.id]?.let { ui -> IosPill(ui, { tiles.click(tile, host) }, { tile.longClick(host) }, Modifier.at(111f, 374f, 138f, 61f)) }
+        val b = preset.items.firstOrNull { it.kind == ItemKind.Brightness }
+        val v = preset.items.firstOrNull { it.kind == ItemKind.Volume }
+        if (b != null && v != null) {
+            Sliders(brightnessModifier = Modifier.at(b.x, b.y, b.w, b.h), volumeModifier = Modifier.at(v.x, v.y, v.w, v.h))
         }
-
-        Round(7, colL, 450f)
-        tiles.byId(ids[8])?.let { tile ->
-            states[tile.id]?.let { ui -> IosPill(ui, { tiles.click(tile, host) }, { tile.longClick(host) }, Modifier.at(111f, 450f, 138f, 61f)) }
-        }
-        Round(9, 263f, 450f)
-
-        Wide(10, colL, 526f); Wide(11, colR, 526f)
-        Wide(12, colL, 602f); Wide(13, colR, 602f)
     }
 }
 

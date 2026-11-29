@@ -13,3 +13,11 @@
 - Shade is frosted, not Liquid: `LocalCcFrost` makes `Modifier.glass` draw a dark translucent fill + rim. Liquid glass is untouched in Hoisly settings, setup/editor screens and the launcher.
 - Backdrop: no black wall. The window's cross-window blur (FLAG_BLUR_BEHIND) blurs whatever app is behind (wallpaper on home, TikTok in TikTok). Devices without window blur fall back to the blurred wallpaper. Darkness is the "Gelap latar" slider (default 10%).
 - Not compiled here: run ./gradlew :app:assembleDebug :app:testDebugUnitTest.
+
+## v4: presets + notification backdrop
+- Layouts are now 4 built-in presets (Hiosly 1-4, `CcPresets.kt`), data only: each block has a reference-dp position. Old Atas/Tengah/Bawah removed. Old stored names map to Hiosly 1.
+- Picker: Hoisly settings -> new tile "Layout Pusat Kontrol" under "Pusat Kontrol" -> `CcLayoutPickerActivity`, with a miniature of each preset drawn from the same data.
+- Notification side now shares the Control Center backdrop (live blur / wallpaper fallback + dim) and fades the same way; its cards use the same dark frosted fill.
+- Icons untouched.
+- v5: + and power buttons on every preset; presets 2-4 shifted down 24dp to make room.
+- Not compiled here.

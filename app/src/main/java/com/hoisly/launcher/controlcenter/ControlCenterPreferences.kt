@@ -11,8 +11,8 @@ data class ControlCenterPreferences(
     val offsetY: Float = 0f,
     /** How dark the see-through backdrop behind the glass is: 0 = clear, 0.85 = very dark (the glass stays see-through). */
     val backgroundDim: Float = DEFAULT_DIM,
-    /** Where the music card sits on the main page, see [CcLayout]. */
-    val layout: CcLayout = CcLayout.Ios,
+    /** Which built-in tile arrangement the shade uses, see [CcLayout]. */
+    val layout: CcLayout = CcLayout.Hiosly1,
     /** Where the swipe-down zone starts, in dp below the top edge (0 = the very top, as the system shade). */
     val triggerTop: Float = 40f,
 ) {
@@ -62,21 +62,5 @@ data class ControlCenterPreferences(
         }
 
         fun reset(context: Context) = update(context) { ControlCenterPreferences() }
-    }
-}
-
-/** Order of the blocks on the main Control Center page (portrait). The blocks keep their own shape. */
-enum class CcLayout {
-    /** The iOS-style layout: fixed 2-column tiles, music card in the middle between two sliders. */
-    Ios,
-    /** Music, connectivity + sliders, wide tiles, round tiles (the original layout). */
-    MusicTop,
-    /** Connectivity + sliders, wide tiles, music, round tiles. */
-    MusicMiddle,
-    /** Connectivity + sliders, wide tiles, round tiles, music. */
-    MusicBottom;
-
-    companion object {
-        fun fromStored(name: String?): CcLayout = entries.firstOrNull { it.name == name } ?: Ios
     }
 }
