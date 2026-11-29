@@ -280,8 +280,10 @@ private fun HoislyLockScreen(onUnlock: () -> Unit, onTorch: () -> Unit, onCamera
         val s = (minOf(maxWidth.value, maxHeight.value * if (landscape) 1.8f else 0.56f) / 360f).coerceIn(0.75f, 1.4f)
         val clockSize = (minOf(maxWidth.value * 0.47f, maxHeight.value * if (landscape) 0.5f else 0.3f) * prefs.clockScale).dp
         val topPad = if (landscape) 24.dp else maxOf(48.dp, maxHeight * 0.07f)
-        if (custom != null) {
-            Image(custom, null, modifier = Modifier.fillMaxSize().scale(1.04f).blur(prefs.wallpaperBlur.dp), contentScale = ContentScale.Crop)
+        // Snapshot delegated state into a local value so Kotlin can safely smart-cast it.
+        val customBitmap = custom
+        if (customBitmap != null) {
+            Image(customBitmap, null, modifier = Modifier.fillMaxSize().scale(1.04f).blur(prefs.wallpaperBlur.dp), contentScale = ContentScale.Crop)
         } else {
             Image(
                 painter = painterResource(R.drawable.ios26_lock_wallpaper),
