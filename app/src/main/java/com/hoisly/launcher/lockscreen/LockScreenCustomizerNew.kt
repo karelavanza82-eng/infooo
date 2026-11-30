@@ -36,14 +36,14 @@ fun LockScreenCustomizerNew(onDismiss: () -> Unit, onWallpaper: () -> Unit) {
         LockPreset("Editorial", 0xFFFFC58A, -8f, 1.45f, ClockAlign.Start, false),
         LockPreset("Neon", 0xFFC5A3FF, 0f, 1.8f, ClockAlign.End, true),
     )
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(onDismissRequest = { LockScreenPreferences.restore(context, original); onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF101116), shape = RoundedCornerShape(28.dp)) {
             Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("‹", color = Color.White, fontSize = 28.sp, modifier = Modifier.clickable { if (editing) editing = false else onDismiss() }.padding(end = 12.dp))
                     Text(if (editing) "Customize lock screen" else "Lock screen styles", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
-                    Text("Reset", color = Color.White.copy(.7f), modifier = Modifier.clickable { LockScreenPreferences.reset(context) })
+                    Text("Reset", color = Color.White.copy(.7f), modifier = Modifier.clickable { LockScreenPreferences.reset(context); page = 0 })
                 }
                 Spacer(Modifier.height(12.dp))
                 // Large live preview card, modeled after the reference's style carousel.
@@ -64,7 +64,7 @@ fun LockScreenCustomizerNew(onDismiss: () -> Unit, onWallpaper: () -> Unit) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 4.dp)) {
                         items(themes) { theme ->
                             val selected = page == themes.indexOf(theme)
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { page = themes.indexOf(theme); LockScreenPreferences.update(context) { it.copy(clockColor = theme.color, clockOffsetY = theme.offset, clockStretch = theme.stretch, clockAlign = theme.align.key, glassClock = theme.glass) } }) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { page = themes.indexOf(theme); LockScreenPreferences.update(context) { it.copy(clockColor = theme.color, clockOffsetY = theme.offset, clockStretch = theme.stretch, clockAlign = theme.align.key, glassClock = theme.glass, clockFont = ClockFont.SfBold.key, clockOpacity = 1f) } }) {
                                 Box(Modifier.size(width = 52.dp, height = 70.dp).background(Color(0xFF263D5A), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Text("09\n41", color = Color(theme.color), fontSize = 17.sp, lineHeight = 18.sp) }
                                 Spacer(Modifier.height(5.dp)); Text(theme.name, color = if (selected) Color.White else Color.White.copy(.55f), fontSize = 10.sp)
                                 if (selected) Box(Modifier.padding(top = 3.dp).size(5.dp).background(Color.White, CircleShape))
@@ -93,15 +93,38 @@ fun LockScreenCustomizerNew(onDismiss: () -> Unit, onWallpaper: () -> Unit) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { ClockAlign.entries.forEach { align -> Text(align.name, color = Color.White, modifier = Modifier.background(if (prefs.clockAlign == align.key) Color(0xFF5B5368) else Color(0xFF302D36), RoundedCornerShape(9.dp)).clickable { LockScreenPreferences.update(context) { it.copy(clockAlign = align.key) } }.padding(10.dp)) } }
                                 SwatchRow(prefs.clockColor) { c -> LockScreenPreferences.update(context) { it.copy(clockColor = c) } }
                                 ToggleLine("Glass effect", prefs.glassClock) { v -> LockScreenPreferences.update(context) { it.copy(glassClock = v) } }
+                                ToggleLine("Animate digits", prefs.clockAnimate) { v -> LockScreenPreferences.update(context) { it.copy(clockAnimate = v) } }
+                                ToggleLine("Vertical clock", prefs.clockVertical) { v -> LockScreenPreferences.update(context) { it.copy(clockVertical = v) } }
+                                ToggleLine("Colon indicator", prefs.clockIndicator) { v -> LockScreenPreferences.update(context) { it.copy(clockIndicator = v) } }
                                 ToggleLine("24-hour clock", prefs.clock24Hour) { v -> LockScreenPreferences.update(context) { it.copy(clock24Hour = v) } }
                             }
                             1 -> { ToggleLine("Show date", prefs.showDate) { v -> LockScreenPreferences.update(context) { it.copy(showDate = v) } }; SliderLine("Date opacity", prefs.dateOpacity, .1f, 1f) { v -> LockScreenPreferences.update(context) { it.copy(dateOpacity = v) } }; SwatchRow(prefs.dateColor) { c -> LockScreenPreferences.update(context) { it.copy(dateColor = c) } } }
                             2 -> { Text("Wallpaper", color = Color.White); Button(onClick = onWallpaper, modifier = Modifier.fillMaxWidth()) { Text("Choose from gallery") }; SliderLine("Blur", prefs.wallpaperBlur, 0f, 24f) { v -> LockScreenPreferences.update(context) { it.copy(wallpaperBlur = v) } }; SliderLine("Darkening", prefs.dim, 0f, .6f) { v -> LockScreenPreferences.update(context) { it.copy(dim = v) } } }
-                            3 -> { ToggleLine("Media player", prefs.showMedia) { v -> LockScreenPreferences.update(context) { it.copy(showMedia = v) } }; ToggleLine("Notifications", prefs.showNotifications) { v -> LockScreenPreferences.update(context) { it.copy(showNotifications = v) } }; ToggleLine("Bottom shortcuts", prefs.showShortcuts) { v -> LockScreenPreferences.update(context) { it.copy(showShortcuts = v) } }; ToggleLine("Unlock hint", prefs.showUnlockRing) { v -> LockScreenPreferences.update(context) { it.copy(showUnlockRing = v) } } }
+                            3 -> { ToggleLine("Media player", prefs.showMedia) { v -> LockScreenPreferences.update(context) { it.copy(showMedia = v) } }; ToggleLine("Battery display", prefs.showBattery) { v -> LockScreenPreferences.update(context) { it.copy(showBattery = v) } }; ToggleLine("Notifications", prefs.showNotifications) { v -> LockScreenPreferences.update(context) { it.copy(showNotifications = v) } }; ToggleLine("Bottom shortcuts", prefs.showShortcuts) { v -> LockScreenPreferences.update(context) { it.copy(showShortcuts = v) } }; ToggleLine("Unlock hint", prefs.showUnlockRing) { v -> LockScreenPreferences.update(context) { it.copy(showUnlockRing = v) } }
+                                Text("Notification cards", color = Color.White, fontWeight = FontWeight.Medium)
+                                SliderLine("Maximum visible", prefs.notificationLimit.toFloat(), 1f, 6f) { v -> LockScreenPreferences.update(context) { it.copy(notificationLimit = v.toInt().coerceIn(1, 6)) } }
+                                Text("Weather slot", color = Color.White, fontWeight = FontWeight.Medium)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("WEATHER" to "Weather", "BATTERY" to "Battery", "NONE" to "Off").forEach { (key, label) -> Text(label, color = Color.White, modifier = Modifier.background(if (prefs.belowClockWidget == key) Color(0xFF5B5368) else Color(0xFF302D36), RoundedCornerShape(9.dp)).clickable { LockScreenPreferences.update(context) { it.copy(belowClockWidget = key) } }.padding(horizontal = 10.dp, vertical = 8.dp)) } }
+                                Text("Bottom buttons", color = Color.White, fontWeight = FontWeight.Medium)
+                                ShortcutPicker("Left", prefs.leftShortcut) { key -> LockScreenPreferences.update(context) { it.copy(leftShortcut = key) } }
+                                ShortcutPicker("Right", prefs.rightShortcut) { key -> LockScreenPreferences.update(context) { it.copy(rightShortcut = key) } }
+                            }
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { OutlinedButton(onClick = { LockScreenPreferences.restore(context, original); onDismiss() }, modifier = Modifier.weight(1f)) { Text("Cancel") }; Button(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Done") } }
                 }
+            }
+        }
+    }
+}
+
+@Composable private fun ShortcutPicker(label: String, selected: String, change: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(label, color = Color.White.copy(.8f), fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(LockShortcut.None, LockShortcut.Flashlight, LockShortcut.Camera).forEach { option ->
+                val text = when(option) { LockShortcut.None -> "Off"; LockShortcut.Flashlight -> "Torch"; LockShortcut.Camera -> "Camera" }
+                Text(text, color = Color.White, modifier = Modifier.background(if (selected == option.key) Color(0xFF5B5368) else Color(0xFF302D36), RoundedCornerShape(9.dp)).clickable { change(option.key) }.padding(horizontal = 10.dp, vertical = 8.dp), fontSize = 11.sp)
             }
         }
     }

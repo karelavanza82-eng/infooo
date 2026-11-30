@@ -111,3 +111,6 @@ const val MAX_CLOCK_SIZE = 1.2f
 /** Direct vertical offset of the whole clock element, adjusted inline in the Font & Color sheet. */
 const val MIN_CLOCK_OFFSET = -80f
 const val MAX_CLOCK_OFFSET = 80f
+
+/** Compatibility target enum for older lockscreen editor references during migration. */
+enum class LockEditTarget { Date, Clock, Utilities }

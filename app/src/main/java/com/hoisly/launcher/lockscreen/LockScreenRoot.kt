@@ -66,6 +66,7 @@ fun HoislyLockScreen(actions: LockActions, torchOn: Boolean, startEditing: Boole
     val mediaList by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
     val wallpaper by rememberLockWallpaper(prefs.wallpaperUri)
+    val battery = rememberBattery(context)
     var dragDistance by remember { mutableFloatStateOf(0f) }
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var showCustomizer by remember { mutableStateOf(startEditing || editSignal > 0) }
@@ -123,24 +124,28 @@ fun HoislyLockScreen(actions: LockActions, torchOn: Boolean, startEditing: Boole
                 LockClock(clockParts, prefs, font)
             }
             Spacer(Modifier.height(if (prefs.clockVertical) 8.dp else 12.dp))
-            WeatherPlaceholder()
-            Spacer(Modifier.height(10.dp))
+            when (prefs.belowClockWidget) {
+                "WEATHER" -> WeatherPlaceholder()
+                "BATTERY" -> if (prefs.showBattery) BatteryPill(battery.first, battery.second) else Unit
+                else -> Unit
+            }
+            if (prefs.belowClockWidget != "NONE") Spacer(Modifier.height(10.dp))
             if (prefs.showMedia && media != null) {
                 MediaPanel(media)
                 Spacer(Modifier.height(10.dp))
             }
             if (prefs.showNotifications) {
-                NotificationStack(notifications.take(if (media != null && prefs.showMedia) 3 else 4))
+                NotificationStack(notifications.take(prefs.notificationLimit.coerceIn(1, 6)))
             }
             Spacer(Modifier.weight(1f))
             if (prefs.showShortcuts) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     BottomShortcut(prefs.left, torchOn, actions)
-                    UnlockHint()
+                    if (prefs.showUnlockRing) UnlockHint() else Spacer(Modifier.width(90.dp))
                     BottomShortcut(prefs.right, torchOn, actions)
                 }
             } else {
-                UnlockHint()
+                if (prefs.showUnlockRing) UnlockHint()
                 Spacer(Modifier.height(12.dp))
             }
         }
@@ -151,7 +156,7 @@ fun HoislyLockScreen(actions: LockActions, torchOn: Boolean, startEditing: Boole
 
 @Composable
 private fun WeatherPlaceholder() {
-    // Stage 6 establishes the weather slot. Live weather data integration is planned for a later batch.
+    // Weather data is not yet connected; this is a selectable placeholder slot, not a live forecast.
     Row(
         Modifier.background(Color.White.copy(alpha = .12f), RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

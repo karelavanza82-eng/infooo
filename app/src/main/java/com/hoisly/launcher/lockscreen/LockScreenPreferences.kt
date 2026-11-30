@@ -37,7 +37,9 @@ data class LockScreenPreferences(
     /** content:// URI of the user-picked transparent-background foreground cutout, or empty. */
     val depthForegroundUri: String = "",
     // Widget slot directly below the clock.
-    val belowClockWidget: String = "",
+    val belowClockWidget: String = "WEATHER",
+    /** Maximum visible notification cards (1–6). */
+    val notificationLimit: Int = 3,
     // Utilities
     val showShortcuts: Boolean = true,
     val leftShortcut: String = LockShortcut.Flashlight.key,
@@ -62,6 +64,8 @@ data class LockScreenPreferences(
         clockOffsetY = clockOffsetY.coerceIn(MIN_CLOCK_OFFSET, MAX_CLOCK_OFFSET),
         wallpaperBlur = wallpaperBlur.coerceIn(0f, 24f),
         dim = dim.coerceIn(0f, 0.6f),
+        notificationLimit = notificationLimit.coerceIn(1, 6),
+        belowClockWidget = belowClockWidget.takeIf { it in setOf("WEATHER", "BATTERY", "NONE") } ?: "WEATHER",
     )
 
     val font: ClockFont get() = ClockFont.fromKey(clockFont)
@@ -109,6 +113,7 @@ data class LockScreenPreferences(
                 depthEffectEnabled = p.getBoolean("v2_depth_effect_enabled", d.depthEffectEnabled),
                 depthForegroundUri = p.getString("v2_depth_foreground_uri", d.depthForegroundUri) ?: d.depthForegroundUri,
                 belowClockWidget = p.getString("v2_below_clock_widget", d.belowClockWidget) ?: d.belowClockWidget,
+                notificationLimit = p.getInt("v2_notification_limit", d.notificationLimit),
                 showShortcuts = p.getBoolean("v2_show_shortcuts", d.showShortcuts),
                 leftShortcut = p.getString("v2_left_shortcut", d.leftShortcut) ?: d.leftShortcut,
                 rightShortcut = p.getString("v2_right_shortcut", d.rightShortcut) ?: d.rightShortcut,
@@ -152,6 +157,7 @@ data class LockScreenPreferences(
                 .putBoolean("v2_clock_24_hour", n.clock24Hour).putLong("v2_custom_font_stamp", n.customFontStamp)
                 .putBoolean("v2_depth_effect_enabled", n.depthEffectEnabled).putString("v2_depth_foreground_uri", n.depthForegroundUri)
                 .putString("v2_below_clock_widget", n.belowClockWidget)
+                .putInt("v2_notification_limit", n.notificationLimit)
                 .putBoolean("v2_show_shortcuts", n.showShortcuts)
                 .putString("v2_left_shortcut", n.leftShortcut).putString("v2_right_shortcut", n.rightShortcut)
                 .putBoolean("v2_show_unlock_ring", n.showUnlockRing).putBoolean("v2_show_battery", n.showBattery)
