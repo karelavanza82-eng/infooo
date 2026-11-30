@@ -135,13 +135,11 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         if (closed) {
             page = 0
             sidePager.scrollToPage(1)
-            ShadeBackdrop.clearSnapshot()
         }
     }
     // A new wallpaper changes the fallback brightness too.
     val wallpaperVersion = com.hoisly.launcher.ui.glass.rememberWallpaperVersion()
     LaunchedEffect(wallpaperVersion) { ShadeBackdrop.loadWallpaper(ctx) }
-    val appSnapshot by ShadeBackdrop.snapshot.collectAsState()
 
     // Only used when the system cannot blur the live content behind the shade: then the blurred wallpaper stands in.
     val glassSource by produceState<GlassSource?>(initialValue = null, ctx, blurEnabled, wallpaperVersion) {
@@ -181,8 +179,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // One backdrop for both sides (Control Center and notifications), so they look the same:
             // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
             Box(Modifier.fillMaxSize()) {
-                // Without window blur: the app that was open behind the shade (blurred), else the wallpaper.
-                val backdropImage = appSnapshot ?: glassSource?.image
+                // Without window blur: the blurred wallpaper stands in as the backdrop.
+                val backdropImage = glassSource?.image
                 if (!blurEnabled && backdropImage != null) {
                     Image(
                         backdropImage, null, contentScale = ContentScale.Crop,

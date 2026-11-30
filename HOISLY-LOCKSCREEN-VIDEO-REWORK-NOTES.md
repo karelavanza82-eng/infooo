@@ -1,23 +1,21 @@
-HOISLY LOCKSCREEN VIDEO-INSPIRED REWORK
+# Lock screen rebuilt from the reference video (FIX4)
 
-This revision changes only the lockscreen Activity UI layer and reuses the existing
-LockScreenPreferences, Android Keyguard unlock flow, notification listener, media repo,
-camera/torch actions, and HOISLY glass renderer.
+Old lock screen (activity, swipe pages, preferences, settings screen) was deleted and rewritten in
+`lockscreen/`. External contract kept: `HoislyLockScreenActivity`, `LockScreenPreferences.{init,state,visible,lastLaunch}`,
+`SettingsRoute.LockScreen`, the ShadeService wake hook.
 
-Implemented in this source revision:
-- Inline edit overlay with Complete / Customize / Wallpaper actions.
-- Date, Time, and Utilities tabs inside the lockscreen.
-- Selectable date, clock, and utility preview areas.
-- Six installed font choices (SF Regular/Medium/Bold and Inter Regular/Medium/Bold).
-- Horizontal, minutes-below, and minutes-above clock layout choices.
-- Live clock size, vertical height, color, and Normal/Glass controls.
-- Utility visibility controls for battery/media and camera/flash shortcuts.
-- Editor panel uses the existing HOISLY Modifier.glass rendering engine and GlassMode.Liquid,
-  with the renderer's built-in Frosted fallback when Liquid is unsupported/unavailable.
-- HOISLY WallpaperBlur is used as the glass backdrop source when Android permits wallpaper access.
+## Features (as in the video)
+- Long-press = edit mode with Cancel / Done. Cancel restores the values captured when editing began.
+- Tap Date, Clock or the bottom row to open its sheet: Date (show, opacity, colour), Font & Color
+  (alignment, 6 built-in fonts + imported .ttf/.otf, opacity, colour, size; Edit mode adds Animate, Indicator,
+  Vertical, Glass clock, 24-hour, height, vertical/horizontal spacing), Utilities (corner buttons, ring,
+  battery, music card, notifications, wallpaper, dim, blur).
+- Tall glass clock, vertical (stacked) layout, animated digits, optional colon indicator.
+- Flashlight (real torch state), secure camera, swipe up / ring to unlock through KeyguardManager.
 
-Not claimed as complete:
-- This is a video-inspired implementation, not a pixel-perfect copy of every third-party
-  element visible in the reference recording.
-- Android Keyguard remains responsible for PIN/pattern/biometrics.
-- Runtime behavior and Gradle compilation still require device/GitHub Actions verification.
+## Also in this build
+- Control Center backdrop restored to the blurred wallpaper (removed the "screenshot of the app behind" backdrop).
+- Cover art for non-official players: `controlcenter/MediaArt.kt` (art URI, YouTube thumbnail from a video id,
+  notification large icon). Used by Control Center, lock screen, music widget and the Island.
+
+Not build-verified: no Android SDK where this was written. Run `./gradlew :app:assembleDebug :app:testDebugUnitTest`.

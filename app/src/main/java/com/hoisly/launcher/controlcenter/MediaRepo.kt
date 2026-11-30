@@ -72,6 +72,8 @@ object MediaRepo {
         var key: String,
         var intent: PendingIntent?,
         var actions: List<Notification.Action>,
+        /** The notification's large icon: last-resort cover for players that publish no artwork. */
+        var largeIcon: Bitmap? = null,
     )
 
     private val main = Handler(Looper.getMainLooper())
@@ -88,6 +90,7 @@ object MediaRepo {
         val contentIntent: PendingIntent?,
         /** The media notification's own buttons, the fallback when the session ignores us. */
         val actions: List<Notification.Action>,
+        val largeIcon: Bitmap? = null,
     )
 
     /** Called with the media notifications currently posted, newest ranking first. */
@@ -98,7 +101,7 @@ object MediaRepo {
         sources.forEach { s ->
             val e = entries[s.token]
             if (e != null) {
-                e.key = s.key; e.intent = s.contentIntent; e.actions = s.actions
+                e.key = s.key; e.intent = s.contentIntent; e.actions = s.actions; e.largeIcon = s.largeIcon
             } else {
                 val c = try { MediaController(ctx, s.token) } catch (_: Exception) { return@forEach }
                 val cb = object : MediaController.Callback() {
@@ -107,7 +110,7 @@ object MediaRepo {
                     override fun onSessionDestroyed() = publish()
                 }
                 c.registerCallback(cb, main)
-                entries[s.token] = Entry(c, cb, s.key, s.contentIntent, s.actions)
+                entries[s.token] = Entry(c, cb, s.key, s.contentIntent, s.actions, s.largeIcon)
             }
         }
         // Keep the notification order.
@@ -236,9 +239,11 @@ object MediaRepo {
             ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: ""
         val st = c.playbackState
         val pkg = c.packageName
-        val bmp = md.getBitmap(MediaMetadata.METADATA_KEY_ART)
-            ?: md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-            ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        // Official players put the cover in the metadata. Others (YouTube, browsers, third-party players)
+        // only give a picture address or a video id: fetch it in the background and refresh when it arrives.
+        val bmp = MediaArt.embedded(md)
+            ?: MediaArt.remote(md) { main.post { publish() } }
+            ?: e.largeIcon
         val artKey = "$pkg|$title|${bmp?.generationId}|${bmp?.width}"
         val (art, accent) = artCache.getOrPut(artKey) { bmp?.let { prepareArt(it) } ?: (null to null) }
         if (artCache.size > 20) artCache.keys.take(artCache.size - 20).forEach { artCache.remove(it) }

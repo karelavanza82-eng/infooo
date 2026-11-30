@@ -103,7 +103,12 @@ class NotifListener : NotificationListenerService() {
 
         // Media notifications become players in the carousel, as on Pixel, and leave the list.
         val media = ranked.mapNotNull { sbn ->
-            mediaToken(sbn)?.let { MediaRepo.Source(sbn.key, it, sbn.notification.contentIntent, sbn.notification.actions?.toList().orEmpty()) }
+            mediaToken(sbn)?.let {
+                val icon = runCatching {
+                    sbn.notification.getLargeIcon()?.loadDrawable(this)?.let { d -> d.toBitmap(512, 512) }
+                }.getOrNull()
+                MediaRepo.Source(sbn.key, it, sbn.notification.contentIntent, sbn.notification.actions?.toList().orEmpty(), icon)
+            }
         }
         MediaRepo.update(this, media)
         val mediaKeys = media.map { it.key }.toSet()

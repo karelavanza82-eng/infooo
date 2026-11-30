@@ -58,7 +58,8 @@ fun readNowPlaying(context: Context): NowPlaying? {
         ?: sessions.firstOrNull() ?: return null
     val metadata = controller.metadata ?: return null
     val title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE) ?: return null
-    val art = metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
+    val art = com.hoisly.launcher.controlcenter.MediaArt.embedded(metadata)
+        ?: com.hoisly.launcher.controlcenter.MediaArt.remote(metadata) { }
     return NowPlaying(
         title = title,
         artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST),

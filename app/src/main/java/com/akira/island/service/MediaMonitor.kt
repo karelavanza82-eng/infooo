@@ -258,6 +258,8 @@ class MediaMonitor(private val context: Context) {
             meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
                 ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
                 ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+                // YouTube and other non-official players: picture address / video id, fetched in the background.
+                ?: com.hoisly.launcher.controlcenter.MediaArt.remote(meta) { handler.post { refresh() } }
         }.getOrNull()
         // Плеер при каждой паузе и перемотке отдаёт обложку новым объектом, хотя картинка та же, — её не пересчитываем.
         // Сравниваем не по размеру, а по самой картинке: обложки треков обычно одного размера, а при смене трека

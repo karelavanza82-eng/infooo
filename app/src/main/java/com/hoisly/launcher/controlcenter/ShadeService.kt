@@ -81,7 +81,7 @@ class ShadeService : AccessibilityService(), TileHost {
         val prefs = com.hoisly.launcher.lockscreen.LockScreenPreferences
         prefs.init(this)
         if (!prefs.state.value.enabled) {
-            prefs.lastLaunch.value = "Lock Screen Hiosly belum diaktifkan di pengaturan"
+            prefs.lastLaunch.value = "Hoisly lock screen is switched off in settings"
             return
         }
         val intent = Intent(this, com.hoisly.launcher.lockscreen.HoislyLockScreenActivity::class.java)
