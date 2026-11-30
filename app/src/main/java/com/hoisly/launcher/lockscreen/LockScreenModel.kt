@@ -95,9 +95,6 @@ enum class LockShortcut(val key: String) {
     }
 }
 
-/** Which part of the lock screen the editor sheet is editing. */
-enum class LockEditTarget { Date, Clock, Utilities }
-
 const val WHITE: Long = 0xFFFFFFFF
 
 /** Colour choices shown under the Date and Clock editors, as ARGB longs. */

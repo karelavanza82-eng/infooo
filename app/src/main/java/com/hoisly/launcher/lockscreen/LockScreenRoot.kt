@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,6 +68,7 @@ fun HoislyLockScreen(actions: LockActions, torchOn: Boolean, startEditing: Boole
     val wallpaper by rememberLockWallpaper(prefs.wallpaperUri)
     var dragDistance by remember { mutableFloatStateOf(0f) }
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
+    var showCustomizer by remember { mutableStateOf(startEditing || editSignal > 0) }
     LaunchedEffect(Unit) {
         while (true) {
             currentTime = LocalDateTime.now()
@@ -87,7 +89,7 @@ fun HoislyLockScreen(actions: LockActions, torchOn: Boolean, startEditing: Boole
     val unlockThreshold = 115.dp
     val unlockThresholdPx = with(androidx.compose.ui.platform.LocalDensity.current) { unlockThreshold.toPx() }
 
-    Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
+    Box(Modifier.fillMaxSize().background(Color.Black).combinedClickable(onClick = {}, onLongClick = { showCustomizer = true }).pointerInput(Unit) {
         detectVerticalDragGestures(
             onDragEnd = { if (dragDistance > unlockThresholdPx) actions.unlock(); dragDistance = 0f },
             onDragCancel = { dragDistance = 0f },
@@ -142,9 +144,8 @@ fun HoislyLockScreen(actions: LockActions, torchOn: Boolean, startEditing: Boole
                 Spacer(Modifier.height(12.dp))
             }
         }
-        if (startEditing || editSignal > 0) {
-            Text("PREVIEW", modifier = Modifier.align(Alignment.TopCenter).padding(top = 38.dp), color = Color.White.copy(alpha = .65f), fontSize = 11.sp)
-        }
+        Text("Customize", modifier = Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 14.dp).background(Color.White.copy(.18f), RoundedCornerShape(18.dp)).clickable { showCustomizer = true }.padding(horizontal = 12.dp, vertical = 8.dp), color = Color.White, fontSize = 11.sp)
+        if (showCustomizer) LockScreenCustomizerNew(onDismiss = { showCustomizer = false }, onWallpaper = actions.pickWallpaper)
     }
 }
 
