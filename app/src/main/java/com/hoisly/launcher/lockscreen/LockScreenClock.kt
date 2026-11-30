@@ -11,8 +11,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -77,8 +77,7 @@ fun LockClock(parts: ClockParts, prefs: LockScreenPreferences, family: FontFamil
         if (prefs.clockVertical) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 Digits(parts.hours, prefs, family, tint, letter)
-                Spacer(Modifier.height(prefs.verticalSpacing.dp))
-                Digits(parts.minutes, prefs, family, tint, letter)
+                Box(Modifier.verticalGap(prefs.verticalSpacing)) { Digits(parts.minutes, prefs, family, tint, letter) }
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -88,7 +87,14 @@ fun LockClock(parts: ClockParts, prefs: LockScreenPreferences, family: FontFamil
             }
         }
     }
-    androidx.compose.foundation.layout.Box(modifier.fitClock(widthShare, stretch)) { content() }
+    Box(modifier.fitClock(widthShare, stretch)) { content() }
+}
+
+/** Moves a child down by [gapDp] (up when negative) and changes the space it takes by the same amount. */
+private fun Modifier.verticalGap(gapDp: Float): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val shift = (gapDp * density).roundToInt()
+    layout(placeable.width, (placeable.height + shift).coerceAtLeast(0)) { placeable.place(0, shift) }
 }
 
 /** Measures the content unconstrained, then scales it to [share] of the available width (and no taller than the space). */
@@ -147,7 +153,7 @@ private fun GlyphText(text: String, prefs: LockScreenPreferences, family: FontFa
         androidx.compose.material3.Text(text, style = base.copy(color = tint.copy(alpha = op)), maxLines = 1, softWrap = false)
         return
     }
-    androidx.compose.foundation.layout.Box {
+    Box {
         androidx.compose.material3.Text(
             text, maxLines = 1, softWrap = false,
             style = base.copy(color = Color.Transparent, shadow = Shadow(Color(0x55000000), Offset(0f, 6f), 20f)),

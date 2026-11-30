@@ -14,7 +14,6 @@ import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,7 +42,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
         }
     }
 
-    private val wallpaperPicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    private val wallpaperPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             LockScreenPreferences.update(this) { it.copy(wallpaperUri = uri.toString()) }
@@ -77,11 +76,11 @@ class HoislyLockScreenActivity : ComponentActivity() {
         setContent {
             HoislyLockScreen(
                 actions = LockActions(
-                    unlock = ::requestSystemUnlock,
-                    toggleTorch = ::toggleTorch,
-                    openCamera = ::openCamera,
+                    unlock = { requestSystemUnlock() },
+                    toggleTorch = { toggleTorch() },
+                    openCamera = { openCamera() },
                     pickFont = { fontPicker.launch(arrayOf("*/*")) },
-                    pickWallpaper = { wallpaperPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    pickWallpaper = { wallpaperPicker.launch(arrayOf("image/*")) },
                 ),
                 torchOn = torchOn,
                 startEditing = startEditing,
