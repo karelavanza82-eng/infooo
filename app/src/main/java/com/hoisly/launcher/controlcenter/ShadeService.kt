@@ -37,11 +37,10 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Hosts the replacement shade. A thin window over the status bar catches the pull-down
- * (accessibility overlays sit above the system status bar, so the system shade never sees it),
- * and a full-screen window draws the OxygenOS-style panel.
+ * Hosts the replacement shade. A small tap strip under the status bar icons opens it (portrait and
+ * landscape), and a full-screen window draws the OxygenOS-style panel. There is no pull-down gesture.
  *
- * On the lock screen the catcher is removed, so the system shade keeps working there and
+ * On the lock screen the tap strip is hidden, so the system shade keeps working there and
  * notification contents stay protected.
  */
 open class ShadeService : AccessibilityService(), TileHost {
@@ -59,8 +58,10 @@ open class ShadeService : AccessibilityService(), TileHost {
     lateinit var tiles: TileRepository
         private set
 
-    private lateinit var catcher: View
-    private lateinit var catcherParams: WindowManager.LayoutParams
+    private lateinit var handle: FrameLayout
+    private lateinit var handlePill: View
+    private lateinit var handleParams: WindowManager.LayoutParams
+    private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
     private lateinit var shadeRoot: FrameLayout
     private lateinit var shadeParams: WindowManager.LayoutParams
     private var blurEnabled = false
@@ -77,7 +78,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             if (i.action == Intent.ACTION_SCREEN_ON) showHoislyLockScreen()
             // Watchdog: whatever happened to the lock screen, an unlocked device never keeps navigation disabled.
             if (i.action == Intent.ACTION_USER_PRESENT) com.hoisly.launcher.lockscreen.LockScreenShizuku.release(this@ShadeService)
-            updateCatcher()
+            updateHandle()
         }
     }
 
@@ -130,9 +131,10 @@ open class ShadeService : AccessibilityService(), TileHost {
         ControlCenterPreferences.init(this)
         scope.launch { ShadeBackdrop.loadWallpaper(this@ShadeService) }
         addShadeWindow()
-        addCatcherWindow()
+        addHandleWindow()
         scope.launch { ControlCenterPreferences.state.collect {
-            applyCatcherGeometry()
+            applyHandleGeometry()
+            updateHandle()
             if (::shadeRoot.isInitialized) applyBlur(controller.expansion.value)
         } }
 
@@ -141,57 +143,17 @@ open class ShadeService : AccessibilityService(), TileHost {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         })
-        updateCatcher()
+        updateHandle()
         com.hoisly.launcher.lockscreen.LockScreenShizuku.onServiceStart(this)
 
         scope.launch {
             snapshotFlow { controller.expansion.value }.collect { expansion ->
                 applyBlur(expansion)
+                updateHandle()
                 val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                 // Keep the custom status bar visible between the first and second landscape pulls.
                 com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(landscape && (expansion > 0.01f || controller.isOpen))
             }
-        }
-    }
-
-    private var takeoverJob: Job? = null
-
-    /**
-     * A CANCEL means Android/SystemUI won the pointer stream. If the user had already made a
-     * deliberate downward pull, hand off in sequence: dismiss the system shade first, then show
-     * Hoisly only after SystemUI reports that its shade is closed. Never draw both panels together.
-     */
-    private fun takeOverFromSystemShade(stage: Float) {
-        takeoverJob?.cancel()
-        takeoverJob = scope.launch {
-            // Give SystemUI a short window to publish its shade-open event after ACTION_CANCEL.
-            var systemShadeStarted = IslandBus.shadeOpen.value
-            repeat(5) {
-                if (!systemShadeStarted) {
-                    delay(40)
-                    systemShadeStarted = IslandBus.shadeOpen.value
-                }
-            }
-            if (systemShadeStarted) {
-                for (attempt in 0 until 3) {
-                    if (!IslandBus.shadeOpen.value) break
-                    performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
-                    delay(if (attempt == 0) 100 else 180)
-                }
-                // Safety wins over showing two stacked shades on ROMs that refuse dismissal.
-                if (IslandBus.shadeOpen.value) return@launch
-            }
-            tiles.refresh()
-            controller.open(stage)
-        }
-    }
-
-    /** Close a system shade that raced with a completed Hoisly gesture; one action is sufficient. */
-    private fun dismissSystemShadeAfterGesture() {
-        if (!IslandBus.shadeOpen.value) return
-        takeoverJob?.cancel()
-        takeoverJob = scope.launch {
-            performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
         }
     }
 
@@ -245,14 +207,14 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        applyCatcherGeometry()
+        applyHandleGeometry()
     }
 
     override fun onDestroy() {
         running = null
         com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false)
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
-        try { wm.removeView(catcher) } catch (_: Exception) {}
+        try { wm.removeView(handle) } catch (_: Exception) {}
         try { wm.removeView(shadeRoot) } catch (_: Exception) {}
         owner.destroy()
         scope.cancel()
@@ -275,101 +237,6 @@ open class ShadeService : AccessibilityService(), TileHost {
         gravity = Gravity.TOP
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         fitInsetsTypes = 0
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    private fun addCatcherWindow() {
-        catcher = View(this)
-        catcherParams = baseParams(statusBarHeight(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-            .apply { title = "OpShadeCatcher" }
-        applyCatcherGeometry()
-        val slop = ViewConfiguration.get(this).scaledTouchSlop
-        var downY = 0f
-        var lastY = 0f
-        var startExpansion = 0f
-        var dragging = false
-        var twoFinger = false
-        var tracker: VelocityTracker? = null
-
-        catcher.setOnTouchListener { _, e ->
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downY = e.rawY; lastY = e.rawY; dragging = false; twoFinger = false
-                    startExpansion = controller.expansion.value
-                    if (startExpansion < 0.01f) ShadeBackdrop.sample(this@ShadeService)
-                    tracker?.recycle(); tracker = VelocityTracker.obtain()
-                    tracker?.addMovement(e)
-                    tiles.refresh()
-                }
-                MotionEvent.ACTION_POINTER_DOWN -> twoFinger = true
-                MotionEvent.ACTION_MOVE -> {
-                    tracker?.addMovement(e)
-                    if (!dragging && e.rawY - downY > slop) {
-                        dragging = true
-                        lastY = e.rawY
-                        com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(
-                            resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE,
-                        )
-                    }
-                    if (dragging) {
-                        // Landscape uses two deliberate stages: first reveal only the status bar,
-                        // then a second pull opens Control Center. Portrait keeps its one-stage shade.
-                        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-                        val maxStage = if (landscape && startExpansion >= 0.99f) 2f else 1f
-                        controller.dragBy(e.rawY - lastY, maxStage = maxStage)
-                        lastY = e.rawY
-                    }
-                }
-                MotionEvent.ACTION_UP -> {
-                    tracker?.addMovement(e)
-                    tracker?.computeCurrentVelocity(1000)
-                    val vy = tracker?.yVelocity ?: 0f
-                    tracker?.recycle(); tracker = null
-                    if (dragging) {
-                        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-                        val maxStage = if (landscape && startExpansion >= 0.99f) 2f else 1f
-                        controller.settle(vy, maxStage = maxStage)
-                        dismissSystemShadeAfterGesture()
-                    }
-                    dragging = false
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    // Some ROMs cancel the accessibility overlay stream as SystemUI starts its
-                    // shade. Recover only after a real single-finger downward drag, and serialize
-                    // the hand-off so the two shades can never be visible at the same time.
-                    val dy = e.rawY - downY
-                    val takeoverThreshold = maxOf(slop.toFloat(), 24f * resources.displayMetrics.density)
-                    val shouldTakeOver = !twoFinger && dy >= takeoverThreshold
-                    tracker?.recycle(); tracker = null
-                    if (shouldTakeOver) takeOverFromSystemShade(1f)
-                    dragging = false
-                    twoFinger = false
-                    val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-                    com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(landscape && controller.isOpen)
-                }
-            }
-            true
-        }
-        wm.addView(catcher, catcherParams)
-    }
-
-    /**
-     * The swipe-down zone: a band that starts [ControlCenterPreferences.triggerTop] dp below the top
-     * edge, so a pull from the very top still opens the phone's own shade and the two don't stack.
-     */
-    private fun applyCatcherGeometry() {
-        if (!::catcherParams.isInitialized) return
-        val density = resources.displayMetrics.density
-        // Landscape (games hide the system bar): the zone starts at the very top edge, so the FIRST swipe is
-        // ours and shows Hoisly's status bar instead of the phone's. Portrait keeps the user's offset.
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        catcherParams.y = if (landscape) 0 else (ControlCenterPreferences.state.value.triggerTop * density).roundToInt()
-        // Keep the catcher as a very thin gesture strip. The previous 48dp-high transparent
-        // window consumed taps in the top content area of apps (e.g. TikTok) even when the user
-        // was not swiping. A narrow strip preserves the pull gesture while restoring nearly all
-        // underlying touch area to the foreground app.
-        catcherParams.height = (8 * density).roundToInt().coerceAtLeast(1)
-        if (::catcher.isInitialized && catcher.isAttachedToWindow) wm.updateViewLayout(catcher, catcherParams)
     }
 
     private fun addShadeWindow() {
@@ -456,13 +323,65 @@ open class ShadeService : AccessibilityService(), TileHost {
         }
     }
 
-    private fun updateCatcher() {
-        if (!::catcher.isInitialized) return
-        val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        catcher.visibility = if (locked) View.GONE else View.VISIBLE
-        val f = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        catcherParams.flags = if (locked) catcherParams.flags or f else catcherParams.flags and f.inv()
-        wm.updateViewLayout(catcher, catcherParams)
+    /**
+     * A thin line under the status bar icons (right side). One tap opens the panel: no swipe, no zone
+     * that covers an app's toolbar, and SystemUI's own shade is never involved. Works in portrait and
+     * landscape. At 0% opacity the line is invisible but the touch box still works.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun addHandleWindow() {
+        val d = resources.displayMetrics.density
+        handle = FrameLayout(this)
+        handlePill = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = 2 * d
+                setColor(android.graphics.Color.WHITE)
+            }
+        }
+        handle.addView(handlePill, FrameLayout.LayoutParams((92 * d).roundToInt(), (2.5f * d).roundToInt().coerceAtLeast(2), Gravity.CENTER))
+        handle.contentDescription = "Buka Control Center"
+        handle.setOnClickListener {
+            ShadeBackdrop.sample(this)
+            tiles.refresh()
+            // Landscape has two stages: 1 = status bar only, 2 = the Control Center itself.
+            val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            controller.open(if (landscape) 2f else 1f)
+        }
+        handleParams = WindowManager.LayoutParams(
+            (112 * d).roundToInt(), (28 * d).roundToInt(),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            title = "OpShadeHandle"
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
+        applyHandleGeometry(attach = false)
+        wm.addView(handle, handleParams)
+        updateHandle()
+    }
+
+    /** The touch box straddles the bottom edge of the status bar, so the line sits right under the icons. */
+    private fun applyHandleGeometry(attach: Boolean = true) {
+        if (!::handleParams.isInitialized) return
+        val d = resources.displayMetrics.density
+        handleParams.x = (12 * d).roundToInt()
+        handleParams.y = (statusBarHeight() - 14 * d).roundToInt().coerceAtLeast(0)
+        if (attach && ::handle.isInitialized && handle.isAttachedToWindow) {
+            try { wm.updateViewLayout(handle, handleParams) } catch (_: Exception) {}
+        }
+    }
+
+    /** Hidden only while the panel is open or the phone is locked; opacity comes from the setting. */
+    private fun updateHandle() {
+        if (!::handle.isInitialized || !::controller.isInitialized) return
+        val show = !keyguard.isKeyguardLocked && !controller.isOpen && controller.expansion.value < 0.01f
+        handlePill.alpha = ControlCenterPreferences.state.value.handleAlpha
+        val vis = if (show) View.VISIBLE else View.GONE
+        if (handle.visibility != vis) handle.visibility = vis
     }
 
     // endregion

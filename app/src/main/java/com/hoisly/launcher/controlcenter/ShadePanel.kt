@@ -379,15 +379,8 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
         Slider(value.offsetX, { v -> ControlCenterPreferences.update(context) { it.copy(offsetX = v) } }, valueRange = -48f..48f)
         Text("Vertical position · ${value.offsetY.toInt()} dp", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
         Slider(value.offsetY, { v -> ControlCenterPreferences.update(context) { it.copy(offsetY = v) } }, valueRange = -48f..48f)
-        Text("Gelap latar · ${(value.backgroundDim * 100).toInt()}% (kaca tetap transparan)", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
-        Slider(
-            value.backgroundDim,
-            { v -> ControlCenterPreferences.update(context) { it.copy(backgroundDim = v) } },
-            valueRange = 0f..ControlCenterPreferences.MAX_DIM,
-        )
-        Text("Layout: Pengaturan Hiosly → Layout Pusat Kontrol", color = Color.White.copy(alpha = 0.6f), fontSize = 12.us)
-        Text("Mulai swipe dari ${value.triggerTop.toInt()} dp di bawah tepi atas", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
-        Slider(value.triggerTop, { v -> ControlCenterPreferences.update(context) { it.copy(triggerTop = v) } }, valueRange = 0f..300f)
+        Text("Transparansi strip · ${(value.handleAlpha * 100).toInt()}%", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
+        Slider(value.handleAlpha, { v -> ControlCenterPreferences.update(context) { it.copy(handleAlpha = v) } }, valueRange = 0f..1f)
         Text("Changes are saved automatically", color = Color.White.copy(alpha = 0.55f), fontSize = 11.us)
         Text(
             "Reset",

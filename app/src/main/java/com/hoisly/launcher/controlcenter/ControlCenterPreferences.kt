@@ -4,27 +4,28 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** User-adjustable geometry and translucency for the Hoisly Control Center. */
+/**
+ * User-adjustable settings of the Hoisly Control Center: panel size/position and the opacity of the
+ * tap strip. The look (blur, dim, animation curve) is fixed; those fields only keep their defaults.
+ */
 data class ControlCenterPreferences(
     val scale: Float = 1f,
     val offsetX: Float = 0f,
     val offsetY: Float = 0f,
-    /** How dark the see-through backdrop behind the glass is: 0 = clear, 0.85 = very dark (the glass stays see-through). */
+    /** Opacity of the strip under the status bar: 0 = invisible (still tappable), 1 = solid. */
+    val handleAlpha: Float = DEFAULT_HANDLE_ALPHA,
+    /** Fixed look, no longer configurable. */
     val backgroundDim: Float = DEFAULT_DIM,
-    /** 0 = transparent wallpaper, 1 = frosted/blurred backdrop. */
     val backgroundMode: Int = 1,
-    /** Strength of the system blur-behind effect, 0..1. */
     val blurIntensity: Float = 0.72f,
-    /** 0 = iOS spring-like ease, 1 = HyperOS smooth ease. */
     val animationStyle: Int = 0,
     /** Which built-in tile arrangement the shade uses, see [CcLayout]. */
     val layout: CcLayout = CcLayout.Hiosly1,
-    /** Where the swipe-down zone starts, in dp below the top edge (0 = the very top, as the system shade). */
-    val triggerTop: Float = 40f,
 ) {
     companion object {
         const val DEFAULT_DIM = 0.10f
         const val MAX_DIM = 0.85f
+        const val DEFAULT_HANDLE_ALPHA = 0.45f
         private const val FILE = "hoisly_control_center"
         private val mutable = MutableStateFlow(ControlCenterPreferences())
         val state: StateFlow<ControlCenterPreferences> = mutable
@@ -38,12 +39,8 @@ data class ControlCenterPreferences(
                 scale = p.getFloat("scale", 1f).coerceIn(0.75f, 1.2f),
                 offsetX = p.getFloat("offset_x", 0f).coerceIn(-48f, 48f),
                 offsetY = p.getFloat("offset_y", 0f).coerceIn(-48f, 48f),
-                backgroundDim = p.getFloat("background_dim", DEFAULT_DIM).coerceIn(0f, MAX_DIM),
-                backgroundMode = p.getInt("background_mode", 1).coerceIn(0, 1),
-                blurIntensity = p.getFloat("blur_intensity", 0.72f).coerceIn(0f, 1f),
-                animationStyle = p.getInt("animation_style", 0).coerceIn(0, 1),
+                handleAlpha = p.getFloat("handle_alpha", DEFAULT_HANDLE_ALPHA).coerceIn(0f, 1f),
                 layout = CcLayout.fromStored(p.getString("layout", null)),
-                triggerTop = p.getFloat("trigger_top", 40f).coerceIn(0f, 300f),
             )
             initialized = true
         }
@@ -55,11 +52,7 @@ data class ControlCenterPreferences(
                     scale = it.scale.coerceIn(0.75f, 1.2f),
                     offsetX = it.offsetX.coerceIn(-48f, 48f),
                     offsetY = it.offsetY.coerceIn(-48f, 48f),
-                    backgroundDim = it.backgroundDim.coerceIn(0f, MAX_DIM),
-                    backgroundMode = it.backgroundMode.coerceIn(0, 1),
-                    blurIntensity = it.blurIntensity.coerceIn(0f, 1f),
-                    animationStyle = it.animationStyle.coerceIn(0, 1),
-                    triggerTop = it.triggerTop.coerceIn(0f, 300f),
+                    handleAlpha = it.handleAlpha.coerceIn(0f, 1f),
                 )
             }
             mutable.value = next
@@ -67,12 +60,8 @@ data class ControlCenterPreferences(
                 .putFloat("scale", next.scale)
                 .putFloat("offset_x", next.offsetX)
                 .putFloat("offset_y", next.offsetY)
-                .putFloat("background_dim", next.backgroundDim)
-                .putInt("background_mode", next.backgroundMode)
-                .putFloat("blur_intensity", next.blurIntensity)
-                .putInt("animation_style", next.animationStyle)
+                .putFloat("handle_alpha", next.handleAlpha)
                 .putString("layout", next.layout.name)
-                .putFloat("trigger_top", next.triggerTop)
                 .apply()
         }
 
