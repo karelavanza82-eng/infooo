@@ -1,0 +1,248 @@
+package com.hoisly.launcher.lockscreen
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.hoisly.launcher.controlcenter.MediaRepo
+import com.hoisly.launcher.controlcenter.NotifListener
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.time.LocalDateTime
+import java.util.Date
+import java.util.Locale
+
+/** Actions stay in the Activity so system functions are isolated from screen presentation. */
+class LockActions(
+    val unlock: () -> Unit,
+    val toggleTorch: () -> Unit,
+    val openCamera: () -> Unit,
+    val pickWallpaper: () -> Unit,
+)
+
+/**
+ * The Hoisly lock screen — one fixed look copied from the "PRESET V11 iOS GLASS" KLCK preset:
+ * lock icon, "Senin, 2 Nov" date, the huge tall glass clock, the battery widget with the phone's
+ * type name, glass music widget, stacked scrolling notifications on blurred wallpaper, fingerprint
+ * ring, flashlight / "● N Notification" / camera and the home bar.
+ *
+ * Nothing is customisable except the wallpaper and the clock brightness (long-press the screen).
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun HoislyLockScreen(actions: LockActions, torchOn: Boolean, settingsSignal: Int) {
+    val context = LocalContext.current
+    val prefs by LockScreenPreferences.state.collectAsState()
+    val mediaList by MediaRepo.items.collectAsState()
+    val notifications by NotifListener.items.collectAsState()
+    val wallpaper by rememberLockWallpaper(prefs.wallpaperUri)
+    val battery = rememberBattery(context)
+    val backdrop = remember { LockBackdropState() }
+    var dragDistance by remember { mutableFloatStateOf(0f) }
+    var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
+    var expanded by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(settingsSignal > 0) }
+    var pinPrompt by remember { mutableStateOf(false) }
+    var pinEntry by remember { mutableStateOf("") }
+    var pinError by remember { mutableStateOf("") }
+    val requestUnlock = { if (prefs.pinHash.isNotBlank()) { pinPrompt = true; pinEntry = ""; pinError = "" } else actions.unlock() }
+    LaunchedEffect(settingsSignal) { if (settingsSignal > 0) showSettings = true }
+    LaunchedEffect(Unit) {
+        while (true) {
+            currentTime = LocalDateTime.now()
+            delay(1_000L)
+        }
+    }
+    LaunchedEffect(wallpaper) {
+        val source = wallpaper
+        backdrop.blurred = if (source == null) null else withContext(Dispatchers.Default) { blurForGlass(source) }
+    }
+    LaunchedEffect(notifications.size) { if (notifications.size <= 1) expanded = false }
+
+    val clock = remember(currentTime.hour, currentTime.minute) { clockParts(currentTime.hour, currentTime.minute, is24Hour = false) }
+    val dateText = remember(currentTime.toLocalDate()) {
+        val locale = Locale.getDefault()
+        SimpleDateFormat("EEEE, d MMM", locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
+    }
+    val media = mediaList.firstOrNull { it.playing } ?: mediaList.firstOrNull()
+    val unlockThresholdPx = with(LocalDensity.current) { 115.dp.toPx() }
+    // iOS: the clock steps back (smaller) while the notification list is spread open.
+    val clockShare by animateFloatAsState(if (expanded) 0.24f else 0.36f, spring(dampingRatio = 0.82f, stiffness = 380f), label = "clockShare")
+
+    CompositionLocalProvider(LocalLockBackdrop provides backdrop) {
+        BoxWithConstraints(
+            Modifier.fillMaxSize().background(Color.Black)
+                .onSizeChanged { backdrop.rootSize = it }
+                .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}, onLongClick = { showSettings = true })
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = { if (dragDistance > unlockThresholdPx) requestUnlock(); dragDistance = 0f },
+                        onDragCancel = { dragDistance = 0f },
+                        onVerticalDrag = { _, delta -> dragDistance = (dragDistance - delta).coerceAtLeast(0f) },
+                    )
+                },
+        ) {
+            val screenHeight = maxHeight
+            val current = wallpaper
+            if (current != null) Image(current, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
+            )))
+            Column(
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)
+                    .graphicsLayer {
+                        translationY = -dragDistance * .35f
+                        alpha = (1f - dragDistance / (unlockThresholdPx * 2.1f)).coerceIn(.3f, 1f)
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(Modifier.height(8.dp))
+                Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.height(6.dp))
+                LockDate(dateText)
+                Spacer(Modifier.height(4.dp))
+                GlassClock(
+                    clock.text, prefs.clockBrightness,
+                    Modifier.fillMaxWidth(0.9f).height(screenHeight * clockShare),
+                )
+                Spacer(Modifier.height(14.dp))
+                DeviceBatteryWidget(battery.first, battery.second)
+                LockFeed(
+                    media = media,
+                    notifications = notifications,
+                    expanded = expanded,
+                    onExpandedChange = { expanded = it },
+                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                )
+                LockBottomControls(
+                    notificationCount = notifications.size,
+                    torchOn = torchOn,
+                    onUnlock = requestUnlock,
+                    onTorch = actions.toggleTorch,
+                    onCamera = actions.openCamera,
+                    onNotifications = { if (notifications.size > 1) expanded = !expanded },
+                )
+            }
+            if (showSettings) LockQuickSettings(prefs, onWallpaper = actions.pickWallpaper, onDismiss = { showSettings = false })
+            if (pinPrompt) {
+                AlertDialog(
+                    onDismissRequest = { pinPrompt = false },
+                    title = { Text("PIN Hoisly", color = Color.White) },
+                    text = { Column {
+                        Text("Masukkan PIN untuk melanjutkan", color = Color.White.copy(alpha = .8f))
+                        OutlinedTextField(value = pinEntry, onValueChange = { v -> if (v.length <= 6 && v.all(Char::isDigit)) pinEntry = v }, label = { Text("PIN 4–6 angka") })
+                        if (pinError.isNotBlank()) Text(pinError, color = Color(0xFFFF6B6B))
+                    } },
+                    confirmButton = { TextButton(onClick = { if (LockScreenPreferences.pinMatches(pinEntry, prefs.pinHash)) { pinPrompt = false; actions.unlock() } else pinError = "PIN salah" }) { Text("Buka") } },
+                    dismissButton = { TextButton(onClick = { pinPrompt = false }) { Text("Batal") } },
+                    containerColor = Color(0xFF252528),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The only lock-screen settings left: change the wallpaper (or go back to the system one) and
+ * make the glass clock more transparent or brighter.
+ */
+@Composable
+private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var brightness by remember { mutableFloatStateOf(prefs.clockBrightness) }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp)
+                    .background(Color(0xF21C1C1E), RoundedCornerShape(28.dp))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Lock Screen", color = Color.White, style = TextStyle(fontFamily = LockRoundedFont, fontSize = 20.sp))
+                Text("Kecerahan jam", color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Transparan", color = Color.White.copy(alpha = .55f), fontSize = 12.sp)
+                    Slider(
+                        value = brightness,
+                        onValueChange = { brightness = it; LockScreenPreferences.update(context) { p -> p.copy(clockBrightness = it) } },
+                        valueRange = MIN_CLOCK_BRIGHTNESS..MAX_CLOCK_BRIGHTNESS,
+                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = .25f)),
+                    )
+                    Text("Terang", color = Color.White.copy(alpha = .55f), fontSize = 12.sp)
+                }
+                SheetButton("Ganti wallpaper") { onDismiss(); onWallpaper() }
+                if (prefs.wallpaperUri.isNotBlank()) {
+                    SheetButton("Pakai wallpaper sistem") { LockScreenPreferences.update(context) { it.copy(wallpaperUri = "") } }
+                }
+                SheetButton("Selesai", primary = true, onClick = onDismiss)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetButton(label: String, primary: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().background(if (primary) Color(0xFF0A84FF) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick).padding(vertical = 13.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, color = Color.White, fontSize = 15.sp) }
+}
