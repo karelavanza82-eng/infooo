@@ -156,33 +156,42 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     private var takeoverJob: Job? = null
 
+    /**
+     * A CANCEL means Android/SystemUI won the pointer stream. If the user had already made a
+     * deliberate downward pull, hand off in sequence: dismiss the system shade first, then show
+     * Hoisly only after SystemUI reports that its shade is closed. Never draw both panels together.
+     */
     private fun takeOverFromSystemShade(stage: Float) {
-        tiles.refresh()
-        controller.open(stage)
-        dismissSystemShadeAfterGesture(cover = true)
+        takeoverJob?.cancel()
+        takeoverJob = scope.launch {
+            // Give SystemUI a short window to publish its shade-open event after ACTION_CANCEL.
+            var systemShadeStarted = IslandBus.shadeOpen.value
+            repeat(5) {
+                if (!systemShadeStarted) {
+                    delay(40)
+                    systemShadeStarted = IslandBus.shadeOpen.value
+                }
+            }
+            if (systemShadeStarted) {
+                for (attempt in 0 until 3) {
+                    if (!IslandBus.shadeOpen.value) break
+                    performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+                    delay(if (attempt == 0) 100 else 180)
+                }
+                // Safety wins over showing two stacked shades on ROMs that refuse dismissal.
+                if (IslandBus.shadeOpen.value) return@launch
+            }
+            tiles.refresh()
+            controller.open(stage)
+        }
     }
 
-    /**
-     * Dismiss SystemUI's shade even when it finishes the same pull with ACTION_UP (not CANCEL).
-     * The first attempts are fast (a few tens of ms apart) so the phone's panel never gets a chance to
-     * be seen; later attempts only run while Island still reports the system shade as open.
-     * With [cover] the panel hides whatever the phone draws under it for that short time.
-     */
-    private fun dismissSystemShadeAfterGesture(cover: Boolean = false) {
+    /** Close a system shade that raced with a completed Hoisly gesture; one action is sufficient. */
+    private fun dismissSystemShadeAfterGesture() {
+        if (!IslandBus.shadeOpen.value) return
         takeoverJob?.cancel()
-        if (cover) controller.systemCover.value = true
         takeoverJob = scope.launch {
-            try {
-                val gaps = longArrayOf(0, 40, 60, 90, 130, 200, 300, 450, 650)
-                for ((i, gap) in gaps.withIndex()) {
-                    if (gap > 0) delay(gap)
-                    if (i >= 4 && !IslandBus.shadeOpen.value) break
-                    performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
-                }
-                if (cover) delay(120)
-            } finally {
-                controller.systemCover.value = false
-            }
+            performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
         }
     }
 
@@ -317,7 +326,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                     val vy = tracker?.yVelocity ?: 0f
                     tracker?.recycle(); tracker = null
                     if (dragging) {
-                        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
                         val maxStage = if (landscape && startExpansion >= 0.99f) 2f else 1f
                         controller.settle(vy, maxStage = maxStage)
                         dismissSystemShadeAfterGesture()
@@ -325,13 +334,17 @@ open class ShadeService : AccessibilityService(), TileHost {
                     dragging = false
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    // SystemUI has claimed this edge gesture. Never open Hoisly on CANCEL:
-                    // doing so made both shades appear for the same swipe on some ROMs.
-                    // Let Android's own shade win this gesture and reset our tracking state.
+                    // Some ROMs cancel the accessibility overlay stream as SystemUI starts its
+                    // shade. Recover only after a real single-finger downward drag, and serialize
+                    // the hand-off so the two shades can never be visible at the same time.
+                    val dy = e.rawY - downY
+                    val takeoverThreshold = maxOf(slop.toFloat(), 24f * resources.displayMetrics.density)
+                    val shouldTakeOver = !twoFinger && dy >= takeoverThreshold
                     tracker?.recycle(); tracker = null
+                    if (shouldTakeOver) takeOverFromSystemShade(1f)
                     dragging = false
                     twoFinger = false
-                    val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                    val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
                     com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(landscape && controller.isOpen)
                 }
             }

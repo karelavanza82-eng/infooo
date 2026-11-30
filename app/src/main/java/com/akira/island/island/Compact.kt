@@ -340,7 +340,7 @@ private fun TimeText(text: String, color: Color, size: Int = 16, weight: FontWei
 }
 
 /** Deep reddish orange of the recording dot. */
-private val RecordingOrange = Color(0xFFE8590C)
+private val RecordingOrange = Color(0xFFE53935)
 
 /** Мягко светящаяся точка — признак того, что фонарик горит. Свечение только перерисовывается. */
 @Composable
