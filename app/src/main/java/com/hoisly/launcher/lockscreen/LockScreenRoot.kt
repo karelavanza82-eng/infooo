@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -35,6 +36,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -54,7 +58,9 @@ import com.hoisly.launcher.R
 import com.hoisly.launcher.controlcenter.MediaRepo
 import com.hoisly.launcher.controlcenter.NotifItem
 import com.hoisly.launcher.controlcenter.NotifListener
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.time.LocalDateTime
 import java.util.Date
@@ -67,6 +73,7 @@ class LockActions(
     val openCamera: () -> Unit,
     val pickFont: () -> Unit,
     val pickWallpaper: () -> Unit,
+    val pickDepthForeground: () -> Unit = {},
 )
 
 private const val UNLOCK_DISTANCE_DP = 110
@@ -141,12 +148,24 @@ fun HoislyLockScreen(actions: LockActions, torchOn: Boolean, startEditing: Boole
                 )
             },
     ) {
-        val image = wallpaper
-        val blur = prefs.wallpaperBlur
-        val imageModifier = Modifier.fillMaxSize().then(if (blur > 0f) Modifier.blur(blur.dp, BlurredEdgeTreatment.Rectangle) else Modifier)
-        if (image != null) Image(image, null, imageModifier, contentScale = ContentScale.Crop)
-        else Image(painterResource(R.drawable.ios26_lock_wallpaper), null, imageModifier, contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = prefs.dim)))
+        // Elastic "liquid" unlock peel: as dragUp grows, the whole wallpaper/content stack below
+        // is clipped to a shape whose bottom edge bulges upward in a smooth curve (see
+        // ElasticUnlockShape), so it looks like the lock screen is stretching/peeling away from
+        // the bottom rather than being cut off flat, before the real unlock dismisses it.
+        val bulgePeakPx = (dragUp * 0.9f).coerceAtMost(unlockPx * 1.6f)
+        val unlockShape = remember(bulgePeakPx) { elasticUnlockShape(bulgePeakPx) }
+
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { clip = bulgePeakPx > 0.5f; shape = unlockShape },
+        ) {
+            val image = wallpaper
+            val blur = prefs.wallpaperBlur
+            val imageModifier = Modifier.fillMaxSize().then(if (blur > 0f) Modifier.blur(blur.dp, BlurredEdgeTreatment.Rectangle) else Modifier)
+            if (image != null) Image(image, null, imageModifier, contentScale = ContentScale.Crop)
+            else Image(painterResource(R.drawable.ios26_lock_wallpaper), null, imageModifier, contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = prefs.dim)))
 
         Column(
             Modifier
@@ -175,8 +194,15 @@ fun HoislyLockScreen(actions: LockActions, torchOn: Boolean, startEditing: Boole
             Spacer(Modifier.height(6.dp))
             LockClock(
                 parts, prefs, clockFamily,
-                Modifier.editFrame(target == LockEditTarget.Clock, editing).editClickable(editing) { target = LockEditTarget.Clock },
+                Modifier
+                    .offset(y = prefs.clockOffsetY.dp)
+                    .editFrame(target == LockEditTarget.Clock, editing)
+                    .editClickable(editing) { target = LockEditTarget.Clock },
             )
+            if (prefs.belowClockWidget.isNotBlank() && !editing) {
+                Spacer(Modifier.height(10.dp))
+                BelowClockWidgetSlot(prefs.belowClockWidget)
+            }
             Spacer(Modifier.weight(1f))
             if (!editing) Widgets(prefs, media.firstOrNull { it.playing } ?: media.firstOrNull(), notifications) { n ->
                 runCatching { n.contentIntent?.send() }
@@ -185,6 +211,13 @@ fun HoislyLockScreen(actions: LockActions, torchOn: Boolean, startEditing: Boole
             Spacer(Modifier.height(14.dp))
             BottomRow(prefs, editing, target == LockEditTarget.Utilities, torchOn, actions) { target = LockEditTarget.Utilities }
             Spacer(Modifier.height(22.dp))
+        }
+        } // close elastic-unlock clipped Box
+
+        // Depth Effect (iOS 16-style): a transparent-background subject cutout painted above the
+        // clock/date/wallpaper stack, so the clock reads as tucked behind the wallpaper's subject.
+        if (prefs.depthEffectEnabled && prefs.depthForegroundUri.isNotBlank()) {
+            DepthEffectForeground(prefs.depthForegroundUri)
         }
 
         if (editing) {
@@ -208,6 +241,7 @@ fun HoislyLockScreen(actions: LockActions, torchOn: Boolean, startEditing: Boole
                 target = current, prefs = prefs, family = sheetFamily,
                 onChange = { change -> LockScreenPreferences.update(context, change) },
                 onPickFont = actions.pickFont, onPickWallpaper = actions.pickWallpaper,
+                onPickDepthForeground = actions.pickDepthForeground,
                 // The no-op click keeps taps on the sheet from reaching the "tap outside to close" handler below it.
                 modifier = Modifier
                     .windowInsetsPadding(WindowInsets.navigationBars)
@@ -270,6 +304,48 @@ private fun ShortcutSlot(show: Boolean, shortcut: LockShortcut, torchOn: Boolean
 @Composable
 private fun Modifier.editClickable(enabled: Boolean, onClick: () -> Unit): Modifier =
     if (!enabled) this else this.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+
+/**
+ * Depth Effect (simplified "foreground cutout" approach, see the implementation report for why
+ * full on-device subject segmentation was not wired in): draws the user-picked transparent-PNG
+ * subject cutout above everything else (clock, date, widgets), so that subject visually sits in
+ * front of the clock while the clock itself sits in front of the plain background wallpaper.
+ * The lock screen keeps receiving touches since this layer never draws anything where the PNG
+ * is transparent and never intercepts pointer input.
+ */
+@Composable
+private fun DepthEffectForeground(uri: String) {
+    val context = LocalContext.current
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, uri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openInputStream(android.net.Uri.parse(uri))?.use {
+                    android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap()
+                }
+            }.getOrNull()
+        }
+    }
+    val image = bitmap ?: return
+    Image(
+        image, null,
+        modifier = Modifier.fillMaxSize(),
+        contentScale = ContentScale.Crop,
+    )
+}
+
+/**
+ * The extra widget slot directly below the clock, reusing the home-screen widget system
+ * ([WidgetBody]) instead of a bespoke renderer. [kindKey] is a [WidgetKind] name, or blank for none.
+ */
+@Composable
+private fun BelowClockWidgetSlot(kindKey: String) {
+    val kind = runCatching { com.hoisly.launcher.data.WidgetKind.valueOf(kindKey) }.getOrNull() ?: return
+    val size = kind.sizes.firstOrNull() ?: com.hoisly.launcher.data.WidgetSize.Small
+    val entry = com.hoisly.launcher.data.WidgetEntry("lockscreen-below-clock", kind, size, photo = null, visualStyle = com.hoisly.launcher.data.WidgetVisualStyle.LiquidGlass)
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        com.hoisly.launcher.ui.widgets.WidgetBody(entry, Modifier.size(size.span.columns * 80.dp, size.span.rows * 80.dp))
+    }
+}
 
 /** "Saturday, November 29" in the phone's language, capitalised. */
 private fun dateLabel(locale: Locale): String {

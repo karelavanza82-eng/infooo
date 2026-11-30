@@ -71,6 +71,12 @@ object LockText {
     const val GlassClock = "Glass clock"
     const val VerticalSpacing = "Vertical spacing"
     const val HorizontalSpacing = "Horizontal spacing"
+    const val Spacing = "Spacing"
+    const val DepthEffect = "Depth Effect"
+    const val DepthEffectPick = "Choose foreground cutout"
+    const val DepthEffectClear = "Remove cutout"
+    const val BelowClockWidget = "Widget below clock"
+    const val None = "None"
     const val Height = "Height"
     const val Size = "Size"
     const val Hour24 = "24-hour clock"
@@ -97,6 +103,7 @@ fun LockEditorSheet(
     onChange: ((LockScreenPreferences) -> LockScreenPreferences) -> Unit,
     onPickFont: () -> Unit,
     onPickWallpaper: () -> Unit,
+    onPickDepthForeground: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var easy by remember { mutableStateOf(false) }
@@ -128,7 +135,7 @@ fun LockEditorSheet(
             when (target) {
                 LockEditTarget.Date -> DateEditor(prefs, onChange)
                 LockEditTarget.Clock -> ClockEditor(prefs, easy, family, onChange, onPickFont)
-                LockEditTarget.Utilities -> UtilitiesEditor(prefs, onChange, onPickWallpaper)
+                LockEditTarget.Utilities -> UtilitiesEditor(prefs, onChange, onPickWallpaper, onPickDepthForeground)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -175,6 +182,8 @@ private fun ClockEditor(
     SliderLine(LockText.Opacity, p.clockOpacity, 0.1f..1f, "${(p.clockOpacity * 100).roundToInt()}%") { v -> set { it.copy(clockOpacity = v) } }
     SwatchRow(p.clockColor) { c -> set { it.copy(clockColor = c) } }
     SliderLine(LockText.Size, p.clockSize, MIN_CLOCK_SIZE..MAX_CLOCK_SIZE, "${(p.clockSize * 100).roundToInt()}%") { v -> set { it.copy(clockSize = v) } }
+    // Direct vertical offset of the clock, right here instead of a separate preview step.
+    SliderLine(LockText.Spacing, p.clockOffsetY, MIN_CLOCK_OFFSET..MAX_CLOCK_OFFSET, "${p.clockOffsetY.roundToInt()}dp") { v -> set { it.copy(clockOffsetY = v) } }
     if (easy) return
     Spacer(Modifier.height(6.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -196,7 +205,8 @@ private fun customFontAvailable(p: LockScreenPreferences): Boolean = p.customFon
 
 @Composable
 private fun UtilitiesEditor(
-    p: LockScreenPreferences, set: ((LockScreenPreferences) -> LockScreenPreferences) -> Unit, onPickWallpaper: () -> Unit,
+    p: LockScreenPreferences, set: ((LockScreenPreferences) -> LockScreenPreferences) -> Unit,
+    onPickWallpaper: () -> Unit, onPickDepthForeground: () -> Unit = {},
 ) {
     SwitchLine(LockText.Shortcuts, p.showShortcuts) { v -> set { it.copy(showShortcuts = v) } }
     if (p.showShortcuts) {
@@ -215,7 +225,34 @@ private fun UtilitiesEditor(
     }
     SliderLine(LockText.Dim, p.dim, 0f..0.6f, "${(p.dim * 100).roundToInt()}%") { v -> set { it.copy(dim = v) } }
     SliderLine(LockText.Blur, p.wallpaperBlur, 0f..24f, "${p.wallpaperBlur.roundToInt()}dp") { v -> set { it.copy(wallpaperBlur = v) } }
+
+    Spacer(Modifier.height(8.dp))
+    Text(LockText.DepthEffect, color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
+    SwitchLine(LockText.DepthEffect, p.depthEffectEnabled) { v -> set { it.copy(depthEffectEnabled = v) } }
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip(LockText.DepthEffectPick, false, onClick = onPickDepthForeground)
+        if (p.depthForegroundUri.isNotBlank()) Chip(LockText.DepthEffectClear, false) { set { it.copy(depthForegroundUri = "") } }
+    }
+
+    Spacer(Modifier.height(8.dp))
+    Text(LockText.BelowClockWidget, color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip(LockText.None, p.belowClockWidget.isBlank()) { set { it.copy(belowClockWidget = "") } }
+        BelowClockWidgetOptions.forEach { kind ->
+            Chip(kind.name, p.belowClockWidget == kind.name) { set { it.copy(belowClockWidget = kind.name) } }
+        }
+    }
 }
+
+/** Compact built-in widgets that make sense in the small slot under the clock. */
+private val BelowClockWidgetOptions = listOf(
+    com.hoisly.launcher.data.WidgetKind.Weather,
+    com.hoisly.launcher.data.WidgetKind.Calendar,
+    com.hoisly.launcher.data.WidgetKind.Battery,
+    com.hoisly.launcher.data.WidgetKind.Music,
+    com.hoisly.launcher.data.WidgetKind.WorldClock,
+    com.hoisly.launcher.data.WidgetKind.DailyQuote,
+)
 
 @Composable
 private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {

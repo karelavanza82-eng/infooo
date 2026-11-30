@@ -53,6 +53,13 @@ class HoislyLockScreenActivity : ComponentActivity() {
         if (uri != null) importFont(uri)
     }
 
+    private val depthForegroundPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            LockScreenPreferences.update(this) { it.copy(depthForegroundUri = uri.toString(), depthEffectEnabled = true) }
+        }
+    }
+
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             finish()
@@ -81,6 +88,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
                     openCamera = { openCamera() },
                     pickFont = { fontPicker.launch(arrayOf("*/*")) },
                     pickWallpaper = { wallpaperPicker.launch(arrayOf("image/*")) },
+                    pickDepthForeground = { depthForegroundPicker.launch(arrayOf("image/png", "image/webp")) },
                 ),
                 torchOn = torchOn,
                 startEditing = startEditing,
@@ -110,7 +118,30 @@ class HoislyLockScreenActivity : ComponentActivity() {
             setTorch(false)
             torchOn = false
         }
+        // Mitigation for item 6 (see the implementation report): this Activity is a window
+        // above the keyguard, not a replacement for it, so Android can still background it
+        // (e.g. a recent-apps / task-switch gesture). When that happens while the device is
+        // genuinely still locked, bring this screen straight back to the front instead of
+        // leaving whatever was underneath reachable.
+        if (!isFinishing) {
+            val keyguard = getSystemService(KeyguardManager::class.java)
+            if (keyguard?.isKeyguardLocked == true) {
+                val relaunch = Intent(this, HoislyLockScreenActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                runCatching { startActivity(relaunch) }
+            }
+        }
         super.onStop()
+    }
+
+    /**
+     * Called when the user performs a gesture that would normally leave the Activity, such as
+     * recent-apps / task-switch. There is no API surface for a regular app to block that
+     * gesture outright (see the implementation report), so the practical mitigation is the
+     * immediate re-launch above in [onStop], which fires right after this.
+     */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
     }
 
     override fun onDestroy() {

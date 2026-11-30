@@ -27,9 +27,17 @@ data class LockScreenPreferences(
     val clockStretch: Float = 1.7f,
     val verticalSpacing: Float = 0f,
     val horizontalSpacing: Float = 0f,
+    /** Direct vertical offset of the whole clock element (the inline "Spacing" slider). */
+    val clockOffsetY: Float = 0f,
     val clock24Hour: Boolean = true,
     /** Changes whenever the user imports a new clock font, so the cached typeface is reloaded. */
     val customFontStamp: Long = 0L,
+    // Depth effect (iOS 16-style): a foreground cutout drawn above the clock, wallpaper below it.
+    val depthEffectEnabled: Boolean = false,
+    /** content:// URI of the user-picked transparent-background foreground cutout, or empty. */
+    val depthForegroundUri: String = "",
+    // Widget slot directly below the clock.
+    val belowClockWidget: String = "",
     // Utilities
     val showShortcuts: Boolean = true,
     val leftShortcut: String = LockShortcut.Flashlight.key,
@@ -51,6 +59,7 @@ data class LockScreenPreferences(
         clockStretch = clockStretch.coerceIn(MIN_STRETCH, MAX_STRETCH),
         verticalSpacing = verticalSpacing.coerceIn(MIN_SPACING, MAX_SPACING),
         horizontalSpacing = horizontalSpacing.coerceIn(MIN_SPACING, MAX_SPACING),
+        clockOffsetY = clockOffsetY.coerceIn(MIN_CLOCK_OFFSET, MAX_CLOCK_OFFSET),
         wallpaperBlur = wallpaperBlur.coerceIn(0f, 24f),
         dim = dim.coerceIn(0f, 0.6f),
     )
@@ -94,8 +103,12 @@ data class LockScreenPreferences(
                 clockStretch = p.getFloat("v2_clock_stretch", d.clockStretch),
                 verticalSpacing = p.getFloat("v2_vertical_spacing", d.verticalSpacing),
                 horizontalSpacing = p.getFloat("v2_horizontal_spacing", d.horizontalSpacing),
+                clockOffsetY = p.getFloat("v2_clock_offset_y", d.clockOffsetY),
                 clock24Hour = p.getBoolean("v2_clock_24_hour", d.clock24Hour),
                 customFontStamp = p.getLong("v2_custom_font_stamp", d.customFontStamp),
+                depthEffectEnabled = p.getBoolean("v2_depth_effect_enabled", d.depthEffectEnabled),
+                depthForegroundUri = p.getString("v2_depth_foreground_uri", d.depthForegroundUri) ?: d.depthForegroundUri,
+                belowClockWidget = p.getString("v2_below_clock_widget", d.belowClockWidget) ?: d.belowClockWidget,
                 showShortcuts = p.getBoolean("v2_show_shortcuts", d.showShortcuts),
                 leftShortcut = p.getString("v2_left_shortcut", d.leftShortcut) ?: d.leftShortcut,
                 rightShortcut = p.getString("v2_right_shortcut", d.rightShortcut) ?: d.rightShortcut,
@@ -135,7 +148,10 @@ data class LockScreenPreferences(
                 .putBoolean("v2_clock_vertical", n.clockVertical).putBoolean("v2_glass_clock", n.glassClock)
                 .putFloat("v2_clock_size", n.clockSize).putFloat("v2_clock_stretch", n.clockStretch)
                 .putFloat("v2_vertical_spacing", n.verticalSpacing).putFloat("v2_horizontal_spacing", n.horizontalSpacing)
+                .putFloat("v2_clock_offset_y", n.clockOffsetY)
                 .putBoolean("v2_clock_24_hour", n.clock24Hour).putLong("v2_custom_font_stamp", n.customFontStamp)
+                .putBoolean("v2_depth_effect_enabled", n.depthEffectEnabled).putString("v2_depth_foreground_uri", n.depthForegroundUri)
+                .putString("v2_below_clock_widget", n.belowClockWidget)
                 .putBoolean("v2_show_shortcuts", n.showShortcuts)
                 .putString("v2_left_shortcut", n.leftShortcut).putString("v2_right_shortcut", n.rightShortcut)
                 .putBoolean("v2_show_unlock_ring", n.showUnlockRing).putBoolean("v2_show_battery", n.showBattery)

@@ -35,7 +35,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import com.hoisly.launcher.R
+import com.hoisly.launcher.ui.glass.GlassProfile
+import com.hoisly.launcher.ui.glass.glass
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -56,6 +61,12 @@ fun rememberClockFamily(context: Context, font: ClockFont, stamp: Long): FontFam
             val file = customClockFontFile(context)
             val typeface = if (file.isFile) runCatching { android.graphics.Typeface.createFromFile(file) }.getOrNull() else null
             if (typeface != null) FontFamily(Typeface(typeface)) else FontFamily(Font(R.font.ios_sf_bold, FontWeight.Bold))
+        }
+        else -> {
+            // Android's own system type families (no bundled file, no network): resolved by name.
+            val (family, style) = font.systemFamilyAndStyle() ?: ("sans-serif" to android.graphics.Typeface.BOLD)
+            val typeface = android.graphics.Typeface.create(family, style)
+            FontFamily(Typeface(typeface))
         }
     }
 }
@@ -87,8 +98,16 @@ fun LockClock(parts: ClockParts, prefs: LockScreenPreferences, family: FontFamil
             }
         }
     }
-    Box(modifier.fitClock(widthShare, stretch)) { content() }
+    // The clock card background: the same Hiosly Liquid Glass surface used by the control
+    // center and the island, not a bespoke translucent background, parameterized to the
+    // clock card's own rounded shape (sized by the fitClock layout below).
+    val cardModifier = if (prefs.glassClock) {
+        Modifier.clip(ClockCardShape).glass(ClockCardShape, profile = GlassProfile.Panel).padding(horizontal = 18.dp, vertical = 10.dp)
+    } else Modifier
+    Box(modifier.fitClock(widthShare, stretch).then(cardModifier)) { content() }
 }
+
+private val ClockCardShape = RoundedCornerShape(28.dp)
 
 /** Moves a child down by [gapDp] (up when negative) and changes the space it takes by the same amount. */
 private fun Modifier.verticalGap(gapDp: Float): Modifier = layout { measurable, constraints ->

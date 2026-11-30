@@ -84,8 +84,14 @@ class ShadeService : AccessibilityService(), TileHost {
             prefs.lastLaunch.value = "Hoisly lock screen is switched off in settings"
             return
         }
+        // CLEAR_TASK on top of NEW_TASK: Hoisly's lock screen becomes the sole, fresh root of its
+        // task every time the screen turns on, instead of stacking behind whatever task was
+        // already running, which is what let a recent-apps swipe reveal the app underneath.
         val intent = Intent(this, com.hoisly.launcher.lockscreen.HoislyLockScreenActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TASK,
+            )
         try {
             startActivity(intent)
             prefs.lastLaunch.value = "startActivity dipanggil saat layar menyala"
