@@ -111,6 +111,6 @@ private fun launchLockScreenPreview(context: Context, edit: Boolean) {
     context.startActivity(
         Intent(context, HoislyLockScreenActivity::class.java)
             .putExtra(HoislyLockScreenActivity.EXTRA_EDIT, edit)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS),
     )
 }

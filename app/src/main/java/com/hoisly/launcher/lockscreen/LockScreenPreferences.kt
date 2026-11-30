@@ -42,6 +42,19 @@ data class LockScreenPreferences(
         /** True while the Hoisly lock screen is on screen. */
         @Volatile var visible = false
 
+        /** True from the moment the lock screen was shown until the device is unlocked or the screen turns off. */
+        @Volatile var sessionActive = false
+
+        /**
+         * Until this uptime (ms) the Recents/Home guard stands down. Set right before the lock screen
+         * hands over to the secure camera or the wallpaper picker, which legitimately cover it.
+         */
+        @Volatile var guardPausedUntil = 0L
+
+        fun pauseGuard(ms: Long = 90_000L) { guardPausedUntil = android.os.SystemClock.uptimeMillis() + ms }
+        fun resumeGuard() { guardPausedUntil = 0L }
+        fun guardPaused(): Boolean = android.os.SystemClock.uptimeMillis() < guardPausedUntil
+
         @Synchronized
         fun init(context: Context) {
             if (initialized) return

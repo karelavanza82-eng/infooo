@@ -54,6 +54,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -84,9 +85,29 @@ class LockActions(
  *
  * Nothing is customisable except the wallpaper and the clock brightness (long-press the screen).
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HoislyLockScreen(actions: LockActions, torchOn: Boolean, settingsSignal: Int) {
+    val base = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+        // Responsive: the layout was tuned on a 390 x 844 dp phone. Every dp / sp inside is scaled by how much
+        // the real screen differs from that (the smaller of the width and height ratios, so nothing is pushed
+        // off a short or narrow screen), and the system font size is capped so big text cannot break the layout.
+        val scale = minOf(maxWidth.value / REF_WIDTH_DP, maxHeight.value / REF_HEIGHT_DP).coerceIn(MIN_SCALE, MAX_SCALE)
+        val scaled = Density(base.density * scale, fontScale = base.fontScale.coerceIn(0.85f, 1.15f))
+        CompositionLocalProvider(LocalDensity provides scaled) {
+            LockScreenContent(actions, torchOn, settingsSignal)
+        }
+    }
+}
+
+private const val REF_WIDTH_DP = 390f
+private const val REF_HEIGHT_DP = 844f
+private const val MIN_SCALE = 0.72f
+private const val MAX_SCALE = 1.35f
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSignal: Int) {
     val context = LocalContext.current
     val prefs by LockScreenPreferences.state.collectAsState()
     val mediaList by MediaRepo.items.collectAsState()

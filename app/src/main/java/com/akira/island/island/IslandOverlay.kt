@@ -46,6 +46,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -805,6 +806,13 @@ internal fun IslandBody(
                 } else {
                     CompactContent(f.act, s, expandedWidth)
                 }
+            }
+        }
+        // A charging dot is a status marker, not a competing activity card. Keep it pinned
+        // to the right edge while compact so it can coexist with the red recording dot.
+        if (!expanded && s.cardCharging && battery.charging && primary !is Act.ChargingA) {
+            Canvas(Modifier.align(Alignment.CenterEnd).padding(end = h * 0.30f).size(3.dp)) {
+                drawCircle(Color(0xFF30D158), radius = size.minDimension / 2f)
             }
         }
     }

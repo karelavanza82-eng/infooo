@@ -44,7 +44,7 @@ import kotlin.math.roundToInt
  * On the lock screen the catcher is removed, so the system shade keeps working there and
  * notification contents stay protected.
  */
-class ShadeService : AccessibilityService(), TileHost {
+open class ShadeService : AccessibilityService(), TileHost {
 
     companion object {
         @Volatile var running: ShadeService? = null
@@ -71,6 +71,9 @@ class ShadeService : AccessibilityService(), TileHost {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             if (i.action == Intent.ACTION_SCREEN_OFF) controller.closeNow()
+            if (i.action == Intent.ACTION_SCREEN_OFF || i.action == Intent.ACTION_USER_PRESENT) {
+                com.hoisly.launcher.lockscreen.LockScreenPreferences.sessionActive = false
+            }
             if (i.action == Intent.ACTION_SCREEN_ON) showHoislyLockScreen()
             // Watchdog: whatever happened to the lock screen, an unlocked device never keeps navigation disabled.
             if (i.action == Intent.ACTION_USER_PRESENT) com.hoisly.launcher.lockscreen.LockScreenShizuku.release(this@ShadeService)
@@ -92,7 +95,8 @@ class ShadeService : AccessibilityService(), TileHost {
         val intent = Intent(this, com.hoisly.launcher.lockscreen.HoislyLockScreenActivity::class.java)
             .addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TASK or
+                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS,
             )
         try {
             startActivity(intent)
@@ -127,7 +131,10 @@ class ShadeService : AccessibilityService(), TileHost {
         scope.launch { ShadeBackdrop.loadWallpaper(this@ShadeService) }
         addShadeWindow()
         addCatcherWindow()
-        scope.launch { ControlCenterPreferences.state.collect { applyCatcherGeometry() } }
+        scope.launch { ControlCenterPreferences.state.collect {
+            applyCatcherGeometry()
+            if (::shadeRoot.isInitialized) applyBlur(controller.expansion.value)
+        } }
 
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -184,6 +191,13 @@ class ShadeService : AccessibilityService(), TileHost {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString() ?: return
+        // Lock screen guard: Recents / Home opened while the Hoisly lock screen is up -> push it back to the front.
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            com.hoisly.launcher.lockscreen.LockScreenGuard.shouldBounce(this, pkg, event.className?.toString())
+        ) {
+            com.hoisly.launcher.lockscreen.LockScreenGuard.bringToFront(this)
+            return
+        }
         if (pkg == "com.android.systemui" && controller.isOpen && android.os.SystemClock.uptimeMillis() > allowSystemUiUntil &&
             event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         ) {
@@ -311,15 +325,14 @@ class ShadeService : AccessibilityService(), TileHost {
                     dragging = false
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    // SystemUI watches top-edge swipes with a spy window and pilfers the pointer once
-                    // it recognises one, which cancels our stream. Take over: open our shade (it is
-                    // layered above the system one) and dismiss the system shade underneath.
+                    // SystemUI has claimed this edge gesture. Never open Hoisly on CANCEL:
+                    // doing so made both shades appear for the same swipe on some ROMs.
+                    // Let Android's own shade win this gesture and reset our tracking state.
                     tracker?.recycle(); tracker = null
                     dragging = false
+                    twoFinger = false
                     val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-                    com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(landscape)
-                    val stage = if (landscape && startExpansion >= 0.99f) 2f else 1f
-                    takeOverFromSystemShade(stage)
+                    com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(landscape && controller.isOpen)
                 }
             }
             true
@@ -338,7 +351,11 @@ class ShadeService : AccessibilityService(), TileHost {
         // ours and shows Hoisly's status bar instead of the phone's. Portrait keeps the user's offset.
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         catcherParams.y = if (landscape) 0 else (ControlCenterPreferences.state.value.triggerTop * density).roundToInt()
-        catcherParams.height = maxOf(statusBarHeight(), (48 * density).roundToInt())
+        // Keep the catcher as a very thin gesture strip. The previous 48dp-high transparent
+        // window consumed taps in the top content area of apps (e.g. TikTok) even when the user
+        // was not swiping. A narrow strip preserves the pull gesture while restoring nearly all
+        // underlying touch area to the foreground app.
+        catcherParams.height = (8 * density).roundToInt().coerceAtLeast(1)
         if (::catcher.isInitialized && catcher.isAttachedToWindow) wm.updateViewLayout(catcher, catcherParams)
     }
 
@@ -416,9 +433,10 @@ class ShadeService : AccessibilityService(), TileHost {
         if (!blurEnabled || shadeRoot.visibility != View.VISIBLE) return
         // The blur ramps in over the first third of the pull, but in a few coarse steps: every change
         // is a WindowManager round trip, and doing one per few pixels is what made the pull stutter.
-        val max = (96 * resources.displayMetrics.density).roundToInt()
+        val prefs = ControlCenterPreferences.state.value
+        val max = (96 * resources.displayMetrics.density * prefs.blurIntensity).roundToInt()
         val step = ((expansion / 0.33f).coerceIn(0f, 1f) * BLUR_STEPS).roundToInt()
-        val r = step * max / BLUR_STEPS
+        val r = if (prefs.backgroundMode == 0) 0 else step * max / BLUR_STEPS
         if (r != shadeParams.blurBehindRadius) {
             shadeParams.blurBehindRadius = r
             wm.updateViewLayout(shadeRoot, shadeParams)

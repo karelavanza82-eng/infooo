@@ -7,6 +7,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +21,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -46,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,11 +59,56 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import java.util.Locale
 
-/** Music page: satu kartu besar dan memanjang (artwork, judul, seek, kontrol, volume). */
+/** Music page adapts to portrait and landscape; landscape uses a two-column player. */
 @Composable
 internal fun MusicPageLarge(media: List<MediaItem>, host: ShadeService) {
-    Column(Modifier.offset(LEFT_PAD.u, 47.u).width(CONTENT_WIDTH.u)) {
-        TallMediaCard(media.firstOrNull(), host, Modifier.fillMaxWidth().height(520.u))
+    val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    if (!landscape) {
+        Column(Modifier.offset(LEFT_PAD.u, 47.u).width(CONTENT_WIDTH.u)) {
+            TallMediaCard(media.firstOrNull(), host, Modifier.fillMaxWidth().height(520.u))
+        }
+        return
+    }
+    val item = media.firstOrNull()
+    val ctx = LocalContext.current
+    val enabled = item != null
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 22.u, vertical = 18.u)) {
+        val artSize = minOf(maxHeight - 4.u, maxWidth * 0.43f).coerceAtLeast(120.u)
+        Row(
+            Modifier.fillMaxSize().glass(RoundedCornerShape(30.u), G.fill).padding(16.u),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(artSize).clip(RoundedCornerShape(22.u)).background(Color(0xFF2A2C33)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (item?.art != null) Image(item.art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                else Icon(Icons.Rounded.MusicNote, null, tint = Color.White, modifier = Modifier.size(72.u))
+                item?.appIcon?.let { Image(it, null, modifier = Modifier.align(Alignment.BottomEnd).padding(8.u).size(28.u).clip(RoundedCornerShape(8.u))) }
+            }
+            Column(
+                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 18.u, top = 8.u, bottom = 8.u),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text("Hiosly Control Center", color = Color.White.copy(alpha = 0.55f), fontSize = 12.us, fontFamily = Op.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item?.title ?: "Not Playing", color = Color.White, fontSize = 19.us, fontFamily = Op.Display, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item?.artist.orEmpty(), color = Color.White.copy(alpha = 0.65f), fontSize = 14.us, fontFamily = Op.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(14.u))
+                SeekRow(item)
+                Spacer(Modifier.height(8.u))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    TallButton(Icons.Rounded.FastRewind, enabled && item!!.has(android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS)) { item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.PREV) } }
+                    TallButton(if (item?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, enabled, big = true) { item?.let { MediaRepo.command(it.token, if (it.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY) } }
+                    TallButton(Icons.Rounded.FastForward, enabled && item!!.has(android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT)) { item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.NEXT) } }
+                }
+                var vol by remember { mutableFloatStateOf(MediaVolume.read(ctx)) }
+                Row(Modifier.fillMaxWidth().padding(top = 8.u), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.VolumeDown, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.u))
+                    Bar(vol, Modifier.weight(1f).padding(horizontal = 8.u), onChange = { vol = it }, onDone = { MediaVolume.write(ctx, it) })
+                    Icon(Icons.Rounded.VolumeUp, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.u))
+                }
+            }
+        }
     }
 }
 

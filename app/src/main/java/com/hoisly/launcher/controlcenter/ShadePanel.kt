@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
@@ -130,6 +131,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     var page by remember { mutableIntStateOf(0) }
     val sidePager = rememberPagerState(initialPage = 1, pageCount = { 2 })
     val shadeScope = rememberCoroutineScope()
+    LaunchedEffect(config.orientation) {
+        if (config.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE && page > 2) page = 0
+    }
     val closed by remember(controller) { derivedStateOf { controller.expansion.value == 0f } }
     LaunchedEffect(closed) {
         if (closed) {
@@ -174,7 +178,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             val pxPerU = with(LocalDensity.current) { 1.u.toPx() }
             // Darkness of the backdrop, set by the user (0 = clear .. 85% = dark). The glass on top
             // stays see-through at every value: only the dim behind it changes.
-            val scrimAlpha = ccPrefs.backgroundDim
+            val scrimAlpha = if (ccPrefs.backgroundMode == 0) 0f else ccPrefs.backgroundDim
 
             // One backdrop for both sides (Control Center and notifications), so they look the same:
             // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
@@ -186,7 +190,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         backdropImage, null, contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                            alpha = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
+                            val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
+                            alpha = if (ccPrefs.backgroundMode == 1) backdropProgress else 0f
                         },
                     )
                 }
@@ -238,7 +243,13 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     val progress = if (landscapeStage) frac(o, 1f, 2f) else frac(o, 0f, 1f)
                                     // Ease-out on the motion only: the finger still drives `progress` 1:1,
                                     // but the panel glides in and settles softly instead of stopping dead.
-                                    val eased = 1f - (1f - progress) * (1f - progress) * (1f - progress)
+                                    val eased = if (ccPrefs.animationStyle == 0) {
+                                        // iOS-like spring settle: quick start, soft finish.
+                                        1f - (1f - progress) * (1f - progress) * (1f - progress)
+                                    } else {
+                                        // HyperOS-like smooth ease-in-out.
+                                        progress * progress * (3f - 2f * progress)
+                                    }
                                     alpha = if (landscapeStage) progress else frac(progress, 0.02f, 0.5f)
                                     translationY = -(1f - eased) * 56f * pxPerU + ccPrefs.offsetY * pxPerU
                                     translationX = ccPrefs.offsetX * pxPerU
@@ -252,8 +263,24 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         ) {
                             Box(
                                 // Landscape: the main page uses the whole width itself; the other pages are a centred column.
-                                if (landscape && page == 0) Modifier.fillMaxSize()
-                                else Modifier.align(Alignment.TopCenter).width(360.u).fillMaxHeight(),
+                                (if (landscape) Modifier.fillMaxSize()
+                                else Modifier.align(Alignment.TopCenter).width(360.u).fillMaxHeight())
+                                    .pointerInput(page) {
+                                        var dragTotal = 0f
+                                        detectHorizontalDragGestures(
+                                            onHorizontalDrag = { change, amount ->
+                                                dragTotal += amount
+                                                change.consume()
+                                            },
+                                            onDragEnd = {
+                                                val threshold = size.width * 0.14f
+                                                if (dragTotal < -threshold) page = (page + 1).coerceAtMost(2)
+                                                else if (dragTotal > threshold) page = (page - 1).coerceAtLeast(0)
+                                                dragTotal = 0f
+                                            },
+                                            onDragCancel = { dragTotal = 0f },
+                                        )
+                                    },
                             ) {
                                 Crossfade(targetState = page, label = "page") { pg ->
                                     when (pg) {
@@ -489,7 +516,8 @@ private fun ConnectivityPage(states: Map<String, TileUi>, tiles: TileRepository,
  */
 @Composable
 private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
-    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.MusicNote, Icons.Rounded.CellTower, Icons.Rounded.Settings)
+    val icons = if (landscape) listOf(Icons.Rounded.Favorite, Icons.Rounded.MusicNote, Icons.Rounded.CellTower, Icons.Rounded.Settings)
+        else listOf(Icons.Rounded.Favorite, Icons.Rounded.MusicNote, Icons.Rounded.CellTower)
     // Icon centres and the rail's top edge, all in root coordinates.
     val centers = remember { FloatArray(icons.size) }
     val railTop = remember { FloatArray(1) }

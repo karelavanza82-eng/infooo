@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import com.akira.island.core.Controls
+import com.hoisly.launcher.controlcenter.ShadeService
 import com.akira.island.core.GlassTilt
 import com.akira.island.core.GlassTiltFilter
 import com.akira.island.core.glassTiltFromGravity
@@ -82,7 +83,7 @@ import kotlin.math.floor
  * Меняется оно только с настройками и поворотом экрана. Невидимое окно касаний лежит ровно над
  * островом и передаёт касания в окно рисования; его перекладывают, когда остров замер.
  */
-class IslandService : AccessibilityService() {
+class IslandService : ShadeService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val handler = Handler(Looper.getMainLooper())
     private var wm: WindowManager? = null
@@ -227,7 +228,6 @@ class IslandService : AccessibilityService() {
         runCatching { displays?.registerDisplayListener(displayListener, handler) }
 
         createWindows()
-        KeepAliveService.sync(this)
         IslandTile.refresh(this)
         events = SystemEvents(this).also { runCatching { it.start() } }
         keyguardShown = keyguard?.isKeyguardLocked == true
@@ -777,6 +777,7 @@ class IslandService : AccessibilityService() {
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        super.onAccessibilityEvent(event)
         statusBar?.onAccessibilityEvent()
         scrollToTop?.onAccessibilityEvent(event)
         when (event?.eventType) {
@@ -918,7 +919,10 @@ class IslandService : AccessibilityService() {
         return pkg in imeSnapshot.packages
     }
 
-    override fun onInterrupt() { scrollToTop?.cancel() }
+    override fun onInterrupt() {
+        scrollToTop?.cancel()
+        super.onInterrupt()
+    }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -937,8 +941,6 @@ class IslandService : AccessibilityService() {
         handler.removeCallbacks(backdropUpdate)
         backdrop?.close(); backdrop = null
         bubbleBackdrop?.close(); bubbleBackdrop = null
-        // Остров выключили в спец. возможностях — держать его процесс больше незачем
-        stopService(Intent(this, KeepAliveService::class.java))
         handler.removeCallbacks(shoot)
         handler.removeCallbacks(showAgain)
         handler.removeCallbacks(touchUpdate)

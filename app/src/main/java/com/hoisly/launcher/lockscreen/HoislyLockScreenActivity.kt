@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -13,6 +14,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -55,9 +57,18 @@ class HoislyLockScreenActivity : ComponentActivity() {
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             LockScreenShizuku.release(this@HoislyLockScreenActivity)
-            finish()
+            LockScreenPreferences.resumeGuard()
+            LockScreenPreferences.sessionActive = false
+            finishAndRemoveTask()
         }
     }
+
+    /** Keeps this task out of Recents. The manifest flag alone is ignored by some ROMs (HiOS / XOS). */
+    private fun hideFromRecents() {
+        runCatching { getSystemService(ActivityManager::class.java).appTasks.forEach { it.setExcludeFromRecents(true) } }
+    }
+
+    private fun deviceLocked(): Boolean = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,6 +84,9 @@ class HoislyLockScreenActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         LockScreenPreferences.init(this)
+        hideFromRecents()
+        // Back must not drop the user out of the lock screen while the device is locked.
+        onBackPressedDispatcher.addCallback(this) { if (!deviceLocked()) finishAndRemoveTask() }
         // Defer camera discovery until the flashlight is requested; querying cameras during
         // lock-screen startup can noticeably delay first frame on vendor ROMs.
         // Once Android has really unlocked the device, this surface is no longer needed.
@@ -84,7 +98,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
                     unlock = { requestSystemUnlock() },
                     toggleTorch = { toggleTorch() },
                     openCamera = { openCamera() },
-                    pickWallpaper = { LockScreenShizuku.release(this); wallpaperPicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+                    pickWallpaper = { LockScreenPreferences.pauseGuard(); LockScreenShizuku.release(this); wallpaperPicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
                 ),
                 torchOn = torchOn,
                 settingsSignal = settingsSignal,
@@ -98,9 +112,18 @@ class HoislyLockScreenActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_EDIT, false)) settingsSignal += 1
     }
 
+    override fun onResume() {
+        super.onResume()
+        hideFromRecents()
+        // Coming back from the camera / picker: guard is active again.
+        LockScreenPreferences.resumeGuard()
+        LockScreenShizuku.engage(this)
+    }
+
     override fun onStart() {
         super.onStart()
         LockScreenPreferences.visible = true
+        LockScreenPreferences.sessionActive = true
         LockScreenPreferences.lastLaunch.value = "Lock screen shown"
         runCatching { getSystemService(CameraManager::class.java).registerTorchCallback(torchCallback, Handler(Looper.getMainLooper())) }
         // Re-applies the navigation lock only while the real keyguard is up; no-op without Shizuku or the switch.
@@ -120,13 +143,8 @@ class HoislyLockScreenActivity : ComponentActivity() {
         // (e.g. a recent-apps / task-switch gesture). When that happens while the device is
         // genuinely still locked, bring this screen straight back to the front instead of
         // leaving whatever was underneath reachable.
-        if (!isFinishing) {
-            val keyguard = getSystemService(KeyguardManager::class.java)
-            if (keyguard?.isKeyguardLocked == true) {
-                val relaunch = Intent(this, HoislyLockScreenActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                runCatching { startActivity(relaunch) }
-            }
+        if (!isFinishing && !LockScreenPreferences.guardPaused() && deviceLocked()) {
+            LockScreenGuard.bringToFront(this)
         }
         super.onStop()
     }
@@ -169,6 +187,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
     /** The secure camera works over the keyguard; the normal camera and the standard capture screen are fallbacks. */
     private fun openCamera() {
         LockScreenShizuku.release(this) // never trap the user inside the camera without Back
+        LockScreenPreferences.pauseGuard()
         val attempts = listOf(
             Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE),
             Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
@@ -181,13 +200,16 @@ class HoislyLockScreenActivity : ComponentActivity() {
     private fun requestSystemUnlock() {
         val keyguard = getSystemService(KeyguardManager::class.java)
         if (keyguard?.isKeyguardLocked != true) {
-            finish()
+            LockScreenPreferences.sessionActive = false
+            finishAndRemoveTask()
             return
         }
         keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
             override fun onDismissSucceeded() {
                 LockScreenShizuku.release(this@HoislyLockScreenActivity)
-                finish()
+                LockScreenPreferences.resumeGuard()
+                LockScreenPreferences.sessionActive = false
+                finishAndRemoveTask()
             }
 
             override fun onDismissCancelled() {

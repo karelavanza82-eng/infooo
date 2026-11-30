@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.Settings
+import com.akira.island.service.IslandService
 import androidx.core.content.ContextCompat
 
 /** What the Control Center needs, in the order the guided setup asks for it. */
@@ -24,7 +25,7 @@ object AutoSetup {
         SetupStep.NotificationAccess ->
             enabled(ctx, "enabled_notification_listeners", NotifListener.component(ctx))
         SetupStep.Accessibility -> ShadeService.running != null ||
-            enabled(ctx, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, ComponentName(ctx, ShadeService::class.java))
+            enabled(ctx, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, ComponentName(ctx, IslandService::class.java))
     }
 
     fun nextMissing(ctx: Context, skip: Set<SetupStep> = emptySet()): SetupStep? =
@@ -43,7 +44,7 @@ object AutoSetup {
         if (!Shell.available()) return false
         val pkg = ctx.packageName
         val listener = NotifListener.component(ctx).flattenToShortString()
-        val a11y = ComponentName(ctx, ShadeService::class.java).flattenToShortString()
+        val a11y = ComponentName(ctx, IslandService::class.java).flattenToShortString()
         Shell.run("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS")
         RUNTIME.forEach { Shell.run("pm grant $pkg $it") }
         Shell.run("appops set $pkg WRITE_SETTINGS allow")

@@ -138,6 +138,20 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
         item {
             Box(Modifier.padding(bottom = 12.dp)) {
                 BentoTile(
+                    icon = Icons.Rounded.Tune,
+                    title = pick(indo, "Tampilan Control Center", "Control Center appearance"),
+                    subtitle = pick(indo, "Atur transparansi, blur, posisi, dan gesture", "Adjust transparency, blur, position and gestures"),
+                    color = T.Cyan,
+                    kind = TileKind.Wide,
+                    index = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { navigate(SettingsRoute.ControlCenter) },
+                )
+            }
+        }
+        item {
+            Box(Modifier.padding(bottom = 12.dp)) {
+                BentoTile(
                     icon = Icons.Rounded.GridView,
                     title = pick(indo, "Layout Pusat Kontrol", "Control Center layout"),
                     subtitle = pick(indo, "Pilih tata letak Hiosly 1-4, lengkap dengan contoh gambar", "Pick a Hiosly 1-4 arrangement, with previews"),

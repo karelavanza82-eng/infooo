@@ -110,7 +110,6 @@ import com.akira.island.ui.screens.PayDiagScreen
 import com.akira.island.ui.screens.PermissionsScreen
 import com.akira.island.ui.screens.SizeScreen
 import com.akira.island.ui.screens.TestsScreen
-import com.akira.island.service.KeepAliveService
 import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.GlassStyle
@@ -155,8 +154,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         LauncherVisibility.refresh(this)
-        // «Не выгружать остров»: из фона Android может не запустить службу — запускаем, пока приложение открыто
-        KeepAliveService.sync(this)
     }
 }
 
