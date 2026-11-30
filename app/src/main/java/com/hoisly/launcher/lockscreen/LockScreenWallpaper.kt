@@ -10,6 +10,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import com.hoisly.launcher.R
 import com.hoisly.launcher.ui.glass.WallpaperBlur
 import com.hoisly.launcher.ui.glass.rememberWallpaperVersion
 import kotlinx.coroutines.Dispatchers
@@ -17,7 +18,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * The picture behind the lock screen: the image the user picked, else the system wallpaper
- * (read through WallpaperManager, reloaded when it changes). Null while loading or when neither can be read.
+ * (read through WallpaperManager, reloaded when it changes), else Hoisly's bundled wallpaper.
+ * Null only while loading.
  */
 @Composable
 fun rememberLockWallpaper(uri: String): State<ImageBitmap?> {
@@ -26,11 +28,18 @@ fun rememberLockWallpaper(uri: String): State<ImageBitmap?> {
     return produceState<ImageBitmap?>(initialValue = null, uri, version) {
         value = if (uri.isBlank()) {
             runCatching { WallpaperBlur.loadPreview(context, 2) }.getOrNull()
+                ?: withContext(Dispatchers.IO) { decodeBundled(context) }
         } else {
             withContext(Dispatchers.IO) { decodeSampled(context, uri)?.asImageBitmap() }
+                ?: withContext(Dispatchers.IO) { decodeBundled(context) }
         }
     }
 }
+
+private fun decodeBundled(context: Context): ImageBitmap? = runCatching {
+    val options = BitmapFactory.Options().apply { inSampleSize = 2; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+    BitmapFactory.decodeResource(context.resources, R.drawable.ios26_lock_wallpaper, options)?.asImageBitmap()
+}.getOrNull()
 
 /** Decodes the picked image no bigger than about the screen, so a 50-megapixel photo cannot exhaust memory. */
 private fun decodeSampled(context: Context, uriString: String): Bitmap? = runCatching {

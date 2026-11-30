@@ -20,7 +20,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
-import java.io.File
 
 /**
  * Hoisly's own lock-screen surface, shown above Android's keyguard.
@@ -29,7 +28,7 @@ import java.io.File
  */
 class HoislyLockScreenActivity : ComponentActivity() {
     private var torchOn by mutableStateOf(false)
-    private var editSignal by mutableIntStateOf(0)
+    private var settingsSignal by mutableIntStateOf(0)
     private var torchId: String? = null
 
     private val torchCallback = object : CameraManager.TorchCallback() {
@@ -46,17 +45,6 @@ class HoislyLockScreenActivity : ComponentActivity() {
         if (uri != null) {
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             LockScreenPreferences.update(this) { it.copy(wallpaperUri = uri.toString()) }
-        }
-    }
-
-    private val fontPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) importFont(uri)
-    }
-
-    private val depthForegroundPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            LockScreenPreferences.update(this) { it.copy(depthForegroundUri = uri.toString(), depthEffectEnabled = true) }
         }
     }
 
@@ -78,21 +66,17 @@ class HoislyLockScreenActivity : ComponentActivity() {
         torchId = flashCameraId()
         // Once Android has really unlocked the device, this surface is no longer needed.
         registerReceiver(unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), Context.RECEIVER_NOT_EXPORTED)
-        val startEditing = intent?.getBooleanExtra(EXTRA_EDIT, false) == true
-        if (startEditing) editSignal = 1
+        if (intent?.getBooleanExtra(EXTRA_EDIT, false) == true) settingsSignal = 1
         setContent {
             HoislyLockScreen(
                 actions = LockActions(
                     unlock = { requestSystemUnlock() },
                     toggleTorch = { toggleTorch() },
                     openCamera = { openCamera() },
-                    pickFont = { fontPicker.launch(arrayOf("*/*")) },
                     pickWallpaper = { wallpaperPicker.launch(arrayOf("image/*")) },
-                    pickDepthForeground = { depthForegroundPicker.launch(arrayOf("image/png", "image/webp")) },
                 ),
                 torchOn = torchOn,
-                startEditing = startEditing,
-                editSignal = editSignal,
+                settingsSignal = settingsSignal,
             )
         }
     }
@@ -100,7 +84,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_EDIT, false)) editSignal += 1
+        if (intent.getBooleanExtra(EXTRA_EDIT, false)) settingsSignal += 1
     }
 
     override fun onStart() {
@@ -200,40 +184,8 @@ class HoislyLockScreenActivity : ComponentActivity() {
         })
     }
 
-    /** Copies the chosen font into private storage after checking Android can really load it. */
-    private fun importFont(uri: android.net.Uri) {
-        val temp = File(filesDir, "lockscreen_clock_font.tmp")
-        val ok = runCatching {
-            contentResolver.openInputStream(uri)?.use { input ->
-                temp.outputStream().use { out ->
-                    val buffer = ByteArray(16 * 1024)
-                    var total = 0L
-                    while (true) {
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        total += n
-                        require(total <= MAX_FONT_BYTES) { "font too large" }
-                        out.write(buffer, 0, n)
-                    }
-                }
-            } ?: error("cannot open font")
-            // Throws if the file is not a usable font.
-            android.graphics.fonts.Font.Builder(temp).build()
-            val target = customClockFontFile(this)
-            if (target.exists()) target.delete()
-            check(temp.renameTo(target)) { "cannot store font" }
-        }.isSuccess
-        if (ok) {
-            LockScreenPreferences.update(this) { it.copy(clockFont = ClockFont.Custom.key, customFontStamp = System.currentTimeMillis()) }
-        } else {
-            temp.delete()
-            Toast.makeText(this, "That file is not a usable font", Toast.LENGTH_SHORT).show()
-        }
-    }
-
     companion object {
-        /** Starts the lock screen directly in edit mode (used by the Settings screen). */
+        /** Starts the lock screen with its small settings sheet (wallpaper + clock brightness) open. */
         const val EXTRA_EDIT = "com.hoisly.launcher.lockscreen.EXTRA_EDIT"
-        private const val MAX_FONT_BYTES = 12L * 1024 * 1024
     }
 }
