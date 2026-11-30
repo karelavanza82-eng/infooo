@@ -179,8 +179,8 @@ fun LockNotifications(items: List<NotifItem>, limit: Int, onOpen: (NotifItem) ->
 @Composable
 fun EditTopBar(onCancel: () -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        EditPill(LockText.Cancel, onCancel)
-        EditPill(LockText.Done, onDone)
+        EditPill("Cancel", onCancel)
+        EditPill("Done", onDone)
     }
 }
 
