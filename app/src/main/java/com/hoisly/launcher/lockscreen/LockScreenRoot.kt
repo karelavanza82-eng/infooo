@@ -343,7 +343,7 @@ private fun BelowClockWidgetSlot(kindKey: String) {
     val size = kind.sizes.firstOrNull() ?: com.hoisly.launcher.data.WidgetSize.Small
     val entry = com.hoisly.launcher.data.WidgetEntry("lockscreen-below-clock", kind, size, photo = null, visualStyle = com.hoisly.launcher.data.WidgetVisualStyle.LiquidGlass)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        com.hoisly.launcher.ui.widgets.WidgetBody(entry, Modifier.size(size.span.columns * 80.dp, size.span.rows * 80.dp))
+        com.hoisly.launcher.ui.widgets.WidgetBody(entry, Modifier.size(80.dp * size.span.columns.toFloat(), 80.dp * size.span.rows.toFloat()))
     }
 }
 
