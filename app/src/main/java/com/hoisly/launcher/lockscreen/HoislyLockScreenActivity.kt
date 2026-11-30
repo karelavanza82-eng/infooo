@@ -138,12 +138,12 @@ class HoislyLockScreenActivity : ComponentActivity() {
             .onFailure { Toast.makeText(this, "The flashlight is busy", Toast.LENGTH_SHORT).show() }
     }
 
-    /** The secure camera works over the keyguard; the normal camera and the camera app are fallbacks. */
+    /** The secure camera works over the keyguard; the normal camera and the standard capture screen are fallbacks. */
     private fun openCamera() {
         val attempts = listOf(
             Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE),
             Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CAMERA),
+            Intent(MediaStore.ACTION_IMAGE_CAPTURE),
         )
         val started = attempts.any { runCatching { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
         if (!started) Toast.makeText(this, "No camera app found", Toast.LENGTH_SHORT).show()
