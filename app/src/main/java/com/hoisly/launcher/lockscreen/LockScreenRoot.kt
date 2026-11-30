@@ -98,10 +98,7 @@ fun HoislyLockScreen(actions: LockActions, torchOn: Boolean, settingsSignal: Int
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(settingsSignal > 0) }
-    var pinPrompt by remember { mutableStateOf(false) }
-    var pinEntry by remember { mutableStateOf("") }
-    var pinError by remember { mutableStateOf("") }
-    val requestUnlock = { if (prefs.pinHash.isNotBlank()) { pinPrompt = true; pinEntry = ""; pinError = "" } else actions.unlock() }
+    val requestUnlock = { actions.unlock() }
     LaunchedEffect(settingsSignal) { if (settingsSignal > 0) showSettings = true }
     LaunchedEffect(Unit) {
         while (true) {
@@ -180,20 +177,6 @@ fun HoislyLockScreen(actions: LockActions, torchOn: Boolean, settingsSignal: Int
                 )
             }
             if (showSettings) LockQuickSettings(prefs, onWallpaper = actions.pickWallpaper, onDismiss = { showSettings = false })
-            if (pinPrompt) {
-                AlertDialog(
-                    onDismissRequest = { pinPrompt = false },
-                    title = { Text("PIN Hoisly", color = Color.White) },
-                    text = { Column {
-                        Text("Masukkan PIN untuk melanjutkan", color = Color.White.copy(alpha = .8f))
-                        OutlinedTextField(value = pinEntry, onValueChange = { v -> if (v.length <= 6 && v.all(Char::isDigit)) pinEntry = v }, label = { Text("PIN 4–6 angka") })
-                        if (pinError.isNotBlank()) Text(pinError, color = Color(0xFFFF6B6B))
-                    } },
-                    confirmButton = { TextButton(onClick = { if (LockScreenPreferences.pinMatches(pinEntry, prefs.pinHash)) { pinPrompt = false; actions.unlock() } else pinError = "PIN salah" }) { Text("Buka") } },
-                    dismissButton = { TextButton(onClick = { pinPrompt = false }) { Text("Batal") } },
-                    containerColor = Color(0xFF252528),
-                )
-            }
         }
     }
 }

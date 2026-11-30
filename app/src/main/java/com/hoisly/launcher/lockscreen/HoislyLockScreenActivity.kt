@@ -54,6 +54,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
 
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            LockScreenShizuku.release(this@HoislyLockScreenActivity)
             finish()
         }
     }
@@ -83,7 +84,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
                     unlock = { requestSystemUnlock() },
                     toggleTorch = { toggleTorch() },
                     openCamera = { openCamera() },
-                    pickWallpaper = { wallpaperPicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+                    pickWallpaper = { LockScreenShizuku.release(this); wallpaperPicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
                 ),
                 torchOn = torchOn,
                 settingsSignal = settingsSignal,
@@ -102,6 +103,8 @@ class HoislyLockScreenActivity : ComponentActivity() {
         LockScreenPreferences.visible = true
         LockScreenPreferences.lastLaunch.value = "Lock screen shown"
         runCatching { getSystemService(CameraManager::class.java).registerTorchCallback(torchCallback, Handler(Looper.getMainLooper())) }
+        // Re-applies the navigation lock only while the real keyguard is up; no-op without Shizuku or the switch.
+        LockScreenShizuku.engage(this)
     }
 
     override fun onStop() {
@@ -140,6 +143,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(unlockReceiver) }
+        if (isFinishing) LockScreenShizuku.release(this)
         super.onDestroy()
     }
 
@@ -164,6 +168,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
 
     /** The secure camera works over the keyguard; the normal camera and the standard capture screen are fallbacks. */
     private fun openCamera() {
+        LockScreenShizuku.release(this) // never trap the user inside the camera without Back
         val attempts = listOf(
             Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE),
             Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
@@ -181,6 +186,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
         }
         keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
             override fun onDismissSucceeded() {
+                LockScreenShizuku.release(this@HoislyLockScreenActivity)
                 finish()
             }
 

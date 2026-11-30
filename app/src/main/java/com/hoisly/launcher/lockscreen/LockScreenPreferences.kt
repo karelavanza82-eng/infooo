@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
  *
  * The lock screen has ONE fixed look (the "iOS Glass" preset). The only things the user can change
  * are the wallpaper and how bright / see-through the glass clock is. Security is not touched:
- * PIN, pattern and biometrics stay with Android.
+ * PIN, pattern and biometrics stay with Android. The optional Shizuku lock only blocks navigation.
  */
 data class LockScreenPreferences(
     val enabled: Boolean = false,
@@ -17,8 +17,8 @@ data class LockScreenPreferences(
     val wallpaperUri: String = "",
     /** 0 = almost fully transparent glass clock, 1 = bright solid white clock. */
     val clockBrightness: Float = DEFAULT_CLOCK_BRIGHTNESS,
-    /** SHA-256 digest for the optional Hoisly-only PIN (not Android device security). */
-    val pinHash: String = "",
+    /** While the lock screen is up, block Home/Recents/Back through the shared Hoisly Shizuku grant. */
+    val shizukuLock: Boolean = false,
 ) {
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
@@ -29,7 +29,8 @@ data class LockScreenPreferences(
         private const val KEY_ENABLED = "enabled"
         private const val KEY_WALLPAPER = "v2_wallpaper_uri"
         private const val KEY_BRIGHTNESS = "v3_clock_brightness"
-        private const val KEY_PIN_HASH = "hoisly_pin_hash"
+        private const val KEY_SHIZUKU_LOCK = "shizuku_lock"
+        private const val LEGACY_KEY_PIN_HASH = "hoisly_pin_hash"
 
         private val mutable = MutableStateFlow(LockScreenPreferences())
         val state: StateFlow<LockScreenPreferences> = mutable
@@ -50,8 +51,10 @@ data class LockScreenPreferences(
                 enabled = p.getBoolean(KEY_ENABLED, d.enabled),
                 wallpaperUri = p.getString(KEY_WALLPAPER, d.wallpaperUri) ?: d.wallpaperUri,
                 clockBrightness = p.getFloat(KEY_BRIGHTNESS, d.clockBrightness),
-                pinHash = p.getString(KEY_PIN_HASH, "") ?: "",
+                shizukuLock = p.getBoolean(KEY_SHIZUKU_LOCK, d.shizukuLock),
             ).normalized()
+            // The Hoisly-only PIN was removed: drop any stored hash.
+            if (p.contains(LEGACY_KEY_PIN_HASH)) p.edit().remove(LEGACY_KEY_PIN_HASH).apply()
             initialized = true
         }
 
@@ -65,18 +68,14 @@ data class LockScreenPreferences(
         }
 
         /** Back to the default look (system wallpaper, default clock brightness); keeps the on/off switch. */
-        fun reset(context: Context) = update(context) { LockScreenPreferences(enabled = it.enabled, pinHash = it.pinHash) }
-
-        fun hashPin(pin: String): String = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(pin.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
-        fun pinMatches(pin: String, hash: String): Boolean = hash.isNotBlank() && hashPin(pin) == hash
+        fun reset(context: Context) = update(context) { LockScreenPreferences(enabled = it.enabled, shizukuLock = it.shizukuLock) }
 
         private fun write(context: Context, n: LockScreenPreferences) {
             context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
                 .putBoolean(KEY_ENABLED, n.enabled)
                 .putString(KEY_WALLPAPER, n.wallpaperUri)
                 .putFloat(KEY_BRIGHTNESS, n.clockBrightness)
-                .putString(KEY_PIN_HASH, n.pinHash)
+                .putBoolean(KEY_SHIZUKU_LOCK, n.shizukuLock)
                 .apply()
         }
     }

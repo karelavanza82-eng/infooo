@@ -72,6 +72,8 @@ class ShadeService : AccessibilityService(), TileHost {
         override fun onReceive(c: Context, i: Intent) {
             if (i.action == Intent.ACTION_SCREEN_OFF) controller.closeNow()
             if (i.action == Intent.ACTION_SCREEN_ON) showHoislyLockScreen()
+            // Watchdog: whatever happened to the lock screen, an unlocked device never keeps navigation disabled.
+            if (i.action == Intent.ACTION_USER_PRESENT) com.hoisly.launcher.lockscreen.LockScreenShizuku.release(this@ShadeService)
             updateCatcher()
         }
     }
@@ -133,6 +135,7 @@ class ShadeService : AccessibilityService(), TileHost {
             addAction(Intent.ACTION_USER_PRESENT)
         })
         updateCatcher()
+        com.hoisly.launcher.lockscreen.LockScreenShizuku.onServiceStart(this)
 
         scope.launch {
             snapshotFlow { controller.expansion.value }.collect { expansion ->

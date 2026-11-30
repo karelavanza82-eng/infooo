@@ -41,11 +41,14 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     val prefs by LockScreenPreferences.state.collectAsState()
     val status by LockScreenPreferences.lastLaunch.collectAsState()
     var brightness by remember { mutableFloatStateOf(prefs.clockBrightness) }
-    var pinDialog by remember { mutableStateOf(false) }
-    var pinFirst by remember { mutableStateOf("") }
-    var pinConfirm by remember { mutableStateOf("") }
-    var pinStage by remember { mutableStateOf(0) }
-    var pinError by remember { mutableStateOf("") }
+    // One Shizuku grant for all of Hoisly: if Hide Status Bar already got it, nothing more to approve here.
+    var shizukuReady by remember { mutableStateOf(com.hoisly.launcher.statusbar.CleanBarController.hasPermission()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            shizukuReady = com.hoisly.launcher.statusbar.CleanBarController.hasPermission()
+            kotlinx.coroutines.delay(1_000L)
+        }
+    }
     LaunchedEffect(prefs.clockBrightness) { brightness = prefs.clockBrightness }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -66,6 +69,21 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
             }
             SectionFooter("Geser ke atas atau ketuk cincin sidik jari untuk membuka. Tahan lama di lock screen untuk ganti wallpaper dan kecerahan jam.")
         }
+        item {
+            SettingsCard {
+                SwitchRow(
+                    title = "Kunci navigasi (Shizuku)",
+                    description = if (shizukuReady) "Shizuku Hoisly sudah aktif. Home, Recents, dan Back diblokir selama lock screen tampil."
+                    else "Butuh izin Shizuku untuk Hoisly. Izin ini sama dengan Hide Status Bar, cukup diberikan sekali.",
+                    checked = prefs.shizukuLock,
+                    onCheckedChange = { v ->
+                        LockScreenPreferences.update(context) { it.copy(shizukuLock = v) }
+                        if (v && !shizukuReady) com.hoisly.launcher.statusbar.CleanBarController.requestPermission()
+                    },
+                )
+            }
+            SectionFooter("Tidak ada PIN tambahan di Hoisly. Keamanan tetap dari kunci Android. Jika terkunci karena error, jalankan: adb shell cmd statusbar send-disable-flag none")
+        }
         item { SectionHeader("Tampilan") }
         item {
             SettingsCard {
@@ -81,34 +99,10 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                 if (prefs.wallpaperUri.isNotBlank()) {
                     NavRow(Icons.Rounded.Wallpaper, "Pakai wallpaper sistem", onClick = { LockScreenPreferences.update(context) { it.copy(wallpaperUri = "") } })
                 }
-                NavRow(Icons.Rounded.Lock, if (prefs.pinHash.isBlank()) "Buat PIN Hoisly" else "Ubah / matikan PIN Hoisly", onClick = { pinDialog = true; pinFirst = "" ; pinConfirm = "" ; pinStage = 0; pinError = "" })
                 NavRow(Icons.Rounded.Lock, "Pratinjau Lock Screen", onClick = { launchLockScreenPreview(context, edit = false) })
                 NavRow(Icons.Rounded.Refresh, "Atur ulang tampilan", onClick = { LockScreenPreferences.reset(context) })
             }
             SectionFooter("Status terakhir: $status")
-            if (pinDialog) {
-                AlertDialog(
-                    onDismissRequest = { pinDialog = false },
-                    title = { Text(if (prefs.pinHash.isBlank()) "Buat PIN Hoisly" else "PIN Hoisly") },
-                    text = {
-                        androidx.compose.foundation.layout.Column {
-                            if (prefs.pinHash.isNotBlank() && pinStage == 0) Text("PIN internal Hoisly hanya mengunci tampilan aplikasi; bukan pengganti keamanan Android.")
-                            OutlinedTextField(value = if (pinStage == 1) pinConfirm else pinFirst, onValueChange = { v -> if (v.length <= 6 && v.all(Char::isDigit)) { if (pinStage == 1) pinConfirm = v else pinFirst = v } }, label = { Text(if (pinStage == 1) "Konfirmasi PIN" else "PIN 4–6 angka") })
-                            if (pinError.isNotBlank()) Text(pinError)
-                        }
-                    },
-                    confirmButton = { TextButton(onClick = {
-                        if (prefs.pinHash.isNotBlank() && pinStage == 0) {
-                            LockScreenPreferences.update(context) { it.copy(pinHash = "") }; pinDialog = false
-                        } else if (pinStage == 0) {
-                            if (pinFirst.length in 4..6) { pinStage = 1; pinError = "" } else pinError = "PIN harus 4–6 angka"
-                        } else if (pinConfirm == pinFirst) {
-                            LockScreenPreferences.update(context) { it.copy(pinHash = LockScreenPreferences.hashPin(pinFirst)) }; pinDialog = false
-                        } else pinError = "PIN tidak cocok, ulangi."
-                    }) { Text(if (prefs.pinHash.isNotBlank() && pinStage == 0) "Matikan PIN" else if (pinStage == 0) "Lanjut" else "Simpan PIN") } },
-                    dismissButton = { TextButton(onClick = { pinDialog = false }) { Text("Batal") } },
-                )
-            }
         }
     }
 }
