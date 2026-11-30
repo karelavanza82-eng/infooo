@@ -17,6 +17,8 @@ data class LockScreenPreferences(
     val wallpaperUri: String = "",
     /** 0 = almost fully transparent glass clock, 1 = bright solid white clock. */
     val clockBrightness: Float = DEFAULT_CLOCK_BRIGHTNESS,
+    /** SHA-256 digest for the optional Hoisly-only PIN (not Android device security). */
+    val pinHash: String = "",
 ) {
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
@@ -27,6 +29,7 @@ data class LockScreenPreferences(
         private const val KEY_ENABLED = "enabled"
         private const val KEY_WALLPAPER = "v2_wallpaper_uri"
         private const val KEY_BRIGHTNESS = "v3_clock_brightness"
+        private const val KEY_PIN_HASH = "hoisly_pin_hash"
 
         private val mutable = MutableStateFlow(LockScreenPreferences())
         val state: StateFlow<LockScreenPreferences> = mutable
@@ -47,6 +50,7 @@ data class LockScreenPreferences(
                 enabled = p.getBoolean(KEY_ENABLED, d.enabled),
                 wallpaperUri = p.getString(KEY_WALLPAPER, d.wallpaperUri) ?: d.wallpaperUri,
                 clockBrightness = p.getFloat(KEY_BRIGHTNESS, d.clockBrightness),
+                pinHash = p.getString(KEY_PIN_HASH, "") ?: "",
             ).normalized()
             initialized = true
         }
@@ -61,13 +65,18 @@ data class LockScreenPreferences(
         }
 
         /** Back to the default look (system wallpaper, default clock brightness); keeps the on/off switch. */
-        fun reset(context: Context) = update(context) { LockScreenPreferences(enabled = it.enabled) }
+        fun reset(context: Context) = update(context) { LockScreenPreferences(enabled = it.enabled, pinHash = it.pinHash) }
+
+        fun hashPin(pin: String): String = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(pin.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        fun pinMatches(pin: String, hash: String): Boolean = hash.isNotBlank() && hashPin(pin) == hash
 
         private fun write(context: Context, n: LockScreenPreferences) {
             context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
                 .putBoolean(KEY_ENABLED, n.enabled)
                 .putString(KEY_WALLPAPER, n.wallpaperUri)
                 .putFloat(KEY_BRIGHTNESS, n.clockBrightness)
+                .putString(KEY_PIN_HASH, n.pinHash)
                 .apply()
         }
     }

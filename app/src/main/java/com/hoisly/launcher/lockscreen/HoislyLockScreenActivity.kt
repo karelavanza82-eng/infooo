@@ -15,11 +15,14 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 
 /**
  * Hoisly's own lock-screen surface, shown above Android's keyguard.
@@ -41,7 +44,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
         }
     }
 
-    private val wallpaperPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    private val wallpaperPicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             LockScreenPreferences.update(this) { it.copy(wallpaperUri = uri.toString()) }
@@ -59,11 +62,17 @@ class HoislyLockScreenActivity : ComponentActivity() {
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         LockScreenPreferences.init(this)
-        torchId = flashCameraId()
+        // Defer camera discovery until the flashlight is requested; querying cameras during
+        // lock-screen startup can noticeably delay first frame on vendor ROMs.
         // Once Android has really unlocked the device, this surface is no longer needed.
         registerReceiver(unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), Context.RECEIVER_NOT_EXPORTED)
         if (intent?.getBooleanExtra(EXTRA_EDIT, false) == true) settingsSignal = 1
@@ -73,7 +82,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
                     unlock = { requestSystemUnlock() },
                     toggleTorch = { toggleTorch() },
                     openCamera = { openCamera() },
-                    pickWallpaper = { wallpaperPicker.launch(arrayOf("image/*")) },
+                    pickWallpaper = { wallpaperPicker.launch(PickVisualMedia.ImageOnly) },
                 ),
                 torchOn = torchOn,
                 settingsSignal = settingsSignal,

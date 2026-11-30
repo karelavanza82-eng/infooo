@@ -98,41 +98,8 @@ class ShadeService : AccessibilityService(), TileHost {
         } catch (e: Exception) {
             prefs.lastLaunch.value = "startActivity gagal: ${e.javaClass.simpleName}"
         }
-        // Cadangan: jika Android memblokir peluncuran dari latar belakang, pakai full-screen intent.
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            if (!prefs.visible) postLockScreenFullScreenIntent(intent)
-        }, 700)
-    }
-
-    private fun postLockScreenFullScreenIntent(intent: Intent) {
-        try {
-            if (android.os.Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-            ) {
-                com.hoisly.launcher.lockscreen.LockScreenPreferences.lastLaunch.value =
-                    "Diblokir Android. Izinkan notifikasi Hiosly agar cadangan full-screen bisa jalan"
-                return
-            }
-            val nm = getSystemService(android.app.NotificationManager::class.java)
-            nm.createNotificationChannel(
-                android.app.NotificationChannel("hoisly_lockscreen", "Lock Screen Hiosly", android.app.NotificationManager.IMPORTANCE_HIGH),
-            )
-            val pi = android.app.PendingIntent.getActivity(
-                this, 4242, intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
-            )
-            val n = android.app.Notification.Builder(this, "hoisly_lockscreen")
-                .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
-                .setContentTitle("Lock Screen Hiosly")
-                .setCategory(android.app.Notification.CATEGORY_ALARM)
-                .setFullScreenIntent(pi, true)
-                .setAutoCancel(true)
-                .build()
-            nm.notify(4242, n)
-            com.hoisly.launcher.lockscreen.LockScreenPreferences.lastLaunch.value = "Cadangan full-screen intent dikirim"
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ nm.cancel(4242) }, 2500)
-        } catch (e: Exception) {
-            com.hoisly.launcher.lockscreen.LockScreenPreferences.lastLaunch.value = "Cadangan gagal: ${e.javaClass.simpleName}"
-        }
+        // Do not post a persistent/full-screen notification fallback. Android may still
+        // restrict background Activity launches on some ROMs; this is documented in patch notes.
     }
 
     override fun onServiceConnected() {
