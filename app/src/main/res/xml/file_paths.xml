@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Скачанное обновление лежит в кэше приложения; отсюда его открывает системная установка -->
-<paths>
-    <cache-path name="update" path="update/" />
-    <!-- Photos of the photo widgets: a tap opens the very photo in the gallery -->
-    <files-path name="widget_photos" path="widgets/" />
-</paths>
