@@ -76,9 +76,9 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
         item {
             SettingsCard {
                 SwitchRow(
-                    title = "Kunci navigasi (Shizuku)",
-                    description = if (shizukuReady) "Shizuku Hoisly sudah aktif. Home, Recents, dan Back diblokir selama lock screen tampil."
-                    else "Butuh izin Shizuku untuk Hoisly. Izin ini sama dengan Hide Status Bar, cukup diberikan sekali.",
+                    title = "Mode ketat (Shizuku)",
+                    description = if (shizukuReady) "Aktif: Home, Recents, dan Back dikunci, dan lock screen Hoisly selalu dikembalikan ke depan. Satu-satunya jalan keluar adalah langkah buka kunci Android."
+                    else "Butuh izin Shizuku untuk Hoisly (sama dengan Hide Status Bar, cukup sekali). Jika dimatikan, lock screen hanya overlay biasa dan Recents tetap bisa dibuka.",
                     checked = prefs.shizukuLock,
                     onCheckedChange = { v ->
                         LockScreenPreferences.update(context) { it.copy(shizukuLock = v) }

@@ -274,6 +274,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
         // returning from an app keeps the page you left. The activity is paused during
         // onNewIntent, so the lifecycle can't tell us that; window focus can (same as Launcher3).
         val broughtToFront = intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT != 0
+        // Strict lock screen: Home while the Hoisly lock screen is up sends the lock screen straight back.
+        if (isHome) com.hoisly.launcher.lockscreen.LockScreenGuard.onHomePressed(this)
         if (homeIntents.intent(isHome, hasWindowFocus(), broughtToFront)) {
             vm.homePressed.tryEmit(Unit)
         }

@@ -7,32 +7,78 @@ import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import com.hoisly.launcher.R
 import com.hoisly.launcher.ui.glass.WallpaperBlur
 import com.hoisly.launcher.ui.glass.rememberWallpaperVersion
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/**
+ * Process-wide cache of the decoded lock-screen picture. It is filled on a background thread when the
+ * screen turns off, so the lock screen has its wallpaper in the very first frame instead of decoding it
+ * after the Activity has started. It is dropped again once the device is unlocked.
+ */
+object LockWallpaperCache {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile private var cachedUri: String? = null
+    @Volatile private var cached: ImageBitmap? = null
+
+    fun peek(uri: String): ImageBitmap? = if (cachedUri == uri) cached else null
+
+    fun clear() {
+        cached = null
+        cachedUri = null
+    }
+
+    suspend fun load(context: Context, uri: String): ImageBitmap? {
+        val app = context.applicationContext
+        val image = if (uri.isBlank()) {
+            runCatching { WallpaperBlur.loadPreview(app, 2) }.getOrNull()
+                ?: withContext(Dispatchers.IO) { decodeBundled(app) }
+        } else {
+            withContext(Dispatchers.IO) { decodeSampled(app, uri)?.asImageBitmap() }
+                ?: withContext(Dispatchers.IO) { decodeBundled(app) }
+        }
+        if (image != null) {
+            cached = image
+            cachedUri = uri
+        }
+        return image
+    }
+
+    /** Warm the cache in the background (called when the screen turns off). */
+    fun preload(context: Context) {
+        val app = context.applicationContext
+        LockScreenPreferences.init(app)
+        val uri = LockScreenPreferences.state.value.wallpaperUri
+        scope.launch { load(app, uri) }
+    }
+}
 
 /**
  * The picture behind the lock screen: the image the user picked, else the system wallpaper
  * (read through WallpaperManager, reloaded when it changes), else Hoisly's bundled wallpaper.
- * Null only while loading.
+ * Starts from [LockWallpaperCache], so it is usually there in the first frame.
  */
 @Composable
 fun rememberLockWallpaper(uri: String): State<ImageBitmap?> {
     val context = LocalContext.current
     val version = rememberWallpaperVersion()
-    return produceState<ImageBitmap?>(initialValue = null, uri, version) {
-        value = if (uri.isBlank()) {
-            runCatching { WallpaperBlur.loadPreview(context, 2) }.getOrNull()
-                ?: withContext(Dispatchers.IO) { decodeBundled(context) }
-        } else {
-            withContext(Dispatchers.IO) { decodeSampled(context, uri)?.asImageBitmap() }
-                ?: withContext(Dispatchers.IO) { decodeBundled(context) }
+    val firstVersion = remember { version }
+    return produceState<ImageBitmap?>(initialValue = LockWallpaperCache.peek(uri), uri, version) {
+        val hit = LockWallpaperCache.peek(uri)
+        if (hit != null && version == firstVersion) {
+            value = hit
+            return@produceState
         }
+        value = LockWallpaperCache.load(context, uri)
     }
 }
 

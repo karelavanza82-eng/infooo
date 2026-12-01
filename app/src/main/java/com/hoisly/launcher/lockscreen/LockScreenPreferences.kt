@@ -24,10 +24,25 @@ data class LockScreenPreferences(
     val clockOffsetY: Float = DEFAULT_CLOCK_OFFSET_Y,
     /** While the lock screen is up, block Home/Recents/Back through the shared Hoisly Shizuku grant. */
     val shizukuLock: Boolean = false,
+    /** Look of the lock screen, see [LockPreset]. */
+    val preset: String = LockPreset.IOS_GLASS.id,
+    /** Show the clock-side widgets of the preset (battery, weather, day). */
+    val showWidgets: Boolean = true,
+    /** Show the glass music card. */
+    val showMusic: Boolean = true,
+    /** Show the notification stack. */
+    val showNotifications: Boolean = true,
+    /** Name shown by presets that print one ("Piannn`" in the originals). Empty = the phone's name. */
+    val ownerName: String = "",
+    /** Replaces the first banner line of presets that have one. Empty = the preset's own text. */
+    val bannerText: String = "",
 ) {
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
         clockOffsetY = clockOffsetY.coerceIn(MIN_CLOCK_OFFSET_Y, MAX_CLOCK_OFFSET_Y),
+        preset = LockPreset.from(preset).id,
+        ownerName = ownerName.take(MAX_LOCK_TEXT),
+        bannerText = bannerText.take(MAX_LOCK_TEXT),
     )
 
     companion object {
@@ -37,6 +52,12 @@ data class LockScreenPreferences(
         private const val KEY_BRIGHTNESS = "v3_clock_brightness"
         private const val KEY_CLOCK_OFFSET = "v4_clock_offset_y"
         private const val KEY_SHIZUKU_LOCK = "shizuku_lock"
+        private const val KEY_PRESET = "preset"
+        private const val KEY_SHOW_WIDGETS = "show_widgets"
+        private const val KEY_SHOW_MUSIC = "show_music"
+        private const val KEY_SHOW_NOTIFS = "show_notifications"
+        private const val KEY_OWNER = "owner_name"
+        private const val KEY_BANNER = "banner_text"
         private const val LEGACY_KEY_PIN_HASH = "hoisly_pin_hash"
 
         private val mutable = MutableStateFlow(LockScreenPreferences())
@@ -73,6 +94,12 @@ data class LockScreenPreferences(
                 clockBrightness = p.getFloat(KEY_BRIGHTNESS, d.clockBrightness),
                 clockOffsetY = p.getFloat(KEY_CLOCK_OFFSET, d.clockOffsetY),
                 shizukuLock = p.getBoolean(KEY_SHIZUKU_LOCK, d.shizukuLock),
+                preset = p.getString(KEY_PRESET, d.preset) ?: d.preset,
+                showWidgets = p.getBoolean(KEY_SHOW_WIDGETS, d.showWidgets),
+                showMusic = p.getBoolean(KEY_SHOW_MUSIC, d.showMusic),
+                showNotifications = p.getBoolean(KEY_SHOW_NOTIFS, d.showNotifications),
+                ownerName = p.getString(KEY_OWNER, d.ownerName) ?: d.ownerName,
+                bannerText = p.getString(KEY_BANNER, d.bannerText) ?: d.bannerText,
             ).normalized()
             // The Hoisly-only PIN was removed: drop any stored hash.
             if (p.contains(LEGACY_KEY_PIN_HASH)) p.edit().remove(LEGACY_KEY_PIN_HASH).apply()
@@ -98,10 +125,19 @@ data class LockScreenPreferences(
                 .putFloat(KEY_BRIGHTNESS, n.clockBrightness)
                 .putFloat(KEY_CLOCK_OFFSET, n.clockOffsetY)
                 .putBoolean(KEY_SHIZUKU_LOCK, n.shizukuLock)
+                .putString(KEY_PRESET, n.preset)
+                .putBoolean(KEY_SHOW_WIDGETS, n.showWidgets)
+                .putBoolean(KEY_SHOW_MUSIC, n.showMusic)
+                .putBoolean(KEY_SHOW_NOTIFS, n.showNotifications)
+                .putString(KEY_OWNER, n.ownerName)
+                .putString(KEY_BANNER, n.bannerText)
                 .apply()
         }
     }
 }
+
+/** Longest owner / banner text the customiser accepts. */
+const val MAX_LOCK_TEXT = 24
 
 const val MIN_CLOCK_BRIGHTNESS = 0f
 const val MAX_CLOCK_BRIGHTNESS = 1f

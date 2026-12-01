@@ -59,6 +59,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
             LockScreenShizuku.release(this@HoislyLockScreenActivity)
             LockScreenPreferences.resumeGuard()
             LockScreenPreferences.sessionActive = false
+            LockWallpaperCache.clear()
             finishAndRemoveTask()
         }
     }
@@ -143,7 +144,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
         // (e.g. a recent-apps / task-switch gesture). When that happens while the device is
         // genuinely still locked, bring this screen straight back to the front instead of
         // leaving whatever was underneath reachable.
-        if (!isFinishing && !LockScreenPreferences.guardPaused() && deviceLocked()) {
+        if (!isFinishing && LockScreenGuard.strict(this) && !LockScreenPreferences.guardPaused() && deviceLocked()) {
             LockScreenGuard.bringToFront(this)
         }
         super.onStop()

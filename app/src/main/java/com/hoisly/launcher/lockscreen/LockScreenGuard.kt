@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
  */
 object LockScreenGuard {
     private const val COMPONENT = "com.hoisly.launcher/com.hoisly.launcher.lockscreen.HoislyLockScreenActivity"
-    private const val DEBOUNCE_MS = 350L
+    private const val DEBOUNCE_MS = 150L
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val knownLaunchers = setOf(
@@ -44,19 +44,37 @@ object LockScreenGuard {
         context.packageManager.queryIntentActivities(home, 0).map { it.activityInfo.packageName }.toSet()
     }.getOrDefault(emptySet()).also { homePackages = it }
 
-    /** True when [pkg] / [className] is Recents or a launcher and the lock screen must come back. */
-    fun shouldBounce(context: Context, pkg: String, className: String?): Boolean {
-        if (pkg == context.packageName) return false
+    /** Strict mode = the "Kunci navigasi (Shizuku)" switch. Off -> the lock screen is a normal overlay and nothing is forced back. */
+    fun strict(context: Context): Boolean {
         LockScreenPreferences.init(context)
-        if (!LockScreenPreferences.state.value.enabled) return false
+        return LockScreenPreferences.state.value.let { it.enabled && it.shizukuLock }
+    }
+
+    /** True while the lock screen is up, the keyguard is locked and strict mode is on. */
+    private fun guardActive(context: Context): Boolean {
+        if (!strict(context)) return false
         if (!LockScreenPreferences.sessionActive || LockScreenPreferences.guardPaused()) return false
         val keyguard = context.getSystemService(KeyguardManager::class.java)
         val power = context.getSystemService(PowerManager::class.java)
-        if (keyguard?.isKeyguardLocked != true || power?.isInteractive != true) return false
+        return keyguard?.isKeyguardLocked == true && power?.isInteractive == true
+    }
+
+    /** True when [pkg] / [className] is Recents or a launcher and the lock screen must come back. */
+    fun shouldBounce(context: Context, pkg: String, className: String?): Boolean {
+        if (pkg == context.packageName) return false
+        if (!guardActive(context)) return false
         val cls = className?.lowercase().orEmpty()
         val recentsWindow = recentsClassHints.any { cls.contains(it) }
         val launcherWindow = pkg in knownLaunchers || pkg in homes(context)
         return recentsWindow || launcherWindow
+    }
+
+    /**
+     * Hoisly is itself the launcher, so the Home gesture lands in Hoisly's own MainActivity, which
+     * [shouldBounce] deliberately ignores. The launcher calls this from onNewIntent(HOME) for the fastest reaction.
+     */
+    fun onHomePressed(context: Context) {
+        if (guardActive(context)) bringToFront(context)
     }
 
     /** Brings the lock screen back on top of whatever is showing (Recents, a launcher, ...). */

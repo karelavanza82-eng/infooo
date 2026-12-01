@@ -24,6 +24,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
@@ -114,6 +120,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val notifications by NotifListener.items.collectAsState()
     val wallpaper by rememberLockWallpaper(prefs.wallpaperUri)
     val battery = rememberBattery(context)
+    val preset = LockPreset.from(prefs.preset)
+    val weather = rememberLockWeather()
     val backdrop = remember { LockBackdropState() }
     var dragDistance by remember { mutableFloatStateOf(0f) }
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
@@ -137,6 +145,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val dateText = remember(currentTime.toLocalDate()) {
         val locale = Locale.getDefault()
         SimpleDateFormat("EEEE, d MMM", locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
+    }
+    val presetDate = remember(currentTime.toLocalDate()) { SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date()) }
+    val dayName = remember(currentTime.toLocalDate()) {
+        SimpleDateFormat("EEEE", Locale.getDefault()).format(Date()).replaceFirstChar { it.titlecase(Locale.getDefault()) }
     }
     val media = mediaList.firstOrNull { it.playing } ?: mediaList.firstOrNull()
     val unlockThresholdPx = with(LocalDensity.current) { 115.dp.toPx() }
@@ -172,31 +184,53 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             ) {
                 // Only the height changes: the clock keeps its size and shape, it is just lowered (see settings).
                 Spacer(Modifier.height(8.dp + prefs.clockOffsetY.dp))
-                Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.height(6.dp))
-                LockDate(dateText)
-                Spacer(Modifier.height(4.dp))
-                GlassClock(
-                    clock.text, prefs.clockBrightness,
-                    Modifier.fillMaxWidth(0.9f).height(screenHeight * clockShare),
-                )
-                Spacer(Modifier.height(14.dp))
-                DeviceBatteryWidget(battery.first, battery.second)
+                if (preset == LockPreset.IOS_GLASS) {
+                    Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.height(6.dp))
+                    LockDate(dateText)
+                    Spacer(Modifier.height(4.dp))
+                    GlassClock(
+                        clock.text, prefs.clockBrightness,
+                        Modifier.fillMaxWidth(0.9f).height(screenHeight * clockShare),
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    if (prefs.showWidgets) DeviceBatteryWidget(battery.first, battery.second)
+                } else {
+                    PresetHeader(preset, presetDate, requestUnlock)
+                    Spacer(Modifier.height(6.dp))
+                    PresetBody(
+                        preset,
+                        PresetData(clock, battery.first, battery.second, weather, dayName, remember { deviceTypeName(context) }),
+                        prefs,
+                    )
+                }
                 LockFeed(
-                    media = media,
-                    notifications = notifications,
+                    media = if (prefs.showMusic) media else null,
+                    notifications = if (prefs.showNotifications) notifications else emptyList(),
                     expanded = expanded,
                     onExpandedChange = { expanded = it },
                     modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                 )
-                LockBottomControls(
-                    notificationCount = notifications.size,
-                    torchOn = torchOn,
-                    onUnlock = requestUnlock,
-                    onTorch = actions.toggleTorch,
-                    onCamera = actions.openCamera,
-                    onNotifications = { if (notifications.size > 1) expanded = !expanded },
-                )
+                if (preset == LockPreset.IOS_GLASS) {
+                    LockBottomControls(
+                        notificationCount = notifications.size,
+                        torchOn = torchOn,
+                        onUnlock = requestUnlock,
+                        onTorch = actions.toggleTorch,
+                        onCamera = actions.openCamera,
+                        onNotifications = { if (notifications.size > 1) expanded = !expanded },
+                    )
+                } else {
+                    PresetBottomControls(
+                        preset = preset,
+                        notificationCount = notifications.size,
+                        owner = prefs.ownerName.ifBlank { remember { deviceTypeName(context) } },
+                        torchOn = torchOn,
+                        onTorch = actions.toggleTorch,
+                        onCamera = actions.openCamera,
+                        onNotifications = { if (notifications.size > 1) expanded = !expanded },
+                    )
+                }
             }
             if (showSettings) LockQuickSettings(prefs, onWallpaper = actions.pickWallpaper, onDismiss = { showSettings = false })
         }
@@ -212,16 +246,56 @@ private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> U
     val context = LocalContext.current
     var brightness by remember { mutableFloatStateOf(prefs.clockBrightness) }
     var offsetY by remember { mutableFloatStateOf(prefs.clockOffsetY) }
+    var owner by remember { mutableStateOf(prefs.ownerName) }
+    var banner by remember { mutableStateOf(prefs.bannerText) }
+    val current = LockPreset.from(prefs.preset)
+    val sliderColors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = .25f))
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
             Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp)
+                Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(12.dp)
+                    .heightIn(max = 560.dp)
                     .background(Color(0xF21C1C1E), RoundedCornerShape(28.dp))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("Lock Screen", color = Color.White, style = TextStyle(fontFamily = LockRoundedFont, fontSize = 20.sp))
+
+                Text("Preset / tema", color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
+                LockPreset.values().forEach { p ->
+                    val selected = p == current
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .background(if (selected) Color(0xFF0A84FF) else Color.White.copy(alpha = .10f), RoundedCornerShape(14.dp))
+                            .clickable { LockScreenPreferences.update(context) { it.copy(preset = p.id) } }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Text(p.label, color = Color.White, fontSize = 15.sp)
+                        Text(p.hint, color = Color.White.copy(alpha = .65f), fontSize = 11.sp)
+                    }
+                }
+
+                Text("Tampilkan", color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
+                SheetSwitch("Widget (baterai, cuaca, hari)", prefs.showWidgets) { v -> LockScreenPreferences.update(context) { it.copy(showWidgets = v) } }
+                SheetSwitch("Kartu musik", prefs.showMusic) { v -> LockScreenPreferences.update(context) { it.copy(showMusic = v) } }
+                SheetSwitch("Notifikasi", prefs.showNotifications) { v -> LockScreenPreferences.update(context) { it.copy(showNotifications = v) } }
+
+                if (current != LockPreset.IOS_GLASS) {
+                    Text("Teks preset", color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
+                    OutlinedTextField(
+                        value = owner,
+                        onValueChange = { owner = it.take(MAX_LOCK_TEXT); LockScreenPreferences.update(context) { p -> p.copy(ownerName = owner) } },
+                        label = { Text("Nama (kosong = nama HP)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = banner,
+                        onValueChange = { banner = it.take(MAX_LOCK_TEXT); LockScreenPreferences.update(context) { p -> p.copy(bannerText = banner) } },
+                        label = { Text("Teks banner (kosong = bawaan preset)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
                 Text("Kecerahan jam", color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Transparan", color = Color.White.copy(alpha = .55f), fontSize = 12.sp)
@@ -230,7 +304,7 @@ private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> U
                         onValueChange = { brightness = it; LockScreenPreferences.update(context) { p -> p.copy(clockBrightness = it) } },
                         valueRange = MIN_CLOCK_BRIGHTNESS..MAX_CLOCK_BRIGHTNESS,
                         modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
-                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = .25f)),
+                        colors = sliderColors,
                     )
                     Text("Terang", color = Color.White.copy(alpha = .55f), fontSize = 12.sp)
                 }
@@ -242,7 +316,7 @@ private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> U
                         onValueChange = { offsetY = it; LockScreenPreferences.update(context) { p -> p.copy(clockOffsetY = it) } },
                         valueRange = MIN_CLOCK_OFFSET_Y..MAX_CLOCK_OFFSET_Y,
                         modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
-                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = .25f)),
+                        colors = sliderColors,
                     )
                     Text("Bawah", color = Color.White.copy(alpha = .55f), fontSize = 12.sp)
                 }
@@ -253,6 +327,17 @@ private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> U
                 SheetButton("Selesai", primary = true, onClick = onDismiss)
             }
         }
+    }
+}
+
+@Composable
+private fun SheetSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked, onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
+        )
     }
 }
 

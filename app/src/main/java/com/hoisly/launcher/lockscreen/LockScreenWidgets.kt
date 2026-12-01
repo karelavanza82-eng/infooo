@@ -251,7 +251,7 @@ fun LockBottomControls(
 }
 
 @Composable
-private fun RoundGlassButton(icon: Int, lit: Boolean, onClick: () -> Unit) {
+internal fun RoundGlassButton(icon: Int, lit: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(52.dp)
             .wallpaperGlass(CircleShape, tint = if (lit) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.11f), border = Color.White.copy(alpha = 0.11f))

@@ -94,11 +94,37 @@ open class ShadeService : AccessibilityService(), TileHost {
             if (i.action == Intent.ACTION_SCREEN_OFF || i.action == Intent.ACTION_USER_PRESENT) {
                 com.hoisly.launcher.lockscreen.LockScreenPreferences.sessionActive = false
             }
-            if (i.action == Intent.ACTION_SCREEN_ON) showHoislyLockScreen()
+            if (i.action == Intent.ACTION_SCREEN_OFF) {
+                // Get ready BEFORE the screen lights up: navigation lock already in place, wallpaper already decoded.
+                com.hoisly.launcher.lockscreen.LockScreenShizuku.arm(this@ShadeService)
+                com.hoisly.launcher.lockscreen.LockWallpaperCache.preload(this@ShadeService)
+            }
+            if (i.action == Intent.ACTION_SCREEN_ON) {
+                showHoislyLockScreen()
+                // Safety net: if no keyguard came up, nothing may stay disabled.
+                scope.launch {
+                    kotlinx.coroutines.delay(2500)
+                    com.hoisly.launcher.lockscreen.LockScreenShizuku.watchdog(this@ShadeService)
+                }
+            }
             // Watchdog: whatever happened to the lock screen, an unlocked device never keeps navigation disabled.
-            if (i.action == Intent.ACTION_USER_PRESENT) com.hoisly.launcher.lockscreen.LockScreenShizuku.release(this@ShadeService)
+            if (i.action == Intent.ACTION_USER_PRESENT) {
+                com.hoisly.launcher.lockscreen.LockScreenShizuku.release(this@ShadeService)
+                com.hoisly.launcher.lockscreen.LockWallpaperCache.clear()
+            }
             updateHandle()
         }
+    }
+
+    private val shizukuListener = rikka.shizuku.Shizuku.OnBinderReceivedListener {
+        com.hoisly.launcher.lockscreen.LockScreenShizuku.onShizukuReady(this)
+    }
+
+    private fun showLockScreenIfAlreadyLocked() {
+        val power = getSystemService(android.os.PowerManager::class.java)
+        if (power?.isInteractive == true && keyguard?.isKeyguardLocked == true &&
+            !com.hoisly.launcher.lockscreen.LockScreenPreferences.visible
+        ) showHoislyLockScreen()
     }
 
     /** Menampilkan lockscreen Hiosly di atas Keyguard. Android tetap memegang kunci dan autentikasi. */
@@ -167,6 +193,12 @@ open class ShadeService : AccessibilityService(), TileHost {
         })
         updateHandle()
         com.hoisly.launcher.lockscreen.LockScreenShizuku.onServiceStart(this)
+        // Reboot / service restart: the screen-on broadcast already happened before this service existed, so
+        // without this the lock screen would only appear after the NEXT screen-on. Show it right now instead.
+        com.hoisly.launcher.lockscreen.LockWallpaperCache.preload(this)
+        showLockScreenIfAlreadyLocked()
+        // Shizuku usually starts later than the service after a reboot: lock navigation as soon as it is there.
+        runCatching { rikka.shizuku.Shizuku.addBinderReceivedListenerSticky(shizukuListener) }
 
         scope.launch {
             snapshotFlow { controller.expansion.value }.collect { expansion ->
@@ -246,6 +278,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         running = null
         com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false)
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
+        runCatching { rikka.shizuku.Shizuku.removeBinderReceivedListener(shizukuListener) }
         try { wm.removeView(handle) } catch (_: Exception) {}
         try { wm.removeView(recents) } catch (_: Exception) {}
         try { wm.removeView(switcherRoot) } catch (_: Exception) {}

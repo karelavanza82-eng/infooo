@@ -40,10 +40,16 @@ val LockRoundedFont = FontFamily(Font(R.font.hoisly_lock_date))
  * line box — fills the box: no empty font padding above or below the numbers.
  */
 @Composable
-fun GlassClock(text: String, brightness: Float, modifier: Modifier = Modifier) {
+fun GlassClock(
+    text: String,
+    brightness: Float,
+    modifier: Modifier = Modifier,
+    fontRes: Int = R.font.hoisly_lock_clock,
+    tint: Color = Color.White,
+) {
     val context = LocalContext.current
-    val typeface = remember {
-        runCatching { ResourcesCompat.getFont(context, R.font.hoisly_lock_clock) }.getOrNull()
+    val typeface = remember(fontRes) {
+        runCatching { ResourcesCompat.getFont(context, fontRes) }.getOrNull()
             ?: android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
     }
     val outline = remember(text, typeface) {
@@ -76,15 +82,15 @@ fun GlassClock(text: String, brightness: Float, modifier: Modifier = Modifier) {
             val fillBottom = lerp(0.02f, 0.90f, b * b)
             val rim = lerp(0.50f, 1f, b)
             val fill = Brush.verticalGradient(
-                0f to Color.White.copy(alpha = fillTop),
-                0.55f to Color.White.copy(alpha = (fillTop + fillBottom) / 2f),
-                1f to Color.White.copy(alpha = fillBottom),
+                0f to tint.copy(alpha = fillTop),
+                0.55f to tint.copy(alpha = (fillTop + fillBottom) / 2f),
+                1f to tint.copy(alpha = fillBottom),
                 startY = top, endY = bottom,
             )
             val rimBrush = Brush.verticalGradient(
-                0f to Color.White.copy(alpha = rim),
-                0.5f to Color.White.copy(alpha = rim * 0.45f),
-                1f to Color.White.copy(alpha = rim * 0.85f),
+                0f to tint.copy(alpha = rim),
+                0.5f to tint.copy(alpha = rim * 0.45f),
+                1f to tint.copy(alpha = rim * 0.85f),
                 startY = top, endY = bottom,
             )
             val rimWidth = 1.6.dp.toPx()
@@ -96,7 +102,7 @@ fun GlassClock(text: String, brightness: Float, modifier: Modifier = Modifier) {
                 drawPath(path, fill)
                 // Bevel highlight (the preset's offset layers): a thin bright sliver along the top edges.
                 translate(top = -bevel) {
-                    drawPath(path, Color.White.copy(alpha = rim * 0.35f), style = Stroke(rimWidth * 0.8f, join = StrokeJoin.Round))
+                    drawPath(path, tint.copy(alpha = rim * 0.35f), style = Stroke(rimWidth * 0.8f, join = StrokeJoin.Round))
                 }
                 drawPath(path, rimBrush, style = Stroke(rimWidth, join = StrokeJoin.Round))
             }
