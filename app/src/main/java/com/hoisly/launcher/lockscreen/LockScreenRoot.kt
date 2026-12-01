@@ -123,6 +123,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val mediaList by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
     val wallpaper by rememberLockWallpaper(prefs.wallpaperUri)
+    val tilt = rememberLockTilt(prefs.wallpaperMoving)
     val battery = rememberBattery(context)
     val preset = LockPreset.from(prefs.preset)
     val weather = rememberLockWeather()
@@ -173,8 +174,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     current, null,
                     Modifier.fillMaxSize()
                         .graphicsLayer {
-                            translationX = if (prefs.wallpaperMoving) motionX.dp.toPx() else 0f
-                            translationY = if (prefs.wallpaperMoving) motionY.dp.toPx() else 0f
+                            translationX = if (prefs.wallpaperMoving) (tilt.x * LOCK_MOTION_MAX_DP).dp.toPx() else 0f
+                            translationY = if (prefs.wallpaperMoving) (tilt.y * LOCK_MOTION_MAX_DP).dp.toPx() else 0f
                             scaleX = if (prefs.wallpaperMoving) 1.055f else 1f
                             scaleY = if (prefs.wallpaperMoving) 1.055f else 1f
                         }
