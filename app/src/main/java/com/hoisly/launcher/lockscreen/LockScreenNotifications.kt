@@ -27,7 +27,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,7 +77,7 @@ fun LockFeed(
 ) {
     val fadePx = 28.dp
     val swipeToOpenPx = with(LocalDensity.current) { 64.dp.toPx() }
-    var downwardDrag by remember(expanded, notifications.size) { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var downwardDrag by remember(expanded, notifications.size) { mutableFloatStateOf(0f) }
     LazyColumn(
         state = listState,
         modifier = modifier
@@ -85,7 +88,7 @@ fun LockFeed(
                 detectVerticalDragGestures(
                     onDragEnd = { downwardDrag = 0f },
                     onDragCancel = { downwardDrag = 0f },
-                    onVerticalDrag = { change, delta ->
+                    onVerticalDrag = { _, delta ->
                         if (!expanded && notifications.size > 1 &&
                             listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
                         ) {
@@ -94,7 +97,6 @@ fun LockFeed(
                                 onExpandedChange(true)
                                 downwardDrag = 0f
                             }
-                            change.consume()
                         }
                     },
                 )

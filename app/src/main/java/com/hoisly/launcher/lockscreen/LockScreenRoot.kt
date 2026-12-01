@@ -236,7 +236,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             androidx.compose.foundation.gestures.detectVerticalDragGestures(
                                 onDragEnd = { if (swipe < -unlockThresholdPx) requestUnlock(); swipe = 0f },
                                 onDragCancel = { swipe = 0f },
-                                onVerticalDrag = { change, delta -> swipe += delta; change.consume() },
+                                onVerticalDrag = { _, delta -> swipe += delta },
                             )
                         },
                     )
