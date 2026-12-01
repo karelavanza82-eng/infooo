@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,9 +31,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -44,15 +47,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import com.hoisly.launcher.controlcenter.MediaItem
 import com.hoisly.launcher.controlcenter.NotifItem
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private val CardShape = RoundedCornerShape(22.dp)
 
@@ -162,11 +169,38 @@ fun LockFeed(
                         }
                         .scrollEdgeEffect(listState, n.key)
                         .dismissOnSwipe(n, onDismiss),
-                    onDismiss = { onDismiss(n) },
                 )
             }
         }
     }
+}
+
+/** iOS: swipe a notification card sideways to dismiss it; it springs back if the swipe is short. */
+private fun Modifier.dismissOnSwipe(item: NotifItem, onDismiss: (NotifItem) -> Unit): Modifier = composed {
+    val offsetX = remember(item.key) { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val threshold = with(LocalDensity.current) { 96.dp.toPx() }
+    this
+        .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+        .graphicsLayer { alpha = (1f - abs(offsetX.value) / (threshold * 3f)).coerceIn(0f, 1f) }
+        .pointerInput(item.key, item.clearable) {
+            if (!item.clearable) return@pointerInput
+            detectHorizontalDragGestures(
+                onDragEnd = {
+                    scope.launch {
+                        if (abs(offsetX.value) > threshold) {
+                            val dir = if (offsetX.value > 0f) 1f else -1f
+                            offsetX.animateTo(dir * threshold * 4f, spring(stiffness = Spring.StiffnessMedium))
+                            onDismiss(item)
+                        } else {
+                            offsetX.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
+                        }
+                    }
+                },
+                onDragCancel = { scope.launch { offsetX.animateTo(0f) } },
+                onHorizontalDrag = { _, delta -> scope.launch { offsetX.snapTo(offsetX.value + delta) } },
+            )
+        }
 }
 
 /** iOS: a card shrinks and fades as it scrolls under the top edge of the list. */
