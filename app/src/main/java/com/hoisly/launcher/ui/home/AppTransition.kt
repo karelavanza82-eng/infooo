@@ -80,9 +80,16 @@ private val NoLaunchSource: State<Rect?> = mutableStateOf(null)
  * value, so it is a single continuous motion that can be played backwards for closing.
  */
 object SignatureMotion {
-    /** Fixed duration, independent of the animation-speed setting: same feel for every app, open and close. */
+    /** Duration at the default speed setting (30%). The speed setting only stretches or shrinks this, never the shape. */
     const val OPEN_MS = 600
     const val CLOSE_MS = 600
+    const val DEFAULT_SPEED_PERCENT = 30
+
+    private fun speedFactor(percent: Int): Float = 1.35f - percent.coerceIn(0, 100) / 100f * 0.7f
+
+    /** [baseMs] scaled by the animation-speed setting: 30% -> baseMs, 100% -> about half, 0% -> about 1.2x. */
+    fun durationMs(baseMs: Int, speedPercent: Int): Int =
+        (baseMs * speedFactor(speedPercent) / speedFactor(DEFAULT_SPEED_PERCENT)).roundToInt().coerceAtLeast(1)
     /** Largest tilt of the card, in degrees, reached around the middle of the motion. */
     const val MAX_TILT_DEG = 5.5f
     /** How much the icon shrinks right after the tap before it swells (fraction of its size). */
@@ -112,8 +119,9 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
 
     LaunchedEffect(transition?.id, transition?.phase) {
         val t = transition ?: return@LaunchedEffect
-        val duration = SignatureMotion.OPEN_MS
-        val closeDuration = SignatureMotion.CLOSE_MS
+        val speed = vm.settings.state.value.animationSpeedPercent
+        val duration = SignatureMotion.durationMs(SignatureMotion.OPEN_MS, speed)
+        val closeDuration = SignatureMotion.durationMs(SignatureMotion.CLOSE_MS, speed)
         when (t.phase) {
             AppTransitionPhase.Opening -> {
                 val out = vm.appTransitionOut.value
@@ -122,7 +130,7 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                     outJob[0]?.cancel()
                     outProgress.snapTo(progress.value)
                     outJob[0] = outScope.launch {
-                        outProgress.animateTo(0f, tween(170))
+                        outProgress.animateTo(0f, tween(SignatureMotion.durationMs(170, speed)))
                         vm.endOutgoing(out.id)
                     }
                 }

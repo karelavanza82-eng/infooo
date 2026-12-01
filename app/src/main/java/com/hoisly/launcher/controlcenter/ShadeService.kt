@@ -735,10 +735,21 @@ open class ShadeService : AccessibilityService(), TileHost {
         switcherRoot.visibility = View.GONE
         try { wm.updateViewLayout(switcherRoot, switcherParams) } catch (_: Exception) {}
         switcherState.tasks = emptyList() // free the thumbnails
+        openingTask = false
     }
 
+    private var openingTask = false
+
+    /**
+     * The picked card is already full screen. Keep it (and the backdrop) fully opaque until the app's window is
+     * really in front: the accessibility handler above then fades the switcher out over the live app. Hiding at
+     * once faded the card away while the app was still starting, so Home flashed through before the app popped in.
+     */
     private fun openTask(task: RecentTask) {
-        hideSwitcher(launched = true)
+        if (openingTask) return
+        openingTask = true
+        val token = switcherState.token
+        val alreadyFront = task.packageName == topPkg
         scope.launch {
             val ok = RecentTasks.open(task.taskId)
             if (!ok) {
@@ -747,6 +758,10 @@ open class ShadeService : AccessibilityService(), TileHost {
                     try { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
                 }
             }
+            // The card of the app already on screen is a picture of it: nothing to wait for.
+            if (!alreadyFront) delay(1500)
+            if (switcherState.token == token && switcherState.shown) hideSwitcher(launched = true)
+            if (switcherState.token == token) openingTask = false
         }
     }
 

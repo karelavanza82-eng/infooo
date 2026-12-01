@@ -20,3 +20,9 @@ The overlay Canvas has no pointer handlers, so Home stays touchable; a second ta
 (shrinks it away) while the new one starts, via the existing switchAppTransition path.
 
 Build verification: NOT run (no Gradle distribution / network in the authoring environment). Run the GitHub Actions build.
+
+Update: speed setting works again. SignatureMotion.durationMs(base, speedPercent) scales only the duration
+(30% = 600 ms, 100% ~ 290 ms, 0% ~ 710 ms); the shape of the motion and the "app starts when the card is full"
+rule are identical at every speed. Default speed is 30%.
+Recents: ShadeService.openTask keeps the picked card and backdrop opaque until the app window is in front
+(accessibility event) or 1.5 s passed, then fades out; this removes the Home flash before the app appears.

@@ -314,14 +314,16 @@ private fun AppAnimationStylePreview(
             else -> Color(0xFFE46A42)
         }
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(prefs.animationSpeedPercent) {
         val sig = com.hoisly.launcher.ui.home.SignatureMotion
+        val openMs = sig.durationMs(sig.OPEN_MS, prefs.animationSpeedPercent)
+        val closeMs = sig.durationMs(sig.CLOSE_MS, prefs.animationSpeedPercent)
         while (true) {
             progress.snapTo(0f)
             delay(350)
-            progress.animateTo(1f, tween(sig.OPEN_MS, easing = sig.openEasing))
+            progress.animateTo(1f, tween(openMs, easing = sig.openEasing))
             delay(420)
-            progress.animateTo(0f, tween(sig.CLOSE_MS, easing = sig.closeEasing))
+            progress.animateTo(0f, tween(closeMs, easing = sig.closeEasing))
             delay(550)
         }
     }

@@ -385,7 +385,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
             // Start the app once the surface has (almost) filled the screen, so the app window never appears
             // over a half-grown card. The timeout only matters if Home draws no surface at all.
             val surfaceId = vm.appTransition.value?.id ?: 0L
-            withTimeoutOrNull(com.hoisly.launcher.ui.home.SignatureMotion.OPEN_MS + 900L) { vm.appSurfaceNearFull.first { it == surfaceId } }
+            withTimeoutOrNull(com.hoisly.launcher.ui.home.SignatureMotion.durationMs(com.hoisly.launcher.ui.home.SignatureMotion.OPEN_MS, 0) + 900L) { vm.appSurfaceNearFull.first { it == surfaceId } }
             // The icon-origin surface is the only opening animation. Explicitly disable
             // the app-window transition (0, 0) so Android cannot add a second animation on top.
             if (!startApp(app, source, options)) {
