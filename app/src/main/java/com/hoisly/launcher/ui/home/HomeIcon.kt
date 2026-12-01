@@ -75,6 +75,14 @@ fun HomeIcon(
     var pressed by remember { mutableStateOf(false) }
     val currentEntry by rememberUpdatedState(entry)
     val currentCallbacks by rememberUpdatedState(callbacks)
+    // Bounds this icon was tapped with. While the launch surface runs from exactly these bounds, the surface
+    // paints the icon, so this copy is hidden: never two icons, and no gap if another icon is tapped meanwhile.
+    var tappedBounds by remember { mutableStateOf<Rect?>(null) }
+    val launchSource = LocalLaunchSourceBounds.current
+    val tapAndLaunch = { e: HomeEntry, b: Rect ->
+        if (e is AppEntry) tappedBounds = b
+        currentCallbacks.onTap(e, b)
+    }
 
     // Keyed on the mode so the gesture handler restarts when edit mode toggles.
     val gestures = if (editMode) {
@@ -86,7 +94,7 @@ fun HomeIcon(
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                     if (!change.pressed) {
-                        currentCallbacks.onTap(currentEntry, bounds)
+                        tapAndLaunch(currentEntry, bounds)
                         break
                     }
                     if ((change.position - start).getDistance() > viewConfiguration.touchSlop) {
@@ -106,7 +114,7 @@ fun HomeIcon(
                     tryAwaitRelease()
                     pressed = false
                 },
-                onTap = { currentCallbacks.onTap(currentEntry, bounds) },
+                onTap = { tapAndLaunch(currentEntry, bounds) },
                 onLongPress = { position ->
                     haptic.performHapticFeedback(Haptics.Lift)
                     currentCallbacks.onLongPress(currentEntry, bounds, columnOrigin + position)
@@ -119,7 +127,10 @@ fun HomeIcon(
         modifier
             .width(slot.width)
             .onGloballyPositioned { columnOrigin = it.boundsInWindow().topLeft }
-            .graphicsLayer { alpha = if (hidden) 0f else 1f }
+            .graphicsLayer {
+                val source = launchSource.value
+                alpha = if (hidden || (source != null && source == tappedBounds)) 0f else 1f
+            }
             .jiggle(editMode, jiggleSeed)
             .then(gestures),
         horizontalAlignment = Alignment.CenterHorizontally,

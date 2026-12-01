@@ -53,7 +53,7 @@ import com.hoisly.launcher.settings.PageTransition
 import com.hoisly.launcher.settings.SettingsState
 import com.hoisly.launcher.ui.home.pageTransition
 import com.hoisly.launcher.ui.home.HomePreview
-import com.hoisly.launcher.ui.home.drawAppTransitionVisual
+import com.hoisly.launcher.ui.home.drawHoislySignature
 import com.hoisly.launcher.ui.icon.AppIconImage
 import com.hoisly.launcher.ui.icon.IconLabel
 import com.hoisly.launcher.ui.shape.ContinuousRoundedShape
@@ -268,64 +268,18 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 color = Color.White.copy(alpha = 0.65f),
                 modifier = Modifier.padding(bottom = 8.dp),
             )
-            val previewName = when (settings.appAnimationStyle) {
-                "HOISLY2" -> "HIOSLY 2"
-                "HOISLY3" -> "HIOSLY 3"
-                else -> "HIOSLY 1"
-            }
             Text(
-                text = "Preview: $previewName",
+                text = "Preview: HOISLY SIGNATURE",
                 fontSize = 14.sp,
                 color = Color(0xFF8BC1FF),
                 modifier = Modifier.padding(bottom = 10.dp),
             )
             AppAnimationStylePreview(
-                style = settings.appAnimationStyle,
                 state = previewState,
                 wallpaper = wallpaper,
                 prefs = settings,
                 sampleApp = previewApp,
             )
-        }
-        item {
-            Text(
-                text = "Animation style",
-                fontSize = 16.sp,
-                color = Color.White,
-                modifier = Modifier.padding(top = 18.dp, bottom = 8.dp),
-            )
-            SettingsCard {
-                val styles = listOf(
-                    "HOISLY" to ("HIOSLY 1" to "Default asli HOISLY — morph ikon ke layar"),
-                    "HOISLY2" to ("HIOSLY 2" to "Zoom card penuh dengan gerakan smooth dan deceleration"),
-                    "HOISLY3" to ("HIOSLY 3" to "Soft elastic zoom dengan halo lembut dari ikon"),
-                )
-                styles.forEach { (style, details) ->
-                    val selected = settings.appAnimationStyle == style
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 5.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(if (selected) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.045f))
-                            .border(
-                                if (selected) 1.5.dp else 1.dp,
-                                if (selected) Color(0xFF55A7FF) else Color.White.copy(alpha = 0.12f),
-                                RoundedCornerShape(18.dp),
-                            )
-                            .clickable { vm.settings.setAppAnimationStyle(style) }
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(details.first, fontSize = 15.sp, color = Color.White)
-                            Text(details.second, fontSize = 12.sp, color = Color.White.copy(alpha = 0.65f))
-                        }
-                        if (selected) Text("✓", color = Color(0xFF55A7FF), fontSize = 22.sp)
-                    }
-                }
-            }
         }
         // Animations played on Home right after the Hoisly lock screen is unlocked (3 models).
         item {
@@ -346,7 +300,6 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
  */
 @Composable
 private fun AppAnimationStylePreview(
-    style: String,
     state: com.hoisly.launcher.data.HomeState,
     wallpaper: androidx.compose.ui.graphics.ImageBitmap?,
     prefs: SettingsState,
@@ -361,24 +314,16 @@ private fun AppAnimationStylePreview(
             else -> Color(0xFFE46A42)
         }
     }
-    LaunchedEffect(style, prefs.animationSpeedPercent) {
+    LaunchedEffect(prefs.animationSpeedPercent) {
         val speedFactor = (1.35f - prefs.animationSpeedPercent.coerceIn(0, 100) / 100f * 0.7f).coerceIn(0.55f, 1.35f)
-        val duration = when (style) {
-            "HOISLY2" -> 440
-            "HOISLY3" -> 460
-            else -> 430
-        }
-        val easing = when (style) {
-            "HOISLY2" -> androidx.compose.animation.core.CubicBezierEasing(0.18f, 0.72f, 0.22f, 1f)
-            "HOISLY3" -> com.hoisly.launcher.ui.home.LaunchiiAppMotion.spring((duration * speedFactor).toLong())
-            else -> FastOutSlowInEasing
-        }
+        val openMs = (com.hoisly.launcher.ui.home.SignatureMotion.OPEN_MS * speedFactor).roundToInt().coerceAtLeast(1)
+        val closeMs = (com.hoisly.launcher.ui.home.SignatureMotion.CLOSE_MS * speedFactor).roundToInt().coerceAtLeast(1)
         while (true) {
             progress.snapTo(0f)
             delay(350)
-            progress.animateTo(1f, tween((duration * speedFactor).roundToInt().coerceAtLeast(1), easing = easing))
+            progress.animateTo(1f, tween(openMs, easing = com.hoisly.launcher.ui.home.SignatureMotion.openEasing(openMs.toLong())))
             delay(420)
-            progress.animateTo(0f, tween((duration * 0.82f * speedFactor).roundToInt().coerceAtLeast(1), easing = easing))
+            progress.animateTo(0f, tween(closeMs, easing = com.hoisly.launcher.ui.home.SignatureMotion.closeEasing))
             delay(550)
         }
     }
@@ -406,7 +351,7 @@ private fun AppAnimationStylePreview(
                 val iconLeft = iconCenterX - iconW / 2f
                 val iconTop = iconCenterY - iconH / 2f
                 val bounds = Rect(iconLeft, iconTop, iconLeft + iconW, iconTop + iconH)
-                drawAppTransitionVisual(style, bounds, null, previewColor, progress.value)
+                drawHoislySignature(bounds, null, previewColor, progress.value)
             }
             if (progress.value > 0.78f) {
                 Box(

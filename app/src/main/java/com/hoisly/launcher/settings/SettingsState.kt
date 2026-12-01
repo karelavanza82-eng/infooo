@@ -62,8 +62,6 @@ data class SettingsState(
     val resumeAnimation: Boolean = true,
     /** Global animation speed preference, 0 = slowest and 100 = fastest. */
     val animationSpeedPercent: Int = 30,
-    /** App launch/return animation preset: HOISLY (HIOSLY 1), HOISLY2 or HOISLY3. */
-    val appAnimationStyle: String = "HOISLY",
     /** Animation played on Home right after the Hoisly lock screen is unlocked: BLOOM, FROST or BLUR. */
     val unlockAnimationStyle: String = "BLOOM",
 

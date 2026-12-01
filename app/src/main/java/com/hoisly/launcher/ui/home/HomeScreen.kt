@@ -230,6 +230,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     // Capture the delegated State value in an immutable local for graphicsLayer lambdas.
     // Kotlin cannot smart-cast a delegated property across a captured lambda.
     val currentAppTransition = appTransition
+    val launchSource = rememberUpdatedState(appTransition?.bounds)
     val resumeEnabled by rememberUpdatedState(settings.resumeAnimation)
     LaunchedEffect(Unit) {
         vm.returnedHome.collect {
@@ -266,9 +267,8 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
 
     // 0 = sharp, 1 = fully blurred. Read only in layer blocks: it never recomposes the screen.
     val overlayOpen = appTransition?.phase == AppTransitionPhase.Opening || menu != null || openFolder != null || search != null || openGroupId != null || chooserApp != null || gallery
-    val styledLaunch = appTransition != null && settings.appAnimationStyle != "HOISLY"
     val blur = animateFloatAsState(
-        if (overlayOpen && (settings.homeBlur || styledLaunch)) 1f else 0f,
+        if (overlayOpen && settings.homeBlur) 1f else 0f,
         Motion.fade(),
         label = "blur",
     )
@@ -279,7 +279,10 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     val editInset = editInsetSpring.coerceAtLeast(0.dp)
     val liftedId = menu?.entry?.id
 
-    CompositionLocalProvider(LocalWidgetEnvironment provides widgetEnvironment) {
+    CompositionLocalProvider(
+        LocalWidgetEnvironment provides widgetEnvironment,
+        LocalLaunchSourceBounds provides launchSource,
+    ) {
     Box(
         Modifier
             .fillMaxSize()
@@ -445,7 +448,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                     }
                 }
             }
-            BlurredHomeCopy(homeLayer, homeWallpaper, blur, (if (styledLaunch) settings.homeBlurRadius.coerceAtLeast(18f) else settings.homeBlurRadius).dp, Modifier.matchParentSize())
+            BlurredHomeCopy(homeLayer, homeWallpaper, blur, settings.homeBlurRadius.dp, Modifier.matchParentSize())
         }
 
         // Unlock animation: glow (Bloom Zoom) and frosted veil (Frost Veil) above the icons.

@@ -31,7 +31,13 @@ class LauncherSettings private constructor(context: Context) {
 
     init {
         migrateOnboarding()
+        migrateAppAnimationStyle()
         prefs.migrateHomeBehavior()
+    }
+
+    /** The app-animation picker is gone (single HOISLY SIGNATURE): drop the stale stored choice, never read it. */
+    private fun migrateAppAnimationStyle() {
+        if (prefs.contains(LEGACY_KEY_APP_ANIMATION_STYLE)) prefs.edit { remove(LEGACY_KEY_APP_ANIMATION_STYLE) }
     }
 
     private val _state = MutableStateFlow(read())
@@ -65,7 +71,6 @@ class LauncherSettings private constructor(context: Context) {
             putBoolean(KEY_OPEN_ANIM, next.openCloseAnimation)
             putBoolean(KEY_RESUME_ANIM, next.resumeAnimation)
             putInt(KEY_ANIMATION_SPEED, next.animationSpeedPercent)
-            putString(KEY_APP_ANIMATION_STYLE, next.appAnimationStyle)
             putString(KEY_UNLOCK_ANIMATION_STYLE, next.unlockAnimationStyle)
             com.hoisly.launcher.ui.theme.Motion.setSpeedPercent(next.animationSpeedPercent)
             putFloat(KEY_GLASS_TINT, next.glassTint)
@@ -201,10 +206,6 @@ class LauncherSettings private constructor(context: Context) {
     fun setOpenCloseAnimation(value: Boolean): Unit = update { it.copy(openCloseAnimation = value) }
     fun setResumeAnimation(value: Boolean): Unit = update { it.copy(resumeAnimation = value) }
     fun setAnimationSpeedPercent(value: Int): Unit = update { it.copy(animationSpeedPercent = value.coerceIn(0, 100)) }
-    fun setAppAnimationStyle(value: String): Unit = update {
-        val supported = setOf("HOISLY", "HOISLY2", "HOISLY3")
-        it.copy(appAnimationStyle = value.takeIf { key -> key in supported } ?: "HOISLY")
-    }
     fun setUnlockAnimationStyle(value: String): Unit = update {
         it.copy(unlockAnimationStyle = value.takeIf { key -> key in UNLOCK_ANIMATION_STYLES } ?: "BLOOM")
     }
@@ -278,9 +279,6 @@ class LauncherSettings private constructor(context: Context) {
         openCloseAnimation = prefs.getBoolean(KEY_OPEN_ANIM, true),
         resumeAnimation = prefs.getBoolean(KEY_RESUME_ANIM, true),
         animationSpeedPercent = prefs.getInt(KEY_ANIMATION_SPEED, 30).coerceIn(0, 100).also { com.hoisly.launcher.ui.theme.Motion.setSpeedPercent(it) },
-        appAnimationStyle = prefs.getString(KEY_APP_ANIMATION_STYLE, "HOISLY")
-            ?.takeIf { it in setOf("HOISLY", "HOISLY2", "HOISLY3") }
-            ?: "HOISLY",
         unlockAnimationStyle = prefs.getString(KEY_UNLOCK_ANIMATION_STYLE, "BLOOM")
             ?.takeIf { it in UNLOCK_ANIMATION_STYLES }
             ?: "BLOOM",
@@ -399,7 +397,8 @@ class LauncherSettings private constructor(context: Context) {
         private const val KEY_OPEN_ANIM = "open_close_animation"
         private const val KEY_RESUME_ANIM = "resume_animation"
         private const val KEY_ANIMATION_SPEED = "animation_speed_percent"
-        private const val KEY_APP_ANIMATION_STYLE = "app_animation_style"
+        /** Retired picker (HIOSLY 1-3): the key is only ever removed, see [migrateAppAnimationStyle]. */
+        private const val LEGACY_KEY_APP_ANIMATION_STYLE = "app_animation_style"
         private const val KEY_UNLOCK_ANIMATION_STYLE = "unlock_animation_style"
         private val UNLOCK_ANIMATION_STYLES = setOf("BLOOM", "FROST", "BLUR")
         private const val KEY_HIDDEN = "hidden_apps"
@@ -447,7 +446,7 @@ class LauncherSettings private constructor(context: Context) {
         private val LOOK_KEYS: Set<String> = setOf(
             KEY_BLUR, KEY_CUSTOM_TEXT, KEY_TEXT_SCALE, KEY_LABEL_SPACING,
             KEY_GRID_SIDE, KEY_GRID_TOP, KEY_GRID_BOTTOM, KEY_GRID_ALIGNMENT,
-            KEY_TRANSITION, KEY_OPEN_ANIM, KEY_RESUME_ANIM, KEY_ANIMATION_SPEED, KEY_APP_ANIMATION_STYLE, KEY_UNLOCK_ANIMATION_STYLE,
+            KEY_TRANSITION, KEY_OPEN_ANIM, KEY_RESUME_ANIM, KEY_ANIMATION_SPEED, KEY_UNLOCK_ANIMATION_STYLE,
             KEY_GLASS_TINT, KEY_GLASS_EDGE, KEY_GLASS_MODE, KEY_GLASS_REFRACTION, KEY_GLASS_TILT,
             KEY_HOME_BLUR, KEY_HOME_BLUR_RADIUS, KEY_MENU_DIM,
             KEY_ICON_SCALE, KEY_ICON_CORNER, KEY_SHOW_LABELS, KEY_ICON_APPEARANCE,
