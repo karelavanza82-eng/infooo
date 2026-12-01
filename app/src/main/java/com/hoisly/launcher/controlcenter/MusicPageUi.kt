@@ -230,6 +230,7 @@ private fun Bar(value: Float, modifier: Modifier, enabled: Boolean = true, onCha
     var last by remember { mutableFloatStateOf(value) }
     Box(
         modifier.height(22.u)
+            .swipeExempt()
             .then(
                 if (!enabled) Modifier else Modifier
                     .pointerInput(Unit) {

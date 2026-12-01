@@ -61,6 +61,10 @@ open class ShadeService : AccessibilityService(), TileHost {
     private lateinit var handle: FrameLayout
     private lateinit var handlePill: View
     private lateinit var handleParams: WindowManager.LayoutParams
+    // Recents strip: a second thin line; a double tap on it opens the system Recents.
+    private lateinit var recents: FrameLayout
+    private lateinit var recentsPill: View
+    private lateinit var recentsParams: WindowManager.LayoutParams
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
     private lateinit var shadeRoot: FrameLayout
     private lateinit var shadeParams: WindowManager.LayoutParams
@@ -132,6 +136,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         scope.launch { ShadeBackdrop.loadWallpaper(this@ShadeService) }
         addShadeWindow()
         addHandleWindow()
+        addRecentsWindow()
         scope.launch { ControlCenterPreferences.state.collect {
             applyHandleGeometry()
             updateHandle()
@@ -220,6 +225,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false)
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
         try { wm.removeView(handle) } catch (_: Exception) {}
+        try { wm.removeView(recents) } catch (_: Exception) {}
         try { wm.removeView(shadeRoot) } catch (_: Exception) {}
         owner.destroy()
         scope.cancel()
@@ -444,6 +450,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (attach && ::handle.isInitialized && handle.isAttachedToWindow) {
             try { wm.updateViewLayout(handle, handleParams) } catch (_: Exception) {}
         }
+        applyRecentsGeometry(attach)
     }
 
     /** Hidden only while the panel is open or the phone is locked; opacity comes from the setting. */
@@ -454,7 +461,116 @@ open class ShadeService : AccessibilityService(), TileHost {
         handlePill.alpha = if (landscapeGated() && !statusBarRevealed) 0f else ControlCenterPreferences.state.value.handleAlpha
         val vis = if (show) View.VISIBLE else View.GONE
         if (handle.visibility != vis) handle.visibility = vis
+        updateRecents()
     }
+
+    // region recents strip
+
+    /**
+     * Second strip, on the left (or centre) under the status bar. Double tap = system Recents.
+     * One tap does nothing, so a stray touch never disturbs the app underneath. Same rules as the
+     * Control Center strip: hidden on the lock screen and while the panel is open, and in landscape
+     * with the status bar hidden at rest it only works after the first reveal swipe.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun addRecentsWindow() {
+        val d = resources.displayMetrics.density
+        val prefs = ControlCenterPreferences.state.value
+        recents = FrameLayout(this)
+        recentsPill = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = 2 * d
+                setColor(android.graphics.Color.WHITE)
+            }
+        }
+        recents.addView(recentsPill, FrameLayout.LayoutParams((prefs.recentsLength * d).roundToInt(), (2.5f * d).roundToInt().coerceAtLeast(2), Gravity.CENTER))
+        recents.contentDescription = "Buka aplikasi terbaru"
+        recents.setOnClickListener { openRecents() } // TalkBack / accessibility activation
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        val doubleWindow = ViewConfiguration.getDoubleTapTimeout().toLong() + 150L
+        val doubleSlop = slop * 10f
+        var downX = 0f
+        var downY = 0f
+        var lastTapAt = 0L
+        var lastX = 0f
+        var lastY = 0f
+        recents.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY }
+                MotionEvent.ACTION_UP -> {
+                    val moved = abs(e.rawX - downX) > slop * 2 || abs(e.rawY - downY) > slop * 2
+                    if (moved) {
+                        lastTapAt = 0L
+                    } else {
+                        val now = android.os.SystemClock.uptimeMillis()
+                        val isDouble = lastTapAt != 0L && now - lastTapAt <= doubleWindow &&
+                            abs(e.rawX - lastX) <= doubleSlop && abs(e.rawY - lastY) <= doubleSlop
+                        if (isDouble) {
+                            lastTapAt = 0L
+                            v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                            openRecents()
+                        } else {
+                            lastTapAt = now
+                            lastX = e.rawX
+                            lastY = e.rawY
+                        }
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> lastTapAt = 0L
+            }
+            true
+        }
+        recentsParams = WindowManager.LayoutParams(
+            ((prefs.recentsLength + 24f) * d).roundToInt(), (28 * d).roundToInt(),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            title = "OpShadeRecents"
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
+        applyRecentsGeometry(attach = false)
+        wm.addView(recents, recentsParams)
+        updateRecents()
+    }
+
+    private fun openRecents() {
+        if (keyguard.isKeyguardLocked) return
+        if (landscapeGated() && !statusBarRevealed) return
+        if (controller.isOpen) controller.closeNow()
+        performGlobalAction(GLOBAL_ACTION_RECENTS)
+    }
+
+    private fun applyRecentsGeometry(attach: Boolean = true) {
+        if (!::recentsParams.isInitialized) return
+        val d = resources.displayMetrics.density
+        val prefs = ControlCenterPreferences.state.value
+        val center = prefs.recentsPosition == ControlCenterPreferences.RECENTS_CENTER
+        recentsParams.gravity = Gravity.TOP or (if (center) Gravity.CENTER_HORIZONTAL else Gravity.START)
+        recentsParams.x = if (center) 0 else (12 * d).roundToInt()
+        recentsParams.width = ((prefs.recentsLength + 24f) * d).roundToInt()
+        recentsParams.y = (statusBarHeight() - 14 * d).roundToInt().coerceAtLeast(0)
+        if (::recentsPill.isInitialized) {
+            (recentsPill.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (prefs.recentsLength * d).roundToInt(); recentsPill.layoutParams = it }
+        }
+        if (attach && ::recents.isInitialized && recents.isAttachedToWindow) {
+            try { wm.updateViewLayout(recents, recentsParams) } catch (_: Exception) {}
+        }
+    }
+
+    private fun updateRecents() {
+        if (!::recents.isInitialized || !::controller.isInitialized) return
+        val prefs = ControlCenterPreferences.state.value
+        val show = prefs.recentsEnabled && !keyguard.isKeyguardLocked && !controller.isOpen && controller.expansion.value < 0.01f
+        recentsPill.alpha = if (landscapeGated() && !statusBarRevealed) 0f else prefs.recentsAlpha
+        val vis = if (show) View.VISIBLE else View.GONE
+        if (recents.visibility != vis) recents.visibility = vis
+    }
+
+    // endregion
 
     // endregion
 

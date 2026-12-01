@@ -588,6 +588,6 @@
     <string name="bold_clock_style_liquid">Liquid Glass</string>
     <string name="edit_remove_empty_pages">Remove Empty Pages</string>
     <string name="widget_bold_clock">Bold Clock</string>
-    <string name="widget_bold_clock_description">A bold digital clock. Pinch to resize and choose a heavy number style.</string>
+    <string name="widget_bold_clock_description">The big tall clock from the lock screen. Long-press to change its brightness.</string>
     <string name="widget_variant_bold_clock">Bold Digital</string>
 </resources>

@@ -170,7 +170,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.height(8.dp))
+                // Only the height changes: the clock keeps its size and shape, it is just lowered (see settings).
+                Spacer(Modifier.height(8.dp + prefs.clockOffsetY.dp))
                 Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.height(6.dp))
                 LockDate(dateText)
@@ -210,6 +211,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
 private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var brightness by remember { mutableFloatStateOf(prefs.clockBrightness) }
+    var offsetY by remember { mutableFloatStateOf(prefs.clockOffsetY) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
             Column(
@@ -231,6 +233,18 @@ private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> U
                         colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = .25f)),
                     )
                     Text("Terang", color = Color.White.copy(alpha = .55f), fontSize = 12.sp)
+                }
+                Text("Tinggi jam", color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Atas", color = Color.White.copy(alpha = .55f), fontSize = 12.sp)
+                    Slider(
+                        value = offsetY,
+                        onValueChange = { offsetY = it; LockScreenPreferences.update(context) { p -> p.copy(clockOffsetY = it) } },
+                        valueRange = MIN_CLOCK_OFFSET_Y..MAX_CLOCK_OFFSET_Y,
+                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = .25f)),
+                    )
+                    Text("Bawah", color = Color.White.copy(alpha = .55f), fontSize = 12.sp)
                 }
                 SheetButton("Ganti wallpaper") { onDismiss(); onWallpaper() }
                 if (prefs.wallpaperUri.isNotBlank()) {

@@ -27,6 +27,8 @@ import androidx.compose.ui.platform.LocalContext
 import com.hoisly.launcher.lockscreen.HoislyLockScreenActivity
 import com.hoisly.launcher.lockscreen.LockScreenPreferences
 import com.hoisly.launcher.lockscreen.MAX_CLOCK_BRIGHTNESS
+import com.hoisly.launcher.lockscreen.MAX_CLOCK_OFFSET_Y
+import com.hoisly.launcher.lockscreen.MIN_CLOCK_OFFSET_Y
 import com.hoisly.launcher.lockscreen.MIN_CLOCK_BRIGHTNESS
 import kotlin.math.roundToInt
 
@@ -41,6 +43,7 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     val prefs by LockScreenPreferences.state.collectAsState()
     val status by LockScreenPreferences.lastLaunch.collectAsState()
     var brightness by remember { mutableFloatStateOf(prefs.clockBrightness) }
+    var clockOffset by remember { mutableFloatStateOf(prefs.clockOffsetY) }
     // One Shizuku grant for all of Hoisly: if Hide Status Bar already got it, nothing more to approve here.
     var shizukuReady by remember { mutableStateOf(com.hoisly.launcher.statusbar.CleanBarController.hasPermission()) }
     LaunchedEffect(Unit) {
@@ -50,6 +53,7 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
         }
     }
     LaunchedEffect(prefs.clockBrightness) { brightness = prefs.clockBrightness }
+    LaunchedEffect(prefs.clockOffsetY) { clockOffset = prefs.clockOffsetY }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -95,6 +99,14 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                     onValueChangeFinished = { LockScreenPreferences.update(context) { it.copy(clockBrightness = brightness) } },
                     valueRange = MIN_CLOCK_BRIGHTNESS..MAX_CLOCK_BRIGHTNESS,
                 )
+                SliderRow(
+                    title = "Tinggi jam",
+                    value = clockOffset,
+                    valueText = if (clockOffset < 1f) "Paling atas" else "Turun ${clockOffset.roundToInt()} dp",
+                    onValueChange = { clockOffset = it },
+                    onValueChangeFinished = { LockScreenPreferences.update(context) { it.copy(clockOffsetY = clockOffset) } },
+                    valueRange = MIN_CLOCK_OFFSET_Y..MAX_CLOCK_OFFSET_Y,
+                )
                 NavRow(Icons.Rounded.Image, "Ganti wallpaper", onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) })
                 if (prefs.wallpaperUri.isNotBlank()) {
                     NavRow(Icons.Rounded.Wallpaper, "Pakai wallpaper sistem", onClick = { LockScreenPreferences.update(context) { it.copy(wallpaperUri = "") } })
@@ -102,7 +114,7 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                 NavRow(Icons.Rounded.Lock, "Pratinjau Lock Screen", onClick = { launchLockScreenPreview(context, edit = false) })
                 NavRow(Icons.Rounded.Refresh, "Atur ulang tampilan", onClick = { LockScreenPreferences.reset(context) })
             }
-            SectionFooter("Status terakhir: $status")
+            SectionFooter("Tinggi jam hanya menurunkan posisi tanggal dan jam. Ukuran dan bentuk jam tetap sama. Naikkan nilainya jika Dynamic Island menutupi jam. Status terakhir: $status")
         }
     }
 }

@@ -14,4 +14,10 @@ class LockScreenPreferencesTest {
         assertEquals(DEFAULT_CLOCK_BRIGHTNESS, d.clockBrightness, 0f)
         assertEquals("", d.wallpaperUri)
     }
+
+    @Test fun clockOffsetIsClampedAndOnlyMovesDown() {
+        assertEquals(MAX_CLOCK_OFFSET_Y, LockScreenPreferences(clockOffsetY = 999f).normalized().clockOffsetY, 0f)
+        assertEquals(MIN_CLOCK_OFFSET_Y, LockScreenPreferences(clockOffsetY = -40f).normalized().clockOffsetY, 0f)
+        assertEquals(DEFAULT_CLOCK_OFFSET_Y, LockScreenPreferences().clockOffsetY, 0f)
+    }
 }

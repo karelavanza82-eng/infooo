@@ -2,6 +2,7 @@ package com.hoisly.launcher.controlcenter
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -15,7 +16,9 @@ import com.hoisly.launcher.ui.settings.PrimaryButton
 import com.hoisly.launcher.ui.settings.SectionFooter
 import com.hoisly.launcher.ui.settings.SectionHeader
 import com.hoisly.launcher.ui.settings.SettingsCard
+import com.hoisly.launcher.ui.settings.SegmentedControl
 import com.hoisly.launcher.ui.settings.SettingsPage
+import com.hoisly.launcher.ui.settings.SwitchRow
 import com.hoisly.launcher.ui.settings.SliderRow
 import kotlin.math.roundToInt
 
@@ -50,6 +53,37 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
             SectionFooter(
                 "Garis tipis di bawah ikon status bar, sisi kanan. Ketuk untuk membuka Control Center, di portrait maupun landscape. " +
                     "0% = tidak terlihat tapi tetap bisa diketuk. Area ketuk selalu sedikit lebih lebar dari garisnya.",
+            )
+        }
+        item {
+            SectionHeader("Strip aplikasi terbaru")
+            SettingsCard {
+                SwitchRow(
+                    title = "Aktifkan strip recent app",
+                    description = "Ketuk dua kali strip untuk membuka aplikasi terbaru.",
+                    checked = value.recentsEnabled,
+                    onCheckedChange = { v -> save { it.copy(recentsEnabled = v) } },
+                )
+                if (value.recentsEnabled) {
+                    PrefSlider("Transparansi strip", value.recentsAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v ->
+                        save { it.copy(recentsAlpha = v) }
+                    }
+                    PrefSlider(
+                        "Panjang strip", value.recentsLength,
+                        ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH,
+                        { "${it.roundToInt()} dp" },
+                    ) { v -> save { it.copy(recentsLength = v) } }
+                    SegmentedControl(
+                        options = listOf("Kiri", "Tengah"),
+                        selectedIndex = value.recentsPosition,
+                        onSelect = { i -> save { it.copy(recentsPosition = i) } },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+            }
+            SectionFooter(
+                "Garis tipis di bawah status bar, sisi kiri (atau tengah). Cukup ketuk 2x untuk langsung ke aplikasi terbaru. " +
+                    "Satu ketukan tidak melakukan apa-apa, jadi tidak mengganggu aplikasi di bawahnya. Tidak tampil di lock screen.",
             )
         }
         item {

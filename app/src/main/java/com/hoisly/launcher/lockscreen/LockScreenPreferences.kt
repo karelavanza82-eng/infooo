@@ -17,11 +17,17 @@ data class LockScreenPreferences(
     val wallpaperUri: String = "",
     /** 0 = almost fully transparent glass clock, 1 = bright solid white clock. */
     val clockBrightness: Float = DEFAULT_CLOCK_BRIGHTNESS,
+    /**
+     * How far (dp) the date + clock block is moved DOWN from the top. The clock keeps its exact size and
+     * shape; only its height on the screen changes, so the Dynamic Island no longer covers it.
+     */
+    val clockOffsetY: Float = DEFAULT_CLOCK_OFFSET_Y,
     /** While the lock screen is up, block Home/Recents/Back through the shared Hoisly Shizuku grant. */
     val shizukuLock: Boolean = false,
 ) {
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
+        clockOffsetY = clockOffsetY.coerceIn(MIN_CLOCK_OFFSET_Y, MAX_CLOCK_OFFSET_Y),
     )
 
     companion object {
@@ -29,6 +35,7 @@ data class LockScreenPreferences(
         private const val KEY_ENABLED = "enabled"
         private const val KEY_WALLPAPER = "v2_wallpaper_uri"
         private const val KEY_BRIGHTNESS = "v3_clock_brightness"
+        private const val KEY_CLOCK_OFFSET = "v4_clock_offset_y"
         private const val KEY_SHIZUKU_LOCK = "shizuku_lock"
         private const val LEGACY_KEY_PIN_HASH = "hoisly_pin_hash"
 
@@ -64,6 +71,7 @@ data class LockScreenPreferences(
                 enabled = p.getBoolean(KEY_ENABLED, d.enabled),
                 wallpaperUri = p.getString(KEY_WALLPAPER, d.wallpaperUri) ?: d.wallpaperUri,
                 clockBrightness = p.getFloat(KEY_BRIGHTNESS, d.clockBrightness),
+                clockOffsetY = p.getFloat(KEY_CLOCK_OFFSET, d.clockOffsetY),
                 shizukuLock = p.getBoolean(KEY_SHIZUKU_LOCK, d.shizukuLock),
             ).normalized()
             // The Hoisly-only PIN was removed: drop any stored hash.
@@ -88,6 +96,7 @@ data class LockScreenPreferences(
                 .putBoolean(KEY_ENABLED, n.enabled)
                 .putString(KEY_WALLPAPER, n.wallpaperUri)
                 .putFloat(KEY_BRIGHTNESS, n.clockBrightness)
+                .putFloat(KEY_CLOCK_OFFSET, n.clockOffsetY)
                 .putBoolean(KEY_SHIZUKU_LOCK, n.shizukuLock)
                 .apply()
         }
@@ -98,3 +107,8 @@ const val MIN_CLOCK_BRIGHTNESS = 0f
 const val MAX_CLOCK_BRIGHTNESS = 1f
 /** Matches the see-through glass clock of the "PRESET V11 iOS GLASS" reference. */
 const val DEFAULT_CLOCK_BRIGHTNESS = 0.35f
+
+/** Range of the clock height setting, in dp moved down from the top. 0 = the old (highest) position. */
+const val MIN_CLOCK_OFFSET_Y = 0f
+const val MAX_CLOCK_OFFSET_Y = 120f
+const val DEFAULT_CLOCK_OFFSET_Y = 24f

@@ -7,7 +7,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
@@ -129,6 +128,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val light = ShadeBackdrop.isLight(backdropLum, ccPrefs.backgroundDim)
     val tonePalette = remember(palette, light) { palette.adaptTo(light) }
     var page by remember { mutableIntStateOf(0) }
+    val swipeZones = remember { SwipeZones() }
     val sidePager = rememberPagerState(initialPage = 1, pageCount = { 2 })
     val shadeScope = rememberCoroutineScope()
     LaunchedEffect(config.orientation) {
@@ -174,6 +174,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             LocalCcFrost provides true,
             LocalGlassSource provides null,
             LocalTileSizes provides tileSizes,
+            LocalSwipeZones provides swipeZones,
         ) {
             val pxPerU = with(LocalDensity.current) { 1.u.toPx() }
             // Darkness of the backdrop, set by the user (0 = clear .. 85% = dark). The glass on top
@@ -265,22 +266,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 // Landscape: the main page uses the whole width itself; the other pages are a centred column.
                                 (if (landscape) Modifier.fillMaxSize()
                                 else Modifier.align(Alignment.TopCenter).width(360.u).fillMaxHeight())
-                                    .pointerInput(page) {
-                                        var dragTotal = 0f
-                                        detectHorizontalDragGestures(
-                                            onHorizontalDrag = { change, amount ->
-                                                dragTotal += amount
-                                                change.consume()
-                                            },
-                                            onDragEnd = {
-                                                val threshold = size.width * 0.14f
-                                                if (dragTotal < -threshold) page = (page + 1).coerceAtMost(2)
-                                                else if (dragTotal > threshold) page = (page - 1).coerceAtLeast(0)
-                                                dragTotal = 0f
-                                            },
-                                            onDragCancel = { dragTotal = 0f },
-                                        )
-                                    },
+                                    // Landscape also has the settings page (4th page); portrait stops at connectivity.
+                                    .pageSwipe(swipeZones, { page }, { if (landscape) 3 else 2 }) { page = it },
                             ) {
                                 Crossfade(targetState = page, label = "page") { pg ->
                                     when (pg) {
@@ -374,19 +361,20 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
 
     val panelBlock: @Composable () -> Unit = {
         Text("Size · ${(value.scale * 100).toInt()}%", color = label, fontSize = 13.us)
-        Slider(value.scale, { v -> update { it.copy(scale = v) } }, valueRange = 0.75f..1.2f)
+        Slider(value.scale, { v -> update { it.copy(scale = v) } }, Modifier.swipeExempt(), valueRange = 0.75f..1.2f)
         Text("Horizontal position · ${value.offsetX.toInt()} dp", color = label, fontSize = 13.us)
-        Slider(value.offsetX, { v -> update { it.copy(offsetX = v) } }, valueRange = -48f..48f)
+        Slider(value.offsetX, { v -> update { it.copy(offsetX = v) } }, Modifier.swipeExempt(), valueRange = -48f..48f)
         Text("Vertical position · ${value.offsetY.toInt()} dp", color = label, fontSize = 13.us)
-        Slider(value.offsetY, { v -> update { it.copy(offsetY = v) } }, valueRange = -48f..48f)
+        Slider(value.offsetY, { v -> update { it.copy(offsetY = v) } }, Modifier.swipeExempt(), valueRange = -48f..48f)
     }
     val stripBlock: @Composable () -> Unit = {
         Text("Transparansi strip · ${(value.handleAlpha * 100).toInt()}%", color = label, fontSize = 13.us)
-        Slider(value.handleAlpha, { v -> update { it.copy(handleAlpha = v) } }, valueRange = 0f..1f)
+        Slider(value.handleAlpha, { v -> update { it.copy(handleAlpha = v) } }, Modifier.swipeExempt(), valueRange = 0f..1f)
         Text("Panjang strip · ${value.handleLength.toInt()} dp", color = label, fontSize = 13.us)
         Slider(
             value.handleLength,
             { v -> update { it.copy(handleLength = v) } },
+            Modifier.swipeExempt(),
             valueRange = ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH,
         )
         Text("Changes are saved automatically", color = Color.White.copy(alpha = 0.55f), fontSize = 11.us)
@@ -551,6 +539,7 @@ private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
     val currentOnPage by rememberUpdatedState(onPage)
 
     val rail = Modifier
+        .swipeExempt()
         .onGloballyPositioned { railTop[0] = it.positionInRoot().y }
         .pointerInput(Unit) {
             awaitEachGesture {
