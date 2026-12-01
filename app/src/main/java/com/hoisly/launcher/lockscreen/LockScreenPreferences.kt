@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
  *
  * The lock screen has ONE fixed look (the "iOS Glass" preset). The only things the user can change
  * are the wallpaper and how bright / see-through the glass clock is. Security is not touched:
- * PIN, pattern and biometrics stay with Android. The optional Shizuku lock only blocks navigation.
+ * PIN, pattern and biometrics stay with Android; Home, Back and Recents are never touched.
  */
 data class LockScreenPreferences(
     val enabled: Boolean = false,
@@ -22,8 +22,6 @@ data class LockScreenPreferences(
      * shape; only its height on the screen changes, so the Dynamic Island no longer covers it.
      */
     val clockOffsetY: Float = DEFAULT_CLOCK_OFFSET_Y,
-    /** While the lock screen is up, block Home/Recents/Back through the shared Hoisly Shizuku grant. */
-    val shizukuLock: Boolean = false,
     /** Look of the lock screen, see [LockPreset]. */
     val preset: String = LockPreset.IOS_GLASS.id,
     /** Show the clock-side widgets of the preset (battery, weather, day). */
@@ -51,7 +49,8 @@ data class LockScreenPreferences(
         private const val KEY_WALLPAPER = "v2_wallpaper_uri"
         private const val KEY_BRIGHTNESS = "v3_clock_brightness"
         private const val KEY_CLOCK_OFFSET = "v4_clock_offset_y"
-        private const val KEY_SHIZUKU_LOCK = "shizuku_lock"
+        /** Removed setting: navigation is no longer blocked. The stored value is dropped on first load. */
+        private const val LEGACY_KEY_SHIZUKU_LOCK = "shizuku_lock"
         private const val KEY_PRESET = "preset"
         private const val KEY_SHOW_WIDGETS = "show_widgets"
         private const val KEY_SHOW_MUSIC = "show_music"
@@ -73,16 +72,6 @@ data class LockScreenPreferences(
         /** True from the moment the lock screen was shown until the device is unlocked or the screen turns off. */
         @Volatile var sessionActive = false
 
-        /**
-         * Until this uptime (ms) the Recents/Home guard stands down. Set right before the lock screen
-         * hands over to the secure camera or the wallpaper picker, which legitimately cover it.
-         */
-        @Volatile var guardPausedUntil = 0L
-
-        fun pauseGuard(ms: Long = 90_000L) { guardPausedUntil = android.os.SystemClock.uptimeMillis() + ms }
-        fun resumeGuard() { guardPausedUntil = 0L }
-        fun guardPaused(): Boolean = android.os.SystemClock.uptimeMillis() < guardPausedUntil
-
         @Synchronized
         fun init(context: Context) {
             if (initialized) return
@@ -93,7 +82,6 @@ data class LockScreenPreferences(
                 wallpaperUri = p.getString(KEY_WALLPAPER, d.wallpaperUri) ?: d.wallpaperUri,
                 clockBrightness = p.getFloat(KEY_BRIGHTNESS, d.clockBrightness),
                 clockOffsetY = p.getFloat(KEY_CLOCK_OFFSET, d.clockOffsetY),
-                shizukuLock = p.getBoolean(KEY_SHIZUKU_LOCK, d.shizukuLock),
                 preset = p.getString(KEY_PRESET, d.preset) ?: d.preset,
                 showWidgets = p.getBoolean(KEY_SHOW_WIDGETS, d.showWidgets),
                 showMusic = p.getBoolean(KEY_SHOW_MUSIC, d.showMusic),
@@ -102,7 +90,9 @@ data class LockScreenPreferences(
                 bannerText = p.getString(KEY_BANNER, d.bannerText) ?: d.bannerText,
             ).normalized()
             // The Hoisly-only PIN was removed: drop any stored hash.
-            if (p.contains(LEGACY_KEY_PIN_HASH)) p.edit().remove(LEGACY_KEY_PIN_HASH).apply()
+            if (p.contains(LEGACY_KEY_PIN_HASH) || p.contains(LEGACY_KEY_SHIZUKU_LOCK)) {
+                p.edit().remove(LEGACY_KEY_PIN_HASH).remove(LEGACY_KEY_SHIZUKU_LOCK).apply()
+            }
             initialized = true
         }
 
@@ -116,7 +106,7 @@ data class LockScreenPreferences(
         }
 
         /** Back to the default look (system wallpaper, default clock brightness); keeps the on/off switch. */
-        fun reset(context: Context) = update(context) { LockScreenPreferences(enabled = it.enabled, shizukuLock = it.shizukuLock) }
+        fun reset(context: Context) = update(context) { LockScreenPreferences(enabled = it.enabled) }
 
         private fun write(context: Context, n: LockScreenPreferences) {
             context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
@@ -124,7 +114,6 @@ data class LockScreenPreferences(
                 .putString(KEY_WALLPAPER, n.wallpaperUri)
                 .putFloat(KEY_BRIGHTNESS, n.clockBrightness)
                 .putFloat(KEY_CLOCK_OFFSET, n.clockOffsetY)
-                .putBoolean(KEY_SHIZUKU_LOCK, n.shizukuLock)
                 .putString(KEY_PRESET, n.preset)
                 .putBoolean(KEY_SHOW_WIDGETS, n.showWidgets)
                 .putBoolean(KEY_SHOW_MUSIC, n.showMusic)

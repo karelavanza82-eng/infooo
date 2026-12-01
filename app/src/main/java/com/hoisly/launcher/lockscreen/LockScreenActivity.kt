@@ -1,11 +1,9 @@
 package com.hoisly.launcher.lockscreen
 
 import android.app.ActivityManager
+import android.view.WindowManager
 import android.app.KeyguardManager
-import android.content.BroadcastReceiver
-import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.os.Build
@@ -30,11 +28,16 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.hoisly.launcher.settings.LauncherSettings
 
 /**
- * Hoisly's own lock-screen surface, shown above Android's keyguard.
- * Security stays with Android: this Activity never unlocks the device itself, it only asks the
- * system to dismiss the keyguard (PIN, pattern and biometrics are still enforced by Android).
+ * Hoisly's lock-screen surface: a dedicated, single-instance Activity shown above Android's keyguard
+ * with `showWhenLocked` / `turnScreenOn`. It is started by [ScreenStateController] when the screen turns on
+ * while the keyguard is locked.
+ *
+ * This is NOT the system keyguard and does not replace it. Security stays with Android: the Activity never
+ * unlocks the device itself, it only asks the system to dismiss the keyguard, and PIN, pattern, password and
+ * biometrics are still enforced by Android. Home, Back and Recents behave normally. `excludeFromRecents`
+ * only hides the task from the Recents list; it does not make the app unstoppable.
  */
-class HoislyLockScreenActivity : ComponentActivity() {
+class LockScreenActivity : ComponentActivity() {
     private var torchOn by mutableStateOf(false)
     private var settingsSignal by mutableIntStateOf(0)
     private var torchId: String? = null
@@ -63,10 +66,11 @@ class HoislyLockScreenActivity : ComponentActivity() {
         }
     }
 
-    private val unlockReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            beginUnlockExit()
-        }
+    /** True when opened from Settings: the device may be unlocked and the screen is only a preview. */
+    private var preview = false
+
+    private val screenListener = object : ScreenStateController.Listener {
+        override fun onUnlocked() = beginUnlockExit()
     }
 
     /**
@@ -76,8 +80,6 @@ class HoislyLockScreenActivity : ComponentActivity() {
     private fun beginUnlockExit() {
         if (exitStarted || closed) return
         exitStarted = true
-        LockScreenShizuku.release(this)
-        LockScreenPreferences.resumeGuard()
         LockScreenPreferences.sessionActive = false
         val settings = LauncherSettings.get(this).state.value
         UnlockHandoff.arm(settings.unlockAnimationStyle)
@@ -102,12 +104,31 @@ class HoislyLockScreenActivity : ComponentActivity() {
         runCatching { getSystemService(ActivityManager::class.java).appTasks.forEach { it.setExcludeFromRecents(true) } }
     }
 
-    private fun deviceLocked(): Boolean = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+    private fun deviceLocked(): Boolean = ScreenStateController.snapshot(this).keyguardLocked
+
+    /** Shows above the keyguard and wakes the screen (API 27+), with window flags below that. */
+    private fun configureOverKeyguard() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
+            )
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setShowWhenLocked(true)
-        setTurnScreenOn(true)
+        configureOverKeyguard()
+        preview = isPreviewIntent(intent)
+        // Recreated (process death, config) after the device was unlocked: nothing to show any more.
+        if (savedInstanceState != null && !preview && !deviceLocked()) {
+            closed = true
+            finishAndRemoveTask()
+            return
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -120,12 +141,12 @@ class HoislyLockScreenActivity : ComponentActivity() {
         LockScreenPreferences.init(this)
         UnlockHandoff.clear()
         hideFromRecents()
-        // Back must not drop the user out of the lock screen while the device is locked.
-        onBackPressedDispatcher.addCallback(this) { if (!deviceLocked()) finishAndRemoveTask() }
+        // Back finishes this screen and reveals Android's own keyguard, which keeps the device protected.
+        onBackPressedDispatcher.addCallback(this) { finishAndRemoveTask() }
         // Defer camera discovery until the flashlight is requested; querying cameras during
         // lock-screen startup can noticeably delay first frame on vendor ROMs.
         // Once Android has really unlocked the device, this surface is no longer needed.
-        registerReceiver(unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), Context.RECEIVER_NOT_EXPORTED)
+        ScreenStateController.addListener(screenListener)
         if (intent?.getBooleanExtra(EXTRA_EDIT, false) == true) settingsSignal = 1
         setContent {
             HoislyLockScreen(
@@ -133,7 +154,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
                     unlock = { requestSystemUnlock() },
                     toggleTorch = { toggleTorch() },
                     openCamera = { openCamera() },
-                    pickWallpaper = { LockScreenPreferences.pauseGuard(); LockScreenShizuku.release(this); wallpaperPicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+                    pickWallpaper = { wallpaperPicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
                 ),
                 torchOn = torchOn,
                 settingsSignal = settingsSignal,
@@ -146,15 +167,14 @@ class HoislyLockScreenActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // A system start (screen on) is not a preview; Settings sets the flag explicitly.
+        preview = isPreviewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_EDIT, false)) settingsSignal += 1
     }
 
     override fun onResume() {
         super.onResume()
         hideFromRecents()
-        // Coming back from the camera / picker: guard is active again.
-        LockScreenPreferences.resumeGuard()
-        LockScreenShizuku.engage(this)
     }
 
     override fun onStart() {
@@ -162,9 +182,11 @@ class HoislyLockScreenActivity : ComponentActivity() {
         LockScreenPreferences.visible = true
         LockScreenPreferences.sessionActive = true
         LockScreenPreferences.lastLaunch.value = "Lock screen shown"
+        // Back from the background: if the device was unlocked meanwhile, there is nothing left to show.
+        if (!preview && !exitStarted && !deviceLocked()) {
+            beginUnlockExit()
+        }
         runCatching { getSystemService(CameraManager::class.java).registerTorchCallback(torchCallback, Handler(Looper.getMainLooper())) }
-        // Re-applies the navigation lock only while the real keyguard is up; no-op without Shizuku or the switch.
-        LockScreenShizuku.engage(this)
     }
 
     override fun onStop() {
@@ -175,31 +197,12 @@ class HoislyLockScreenActivity : ComponentActivity() {
             setTorch(false)
             torchOn = false
         }
-        // Mitigation for item 6 (see the implementation report): this Activity is a window
-        // above the keyguard, not a replacement for it, so Android can still background it
-        // (e.g. a recent-apps / task-switch gesture). When that happens while the device is
-        // genuinely still locked, bring this screen straight back to the front instead of
-        // leaving whatever was underneath reachable.
-        if (!isFinishing && LockScreenGuard.strict(this) && !LockScreenPreferences.guardPaused() && deviceLocked()) {
-            LockScreenGuard.bringToFront(this)
-        }
         super.onStop()
-    }
-
-    /**
-     * Called when the user performs a gesture that would normally leave the Activity, such as
-     * recent-apps / task-switch. There is no API surface for a regular app to block that
-     * gesture outright (see the implementation report), so the practical mitigation is the
-     * immediate re-launch above in [onStop], which fires right after this.
-     */
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(closeRunnable)
-        runCatching { unregisterReceiver(unlockReceiver) }
-        if (isFinishing) LockScreenShizuku.release(this)
+        ScreenStateController.removeListener(screenListener)
         super.onDestroy()
     }
 
@@ -224,8 +227,6 @@ class HoislyLockScreenActivity : ComponentActivity() {
 
     /** The secure camera works over the keyguard; the normal camera and the standard capture screen are fallbacks. */
     private fun openCamera() {
-        LockScreenShizuku.release(this) // never trap the user inside the camera without Back
-        LockScreenPreferences.pauseGuard()
         val attempts = listOf(
             Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE),
             Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
@@ -251,12 +252,18 @@ class HoislyLockScreenActivity : ComponentActivity() {
             }
 
             override fun onDismissError() {
-                Toast.makeText(this@HoislyLockScreenActivity, "Use Android's own lock screen to unlock", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@LockScreenActivity, "Use Android's own lock screen to unlock", Toast.LENGTH_SHORT).show()
             }
         })
     }
 
+    private fun isPreviewIntent(intent: Intent?): Boolean =
+        intent?.getBooleanExtra(EXTRA_PREVIEW, false) == true || intent?.getBooleanExtra(EXTRA_EDIT, false) == true
+
     companion object {
+        /** Set by Settings: show the lock screen even though the device is unlocked. */
+        const val EXTRA_PREVIEW = "com.hoisly.launcher.lockscreen.EXTRA_PREVIEW"
+
         /** Starts the lock screen with its small settings sheet (wallpaper + clock brightness) open. */
         const val EXTRA_EDIT = "com.hoisly.launcher.lockscreen.EXTRA_EDIT"
 

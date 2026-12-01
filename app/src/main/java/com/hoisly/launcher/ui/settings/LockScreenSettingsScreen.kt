@@ -24,7 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.hoisly.launcher.lockscreen.HoislyLockScreenActivity
+import com.hoisly.launcher.lockscreen.LockScreenActivity
 import com.hoisly.launcher.lockscreen.LockScreenPreferences
 import com.hoisly.launcher.lockscreen.MAX_CLOCK_BRIGHTNESS
 import com.hoisly.launcher.lockscreen.MAX_CLOCK_OFFSET_Y
@@ -44,14 +44,6 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     val status by LockScreenPreferences.lastLaunch.collectAsState()
     var brightness by remember { mutableFloatStateOf(prefs.clockBrightness) }
     var clockOffset by remember { mutableFloatStateOf(prefs.clockOffsetY) }
-    // One Shizuku grant for all of Hoisly: if Hide Status Bar already got it, nothing more to approve here.
-    var shizukuReady by remember { mutableStateOf(com.hoisly.launcher.statusbar.CleanBarController.hasPermission()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            shizukuReady = com.hoisly.launcher.statusbar.CleanBarController.hasPermission()
-            kotlinx.coroutines.delay(1_000L)
-        }
-    }
     LaunchedEffect(prefs.clockBrightness) { brightness = prefs.clockBrightness }
     LaunchedEffect(prefs.clockOffsetY) { clockOffset = prefs.clockOffsetY }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
@@ -72,21 +64,6 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                 )
             }
             SectionFooter("Geser ke atas atau ketuk cincin sidik jari untuk membuka. Tahan lama di lock screen untuk ganti wallpaper dan kecerahan jam.")
-        }
-        item {
-            SettingsCard {
-                SwitchRow(
-                    title = "Mode ketat (Shizuku)",
-                    description = if (shizukuReady) "Aktif: Home, Recents, dan Back dikunci, dan lock screen Hoisly selalu dikembalikan ke depan. Satu-satunya jalan keluar adalah langkah buka kunci Android."
-                    else "Butuh izin Shizuku untuk Hoisly (sama dengan Hide Status Bar, cukup sekali). Jika dimatikan, lock screen hanya overlay biasa dan Recents tetap bisa dibuka.",
-                    checked = prefs.shizukuLock,
-                    onCheckedChange = { v ->
-                        LockScreenPreferences.update(context) { it.copy(shizukuLock = v) }
-                        if (v && !shizukuReady) com.hoisly.launcher.statusbar.CleanBarController.requestPermission()
-                    },
-                )
-            }
-            SectionFooter("Tidak ada PIN tambahan di Hoisly. Keamanan tetap dari kunci Android. Jika terkunci karena error, jalankan: adb shell cmd statusbar send-disable-flag none")
         }
         item { SectionHeader("Tampilan") }
         item {
@@ -121,8 +98,9 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
 
 private fun launchLockScreenPreview(context: Context, edit: Boolean) {
     context.startActivity(
-        Intent(context, HoislyLockScreenActivity::class.java)
-            .putExtra(HoislyLockScreenActivity.EXTRA_EDIT, edit)
+        Intent(context, LockScreenActivity::class.java)
+            .putExtra(LockScreenActivity.EXTRA_EDIT, edit)
+            .putExtra(LockScreenActivity.EXTRA_PREVIEW, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS),
     )
 }
