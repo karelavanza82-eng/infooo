@@ -51,6 +51,8 @@ class HoislyLockScreenActivity : ComponentActivity() {
         if (uri != null) {
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             LockScreenPreferences.update(this) { it.copy(wallpaperUri = uri.toString()) }
+            // Open Hoisly's wallpaper-apply panel immediately after the gallery selection.
+            settingsSignal += 1
         }
     }
 

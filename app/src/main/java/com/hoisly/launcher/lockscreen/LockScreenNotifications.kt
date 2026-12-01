@@ -1,10 +1,13 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,10 +21,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,13 +37,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import com.hoisly.launcher.controlcenter.MediaItem
 import com.hoisly.launcher.controlcenter.NotifItem
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -61,12 +70,35 @@ fun LockFeed(
     onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    onDismiss: (NotifItem) -> Unit = {},
 ) {
     val fadePx = 28.dp
+    val swipeToOpenPx = with(LocalDensity.current) { 64.dp.toPx() }
+    var downwardDrag by remember(expanded, notifications.size) { androidx.compose.runtime.mutableFloatStateOf(0f) }
     LazyColumn(
         state = listState,
         modifier = modifier
             .fillMaxWidth()
+            // On the collapsed lockscreen stack, a deliberate downward swipe opens the
+            // notification shade. Once open, LazyColumn owns vertical scrolling as usual.
+            .pointerInput(expanded, notifications.size, media?.playing) {
+                detectVerticalDragGestures(
+                    onDragEnd = { downwardDrag = 0f },
+                    onDragCancel = { downwardDrag = 0f },
+                    onVerticalDrag = { change, delta ->
+                        if (!expanded && notifications.size > 1 &&
+                            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+                        ) {
+                            downwardDrag += delta
+                            if (downwardDrag >= swipeToOpenPx) {
+                                onExpandedChange(true)
+                                downwardDrag = 0f
+                            }
+                            change.consume()
+                        }
+                    },
+                )
+            }
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
@@ -88,7 +120,7 @@ fun LockFeed(
         if (notifications.isEmpty()) return@LazyColumn
         if (!expanded && notifications.size > 1) {
             item(key = "stack") {
-                CollapsedStack(notifications, onExpand = { onExpandedChange(true) }, modifier = Modifier.animateItem().scrollEdgeEffect(listState, "stack"))
+                CollapsedStack(notifications, onExpand = { onExpandedChange(true) }, onDismiss = onDismiss, modifier = Modifier.animateItem().scrollEdgeEffect(listState, "stack"))
             }
         } else {
             if (notifications.size > 1) {
@@ -104,8 +136,32 @@ fun LockFeed(
                     }
                 }
             }
-            items(notifications, key = { it.key }) { n ->
-                NotificationCard(n, Modifier.animateItem(fadeInSpec = spring(stiffness = Spring.StiffnessMediumLow)).scrollEdgeEffect(listState, n.key))
+            itemsIndexed(notifications, key = { _, n -> n.key }) { index, n ->
+                // Each card travels from the collapsed pile into its final list position.
+                val enter = remember(n.key, expanded) { Animatable(if (expanded) 0f else 1f) }
+                LaunchedEffect(n.key, expanded) {
+                    if (expanded) {
+                        delay(index * 28L)
+                        enter.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 420f))
+                    } else {
+                        enter.snapTo(1f)
+                    }
+                }
+                val density = LocalDensity.current
+                NotificationCard(
+                    n,
+                    Modifier.animateItem(fadeInSpec = spring(stiffness = Spring.StiffnessMediumLow))
+                        .graphicsLayer {
+                            translationY = with(density) { (1f - enter.value) * -76.dp.toPx() }
+                            val scale = 0.94f + 0.06f * enter.value
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = enter.value
+                        }
+                        .scrollEdgeEffect(listState, n.key)
+                        .dismissOnSwipe(n, onDismiss),
+                    onDismiss = { onDismiss(n) },
+                )
             }
         }
     }
@@ -126,7 +182,7 @@ private fun Modifier.scrollEdgeEffect(state: LazyListState, key: Any): Modifier 
 }
 
 @Composable
-private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, modifier: Modifier = Modifier) {
+private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, onDismiss: (NotifItem) -> Unit, modifier: Modifier = Modifier) {
     val behind = (items.size - 1).coerceAtMost(2)
     Box(modifier.fillMaxWidth().padding(bottom = (behind * 9).dp).clickable(onClick = onExpand)) {
         // Ghost cards under the top one, each a bit narrower and lower, like the iOS stack.
@@ -142,7 +198,7 @@ private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, modifie
                     .wallpaperGlass(CardShape, tint = Color.Black.copy(alpha = 0.10f + 0.05f * i)),
             )
         }
-        NotificationCard(items.first(), onClick = onExpand, extraCount = items.size - 1)
+        NotificationCard(items.first(), onClick = onExpand, extraCount = items.size - 1, modifier = Modifier.dismissOnSwipe(items.first(), onDismiss))
     }
 }
 
