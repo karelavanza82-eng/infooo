@@ -182,10 +182,6 @@ class LockScreenActivity : ComponentActivity() {
         LockScreenPreferences.visible = true
         LockScreenPreferences.sessionActive = true
         LockScreenPreferences.lastLaunch.value = "Lock screen shown"
-        // Back from the background: if the device was unlocked meanwhile, there is nothing left to show.
-        if (!preview && !exitStarted && !deviceLocked()) {
-            beginUnlockExit()
-        }
         runCatching { getSystemService(CameraManager::class.java).registerTorchCallback(torchCallback, Handler(Looper.getMainLooper())) }
     }
 

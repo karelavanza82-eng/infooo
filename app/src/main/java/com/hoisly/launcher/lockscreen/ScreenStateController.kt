@@ -18,8 +18,7 @@ import java.util.concurrent.CopyOnWriteArraySet
  * - ONE receiver, registered on the application context, for SCREEN_ON, SCREEN_OFF and USER_PRESENT.
  *   [start] is idempotent and [stop] unregisters it, so there are never two receivers and nothing leaks.
  * - The state is read on demand from [PowerManager] and [KeyguardManager]; nothing polls.
- * - The Hoisly lock screen is only launched when Android itself reports a locked keyguard on an
- *   interactive screen. Authentication (PIN, pattern, password, biometrics) is never touched here:
+ * - The Hoisly lock screen is launched whenever the screen turns on and the feature is enabled. Authentication (PIN, pattern, password, biometrics) is never touched here:
  *   the Activity asks Android to dismiss the keyguard and Android decides.
  *
  * It never changes navigation (Home, Back, Recents) and does not need Shizuku.
@@ -109,8 +108,10 @@ object ScreenStateController {
             LockScreenPreferences.lastLaunch.value = "Hoisly lock screen is switched off in settings"
             return false
         }
-        val state = snapshot(app)
-        return state.interactive && state.keyguardLocked && !LockScreenPreferences.visible
+        // Do not require isKeyguardLocked: several ROMs (HiOS / XOS) raise it late or never report it, which
+        // hid the lock screen entirely. The Activity itself never unlocks anything; Android still decides.
+        if (LockScreenPreferences.visible) return false
+        return snapshot(app).interactive
     }
 
     private fun handle(app: Context, action: String?) {
