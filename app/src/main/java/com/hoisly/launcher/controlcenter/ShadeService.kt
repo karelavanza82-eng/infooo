@@ -588,7 +588,8 @@ open class ShadeService : AccessibilityService(), TileHost {
                 tasks[0] = tasks[0].copy(snapshot = shot)
             }
             switcherState.tasks = tasks
-            switcherState.wallpaper = wallpaper
+            switcherState.wallpaper = wallpaper ?: shot
+            switcherState.blurBackdrop = wallpaper == null && shot != null
             switcherState.fadeOnly = false
             switcherState.token++
             showSwitcher()

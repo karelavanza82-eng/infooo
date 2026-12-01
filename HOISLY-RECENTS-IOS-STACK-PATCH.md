@@ -19,3 +19,8 @@ Not included: taking over the system swipe-up/3-button Recents; only the strip o
 - Smoother motion: front card grows out of the app on screen (it is a screenshot of it), other cards slide in staggered;
   tapping a card zooms it to full screen; closing shrinks back; picking an app just fades the overlay.
 - Tighter stack on both sides, round "X" button (close all) like HyperOS.
+
+## v4
+- Carousel like HyperOS: cards stay opaque and same size (no dim, no fade). The next card slides sideways over the
+  focused one; passed cards pile up tightly behind on the left. Higher index = on top.
+- No wallpaper access: the screenshot of the screen is blurred and used as backdrop instead of black.

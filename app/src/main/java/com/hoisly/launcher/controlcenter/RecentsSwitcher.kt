@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -80,24 +81,22 @@ class SwitcherState {
     var wallpaper by mutableStateOf<ImageBitmap?>(null)
     /** True when an app was picked: the window then just fades out instead of shrinking the cards back. */
     var fadeOnly by mutableStateOf(false)
+    /** True when [wallpaper] is really a sharp screenshot (no wallpaper access) and still has to be blurred. */
+    var blurBackdrop by mutableStateOf(false)
 }
 
-// Stack geometry, in units of one card width: tight on both sides, like the iOS / HyperOS switcher.
-private const val FIRST_STEP = 0.40f
-private const val TAIL_STEP = 0.14f
-private const val DRAG_STEP = 0.50f
-private const val DEPTH_SCALE = 0.05f
-private const val MIN_SCALE = 0.78f
-private const val MAX_BEHIND = 5f
-private const val MAX_AHEAD = -3f
+// Carousel geometry, in units of one card width, like the HyperOS / iOS switcher: cards stay fully opaque and
+// the same size. The card to the right slides over the focused one; cards that were passed pile up, tightly,
+// behind it on the left. A higher index is always on top.
+private const val RIGHT_STEP = 0.76f
+private const val LEFT_STEP = 0.14f
+private const val DRAG_STEP = RIGHT_STEP
+private const val MAX_AHEAD = 2.3f
+private const val MAX_PILE = -4f
+private const val FOCUS_X = 0.55f
 
-private fun offsetFor(d: Float, refW: Float): Float {
-    val a = abs(d)
-    val mag = if (a <= 1f) a * FIRST_STEP else FIRST_STEP + (a - 1f) * TAIL_STEP
-    return (if (d < 0f) -mag else mag) * refW
-}
-private fun scaleFor(d: Float): Float = (1f - DEPTH_SCALE * abs(d)).coerceAtLeast(MIN_SCALE)
-private fun dimFor(d: Float): Float = (abs(d) * 0.14f).coerceIn(0f, 0.5f)
+private fun offsetFor(d: Float, refW: Float): Float = (if (d < 0f) d * LEFT_STEP else d * RIGHT_STEP) * refW
+private fun scaleFor(d: Float): Float = if (d < 0f) (1f - 0.03f * abs(d)).coerceAtLeast(0.9f) else 1f
 private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 
 private val CardShape = RoundedCornerShape(30.dp)
@@ -161,7 +160,7 @@ private fun SwitcherContent(
                 bitmap = wallpaper,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = appear.value },
+                modifier = Modifier.fillMaxSize().then(if (state.blurBackdrop) Modifier.blur(48.dp) else Modifier).graphicsLayer { alpha = appear.value },
             )
         }
         Box(
@@ -196,16 +195,15 @@ private fun SwitcherContent(
 
         fun hit(x: Float, y: Float): Int {
             var best = -1
-            var bestD = Float.MAX_VALUE
             for (i in tasks.indices) {
                 val d = dFor(i)
-                if (d > MAX_BEHIND || d < MAX_AHEAD) continue
+                if (d > MAX_AHEAD || d < MAX_PILE) continue
                 val (cw, ch) = sizeOf(tasks[i])
                 val s = scaleFor(d)
-                val cx = w / 2f + offsetFor(d, refW)
+                val cx = w * FOCUS_X + offsetFor(d, refW)
                 val ty = dismissY[tasks[i].taskId] ?: 0f
                 val inside = abs(x - cx) <= cw * s / 2f && abs(y - (centerY + ty)) <= ch * s / 2f
-                if (inside && abs(d) < bestD) { best = i; bestD = abs(d) }
+                if (inside && i > best) best = i
             }
             return best
         }
@@ -323,7 +321,7 @@ private fun SwitcherContent(
                         Modifier
                             .align(Alignment.Center)
                             .width(cwDp)
-                            .zIndex(-abs(index - focus).toFloat())
+                            .zIndex(index.toFloat())
                             .graphicsLayer {
                                 val d = dFor(index)
                                 val s0 = scaleFor(d)
@@ -340,7 +338,7 @@ private fun SwitcherContent(
                                 val sc = s0 * boost * (if (index == 0) 1f else 0.92f + 0.08f * e)
                                 scaleX = sc
                                 scaleY = sc
-                                var cx = offsetFor(d, refW) * (if (index == 0) 1f else e) + (if (index == 0) 0f else (1f - e) * w * 0.10f)
+                                var cx = (w * FOCUS_X - w / 2f) + offsetFor(d, refW) * (if (index == 0) 1f else e) + (if (index == 0) 0f else (1f - e) * w * 0.10f)
                                 var cy = centerY
                                 if (index == 0 && !state.fadeOnly) cy = lerp(h / 2f, centerY, e)
                                 if (mine) { cx = lerp(cx, 0f, p); cy = lerp(cy, h / 2f, p) }
@@ -348,14 +346,13 @@ private fun SwitcherContent(
                                 // The Column's centre is the screen centre; the card sits headerPx/2 below it, scaled with it.
                                 translationY = (cy - h / 2f) - headerPx / 2f * sc + up
                                 transformOrigin = TransformOrigin.Center
-                                val offscreen = d > MAX_BEHIND || d < MAX_AHEAD - 0.2f
+                                val offscreen = d > MAX_AHEAD || d < MAX_PILE
                                 alpha = if (offscreen) 0f else {
                                     val fade = (1f + up / (h * 0.55f)).coerceIn(0f, 1f)
                                     val others = if (opening >= 0 && !mine) 1f - p else 1f
-                                    val far = 1f - ((abs(d) - 3.5f) / 1.5f).coerceIn(0f, 1f)
                                     val enter = if (index == 0) 1f else e
                                     val whole = if (state.fadeOnly) appear.value else 1f
-                                    fade * others * far * enter * whole
+                                    fade * others * enter * whole
                                 }
                             },
                     ) {
@@ -412,11 +409,6 @@ private fun SwitcherContent(
                                     )
                                 }
                             }
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .drawBehind { drawRect(Color.Black.copy(alpha = dimFor(dFor(index)))) },
-                            )
                         }
                     }
                 }
