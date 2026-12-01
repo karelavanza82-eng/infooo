@@ -65,6 +65,21 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                     onCheckedChange = { v -> save { it.copy(recentsEnabled = v) } },
                 )
                 if (value.recentsEnabled) {
+                    val shizukuReady = Shell.available()
+                    SwitchRow(
+                        title = "Tampilan bertumpuk ala iOS",
+                        description = if (shizukuReady) "Kartu aplikasi bertumpuk: geser ke samping, geser kartu ke atas untuk menutup."
+                        else "Butuh Shizuku. Selama Shizuku belum aktif, yang terbuka tetap recent app bawaan HP.",
+                        checked = value.recentsSwitcher,
+                        onCheckedChange = { v -> save { it.copy(recentsSwitcher = v) } },
+                    )
+                    if (value.recentsSwitcher && !shizukuReady) {
+                        PrimaryButton(
+                            if (Shell.installedAndRunning()) "Izinkan Shizuku untuk Hoisly" else "Shizuku belum berjalan, buka Shizuku dulu",
+                            onClick = { Shell.requestPermission() },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
                     PrefSlider("Transparansi strip", value.recentsAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v ->
                         save { it.copy(recentsAlpha = v) }
                     }

@@ -31,6 +31,8 @@ data class ControlCenterPreferences(
     val recentsLength: Float = DEFAULT_RECENTS_LENGTH,
     /** Where the Recents strip sits under the status bar: [RECENTS_LEFT] or [RECENTS_CENTER]. */
     val recentsPosition: Int = RECENTS_LEFT,
+    /** Opens the iOS-style stacked app switcher instead of the phone's own Recents (needs Shizuku). */
+    val recentsSwitcher: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_DIM = 0.10f
@@ -63,6 +65,7 @@ data class ControlCenterPreferences(
                 recentsAlpha = p.getFloat("recents_alpha", DEFAULT_RECENTS_ALPHA).coerceIn(0f, 1f),
                 recentsLength = p.getFloat("recents_length", DEFAULT_RECENTS_LENGTH).coerceIn(MIN_HANDLE_LENGTH, MAX_HANDLE_LENGTH),
                 recentsPosition = p.getInt("recents_position", RECENTS_LEFT).coerceIn(RECENTS_LEFT, RECENTS_CENTER),
+                recentsSwitcher = p.getBoolean("recents_switcher", true),
             )
             initialized = true
         }
@@ -93,6 +96,7 @@ data class ControlCenterPreferences(
                 .putFloat("recents_alpha", next.recentsAlpha)
                 .putFloat("recents_length", next.recentsLength)
                 .putInt("recents_position", next.recentsPosition)
+                .putBoolean("recents_switcher", next.recentsSwitcher)
                 .apply()
         }
 

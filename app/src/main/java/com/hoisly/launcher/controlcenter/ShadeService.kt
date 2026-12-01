@@ -26,7 +26,16 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import android.graphics.Bitmap
+import android.provider.Settings
+import android.view.Display
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -65,6 +74,12 @@ open class ShadeService : AccessibilityService(), TileHost {
     private lateinit var recents: FrameLayout
     private lateinit var recentsPill: View
     private lateinit var recentsParams: WindowManager.LayoutParams
+    // iOS-style stacked app switcher (needs Shizuku for the task list and thumbnails).
+    private lateinit var switcherRoot: FrameLayout
+    private lateinit var switcherParams: WindowManager.LayoutParams
+    private val switcherState = SwitcherState()
+    private var switcherJob: Job? = null
+    private var topPkg: String? = null
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
     private lateinit var shadeRoot: FrameLayout
     private lateinit var shadeParams: WindowManager.LayoutParams
@@ -75,7 +90,7 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            if (i.action == Intent.ACTION_SCREEN_OFF) { controller.closeNow(); statusBarRevealed = false; com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false) }
+            if (i.action == Intent.ACTION_SCREEN_OFF) { hideSwitcher(); controller.closeNow(); statusBarRevealed = false; com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false) }
             if (i.action == Intent.ACTION_SCREEN_OFF || i.action == Intent.ACTION_USER_PRESENT) {
                 com.hoisly.launcher.lockscreen.LockScreenPreferences.sessionActive = false
             }
@@ -137,6 +152,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         addShadeWindow()
         addHandleWindow()
         addRecentsWindow()
+        addSwitcherWindow()
         scope.launch { ControlCenterPreferences.state.collect {
             applyHandleGeometry()
             updateHandle()
@@ -167,6 +183,11 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString() ?: return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != "com.android.systemui" && pkg != imePackage()) {
+            if (!(pkg == packageName && switcherState.shown)) topPkg = pkg
+            // The user went to another app / Home while the switcher was up: get out of the way.
+            if (::switcherRoot.isInitialized && switcherState.shown && pkg != packageName) hideSwitcher()
+        }
         // Lock screen guard: Recents / Home opened while the Hoisly lock screen is up -> push it back to the front.
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             com.hoisly.launcher.lockscreen.LockScreenGuard.shouldBounce(this, pkg, event.className?.toString())
@@ -226,6 +247,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
         try { wm.removeView(handle) } catch (_: Exception) {}
         try { wm.removeView(recents) } catch (_: Exception) {}
+        try { wm.removeView(switcherRoot) } catch (_: Exception) {}
         try { wm.removeView(shadeRoot) } catch (_: Exception) {}
         owner.destroy()
         scope.cancel()
@@ -541,7 +563,135 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (keyguard.isKeyguardLocked) return
         if (landscapeGated() && !statusBarRevealed) return
         if (controller.isOpen) controller.closeNow()
-        performGlobalAction(GLOBAL_ACTION_RECENTS)
+        if (switcherState.shown) { hideSwitcher(); return }
+        // The stacked switcher needs Shizuku; without it (or if the hidden API fails) the phone's own Recents opens.
+        if (!ControlCenterPreferences.state.value.recentsSwitcher || !Shell.available()) {
+            performGlobalAction(GLOBAL_ACTION_RECENTS)
+            return
+        }
+        if (switcherJob?.isActive == true) return
+        switcherJob = scope.launch {
+            // Grab the live screen first: the system's snapshot of the app on screen is missing or old.
+            val shotJob = async { withTimeoutOrNull(700) { screenshotNow() } }
+            val loaded = RecentTasks.load(this@ShadeService)
+            val shot = shotJob.await()
+            if (loaded == null) {
+                performGlobalAction(GLOBAL_ACTION_RECENTS)
+                return@launch
+            }
+            val tasks = loaded.toMutableList()
+            val top = topPkg
+            if (shot != null && top != null && top != packageName && tasks.isNotEmpty() && tasks[0].packageName == top) {
+                tasks[0] = tasks[0].copy(snapshot = shot)
+            }
+            switcherState.tasks = tasks
+            switcherState.token++
+            showSwitcher()
+        }
+    }
+
+    private fun imePackage(): String? = try {
+        Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
+    } catch (_: Throwable) { null }
+
+    /** Screenshot of the display through the accessibility service, or null if Android refuses (it rate-limits). */
+    private suspend fun screenshotNow(): ImageBitmap? = suspendCancellableCoroutine { cont ->
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
+                override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
+                    val bmp = try {
+                        Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+                    } catch (_: Throwable) { null }
+                    try { screenshot.hardwareBuffer.close() } catch (_: Throwable) {}
+                    if (cont.isActive) cont.resume(bmp?.asImageBitmap())
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    if (cont.isActive) cont.resume(null)
+                }
+            })
+        } catch (_: Throwable) {
+            if (cont.isActive) cont.resume(null)
+        }
+    }
+
+    private fun addSwitcherWindow() {
+        switcherRoot = object : FrameLayout(this) {
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+                    if (event.action == KeyEvent.ACTION_UP) hideSwitcher()
+                    return true
+                }
+                return super.dispatchKeyEvent(event)
+            }
+        }
+        owner.attach(switcherRoot)
+        val compose = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindowOrReleasedFromPool)
+            setContent {
+                RecentsSwitcher(
+                    state = switcherState,
+                    onOpen = ::openTask,
+                    onRemove = { t -> scope.launch { RecentTasks.remove(t.taskId) } },
+                    onClearAll = { val ids = switcherState.tasks.map { it.taskId }; scope.launch { ids.forEach { RecentTasks.remove(it) } } },
+                    onClose = ::hideSwitcher,
+                    onHidden = ::finishHidingSwitcher,
+                )
+            }
+        }
+        switcherRoot.addView(compose, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        switcherRoot.visibility = View.GONE
+        switcherParams = baseParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+        ).apply {
+            title = "OpRecentsSwitcher"
+            if (blurEnabled) flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+            blurBehindRadius = 0
+        }
+        wm.addView(switcherRoot, switcherParams)
+    }
+
+    private fun showSwitcher() {
+        val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        switcherParams.flags = switcherParams.flags and f.inv()
+        switcherParams.blurBehindRadius = if (blurEnabled) (40 * resources.displayMetrics.density).roundToInt() else 0
+        switcherParams.preferredRefreshRate = maxRefreshRate
+        switcherRoot.visibility = View.VISIBLE
+        try { wm.updateViewLayout(switcherRoot, switcherParams) } catch (_: Exception) {}
+        setFrameRateVote(switcherRoot, maxRefreshRate)
+        switcherState.shown = true
+    }
+
+    /** Starts the close animation; the window itself goes away in [finishHidingSwitcher]. */
+    private fun hideSwitcher() {
+        switcherJob?.cancel()
+        if (!::switcherRoot.isInitialized) return
+        switcherState.shown = false
+    }
+
+    private fun finishHidingSwitcher() {
+        if (!::switcherRoot.isInitialized || switcherState.shown) return
+        val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        switcherParams.flags = switcherParams.flags or f
+        switcherParams.blurBehindRadius = 0
+        switcherParams.preferredRefreshRate = 0f
+        switcherRoot.visibility = View.GONE
+        try { wm.updateViewLayout(switcherRoot, switcherParams) } catch (_: Exception) {}
+        switcherState.tasks = emptyList() // free the thumbnails
+    }
+
+    private fun openTask(task: RecentTask) {
+        hideSwitcher()
+        scope.launch {
+            val ok = RecentTasks.open(task.taskId)
+            if (!ok) {
+                val intent = packageManager.getLaunchIntentForPackage(task.packageName)
+                if (intent != null) {
+                    try { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+                }
+            }
+        }
     }
 
     private fun applyRecentsGeometry(attach: Boolean = true) {
