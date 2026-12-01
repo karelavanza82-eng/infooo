@@ -212,6 +212,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false)
         }
         applyHandleGeometry()
+        updateHandle()
     }
 
     override fun onDestroy() {
@@ -386,6 +387,13 @@ open class ShadeService : AccessibilityService(), TileHost {
         com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(
             landscape && (on || controller.isOpen || controller.expansion.value > 0.01f),
         )
+        updateHandle()
+    }
+
+    /** Landscape with Hoisly's status bar hidden at rest (games etc.): the strip must be "unlocked" by a swipe first. */
+    private fun landscapeGated(): Boolean {
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        return landscape && barHiddenAtRestInLandscape()
     }
 
     private fun barHiddenAtRestInLandscape(): Boolean {
@@ -394,29 +402,32 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     /**
-     * Swipe down on the strip. Only used in landscape, where games hide the phone's status bar and Hoisly's own
-     * bar is hidden at rest: the swipe reveals Hoisly's status bar and keeps it there until the strip is tapped.
-     * Portrait ignores swipes; the Control Center is opened by tapping the strip in both orientations.
+     * Swipe down on the (invisible) strip zone. Only used in landscape, where games hide the phone's status bar
+     * and Hoisly's own bar is hidden at rest: the first swipe reveals Hoisly's status bar AND makes the strip
+     * visible/tappable. Portrait ignores swipes; the Control Center is opened by tapping the strip.
      */
     private fun onHandleSwipe() {
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        if (landscape && barHiddenAtRestInLandscape() && !statusBarRevealed) setStatusBarRevealed(true)
+        if (landscapeGated() && !statusBarRevealed) setStatusBarRevealed(true)
     }
 
     /**
-     * Tap on the strip (portrait and landscape). If Hoisly's status bar was revealed by a landscape swipe,
-     * the tap hides it at once; otherwise the tap opens the Control Center.
+     * Tap on the strip. In landscape (status bar hidden at rest) the strip only works after the first swipe has
+     * revealed the status bar; before that a tap does nothing, so it never disturbs a game. Once revealed, the
+     * tap opens the Control Center and the status bar goes back to hidden when the Control Center closes.
      */
     private fun onHandleTap() {
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        if (landscape && statusBarRevealed) {
-            setStatusBarRevealed(false)
-            return
-        }
+        val gated = landscapeGated()
+        if (gated && !statusBarRevealed) return
         ShadeBackdrop.sample(this)
         tiles.refresh()
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         // Landscape has two stages (1 = status bar only, 2 = the Control Center itself): go straight to 2.
         controller.open(if (landscape) 2f else 1f)
+        if (gated) {
+            // The panel keeps the bar on while it is open; afterwards the bar hides again (no leftover reveal).
+            statusBarRevealed = false
+            com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(true)
+        }
     }
 
     /** The touch box straddles the bottom edge of the status bar, so the line sits right under the icons. */
@@ -439,7 +450,8 @@ open class ShadeService : AccessibilityService(), TileHost {
     private fun updateHandle() {
         if (!::handle.isInitialized || !::controller.isInitialized) return
         val show = !keyguard.isKeyguardLocked && !controller.isOpen && controller.expansion.value < 0.01f
-        handlePill.alpha = ControlCenterPreferences.state.value.handleAlpha
+        // Landscape + status bar hidden at rest: the strip stays invisible until the first swipe reveals the bar.
+        handlePill.alpha = if (landscapeGated() && !statusBarRevealed) 0f else ControlCenterPreferences.state.value.handleAlpha
         val vis = if (show) View.VISIBLE else View.GONE
         if (handle.visibility != vis) handle.visibility = vis
     }
