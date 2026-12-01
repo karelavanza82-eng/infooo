@@ -83,6 +83,14 @@ class SwitcherState {
     var fadeOnly by mutableStateOf(false)
     /** True when [wallpaper] is really a sharp screenshot (no wallpaper access) and still has to be blurred. */
     var blurBackdrop by mutableStateOf(false)
+    /**
+     * True only when card 0 is a live screenshot of the app that was really on screen. Only then may it grow out of
+     * (and back into) the full screen. When the user came from Home, card 0 is some other app: growing it to full
+     * screen on close showed that app's page for a moment, so every card just fades in and out instead.
+     */
+    var growFront by mutableStateOf(false)
+    /** Which card has focus (kept here so closing can slide back to card 0 before the cards shrink away). */
+    var scrollPos by mutableFloatStateOf(0f)
 }
 
 // Carousel geometry, in units of one card width, like the HyperOS / iOS switcher: cards stay fully opaque and
@@ -120,7 +128,12 @@ fun RecentsSwitcher(
         if (state.shown) {
             appear.animateTo(1f, tween(440, easing = FastOutSlowInEasing))
         } else {
-            appear.animateTo(0f, tween(if (state.fadeOnly) 220 else 280, easing = FastOutSlowInEasing))
+            coroutineScope {
+                if (state.growFront && !state.fadeOnly && state.scrollPos != 0f) {
+                    launch { animate(state.scrollPos, 0f, 0f, tween(260, easing = FastOutSlowInEasing)) { v, _ -> state.scrollPos = v } }
+                }
+                appear.animateTo(0f, tween(if (state.fadeOnly) 220 else 280, easing = FastOutSlowInEasing))
+            }
             onHidden()
         }
     }
@@ -142,7 +155,7 @@ private fun SwitcherContent(
     val scope = rememberCoroutineScope()
     val tasks = state.tasks
 
-    var scrollPos by remember { mutableFloatStateOf(0f) }
+    var scrollPos by state::scrollPos
     var gapAt by remember { mutableIntStateOf(-1) }
     var gap by remember { mutableFloatStateOf(0f) }
     var opening by remember { mutableIntStateOf(-1) }
@@ -333,14 +346,15 @@ private fun SwitcherContent(
                                 // The front card grows out of the app on screen (it IS a screenshot of it);
                                 // the picked card grows back to full screen.
                                 var boost = 1f
-                                if (index == 0 && !state.fadeOnly) boost = lerp(fill, 1f, e)
+                                if (index == 0 && state.growFront && !state.fadeOnly) boost = lerp(fill, 1f, e)
                                 if (mine) boost = lerp(boost, fill / s0, p)
-                                val sc = s0 * boost * (if (index == 0) 1f else 0.92f + 0.08f * e)
+                                val front = index == 0 && state.growFront
+                                val sc = s0 * boost * (if (front) 1f else 0.92f + 0.08f * e)
                                 scaleX = sc
                                 scaleY = sc
-                                var cx = (w * FOCUS_X - w / 2f) + offsetFor(d, refW) * (if (index == 0) 1f else e) + (if (index == 0) 0f else (1f - e) * w * 0.10f)
+                                var cx = (w * FOCUS_X - w / 2f) + offsetFor(d, refW) * (if (front) 1f else e) + (if (front) 0f else (1f - e) * w * 0.10f)
                                 var cy = centerY
-                                if (index == 0 && !state.fadeOnly) cy = lerp(h / 2f, centerY, e)
+                                if (front && !state.fadeOnly) cy = lerp(h / 2f, centerY, e)
                                 if (mine) { cx = lerp(cx, 0f, p); cy = lerp(cy, h / 2f, p) }
                                 translationX = cx
                                 // The Column's centre is the screen centre; the card sits headerPx/2 below it, scaled with it.
@@ -350,7 +364,7 @@ private fun SwitcherContent(
                                 alpha = if (offscreen) 0f else {
                                     val fade = (1f + up / (h * 0.55f)).coerceIn(0f, 1f)
                                     val others = if (opening >= 0 && !mine) 1f - p else 1f
-                                    val enter = if (index == 0) 1f else e
+                                    val enter = if (front) 1f else e
                                     val whole = if (state.fadeOnly) appear.value else 1f
                                     fade * others * enter * whole
                                 }

@@ -1,5 +1,16 @@
 package com.hoisly.launcher.ui.settings
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +29,37 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.hoisly.launcher.R
 import com.hoisly.launcher.ui.onboarding.AppLogo
+
+private const val LINK_TIKTOK = "https://www.tiktok.com/@vnamry"
+private const val LINK_INSTAGRAM = "https://www.instagram.com/karelvnmry?jplx=MXR4djEzbDRvcXBrdw=="
+private const val LINK_WA_CHANNEL = "https://whatsapp.com/channel/0029Vb8vm7G2phHQlnSTo10T"
+
+/** One tappable profile row. The link is never shown: a tap opens it straight away. */
+@Composable
+private fun SocialRow(label: String, url: String) {
+    val context = LocalContext.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (_: Exception) {
+                }
+            }
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Image(
+            painter = painterResource(R.drawable.about_profile),
+            contentDescription = label,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(48.dp).clip(CircleShape),
+        )
+        Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
 
 /** Project credits and build information. */
 @Composable
@@ -46,6 +88,16 @@ fun AboutScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(14.dp))
                     Text(stringResource(R.string.about_project_location), color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
                     Text(stringResource(R.string.about_project_location_value), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        item {
+            Spacer(Modifier.height(24.dp))
+            SettingsCard {
+                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                    SocialRow("TikTok", LINK_TIKTOK)
+                    SocialRow("Instagram", LINK_INSTAGRAM)
+                    SocialRow("Saluran WhatsApp", LINK_WA_CHANNEL)
                 }
             }
         }

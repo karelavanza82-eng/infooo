@@ -617,9 +617,13 @@ open class ShadeService : AccessibilityService(), TileHost {
             }
             val tasks = loaded.toMutableList()
             val top = topPkg
+            var growFront = false
             if (shot != null && top != null && top != packageName && tasks.isNotEmpty() && tasks[0].packageName == top) {
                 tasks[0] = tasks[0].copy(snapshot = shot)
+                growFront = true
             }
+            switcherState.growFront = growFront
+            switcherState.scrollPos = 0f
             switcherState.tasks = tasks
             switcherState.wallpaper = wallpaper ?: shot
             switcherState.blurBackdrop = wallpaper == null && shot != null
