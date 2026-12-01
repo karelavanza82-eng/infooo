@@ -13,3 +13,9 @@ Double-tap the Recents strip -> stacked card switcher (instead of the phone's ow
 
 Not built here (no network). Run CI before installing.
 Not included: taking over the system swipe-up/3-button Recents; only the strip opens the new switcher.
+
+## v2
+- Background: blurred system wallpaper fades in behind the cards (falls back to window blur if wallpaper access is missing).
+- Smoother motion: front card grows out of the app on screen (it is a screenshot of it), other cards slide in staggered;
+  tapping a card zooms it to full screen; closing shrinks back; picking an app just fades the overlay.
+- Tighter stack on both sides, round "X" button (close all) like HyperOS.

@@ -153,6 +153,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         addHandleWindow()
         addRecentsWindow()
         addSwitcherWindow()
+        scope.launch { blurredWallpaper() } // warm the cache so the first open is instant
         scope.launch { ControlCenterPreferences.state.collect {
             applyHandleGeometry()
             updateHandle()
@@ -186,7 +187,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != "com.android.systemui" && pkg != imePackage()) {
             if (!(pkg == packageName && switcherState.shown)) topPkg = pkg
             // The user went to another app / Home while the switcher was up: get out of the way.
-            if (::switcherRoot.isInitialized && switcherState.shown && pkg != packageName) hideSwitcher()
+            if (::switcherRoot.isInitialized && switcherState.shown && pkg != packageName) hideSwitcher(launched = true)
         }
         // Lock screen guard: Recents / Home opened while the Hoisly lock screen is up -> push it back to the front.
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
@@ -573,8 +574,10 @@ open class ShadeService : AccessibilityService(), TileHost {
         switcherJob = scope.launch {
             // Grab the live screen first: the system's snapshot of the app on screen is missing or old.
             val shotJob = async { withTimeoutOrNull(700) { screenshotNow() } }
+            val wallpaperJob = async { blurredWallpaper() }
             val loaded = RecentTasks.load(this@ShadeService)
             val shot = shotJob.await()
+            val wallpaper = wallpaperJob.await()
             if (loaded == null) {
                 performGlobalAction(GLOBAL_ACTION_RECENTS)
                 return@launch
@@ -585,9 +588,26 @@ open class ShadeService : AccessibilityService(), TileHost {
                 tasks[0] = tasks[0].copy(snapshot = shot)
             }
             switcherState.tasks = tasks
+            switcherState.wallpaper = wallpaper
+            switcherState.fadeOnly = false
             switcherState.token++
             showSwitcher()
         }
+    }
+
+    private var wallpaperCache: ImageBitmap? = null
+    private var wallpaperCacheId = Int.MIN_VALUE
+
+    /** The system wallpaper, already blurred (cached until the user changes wallpaper); null without wallpaper access. */
+    private suspend fun blurredWallpaper(): ImageBitmap? {
+        val id = com.hoisly.launcher.ui.glass.WallpaperBlur.wallpaperId(this)
+        if (wallpaperCache != null && id == wallpaperCacheId) return wallpaperCache
+        val image = try { com.hoisly.launcher.ui.glass.WallpaperBlur.load(this)?.image } catch (_: Throwable) { null }
+        if (image != null) {
+            wallpaperCache = image
+            wallpaperCacheId = id
+        }
+        return image ?: wallpaperCache
     }
 
     private fun imePackage(): String? = try {
@@ -634,7 +654,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                     onOpen = ::openTask,
                     onRemove = { t -> scope.launch { RecentTasks.remove(t.taskId) } },
                     onClearAll = { val ids = switcherState.tasks.map { it.taskId }; scope.launch { ids.forEach { RecentTasks.remove(it) } } },
-                    onClose = ::hideSwitcher,
+                    onClose = { hideSwitcher() },
                     onHidden = ::finishHidingSwitcher,
                 )
             }
@@ -655,7 +675,8 @@ open class ShadeService : AccessibilityService(), TileHost {
     private fun showSwitcher() {
         val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         switcherParams.flags = switcherParams.flags and f.inv()
-        switcherParams.blurBehindRadius = if (blurEnabled) (40 * resources.displayMetrics.density).roundToInt() else 0
+        val blurDp = if (switcherState.wallpaper != null) 24 else 60
+        switcherParams.blurBehindRadius = if (blurEnabled) (blurDp * resources.displayMetrics.density).roundToInt() else 0
         switcherParams.preferredRefreshRate = maxRefreshRate
         switcherRoot.visibility = View.VISIBLE
         try { wm.updateViewLayout(switcherRoot, switcherParams) } catch (_: Exception) {}
@@ -664,9 +685,10 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     /** Starts the close animation; the window itself goes away in [finishHidingSwitcher]. */
-    private fun hideSwitcher() {
+    private fun hideSwitcher(launched: Boolean = false) {
         switcherJob?.cancel()
         if (!::switcherRoot.isInitialized) return
+        switcherState.fadeOnly = launched
         switcherState.shown = false
     }
 
@@ -682,7 +704,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     private fun openTask(task: RecentTask) {
-        hideSwitcher()
+        hideSwitcher(launched = true)
         scope.launch {
             val ok = RecentTasks.open(task.taskId)
             if (!ok) {

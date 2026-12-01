@@ -1,6 +1,7 @@
 package com.hoisly.launcher.controlcenter
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -23,7 +24,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -70,18 +75,29 @@ class SwitcherState {
     var shown by mutableStateOf(false)
     var tasks by mutableStateOf<List<RecentTask>>(emptyList())
     var token by mutableIntStateOf(0)
+    /** Blurred system wallpaper drawn behind the cards; null when Android does not let us read it. */
+    var wallpaper by mutableStateOf<ImageBitmap?>(null)
+    /** True when an app was picked: the window then just fades out instead of shrinking the cards back. */
+    var fadeOnly by mutableStateOf(false)
 }
 
-// Stack geometry, in units of one card width. Older apps sit behind the front card and peek out to the right.
-private const val STACK_STEP = 0.56f
-private const val PEEL_STEP = 0.95f
-private const val DEPTH_SCALE = 0.065f
-private const val MIN_SCALE = 0.72f
+// Stack geometry, in units of one card width: tight on both sides, like the iOS / HyperOS switcher.
+private const val FIRST_STEP = 0.40f
+private const val TAIL_STEP = 0.14f
+private const val DRAG_STEP = 0.50f
+private const val DEPTH_SCALE = 0.05f
+private const val MIN_SCALE = 0.78f
 private const val MAX_BEHIND = 5f
+private const val MAX_AHEAD = -3f
 
-private fun offsetFor(d: Float, refW: Float): Float = if (d < 0f) d * refW * PEEL_STEP else d * refW * STACK_STEP
+private fun offsetFor(d: Float, refW: Float): Float {
+    val a = abs(d)
+    val mag = if (a <= 1f) a * FIRST_STEP else FIRST_STEP + (a - 1f) * TAIL_STEP
+    return (if (d < 0f) -mag else mag) * refW
+}
 private fun scaleFor(d: Float): Float = (1f - DEPTH_SCALE * abs(d)).coerceAtLeast(MIN_SCALE)
-private fun dimFor(d: Float): Float = (abs(d) * 0.2f).coerceIn(0f, 0.55f)
+private fun dimFor(d: Float): Float = (abs(d) * 0.14f).coerceIn(0f, 0.5f)
+private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 
 private val CardShape = RoundedCornerShape(30.dp)
 
@@ -102,9 +118,9 @@ fun RecentsSwitcher(
     val appear = remember { Animatable(0f) }
     LaunchedEffect(state.shown) {
         if (state.shown) {
-            appear.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 380f))
+            appear.animateTo(1f, tween(440, easing = FastOutSlowInEasing))
         } else {
-            appear.animateTo(0f, tween(180))
+            appear.animateTo(0f, tween(if (state.fadeOnly) 220 else 280, easing = FastOutSlowInEasing))
             onHidden()
         }
     }
@@ -135,11 +151,23 @@ private fun SwitcherContent(
     val closing = remember { mutableStateListOf<Int>() }
     var scrollJob by remember { mutableStateOf<Job?>(null) }
 
-    BoxWithConstraints(
-        Modifier
-            .fillMaxSize()
-            .drawBehind { drawRect(Color.Black.copy(alpha = 0.38f * appear.value)) },
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Blurred wallpaper (like HyperOS / iOS) fades in behind the cards; without wallpaper access the
+        // window's own blur of the app underneath plus a darker scrim is used instead.
+        val wallpaper = state.wallpaper
+        if (wallpaper != null) {
+            Image(
+                bitmap = wallpaper,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = appear.value },
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawBehind { drawRect(Color.Black.copy(alpha = (if (wallpaper != null) 0.30f else 0.45f) * appear.value)) },
+        )
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
         val landscape = w > h
@@ -156,6 +184,13 @@ private fun SwitcherContent(
             return cw to cw / aspect
         }
 
+        // Progress of each card's entrance (staggered), and the whole-window alpha when only fading out.
+        fun entry(i: Int): Float {
+            if (state.fadeOnly) return 1f
+            val t = ((appear.value - 0.05f * min(i, 6)) / 0.7f).coerceIn(0f, 1f)
+            return FastOutSlowInEasing.transform(t)
+        }
+
         fun dFor(i: Int): Float = i - scrollPos + (if (gapAt in 0..i) gap else 0f)
 
         fun hit(x: Float, y: Float): Int {
@@ -163,7 +198,7 @@ private fun SwitcherContent(
             var bestD = Float.MAX_VALUE
             for (i in tasks.indices) {
                 val d = dFor(i)
-                if (d > MAX_BEHIND || d < -2f) continue
+                if (d > MAX_BEHIND || d < MAX_AHEAD) continue
                 val (cw, ch) = sizeOf(tasks[i])
                 val s = scaleFor(d)
                 val cx = w / 2f + offsetFor(d, refW)
@@ -223,7 +258,7 @@ private fun SwitcherContent(
                         var axis = 0 // 0 undecided, 1 sideways, 2 card going up
                         var total = Offset.Zero
                         var lastY = 0f
-                        val stepPx = refW * STACK_STEP
+                        val stepPx = refW * DRAG_STEP
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -235,7 +270,7 @@ private fun SwitcherContent(
                                         if (targetTask != null && targetTask.taskId !in closing) {
                                             scope.launch {
                                                 opening = targetTask.taskId
-                                                openProgress.animateTo(1f, tween(190))
+                                                openProgress.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
                                                 onOpen(targetTask)
                                             }
                                         } else if (targetTask == null) onClose()
@@ -290,21 +325,36 @@ private fun SwitcherContent(
                             .zIndex(-abs(index - focus).toFloat())
                             .graphicsLayer {
                                 val d = dFor(index)
-                                val s = scaleFor(d)
+                                val s0 = scaleFor(d)
                                 val up = dismissY[task.taskId] ?: 0f
                                 val p = openProgress.value
                                 val mine = opening == task.taskId
-                                val boost = if (mine) 1f + p * 0.6f else 1f
-                                scaleX = s * boost * (1.1f - 0.1f * appear.value)
-                                scaleY = scaleX
-                                translationX = offsetFor(d, refW) * appear.value
-                                translationY = (centerY - h / 2f) - headerPx / 2f + up
+                                val e = entry(index)
+                                val fill = max(w / cw, h / ch)
+                                // The front card grows out of the app on screen (it IS a screenshot of it);
+                                // the picked card grows back to full screen.
+                                var boost = 1f
+                                if (index == 0 && !state.fadeOnly) boost = lerp(fill, 1f, e)
+                                if (mine) boost = lerp(boost, fill / s0, p)
+                                val sc = s0 * boost * (if (index == 0) 1f else 0.92f + 0.08f * e)
+                                scaleX = sc
+                                scaleY = sc
+                                var cx = offsetFor(d, refW) * (if (index == 0) 1f else e) + (if (index == 0) 0f else (1f - e) * w * 0.10f)
+                                var cy = centerY
+                                if (index == 0 && !state.fadeOnly) cy = lerp(h / 2f, centerY, e)
+                                if (mine) { cx = lerp(cx, 0f, p); cy = lerp(cy, h / 2f, p) }
+                                translationX = cx
+                                // The Column's centre is the screen centre; the card sits headerPx/2 below it, scaled with it.
+                                translationY = (cy - h / 2f) - headerPx / 2f * sc + up
                                 transformOrigin = TransformOrigin.Center
-                                val offscreen = d > MAX_BEHIND || d < -2.2f
+                                val offscreen = d > MAX_BEHIND || d < MAX_AHEAD - 0.2f
                                 alpha = if (offscreen) 0f else {
                                     val fade = (1f + up / (h * 0.55f)).coerceIn(0f, 1f)
                                     val others = if (opening >= 0 && !mine) 1f - p else 1f
-                                    appear.value * fade * others * (1f - ((abs(d) - 3.5f) / 1.5f).coerceIn(0f, 1f))
+                                    val far = 1f - ((abs(d) - 3.5f) / 1.5f).coerceIn(0f, 1f)
+                                    val enter = if (index == 0) 1f else e
+                                    val whole = if (state.fadeOnly) appear.value else 1f
+                                    fade * others * far * enter * whole
                                 }
                             },
                     ) {
@@ -312,6 +362,7 @@ private fun SwitcherContent(
                             Modifier
                                 .fillMaxWidth()
                                 .height(32.dp)
+                                .graphicsLayer { alpha = (entry(index) * (1f - (if (opening == task.taskId) openProgress.value else 0f))).coerceIn(0f, 1f) }
                                 .padding(start = 4.dp, end = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -382,10 +433,11 @@ private fun SwitcherContent(
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 64.dp)
-                        .graphicsLayer { alpha = appear.value }
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.18f))
+                        .padding(bottom = 72.dp)
+                        .graphicsLayer { alpha = appear.value * (1f - openProgress.value) }
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.92f))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -394,7 +446,7 @@ private fun SwitcherContent(
                                 coroutineScope {
                                     tasks.forEach { t ->
                                         launch {
-                                            animate(dismissY[t.taskId] ?: 0f, -h * 1.1f, 0f, tween(220)) { v, _ -> dismissY[t.taskId] = v }
+                                            animate(dismissY[t.taskId] ?: 0f, -h * 1.1f, 0f, tween(240, easing = FastOutSlowInEasing)) { v, _ -> dismissY[t.taskId] = v }
                                         }
                                     }
                                 }
@@ -402,10 +454,10 @@ private fun SwitcherContent(
                                 state.tasks = emptyList()
                                 onClose()
                             }
-                        }
-                        .padding(horizontal = 22.dp, vertical = 10.dp),
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text("Tutup semua", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Icon(Icons.Filled.Close, contentDescription = "Tutup semua", tint = Color(0xFF202020), modifier = Modifier.size(26.dp))
                 }
             }
         }
