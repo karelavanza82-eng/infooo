@@ -14,6 +14,8 @@ data class ControlCenterPreferences(
     val offsetY: Float = 0f,
     /** Opacity of the strip under the status bar: 0 = invisible (still tappable), 1 = solid. */
     val handleAlpha: Float = DEFAULT_HANDLE_ALPHA,
+    /** Length of the strip in dp. */
+    val handleLength: Float = DEFAULT_HANDLE_LENGTH,
     /** Fixed look, no longer configurable. */
     val backgroundDim: Float = DEFAULT_DIM,
     val backgroundMode: Int = 1,
@@ -26,6 +28,9 @@ data class ControlCenterPreferences(
         const val DEFAULT_DIM = 0.10f
         const val MAX_DIM = 0.85f
         const val DEFAULT_HANDLE_ALPHA = 0.45f
+        const val DEFAULT_HANDLE_LENGTH = 92f
+        const val MIN_HANDLE_LENGTH = 40f
+        const val MAX_HANDLE_LENGTH = 200f
         private const val FILE = "hoisly_control_center"
         private val mutable = MutableStateFlow(ControlCenterPreferences())
         val state: StateFlow<ControlCenterPreferences> = mutable
@@ -40,6 +45,7 @@ data class ControlCenterPreferences(
                 offsetX = p.getFloat("offset_x", 0f).coerceIn(-48f, 48f),
                 offsetY = p.getFloat("offset_y", 0f).coerceIn(-48f, 48f),
                 handleAlpha = p.getFloat("handle_alpha", DEFAULT_HANDLE_ALPHA).coerceIn(0f, 1f),
+                handleLength = p.getFloat("handle_length", DEFAULT_HANDLE_LENGTH).coerceIn(MIN_HANDLE_LENGTH, MAX_HANDLE_LENGTH),
                 layout = CcLayout.fromStored(p.getString("layout", null)),
             )
             initialized = true
@@ -53,6 +59,7 @@ data class ControlCenterPreferences(
                     offsetX = it.offsetX.coerceIn(-48f, 48f),
                     offsetY = it.offsetY.coerceIn(-48f, 48f),
                     handleAlpha = it.handleAlpha.coerceIn(0f, 1f),
+                    handleLength = it.handleLength.coerceIn(MIN_HANDLE_LENGTH, MAX_HANDLE_LENGTH),
                 )
             }
             mutable.value = next
@@ -61,6 +68,7 @@ data class ControlCenterPreferences(
                 .putFloat("offset_x", next.offsetX)
                 .putFloat("offset_y", next.offsetY)
                 .putFloat("handle_alpha", next.handleAlpha)
+                .putFloat("handle_length", next.handleLength)
                 .putString("layout", next.layout.name)
                 .apply()
         }

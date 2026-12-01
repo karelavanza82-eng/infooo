@@ -250,31 +250,87 @@ private fun Bar(value: Float, modifier: Modifier, enabled: Boolean = true, onCha
     }
 }
 
-/** Connectivity page: daftar pil lebar tersusun rapi ke bawah (Airplane, Wi-Fi, Cellular, Bluetooth, ...). */
+private val CONNECTIVITY_IDS = listOf("airplane", "wifi", "cell", "bt", "hotspot", "nfc", "location", "datasaver")
+
+/**
+ * Connectivity page. Portrait: wide pills in one column. Landscape: a grid computed from the real screen
+ * size so every pill is visible without scrolling (the portrait column is taller than a landscape screen).
+ */
 @Composable
 internal fun ConnectivityPageList(states: Map<String, TileUi>, tiles: TileRepository, host: ShadeService) {
-    val ids = listOf("airplane", "wifi", "cell", "bt", "hotspot", "nfc", "location", "datasaver")
+    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    if (landscape) {
+        ConnectivityGridLandscape(states, tiles, host)
+        return
+    }
     Column(Modifier.offset(LEFT_PAD.u, 47.u).width(CONTENT_WIDTH.u), verticalArrangement = Arrangement.spacedBy(10.u)) {
-        ids.forEach { id ->
+        CONNECTIVITY_IDS.forEach { id ->
             val s = states[id] ?: return@forEach
-            val on = s.active && !s.stateless
-            Row(
-                Modifier.fillMaxWidth().height(58.u).glass(RoundedCornerShape(29.u), G.fill)
-                    .combinedClickable(
-                        onClick = { tiles.byId(id)?.let { tiles.click(it, host) } },
-                        onLongClick = { tiles.byId(id)?.longClick(host) },
-                    )
-                    .padding(horizontal = 6.u),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ConnectivityButton(
-                    s, 46.u, 24.u,
-                    onClick = { tiles.byId(id)?.let { tiles.click(it, host) } },
-                    onLongClick = { tiles.byId(id)?.longClick(host) },
-                )
-                Column(Modifier.padding(start = 12.u)) {
-                    Text(s.label, color = Color.White, fontSize = 16.us, fontFamily = Op.Display, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (s.stateless) "" else if (on) "On" else "Off", color = Color.White.copy(alpha = 0.6f), fontSize = 13.us, fontFamily = Op.Body)
+            ConnectivityRow(id, s, tiles, host, Modifier.fillMaxWidth().height(58.u))
+        }
+    }
+}
+
+/** One wide pill; sized by [modifier]. Everything inside is in `u`, so a scoped [LocalUnit] scales it. */
+@Composable
+private fun ConnectivityRow(id: String, s: TileUi, tiles: TileRepository, host: ShadeService, modifier: Modifier) {
+    val on = s.active && !s.stateless
+    Row(
+        modifier.glass(RoundedCornerShape(29.u), G.fill)
+            .combinedClickable(
+                onClick = { tiles.byId(id)?.let { tiles.click(it, host) } },
+                onLongClick = { tiles.byId(id)?.longClick(host) },
+            )
+            .padding(horizontal = 6.u),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ConnectivityButton(
+            s, 46.u, 24.u,
+            onClick = { tiles.byId(id)?.let { tiles.click(it, host) } },
+            onLongClick = { tiles.byId(id)?.longClick(host) },
+        )
+        Column(Modifier.padding(start = 12.u)) {
+            Text(s.label, color = Color.White, fontSize = 16.us, fontFamily = Op.Display, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (s.stateless) "" else if (on) "On" else "Off", color = Color.White.copy(alpha = 0.6f), fontSize = 13.us, fontFamily = Op.Body)
+        }
+    }
+}
+
+/**
+ * Landscape: fewest columns (2..4) that keep every pill at least 52dp tall, so all tiles fit in the visible
+ * area. Margins match the landscape main page: room for the camera cut-out on the left and the page rail
+ * on the right. Filled row by row, centred in the free area.
+ */
+@Composable
+private fun ConnectivityGridLandscape(states: Map<String, TileUi>, tiles: TileRepository, host: ShadeService) {
+    val ids = CONNECTIVITY_IDS.filter { states.containsKey(it) }
+    if (ids.isEmpty()) return
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val sideL = 44f
+        val sideR = 56f
+        val top = 50f
+        val bottom = 18f
+        val gap = 10f
+        val availW = maxWidth.value - sideL - sideR
+        val availH = maxHeight.value - top - bottom
+        var cols = 4
+        for (c in 2..4) {
+            val r = (ids.size + c - 1) / c
+            if ((availH - (r - 1) * gap) / r >= 52f) { cols = c; break }
+        }
+        val rows = (ids.size + cols - 1) / cols
+        val h = ((availH - (rows - 1) * gap) / rows).coerceAtMost(68f)
+        val w = ((availW - (cols - 1) * gap) / cols).coerceAtMost(340f)
+        val gridW = cols * w + (cols - 1) * gap
+        val gridH = rows * h + (rows - 1) * gap
+        val x0 = sideL + (availW - gridW) / 2f
+        val y0 = top + (availH - gridH) / 2f
+        ids.forEachIndexed { i, id ->
+            val s = states[id] ?: return@forEachIndexed
+            Box(Modifier.offset((x0 + (i % cols) * (w + gap)).dp, (y0 + (i / cols) * (h + gap)).dp).size(w.dp, h.dp)) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalUnit provides h / 58f) {
+                    ConnectivityRow(id, s, tiles, host, Modifier.fillMaxSize())
                 }
             }
         }

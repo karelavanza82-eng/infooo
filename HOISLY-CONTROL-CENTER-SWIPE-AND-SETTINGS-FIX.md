@@ -14,3 +14,12 @@
 
 ## Belum diverifikasi
 Belum bisa build di sini (tidak ada akses Gradle). Jalankan GitHub Actions lalu uji di HiOS, portrait dan landscape.
+
+## Update 2
+- Setting baru **Panjang strip** (40-200 dp, bawaan 92). Kotak ketuk selalu 24dp lebih lebar dari garisnya.
+
+## Update 3-4: ketuk strip + status bar landscape + halaman Konektivitas
+- **Control Center dibuka dengan KETUK strip**, di portrait maupun landscape (landscape langsung ke Control Center, bukan hanya status bar).
+- **Landscape / game**: swipe ke bawah di strip memunculkan status bar Hoisly dan menetap. Ketuk strip saat status bar tampil = status bar hilang. Ketuk lagi = buka Control Center. Swipe di portrait diabaikan.
+- **Halaman Konektivitas (ikon antena) di landscape**: dulu 8 pil bertumpuk satu kolom dengan ukuran `u` yang membesar mengikuti lebar layar, jadi terpotong dan tidak bisa di-scroll. Sekarang berupa grid 2-4 kolom yang dihitung dari tinggi layar sehingga semua pil terlihat tanpa scroll, dengan margin kiri untuk kamera dan margin kanan untuk rail halaman.
+- **Halaman setting di dalam panel (ikon gerigi, landscape)**: dua kolom dan ukuran tetap, tanpa scroll.

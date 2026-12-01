@@ -365,22 +365,30 @@ private fun NotificationPage(host: ShadeService, onClose: () -> Unit, modifier: 
     }
 }
 
-/** Live layout and translucency controls. Values persist immediately. */
+/** Live panel settings. Values persist immediately. Landscape: two columns, so nothing needs scrolling. */
 @Composable
 private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: android.content.Context) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 38.u, end = 38.u, top = 56.u, bottom = 24.u),
-        verticalArrangement = Arrangement.spacedBy(10.u),
-    ) {
-        Text("Control Center", color = Color.White, fontSize = 22.us, fontWeight = FontWeight.SemiBold)
-        Text("Size · ${(value.scale * 100).toInt()}%", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
-        Slider(value.scale, { v -> ControlCenterPreferences.update(context) { it.copy(scale = v) } }, valueRange = 0.75f..1.2f)
-        Text("Horizontal position · ${value.offsetX.toInt()} dp", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
-        Slider(value.offsetX, { v -> ControlCenterPreferences.update(context) { it.copy(offsetX = v) } }, valueRange = -48f..48f)
-        Text("Vertical position · ${value.offsetY.toInt()} dp", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
-        Slider(value.offsetY, { v -> ControlCenterPreferences.update(context) { it.copy(offsetY = v) } }, valueRange = -48f..48f)
-        Text("Transparansi strip · ${(value.handleAlpha * 100).toInt()}%", color = Color.White.copy(alpha = 0.85f), fontSize = 13.us)
-        Slider(value.handleAlpha, { v -> ControlCenterPreferences.update(context) { it.copy(handleAlpha = v) } }, valueRange = 0f..1f)
+    val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val label = Color.White.copy(alpha = 0.85f)
+    val update: ((ControlCenterPreferences) -> ControlCenterPreferences) -> Unit = { ControlCenterPreferences.update(context, it) }
+
+    val panelBlock: @Composable () -> Unit = {
+        Text("Size · ${(value.scale * 100).toInt()}%", color = label, fontSize = 13.us)
+        Slider(value.scale, { v -> update { it.copy(scale = v) } }, valueRange = 0.75f..1.2f)
+        Text("Horizontal position · ${value.offsetX.toInt()} dp", color = label, fontSize = 13.us)
+        Slider(value.offsetX, { v -> update { it.copy(offsetX = v) } }, valueRange = -48f..48f)
+        Text("Vertical position · ${value.offsetY.toInt()} dp", color = label, fontSize = 13.us)
+        Slider(value.offsetY, { v -> update { it.copy(offsetY = v) } }, valueRange = -48f..48f)
+    }
+    val stripBlock: @Composable () -> Unit = {
+        Text("Transparansi strip · ${(value.handleAlpha * 100).toInt()}%", color = label, fontSize = 13.us)
+        Slider(value.handleAlpha, { v -> update { it.copy(handleAlpha = v) } }, valueRange = 0f..1f)
+        Text("Panjang strip · ${value.handleLength.toInt()} dp", color = label, fontSize = 13.us)
+        Slider(
+            value.handleLength,
+            { v -> update { it.copy(handleLength = v) } },
+            valueRange = ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH,
+        )
         Text("Changes are saved automatically", color = Color.White.copy(alpha = 0.55f), fontSize = 11.us)
         Text(
             "Reset",
@@ -388,6 +396,31 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
             fontSize = 14.us,
             modifier = Modifier.clip(RoundedCornerShape(50)).clickable { ControlCenterPreferences.reset(context) }.padding(horizontal = 16.u, vertical = 9.u),
         )
+    }
+
+    if (landscape) {
+        // The unit follows the screen width, which is huge in landscape; use a fixed dp-like unit here.
+        CompositionLocalProvider(LocalUnit provides 1.1f) {
+            Row(
+                Modifier.fillMaxSize().padding(start = 48.dp, end = 72.dp, top = 50.dp, bottom = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(36.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Control Center", color = Color.White, fontSize = 22.us, fontWeight = FontWeight.SemiBold)
+                    panelBlock()
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) { stripBlock() }
+            }
+        }
+    } else {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 38.u, end = 38.u, top = 56.u, bottom = 24.u),
+            verticalArrangement = Arrangement.spacedBy(10.u),
+        ) {
+            Text("Control Center", color = Color.White, fontSize = 22.us, fontWeight = FontWeight.SemiBold)
+            panelBlock()
+            stripBlock()
+        }
     }
 }
 

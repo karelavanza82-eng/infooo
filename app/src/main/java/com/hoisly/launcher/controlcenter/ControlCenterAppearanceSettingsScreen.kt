@@ -41,10 +41,15 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                 PrefSlider("Transparansi strip", value.handleAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v ->
                     save { it.copy(handleAlpha = v) }
                 }
+                PrefSlider(
+                    "Panjang strip", value.handleLength,
+                    ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH,
+                    { "${it.roundToInt()} dp" },
+                ) { v -> save { it.copy(handleLength = v) } }
             }
             SectionFooter(
                 "Garis tipis di bawah ikon status bar, sisi kanan. Ketuk untuk membuka Control Center, di portrait maupun landscape. " +
-                    "0% = tidak terlihat tapi tetap bisa diketuk.",
+                    "0% = tidak terlihat tapi tetap bisa diketuk. Area ketuk selalu sedikit lebih lebar dari garisnya.",
             )
         }
         item {

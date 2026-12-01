@@ -71,7 +71,7 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            if (i.action == Intent.ACTION_SCREEN_OFF) controller.closeNow()
+            if (i.action == Intent.ACTION_SCREEN_OFF) { controller.closeNow(); statusBarRevealed = false; com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false) }
             if (i.action == Intent.ACTION_SCREEN_OFF || i.action == Intent.ACTION_USER_PRESENT) {
                 com.hoisly.launcher.lockscreen.LockScreenPreferences.sessionActive = false
             }
@@ -152,7 +152,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                 updateHandle()
                 val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                 // Keep the custom status bar visible between the first and second landscape pulls.
-                com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(landscape && (expansion > 0.01f || controller.isOpen))
+                com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(landscape && (expansion > 0.01f || controller.isOpen || statusBarRevealed))
             }
         }
     }
@@ -207,6 +207,10 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (newConfig.orientation != Configuration.ORIENTATION_LANDSCAPE) {
+            statusBarRevealed = false
+            com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false)
+        }
         applyHandleGeometry()
     }
 
@@ -339,17 +343,26 @@ open class ShadeService : AccessibilityService(), TileHost {
                 setColor(android.graphics.Color.WHITE)
             }
         }
-        handle.addView(handlePill, FrameLayout.LayoutParams((92 * d).roundToInt(), (2.5f * d).roundToInt().coerceAtLeast(2), Gravity.CENTER))
+        handle.addView(handlePill, FrameLayout.LayoutParams((ControlCenterPreferences.state.value.handleLength * d).roundToInt(), (2.5f * d).roundToInt().coerceAtLeast(2), Gravity.CENTER))
         handle.contentDescription = "Buka Control Center"
-        handle.setOnClickListener {
-            ShadeBackdrop.sample(this)
-            tiles.refresh()
-            // Landscape has two stages: 1 = status bar only, 2 = the Control Center itself.
-            val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-            controller.open(if (landscape) 2f else 1f)
+        handle.setOnClickListener { onHandleTap() } // also serves TalkBack / accessibility clicks
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        var downX = 0f
+        var downY = 0f
+        handle.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY }
+                MotionEvent.ACTION_UP -> {
+                    val dy = e.rawY - downY
+                    val dx = e.rawX - downX
+                    if (dy > slop * 2 && dy > kotlin.math.abs(dx)) onHandleSwipe()
+                    else if (kotlin.math.abs(dy) <= slop * 2 && kotlin.math.abs(dx) <= slop * 2) v.performClick()
+                }
+            }
+            true
         }
         handleParams = WindowManager.LayoutParams(
-            (112 * d).roundToInt(), (28 * d).roundToInt(),
+            ((ControlCenterPreferences.state.value.handleLength + 24f) * d).roundToInt(), (28 * d).roundToInt(),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -364,11 +377,58 @@ open class ShadeService : AccessibilityService(), TileHost {
         updateHandle()
     }
 
+    /** True while Hoisly's status bar is kept on screen in landscape (it stays until the strip is tapped). */
+    private var statusBarRevealed = false
+
+    private fun setStatusBarRevealed(on: Boolean) {
+        statusBarRevealed = on
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(
+            landscape && (on || controller.isOpen || controller.expansion.value > 0.01f),
+        )
+    }
+
+    private fun barHiddenAtRestInLandscape(): Boolean {
+        val bar = com.hoisly.launcher.statusbar.StatusBarStore.state.value
+        return bar.enabled && bar.hideInLandscape
+    }
+
+    /**
+     * Swipe down on the strip. Only used in landscape, where games hide the phone's status bar and Hoisly's own
+     * bar is hidden at rest: the swipe reveals Hoisly's status bar and keeps it there until the strip is tapped.
+     * Portrait ignores swipes; the Control Center is opened by tapping the strip in both orientations.
+     */
+    private fun onHandleSwipe() {
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (landscape && barHiddenAtRestInLandscape() && !statusBarRevealed) setStatusBarRevealed(true)
+    }
+
+    /**
+     * Tap on the strip (portrait and landscape). If Hoisly's status bar was revealed by a landscape swipe,
+     * the tap hides it at once; otherwise the tap opens the Control Center.
+     */
+    private fun onHandleTap() {
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (landscape && statusBarRevealed) {
+            setStatusBarRevealed(false)
+            return
+        }
+        ShadeBackdrop.sample(this)
+        tiles.refresh()
+        // Landscape has two stages (1 = status bar only, 2 = the Control Center itself): go straight to 2.
+        controller.open(if (landscape) 2f else 1f)
+    }
+
     /** The touch box straddles the bottom edge of the status bar, so the line sits right under the icons. */
     private fun applyHandleGeometry(attach: Boolean = true) {
         if (!::handleParams.isInitialized) return
         val d = resources.displayMetrics.density
         handleParams.x = (12 * d).roundToInt()
+        val length = ControlCenterPreferences.state.value.handleLength
+        handleParams.width = ((length + 24f) * d).roundToInt()
+        if (::handlePill.isInitialized) {
+            (handlePill.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (length * d).roundToInt(); handlePill.layoutParams = it }
+        }
         handleParams.y = (statusBarHeight() - 14 * d).roundToInt().coerceAtLeast(0)
         if (attach && ::handle.isInitialized && handle.isAttachedToWindow) {
             try { wm.updateViewLayout(handle, handleParams) } catch (_: Exception) {}
