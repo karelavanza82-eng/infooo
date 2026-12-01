@@ -166,6 +166,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val appTransition: MutableStateFlow<AppTransition?> = MutableStateFlow(null)
     private var appTransitionIds: Long = 0
 
+    /**
+     * Id of the opening surface that has (almost) covered the screen. The app is started only then, so its
+     * window can never pop over a half-grown card (that was the visible "skip" at the end of the animation).
+     */
+    val appSurfaceNearFull: MutableStateFlow<Long> = MutableStateFlow(0L)
+
     /** Starts the surface growing out of the icon at [bounds] (window pixels). */
     fun beginAppTransition(bounds: Rect, icon: ImageBitmap?) {
         appTransition.value = AppTransition(++appTransitionIds, AppTransitionPhase.Opening, bounds, icon, iconSurfaceColor(icon))

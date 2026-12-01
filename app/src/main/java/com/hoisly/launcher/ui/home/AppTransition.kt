@@ -80,8 +80,9 @@ private val NoLaunchSource: State<Rect?> = mutableStateOf(null)
  * value, so it is a single continuous motion that can be played backwards for closing.
  */
 object SignatureMotion {
-    const val OPEN_MS = 680
-    const val CLOSE_MS = 430
+    /** Fixed duration, independent of the animation-speed setting: same feel for every app, open and close. */
+    const val OPEN_MS = 600
+    const val CLOSE_MS = 600
     /** Largest tilt of the card, in degrees, reached around the middle of the motion. */
     const val MAX_TILT_DEG = 5.5f
     /** How much the icon shrinks right after the tap before it swells (fraction of its size). */
@@ -89,31 +90,14 @@ object SignatureMotion {
     /** Size lags position (exponent > 1), so the icon travels a little before the card swells. */
     const val SIZE_LAG = 1.3f
 
-    private const val SPRING_STIFFNESS = 110f
-    private const val SPRING_DAMPING = 0.88f
-
-    /** Created once: nothing here is allocated per frame. */
-    val closeEasing: Easing = CubicBezierEasing(0.30f, 0f, 0.12f, 1f)
-
-    /** Damped spring (under 0.5% overshoot) as a time-based easing for opening. */
-    fun openEasing(durationMs: Long): Easing {
-        val w = kotlin.math.sqrt(SPRING_STIFFNESS)
-        val wd = w * kotlin.math.sqrt(1f - SPRING_DAMPING * SPRING_DAMPING)
-        val k = SPRING_DAMPING * w
-        return Easing { fraction ->
-            if (fraction >= 1f) 1f
-            else {
-                val t = fraction * durationMs / 1000f
-                (1f - kotlin.math.exp(-k * t) * (kotlin.math.cos(wd * t) + (k / wd) * kotlin.math.sin(wd * t)))
-            }
-        }
-    }
+    /** Created once. Keeps moving until the very last frame (no long dead tail), so nothing "skips" at the end. */
+    val openEasing: Easing = CubicBezierEasing(0.40f, 0f, 0.20f, 1f)
+    val closeEasing: Easing = CubicBezierEasing(0.40f, 0f, 0.20f, 1f)
 }
 
 @Composable
 fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, AnimationVector1D>) {
     val current by vm.appTransition.collectAsStateWithLifecycle()
-    val settings by vm.settings.state.collectAsStateWithLifecycle()
     val transition = current
     val outgoing by vm.appTransitionOut.collectAsStateWithLifecycle()
     // Surface of an app cancelled by tapping another icon: shrinks away while the new one grows.
@@ -123,14 +107,13 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
     // endOutgoing never ran and a half-grown coloured surface stayed on screen.
     val outScope = rememberCoroutineScope()
     val outJob = remember { arrayOfNulls<Job>(1) }
-    val speedFactor = (1.35f - settings.animationSpeedPercent.coerceIn(0, 100) / 100f * 0.7f).coerceIn(0.55f, 1.35f)
     // The canvas is not necessarily at window (0,0); icon bounds are window pixels.
     var canvasOrigin by remember { mutableStateOf(Offset.Zero) }
 
-    LaunchedEffect(transition?.id, transition?.phase, speedFactor) {
+    LaunchedEffect(transition?.id, transition?.phase) {
         val t = transition ?: return@LaunchedEffect
-        val duration = (SignatureMotion.OPEN_MS * speedFactor).roundToInt().coerceAtLeast(1)
-        val closeDuration = (SignatureMotion.CLOSE_MS * speedFactor).roundToInt().coerceAtLeast(1)
+        val duration = SignatureMotion.OPEN_MS
+        val closeDuration = SignatureMotion.CLOSE_MS
         when (t.phase) {
             AppTransitionPhase.Opening -> {
                 val out = vm.appTransitionOut.value
@@ -139,12 +122,14 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                     outJob[0]?.cancel()
                     outProgress.snapTo(progress.value)
                     outJob[0] = outScope.launch {
-                        outProgress.animateTo(0f, tween((170 * speedFactor).roundToInt().coerceAtLeast(1)))
+                        outProgress.animateTo(0f, tween(170))
                         vm.endOutgoing(out.id)
                     }
                 }
                 progress.snapTo(0f)
-                progress.animateTo(1f, tween(duration, easing = SignatureMotion.openEasing(duration.toLong())))
+                progress.animateTo(1f, tween(duration, easing = SignatureMotion.openEasing))
+                // The card now covers the screen completely: only now may the app window appear.
+                vm.appSurfaceNearFull.value = t.id
             }
             AppTransitionPhase.Closing -> {
                 progress.animateTo(0f, tween(closeDuration, easing = SignatureMotion.closeEasing))
