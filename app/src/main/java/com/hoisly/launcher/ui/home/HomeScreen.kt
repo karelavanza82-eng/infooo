@@ -315,7 +315,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                         scaleY = fx.contentScale
                         transformOrigin = TransformOrigin(0.5f, 0.5f)
                         alpha = fx.contentAlpha
-                        val blurPx = fx.contentBlurDp * density
+                        val blurPx = fx.contentBlurDp * density.density
                         renderEffect = if (blurPx > 0.5f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
                     } else if (ios27Launch && transition != null) {
                         // Launchii Zoom In enlarges Hoisly Home around the tapped icon as the app card grows.
