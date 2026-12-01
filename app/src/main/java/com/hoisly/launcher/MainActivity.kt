@@ -2,6 +2,7 @@ package com.hoisly.launcher
 
 import com.hoisly.launcher.ui.theme.Motion
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import android.Manifest
 import android.content.ContentUris
@@ -49,6 +50,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import androidx.activity.compose.setContent
 import com.hoisly.launcher.data.AppInfo
 import com.hoisly.launcher.island.NotificationBadgeFeed
@@ -350,20 +352,37 @@ class MainActivity : ComponentActivity(), LauncherActions {
      * surface back into the icon ([onResume]).
      */
     private fun launchThroughSurface(app: AppInfo, bounds: Rect, source: android.graphics.Rect, replace: Boolean = false) {
-        // Tapping another icon cancels the previous pending launch: its app never starts.
+        // Cancel a previous pending launch before loading the next icon.
         launchJob?.cancel()
         appStarted = false
         launchTargetKey = app.key
-        val icon = icons.cached(app, iconSizePx)
-        if (replace) vm.switchAppTransition(bounds, icon) else vm.beginAppTransition(bounds, icon)
         launchJob = lifecycleScope.launch {
-            delay(Motion.APP_LEAD_MS)
-            // The icon-origin surface is the only opening animation. Explicitly disable
-            // the app-window transition (0, 0) so Android cannot add a second animation on top.
-            // The solid-color splash style also prevents a centered app icon from scaling/fading.
+            // cached() is intentionally non-blocking and may return null for an icon that has
+            // never been drawn. Starting the surface with that null icon painted a black card.
+            // Resolve the real icon first; keep Home visible while it loads.
+            val icon = try {
+                icons.load(app, iconSizePx)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            if (!isActive) return@launch
+
             val options = ActivityOptions.makeCustomAnimation(this@MainActivity, 0, 0)
                 .withoutSplashAnimation()
                 .toBundle()
+
+            // Never show a blank/black transition if the icon cannot be resolved. Launch normally.
+            if (icon == null) {
+                if (startApp(app, source, options)) appStarted = true
+                return@launch
+            }
+
+            if (replace) vm.switchAppTransition(bounds, icon) else vm.beginAppTransition(bounds, icon)
+            delay(Motion.APP_LEAD_MS)
+            // The icon-origin surface is the only opening animation. Explicitly disable
+            // the app-window transition (0, 0) so Android cannot add a second animation on top.
             if (!startApp(app, source, options)) {
                 vm.beginAppClosing()
                 return@launch
