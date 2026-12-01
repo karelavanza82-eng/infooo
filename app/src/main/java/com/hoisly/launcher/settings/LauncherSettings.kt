@@ -66,6 +66,7 @@ class LauncherSettings private constructor(context: Context) {
             putBoolean(KEY_RESUME_ANIM, next.resumeAnimation)
             putInt(KEY_ANIMATION_SPEED, next.animationSpeedPercent)
             putString(KEY_APP_ANIMATION_STYLE, next.appAnimationStyle)
+            putString(KEY_UNLOCK_ANIMATION_STYLE, next.unlockAnimationStyle)
             com.hoisly.launcher.ui.theme.Motion.setSpeedPercent(next.animationSpeedPercent)
             putFloat(KEY_GLASS_TINT, next.glassTint)
             putBoolean(KEY_GLASS_EDGE, next.glassEdge)
@@ -204,6 +205,9 @@ class LauncherSettings private constructor(context: Context) {
         val supported = setOf("HOISLY", "IOS27", "AURA", "SHUTTER", "ORBIT", "ANTICIPATE", "SCAN", "MIST")
         it.copy(appAnimationStyle = value.takeIf { key -> key in supported } ?: "HOISLY")
     }
+    fun setUnlockAnimationStyle(value: String): Unit = update {
+        it.copy(unlockAnimationStyle = value.takeIf { key -> key in UNLOCK_ANIMATION_STYLES } ?: "BLOOM")
+    }
     fun setPageTransition(value: PageTransition): Unit = update { it.copy(pageTransition = value) }
     fun setTextScale(value: Float): Unit = update { it.copy(textScale = value) }
     fun setLayoutLocked(value: Boolean): Unit = update { it.copy(layoutLocked = value) }
@@ -277,6 +281,9 @@ class LauncherSettings private constructor(context: Context) {
         appAnimationStyle = prefs.getString(KEY_APP_ANIMATION_STYLE, "HOISLY")
             ?.takeIf { it in setOf("HOISLY", "IOS27", "AURA", "SHUTTER", "ORBIT", "ANTICIPATE", "SCAN", "MIST") }
             ?: "HOISLY",
+        unlockAnimationStyle = prefs.getString(KEY_UNLOCK_ANIMATION_STYLE, "BLOOM")
+            ?.takeIf { it in UNLOCK_ANIMATION_STYLES }
+            ?: "BLOOM",
         glassTint = prefs.getFloat(KEY_GLASS_TINT, Defaults.glassTint),
         glassEdge = prefs.getBoolean(KEY_GLASS_EDGE, Defaults.glassEdge),
         glassMode = GlassMode.fromStored(prefs.getString(KEY_GLASS_MODE, null), Defaults.glassMode),
@@ -393,6 +400,8 @@ class LauncherSettings private constructor(context: Context) {
         private const val KEY_RESUME_ANIM = "resume_animation"
         private const val KEY_ANIMATION_SPEED = "animation_speed_percent"
         private const val KEY_APP_ANIMATION_STYLE = "app_animation_style"
+        private const val KEY_UNLOCK_ANIMATION_STYLE = "unlock_animation_style"
+        private val UNLOCK_ANIMATION_STYLES = setOf("BLOOM", "FROST", "BLUR")
         private const val KEY_HIDDEN = "hidden_apps"
         private const val KEY_LABELS = "custom_labels"
         private const val KEY_ICONS = "custom_icons"
@@ -438,7 +447,7 @@ class LauncherSettings private constructor(context: Context) {
         private val LOOK_KEYS: Set<String> = setOf(
             KEY_BLUR, KEY_CUSTOM_TEXT, KEY_TEXT_SCALE, KEY_LABEL_SPACING,
             KEY_GRID_SIDE, KEY_GRID_TOP, KEY_GRID_BOTTOM, KEY_GRID_ALIGNMENT,
-            KEY_TRANSITION, KEY_OPEN_ANIM, KEY_RESUME_ANIM, KEY_ANIMATION_SPEED, KEY_APP_ANIMATION_STYLE,
+            KEY_TRANSITION, KEY_OPEN_ANIM, KEY_RESUME_ANIM, KEY_ANIMATION_SPEED, KEY_APP_ANIMATION_STYLE, KEY_UNLOCK_ANIMATION_STYLE,
             KEY_GLASS_TINT, KEY_GLASS_EDGE, KEY_GLASS_MODE, KEY_GLASS_REFRACTION, KEY_GLASS_TILT,
             KEY_HOME_BLUR, KEY_HOME_BLUR_RADIUS, KEY_MENU_DIM,
             KEY_ICON_SCALE, KEY_ICON_CORNER, KEY_SHOW_LABELS, KEY_ICON_APPEARANCE,

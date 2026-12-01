@@ -15,10 +15,6 @@ data class LockScreenPreferences(
     val enabled: Boolean = false,
     /** Wallpaper picked by the user; empty = the system wallpaper. */
     val wallpaperUri: String = "",
-    /** Wallpaper blur strength, 0..100 percent. */
-    val wallpaperBlurPercent: Float = 0f,
-    /** Slow ambient wallpaper motion. */
-    val wallpaperMoving: Boolean = false,
     /** 0 = almost fully transparent glass clock, 1 = bright solid white clock. */
     val clockBrightness: Float = DEFAULT_CLOCK_BRIGHTNESS,
     /**
@@ -43,7 +39,6 @@ data class LockScreenPreferences(
 ) {
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
-        wallpaperBlurPercent = wallpaperBlurPercent.coerceIn(0f, 100f),
         clockOffsetY = clockOffsetY.coerceIn(MIN_CLOCK_OFFSET_Y, MAX_CLOCK_OFFSET_Y),
         preset = LockPreset.from(preset).id,
         ownerName = ownerName.take(MAX_LOCK_TEXT),
@@ -54,8 +49,6 @@ data class LockScreenPreferences(
         private const val FILE = "hoisly_lockscreen"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_WALLPAPER = "v2_wallpaper_uri"
-        private const val KEY_WALLPAPER_BLUR = "wallpaper_blur_percent"
-        private const val KEY_WALLPAPER_MOVING = "wallpaper_moving"
         private const val KEY_BRIGHTNESS = "v3_clock_brightness"
         private const val KEY_CLOCK_OFFSET = "v4_clock_offset_y"
         private const val KEY_SHIZUKU_LOCK = "shizuku_lock"
@@ -98,8 +91,6 @@ data class LockScreenPreferences(
             mutable.value = LockScreenPreferences(
                 enabled = p.getBoolean(KEY_ENABLED, d.enabled),
                 wallpaperUri = p.getString(KEY_WALLPAPER, d.wallpaperUri) ?: d.wallpaperUri,
-                wallpaperBlurPercent = p.getFloat(KEY_WALLPAPER_BLUR, d.wallpaperBlurPercent),
-                wallpaperMoving = p.getBoolean(KEY_WALLPAPER_MOVING, d.wallpaperMoving),
                 clockBrightness = p.getFloat(KEY_BRIGHTNESS, d.clockBrightness),
                 clockOffsetY = p.getFloat(KEY_CLOCK_OFFSET, d.clockOffsetY),
                 shizukuLock = p.getBoolean(KEY_SHIZUKU_LOCK, d.shizukuLock),
@@ -131,8 +122,6 @@ data class LockScreenPreferences(
             context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
                 .putBoolean(KEY_ENABLED, n.enabled)
                 .putString(KEY_WALLPAPER, n.wallpaperUri)
-                .putFloat(KEY_WALLPAPER_BLUR, n.wallpaperBlurPercent)
-                .putBoolean(KEY_WALLPAPER_MOVING, n.wallpaperMoving)
                 .putFloat(KEY_BRIGHTNESS, n.clockBrightness)
                 .putFloat(KEY_CLOCK_OFFSET, n.clockOffsetY)
                 .putBoolean(KEY_SHIZUKU_LOCK, n.shizukuLock)

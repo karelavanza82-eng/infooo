@@ -1,6 +1,9 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -44,6 +47,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,12 +56,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -72,6 +75,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hoisly.launcher.controlcenter.MediaRepo
 import com.hoisly.launcher.controlcenter.NotifListener
+import com.hoisly.launcher.ui.home.UnlockMotion
+import com.hoisly.launcher.ui.home.UnlockStyle
+import com.hoisly.launcher.ui.home.drawUnlockOverlay
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -97,7 +104,15 @@ class LockActions(
  * Nothing is customisable except the wallpaper and the clock brightness (long-press the screen).
  */
 @Composable
-fun HoislyLockScreen(actions: LockActions, torchOn: Boolean, settingsSignal: Int) {
+fun HoislyLockScreen(
+    actions: LockActions,
+    torchOn: Boolean,
+    settingsSignal: Int,
+    /** Set when the device was unlocked: the lock screen plays its half of the unlock animation. */
+    exit: UnlockExit? = null,
+    /** Called once the lock half of the animation has finished; the Activity closes then. */
+    onExitDone: () -> Unit = {},
+) {
     val base = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         // Responsive: the layout was tuned on a 390 x 844 dp phone. Every dp / sp inside is scaled by how much
@@ -106,7 +121,7 @@ fun HoislyLockScreen(actions: LockActions, torchOn: Boolean, settingsSignal: Int
         val scale = minOf(maxWidth.value / REF_WIDTH_DP, maxHeight.value / REF_HEIGHT_DP).coerceIn(MIN_SCALE, MAX_SCALE)
         val scaled = Density(base.density * scale, fontScale = base.fontScale.coerceIn(0.85f, 1.15f))
         CompositionLocalProvider(LocalDensity provides scaled) {
-            LockScreenContent(actions, torchOn, settingsSignal)
+            LockScreenContent(actions, torchOn, settingsSignal, exit, onExitDone)
         }
     }
 }
@@ -118,13 +133,12 @@ private const val MAX_SCALE = 1.35f
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSignal: Int) {
+private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSignal: Int, exit: UnlockExit?, onExitDone: () -> Unit) {
     val context = LocalContext.current
     val prefs by LockScreenPreferences.state.collectAsState()
     val mediaList by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
     val wallpaper by rememberLockWallpaper(prefs.wallpaperUri)
-    val tilt = rememberLockTilt(prefs.wallpaperMoving)
     val battery = rememberBattery(context)
     val preset = LockPreset.from(prefs.preset)
     val weather = rememberLockWeather()
@@ -134,6 +148,19 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     var expanded by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(settingsSignal > 0) }
     val requestUnlock = { actions.unlock() }
+    // Lock half of the unlock animation (see UnlockMotion): 0 -> 1 over lockMs, then the Activity closes.
+    val exitStyle = remember(exit) { exit?.let { UnlockStyle.from(it.style) } }
+    val exitProgress = remember { Animatable(0f) }
+    val exitFx = remember(exitStyle) { derivedStateOf { exitStyle?.let { UnlockMotion.lockFx(it, exitProgress.value) } } }
+    val exitDone by rememberUpdatedState(onExitDone)
+    LaunchedEffect(exit) {
+        val request = exit ?: return@LaunchedEffect
+        val style = UnlockStyle.from(request.style)
+        val ms = (UnlockMotion.lockMs(style) * UnlockMotion.speedFactor(request.speedPercent)).roundToInt().coerceAtLeast(1)
+        exitProgress.snapTo(0f)
+        exitProgress.animateTo(1f, tween(ms, easing = LinearEasing))
+        exitDone()
+    }
     LaunchedEffect(settingsSignal) { if (settingsSignal > 0) showSettings = true }
     LaunchedEffect(Unit) {
         while (true) {
@@ -166,24 +193,29 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             Modifier.fillMaxSize().background(Color.Black)
                 .onSizeChanged { backdrop.rootSize = it }
                 .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}, onLongClick = { showSettings = true })
-                ,
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = { if (dragDistance > unlockThresholdPx) requestUnlock(); dragDistance = 0f },
+                        onDragCancel = { dragDistance = 0f },
+                        onVerticalDrag = { _, delta -> dragDistance = (dragDistance - delta).coerceAtLeast(0f) },
+                    )
+                },
         ) {
             val screenHeight = maxHeight
             val current = wallpaper
-            if (current != null) {
-                Image(
-                    current, null,
-                    Modifier.fillMaxSize()
-                        .graphicsLayer {
-                            translationX = if (prefs.wallpaperMoving) (tilt.x * LOCK_MOTION_MAX_DP).dp.toPx() else 0f
-                            translationY = if (prefs.wallpaperMoving) (tilt.y * LOCK_MOTION_MAX_DP).dp.toPx() else 0f
-                            scaleX = if (prefs.wallpaperMoving) 1.055f else 1f
-                            scaleY = if (prefs.wallpaperMoving) 1.055f else 1f
-                        }
-                        .blur((prefs.wallpaperBlurPercent * 0.24f).dp),
-                    contentScale = ContentScale.Crop,
-                )
-            }
+            if (current != null) Image(
+                current, null,
+                Modifier.fillMaxSize().graphicsLayer {
+                    val fx = exitFx.value
+                    if (fx != null) {
+                        scaleX = fx.wallpaperScale
+                        scaleY = fx.wallpaperScale
+                        val blur = fx.wallpaperBlurDp * density
+                        if (blur > 0.5f) renderEffect = BlurEffect(blur, blur, TileMode.Clamp)
+                    }
+                },
+                contentScale = ContentScale.Crop,
+            )
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                 0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
             )))
@@ -192,6 +224,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     .graphicsLayer {
                         translationY = -dragDistance * .35f
                         alpha = (1f - dragDistance / (unlockThresholdPx * 2.1f)).coerceIn(.3f, 1f)
+                        val fx = exitFx.value
+                        if (fx != null) {
+                            scaleX = fx.contentScale
+                            scaleY = fx.contentScale
+                            alpha *= fx.contentAlpha
+                        }
                     },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -222,7 +260,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     notifications = if (prefs.showNotifications) notifications else emptyList(),
                     expanded = expanded,
                     onExpandedChange = { expanded = it },
-                    onDismiss = { item -> NotifListener.instance?.dismiss(item) },
                     modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                 )
                 if (preset == LockPreset.IOS_GLASS) {
@@ -233,14 +270,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         onTorch = actions.toggleTorch,
                         onCamera = actions.openCamera,
                         onNotifications = { if (notifications.size > 1) expanded = !expanded },
-                        modifier = Modifier.pointerInput(Unit) {
-                            var swipe = 0f
-                            detectVerticalDragGestures(
-                                onDragEnd = { if (swipe < -unlockThresholdPx) requestUnlock(); swipe = 0f },
-                                onDragCancel = { swipe = 0f },
-                                onVerticalDrag = { _, delta -> swipe += delta },
-                            )
-                        },
                     )
                 } else {
                     PresetBottomControls(
@@ -253,6 +282,14 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         onNotifications = { if (notifications.size > 1) expanded = !expanded },
                     )
                 }
+            }
+            if (exitStyle != null) {
+                Spacer(
+                    Modifier.fillMaxSize().drawBehind {
+                        val fx = exitFx.value ?: return@drawBehind
+                        drawUnlockOverlay(fx.glowAlpha, fx.glowRadius, fx.frontY, fx.veilAlpha)
+                    },
+                )
             }
             if (showSettings) LockQuickSettings(prefs, onWallpaper = actions.pickWallpaper, onDismiss = { showSettings = false })
         }
@@ -270,8 +307,6 @@ private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> U
     var offsetY by remember { mutableFloatStateOf(prefs.clockOffsetY) }
     var owner by remember { mutableStateOf(prefs.ownerName) }
     var banner by remember { mutableStateOf(prefs.bannerText) }
-    var blurPercent by remember { mutableFloatStateOf(prefs.wallpaperBlurPercent) }
-    var moving by remember { mutableStateOf(prefs.wallpaperMoving) }
     val current = LockPreset.from(prefs.preset)
     val sliderColors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = .25f))
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -344,35 +379,7 @@ private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> U
                     )
                     Text("Bawah", color = Color.White.copy(alpha = .55f), fontSize = 12.sp)
                 }
-                SheetButton("Pilih wallpaper dari galeri") { onDismiss(); onWallpaper() }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Moving wallpaper", color = Color.White, fontSize = 14.sp)
-                        Text("Gerakan pelan seperti efek parallax", color = Color.White.copy(alpha = .55f), fontSize = 11.sp)
-                    }
-                    Switch(
-                        checked = moving,
-                        onCheckedChange = {
-                            moving = it
-                            LockScreenPreferences.update(context) { p -> p.copy(wallpaperMoving = it) }
-                        },
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF5577AA)),
-                    )
-                }
-                Text("Blur wallpaper", color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Slider(
-                        value = blurPercent,
-                        onValueChange = {
-                            blurPercent = it
-                            LockScreenPreferences.update(context) { p -> p.copy(wallpaperBlurPercent = it) }
-                        },
-                        valueRange = 0f..100f,
-                        modifier = Modifier.weight(1f).padding(end = 10.dp),
-                        colors = sliderColors,
-                    )
-                    Text("${blurPercent.toInt()}%", color = Color.White, fontSize = 13.sp)
-                }
+                SheetButton("Ganti wallpaper") { onDismiss(); onWallpaper() }
                 if (prefs.wallpaperUri.isNotBlank()) {
                     SheetButton("Pakai wallpaper sistem") { LockScreenPreferences.update(context) { it.copy(wallpaperUri = "") } }
                 }

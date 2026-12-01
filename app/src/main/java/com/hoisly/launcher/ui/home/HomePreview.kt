@@ -73,6 +73,7 @@ fun HomePreview(
     wallpaper: ImageBitmap?,
     modifier: Modifier = Modifier,
     prefs: SettingsState = LocalSettingsState.current,
+    showWallpaper: Boolean = true,
 ) {
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize
@@ -94,7 +95,9 @@ fun HomePreview(
                         scaleY = scale
                     },
             ) {
-                if (wallpaper != null) {
+                if (!showWallpaper) {
+                    // The caller draws the wallpaper itself (animation previews move it separately from the icons).
+                } else if (wallpaper != null) {
                     Image(wallpaper, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
                 } else {
                     Box(

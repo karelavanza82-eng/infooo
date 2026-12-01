@@ -232,8 +232,15 @@ class MainActivity : ComponentActivity(), LauncherActions {
             returning = true
             closing = vm.beginAppClosing()
         }
-        // The surface shrinks into the icon; otherwise the icons zoom into place.
-        if (returning && !closing) vm.returnedHome.tryEmit(Unit)
+        // Back in front because the Hoisly lock screen was unlocked: Home plays the second half of the unlock
+        // animation. Otherwise the surface shrinks into the icon, or the icons zoom into place.
+        val unlockStyle = com.hoisly.launcher.lockscreen.UnlockHandoff.consume()
+        if (unlockStyle != null) {
+            vm.pendingUnlockStyle = unlockStyle
+            vm.unlockedHome.tryEmit(unlockStyle)
+        } else if (returning && !closing) {
+            vm.returnedHome.tryEmit(Unit)
+        }
     }
 
     override fun onStart() {

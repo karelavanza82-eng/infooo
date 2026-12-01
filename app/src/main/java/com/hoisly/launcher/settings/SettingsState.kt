@@ -64,6 +64,8 @@ data class SettingsState(
     val animationSpeedPercent: Int = 30,
     /** App launch/return animation preset: HOISLY, IOS27, AURA, SHUTTER, ORBIT, ANTICIPATE, SCAN or MIST. */
     val appAnimationStyle: String = "HOISLY",
+    /** Animation played on Home right after the Hoisly lock screen is unlocked: BLOOM, FROST or BLUR. */
+    val unlockAnimationStyle: String = "BLOOM",
 
     /** Opacity of the white tint laid over glass surfaces, see [MAX_GLASS_TINT]. */
     val glassTint: Float = DEFAULT_GLASS_TINT,

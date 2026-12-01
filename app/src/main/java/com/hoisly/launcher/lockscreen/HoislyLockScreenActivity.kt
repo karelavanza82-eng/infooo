@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -26,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.hoisly.launcher.settings.LauncherSettings
 
 /**
  * Hoisly's own lock-screen surface, shown above Android's keyguard.
@@ -36,6 +38,13 @@ class HoislyLockScreenActivity : ComponentActivity() {
     private var torchOn by mutableStateOf(false)
     private var settingsSignal by mutableIntStateOf(0)
     private var torchId: String? = null
+
+    /** Set when the device was unlocked: the Compose screen then plays its half of the unlock animation. */
+    private var unlockExit by mutableStateOf<UnlockExit?>(null)
+    private var exitStarted = false
+    private var closed = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val closeRunnable = Runnable { closeNow() }
 
     private val torchCallback = object : CameraManager.TorchCallback() {
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
@@ -51,19 +60,41 @@ class HoislyLockScreenActivity : ComponentActivity() {
         if (uri != null) {
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             LockScreenPreferences.update(this) { it.copy(wallpaperUri = uri.toString()) }
-            // Open Hoisly's wallpaper-apply panel immediately after the gallery selection.
-            settingsSignal += 1
         }
     }
 
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            LockScreenShizuku.release(this@HoislyLockScreenActivity)
-            LockScreenPreferences.resumeGuard()
-            LockScreenPreferences.sessionActive = false
-            LockWallpaperCache.clear()
-            finishAndRemoveTask()
+            beginUnlockExit()
         }
+    }
+
+    /**
+     * The device is unlocked: play the lock half of the chosen unlock animation, then close. Home plays the
+     * other half (see [UnlockHandoff]). Safe to call from several places; only the first call does anything.
+     */
+    private fun beginUnlockExit() {
+        if (exitStarted || closed) return
+        exitStarted = true
+        LockScreenShizuku.release(this)
+        LockScreenPreferences.resumeGuard()
+        LockScreenPreferences.sessionActive = false
+        val settings = LauncherSettings.get(this).state.value
+        UnlockHandoff.arm(settings.unlockAnimationStyle)
+        unlockExit = UnlockExit(settings.unlockAnimationStyle, settings.animationSpeedPercent)
+        // Never leave the lock screen up if the animation cannot run (screen turned off, window not drawn).
+        handler.postDelayed(closeRunnable, EXIT_SAFETY_MS)
+    }
+
+    private fun closeNow() {
+        if (closed) return
+        closed = true
+        handler.removeCallbacks(closeRunnable)
+        LockWallpaperCache.clear()
+        finishAndRemoveTask()
+        // The animation already ended on the last frame Home continues from: no system transition on top of it.
+        if (Build.VERSION.SDK_INT >= 34) overrideActivityTransition(android.app.Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        else @Suppress("DEPRECATION") overridePendingTransition(0, 0)
     }
 
     /** Keeps this task out of Recents. The manifest flag alone is ignored by some ROMs (HiOS / XOS). */
@@ -87,6 +118,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         LockScreenPreferences.init(this)
+        UnlockHandoff.clear()
         hideFromRecents()
         // Back must not drop the user out of the lock screen while the device is locked.
         onBackPressedDispatcher.addCallback(this) { if (!deviceLocked()) finishAndRemoveTask() }
@@ -105,6 +137,8 @@ class HoislyLockScreenActivity : ComponentActivity() {
                 ),
                 torchOn = torchOn,
                 settingsSignal = settingsSignal,
+                exit = unlockExit,
+                onExitDone = { closeNow() },
             )
         }
     }
@@ -163,6 +197,7 @@ class HoislyLockScreenActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(closeRunnable)
         runCatching { unregisterReceiver(unlockReceiver) }
         if (isFinishing) LockScreenShizuku.release(this)
         super.onDestroy()
@@ -203,16 +238,12 @@ class HoislyLockScreenActivity : ComponentActivity() {
     private fun requestSystemUnlock() {
         val keyguard = getSystemService(KeyguardManager::class.java)
         if (keyguard?.isKeyguardLocked != true) {
-            LockScreenPreferences.sessionActive = false
-            finishAndRemoveTask()
+            beginUnlockExit()
             return
         }
         keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
             override fun onDismissSucceeded() {
-                LockScreenShizuku.release(this@HoislyLockScreenActivity)
-                LockScreenPreferences.resumeGuard()
-                LockScreenPreferences.sessionActive = false
-                finishAndRemoveTask()
+                beginUnlockExit()
             }
 
             override fun onDismissCancelled() {
@@ -228,5 +259,8 @@ class HoislyLockScreenActivity : ComponentActivity() {
     companion object {
         /** Starts the lock screen with its small settings sheet (wallpaper + clock brightness) open. */
         const val EXTRA_EDIT = "com.hoisly.launcher.lockscreen.EXTRA_EDIT"
+
+        /** Longest the lock screen waits for its half of the unlock animation before closing anyway. */
+        private const val EXIT_SAFETY_MS = 1_200L
     }
 }

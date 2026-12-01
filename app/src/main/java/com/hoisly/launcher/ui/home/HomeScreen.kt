@@ -4,6 +4,12 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.pm.ShortcutInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
@@ -233,6 +239,31 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         }
     }
 
+    // Second half of the unlock animation (the lock screen plays the first half): see UnlockMotion. Both values
+    // are read only in layer / draw blocks, so the animation never recomposes the home screen.
+    val unlockStyle = remember { mutableStateOf<UnlockStyle?>(null) }
+    val unlockProgress = remember { Animatable(0f) }
+    val speedPercent by rememberUpdatedState(settings.animationSpeedPercent)
+    LaunchedEffect(vm) {
+        suspend fun playUnlock(key: String) {
+            val style = UnlockStyle.from(key)
+            val ms = (UnlockMotion.homeMs(style) * UnlockMotion.speedFactor(speedPercent)).roundToInt().coerceAtLeast(1)
+            unlockProgress.snapTo(0f)
+            unlockStyle.value = style
+            unlockProgress.animateTo(1f, tween(ms, easing = LinearEasing))
+            unlockStyle.value = null
+        }
+        // Home was not composed yet when the unlock happened (cold start): play the stored cue once.
+        vm.pendingUnlockStyle?.let { key ->
+            vm.pendingUnlockStyle = null
+            playUnlock(key)
+        }
+        vm.unlockedHome.collect { key ->
+            vm.pendingUnlockStyle = null
+            playUnlock(key)
+        }
+    }
+
     // 0 = sharp, 1 = fully blurred. Read only in layer blocks: it never recomposes the screen.
     val overlayOpen = appTransition?.phase == AppTransitionPhase.Opening || menu != null || openFolder != null || search != null || openGroupId != null || chooserApp != null || gallery
     val ios27Launch = appTransition != null && settings.appAnimationStyle == "IOS27"
@@ -269,13 +300,24 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                     .drawBehind { drawRect(Color.Black.copy(alpha = settings.wallpaperDim)) },
             )
         }
+        // Unlock animation: blurred / zoomed copy of the wallpaper under the icons.
+        UnlockWallpaperLayer(homeWallpaper, unlockStyle, unlockProgress.asState())
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
                     val p = resume.value
                     val transition = currentAppTransition
-                    if (ios27Launch && transition != null) {
+                    val unlocking = unlockStyle.value
+                    if (unlocking != null) {
+                        val fx = UnlockMotion.homeFx(unlocking, unlockProgress.value)
+                        scaleX = fx.contentScale
+                        scaleY = fx.contentScale
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                        alpha = fx.contentAlpha
+                        val blurPx = fx.contentBlurDp * density
+                        renderEffect = if (blurPx > 0.5f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
+                    } else if (ios27Launch && transition != null) {
                         // Launchii Zoom In enlarges Hoisly Home around the tapped icon as the app card grows.
                         val scale = 1f + (LaunchiiAppMotion.HOME_ZOOM - 1f) * appProgress.value
                         scaleX = scale
@@ -423,6 +465,9 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
             }
             BlurredHomeCopy(homeLayer, homeWallpaper, blur, (if (ios27Launch) settings.homeBlurRadius.coerceAtLeast(18f) else settings.homeBlurRadius).dp, Modifier.matchParentSize())
         }
+
+        // Unlock animation: glow (Bloom Zoom) and frosted veil (Frost Veil) above the icons.
+        UnlockOverlayLayer(unlockStyle, unlockProgress.asState())
 
         HomeOverlays(
             vm = vm,

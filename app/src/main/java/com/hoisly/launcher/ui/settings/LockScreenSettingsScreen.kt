@@ -44,7 +44,6 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     val status by LockScreenPreferences.lastLaunch.collectAsState()
     var brightness by remember { mutableFloatStateOf(prefs.clockBrightness) }
     var clockOffset by remember { mutableFloatStateOf(prefs.clockOffsetY) }
-    var wallpaperBlur by remember { mutableFloatStateOf(prefs.wallpaperBlurPercent) }
     // One Shizuku grant for all of Hoisly: if Hide Status Bar already got it, nothing more to approve here.
     var shizukuReady by remember { mutableStateOf(com.hoisly.launcher.statusbar.CleanBarController.hasPermission()) }
     LaunchedEffect(Unit) {
@@ -55,7 +54,6 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     }
     LaunchedEffect(prefs.clockBrightness) { brightness = prefs.clockBrightness }
     LaunchedEffect(prefs.clockOffsetY) { clockOffset = prefs.clockOffsetY }
-    LaunchedEffect(prefs.wallpaperBlurPercent) { wallpaperBlur = prefs.wallpaperBlurPercent }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -110,20 +108,6 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                     valueRange = MIN_CLOCK_OFFSET_Y..MAX_CLOCK_OFFSET_Y,
                 )
                 NavRow(Icons.Rounded.Image, "Ganti wallpaper", onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) })
-                SwitchRow(
-                    title = "Moving wallpaper",
-                    description = "Gerakan wallpaper pelan di lock screen",
-                    checked = prefs.wallpaperMoving,
-                    onCheckedChange = { v -> LockScreenPreferences.update(context) { it.copy(wallpaperMoving = v) } },
-                )
-                SliderRow(
-                    title = "Blur wallpaper",
-                    value = wallpaperBlur,
-                    valueText = "${wallpaperBlur.toInt()}%",
-                    onValueChange = { wallpaperBlur = it },
-                    onValueChangeFinished = { LockScreenPreferences.update(context) { it.copy(wallpaperBlurPercent = wallpaperBlur) } },
-                    valueRange = 0f..100f,
-                )
                 if (prefs.wallpaperUri.isNotBlank()) {
                     NavRow(Icons.Rounded.Wallpaper, "Pakai wallpaper sistem", onClick = { LockScreenPreferences.update(context) { it.copy(wallpaperUri = "") } })
                 }
