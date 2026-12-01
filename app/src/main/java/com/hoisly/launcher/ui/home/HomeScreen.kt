@@ -445,7 +445,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                     }
                 }
             }
-            BlurredHomeCopy(homeLayer, homeWallpaper, blur, (if (ios27Launch) settings.homeBlurRadius.coerceAtLeast(18f) else settings.homeBlurRadius).dp, Modifier.matchParentSize())
+            BlurredHomeCopy(homeLayer, homeWallpaper, blur, (if (styledLaunch) settings.homeBlurRadius.coerceAtLeast(18f) else settings.homeBlurRadius).dp, Modifier.matchParentSize())
         }
 
         // Unlock animation: glow (Bloom Zoom) and frosted veil (Frost Veil) above the icons.
