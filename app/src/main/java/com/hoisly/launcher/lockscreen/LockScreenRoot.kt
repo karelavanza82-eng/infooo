@@ -164,7 +164,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(settingsSignal > 0) }
-    val requestUnlock = { actions.unlock() }
+    var showPinGate by remember { mutableStateOf(false) }
+    val requestUnlock = { showPinGate = true }
     // Lock half of the unlock animation (see UnlockMotion): 0 -> 1 over UnlockMotion.LOCK_MS, then the Activity closes.
     val exiting = exit != null
     val exitProgress = remember { Animatable(0f) }
@@ -407,6 +408,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             }
             }
             if (showSettings) LockQuickSettings(prefs, onWallpaper = actions.pickWallpaper, onDismiss = { showSettings = false })
+            if (showPinGate) HoislyPinGate(
+                onAuthenticated = { showPinGate = false; actions.unlock() },
+                onDismiss = { showPinGate = false },
+            )
         }
     }
 }

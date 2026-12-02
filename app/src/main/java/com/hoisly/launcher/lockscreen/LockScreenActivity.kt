@@ -70,7 +70,9 @@ class LockScreenActivity : ComponentActivity() {
     private var preview = false
 
     private val screenListener = object : ScreenStateController.Listener {
-        override fun onUnlocked() = beginUnlockExit()
+        // Android unlocking must not silently bypass the separate Hoisly app-level PIN gate.
+        // The custom PIN flow calls requestSystemUnlock() after its own verification.
+        override fun onUnlocked() { }
     }
 
     /**
@@ -141,8 +143,11 @@ class LockScreenActivity : ComponentActivity() {
         LockScreenPreferences.init(this)
         UnlockHandoff.clear()
         hideFromRecents()
-        // Back finishes this screen and reveals Android's own keyguard, which keeps the device protected.
-        onBackPressedDispatcher.addCallback(this) { finishAndRemoveTask() }
+        // Keep the app-level gate visible on Back. This is not a system security boundary:
+        // Home/Recents, force-stop, reboot, safe mode or uninstall can still bypass an app overlay.
+        onBackPressedDispatcher.addCallback(this) {
+            if (preview) finishAndRemoveTask()
+        }
         // Defer camera discovery until the flashlight is requested; querying cameras during
         // lock-screen startup can noticeably delay first frame on vendor ROMs.
         // Once Android has really unlocked the device, this surface is no longer needed.
