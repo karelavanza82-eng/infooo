@@ -255,7 +255,10 @@ private fun CompactContentBody(act: Act, s: IslandSettings, wideWidth: Dp) {
             val now = rememberWallNow(1_000, active = !recording && act.c.pausedMs == null)
             val tint = if (recording) RecordingOrange else Tints.Orange
             CompactRow(h, gap, side * 1.4f,
-                widthOverride = if (act.c.screenRecording) 250.dp else null,
+                // The recording pill is only a dot, so it keeps the same compact width as every other
+                // activity instead of the old fixed 250.dp (which read as a long black bar on narrower
+                // screens, not the small iPhone-style pill it was supposed to match).
+                widthOverride = null,
                 left = {
                     if (recording) {
                         // Recording indicator: a deep reddish-orange dot on the LEFT, like the iOS recording
