@@ -1,5 +1,7 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.R
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
