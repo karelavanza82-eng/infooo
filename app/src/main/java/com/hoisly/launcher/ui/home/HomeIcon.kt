@@ -140,7 +140,7 @@ fun HomeIcon(
                     val fx = UnlockMotion.homeFx(unlockProgress, UnlockMotion.rowDelay(unlockRow))
                     scaleX = fx.contentScale
                     scaleY = fx.contentScale
-                    val blurPx = fx.contentBlurDp * density.density
+                    val blurPx = fx.contentBlurDp * density
                     renderEffect = if (blurPx > 0.5f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
                 }
             }
