@@ -122,7 +122,7 @@ fun Modifier.glass(
 
 /** Keep state contrast without painting a bright/opaque tile body over the shared wallpaper. */
 private fun shadeGlassTint(fill: Color): Color {
-    if (!fill.isSpecified) return fill
+    if (fill == Color.Unspecified) return fill
     val alpha = when {
         fill == G.white -> 0.105f       // active state: subtle lift, never a solid white button
         fill == G.fillDeep -> 0.075f
