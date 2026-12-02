@@ -125,6 +125,9 @@ object ScreenStateController {
                 // Decode the wallpaper now so the first frame after SCREEN_ON is not a black window.
                 LockWallpaperCache.preload(app)
                 listeners.forEach { it.onScreenOff() }
+                // Build the lock screen NOW, while the screen is off, so it is already composed (and already on
+                // top of the system keyguard) when the screen turns on: no stock lock screen flash, no delay.
+                prewarm(app)
             }
             Intent.ACTION_USER_PRESENT -> {
                 cancelRecheck()
@@ -152,15 +155,22 @@ object ScreenStateController {
         recheck = null
     }
 
-    private fun launch(app: Context): Boolean {
+    /** Starts the lock screen behind the dark screen; it never wakes the display (see EXTRA_PREWARM). */
+    private fun prewarm(app: Context) {
+        LockScreenPreferences.init(app)
+        if (!LockScreenPreferences.state.value.enabled || LockScreenPreferences.visible) return
+        launch(app, prewarm = true)
+    }
+
+    private fun launch(app: Context, prewarm: Boolean = false): Boolean {
         // No CLEAR_TASK: the single instance is reused (onNewIntent) instead of rebuilt, so the first frame is fast.
         val intent = Intent(app, LockScreenActivity::class.java).addFlags(
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
                 Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS,
-        )
+        ).putExtra(LockScreenActivity.EXTRA_PREWARM, prewarm)
         return try {
             app.startActivity(intent)
-            LockScreenPreferences.lastLaunch.value = "Lock screen started on screen on"
+            LockScreenPreferences.lastLaunch.value = if (prewarm) "Lock screen prepared on screen off" else "Lock screen started on screen on"
             true
         } catch (e: Exception) {
             // Background launch rules of some ROMs can refuse this; Android's own keyguard simply stays.

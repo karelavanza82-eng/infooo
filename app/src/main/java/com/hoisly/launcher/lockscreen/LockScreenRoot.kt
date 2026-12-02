@@ -95,29 +95,16 @@ class LockActions(
     val pickWallpaper: () -> Unit,
 )
 
-/**
- * The Hoisly lock screen — one fixed look copied from the "PRESET V11 iOS GLASS" KLCK preset:
- * lock icon, "Senin, 2 Nov" date, the huge tall glass clock, the battery widget with the phone's
- * type name, glass music widget, stacked scrolling notifications on blurred wallpaper, fingerprint
- * ring, flashlight / "● N Notification" / camera and the home bar.
- *
- * Nothing is customisable except the wallpaper and the clock brightness (long-press the screen).
- */
 @Composable
 fun HoislyLockScreen(
     actions: LockActions,
     torchOn: Boolean,
     settingsSignal: Int,
-    /** Set when the device was unlocked: the lock screen plays its half of the unlock animation. */
     exit: UnlockExit? = null,
-    /** Called once the lock half of the animation has finished; the Activity closes then. */
     onExitDone: () -> Unit = {},
 ) {
     val base = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
-        // Responsive: the layout was tuned on a 390 x 844 dp phone. Every dp / sp inside is scaled by how much
-        // the real screen differs from that (the smaller of the width and height ratios, so nothing is pushed
-        // off a short or narrow screen), and the system font size is capped so big text cannot break the layout.
         val scale = minOf(maxWidth.value / REF_WIDTH_DP, maxHeight.value / REF_HEIGHT_DP).coerceIn(MIN_SCALE, MAX_SCALE)
         val scaled = Density(base.density * scale, fontScale = base.fontScale.coerceIn(0.85f, 1.15f))
         CompositionLocalProvider(LocalDensity provides scaled) {
@@ -150,11 +137,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     var expanded by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(settingsSignal > 0) }
     val requestUnlock = { actions.unlock() }
-    // Lock half of the unlock animation (see UnlockMotion): 0 -> 1 over UnlockMotion.LOCK_MS, then the Activity closes.
     val exiting = exit != null
     val exitProgress = remember { Animatable(0f) }
     val exitFx = remember(exiting) { derivedStateOf { if (exiting) UnlockMotion.lockFx(exitProgress.value) else null } }
     val exitDone by rememberUpdatedState(onExitDone)
+
     LaunchedEffect(exit) {
         val request = exit ?: return@LaunchedEffect
         UnlockMotion.playLock(exitProgress, request.speedPercent)
@@ -162,10 +149,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     }
     LaunchedEffect(settingsSignal) { if (settingsSignal > 0) showSettings = true }
     LaunchedEffect(Unit) {
-        while (true) {
-            currentTime = LocalDateTime.now()
-            delay(1_000L)
-        }
+        while (true) { currentTime = LocalDateTime.now(); delay(1_000L) }
     }
     LaunchedEffect(wallpaper) {
         val source = wallpaper
@@ -173,10 +157,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     }
     LaunchedEffect(notifications.size) { if (notifications.size <= 1) expanded = false }
 
-    val clock = remember(currentTime.hour, currentTime.minute) { clockParts(currentTime.hour, currentTime.minute, is24Hour = false) }
-    val dateText = remember(currentTime.toLocalDate()) {
+    // ── Time / date ──────────────────────────────────────────────────────────
+    val is24 = prefs.use24Hour ?: android.text.format.DateFormat.is24HourFormat(context)
+    val clock = remember(currentTime.hour, currentTime.minute, is24) {
+        clockParts(currentTime.hour, currentTime.minute, is24Hour = is24)
+    }
+    val datePattern = prefs.dateFormat.ifBlank { "EEEE, d MMM" }
+    val dateText = remember(currentTime.toLocalDate(), datePattern) {
         val locale = Locale.getDefault()
-        SimpleDateFormat("EEEE, d MMM", locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
+        SimpleDateFormat(datePattern, locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
     }
     val presetDate = remember(currentTime.toLocalDate()) { SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date()) }
     val dayName = remember(currentTime.toLocalDate()) {
@@ -184,20 +173,32 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     }
     val media = mediaList.firstOrNull { it.playing } ?: mediaList.firstOrNull()
     val unlockThresholdPx = with(LocalDensity.current) { 115.dp.toPx() }
-    // iOS: the clock steps back (smaller) while the notification list is spread open.
     val clockShare by animateFloatAsState(if (expanded) 0.24f else 0.36f, spring(dampingRatio = 0.82f, stiffness = 380f), label = "clockShare")
+
+    // ── Clock style (dari prefs baru) ─────────────────────────────────────────
+    val clockFontModel = prefs.resolvedFontModel()
+    val clockRenderStyle = prefs.resolvedRenderStyle()
+    val clockPrimary = prefs.resolvedPrimaryColor()
+    val clockSecondary = prefs.resolvedSecondaryColor()
+
+    // ── Widget slots ──────────────────────────────────────────────────────────
+    val widgetSlots = remember(prefs.widgetSlots) { prefs.resolvedWidgetSlots() }
 
     CompositionLocalProvider(LocalLockBackdrop provides backdrop) {
         BoxWithConstraints(
             Modifier.fillMaxSize().background(Color.Black)
                 .onSizeChanged { backdrop.rootSize = it }
-                .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}, onLongClick = { showSettings = true })
+                .combinedClickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                    onLongClick = { showSettings = true },
+                )
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
                         onDragEnd = {
                             if (dragDistance > unlockThresholdPx) { requestUnlock(); dragDistance = 0f }
                             else scope.launch {
-                                // Not far enough: the lock sheet springs back down like iOS.
                                 settle.snapTo(dragDistance); dragDistance = 0f
                                 settle.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = 420f))
                             }
@@ -212,12 +213,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         ) {
             val screenHeight = maxHeight
             val current = wallpaper
-            // The whole lock screen is a "sheet": it slides up with the finger and its bottom edge is a
-            // rounded bottom edge (curved sides) with the real wallpaper showing underneath.
             val lift = maxOf(dragDistance, settle.value)
             val rimRadiusPx = with(LocalDensity.current) { 46.dp.toPx() }
             val cornerPx = rimRadiusPx * (lift / 40f).coerceIn(0f, 1f)
-            // Behind the sheet: the real wallpaper, as-is (no blur, no dimming), so the revealed area follows it live.
+
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 if (current != null) Image(current, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
@@ -227,8 +226,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         translationY = -lift
                         shape = RoundedCornerShape(bottomStart = cornerPx.toDp(), bottomEnd = cornerPx.toDp())
                         clip = true
-                        // Soft shadow under the curved edge so the sheet stays visible even when the lock
-                        // and home wallpapers are identical (shadow is just darkening, not glass).
                         val sh = if (cornerPx > 1f) 28.dp.toPx() * (lift / 60f).coerceIn(0f, 1f) else 0f
                         shadowElevation = sh
                         ambientShadowColor = androidx.compose.ui.graphics.Color.Black
@@ -237,10 +234,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     .drawWithContent {
                         drawContent()
                         if (cornerPx > 1f) {
-                            // Plain thin rim along the curved bottom edge (flat, not glass).
-                            val w = size.width
-                            val h = size.height
-                            val r = cornerPx
+                            val w = size.width; val h = size.height; val r = cornerPx
                             val path = androidx.compose.ui.graphics.Path().apply {
                                 moveTo(0f, h - r)
                                 arcTo(androidx.compose.ui.geometry.Rect(0f, h - 2 * r, 2 * r, h), 180f, -90f, false)
@@ -252,109 +246,173 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         }
                     },
             ) {
-            if (current != null) Image(
-                current, null,
-                Modifier.fillMaxSize().graphicsLayer {
-                    val fx = exitFx.value
-                    if (fx != null) {
-                        scaleX = fx.wallpaperScale
-                        scaleY = fx.wallpaperScale
-                        val blur = fx.wallpaperBlurDp * density
-                        if (blur > 0.5f) renderEffect = BlurEffect(blur, blur, TileMode.Clamp)
-                    }
-                },
-                contentScale = ContentScale.Crop,
-            )
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
-            )))
-            Column(
-                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)
-                    .graphicsLayer {
-                        alpha = (1f - lift / (unlockThresholdPx * 3.2f)).coerceIn(.45f, 1f)
+                if (current != null) Image(
+                    current, null,
+                    Modifier.fillMaxSize().graphicsLayer {
                         val fx = exitFx.value
                         if (fx != null) {
-                            scaleX = fx.contentScale
-                            scaleY = fx.contentScale
-                            alpha *= fx.contentAlpha
+                            scaleX = fx.wallpaperScale; scaleY = fx.wallpaperScale
+                            val blur = fx.wallpaperBlurDp * density
+                            if (blur > 0.5f) renderEffect = BlurEffect(blur, blur, TileMode.Clamp)
                         }
                     },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                // Only the height changes: the clock keeps its size and shape, it is just lowered (see settings).
-                Spacer(Modifier.height(8.dp + prefs.clockOffsetY.dp))
-                if (preset == LockPreset.IOS_GLASS) {
-                    Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.height(6.dp))
-                    LockDate(dateText)
-                    Spacer(Modifier.height(4.dp))
-                    GlassClock(
-                        clock.text, prefs.clockBrightness,
-                        Modifier.fillMaxWidth(0.9f).height(screenHeight * clockShare),
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    if (prefs.showWidgets) DeviceBatteryWidget(battery.first, battery.second)
-                } else {
-                    PresetHeader(preset, presetDate, requestUnlock)
-                    Spacer(Modifier.height(6.dp))
-                    PresetBody(
-                        preset,
-                        PresetData(clock, battery.first, battery.second, weather, dayName, remember { deviceTypeName(context) }),
-                        prefs,
-                    )
-                }
-                LockFeed(
-                    media = if (prefs.showMusic) media else null,
-                    notifications = if (prefs.showNotifications) notifications else emptyList(),
-                    expanded = expanded,
-                    onExpandedChange = { expanded = it },
-                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                    contentScale = ContentScale.Crop,
                 )
-                if (preset == LockPreset.IOS_GLASS) {
-                    LockBottomControls(
-                        notificationCount = notifications.size,
-                        torchOn = torchOn,
-                        onUnlock = requestUnlock,
-                        onTorch = actions.toggleTorch,
-                        onCamera = actions.openCamera,
-                        onNotifications = { if (notifications.size > 1) expanded = !expanded },
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = .16f),
+                    .30f to Color.Transparent,
+                    .72f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = .30f),
+                )))
+
+                // ── Main content column ───────────────────────────────────────
+                Column(
+                    Modifier.fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.systemBars)
+                        .graphicsLayer {
+                            alpha = (1f - lift / (unlockThresholdPx * 3.2f)).coerceIn(.45f, 1f)
+                            val fx = exitFx.value
+                            if (fx != null) { scaleX = fx.contentScale; scaleY = fx.contentScale; alpha *= fx.contentAlpha }
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(Modifier.height(8.dp + prefs.clockOffsetY.dp))
+
+                    if (preset == LockPreset.IOS_GLASS) {
+                        Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.height(6.dp))
+                        LockDate(dateText)
+                        Spacer(Modifier.height(4.dp))
+
+                        // ── STYLED CLOCK (baru) ───────────────────────────────
+                        StyledClock(
+                            text = clock.text,
+                            fontModel = clockFontModel,
+                            renderStyle = clockRenderStyle,
+                            primaryColor = clockPrimary,
+                            secondaryColor = clockSecondary,
+                            brightness = prefs.clockBrightness,
+                            modifier = Modifier.fillMaxWidth(0.9f).height(screenHeight * clockShare),
+                        )
+
+                        Spacer(Modifier.height(14.dp))
+
+                        // ── WIDGET LAYER (baru) ───────────────────────────────
+                        if (prefs.showWidgetSlots) {
+                            // Widget layer overlay — tidak inside Column; pakai Box di bawah
+                        } else if (prefs.showWidgets) {
+                            DeviceBatteryWidget(battery.first, battery.second)
+                        }
+                    } else {
+                        PresetHeader(preset, presetDate, requestUnlock)
+                        Spacer(Modifier.height(6.dp))
+                        PresetBody(
+                            preset,
+                            PresetData(clock, battery.first, battery.second, weather, dayName, remember { deviceTypeName(context) }),
+                            prefs,
+                        )
+                    }
+
+                    LockFeed(
+                        media = if (prefs.showMusic) media else null,
+                        notifications = if (prefs.showNotifications) notifications else emptyList(),
+                        expanded = expanded,
+                        onExpandedChange = { expanded = it },
+                        modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                     )
-                } else {
-                    PresetBottomControls(
-                        preset = preset,
-                        notificationCount = notifications.size,
-                        owner = prefs.ownerName.ifBlank { remember { deviceTypeName(context) } },
+
+                    if (preset == LockPreset.IOS_GLASS) {
+                        LockBottomControls(
+                            notificationCount = notifications.size,
+                            torchOn = torchOn,
+                            onUnlock = requestUnlock,
+                            onTorch = actions.toggleTorch,
+                            onCamera = actions.openCamera,
+                            onNotifications = { if (notifications.size > 1) expanded = !expanded },
+                            fingerprintColor = Color(prefs.fingerprintColor),
+                            fingerprintIcon = prefs.fingerprintIcon,
+                        )
+                    } else {
+                        PresetBottomControls(
+                            preset = preset,
+                            notificationCount = notifications.size,
+                            owner = prefs.ownerName.ifBlank { remember { deviceTypeName(context) } },
+                            torchOn = torchOn,
+                            onTorch = actions.toggleTorch,
+                            onCamera = actions.openCamera,
+                            onNotifications = { if (notifications.size > 1) expanded = !expanded },
+                        )
+                    }
+                }
+
+                // ── Widget layer overlay (di luar Column, bebas posisi) ───────
+                if (preset == LockPreset.IOS_GLASS && prefs.showWidgetSlots) {
+                    LockWidgetLayer(
+                        slots = widgetSlots,
+                        weather = weather,
+                        editMode = prefs.widgetEditMode,
                         torchOn = torchOn,
                         onTorch = actions.toggleTorch,
                         onCamera = actions.openCamera,
-                        onNotifications = { if (notifications.size > 1) expanded = !expanded },
+                        onSlotMoved = { id, xF, yF ->
+                            val newSlots = widgetSlots.map { if (it.id == id) it.copy(xFraction = xF, yFraction = yF) else it }
+                            LockScreenPreferences.update(context) { it.copy(widgetSlots = newSlots.serialize()) }
+                        },
+                        onSlotResized = { id, wF, hF ->
+                            val newSlots = widgetSlots.map { if (it.id == id) it.copy(widthFraction = wF, heightFraction = hF) else it }
+                            LockScreenPreferences.update(context) { it.copy(widgetSlots = newSlots.serialize()) }
+                        },
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
-            }
-            if (showSettings) LockQuickSettings(prefs, onWallpaper = actions.pickWallpaper, onDismiss = { showSettings = false })
+
+            if (showSettings) LockQuickSettings(
+                prefs,
+                clockFontModel, clockRenderStyle, clockPrimary,
+                onWallpaper = actions.pickWallpaper,
+                onDismiss = { showSettings = false },
+            )
         }
     }
 }
 
-/**
- * The only lock-screen settings left: change the wallpaper (or go back to the system one) and
- * make the glass clock more transparent or brighter.
- */
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  QUICK SETTINGS (long-press) — ditambah pilihan gaya jam
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 @Composable
-private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> Unit, onDismiss: () -> Unit) {
+private fun LockQuickSettings(
+    prefs: LockScreenPreferences,
+    fontModel: ClockFontModel,
+    renderStyle: ClockRenderStyle,
+    primaryColor: Color,
+    onWallpaper: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val context = LocalContext.current
     var brightness by remember { mutableFloatStateOf(prefs.clockBrightness) }
     var offsetY by remember { mutableFloatStateOf(prefs.clockOffsetY) }
     var owner by remember { mutableStateOf(prefs.ownerName) }
     var banner by remember { mutableStateOf(prefs.bannerText) }
     val current = LockPreset.from(prefs.preset)
-    val sliderColors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = .25f))
+    val sliderColors = SliderDefaults.colors(
+        thumbColor = Color.White,
+        activeTrackColor = Color.White,
+        inactiveTrackColor = Color.White.copy(alpha = .25f),
+    )
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
+        Box(
+            Modifier.fillMaxSize().clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            ),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
             Column(
                 Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(12.dp)
-                    .heightIn(max = 560.dp)
+                    .heightIn(max = 580.dp)
                     .background(Color(0xF21C1C1E), RoundedCornerShape(28.dp))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
                     .verticalScroll(rememberScrollState())
@@ -363,6 +421,7 @@ private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> U
             ) {
                 Text("Lock Screen", color = Color.White, style = TextStyle(fontFamily = LockRoundedFont, fontSize = 20.sp))
 
+                // ── Preset ────────────────────────────────────────────────────
                 Text("Preset / tema", color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
                 LockPreset.values().forEach { p ->
                     val selected = p == current
@@ -377,10 +436,64 @@ private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> U
                     }
                 }
 
+                // ── Font model ────────────────────────────────────────────────
+                Text("Gaya Font Jam", color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(ClockFontModel.values()) { model ->
+                        val sel = prefs.clockFontModel == model.id
+                        Box(
+                            Modifier
+                                .background(
+                                    if (sel) Color(0xFF0A84FF) else Color.White.copy(alpha = .10f),
+                                    RoundedCornerShape(10.dp),
+                                )
+                                .clickable { LockScreenPreferences.update(context) { it.copy(clockFontModel = model.id) } }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Text(model.label, color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+                }
+
+                // ── Render style ──────────────────────────────────────────────
+                Text("Gaya Efek Jam", color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(ClockRenderStyle.values()) { style ->
+                        val sel = prefs.clockRenderStyle == style.id
+                        Box(
+                            Modifier
+                                .background(
+                                    if (sel) Color(0xFF0A84FF) else Color.White.copy(alpha = .10f),
+                                    RoundedCornerShape(10.dp),
+                                )
+                                .clickable { LockScreenPreferences.update(context) { it.copy(clockRenderStyle = style.id) } }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Text(style.label, color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+                }
+
+                // ── Color preset ──────────────────────────────────────────────
+                Text("Warna Jam", color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(ClockColorPreset.values().filter { it != ClockColorPreset.CUSTOM }) { cp ->
+                        val sel = prefs.clockColorPreset == cp.id
+                        Box(
+                            Modifier.size(36.dp)
+                                .background(cp.primary, CircleShape)
+                                .then(if (sel) Modifier.border(2.5.dp, Color.White, CircleShape) else Modifier)
+                                .clickable { LockScreenPreferences.update(context) { it.copy(clockColorPreset = cp.id) } },
+                        )
+                    }
+                }
+
+                // ── Tampilkan ─────────────────────────────────────────────────
                 Text("Tampilkan", color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
-                SheetSwitch("Widget (baterai, cuaca, hari)", prefs.showWidgets) { v -> LockScreenPreferences.update(context) { it.copy(showWidgets = v) } }
+                SheetSwitch("Widget (iOS style)", prefs.showWidgetSlots) { v -> LockScreenPreferences.update(context) { it.copy(showWidgetSlots = v) } }
                 SheetSwitch("Kartu musik", prefs.showMusic) { v -> LockScreenPreferences.update(context) { it.copy(showMusic = v) } }
                 SheetSwitch("Notifikasi", prefs.showNotifications) { v -> LockScreenPreferences.update(context) { it.copy(showNotifications = v) } }
+                SheetSwitch("Edit mode widget", prefs.widgetEditMode) { v -> LockScreenPreferences.update(context) { it.copy(widgetEditMode = v) } }
 
                 if (current != LockPreset.IOS_GLASS) {
                     Text("Teks preset", color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
@@ -392,10 +505,11 @@ private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> U
                     OutlinedTextField(
                         value = banner,
                         onValueChange = { banner = it.take(MAX_LOCK_TEXT); LockScreenPreferences.update(context) { p -> p.copy(bannerText = banner) } },
-                        label = { Text("Teks banner (kosong = bawaan preset)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Teks banner") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
                 }
 
+                // ── Brightness ────────────────────────────────────────────────
                 Text("Kecerahan jam", color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Transparan", color = Color.White.copy(alpha = .55f), fontSize = 12.sp)
@@ -408,6 +522,8 @@ private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> U
                     )
                     Text("Terang", color = Color.White.copy(alpha = .55f), fontSize = 12.sp)
                 }
+
+                // ── Offset Y ──────────────────────────────────────────────────
                 Text("Tinggi jam", color = Color.White.copy(alpha = .85f), fontSize = 14.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Atas", color = Color.White.copy(alpha = .55f), fontSize = 12.sp)
@@ -420,6 +536,8 @@ private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> U
                     )
                     Text("Bawah", color = Color.White.copy(alpha = .55f), fontSize = 12.sp)
                 }
+
+                // ── Wallpaper ─────────────────────────────────────────────────
                 SheetButton("Ganti wallpaper") { onDismiss(); onWallpaper() }
                 if (prefs.wallpaperUri.isNotBlank()) {
                     SheetButton("Pakai wallpaper sistem") { LockScreenPreferences.update(context) { it.copy(wallpaperUri = "") } }
@@ -444,8 +562,24 @@ private fun SheetSwitch(label: String, checked: Boolean, onChange: (Boolean) -> 
 @Composable
 private fun SheetButton(label: String, primary: Boolean = false, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().background(if (primary) Color(0xFF0A84FF) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
+        Modifier.fillMaxWidth()
+            .background(if (primary) Color(0xFF0A84FF) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
             .clickable(onClick = onClick).padding(vertical = 13.dp),
         contentAlignment = Alignment.Center,
     ) { Text(label, color = Color.White, fontSize = 15.sp) }
+}
+
+// LazyRow items helper (alias untuk menghindari import konflik)
+private fun <T> androidx.compose.foundation.lazy.LazyListScope.items(
+    items: Array<T>,
+    itemContent: @Composable androidx.compose.foundation.lazy.LazyItemScope.(item: T) -> Unit,
+) = items(items.toList(), itemContent = itemContent)
+
+private fun <T> androidx.compose.foundation.lazy.LazyListScope.items(
+    items: List<T>,
+    itemContent: @Composable androidx.compose.foundation.lazy.LazyItemScope.(item: T) -> Unit,
+) {
+    items.forEach { item ->
+        item { itemContent(item) }
+    }
 }

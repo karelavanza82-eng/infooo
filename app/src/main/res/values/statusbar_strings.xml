@@ -20,6 +20,10 @@
     <string name="statusbar_show_network">Network type (5G, 4G)</string>
     <string name="statusbar_show_wifi">Wi-Fi</string>
     <string name="statusbar_show_battery">Battery</string>
+    <string name="statusbar_show_bluetooth">Bluetooth (when connected)</string>
+    <string name="statusbar_show_hotspot">Hotspot</string>
+    <string name="statusbar_show_alarm">Alarm</string>
+    <string name="statusbar_show_vpn">VPN</string>
     <string name="statusbar_hide_landscape">Hide in landscape</string>
     <string name="statusbar_section_look">Look</string>
     <string name="statusbar_clock_weight">Clock weight</string>

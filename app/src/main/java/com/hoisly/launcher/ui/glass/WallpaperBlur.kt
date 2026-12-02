@@ -79,6 +79,33 @@ object WallpaperBlur {
     @Volatile
     private var appContext: Context? = null
 
+    /** True when the glass backdrop is painted from the wallpaper colours because the image was unreadable. */
+    @Volatile
+    var usingFallback: Boolean = false
+        private set
+
+    /** A soft vertical gradient from the system's wallpaper colours; null only if even that fails. */
+    private fun fallbackBitmap(context: Context, downscale: Int): Bitmap? = runCatching {
+        val dm = context.resources.displayMetrics
+        val w = (dm.widthPixels / downscale).coerceAtLeast(1)
+        val h = (dm.heightPixels / downscale).coerceAtLeast(1)
+        val colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            runCatching { WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM) }.getOrNull()
+        } else null
+        val top = colors?.primaryColor?.toArgb() ?: 0xFF3A3F4B.toInt()
+        val mid = colors?.secondaryColor?.toArgb() ?: top
+        val bottom = colors?.tertiaryColor?.toArgb() ?: mid
+        val bmp = createBitmap(w, h)
+        val paint = android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 0f, w * 0.35f, h.toFloat(), intArrayOf(top, mid, bottom), null, android.graphics.Shader.TileMode.CLAMP)
+        }
+        Canvas(bmp).drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+        bmp
+    }.getOrNull()
+
+    /** Largest side of a decoded wallpaper; bigger images are decoded smaller so they cannot run out of memory. */
+    private const val MAX_DECODE_SIDE = 2048
+
     /** The runtime permission WallpaperManager checks: Photos on Android 13+, storage before. */
     fun mediaPermission(): String =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_IMAGES
@@ -111,7 +138,16 @@ object WallpaperBlur {
      * wallpaper, if any. Returns `null` only when WallpaperManager cannot provide an image.
      */
     suspend fun load(context: Context, sharp: ImageBitmap? = null): GlassSource? = withContext(Dispatchers.Default) {
-        val small = render(context, DOWNSCALE, SATURATION) ?: return@withContext null
+        // Some phones cannot hand out the wallpaper (live/video wallpaper, vendor restriction, a huge image
+        // that does not fit in memory). Then a backdrop is painted from the wallpaper's colours so the glass
+        // still works instead of silently staying flat Frosted.
+        val real = render(context, DOWNSCALE, SATURATION)
+        val small = real ?: fallbackBitmap(context, DOWNSCALE) ?: return@withContext null
+        usingFallback = real == null
+        val sharp = sharp ?: if (isLiquidGlassSupported(Build.VERSION.SDK_INT)) {
+            // The preview read failed or was never made: read again here, so sharp and body are never missing.
+            (render(context, PREVIEW_DOWNSCALE, 1f) ?: fallbackBitmap(context, PREVIEW_DOWNSCALE))?.asImageBitmap()
+        } else null
         val pixels = boxBlur(small, RADIUS, passes = 3)
         val luminance = LuminanceMap.fromArgb(pixels, small.width, small.height)
         // Build the shader body from the exact same preview bitmap used by the refracting rim.
@@ -180,7 +216,13 @@ object WallpaperBlur {
             try {
                 descriptor = manager.getWallpaperFile(WallpaperManager.FLAG_SYSTEM)
                 if (descriptor != null) {
-                    val bitmap = descriptor.use { BitmapFactory.decodeFileDescriptor(it.fileDescriptor) }
+                    // Read the size first (second descriptor), then decode no larger than MAX_DECODE_SIDE.
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    runCatching { manager.getWallpaperFile(WallpaperManager.FLAG_SYSTEM)?.use { BitmapFactory.decodeFileDescriptor(it.fileDescriptor, null, bounds) } }
+                    var sample = 1
+                    while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_DECODE_SIDE) sample *= 2
+                    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                    val bitmap = descriptor.use { BitmapFactory.decodeFileDescriptor(it.fileDescriptor, null, opts) }
                     if (bitmap != null) return BitmapDrawable(context.resources, bitmap).toSoftwareDrawable(context)
                     failures += "getWallpaperFile: bitmap decode returned null"
                 } else {

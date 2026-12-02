@@ -268,7 +268,81 @@ class StatusBarView(context: Context) : View(context) {
             val barW = u(Metrics.BAR_W)
             val barGap = u(Metrics.BAR_GAP)
             drawSignalGlyph(canvas, cursor - (4 * barW + 3 * barGap), cy, barW, barGap, st.signalLevel)
+            cursor -= 4 * barW + 3 * barGap + gap
         }
+        if (st.airplane) cursor -= u(Metrics.PLANE) + gap
+
+        // --- Extra indicators, iOS order from the signal outwards: Bluetooth, hotspot, alarm, VPN ---
+        val glyph = u(Metrics.EXTRA)
+        if (prefs.showBluetooth && st.bluetooth) {
+            drawStrokeGlyph(canvas, bluetoothPath, cursor - glyph, cy, glyph, 2.1f)
+            cursor -= glyph + gap
+        }
+        if (prefs.showHotspot && st.hotspot) {
+            drawStrokeGlyph(canvas, hotspotPath, cursor - glyph, cy, glyph, 2.1f, dotAt = 12f to 12f)
+            cursor -= glyph + gap
+        }
+        if (prefs.showAlarm && st.alarm) {
+            drawStrokeGlyph(canvas, alarmPath, cursor - glyph, cy, glyph, 2.0f)
+            cursor -= glyph + gap
+        }
+        if (prefs.showVpn && st.vpn) drawVpnPill(canvas, cursor, cy)
+    }
+
+    // 24x24 glyphs, stroked with round caps so they share the weight of the other icons.
+    private val bluetoothPath = Path().apply {
+        moveTo(6.5f, 7.5f); lineTo(17.5f, 16.5f); lineTo(12f, 21f); lineTo(12f, 3f); lineTo(17.5f, 7.5f); lineTo(6.5f, 16.5f)
+    }
+    private val hotspotPath = Path().apply {
+        for (r in floatArrayOf(5.5f, 9.5f)) {
+            addArc(RectF(12f - r, 12f - r, 12f + r, 12f + r), 140f, 80f)
+            addArc(RectF(12f - r, 12f - r, 12f + r, 12f + r), -40f, 80f)
+        }
+    }
+    private val alarmPath = Path().apply {
+        addCircle(12f, 13.5f, 7.3f, Path.Direction.CW)
+        moveTo(12f, 9.5f); lineTo(12f, 13.5f); lineTo(15f, 15.5f)
+        moveTo(4.2f, 7f); lineTo(7.4f, 3.8f)
+        moveTo(19.8f, 7f); lineTo(16.6f, 3.8f)
+    }
+
+    private fun drawStrokeGlyph(canvas: Canvas, path: Path, left: Float, cy: Float, size: Float, stroke: Float, dotAt: Pair<Float, Float>? = null) {
+        canvas.save()
+        canvas.translate(left, cy - size / 2f)
+        canvas.scale(size / 24f, size / 24f)
+        shapePaint.style = Paint.Style.STROKE
+        shapePaint.strokeCap = Paint.Cap.ROUND
+        shapePaint.strokeJoin = Paint.Join.ROUND
+        shapePaint.strokeWidth = stroke
+        shapePaint.color = color
+        canvas.drawPath(path, shapePaint)
+        if (dotAt != null) {
+            shapePaint.style = Paint.Style.FILL
+            canvas.drawCircle(dotAt.first, dotAt.second, 2.3f, shapePaint)
+        }
+        canvas.restore()
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.strokeCap = Paint.Cap.BUTT
+        shapePaint.strokeJoin = Paint.Join.MITER
+        shapePaint.strokeWidth = 0f
+    }
+
+    /** iOS shows an active VPN as a small outlined "VPN" label. */
+    private fun drawVpnPill(canvas: Canvas, right: Float, cy: Float) {
+        netPaint.color = color
+        netPaint.textSize = u(Metrics.VPN_TEXT)
+        netPaint.getTextBounds("N", 0, 1, bounds)
+        val tw = netPaint.measureText("VPN")
+        val padX = u(5f)
+        val h = u(Metrics.VPN_H)
+        val rect = RectF(right - tw - padX * 2, cy - h / 2f, right, cy + h / 2f)
+        shapePaint.style = Paint.Style.STROKE
+        shapePaint.strokeWidth = u(2.6f)
+        shapePaint.color = color
+        canvas.drawRoundRect(rect, h * 0.32f, h * 0.32f, shapePaint)
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.strokeWidth = 0f
+        canvas.drawText("VPN", rect.left + padX, cy + bounds.height() / 2f, netPaint)
     }
 
     private fun drawSignalGlyph(canvas: Canvas, left: Float, cy: Float, barW: Float, gap: Float, level: Int) {
@@ -439,6 +513,11 @@ class StatusBarView(context: Context) : View(context) {
         const val BOLT_H = 22f
 
         const val PLANE = 40f
+
+        // Bluetooth, hotspot and alarm glyphs, and the VPN label
+        const val EXTRA = 34f
+        const val VPN_TEXT = 22f
+        const val VPN_H = 30f
 
         // orange activity dot
         const val DOT_R = 2.5f

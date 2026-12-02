@@ -102,6 +102,21 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
             )
         }
         item {
+            SectionHeader("Strip di landscape")
+            SettingsCard {
+                SwitchRow(
+                    title = "Matikan kedua strip saat landscape",
+                    description = "Strip Control Center dan strip recent hilang total saat layar miring, jadi tidak ada yang bisa kepencet waktu main game.",
+                    checked = value.stripsOffInLandscape,
+                    onCheckedChange = { v -> save { it.copy(stripsOffInLandscape = v) } },
+                )
+            }
+            SectionFooter(
+                "Portrait tidak berubah. Selama aktif, Control Center dan Recents tidak bisa dibuka lewat strip di landscape; " +
+                    "putar HP ke portrait atau matikan opsi ini kalau perlu.",
+            )
+        }
+        item {
             SectionHeader("Ukuran dan posisi panel")
             SettingsCard {
                 PrefSlider("Ukuran panel", value.scale, 0.75f..1.2f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(scale = v) } }

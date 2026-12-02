@@ -106,6 +106,10 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
                 SwitchRow(stringResource(R.string.statusbar_show_network), prefs.showNetworkLabel, { v -> save { it.copy(showNetworkLabel = v) } })
                 SwitchRow(stringResource(R.string.statusbar_show_wifi), prefs.showWifi, { v -> save { it.copy(showWifi = v) } })
                 SwitchRow(stringResource(R.string.statusbar_show_battery), prefs.showBattery, { v -> save { it.copy(showBattery = v) } })
+                SwitchRow(stringResource(R.string.statusbar_show_bluetooth), prefs.showBluetooth, { v -> save { it.copy(showBluetooth = v) } })
+                SwitchRow(stringResource(R.string.statusbar_show_hotspot), prefs.showHotspot, { v -> save { it.copy(showHotspot = v) } })
+                SwitchRow(stringResource(R.string.statusbar_show_alarm), prefs.showAlarm, { v -> save { it.copy(showAlarm = v) } })
+                SwitchRow(stringResource(R.string.statusbar_show_vpn), prefs.showVpn, { v -> save { it.copy(showVpn = v) } })
             }
         }
         item { SectionHeader(stringResource(R.string.statusbar_section_look)) }

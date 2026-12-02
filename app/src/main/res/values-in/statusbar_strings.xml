@@ -19,6 +19,10 @@
     <string name="statusbar_show_network">Jenis jaringan (5G, 4G)</string>
     <string name="statusbar_show_wifi">Wi-Fi</string>
     <string name="statusbar_show_battery">Baterai</string>
+    <string name="statusbar_show_bluetooth">Bluetooth (saat tersambung)</string>
+    <string name="statusbar_show_hotspot">Hotspot</string>
+    <string name="statusbar_show_alarm">Alarm</string>
+    <string name="statusbar_show_vpn">VPN</string>
     <string name="statusbar_hide_landscape">Sembunyikan saat landscape</string>
     <string name="statusbar_section_look">Tampilan</string>
     <string name="statusbar_clock_weight">Ketebalan jam</string>

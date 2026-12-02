@@ -239,6 +239,7 @@ fun glassDiagnosticsText(source: GlassSource?): String {
         appendLine("Wallpaper access: ${WallpaperBlur.hasAccess()}")
         appendLine("Wallpaper loaded: ${source != null}, sharp=${source?.sharp != null}, body=${source?.body != null}")
         appendLine("Shader compiled: $shaderOk")
+        appendLine("Backdrop: ${if (WallpaperBlur.usingFallback) "painted from wallpaper colours (image unreadable)" else "real wallpaper"}")
         appendLine(GlassStats.summary())
         WallpaperBlur.lastFailure?.let { appendLine("Wallpaper error: $it") }
         if (supported) LiquidGlassShader.failureMessage?.let { appendLine("Shader error: $it") }
