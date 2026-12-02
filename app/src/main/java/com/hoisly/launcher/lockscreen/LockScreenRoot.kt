@@ -249,6 +249,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     )
                 },
         ) {
+            if (showPinGate) {
+                HoislyPinGate(
+                    wallpaper = backdrop.blurred ?: wallpaper,
+                    onAuthenticated = { showPinGate = false; actions.unlock() },
+                    onDismiss = { showPinGate = false },
+                )
+            } else {
             val screenHeight = maxHeight
             val current = wallpaper
             // The whole lock screen is a "sheet": it slides up with the finger and its bottom edge is a
@@ -408,10 +415,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             }
             }
             if (showSettings) LockQuickSettings(prefs, onWallpaper = actions.pickWallpaper, onDismiss = { showSettings = false })
-            if (showPinGate) HoislyPinGate(
-                onAuthenticated = { showPinGate = false; actions.unlock() },
-                onDismiss = { showPinGate = false },
-            )
+            }
         }
     }
 }
