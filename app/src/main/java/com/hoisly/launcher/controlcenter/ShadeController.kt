@@ -96,9 +96,9 @@ class ShadeController(
         job?.cancel()
         dragValue = -1f
         if (target > 0f) show(true)
-        // OxygenOS drives the panel with critically damped springs; closing is a little softer.
+        // Weighted, visibly bouncy spring: opening has a soft overshoot and settles naturally.
         val opening = target >= expansion.value
-        val stiffness = if (opening) 380f else 300f
+        val stiffness = if (opening) 320f else 290f
         job = scope.launch {
             if (from >= 0f) expansion.snapTo(from)
             // Both finger release and programmatic open/close preserve spring continuity.
@@ -110,7 +110,11 @@ class ShadeController(
                     visibilityThreshold = 0.001f,
                 )
             } else {
-                spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = stiffness, visibilityThreshold = 0.001f)
+                spring<Float>(
+                    dampingRatio = if (opening) 0.76f else 0.82f,
+                    stiffness = stiffness,
+                    visibilityThreshold = 0.001f,
+                )
             }
             expansion.animateTo(target, spec, initialVelocity = velocity)
             if (target == 0f) show(false)

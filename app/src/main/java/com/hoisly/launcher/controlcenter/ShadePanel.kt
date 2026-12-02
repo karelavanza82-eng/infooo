@@ -8,6 +8,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -277,7 +281,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 .panelDrag(controller, panelMaxStage)
                                 .tapToClose(controller)
                                 .graphicsLayer {
-                                    val o = controller.expansion.value.coerceIn(0f, 2f)
+                                    val rawExpansion = controller.expansion.value
+                                    val o = rawExpansion.coerceIn(0f, 2f)
+                                    val springOvershoot = ((rawExpansion - 1f).coerceIn(0f, 0.10f)) * 0.16f
                                     val landscapeStage = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                                     val progress = if (landscapeStage) frac(o, 1f, 2f) else frac(o, 0f, 1f)
                                     // Ease-out on the motion only: the finger still drives `progress` 1:1,
@@ -293,7 +299,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     translationY = -(1f - eased) * 56f * pxPerU + ccPrefs.offsetY * pxPerU
                                     translationX = ccPrefs.offsetX * pxPerU
                                     scaleX = (0.90f + 0.10f * eased) * ccPrefs.scale
-                                    scaleY = (0.90f + 0.10f * eased) * ccPrefs.scale
+                                    scaleY = (0.90f + 0.10f * eased + springOvershoot) * ccPrefs.scale
                                     transformOrigin = TransformOrigin(0.5f, 0f)
                                     // No offscreen buffer for the whole panel: alpha is applied per draw call,
                                     // far cheaper with dozens of glass tiles.
@@ -304,7 +310,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 // Landscape: the main page uses the whole width itself; the other pages are a centred column.
                                 (if (landscape) Modifier.fillMaxSize()
                                 else Modifier.align(Alignment.TopCenter).width(360.u).fillMaxHeight())
-                                    // Both orientations expose the same four vertical pages.
+                                    // Both orientations use horizontal paging: left advances, right returns.
                                     .pageSwipe(
                                         swipeZones, { page }, { 3 },
                                         onPage = { page = it },
@@ -319,16 +325,22 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     targetState = page,
                                     transitionSpec = {
                                         val forward = targetState > initialState
-                                        (slideInVertically(
-                                            animationSpec = spring(dampingRatio = 0.80f, stiffness = 320f),
-                                            initialOffsetY = { height -> if (forward) height else -height },
-                                        ) + fadeIn(tween(150))) togetherWith
-                                            (slideOutVertically(
-                                                animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f),
-                                                targetOffsetY = { height -> if (forward) -height / 12 else height / 12 },
-                                            ) + fadeOut(tween(110)))
+                                        (slideInHorizontally(
+                                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 300f),
+                                            initialOffsetX = { width -> if (forward) width else -width },
+                                        ) + scaleIn(
+                                            initialScale = 0.965f,
+                                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 340f),
+                                        ) + fadeIn(tween(130))) togetherWith
+                                            (slideOutHorizontally(
+                                                animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
+                                                targetOffsetX = { width -> if (forward) -width / 14 else width / 14 },
+                                            ) + scaleOut(
+                                                targetScale = 0.985f,
+                                                animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
+                                            ) + fadeOut(tween(115)))
                                     },
-                                    label = "verticalPageSpring",
+                                    label = "horizontalPageFluffySpring",
                                 ) { pg ->
                                     Box(Modifier.fillMaxSize().clipToBounds()) {
                                         when (pg) {
