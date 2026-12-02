@@ -578,4 +578,5 @@
     <string name="widget_bold_clock">Bold Clock</string>
     <string name="widget_bold_clock_description">The big tall clock from the lock screen. Long-press to change its brightness.</string>
     <string name="widget_variant_bold_clock">Bold Digital</string>
+    <string name="unlock_animation_title">Hoisly iOS Spring Unlock</string>
 </resources>
