@@ -192,20 +192,48 @@ fun GlassCircleTile(tile: TileUi, size: Dp, onClick: () -> Unit, onLongClick: ()
 /** Large, actionable long-press surface. The tile action remains owned by its existing Android implementation. */
 @Composable
 internal fun TileDetailDialog(tile: TileUi, onToggle: () -> Unit, onSystemDetails: () -> Unit, onDismiss: () -> Unit) {
+    val detail = when (tile.id) {
+        "wifi" -> "Lihat jaringan Wi-Fi dan kelola koneksi melalui panel Internet Android."
+        "bt" -> "Kelola Bluetooth dan perangkat yang dipasangkan melalui pengaturan Android."
+        "cell" -> "Periksa koneksi seluler dan pengaturan SIM. Pengubahan data seluler dapat dibatasi Android."
+        "airplane" -> "Mode pesawat mengatur radio nirkabel. Android dapat membatasi perubahan langsung."
+        "hotspot" -> "Buka pengaturan hotspot untuk mengelola nama jaringan dan keamanan."
+        "flashlight" -> "Nyalakan atau matikan lampu kilat kamera perangkat."
+        "dnd" -> "Atur Jangan Ganggu dan akses kebijakan notifikasi."
+        "location" -> "Kelola akses lokasi perangkat dan izin lokasi."
+        "rotlock", "rotation" -> "Kunci orientasi layar atau aktifkan rotasi otomatis."
+        "battery" -> "Kelola mode hemat daya dan penggunaan baterai."
+        "night" -> "Atur kenyamanan mata dan jadwal filter cahaya malam."
+        "silent" -> "Kelola mode dering, getar, dan senyap."
+        "screenrecord" -> "Mulai perekaman layar melalui dialog perekam sistem."
+        "screenshot" -> "Ambil tangkapan layar setelah panel ditutup."
+        "extradim" -> "Atur peredupan ekstra jika didukung oleh versi Android."
+        "datasaver" -> "Batasi penggunaan data latar belakang melalui Data Saver."
+        else -> if (tile.stateless) "Buka fitur atau aplikasi terkait." else "Kontrol ini terhubung ke implementasi Android Hoisly."
+    }
+    val actionLabel = when (tile.id) {
+        "wifi", "bt", "cell", "airplane", "hotspot" -> "Buka kontrol koneksi"
+        "flashlight" -> if (tile.active) "Matikan senter" else "Nyalakan senter"
+        "dnd" -> if (tile.active) "Matikan Jangan Ganggu" else "Aktifkan Jangan Ganggu"
+        "screenrecord" -> "Buka perekam layar"
+        "screenshot" -> "Ambil tangkapan layar"
+        else -> if (tile.stateless) "Buka" else if (tile.active) "Matikan" else "Aktifkan"
+    }
+    val status = if (tile.stateless) "Pintasan" else if (tile.active) "Aktif" else "Nonaktif"
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.fillMaxWidth(0.88f)
-                .glass(RoundedCornerShape(32.dp), Color(0xD91B1B20), com.hoisly.launcher.ui.glass.GlassProfile.Panel)
+                .glass(RoundedCornerShape(32.dp), Color(0xE61B1B20), com.hoisly.launcher.ui.glass.GlassProfile.Panel)
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Icon(tileIcon(tile), null, tint = Color.White, modifier = Modifier.size(52.dp))
+            Icon(tileIcon(tile), null, tint = Color.White, modifier = Modifier.size(54.dp))
             Text(tile.label, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
-            Text(if (tile.stateless) "Buka kontrol dan pengaturan" else if (tile.active) "Aktif" else "Nonaktif",
-                color = Color.White.copy(alpha = 0.76f), fontSize = 15.sp)
+            Text(status, color = Color.White.copy(alpha = 0.78f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(detail, color = Color.White.copy(alpha = 0.78f), fontSize = 14.sp, lineHeight = 20.sp)
             Button(onClick = { onToggle(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (tile.stateless) "Buka" else if (tile.active) "Matikan" else "Aktifkan")
+                Text(actionLabel)
             }
             TextButton(onClick = { onSystemDetails(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
                 Text("Pengaturan lanjutan")
