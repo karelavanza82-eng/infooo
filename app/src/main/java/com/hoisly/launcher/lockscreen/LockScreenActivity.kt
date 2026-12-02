@@ -107,23 +107,21 @@ class LockScreenActivity : ComponentActivity() {
     private fun deviceLocked(): Boolean = ScreenStateController.snapshot(this).keyguardLocked
 
     /** Shows above the keyguard and wakes the screen (API 27+), with window flags below that. */
-    private fun configureOverKeyguard(wakeScreen: Boolean) {
+    private fun configureOverKeyguard() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
-            // A screen-off prewarm must not light the display by itself.
-            setTurnScreenOn(wakeScreen)
+            setTurnScreenOn(true)
         } else {
             @Suppress("DEPRECATION")
             window.addFlags(
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                    if (wakeScreen) WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON else 0,
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
             )
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        configureOverKeyguard(wakeScreen = intent?.getBooleanExtra(EXTRA_PREWARM, false) != true)
+        configureOverKeyguard()
         preview = isPreviewIntent(intent)
         // Recreated (process death, config) after the device was unlocked: nothing to show any more.
         if (savedInstanceState != null && !preview && !deviceLocked()) {
@@ -261,9 +259,6 @@ class LockScreenActivity : ComponentActivity() {
     companion object {
         /** Set by Settings: show the lock screen even though the device is unlocked. */
         const val EXTRA_PREVIEW = "com.hoisly.launcher.lockscreen.EXTRA_PREVIEW"
-
-        /** Set by [ScreenStateController] on screen off: build the screen early, without waking the display. */
-        const val EXTRA_PREWARM = "com.hoisly.launcher.lockscreen.EXTRA_PREWARM"
 
         /** Starts the lock screen with its small settings sheet (wallpaper + clock brightness) open. */
         const val EXTRA_EDIT = "com.hoisly.launcher.lockscreen.EXTRA_EDIT"

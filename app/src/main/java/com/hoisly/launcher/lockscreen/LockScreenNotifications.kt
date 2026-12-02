@@ -61,6 +61,7 @@ fun LockFeed(
     onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    notificationStyle: String = "glass",
 ) {
     val fadePx = 28.dp
     LazyColumn(
@@ -88,7 +89,7 @@ fun LockFeed(
         if (notifications.isEmpty()) return@LazyColumn
         if (!expanded && notifications.size > 1) {
             item(key = "stack") {
-                CollapsedStack(notifications, onExpand = { onExpandedChange(true) }, modifier = Modifier.animateItem().scrollEdgeEffect(listState, "stack"))
+                CollapsedStack(notifications, onExpand = { onExpandedChange(true) }, compact = notificationStyle == "compact", modifier = Modifier.animateItem().scrollEdgeEffect(listState, "stack"))
             }
         } else {
             if (notifications.size > 1) {
@@ -105,7 +106,7 @@ fun LockFeed(
                 }
             }
             items(notifications, key = { it.key }) { n ->
-                NotificationCard(n, Modifier.animateItem(fadeInSpec = spring(stiffness = Spring.StiffnessMediumLow)).scrollEdgeEffect(listState, n.key))
+                NotificationCard(n, Modifier.animateItem(fadeInSpec = spring(stiffness = Spring.StiffnessMediumLow)).scrollEdgeEffect(listState, n.key), compact = notificationStyle == "compact")
             }
         }
     }
@@ -126,7 +127,7 @@ private fun Modifier.scrollEdgeEffect(state: LazyListState, key: Any): Modifier 
 }
 
 @Composable
-private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, modifier: Modifier = Modifier) {
+private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, compact: Boolean, modifier: Modifier = Modifier) {
     val behind = (items.size - 1).coerceAtMost(2)
     Box(modifier.fillMaxWidth().padding(bottom = (behind * 9).dp).clickable(onClick = onExpand)) {
         // Ghost cards under the top one, each a bit narrower and lower, like the iOS stack.
@@ -142,16 +143,17 @@ private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, modifie
                     .wallpaperGlass(CardShape, tint = Color.Black.copy(alpha = 0.10f + 0.05f * i)),
             )
         }
-        NotificationCard(items.first(), onClick = onExpand, extraCount = items.size - 1)
+        NotificationCard(items.first(), onClick = onExpand, extraCount = items.size - 1, compact = compact)
     }
 }
 
 @Composable
-fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, extraCount: Int = 0) {
+fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, extraCount: Int = 0, compact: Boolean = false) {
+    val shape = if (compact) RoundedCornerShape(14.dp) else CardShape
     Row(
-        modifier.fillMaxWidth().wallpaperGlass(CardShape)
+        modifier.fillMaxWidth().wallpaperGlass(shape)
             .clickable { if (onClick != null) onClick() else runCatching { item.contentIntent?.send() } }
-            .padding(horizontal = 13.dp, vertical = 11.dp),
+            .padding(horizontal = if (compact) 10.dp else 13.dp, vertical = if (compact) 7.dp else 11.dp),
         verticalAlignment = Alignment.Top,
     ) {
         val icon = item.appIcon

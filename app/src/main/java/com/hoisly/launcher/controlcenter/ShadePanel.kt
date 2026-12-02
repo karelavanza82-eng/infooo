@@ -126,13 +126,21 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     // Text colour of the notification side follows the real brightness behind the shade.
     val backdropLum by ShadeBackdrop.luminance.collectAsState()
     val light = ShadeBackdrop.isLight(backdropLum, ccPrefs.backgroundDim)
-    val tonePalette = remember(palette, light) { palette.adaptTo(light) }
+    val tonePalette = remember(palette, light, ccPrefs.indicatorColor) {
+        val base = palette.adaptTo(light)
+        when (ccPrefs.indicatorColor) {
+            1 -> base.copy(active = Color(0xFF0A84FF), onActive = Color.White, sliderTrack = Color(0xFF0A84FF).copy(alpha = 0.28f))
+            2 -> base.copy(active = Color(0xFF30B36B), onActive = Color.White, sliderTrack = Color(0xFF30B36B).copy(alpha = 0.28f))
+            3 -> base.copy(active = Color(0xFFFF9F0A), onActive = Color(0xFF171717), sliderTrack = Color(0xFFFF9F0A).copy(alpha = 0.30f))
+            else -> base
+        }
+    }
     var page by remember { mutableIntStateOf(0) }
     val swipeZones = remember { SwipeZones() }
     val sidePager = rememberPagerState(initialPage = 1, pageCount = { 2 })
     val shadeScope = rememberCoroutineScope()
     LaunchedEffect(config.orientation) {
-        if (config.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE && page > 2) page = 0
+        if (page > 3) page = 0
     }
     val closed by remember(controller) { derivedStateOf { controller.expansion.value == 0f } }
     LaunchedEffect(closed) {
@@ -169,6 +177,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         CompositionLocalProvider(
             LocalUnit provides unit,
             LocalPalette provides tonePalette,
+            LocalPanelRadius provides ccPrefs.panelCornerRadius,
             LocalShadeLight provides light,
             // The shade is frosted glass over the live blur of whatever is behind it: no Liquid lens here.
             LocalCcFrost provides true,
@@ -251,7 +260,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                         // HyperOS-like smooth ease-in-out.
                                         progress * progress * (3f - 2f * progress)
                                     }
-                                    alpha = if (landscapeStage) progress else frac(progress, 0.02f, 0.5f)
+                                    alpha = (if (landscapeStage) progress else frac(progress, 0.02f, 0.5f)) * ccPrefs.panelOpacity
                                     translationY = -(1f - eased) * 56f * pxPerU + ccPrefs.offsetY * pxPerU
                                     translationX = ccPrefs.offsetX * pxPerU
                                     scaleX = (0.90f + 0.10f * eased) * ccPrefs.scale
@@ -267,7 +276,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 (if (landscape) Modifier.fillMaxSize()
                                 else Modifier.align(Alignment.TopCenter).width(360.u).fillMaxHeight())
                                     // Landscape also has the settings page (4th page); portrait stops at connectivity.
-                                    .pageSwipe(swipeZones, { page }, { if (landscape) 3 else 2 }) { page = it },
+                                    .pageSwipe(swipeZones, { page }, { 3 }) { page = it },
                             ) {
                                 Crossfade(targetState = page, label = "page") { pg ->
                                     when (pg) {
@@ -366,6 +375,30 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
         Slider(value.offsetX, { v -> update { it.copy(offsetX = v) } }, Modifier.swipeExempt(), valueRange = -48f..48f)
         Text("Vertical position · ${value.offsetY.toInt()} dp", color = label, fontSize = 13.us)
         Slider(value.offsetY, { v -> update { it.copy(offsetY = v) } }, Modifier.swipeExempt(), valueRange = -48f..48f)
+        Text("Blur · ${(value.blurIntensity * 100).toInt()}%", color = label, fontSize = 13.us)
+        Slider(value.blurIntensity, { v -> update { it.copy(blurIntensity = v) } }, Modifier.swipeExempt(), valueRange = 0f..1f)
+        Text("Panel transparency · ${((1f - value.panelOpacity) * 100).toInt()}%", color = label, fontSize = 13.us)
+        Slider(value.panelOpacity, { v -> update { it.copy(panelOpacity = v) } }, Modifier.swipeExempt(), valueRange = 0.45f..1f)
+        Text("Backdrop dim · ${(value.backgroundDim * 100).toInt()}%", color = label, fontSize = 13.us)
+        Slider(value.backgroundDim, { v -> update { it.copy(backgroundDim = v) } }, Modifier.swipeExempt(), valueRange = 0f..ControlCenterPreferences.MAX_DIM)
+        Text("Glass corner radius · ${value.panelCornerRadius.toInt()} dp", color = label, fontSize = 13.us)
+        Slider(value.panelCornerRadius, { v -> update { it.copy(panelCornerRadius = v) } }, Modifier.swipeExempt(), valueRange = 16f..48f)
+        Text("Indicator color", color = label, fontSize = 13.us)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.u)) {
+            listOf("Auto", "Blue", "Green", "Orange").forEachIndexed { index, name ->
+                Text(name, color = if (value.indicatorColor == index) Color.White else Color.White.copy(alpha = 0.58f),
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (value.indicatorColor == index) Color.White.copy(alpha = 0.20f) else Color.Transparent)
+                        .clickable { update { it.copy(indicatorColor = index) } }.padding(horizontal = 10.u, vertical = 7.u), fontSize = 12.us)
+            }
+        }
+        Text("Background appearance", color = label, fontSize = 13.us)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.u)) {
+            listOf("Clear" to 0, "Glass" to 1, "Solid" to 2).forEach { (name, index) ->
+                Text(name, color = if (value.backgroundMode == index) Color.White else Color.White.copy(alpha = 0.58f),
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (value.backgroundMode == index) Color.White.copy(alpha = 0.20f) else Color.Transparent)
+                        .clickable { update { it.copy(backgroundMode = index) } }.padding(horizontal = 10.u, vertical = 7.u), fontSize = 12.us)
+            }
+        }
     }
     val stripBlock: @Composable () -> Unit = {
         Text("Transparansi strip · ${(value.handleAlpha * 100).toInt()}%", color = label, fontSize = 13.us)
@@ -530,8 +563,7 @@ private fun ConnectivityPage(states: Map<String, TileUi>, tiles: TileRepository,
  */
 @Composable
 private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
-    val icons = if (landscape) listOf(Icons.Rounded.Favorite, Icons.Rounded.MusicNote, Icons.Rounded.CellTower, Icons.Rounded.Settings)
-        else listOf(Icons.Rounded.Favorite, Icons.Rounded.MusicNote, Icons.Rounded.CellTower)
+    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.MusicNote, Icons.Rounded.CellTower, Icons.Rounded.Settings)
     // Icon centres and the rail's top edge, all in root coordinates.
     val centers = remember { FloatArray(icons.size) }
     val railTop = remember { FloatArray(1) }
@@ -586,9 +618,10 @@ private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
             }
         }
     } else {
-        // Same icon positions as before (x 328, y 256/306/356/406), inside one 44 x 200 touch strip.
-        Box(Modifier.offset(316.u, 238.u).size(44.u, 200.u).then(rail)) {
-            icons.indices.forEach { Item(it, Modifier.offset(12.u, (18f + 50f * it).u)) }
+        // Portrait now includes the fourth Settings stop, so all appearance controls are reachable
+        // directly from the Control Center rather than forcing a trip to the app Settings screen.
+        Box(Modifier.offset(316.u, 214.u).size(44.u, 250.u).then(rail)) {
+            icons.indices.forEach { Item(it, Modifier.offset(12.u, (18f + 54f * it).u)) }
         }
     }
 }

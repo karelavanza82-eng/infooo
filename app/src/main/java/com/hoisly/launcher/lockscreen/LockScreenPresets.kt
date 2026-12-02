@@ -201,11 +201,19 @@ private fun SideColumn(data: PresetData, modifier: Modifier = Modifier) {
     }
 }
 
+private fun selectedLockFont(id: String, fallback: Int): Int = when (id) {
+    "sf" -> R.font.lock_sf_ui
+    "rothe" -> R.font.lock_rothefight
+    "disclaimer" -> R.font.lock_disclaimer
+    "hy" -> R.font.lock_hywenhei
+    else -> fallback
+}
+
 // ------------------------------------------------------------------ header + bodies
 
 /** Lock icon and date, coloured per preset ("3 Feb 2026" in the originals). Tapping the lock opens the unlock step. */
 @Composable
-fun PresetHeader(preset: LockPreset, dateText: String, onUnlock: () -> Unit) {
+fun PresetHeader(preset: LockPreset, dateText: String, onUnlock: () -> Unit, prefs: LockScreenPreferences = LockScreenPreferences()) {
     val color = when (preset) {
         LockPreset.COLOROS_V1 -> Color(0xFFA9B6FF)
         LockPreset.COLOROS_V3 -> Color(0xFFA9D2FF)
@@ -213,9 +221,17 @@ fun PresetHeader(preset: LockPreset, dateText: String, onUnlock: () -> Unit) {
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(24.dp).clickable(onClick = onUnlock))
-        Spacer(Modifier.height(8.dp))
-        Text(dateText, color = color, maxLines = 1,
-            style = TextStyle(fontFamily = LockSfFont, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
+        if (prefs.showDate) {
+            Spacer(Modifier.height(8.dp))
+            Text(dateText, color = color, maxLines = 1,
+                style = TextStyle(fontFamily = when (prefs.clockFont) {
+                    "sf" -> LockSfFont
+                    "rothe" -> LockRotheFont
+                    "disclaimer" -> LockDisclaimerFont
+                    "hy" -> LockHyFont
+                    else -> LockSfFont
+                }, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
+        }
     }
 }
 
@@ -238,12 +254,12 @@ private fun BodyV1(data: PresetData, prefs: LockScreenPreferences, owner: String
         GlassClock(
             data.clock.hours.padStart(2, '0'), prefs.clockBrightness,
             Modifier.align(Alignment.TopStart).padding(start = 22.dp).width(125.dp).height(140.dp),
-            fontRes = R.font.lock_rothefight, tint = lavender,
+            fontRes = selectedLockFont(prefs.clockFont, R.font.lock_rothefight), tint = lavender,
         )
         GlassClock(
             data.clock.minutes, prefs.clockBrightness,
             Modifier.align(Alignment.TopStart).padding(start = 22.dp, top = 150.dp).width(125.dp).height(140.dp),
-            fontRes = R.font.lock_rothefight, tint = Color(0xFFD2473B),
+            fontRes = selectedLockFont(prefs.clockFont, R.font.lock_rothefight), tint = Color(0xFFD2473B),
         )
         Column(Modifier.align(Alignment.TopEnd).padding(end = 22.dp, top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(prefs.bannerText.ifBlank { "自由" }, color = lavender.copy(alpha = 0.9f), maxLines = 1,
@@ -289,11 +305,11 @@ private fun BodyV3(data: PresetData, prefs: LockScreenPreferences, owner: String
     val ice = Color(0xFFBFD9FF)
     Box(modifier.fillMaxWidth().height(320.dp)) {
         Column(Modifier.align(Alignment.TopStart).padding(start = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            GlassClock(data.clock.hours, prefs.clockBrightness, Modifier.width(150.dp).height(100.dp), fontRes = R.font.lock_disclaimer, tint = ice)
+            GlassClock(data.clock.hours, prefs.clockBrightness, Modifier.width(150.dp).height(100.dp), fontRes = selectedLockFont(prefs.clockFont, R.font.lock_disclaimer), tint = ice)
             Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(2) { Box(Modifier.size(7.dp).clip(CircleShape).background(ice.copy(alpha = 0.8f))) }
             }
-            GlassClock(data.clock.minutes, prefs.clockBrightness, Modifier.width(150.dp).height(100.dp), fontRes = R.font.lock_disclaimer, tint = ice)
+            GlassClock(data.clock.minutes, prefs.clockBrightness, Modifier.width(150.dp).height(100.dp), fontRes = selectedLockFont(prefs.clockFont, R.font.lock_disclaimer), tint = ice)
         }
         if (prefs.showWidgets) SideColumn(data, Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 4.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(start = 24.dp)) {

@@ -39,6 +39,27 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
 
     SettingsPage(title = "Control Center", onBack = onBack) {
         item {
+            SectionHeader("Control Center & strip")
+            SettingsCard {
+                SwitchRow(
+                    title = "Aktifkan Control Center",
+                    description = "Jika mati, panel tidak dapat dibuka dan strip Control Center ikut dimatikan.",
+                    checked = value.controlCenterEnabled,
+                    onCheckedChange = { v -> save { it.copy(controlCenterEnabled = v) } },
+                )
+                SwitchRow(
+                    title = "Aktifkan strip Control Center",
+                    description = "Garis pembuka panel di bawah status bar.",
+                    checked = value.handleEnabled,
+                    onCheckedChange = { v -> save { it.copy(handleEnabled = v) } },
+                )
+                SwitchRow(
+                    title = "Nonaktifkan strip saat landscape / bermain game",
+                    description = "Overlay strip dihilangkan sepenuhnya sehingga area tepi tidak menangkap sentuhan.",
+                    checked = value.disableStripsInLandscape,
+                    onCheckedChange = { v -> save { it.copy(disableStripsInLandscape = v) } },
+                )
+            }
             SectionHeader("Strip pembuka")
             SettingsCard {
                 PrefSlider("Transparansi strip", value.handleAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v ->
@@ -51,8 +72,8 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                 ) { v -> save { it.copy(handleLength = v) } }
             }
             SectionFooter(
-                "Garis tipis di bawah ikon status bar, sisi kanan. Ketuk untuk membuka Control Center, di portrait maupun landscape. " +
-                    "0% = tidak terlihat tapi tetap bisa diketuk. Area ketuk selalu sedikit lebih lebar dari garisnya.",
+                "Garis tipis di bawah ikon status bar, sisi kanan. Ketuk untuk membuka Control Center. " +
+                    "Jika dinonaktifkan pada landscape, jendela sentuh strip ikut disembunyikan.",
             )
         }
         item {
@@ -102,19 +123,15 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
             )
         }
         item {
-            SectionHeader("Strip di landscape")
+            SectionHeader("Tampilan Control Center")
             SettingsCard {
-                SwitchRow(
-                    title = "Matikan kedua strip saat landscape",
-                    description = "Strip Control Center dan strip recent hilang total saat layar miring, jadi tidak ada yang bisa kepencet waktu main game.",
-                    checked = value.stripsOffInLandscape,
-                    onCheckedChange = { v -> save { it.copy(stripsOffInLandscape = v) } },
-                )
+                PrefSlider("Blur latar", value.blurIntensity, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(blurIntensity = v) } }
+                PrefSlider("Radius sudut glass", value.panelCornerRadius, 16f..48f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(panelCornerRadius = v) } }
+                SegmentedControl(options = listOf("Auto", "Blue", "Green", "Orange"), selectedIndex = value.indicatorColor, onSelect = { i -> save { it.copy(indicatorColor = i) } }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                PrefSlider("Transparansi panel", value.panelOpacity, 0.45f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(panelOpacity = v) } }
+                PrefSlider("Redupkan latar", value.backgroundDim, 0f..ControlCenterPreferences.MAX_DIM, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(backgroundDim = v) } }
+                SegmentedControl(options = listOf("Clear", "Glass", "Solid"), selectedIndex = value.backgroundMode.coerceIn(0, 2), onSelect = { i -> save { it.copy(backgroundMode = i) } }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
-            SectionFooter(
-                "Portrait tidak berubah. Selama aktif, Control Center dan Recents tidak bisa dibuka lewat strip di landscape; " +
-                    "putar HP ke portrait atau matikan opsi ini kalau perlu.",
-            )
         }
         item {
             SectionHeader("Ukuran dan posisi panel")

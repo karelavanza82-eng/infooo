@@ -270,7 +270,7 @@ private fun BatteryGlyph(s: StatusState) {
  */
 @Composable
 fun IosMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
-    val shape = RoundedCornerShape(34.u)
+    val shape = RoundedCornerShape(LocalPanelRadius.current.u)
     val enabled = item != null
     Box(modifier.glass(shape, G.fill)) {
         Row(Modifier.fillMaxSize().padding(12.u)) {
@@ -403,7 +403,7 @@ private fun SeekWithTimes(item: MediaItem?) {
 @Composable
 fun IosMediaCompact(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
     val enabled = item != null
-    Box(modifier.glass(RoundedCornerShape(30.u), G.fill)) {
+    Box(modifier.glass(RoundedCornerShape(LocalPanelRadius.current.u), G.fill)) {
         Column(Modifier.fillMaxSize().padding(start = 12.u, end = 12.u, top = 12.u, bottom = 10.u)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Box(

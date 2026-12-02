@@ -5,8 +5,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * User-adjustable settings of the Hoisly Control Center: panel size/position and the opacity of the
- * tap strip. The look (blur, dim, animation curve) is fixed; those fields only keep their defaults.
+ * User-adjustable settings of the Hoisly Control Center: panel size/position, backdrop appearance,
+ * and independently controlled edge strips. All values are persisted across process/device restarts.
  */
 data class ControlCenterPreferences(
     val scale: Float = 1f,
@@ -20,6 +20,12 @@ data class ControlCenterPreferences(
     val backgroundDim: Float = DEFAULT_DIM,
     val backgroundMode: Int = 1,
     val blurIntensity: Float = 0.72f,
+    /** Corner radius for the large Control Center glass cards, in dp. */
+    val panelCornerRadius: Float = 34f,
+    /** Overall glass-panel opacity. 1 = fully visible, lower values reveal more of the backdrop. */
+    val panelOpacity: Float = 1f,
+    /** 0 = automatic wallpaper/system theme, 1 = blue, 2 = green, 3 = orange. */
+    val indicatorColor: Int = 0,
     val animationStyle: Int = 0,
     /** Which built-in tile arrangement the shade uses, see [CcLayout]. */
     val layout: CcLayout = CcLayout.Hiosly1,
@@ -33,8 +39,12 @@ data class ControlCenterPreferences(
     val recentsPosition: Int = RECENTS_LEFT,
     /** Opens the iOS-style stacked app switcher instead of the phone's own Recents (needs Shizuku). */
     val recentsSwitcher: Boolean = true,
-    /** Landscape (games): both strips are removed completely, so nothing can be tapped by accident. */
-    val stripsOffInLandscape: Boolean = false,
+    /** Master switch for the Control Center panel and its launcher strip. */
+    val controlCenterEnabled: Boolean = true,
+    /** Master switch for the Control Center edge strip. */
+    val handleEnabled: Boolean = true,
+    /** Disable both touch overlays in landscape (gaming) mode. */
+    val disableStripsInLandscape: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_DIM = 0.10f
@@ -68,7 +78,15 @@ data class ControlCenterPreferences(
                 recentsLength = p.getFloat("recents_length", DEFAULT_RECENTS_LENGTH).coerceIn(MIN_HANDLE_LENGTH, MAX_HANDLE_LENGTH),
                 recentsPosition = p.getInt("recents_position", RECENTS_LEFT).coerceIn(RECENTS_LEFT, RECENTS_CENTER),
                 recentsSwitcher = p.getBoolean("recents_switcher", true),
-                stripsOffInLandscape = p.getBoolean("strips_off_landscape", false),
+                controlCenterEnabled = p.getBoolean("cc_enabled", true),
+                handleEnabled = p.getBoolean("handle_enabled", true),
+                disableStripsInLandscape = p.getBoolean("strips_disable_landscape", true),
+                backgroundDim = p.getFloat("background_dim", DEFAULT_DIM).coerceIn(0f, MAX_DIM),
+                backgroundMode = p.getInt("background_mode", 1).coerceIn(0, 2),
+                blurIntensity = p.getFloat("blur_intensity", 0.72f).coerceIn(0f, 1f),
+                panelCornerRadius = p.getFloat("panel_corner_radius", 34f).coerceIn(16f, 48f),
+                panelOpacity = p.getFloat("panel_opacity", 1f).coerceIn(0.45f, 1f),
+                indicatorColor = p.getInt("indicator_color", 0).coerceIn(0, 3),
             )
             initialized = true
         }
@@ -85,6 +103,9 @@ data class ControlCenterPreferences(
                     recentsAlpha = it.recentsAlpha.coerceIn(0f, 1f),
                     recentsLength = it.recentsLength.coerceIn(MIN_HANDLE_LENGTH, MAX_HANDLE_LENGTH),
                     recentsPosition = it.recentsPosition.coerceIn(RECENTS_LEFT, RECENTS_CENTER),
+                    panelCornerRadius = it.panelCornerRadius.coerceIn(16f, 48f),
+                    panelOpacity = it.panelOpacity.coerceIn(0.45f, 1f),
+                    indicatorColor = it.indicatorColor.coerceIn(0, 3),
                 )
             }
             mutable.value = next
@@ -100,7 +121,15 @@ data class ControlCenterPreferences(
                 .putFloat("recents_length", next.recentsLength)
                 .putInt("recents_position", next.recentsPosition)
                 .putBoolean("recents_switcher", next.recentsSwitcher)
-                .putBoolean("strips_off_landscape", next.stripsOffInLandscape)
+                .putBoolean("cc_enabled", next.controlCenterEnabled)
+                .putBoolean("handle_enabled", next.handleEnabled)
+                .putBoolean("strips_disable_landscape", next.disableStripsInLandscape)
+                .putFloat("background_dim", next.backgroundDim.coerceIn(0f, MAX_DIM))
+                .putInt("background_mode", next.backgroundMode.coerceIn(0, 2))
+                .putFloat("blur_intensity", next.blurIntensity.coerceIn(0f, 1f))
+                .putFloat("panel_corner_radius", next.panelCornerRadius.coerceIn(16f, 48f))
+                .putFloat("panel_opacity", next.panelOpacity.coerceIn(0.45f, 1f))
+                .putInt("indicator_color", next.indicatorColor.coerceIn(0, 3))
                 .apply()
         }
 

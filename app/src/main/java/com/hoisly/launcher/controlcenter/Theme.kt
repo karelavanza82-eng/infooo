@@ -84,6 +84,8 @@ data class ShadePalette(
 }
 
 val LocalPalette = staticCompositionLocalOf<ShadePalette> { error("No palette") }
+/** User-adjustable radius shared by the large glass cards in the shade. */
+val LocalPanelRadius = staticCompositionLocalOf { 34f }
 
 /** The current shade colours. */
 val P: ShadePalette

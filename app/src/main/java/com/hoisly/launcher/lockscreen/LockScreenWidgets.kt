@@ -32,14 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.BlurOn
-import androidx.compose.material.icons.rounded.Lens
-import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Smartphone
@@ -232,28 +224,13 @@ fun LockBottomControls(
     onTorch: () -> Unit,
     onCamera: () -> Unit,
     onNotifications: () -> Unit,
-    fingerprintColor: Color = Color.White,
-    fingerprintIcon: String = "fingerprint",
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(58.dp).clip(CircleShape).border(2.dp, fingerprintColor.copy(alpha = 0.92f), CircleShape)
+            Modifier.size(58.dp).clip(CircleShape).border(4.dp, Color(0xC4FFFFFF), CircleShape)
                 .combinedClickable(onClick = onUnlock, onLongClick = onUnlock),
-            contentAlignment = Alignment.Center,
-        ) {
-            val glyph = when (fingerprintIcon) {
-                "lock" -> Icons.Rounded.Lock
-                "touch" -> Icons.Rounded.TouchApp
-                "shield" -> Icons.Rounded.Shield
-                "radio" -> Icons.Rounded.RadioButtonUnchecked
-                "blur" -> Icons.Rounded.BlurOn
-                "lens" -> Icons.Rounded.Lens
-                "waves" -> Icons.Rounded.Waves
-                else -> Icons.Rounded.Fingerprint
-            }
-            Icon(glyph, contentDescription = "Buka kunci", tint = fingerprintColor, modifier = Modifier.size(30.dp))
-        }
+        )
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundGlassButton(R.drawable.lock_ic_flashlight, lit = torchOn, onClick = onTorch)

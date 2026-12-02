@@ -12,11 +12,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiManager
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothManager
-import android.bluetooth.BluetoothProfile
-import android.app.AlarmManager
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
@@ -50,13 +45,9 @@ data class StatusBarState(
     val wifiLevel: Int = 3,
     val batteryPercent: Int = 100,
     val charging: Boolean = false,
-    /** A Bluetooth device is connected (or, without the Bluetooth permission, Bluetooth is on). */
     val bluetooth: Boolean = false,
-    /** The phone shares its connection (Wi-Fi hotspot / tethering). */
-    val hotspot: Boolean = false,
-    /** An alarm is set. */
     val alarm: Boolean = false,
-    /** A VPN carries the traffic. */
+    val headphones: Boolean = false,
     val vpn: Boolean = false,
 )
 
@@ -81,6 +72,7 @@ class DeviceStatusMonitor(
     private var wifiCallback: ConnectivityManager.NetworkCallback? = null
     private var defaultCallback: ConnectivityManager.NetworkCallback? = null
     private var defaultNetwork: Network? = null
+    private var audioDeviceCallback: android.media.AudioDeviceCallback? = null
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -88,13 +80,14 @@ class DeviceStatusMonitor(
                 Intent.ACTION_BATTERY_CHANGED -> applyBattery(intent)
                 AudioManager.RINGER_MODE_CHANGED_ACTION -> state = state.copy(silent = isSilent())
                 Intent.ACTION_AIRPLANE_MODE_CHANGED -> state = state.copy(airplane = isAirplane())
+                android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED -> state = state.copy(
+                    bluetooth = intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, -1) == android.bluetooth.BluetoothAdapter.STATE_ON,
+                    headphones = hasHeadphones(),
+                )
+                android.app.AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED -> state = state.copy(alarm = hasAlarm())
+                Intent.ACTION_HEADSET_PLUG -> state = state.copy(headphones = intent.getIntExtra("state", 0) == 1)
                 android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED ->
                     state = state.copy(doNotDisturb = isDoNotDisturb())
-                BluetoothAdapter.ACTION_STATE_CHANGED, BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED,
-                BluetoothDevice.ACTION_ACL_CONNECTED, BluetoothDevice.ACTION_ACL_DISCONNECTED ->
-                    state = state.copy(bluetooth = isBluetoothActive(intent))
-                AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED -> state = state.copy(alarm = hasAlarm())
-                ACTION_AP_STATE, ACTION_TETHER_STATE -> state = state.copy(hotspot = isHotspot(intent))
                 else -> state = state.copy(time = formatTime())
             }
             publish()
@@ -112,23 +105,18 @@ class DeviceStatusMonitor(
             addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED)
             addAction(android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
             addAction(Intent.ACTION_BATTERY_CHANGED)
-            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
-            addAction(BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED)
-            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
-            addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
-            addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED)
-            addAction(ACTION_AP_STATE)
-            addAction(ACTION_TETHER_STATE)
+            addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(android.app.AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED)
+            addAction(Intent.ACTION_HEADSET_PLUG)
         }
         val sticky = ContextCompat.registerReceiver(app, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        state = state.copy(
-            time = formatTime(), silent = isSilent(), doNotDisturb = isDoNotDisturb(), airplane = isAirplane(),
-            bluetooth = isBluetoothActive(null), alarm = hasAlarm(),
-        )
+        state = state.copy(time = formatTime(), silent = isSilent(), doNotDisturb = isDoNotDisturb(), airplane = isAirplane(),
+            bluetooth = isBluetoothOn(), alarm = hasAlarm(), headphones = hasHeadphones())
         if (sticky?.action == Intent.ACTION_BATTERY_CHANGED) applyBattery(sticky)
         publish()
         startTelephony()
         startConnectivity()
+        startAudioDevices()
     }
 
     fun stop() {
@@ -137,6 +125,8 @@ class DeviceStatusMonitor(
         runCatching { app.unregisterReceiver(receiver) }
         stopTelephony()
         stopConnectivity()
+        audioDeviceCallback?.let { runCatching { audio?.unregisterAudioDeviceCallback(it) } }
+        audioDeviceCallback = null
     }
 
     /** Call after READ_PHONE_STATE is granted so the 5G/4G label can appear. */
@@ -168,37 +158,26 @@ class DeviceStatusMonitor(
     private fun isDoNotDisturb(): Boolean =
         Settings.Global.getInt(app.contentResolver, "zen_mode", 0) != 0
 
-    /**
-     * iOS shows the Bluetooth glyph while a device is connected. Reading the connection needs the
-     * Bluetooth permission on Android 12+; without it the glyph follows "Bluetooth is on".
-     */
-    @android.annotation.SuppressLint("MissingPermission")
-    private fun isBluetoothActive(intent: Intent?): Boolean = try {
-        val adapter = app.getSystemService(BluetoothManager::class.java)?.adapter
-        if (adapter == null || !adapter.isEnabled) {
-            false
-        } else if (ContextCompat.checkSelfPermission(app, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED &&
-            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
-        ) {
-            true
-        } else {
-            val disconnecting = intent?.action == BluetoothDevice.ACTION_ACL_DISCONNECTED
-            val profiles = intArrayOf(BluetoothProfile.HEADSET, BluetoothProfile.A2DP, BluetoothProfile.GATT)
-            profiles.any { adapter.getProfileConnectionState(it) == BluetoothProfile.STATE_CONNECTED } &&
-                !(disconnecting && profiles.none { adapter.getProfileConnectionState(it) == BluetoothProfile.STATE_CONNECTED })
-        }
-    } catch (_: Throwable) { false }
-
-    private fun hasAlarm(): Boolean = runCatching { app.getSystemService(AlarmManager::class.java)?.nextAlarmClock != null }.getOrDefault(false)
-
-    /** Hotspot / tethering on. These two broadcasts are hidden platform API but are still sent. */
-    private fun isHotspot(intent: Intent): Boolean = when (intent.action) {
-        ACTION_AP_STATE -> intent.getIntExtra("wifi_state", 11) == 13 // WIFI_AP_STATE_ENABLED
-        else -> !intent.getStringArrayListExtra("tetherArray").isNullOrEmpty() || !intent.getStringArrayListExtra("activeArray").isNullOrEmpty()
-    }
-
     private fun isAirplane(): Boolean =
         Settings.Global.getInt(app.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
+
+    private fun isBluetoothOn(): Boolean = try {
+        android.bluetooth.BluetoothAdapter.getDefaultAdapter()?.isEnabled == true
+    } catch (_: SecurityException) { false }
+
+    private fun hasAlarm(): Boolean = try {
+        app.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock != null
+    } catch (_: SecurityException) { false }
+
+    private fun hasHeadphones(): Boolean = try {
+        audio?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.any { device ->
+            device.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                device.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                device.type == android.media.AudioDeviceInfo.TYPE_USB_HEADSET ||
+                device.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                device.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+        } == true
+    } catch (_: Throwable) { false }
 
     private fun formatTime(): String {
         val pattern = if (DateFormat.is24HourFormat(app)) "HH:mm" else "h:mm"
@@ -237,7 +216,8 @@ class DeviceStatusMonitor(
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                     defaultNetwork = network
                     setCellularData(caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))
-                    setVpn(caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))
+                    val hasVpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                    if (state.vpn != hasVpn) { state = state.copy(vpn = hasVpn); publish() }
                 }
 
                 override fun onLost(network: Network) {
@@ -245,13 +225,28 @@ class DeviceStatusMonitor(
                     if (network == defaultNetwork) {
                         defaultNetwork = null
                         setCellularData(false)
-                        setVpn(false)
+                        if (state.vpn) { state = state.copy(vpn = false); publish() }
                     }
                 }
             }
             cm.registerDefaultNetworkCallback(default, main)
             defaultCallback = default
         }
+    }
+
+
+    private fun startAudioDevices() {
+        val manager = audio ?: return
+        val callback = object : android.media.AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<android.media.AudioDeviceInfo>) {
+                state = state.copy(headphones = hasHeadphones()); publish()
+            }
+            override fun onAudioDevicesRemoved(removedDevices: Array<android.media.AudioDeviceInfo>) {
+                state = state.copy(headphones = hasHeadphones()); publish()
+            }
+        }
+        runCatching { manager.registerAudioDeviceCallback(callback, main); audioDeviceCallback = callback }
+        state = state.copy(headphones = hasHeadphones())
     }
 
     private fun stopConnectivity() {
@@ -261,12 +256,6 @@ class DeviceStatusMonitor(
         wifiCallback = null
         defaultCallback = null
         defaultNetwork = null
-    }
-
-    private fun setVpn(active: Boolean) {
-        if (state.vpn == active) return
-        state = state.copy(vpn = active)
-        publish()
     }
 
     private fun setCellularData(active: Boolean) {
@@ -297,6 +286,11 @@ class DeviceStatusMonitor(
             val cb: TelephonyCallback = if (hasPhonePermission()) FullCallback() else SignalCallback()
             tm.registerTelephonyCallback(app.mainExecutor, cb)
             telephonyCallback = cb
+            if (hasPhonePermission()) {
+                val info = tm.dataNetworkType
+                val label = typeLabel(info)
+                if (label.isNotEmpty()) { state = state.copy(networkLabel = label); publish() }
+            }
         } catch (_: SecurityException) {
             // Signal stays at its last value and the network label stays hidden.
         }
@@ -331,11 +325,6 @@ class DeviceStatusMonitor(
             state = state.copy(networkLabel = label)
             publish()
         }
-    }
-
-    private companion object {
-        const val ACTION_AP_STATE = "android.net.wifi.WIFI_AP_STATE_CHANGED"
-        const val ACTION_TETHER_STATE = "android.net.conn.TETHER_STATE_CHANGED"
     }
 
     private fun typeLabel(type: Int): String = when (type) {

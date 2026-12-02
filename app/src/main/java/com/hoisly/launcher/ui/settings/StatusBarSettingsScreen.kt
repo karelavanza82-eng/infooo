@@ -36,7 +36,7 @@ import com.hoisly.launcher.statusbar.StatusBarView
 import com.hoisly.launcher.statusbar.SystemIconHider
 import kotlin.math.roundToInt
 
-private val PreviewState = StatusBarState(time = "1:55", silent = true, signalLevel = 3, networkLabel = "", cellularData = true, wifiConnected = true, wifiLevel = 3, batteryPercent = 69, charging = true)
+private val PreviewState = StatusBarState(time = "1:55", silent = true, signalLevel = 3, networkLabel = "5G", cellularData = true, wifiConnected = true, wifiLevel = 3, batteryPercent = 69, charging = true, bluetooth = true, alarm = true, headphones = true, vpn = true)
 private const val GRANT_COMMAND = "adb shell pm grant com.hoisly.launcher android.permission.WRITE_SECURE_SETTINGS"
 
 /** Status bar settings: switch, live preview, colour mode, visible elements, size and spacing. */
@@ -106,10 +106,10 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
                 SwitchRow(stringResource(R.string.statusbar_show_network), prefs.showNetworkLabel, { v -> save { it.copy(showNetworkLabel = v) } })
                 SwitchRow(stringResource(R.string.statusbar_show_wifi), prefs.showWifi, { v -> save { it.copy(showWifi = v) } })
                 SwitchRow(stringResource(R.string.statusbar_show_battery), prefs.showBattery, { v -> save { it.copy(showBattery = v) } })
-                SwitchRow(stringResource(R.string.statusbar_show_bluetooth), prefs.showBluetooth, { v -> save { it.copy(showBluetooth = v) } })
-                SwitchRow(stringResource(R.string.statusbar_show_hotspot), prefs.showHotspot, { v -> save { it.copy(showHotspot = v) } })
-                SwitchRow(stringResource(R.string.statusbar_show_alarm), prefs.showAlarm, { v -> save { it.copy(showAlarm = v) } })
-                SwitchRow(stringResource(R.string.statusbar_show_vpn), prefs.showVpn, { v -> save { it.copy(showVpn = v) } })
+                SwitchRow("Bluetooth", prefs.showBluetooth, { v -> save { it.copy(showBluetooth = v) } })
+                SwitchRow("Alarm", prefs.showAlarm, { v -> save { it.copy(showAlarm = v) } })
+                SwitchRow("Headphone", prefs.showHeadphones, { v -> save { it.copy(showHeadphones = v) } })
+                SwitchRow("VPN", prefs.showVpn, { v -> save { it.copy(showVpn = v) } })
             }
         }
         item { SectionHeader(stringResource(R.string.statusbar_section_look)) }

@@ -122,7 +122,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         addRecentsWindow()
         addSwitcherWindow()
         scope.launch { blurredWallpaper() } // warm the cache so the first open is instant
-        scope.launch { ControlCenterPreferences.state.collect {
+        scope.launch { ControlCenterPreferences.state.collect { prefs ->
+            if (!prefs.controlCenterEnabled && ::controller.isInitialized) controller.closeNow()
             applyHandleGeometry()
             updateHandle()
             if (::shadeRoot.isInitialized) applyBlur(controller.expansion.value)
@@ -209,7 +210,6 @@ open class ShadeService : AccessibilityService(), TileHost {
     override fun onDestroy() {
         running = null
         com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false)
-        revealHandler.removeCallbacksAndMessages(null)
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
         com.hoisly.launcher.lockscreen.ScreenStateController.stop(this)
         try { wm.removeView(handle) } catch (_: Exception) {}
@@ -351,10 +351,8 @@ open class ShadeService : AccessibilityService(), TileHost {
                 MotionEvent.ACTION_UP -> {
                     val dy = e.rawY - downY
                     val dx = e.rawX - downX
-                    // Landscape + hidden bar (games): only a long, deliberate downward swipe counts, never a tap.
-                    val minSwipe = if (landscapeLocked()) 36 * resources.displayMetrics.density else slop * 2f
-                    if (dy > minSwipe && dy > kotlin.math.abs(dx)) onHandleSwipe()
-                    else if (!landscapeLocked() && kotlin.math.abs(dy) <= slop * 2 && kotlin.math.abs(dx) <= slop * 2) v.performClick()
+                    if (dy > slop * 2 && dy > kotlin.math.abs(dx)) onHandleSwipe()
+                    else if (kotlin.math.abs(dy) <= slop * 2 && kotlin.math.abs(dx) <= slop * 2) v.performClick()
                 }
             }
             true
@@ -378,22 +376,8 @@ open class ShadeService : AccessibilityService(), TileHost {
     /** True while Hoisly's status bar is kept on screen in landscape (it stays until the strip is tapped). */
     private var statusBarRevealed = false
 
-    private val revealHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val revealTimeout = Runnable { if (statusBarRevealed) setStatusBarRevealed(false) }
-
-    /** Landscape game mode and the strip not yet unlocked: the strip must stay tiny and swipe-only. */
-    private fun landscapeLocked() = landscapeGated() && !statusBarRevealed
-
-    /** User turned both strips off for landscape: they are hidden (GONE) and receive no touches. */
-    private fun stripsOff(): Boolean =
-        resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
-            ControlCenterPreferences.state.value.stripsOffInLandscape
-
     private fun setStatusBarRevealed(on: Boolean) {
         statusBarRevealed = on
-        revealHandler.removeCallbacks(revealTimeout)
-        // The unlocked state expires by itself, so a stray touch later in the game cannot open the panel.
-        if (on) revealHandler.postDelayed(revealTimeout, 3500L)
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(
             landscape && (on || controller.isOpen || controller.expansion.value > 0.01f),
@@ -404,8 +388,13 @@ open class ShadeService : AccessibilityService(), TileHost {
     /** Landscape with Hoisly's status bar hidden at rest (games etc.): the strip must be "unlocked" by a swipe first. */
     private fun landscapeGated(): Boolean {
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        return landscape && barHiddenAtRestInLandscape()
+        return landscape && (ControlCenterPreferences.state.value.disableStripsInLandscape || barHiddenAtRestInLandscape())
     }
+
+    private fun stripsDisabledInLandscape(): Boolean =
+        resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+            ControlCenterPreferences.state.value.disableStripsInLandscape
+
 
     private fun barHiddenAtRestInLandscape(): Boolean {
         val bar = com.hoisly.launcher.statusbar.StatusBarStore.state.value
@@ -427,6 +416,8 @@ open class ShadeService : AccessibilityService(), TileHost {
      * tap opens the Control Center and the status bar goes back to hidden when the Control Center closes.
      */
     private fun onHandleTap() {
+        val prefs = ControlCenterPreferences.state.value
+        if (!prefs.controlCenterEnabled || !prefs.handleEnabled || stripsDisabledInLandscape()) return
         val gated = landscapeGated()
         if (gated && !statusBarRevealed) return
         ShadeBackdrop.sample(this)
@@ -437,7 +428,6 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (gated) {
             // The panel keeps the bar on while it is open; afterwards the bar hides again (no leftover reveal).
             statusBarRevealed = false
-            revealHandler.removeCallbacks(revealTimeout)
             com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(true)
         }
     }
@@ -452,14 +442,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (::handlePill.isInitialized) {
             (handlePill.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (length * d).roundToInt(); handlePill.layoutParams = it }
         }
-        if (landscapeLocked()) {
-            // Games: a thin sliver on the very top edge instead of a 28dp box over the game's HUD.
-            handleParams.y = 0
-            handleParams.height = (10 * d).roundToInt()
-        } else {
-            handleParams.y = (statusBarHeight() - 14 * d).roundToInt().coerceAtLeast(0)
-            handleParams.height = (28 * d).roundToInt()
-        }
+        handleParams.y = (statusBarHeight() - 14 * d).roundToInt().coerceAtLeast(0)
         if (attach && ::handle.isInitialized && handle.isAttachedToWindow) {
             try { wm.updateViewLayout(handle, handleParams) } catch (_: Exception) {}
         }
@@ -469,12 +452,21 @@ open class ShadeService : AccessibilityService(), TileHost {
     /** Hidden only while the panel is open or the phone is locked; opacity comes from the setting. */
     private fun updateHandle() {
         if (!::handle.isInitialized || !::controller.isInitialized) return
-        val show = !keyguard.isKeyguardLocked && !controller.isOpen && controller.expansion.value < 0.01f && !stripsOff()
+        val prefs = ControlCenterPreferences.state.value
+        val show = prefs.controlCenterEnabled && prefs.handleEnabled && !stripsDisabledInLandscape() &&
+            !keyguard.isKeyguardLocked && !controller.isOpen && controller.expansion.value < 0.01f
         // Landscape + status bar hidden at rest: the strip stays invisible until the first swipe reveals the bar.
         handlePill.alpha = if (landscapeGated() && !statusBarRevealed) 0f else ControlCenterPreferences.state.value.handleAlpha
         val vis = if (show) View.VISIBLE else View.GONE
         if (handle.visibility != vis) handle.visibility = vis
-        applyHandleGeometry()
+        // GONE alone is not sufficient for every OEM WindowManager: explicitly remove this
+        // overlay from input dispatch while disabled/hidden (especially in landscape games).
+        if (::handleParams.isInitialized && handle.isAttachedToWindow) {
+            val touchable = show && !(landscapeGated() && !statusBarRevealed)
+            handleParams.flags = if (touchable) handleParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+                else handleParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            try { wm.updateViewLayout(handle, handleParams) } catch (_: Exception) {}
+        }
         updateRecents()
     }
 
@@ -747,11 +739,18 @@ open class ShadeService : AccessibilityService(), TileHost {
     private fun updateRecents() {
         if (!::recents.isInitialized || !::controller.isInitialized) return
         val prefs = ControlCenterPreferences.state.value
-        val show = prefs.recentsEnabled && !keyguard.isKeyguardLocked && !controller.isOpen && controller.expansion.value < 0.01f &&
-            !landscapeLocked() && !stripsOff() // in a landscape game this strip eats no touches at all until the bar is revealed
+        val show = prefs.recentsEnabled && !stripsDisabledInLandscape() && !keyguard.isKeyguardLocked &&
+            !controller.isOpen && controller.expansion.value < 0.01f
         recentsPill.alpha = if (landscapeGated() && !statusBarRevealed) 0f else prefs.recentsAlpha
         val vis = if (show) View.VISIBLE else View.GONE
         if (recents.visibility != vis) recents.visibility = vis
+        // Independent touch gating for Recent Apps; never leave an invisible input-capturing window.
+        if (::recentsParams.isInitialized && recents.isAttachedToWindow) {
+            val touchable = show && !(landscapeGated() && !statusBarRevealed)
+            recentsParams.flags = if (touchable) recentsParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+                else recentsParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            try { wm.updateViewLayout(recents, recentsParams) } catch (_: Exception) {}
+        }
     }
 
     // endregion
@@ -793,6 +792,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     fun openShade() {
+        if (!ControlCenterPreferences.state.value.controlCenterEnabled) return
         tiles.refresh()
         if (controller.expansion.value < 0.01f) ShadeBackdrop.sample(this)
         controller.open(1f)
