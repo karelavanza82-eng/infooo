@@ -11,12 +11,8 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,8 +32,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.hoisly.launcher.lockscreen.LockPreset
-import com.hoisly.launcher.lockscreen.rememberLockWallpaper
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import com.hoisly.launcher.lockscreen.HoislyPinSecurity
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,9 +66,15 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     LockScreenPreferences.init(context)
     val prefs by LockScreenPreferences.state.collectAsState()
     val status by LockScreenPreferences.lastLaunch.collectAsState()
-    val lockWallpaper by rememberLockWallpaper(prefs.wallpaperUri)
     var brightness by remember { mutableFloatStateOf(prefs.clockBrightness) }
     var clockOffset by remember { mutableFloatStateOf(prefs.clockOffsetY) }
+    var pinDialog by remember { mutableStateOf(false) }
+    var pinAction by remember { mutableStateOf("change") }
+    var oldPin by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var pinError by remember { mutableStateOf("") }
+    val hasPin = remember(pinDialog) { HoislyPinSecurity.isConfigured(context) }
     LaunchedEffect(prefs.clockBrightness) { brightness = prefs.clockBrightness }
     LaunchedEffect(prefs.clockOffsetY) { clockOffset = prefs.clockOffsetY }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
@@ -93,57 +96,27 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
             }
             SectionFooter("Geser ke atas atau ketuk cincin sidik jari untuk membuka. Tahan lama di lock screen untuk ganti wallpaper dan kecerahan jam.")
         }
-        item { SectionHeader("Preset dengan pratinjau") }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                LockPreset.values().forEach { preset ->
-                    val selected = prefs.preset == preset.id
-                    Surface(
-                        onClick = { LockScreenPreferences.update(context) { it.copy(preset = preset.id) } },
-                        shape = RoundedCornerShape(18.dp),
-                        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
-                        border = androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 0.5.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                            // A compact visual preview rather than a text-only preset list.
-                            Box(Modifier.fillMaxWidth().height(82.dp).background(Color(0xFF151820), RoundedCornerShape(12.dp))) {
-                                lockWallpaper?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .30f)))
-                                when (preset) {
-                                    LockPreset.IOS_GLASS -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        androidx.compose.material3.Text("12:48", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Light)
-                                        androidx.compose.material3.Text("Senin, 2 Des", color = Color.White.copy(alpha = .85f), fontSize = 10.sp)
-                                        Surface(Modifier.padding(top = 5.dp).fillMaxWidth(.48f).height(10.dp), color = Color.White.copy(alpha = .22f), shape = RoundedCornerShape(5.dp)) {}
-                                    }
-                                    LockPreset.COLOROS_V1 -> Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            androidx.compose.material3.Text("12", color = Color(0xFFC9D2FF), fontSize = 27.sp, fontWeight = FontWeight.Light)
-                                            androidx.compose.material3.Text("48", color = Color(0xFFD2473B), fontSize = 27.sp, fontWeight = FontWeight.Light)
-                                        }
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            androidx.compose.material3.Text("自由", color = Color(0xFFC9D2FF), fontSize = 19.sp)
-                                            androidx.compose.material3.Text("生活", color = Color(0xFFFF6A55), fontSize = 19.sp)
-                                        }
-                                    }
-                                    LockPreset.COLOROS_V2 -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        androidx.compose.material3.Text("12:48", color = Color(0xFFFFD98A), fontSize = 31.sp, fontWeight = FontWeight.Light)
-                                        androidx.compose.material3.Text("LIVE YOUR MOMENT", color = Color.White.copy(alpha = .8f), fontSize = 8.sp)
-                                    }
-                                    LockPreset.COLOROS_V3 -> Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        androidx.compose.material3.Text("12", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Light)
-                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            repeat(3) { Surface(Modifier.width(43.dp).height(15.dp), color = Color.White.copy(alpha = .22f), shape = RoundedCornerShape(5.dp)) {} }
-                                        }
-                                    }
-                                }
-                            }
-                            androidx.compose.material3.Text(preset.label, modifier = Modifier.padding(top = 8.dp), fontWeight = FontWeight.SemiBold)
-                            androidx.compose.material3.Text(preset.hint, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (selected) androidx.compose.material3.Text("Sedang digunakan", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
-                        }
-                    }
+            SettingsCard {
+                androidx.compose.material3.Text(
+                    "Keamanan PIN Hoisly",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    fontWeight = FontWeight.SemiBold,
+                )
+                NavRow(Icons.Rounded.Lock, if (HoislyPinSecurity.isConfigured(context)) "Ganti PIN" else "Atur PIN", onClick = {
+                    pinAction = "change"
+                    oldPin = ""; newPin = ""; confirmPin = ""; pinError = ""
+                    pinDialog = true
+                })
+                if (HoislyPinSecurity.isConfigured(context)) {
+                    NavRow(Icons.Rounded.Refresh, "Reset / hapus PIN", onClick = {
+                        pinAction = "reset"
+                        oldPin = ""; newPin = ""; confirmPin = ""; pinError = ""
+                        pinDialog = true
+                    })
                 }
             }
+            SectionFooter("Ganti PIN memerlukan PIN lama. Reset akan menghapus PIN Hoisly setelah PIN lama diverifikasi. Ini bukan pengganti keamanan layar kunci Android.")
         }
         item { SectionHeader("Tampilan & mix and match") }
         item {
@@ -194,6 +167,64 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
             }
             SectionFooter("Tinggi jam hanya menurunkan posisi tanggal dan jam. Ukuran dan bentuk jam tetap sama. Naikkan nilainya jika Dynamic Island menutupi jam. Status terakhir: $status")
         }
+    }
+
+    if (pinDialog) {
+        AlertDialog(
+            onDismissRequest = { pinDialog = false },
+            title = { Text(if (pinAction == "reset") "Reset PIN Hoisly" else if (hasPin) "Ganti PIN Hoisly" else "Atur PIN Hoisly") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (hasPin) {
+                        OutlinedTextField(
+                            value = oldPin,
+                            onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) oldPin = it },
+                            label = { Text("PIN lama") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            singleLine = true,
+                        )
+                    }
+                    if (pinAction == "change") {
+                        OutlinedTextField(
+                            value = newPin,
+                            onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) newPin = it },
+                            label = { Text("PIN baru (4–6 digit)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = confirmPin,
+                            onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) confirmPin = it },
+                            label = { Text("Ulangi PIN baru") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            singleLine = true,
+                        )
+                    } else {
+                        Text("PIN lama akan diverifikasi sebelum PIN dihapus.")
+                    }
+                    if (pinError.isNotBlank()) Text(pinError, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val validOld = !hasPin || HoislyPinSecurity.verify(context, oldPin)
+                    when {
+                        !validOld -> pinError = "PIN lama salah."
+                        pinAction == "reset" -> {
+                            HoislyPinSecurity.clear(context)
+                            pinDialog = false
+                        }
+                        newPin.length !in 4..6 -> pinError = "PIN baru harus 4–6 digit."
+                        newPin != confirmPin -> pinError = "Konfirmasi PIN tidak sama."
+                        else -> {
+                            HoislyPinSecurity.setPin(context, newPin)
+                            pinDialog = false
+                        }
+                    }
+                }) { Text(if (pinAction == "reset") "Hapus PIN" else "Simpan PIN") }
+            },
+            dismissButton = { TextButton(onClick = { pinDialog = false }) { Text("Batal") } },
+        )
     }
 }
 
