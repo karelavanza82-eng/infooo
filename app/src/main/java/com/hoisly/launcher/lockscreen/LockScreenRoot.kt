@@ -1,6 +1,7 @@
 package com.hoisly.launcher.lockscreen
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -51,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +61,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -75,6 +80,7 @@ import com.hoisly.launcher.controlcenter.NotifListener
 import com.hoisly.launcher.ui.home.UnlockMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.time.LocalDateTime
@@ -138,6 +144,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val weather = rememberLockWeather()
     val backdrop = remember { LockBackdropState() }
     var dragDistance by remember { mutableFloatStateOf(0f) }
+    val settle = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(settingsSignal > 0) }
@@ -186,14 +194,64 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}, onLongClick = { showSettings = true })
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
-                        onDragEnd = { if (dragDistance > unlockThresholdPx) requestUnlock(); dragDistance = 0f },
-                        onDragCancel = { dragDistance = 0f },
-                        onVerticalDrag = { _, delta -> dragDistance = (dragDistance - delta).coerceAtLeast(0f) },
+                        onDragEnd = {
+                            if (dragDistance > unlockThresholdPx) { requestUnlock(); dragDistance = 0f }
+                            else scope.launch {
+                                // Not far enough: the lock sheet springs back down like iOS.
+                                settle.snapTo(dragDistance); dragDistance = 0f
+                                settle.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = 420f))
+                            }
+                        },
+                        onDragCancel = { scope.launch { settle.snapTo(dragDistance); dragDistance = 0f; settle.animateTo(0f, spring(stiffness = 420f)) } },
+                        onVerticalDrag = { _, delta ->
+                            scope.launch { settle.snapTo(0f) }
+                            dragDistance = (dragDistance - delta).coerceAtLeast(0f)
+                        },
                     )
                 },
         ) {
             val screenHeight = maxHeight
             val current = wallpaper
+            // The whole lock screen is a "sheet": it slides up with the finger and its bottom edge is a
+            // rounded bottom edge (curved sides) with the real wallpaper showing underneath.
+            val lift = maxOf(dragDistance, settle.value)
+            val rimRadiusPx = with(LocalDensity.current) { 46.dp.toPx() }
+            val cornerPx = rimRadiusPx * (lift / 40f).coerceIn(0f, 1f)
+            // Behind the sheet: the real wallpaper, as-is (no blur, no dimming), so the revealed area follows it live.
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                if (current != null) Image(current, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+            Box(
+                Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        translationY = -lift
+                        shape = RoundedCornerShape(bottomStart = cornerPx.toDp(), bottomEnd = cornerPx.toDp())
+                        clip = true
+                        // Soft shadow under the curved edge so the sheet stays visible even when the lock
+                        // and home wallpapers are identical (shadow is just darkening, not glass).
+                        val sh = if (cornerPx > 1f) 28.dp.toPx() * (lift / 60f).coerceIn(0f, 1f) else 0f
+                        shadowElevation = sh
+                        ambientShadowColor = androidx.compose.ui.graphics.Color.Black
+                        spotShadowColor = androidx.compose.ui.graphics.Color.Black
+                    }
+                    .drawWithContent {
+                        drawContent()
+                        if (cornerPx > 1f) {
+                            // Plain thin rim along the curved bottom edge (flat, not glass).
+                            val w = size.width
+                            val h = size.height
+                            val r = cornerPx
+                            val path = androidx.compose.ui.graphics.Path().apply {
+                                moveTo(0f, h - r)
+                                arcTo(androidx.compose.ui.geometry.Rect(0f, h - 2 * r, 2 * r, h), 180f, -90f, false)
+                                lineTo(w - r, h)
+                                arcTo(androidx.compose.ui.geometry.Rect(w - 2 * r, h - 2 * r, w, h), 90f, -90f, false)
+                                lineTo(w, h - r)
+                            }
+                            drawPath(path, Color.White.copy(alpha = 0.45f), style = Stroke(width = 1.2.dp.toPx()))
+                        }
+                    },
+            ) {
             if (current != null) Image(
                 current, null,
                 Modifier.fillMaxSize().graphicsLayer {
@@ -213,8 +271,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             Column(
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)
                     .graphicsLayer {
-                        translationY = -dragDistance * .35f
-                        alpha = (1f - dragDistance / (unlockThresholdPx * 2.1f)).coerceIn(.3f, 1f)
+                        alpha = (1f - lift / (unlockThresholdPx * 3.2f)).coerceIn(.45f, 1f)
                         val fx = exitFx.value
                         if (fx != null) {
                             scaleX = fx.contentScale
@@ -273,6 +330,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         onNotifications = { if (notifications.size > 1) expanded = !expanded },
                     )
                 }
+            }
             }
             if (showSettings) LockQuickSettings(prefs, onWallpaper = actions.pickWallpaper, onDismiss = { showSettings = false })
         }
