@@ -1,216 +1,103 @@
 package com.hoisly.launcher.ui.home
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import kotlin.math.exp
-import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
- * The three animations played when the Hoisly lock screen is unlocked. They were measured frame by frame
- * from the reference recording (30 fps, the three phones labelled 1, 2 and 3):
+ * Hoisly iOS Spring Unlock, the only unlock animation. Constants were measured frame by frame from the
+ * reference recording (30 fps):
  *
- * 1. [BLOOM]  a white glow blooms from the fingerprint spot while the lock picture zooms and blurs; Home then
- *             appears blurred with its icons about 2.9x too big and zooms back to normal size (dock last).
- * 2. [FROST]  a frosted white layer wipes up from the bottom over the lock screen, then fades away slowly and
- *             reveals Home (icons stay at normal size, only the blur clears).
- * 3. [BLUR]   the lock picture zooms and blurs (its clock shrinks), then Home appears blurred and 1.22x zoomed
- *             and settles to normal size and focus.
+ * - Lock half: the lock picture zooms in a little and softens while its clock and controls shrink and fade
+ *   (about 180 ms).
+ * - Home half: the icons start about 3x too big and slightly blurred, zoom in quickly, dip to about 0.85x
+ *   (about 0.5 s in) and settle at 1.0x by about 0.9 s. That curve is a spring with a damping ratio of 0.63
+ *   (an 8 % overshoot of the travel) and a stiffness of 65, so Home is driven by one spring progress value
+ *   [UnlockHomeFx] reads, not by a tween with hand-made bounce.
  *
- * The animation has two halves because the lock screen and Home are two different Activities: the lock half
- * ([UnlockMotion.lockFx]) runs on the lock screen, the home half ([UnlockMotion.homeFx]) runs on Home right
- * after. The settings preview runs the very same functions, so preview and real unlock always match.
+ * The animation has two halves because the lock screen and Home are two Activities: [lockFx] runs on the lock
+ * screen, [homeFx] on Home right after (see UnlockHandoff). The settings preview plays the very same
+ * functions, so preview and real unlock always match.
  */
-enum class UnlockStyle(val key: String, val title: String, val hint: String) {
-    BLOOM("BLOOM", "Bloom Zoom", "Cahaya putih mekar dari sidik jari, lalu ikon Home zoom masuk dari besar ke normal"),
-    FROST("FROST", "Frost Veil", "Lapisan kaca putih naik dari bawah, lalu memudar pelan membuka Home"),
-    BLUR("BLUR", "Blur Zoom", "Lockscreen zoom lalu buram, Home muncul buram dan zoom lalu menjadi fokus");
-
-    companion object {
-        fun from(key: String?): UnlockStyle = entries.firstOrNull { it.key == key } ?: BLOOM
-    }
-}
-
-/** What the lock screen shows at one moment of its half of the animation. */
 @Immutable
 data class UnlockLockFx(
     val wallpaperScale: Float = 1f,
     val wallpaperBlurDp: Float = 0f,
     val contentScale: Float = 1f,
     val contentAlpha: Float = 1f,
-    val glowAlpha: Float = 0f,
-    /** Glow radius as a fraction of the screen width. */
-    val glowRadius: Float = 0f,
-    /** Top edge of the frosted wipe as a fraction of the screen height; 2 = nothing covered yet. */
-    val frontY: Float = 2f,
-    val veilAlpha: Float = 0f,
 )
 
-/** What Home shows at one moment of its half of the animation. */
 @Immutable
 data class UnlockHomeFx(
     val contentScale: Float = 1f,
-    val contentAlpha: Float = 1f,
     val contentBlurDp: Float = 0f,
     val wallpaperScale: Float = 1f,
-    /** Opacity of the blurred wallpaper laid over the sharp one. */
+    /** Opacity of the blurred wallpaper copy laid over the sharp one. */
     val wallpaperBlurAlpha: Float = 0f,
-    val glowAlpha: Float = 0f,
-    val glowRadius: Float = 0f,
-    val frontY: Float = -1f,
-    val veilAlpha: Float = 0f,
 )
 
 object UnlockMotion {
-    /** Reference timing is the recording; the default speed (30 %) plays it 1:1, 100 % plays it twice as fast. */
+    /** The default speed (30 %) plays the reference 1:1, 100 % plays it twice as fast. */
     fun speedFactor(percent: Int): Float = (1.3f - percent.coerceIn(0, 100) / 100f).coerceIn(0.5f, 1.5f)
 
-    /** Milliseconds of the lock-screen half at factor 1. */
-    fun lockMs(style: UnlockStyle): Int = when (style) {
-        UnlockStyle.BLOOM -> 200
-        UnlockStyle.FROST -> 130
-        UnlockStyle.BLUR -> 220
-    }
+    private const val LOCK_MS = 180
+    private const val HOME_DAMPING_RATIO = 0.63f
+    private const val HOME_STIFFNESS = 65f
+    /** The spring is done when it is this close to its target; it then lands exactly on 1. */
+    private const val HOME_VISIBILITY_THRESHOLD = 0.001f
 
-    /** Milliseconds of the Home half at factor 1. */
-    fun homeMs(style: UnlockStyle): Int = when (style) {
-        UnlockStyle.BLOOM -> 900
-        UnlockStyle.FROST -> 700
-        UnlockStyle.BLUR -> 480
-    }
+    private const val LOCK_WALLPAPER_ZOOM = 0.12f
+    private const val LOCK_CONTENT_SHRINK = 0.08f
+    private const val HOME_START_SCALE = 3f
+    private const val HOME_BLUR_DP = 14f
+    /** Blur of the lock picture at the end of the lock half and of the wallpaper copy at the start of Home's: equal, so there is no pop. */
+    const val WALLPAPER_BLUR_DP = 12f
 
-    private val EaseOut = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-    private val EaseInOut = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
-
-    /** Exponential settle: 1 - e^(-5x), normalised. Matches how the icons of animation 1 slow down. */
-    private val Expo = Easing { x -> (1f - exp(-x * 5f)) / (1f - exp(-5f)) }
+    private val LockEase = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
     private fun unit(x: Float): Float = x.coerceIn(0f, 1f)
 
-    /** [progress] runs 0..1 over [lockMs]. */
-    fun lockFx(style: UnlockStyle, progress: Float): UnlockLockFx {
+    /** [progress] runs 0..1 over [LOCK_MS]. */
+    fun lockFx(progress: Float): UnlockLockFx {
         val p = unit(progress)
-        return when (style) {
-            UnlockStyle.BLOOM -> {
-                val e = EaseOut.transform(p)
-                UnlockLockFx(
-                    wallpaperScale = 1f + 0.20f * e,
-                    wallpaperBlurDp = 20f * e,
-                    contentScale = 1f + 0.06f * e,
-                    contentAlpha = 1f - unit(p / 0.7f),
-                    glowAlpha = 0.95f * unit(p / 0.3f),
-                    glowRadius = 0.06f + 0.40f * EaseOut.transform(unit(p / 0.65f)),
-                )
-            }
-            UnlockStyle.FROST -> {
-                val e = p.pow(1.1f)
-                UnlockLockFx(
-                    wallpaperBlurDp = 8f * e,
-                    contentAlpha = 1f - 0.8f * e,
-                    frontY = 1f - 1.2f * e,
-                    veilAlpha = FROST_VEIL_ALPHA,
-                )
-            }
-            UnlockStyle.BLUR -> {
-                val e = EaseInOut.transform(p)
-                UnlockLockFx(
-                    wallpaperScale = 1f + 0.22f * e,
-                    wallpaperBlurDp = 22f * e,
-                    contentScale = 1f - 0.14f * e,
-                    contentAlpha = 1f - 0.35f * e,
-                )
-            }
-        }
-    }
-
-    /** [progress] runs 0..1 over [homeMs]. */
-    fun homeFx(style: UnlockStyle, progress: Float): UnlockHomeFx {
-        val p = unit(progress)
-        return when (style) {
-            UnlockStyle.BLOOM -> {
-                val t = p * 0.9f // seconds at factor 1
-                UnlockHomeFx(
-                    contentScale = 2.9f - 1.9f * Expo.transform(unit(t / 0.85f)),
-                    contentAlpha = unit(t / 0.08f),
-                    contentBlurDp = 14f * (1f - Expo.transform(unit(t / 0.45f))),
-                    wallpaperScale = 1.10f - 0.10f * EaseOut.transform(unit(t / 0.6f)),
-                    wallpaperBlurAlpha = 1f - EaseOut.transform(unit(t / 0.55f)),
-                    glowAlpha = 0.95f * (1f - unit(t / 0.25f)),
-                    glowRadius = 0.46f + 0.12f * unit(t / 0.25f),
-                )
-            }
-            UnlockStyle.FROST -> {
-                val t = p * 0.7f
-                UnlockHomeFx(
-                    contentBlurDp = 10f * (1f - unit(t / 0.55f)),
-                    wallpaperBlurAlpha = (1f - unit(t / 0.6f)).pow(1.2f),
-                    veilAlpha = FROST_VEIL_ALPHA * (1f - p).pow(1.3f),
-                )
-            }
-            UnlockStyle.BLUR -> {
-                val e = EaseOut.transform(p)
-                val scale = 1.22f - 0.22f * e
-                UnlockHomeFx(
-                    contentScale = scale,
-                    contentBlurDp = 20f * (1f - e),
-                    wallpaperScale = scale,
-                    wallpaperBlurAlpha = 1f - e,
-                )
-            }
-        }
-    }
-
-    private const val FROST_VEIL_ALPHA = 0.88f
-    /** Radius of the blurred wallpaper copy shown while Home is un-blurring. */
-    fun wallpaperBlurRadiusDp(style: UnlockStyle): Float = when (style) {
-        UnlockStyle.BLOOM -> 24f
-        UnlockStyle.FROST -> 14f
-        UnlockStyle.BLUR -> 26f
-    }
-}
-
-private val FrostColor = Color(0xFFEAF0EC)
-
-/** Draws the glow (animation 1) and the frosted wipe / veil (animation 2) over the whole drawing area. */
-fun DrawScope.drawUnlockOverlay(glowAlpha: Float, glowRadius: Float, frontY: Float, veilAlpha: Float) {
-    if (veilAlpha > 0.001f) {
-        val front = frontY * size.height
-        if (front < size.height) {
-            val top = front.coerceAtLeast(0f)
-            drawRect(FrostColor.copy(alpha = veilAlpha), Offset(0f, top), Size(size.width, size.height - top))
-            val soft = size.height * 0.18f
-            if (front > 0f) {
-                val from = (front - soft).coerceAtLeast(0f)
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(FrostColor.copy(alpha = 0f), FrostColor.copy(alpha = veilAlpha)),
-                        startY = front - soft,
-                        endY = front,
-                    ),
-                    topLeft = Offset(0f, from),
-                    size = Size(size.width, front - from),
-                )
-            }
-        }
-    }
-    if (glowAlpha > 0.001f && glowRadius > 0f) {
-        val radius = glowRadius * size.width
-        val center = Offset(size.width * 0.5f, size.height * 0.80f)
-        drawCircle(
-            brush = Brush.radialGradient(
-                0f to Color.White.copy(alpha = glowAlpha),
-                0.35f to Color.White.copy(alpha = glowAlpha * 0.85f),
-                1f to Color.Transparent,
-                center = center,
-                radius = radius,
-            ),
-            radius = radius,
-            center = center,
+        val e = LockEase.transform(p)
+        return UnlockLockFx(
+            wallpaperScale = 1f + LOCK_WALLPAPER_ZOOM * e,
+            wallpaperBlurDp = WALLPAPER_BLUR_DP * e,
+            contentScale = 1f - LOCK_CONTENT_SHRINK * e,
+            contentAlpha = 1f - unit(p / 0.8f),
         )
+    }
+
+    /**
+     * [t] is the spring progress: 0 at the start, 1 at rest, and above 1 while it overshoots. Content scale
+     * follows [t] unclamped (that is the dip below 1x); blur and wallpaper are clamped so they never overshoot.
+     */
+    fun homeFx(t: Float): UnlockHomeFx = UnlockHomeFx(
+        contentScale = HOME_START_SCALE + (1f - HOME_START_SCALE) * t,
+        contentBlurDp = HOME_BLUR_DP * (1f - unit(t / 0.45f)),
+        wallpaperScale = 1f + LOCK_WALLPAPER_ZOOM * (1f - unit(t)),
+        wallpaperBlurAlpha = 1f - unit(t / 0.55f),
+    )
+
+    /** Plays the lock half on [progress]; 0 -> 1. */
+    suspend fun playLock(progress: Animatable<Float, AnimationVector1D>, speedPercent: Int) {
+        val ms = (LOCK_MS * speedFactor(speedPercent)).roundToInt().coerceAtLeast(1)
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(ms, easing = LockEase))
+    }
+
+    /** Plays the Home half on [progress]: a spring from 0 to 1 that overshoots on the way. */
+    suspend fun playHome(progress: Animatable<Float, AnimationVector1D>, speedPercent: Int) {
+        val f = speedFactor(speedPercent)
+        // Stiffness scales with 1 / time^2, so the same shape plays faster or slower.
+        val spec: SpringSpec<Float> = spring(HOME_DAMPING_RATIO, HOME_STIFFNESS / (f * f), HOME_VISIBILITY_THRESHOLD)
+        progress.snapTo(0f)
+        progress.animateTo(1f, spec)
     }
 }

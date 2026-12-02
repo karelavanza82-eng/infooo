@@ -490,4 +490,5 @@
     <string name="bold_clock_font_heavy_serif">Жирный антиква</string>
     <string name="bold_clock_font_tech_mono">Технологический моноширинный</string>
     <string name="bold_clock_font_rounded_heavy">Жирный скруглённый</string>
+    <string name="unlock_animation_title">Hoisly iOS Spring Unlock</string>
 </resources>

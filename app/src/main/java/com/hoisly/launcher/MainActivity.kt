@@ -238,10 +238,9 @@ class MainActivity : ComponentActivity(), LauncherActions {
         }
         // Back in front because the Hoisly lock screen was unlocked: Home plays the second half of the unlock
         // animation. Otherwise the surface shrinks into the icon, or the icons zoom into place.
-        val unlockStyle = com.hoisly.launcher.lockscreen.UnlockHandoff.consume()
-        if (unlockStyle != null) {
-            vm.pendingUnlockStyle = unlockStyle
-            vm.unlockedHome.tryEmit(unlockStyle)
+        if (com.hoisly.launcher.lockscreen.UnlockHandoff.consume()) {
+            vm.pendingUnlock = true
+            vm.unlockedHome.tryEmit(Unit)
         } else if (returning && !closing) {
             vm.returnedHome.tryEmit(Unit)
         }

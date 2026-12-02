@@ -1,9 +1,7 @@
 package com.hoisly.launcher.lockscreen
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -56,7 +54,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TileMode
@@ -76,9 +73,6 @@ import androidx.compose.ui.window.DialogProperties
 import com.hoisly.launcher.controlcenter.MediaRepo
 import com.hoisly.launcher.controlcenter.NotifListener
 import com.hoisly.launcher.ui.home.UnlockMotion
-import com.hoisly.launcher.ui.home.UnlockStyle
-import com.hoisly.launcher.ui.home.drawUnlockOverlay
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -148,17 +142,14 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     var expanded by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(settingsSignal > 0) }
     val requestUnlock = { actions.unlock() }
-    // Lock half of the unlock animation (see UnlockMotion): 0 -> 1 over lockMs, then the Activity closes.
-    val exitStyle = remember(exit) { exit?.let { UnlockStyle.from(it.style) } }
+    // Lock half of the unlock animation (see UnlockMotion): 0 -> 1 over UnlockMotion.LOCK_MS, then the Activity closes.
+    val exiting = exit != null
     val exitProgress = remember { Animatable(0f) }
-    val exitFx = remember(exitStyle) { derivedStateOf { exitStyle?.let { UnlockMotion.lockFx(it, exitProgress.value) } } }
+    val exitFx = remember(exiting) { derivedStateOf { if (exiting) UnlockMotion.lockFx(exitProgress.value) else null } }
     val exitDone by rememberUpdatedState(onExitDone)
     LaunchedEffect(exit) {
         val request = exit ?: return@LaunchedEffect
-        val style = UnlockStyle.from(request.style)
-        val ms = (UnlockMotion.lockMs(style) * UnlockMotion.speedFactor(request.speedPercent)).roundToInt().coerceAtLeast(1)
-        exitProgress.snapTo(0f)
-        exitProgress.animateTo(1f, tween(ms, easing = LinearEasing))
+        UnlockMotion.playLock(exitProgress, request.speedPercent)
         exitDone()
     }
     LaunchedEffect(settingsSignal) { if (settingsSignal > 0) showSettings = true }
@@ -282,14 +273,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         onNotifications = { if (notifications.size > 1) expanded = !expanded },
                     )
                 }
-            }
-            if (exitStyle != null) {
-                Spacer(
-                    Modifier.fillMaxSize().drawBehind {
-                        val fx = exitFx.value ?: return@drawBehind
-                        drawUnlockOverlay(fx.glowAlpha, fx.glowRadius, fx.frontY, fx.veilAlpha)
-                    },
-                )
             }
             if (showSettings) LockQuickSettings(prefs, onWallpaper = actions.pickWallpaper, onDismiss = { showSettings = false })
         }

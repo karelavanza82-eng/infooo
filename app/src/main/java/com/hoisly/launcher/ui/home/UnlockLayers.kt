@@ -22,39 +22,37 @@ import com.hoisly.launcher.ui.glass.WallpaperBlur
  */
 
 /**
- * A blurred copy of the wallpaper laid over the sharp one, under the icons. It fades out (and, for the zoom
- * styles, settles to its normal size) while Home comes into focus. Nothing is drawn when no wallpaper bitmap is
- * available (the sharp system wallpaper stays as it is).
+ * A blurred copy of the wallpaper laid over the sharp one, under the icons. It starts zoomed like the lock
+ * picture it follows, then fades out and settles to its normal size while Home comes into focus. Nothing is
+ * drawn when no wallpaper bitmap is available (the sharp system wallpaper stays as it is).
  */
 @Composable
 internal fun UnlockWallpaperLayer(
     wallpaper: ImageBitmap?,
-    style: State<UnlockStyle?>,
+    active: State<Boolean>,
     progress: State<Float>,
     modifier: Modifier = Modifier,
 ) {
     if (wallpaper == null) return
     val density = LocalDensity.current
-    val effects = remember(density) {
-        UnlockStyle.entries.associateWith { s ->
-            val px = with(density) { UnlockMotion.wallpaperBlurRadiusDp(s).dp.toPx() }
-            BlurEffect(px, px, TileMode.Clamp)
-        }
+    val effect = remember(density) {
+        val px = with(density) { UnlockMotion.WALLPAPER_BLUR_DP.dp.toPx() }
+        BlurEffect(px, px, TileMode.Clamp)
     }
     Spacer(
         modifier
             .fillMaxSize()
             .graphicsLayer {
-                val s = style.value
-                if (s == null) {
+                if (!active.value) {
                     alpha = 0f
+                    renderEffect = null
                     return@graphicsLayer
                 }
-                val fx = UnlockMotion.homeFx(s, progress.value)
-                alpha = fx.wallpaperBlurAlpha.coerceIn(0f, 1f)
+                val fx = UnlockMotion.homeFx(progress.value)
+                alpha = fx.wallpaperBlurAlpha
                 scaleX = fx.wallpaperScale
                 scaleY = fx.wallpaperScale
-                renderEffect = if (alpha > 0f) effects[s] else null
+                renderEffect = if (alpha > 0f) effect else null
                 clip = true
             }
             .drawBehind {
@@ -66,24 +64,6 @@ internal fun UnlockWallpaperLayer(
                         wallpaper.height * WallpaperBlur.PREVIEW_DOWNSCALE,
                     ),
                 )
-            },
-    )
-}
-
-/** The glow of Bloom Zoom and the frosted veil of Frost Veil, drawn above the icons. */
-@Composable
-internal fun UnlockOverlayLayer(
-    style: State<UnlockStyle?>,
-    progress: State<Float>,
-    modifier: Modifier = Modifier,
-) {
-    Spacer(
-        modifier
-            .fillMaxSize()
-            .drawBehind {
-                val s = style.value ?: return@drawBehind
-                val fx = UnlockMotion.homeFx(s, progress.value)
-                drawUnlockOverlay(fx.glowAlpha, fx.glowRadius, fx.frontY, fx.veilAlpha)
             },
     )
 }

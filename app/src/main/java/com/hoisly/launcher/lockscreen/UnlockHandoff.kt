@@ -2,8 +2,8 @@ package com.hoisly.launcher.lockscreen
 
 import android.os.SystemClock
 
-/** The unlock animation the lock screen should play before it closes (see UnlockMotion). */
-data class UnlockExit(val style: String, val speedPercent: Int)
+/** The lock screen's half of the unlock animation: how fast the user wants it played (see UnlockMotion). */
+data class UnlockExit(val speedPercent: Int)
 
 /**
  * The lock screen and Home are two Activities, so the animation is played in two halves. When the lock
@@ -14,22 +14,22 @@ data class UnlockExit(val style: String, val speedPercent: Int)
 object UnlockHandoff {
     private const val MAX_AGE_MS = 2_500L
 
-    @Volatile private var style: String? = null
-    @Volatile private var armedAt = 0L
+    @Volatile private var armedAt = NOT_ARMED
 
-    fun arm(style: String) {
-        this.style = style
+    fun arm() {
         armedAt = SystemClock.uptimeMillis()
     }
 
     fun clear() {
-        style = null
+        armedAt = NOT_ARMED
     }
 
-    /** The style to play on Home, or null when no fresh hand-off exists. Each hand-off is returned once. */
-    fun consume(): String? {
-        val pending = style ?: return null
-        style = null
-        return if (SystemClock.uptimeMillis() - armedAt <= MAX_AGE_MS) pending else null
+    /** True when a fresh hand-off exists. Each hand-off is returned once. */
+    fun consume(): Boolean {
+        val at = armedAt
+        armedAt = NOT_ARMED
+        return at != NOT_ARMED && SystemClock.uptimeMillis() - at <= MAX_AGE_MS
     }
+
+    private const val NOT_ARMED = -1L
 }

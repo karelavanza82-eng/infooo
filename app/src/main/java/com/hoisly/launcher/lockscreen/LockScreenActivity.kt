@@ -82,8 +82,8 @@ class LockScreenActivity : ComponentActivity() {
         exitStarted = true
         LockScreenPreferences.sessionActive = false
         val settings = LauncherSettings.get(this).state.value
-        UnlockHandoff.arm(settings.unlockAnimationStyle)
-        unlockExit = UnlockExit(settings.unlockAnimationStyle, settings.animationSpeedPercent)
+        UnlockHandoff.arm()
+        unlockExit = UnlockExit(settings.animationSpeedPercent)
         // Never leave the lock screen up if the animation cannot run (screen turned off, window not drawn).
         handler.postDelayed(closeRunnable, EXIT_SAFETY_MS)
     }

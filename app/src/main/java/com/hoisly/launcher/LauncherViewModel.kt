@@ -213,11 +213,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Existing visual resume event, independent of Home command dispatch. */
     val returnedHome: MutableSharedFlow<Unit> = MutableSharedFlow(extraBufferCapacity = 1)
 
-    /** Home was revealed by unlocking the Hoisly lock screen; carries the chosen unlock animation key. */
-    val unlockedHome: MutableSharedFlow<String> = MutableSharedFlow(extraBufferCapacity = 1)
+    /** Home was revealed by unlocking the Hoisly lock screen: play the Home half of the unlock animation. */
+    val unlockedHome: MutableSharedFlow<Unit> = MutableSharedFlow(extraBufferCapacity = 1)
 
     /** Same cue for a Home that was not composed yet when the unlock happened; consumed once by HomeScreen. */
-    @Volatile var pendingUnlockStyle: String? = null
+    @Volatile var pendingUnlock: Boolean = false
 
     /** Emits when Home is pressed while already on the home screen: close the top state or execute RepeatHome. */
     val homePressed: MutableSharedFlow<Unit> = MutableSharedFlow(extraBufferCapacity = 1)

@@ -1,17 +1,11 @@
 package com.hoisly.launcher.ui.settings
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -36,86 +29,42 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hoisly.launcher.R
 import com.hoisly.launcher.data.HomeState
 import com.hoisly.launcher.lockscreen.LockScreenPreferences
 import com.hoisly.launcher.lockscreen.rememberLockWallpaper
 import com.hoisly.launcher.settings.SettingsState
 import com.hoisly.launcher.ui.home.HomePreview
 import com.hoisly.launcher.ui.home.UnlockMotion
-import com.hoisly.launcher.ui.home.UnlockStyle
-import com.hoisly.launcher.ui.home.drawUnlockOverlay
 import com.hoisly.launcher.ui.shape.ContinuousRoundedShape
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 
 /** Width of the preview phone; the real screen is about 390 dp wide, so blur radii are scaled by this ratio. */
 private const val PREVIEW_WIDTH_DP = 196f
 private const val REFERENCE_WIDTH_DP = 390f
 
 /**
- * "Animasi unlock lockscreen": the three animations played on Home right after the Hoisly lock screen is
- * unlocked, a live preview and the picker. The preview runs the same [UnlockMotion] functions as the real
- * lock screen and Home, so what it shows is exactly what the unlock does.
+ * The preview of the single unlock animation, "Hoisly iOS Spring Unlock". It runs the same [UnlockMotion]
+ * functions as the real lock screen and Home, so what it shows is exactly what the unlock does.
  */
 @Composable
 internal fun UnlockAnimationSection(
-    vm: SettingsViewModel,
     settings: SettingsState,
     previewState: HomeState,
     wallpaper: ImageBitmap?,
 ) {
-    val selected = UnlockStyle.from(settings.unlockAnimationStyle)
     Text(
-        text = "Animasi unlock lockscreen",
+        text = stringResource(R.string.unlock_animation_title),
         fontSize = 16.sp,
         color = Color.White,
-        modifier = Modifier.padding(top = 18.dp, bottom = 8.dp),
+        modifier = Modifier.padding(top = 18.dp, bottom = 10.dp),
     )
-    Text(
-        text = "Dimainkan saat lockscreen Hoisly dibuka: lockscreen memutar separuh pertama, lalu Home melanjutkan separuh kedua.",
-        fontSize = 12.sp,
-        color = Color.White.copy(alpha = 0.65f),
-        modifier = Modifier.padding(bottom = 8.dp),
-    )
-    Text(
-        text = "Preview: ${selected.title}",
-        fontSize = 14.sp,
-        color = Color(0xFF8BC1FF),
-        modifier = Modifier.padding(bottom = 10.dp),
-    )
-    UnlockAnimationPreview(style = selected, state = previewState, wallpaper = wallpaper, prefs = settings)
-    Spacer(Modifier.height(12.dp))
-    SettingsCard {
-        UnlockStyle.entries.forEach { style ->
-            val isSelected = style == selected
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 5.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(if (isSelected) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.045f))
-                    .border(
-                        if (isSelected) 1.5.dp else 1.dp,
-                        if (isSelected) Color(0xFF55A7FF) else Color.White.copy(alpha = 0.12f),
-                        RoundedCornerShape(18.dp),
-                    )
-                    .clickable { vm.settings.setUnlockAnimationStyle(style.key) }
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(style.title, fontSize = 15.sp, color = Color.White)
-                    Text(style.hint, fontSize = 12.sp, color = Color.White.copy(alpha = 0.65f))
-                }
-                if (isSelected) Text("✓", color = Color(0xFF55A7FF), fontSize = 22.sp)
-            }
-        }
-    }
+    UnlockAnimationPreview(state = previewState, wallpaper = wallpaper, prefs = settings)
 }
 
 /**
@@ -124,7 +73,6 @@ internal fun UnlockAnimationSection(
  */
 @Composable
 private fun UnlockAnimationPreview(
-    style: UnlockStyle,
     state: HomeState,
     wallpaper: ImageBitmap?,
     prefs: SettingsState,
@@ -138,16 +86,14 @@ private fun UnlockAnimationPreview(
     var showHome by remember { mutableStateOf(false) }
     val blurScale = PREVIEW_WIDTH_DP / REFERENCE_WIDTH_DP
 
-    LaunchedEffect(style, prefs.animationSpeedPercent) {
-        val factor = UnlockMotion.speedFactor(prefs.animationSpeedPercent)
+    LaunchedEffect(prefs.animationSpeedPercent) {
         while (true) {
             showHome = false
             lockProgress.snapTo(0f)
             delay(900)
-            lockProgress.animateTo(1f, tween((UnlockMotion.lockMs(style) * factor).roundToInt().coerceAtLeast(1), easing = LinearEasing))
-            homeProgress.snapTo(0f)
+            UnlockMotion.playLock(lockProgress, prefs.animationSpeedPercent)
             showHome = true
-            homeProgress.animateTo(1f, tween((UnlockMotion.homeMs(style) * factor).roundToInt().coerceAtLeast(1), easing = LinearEasing))
+            UnlockMotion.playHome(homeProgress, prefs.animationSpeedPercent)
             delay(1100)
         }
     }
@@ -166,11 +112,11 @@ private fun UnlockAnimationPreview(
                     Image(
                         wallpaper, contentDescription = null, contentScale = ContentScale.FillBounds,
                         modifier = Modifier.matchParentSize().graphicsLayer {
-                            val fx = UnlockMotion.homeFx(style, homeProgress.value)
-                            alpha = fx.wallpaperBlurAlpha.coerceIn(0f, 1f)
+                            val fx = UnlockMotion.homeFx(homeProgress.value)
+                            alpha = fx.wallpaperBlurAlpha
                             scaleX = fx.wallpaperScale
                             scaleY = fx.wallpaperScale
-                            val blur = UnlockMotion.wallpaperBlurRadiusDp(style) * blurScale * density
+                            val blur = UnlockMotion.WALLPAPER_BLUR_DP * blurScale * density
                             renderEffect = if (alpha > 0f) BlurEffect(blur, blur, TileMode.Clamp) else null
                         },
                     )
@@ -187,10 +133,10 @@ private fun UnlockAnimationPreview(
                             alpha = 0f
                             return@graphicsLayer
                         }
-                        val fx = UnlockMotion.homeFx(style, homeProgress.value)
+                        val fx = UnlockMotion.homeFx(homeProgress.value)
                         scaleX = fx.contentScale
                         scaleY = fx.contentScale
-                        alpha = fx.contentAlpha
+                        alpha = 1f
                         val blur = fx.contentBlurDp * blurScale * density
                         renderEffect = if (blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
                     },
@@ -202,7 +148,7 @@ private fun UnlockAnimationPreview(
                 PreviewWallpaper(
                     lockWallpaper ?: wallpaper,
                     Modifier.matchParentSize().graphicsLayer {
-                        val fx = UnlockMotion.lockFx(style, lockProgress.value)
+                        val fx = UnlockMotion.lockFx(lockProgress.value)
                         scaleX = fx.wallpaperScale
                         scaleY = fx.wallpaperScale
                         val blur = fx.wallpaperBlurDp * blurScale * density
@@ -213,7 +159,7 @@ private fun UnlockAnimationPreview(
                     Modifier
                         .matchParentSize()
                         .graphicsLayer {
-                            val fx = UnlockMotion.lockFx(style, lockProgress.value)
+                            val fx = UnlockMotion.lockFx(lockProgress.value)
                             scaleX = fx.contentScale
                             scaleY = fx.contentScale
                             alpha = fx.contentAlpha
@@ -234,18 +180,6 @@ private fun UnlockAnimationPreview(
                         .background(Color.White.copy(alpha = 0.85f)),
                 )
             }
-            // ---- Glow / frosted veil of whichever half is running ----
-            Spacer(
-                Modifier.matchParentSize().drawBehind {
-                    if (showHome) {
-                        val fx = UnlockMotion.homeFx(style, homeProgress.value)
-                        drawUnlockOverlay(fx.glowAlpha, fx.glowRadius, fx.frontY, fx.veilAlpha)
-                    } else {
-                        val fx = UnlockMotion.lockFx(style, lockProgress.value)
-                        drawUnlockOverlay(fx.glowAlpha, fx.glowRadius, fx.frontY, fx.veilAlpha)
-                    }
-                },
-            )
         }
     }
 }

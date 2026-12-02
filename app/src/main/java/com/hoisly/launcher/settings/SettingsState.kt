@@ -62,8 +62,6 @@ data class SettingsState(
     val resumeAnimation: Boolean = true,
     /** Global animation speed preference, 0 = slowest and 100 = fastest. */
     val animationSpeedPercent: Int = 30,
-    /** Animation played on Home right after the Hoisly lock screen is unlocked: BLOOM, FROST or BLUR. */
-    val unlockAnimationStyle: String = "BLOOM",
 
     /** Opacity of the white tint laid over glass surfaces, see [MAX_GLASS_TINT]. */
     val glassTint: Float = DEFAULT_GLASS_TINT,

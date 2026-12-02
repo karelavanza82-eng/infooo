@@ -281,10 +281,9 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 sampleApp = previewApp,
             )
         }
-        // Animations played on Home right after the Hoisly lock screen is unlocked (3 models).
+        // The single unlock animation played right after the Hoisly lock screen is unlocked.
         item {
             UnlockAnimationSection(
-                vm = vm,
                 settings = settings,
                 previewState = previewState,
                 wallpaper = wallpaper,

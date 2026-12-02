@@ -537,4 +537,5 @@
     <string name="bold_clock_font_heavy_serif">Heavy Serif</string>
     <string name="bold_clock_font_tech_mono">Tech Mono</string>
     <string name="bold_clock_font_rounded_heavy">Rounded Heavy</string>
+    <string name="unlock_animation_title">Hoisly iOS Spring Unlock</string>
 </resources>
