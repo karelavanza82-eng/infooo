@@ -9,6 +9,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import com.hoisly.launcher.ui.glass.GlassMode
+import com.hoisly.launcher.ui.glass.LocalGlassStyle
+import com.hoisly.launcher.ui.glass.GlassProfile
+import com.hoisly.launcher.ui.glass.glass as hoislyGlass
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -56,6 +60,10 @@ fun Modifier.wallpaperGlass(
     border: Color = Color.White.copy(alpha = 0.22f),
 ): Modifier = composed {
     val backdrop = LocalLockBackdrop.current
+    val style = LocalGlassStyle.current
+    if (style.mode == GlassMode.Liquid) {
+        return@composed this.hoislyGlass(shape = shape, tint = tint, profile = GlassProfile.Panel)
+    }
     val position = remember { PositionHolder() }
     this
         .onGloballyPositioned { position.value = it.positionInRoot() }

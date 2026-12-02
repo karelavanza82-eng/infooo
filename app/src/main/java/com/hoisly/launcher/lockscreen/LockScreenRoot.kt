@@ -81,6 +81,15 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hoisly.launcher.controlcenter.MediaRepo
 import com.hoisly.launcher.controlcenter.NotifListener
+import com.hoisly.launcher.settings.LauncherSettings
+import com.hoisly.launcher.ui.glass.GlassMode
+import com.hoisly.launcher.ui.glass.GlassSource
+import com.hoisly.launcher.ui.glass.GlassStyle
+import com.hoisly.launcher.ui.glass.LocalGlassSource
+import com.hoisly.launcher.ui.glass.LocalGlassStyle
+import com.hoisly.launcher.ui.glass.resolveGlassMode
+import com.hoisly.launcher.ui.glass.isLiquidGlassReady
+import android.os.Build
 import com.hoisly.launcher.ui.home.UnlockMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -139,6 +148,8 @@ private const val MAX_SCALE = 1.35f
 @Composable
 private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSignal: Int, exit: UnlockExit?, onExitDone: () -> Unit) {
     val context = LocalContext.current
+    val launcherSettings by LauncherSettings.get(context).state.collectAsState()
+    val activeGlassMode = resolveGlassMode(launcherSettings.glassMode, Build.VERSION.SDK_INT, isLiquidGlassReady())
     val prefs by LockScreenPreferences.state.collectAsState()
     val mediaList by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
@@ -191,7 +202,30 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     // iOS: the clock steps back (smaller) while the notification list is spread open.
     val clockShare by animateFloatAsState(if (expanded) 0.24f else 0.36f, spring(dampingRatio = 0.82f, stiffness = 380f), label = "clockShare")
 
-    CompositionLocalProvider(LocalLockBackdrop provides backdrop) {
+    val lockGlassSource = remember(wallpaper, backdrop.blurred, activeGlassMode) {
+        val blurred = backdrop.blurred
+        val sharp = wallpaper
+        if (blurred != null && sharp != null) {
+            GlassSource(
+                image = blurred,
+                downscale = (sharp.width / blurred.width).coerceAtLeast(1),
+                sharp = sharp,
+                sharpDownscale = 1,
+                body = sharp,
+            )
+        } else null
+    }
+    CompositionLocalProvider(
+        LocalLockBackdrop provides backdrop,
+        LocalGlassSource provides lockGlassSource,
+        LocalGlassStyle provides GlassStyle(
+            tintAlpha = launcherSettings.glassTint,
+            edge = launcherSettings.glassEdge,
+            mode = activeGlassMode,
+            refraction = launcherSettings.glassRefraction,
+            fallback = Color.White.copy(alpha = 0.14f),
+        ),
+    ) {
         BoxWithConstraints(
             Modifier.fillMaxSize().background(Color.Black)
                 .onSizeChanged { backdrop.rootSize = it }

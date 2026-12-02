@@ -19,6 +19,10 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -175,13 +179,15 @@ internal fun ConnectivityButton(
     fallbackIcon: ImageVector = Icons.Rounded.Wifi,
 ) {
     val on = ui != null && ui.active && !ui.stateless
-    GlassButton(modifier.size(size), CircleShape, if (on) G.white else offFill, onClick, onLongClick) {
+    var detailOpen by remember(ui?.id) { mutableStateOf(false) }
+    GlassButton(modifier.size(size), CircleShape, if (on) G.white else offFill, onClick, onLongClick = { detailOpen = ui != null }) {
         Icon(
             if (ui != null) tileIcon(ui) else fallbackIcon, null,
             tint = if (on && ui != null) tileAccent(ui.id) else Color.White,
             modifier = Modifier.size(iconSize),
         )
     }
+    if (detailOpen && ui != null) TileDetailDialog(ui, onClick, onLongClick) { detailOpen = false }
 }
 
 @Composable

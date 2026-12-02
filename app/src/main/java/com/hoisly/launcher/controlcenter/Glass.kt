@@ -51,6 +51,10 @@ import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,6 +82,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -172,12 +177,40 @@ fun GlassCircleTile(tile: TileUi, size: Dp, onClick: () -> Unit, onLongClick: ()
     val on = tile.active && !tile.stateless
     val factor = LocalTileSizes.current[tile.id] ?: 1f
     val actualSize = size * factor
-    GlassButton(Modifier.size(actualSize), CircleShape, if (on) G.white else G.fill, onClick, onLongClick) {
+    var detailOpen by remember(tile.id) { mutableStateOf(false) }
+    GlassButton(Modifier.size(actualSize), CircleShape, if (on) G.white else G.fill, onClick, onLongClick = { detailOpen = true }) {
         val bmp = tile.bitmap
         if (bmp != null) {
             Image(bmp, null, modifier = Modifier.size(actualSize * 0.55f).clip(CircleShape))
         } else {
             Icon(tileIcon(tile), null, tint = if (on) tileAccent(tile.id) else Color.White, modifier = Modifier.size(actualSize * 0.46f))
+        }
+    }
+    if (detailOpen) TileDetailDialog(tile, onClick, onLongClick) { detailOpen = false }
+}
+
+/** Large, actionable long-press surface. The tile action remains owned by its existing Android implementation. */
+@Composable
+internal fun TileDetailDialog(tile: TileUi, onToggle: () -> Unit, onSystemDetails: () -> Unit, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.fillMaxWidth(0.88f)
+                .glass(RoundedCornerShape(32.dp), Color(0xD91B1B20), com.hoisly.launcher.ui.glass.GlassProfile.Panel)
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Icon(tileIcon(tile), null, tint = Color.White, modifier = Modifier.size(52.dp))
+            Text(tile.label, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (tile.stateless) "Buka kontrol dan pengaturan" else if (tile.active) "Aktif" else "Nonaktif",
+                color = Color.White.copy(alpha = 0.76f), fontSize = 15.sp)
+            Button(onClick = { onToggle(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (tile.stateless) "Buka" else if (tile.active) "Matikan" else "Aktifkan")
+            }
+            TextButton(onClick = { onSystemDetails(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
+                Text("Pengaturan lanjutan")
+            }
+            TextButton(onClick = onDismiss) { Text("Tutup") }
         }
     }
 }

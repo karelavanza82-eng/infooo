@@ -101,6 +101,13 @@ import java.util.Date
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.glass.LocalGlassSource
 import com.hoisly.launcher.ui.glass.WallpaperBlur
+import com.hoisly.launcher.ui.glass.GlassMode
+import com.hoisly.launcher.ui.glass.GlassStyle
+import com.hoisly.launcher.ui.glass.GlassSource
+import com.hoisly.launcher.ui.glass.resolveGlassMode
+import com.hoisly.launcher.ui.glass.isLiquidGlassReady
+import com.hoisly.launcher.settings.LauncherSettings
+import android.os.Build
 
 private fun frac(v: Float, start: Float, end: Float) = ((v - start) / (end - start)).coerceIn(0f, 1f)
 
@@ -117,6 +124,9 @@ private const val CONTENT_W = 291f
 @Composable
 fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeService, blurEnabled: Boolean) {
     val ctx = LocalContext.current
+    val launcherSettings by LauncherSettings.get(ctx).state.collectAsState()
+    val requestedGlassMode = launcherSettings.glassMode
+    val activeGlassMode = resolveGlassMode(requestedGlassMode, Build.VERSION.SDK_INT, isLiquidGlassReady())
     val config = LocalConfiguration.current
     val palette = remember(config.uiMode, config.hashCode()) { ShadePalette.from(ctx) }
     val states by tiles.state.collectAsState()
@@ -157,12 +167,11 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
 
     // Fallback source for devices without Android cross-window blur. Keep this image sharp here;
     // the Compose blur modifier below applies the user's live intensity (including a true 0 dp).
-    val glassSource by produceState<ImageBitmap?>(initialValue = null, ctx, blurEnabled, wallpaperVersion) {
-        value = if (blurEnabled) null else try {
-            WallpaperBlur.loadPreview(ctx)
-        } catch (_: Throwable) {
-            null
-        }
+    val glassSource by produceState<GlassSource?>(initialValue = null, ctx, wallpaperVersion, activeGlassMode) {
+        value = try {
+            val sharp = if (activeGlassMode == GlassMode.Liquid) WallpaperBlur.loadPreview(ctx) else null
+            WallpaperBlur.load(ctx, sharp)
+        } catch (_: Throwable) { null }
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -181,9 +190,16 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             LocalPalette provides tonePalette,
             LocalPanelRadius provides ccPrefs.panelCornerRadius,
             LocalShadeLight provides light,
-            // The shade is frosted glass over the live blur of whatever is behind it: no Liquid lens here.
-            LocalCcFrost provides true,
-            LocalGlassSource provides null,
+            // Control Center follows the same global Hoisly glass mode as the launcher and lock screen.
+            LocalCcFrost provides (activeGlassMode == GlassMode.Frosted),
+            LocalGlassSource provides glassSource,
+            LocalGlassStyle provides GlassStyle(
+                tintAlpha = launcherSettings.glassTint,
+                edge = launcherSettings.glassEdge,
+                mode = activeGlassMode,
+                refraction = launcherSettings.glassRefraction,
+                fallback = Color.White.copy(alpha = 0.16f),
+            ),
             LocalTileSizes provides tileSizes,
             LocalSwipeZones provides swipeZones,
         ) {
@@ -197,7 +213,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             Box(Modifier.fillMaxSize()) {
                 // Without window blur, blur the sharp wallpaper using the actual slider value.
                 // At 0%, the image remains completely sharp instead of retaining a baked-in blur.
-                val backdropImage = glassSource
+                val backdropImage = glassSource?.image
                 if (!blurEnabled && backdropImage != null) {
                     Image(
                         backdropImage, null, contentScale = ContentScale.Crop,
