@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
@@ -67,6 +69,10 @@ fun HomeIcon(
     hidden: Boolean = false,
     mergeTarget: Boolean = false,
     labelModifier: Modifier = Modifier,
+    /** Unlock cascade: see [UnlockMotion.rowDelay] - 0 (default) plays no unlock motion on this icon. */
+    unlockActive: Boolean = false,
+    unlockRow: Int = 0,
+    unlockProgress: Float = 1f,
 ) {
     if (entry is PlaceholderEntry || entry is PageWidgetEntry) return
     val haptic = launcherHaptics()
@@ -130,6 +136,13 @@ fun HomeIcon(
             .graphicsLayer {
                 val source = launchSource.value
                 alpha = if (hidden || (source != null && source == tappedBounds)) 0f else 1f
+                if (unlockActive) {
+                    val fx = UnlockMotion.homeFx(unlockProgress, UnlockMotion.rowDelay(unlockRow))
+                    scaleX = fx.contentScale
+                    scaleY = fx.contentScale
+                    val blurPx = fx.contentBlurDp * density.density
+                    renderEffect = if (blurPx > 0.5f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
+                }
             }
             .jiggle(editMode, jiggleSeed)
             .then(gestures),

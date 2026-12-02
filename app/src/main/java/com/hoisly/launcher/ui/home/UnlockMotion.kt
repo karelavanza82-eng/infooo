@@ -78,12 +78,35 @@ object UnlockMotion {
      * [t] is the spring progress: 0 at the start, 1 at rest, and above 1 while it overshoots. Content scale
      * follows [t] unclamped (that is the dip below 1x); blur and wallpaper are clamped so they never overshoot.
      */
-    fun homeFx(t: Float): UnlockHomeFx = UnlockHomeFx(
-        contentScale = HOME_START_SCALE + (1f - HOME_START_SCALE) * t,
-        contentBlurDp = HOME_BLUR_DP * (1f - unit(t / 0.45f)),
-        wallpaperScale = 1f + LOCK_WALLPAPER_ZOOM * (1f - unit(t)),
-        wallpaperBlurAlpha = 1f - unit(t / 0.55f),
-    )
+    /**
+     * [delay] replays the very same curve on a window that starts late and is squeezed to still land on
+     * t = 1 together with the undelayed icons - so a delayed icon is visibly still mid-spring while an
+     * undelayed one has already settled, instead of every icon moving as one block. 0 (the default) is the
+     * original, single-block motion.
+     */
+    fun homeFx(t: Float, delay: Float = 0f): UnlockHomeFx {
+        val local = if (delay <= 0f) t else {
+            val span = (1f - delay).coerceAtLeast(HOME_MIN_STAGGER_SPAN)
+            ((t - delay) / span).coerceAtLeast(0f)
+        }
+        return UnlockHomeFx(
+            contentScale = HOME_START_SCALE + (1f - HOME_START_SCALE) * local,
+            contentBlurDp = HOME_BLUR_DP * (1f - unit(local / 0.45f)),
+            wallpaperScale = 1f + LOCK_WALLPAPER_ZOOM * (1f - unit(local)),
+            wallpaperBlurAlpha = 1f - unit(local / 0.55f),
+        )
+    }
+
+    private const val HOME_ROW_STAGGER = 0.16f
+    private const val HOME_MAX_STAGGER = 0.6f
+    private const val HOME_MIN_STAGGER_SPAN = 0.4f
+
+    /**
+     * How much later [row] (0 = top row; the dock passes the grid's row count to land last) starts its own
+     * [homeFx], as a fraction of the spring's travel - this is what turns the single uniform zoom into a
+     * cascade, row by row, down the screen.
+     */
+    fun rowDelay(row: Int): Float = (row.coerceAtLeast(0) * HOME_ROW_STAGGER).coerceAtMost(HOME_MAX_STAGGER)
 
     /** Plays the lock half on [progress]; 0 -> 1. */
     suspend fun playLock(progress: Animatable<Float, AnimationVector1D>, speedPercent: Int) {

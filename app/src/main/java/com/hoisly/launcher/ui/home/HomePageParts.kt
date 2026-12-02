@@ -103,6 +103,8 @@ internal fun PageContent(
     gesturesEnabled: Boolean,
     onAction: (HomeAction) -> Unit,
     modifier: Modifier = Modifier,
+    unlockActive: Boolean = false,
+    unlockProgress: Float = 1f,
 ) {
     val density = LocalDensity.current
     val haptic = launcherHaptics()
@@ -189,6 +191,9 @@ internal fun PageContent(
                     callbacks = callbacks,
                     hidden = entry.id == liftedId,
                     mergeTarget = drag.mergeArmed && drag.mergeCandidate == entry.id,
+                    unlockActive = unlockActive,
+                    unlockRow = grid.rowOf(cells[entry.id] ?: 0),
+                    unlockProgress = unlockProgress,
                 )
             }
         }

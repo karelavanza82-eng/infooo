@@ -310,13 +310,9 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                     val p = resume.value
                     val transition = currentAppTransition
                     if (unlockActive.value) {
-                        val fx = UnlockMotion.homeFx(unlockProgress.value)
-                        scaleX = fx.contentScale
-                        scaleY = fx.contentScale
-                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                        // Each icon now plays its own (row-delayed) homeFx in HomeIcon's graphicsLayer, so the
+                        // wrapper just stays put and visible; it no longer scales/blurs the whole grid as one block.
                         alpha = 1f
-                        val blurPx = fx.contentBlurDp * density.density
-                        renderEffect = if (blurPx > 0.5f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
                     } else {
                         val scale = (1.15f - 0.15f * p) * (1f - Motion.APP_HOME_SHRINK * appProgress.value)
                         scaleX = scale
@@ -388,6 +384,8 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                         behavior = settings.homeBehavior,
                         gesturesEnabled = !vm.globalGestureBlocked(drag),
                         onAction = { dispatcher.execute(it, vm.settings.state.value.appLibrary, vm.globalGestureBlocked(drag)) },
+                        unlockActive = unlockActive.value,
+                        unlockProgress = unlockProgress.value,
                         modifier = Modifier
                             .pageTransition(settings.pageTransition) {
                                 (page - pager.currentPage) - pager.currentPageOffsetFraction
@@ -442,6 +440,10 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                             callbacks = dockIcons,
                             hidden = entry.id == liftedId,
                             mergeTarget = drag.mergeArmed && drag.mergeCandidate == entry.id,
+                            // The dock sits under every grid row, so it lands last in the unlock cascade.
+                            unlockActive = unlockActive.value,
+                            unlockRow = state.grid.rows,
+                            unlockProgress = unlockProgress.value,
                         )
                     }
                 }
