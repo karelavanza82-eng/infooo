@@ -12,13 +12,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import kotlin.math.abs
 
 /**
- * Areas of the shade that own their own horizontal drag (seek bar, sliders, the page rail).
+ * Areas of the shade that own their own gestures (seek bar, sliders, scroll surfaces, the page rail).
  * A swipe that starts inside one of them is never taken as "next / previous page".
  */
 internal class SwipeZones {
@@ -30,7 +31,7 @@ internal class SwipeZones {
 
 internal val LocalSwipeZones = compositionLocalOf<SwipeZones?> { null }
 
-/** Marks this element as a horizontal-drag owner (slider, seek bar): page swipes ignore it. */
+/** Marks this element as a gesture owner (slider, seek bar, scroll surface): page swipes ignore it. */
 internal fun Modifier.swipeExempt(): Modifier = composed {
     val zones = LocalSwipeZones.current
     val key = remember { Any() }
@@ -43,26 +44,21 @@ internal fun Modifier.swipeExempt(): Modifier = composed {
 }
 
 /**
- * Horizontal swipe between the Control Center pages.
- *
- * The old handler waited for an unconsumed finger-down, so it never saw a swipe that began on a tile
- * (clickable tiles consume the down). In landscape the tiles fill nearly the whole screen, which is why
- * swiping did nothing there. This one watches the Initial pass: it only decides, after the touch slop,
- * whether the finger moves mainly sideways, and then takes the gesture (tiles are cancelled, no click).
- *
- * - Vertical drags are left alone (panel pull, brightness / volume sliders).
- * - On the first page a swipe to the right is left alone, so the pager can reveal the notifications.
- * - Swipes that start on a [swipeExempt] element are left alone.
+ * Vertical page navigation for the Control Center.
+ * Down advances to the next page; up returns to the previous page. Sliders, seek bars,
+ * the page rail and other explicitly marked controls retain ownership of their gestures.
  */
 internal fun Modifier.pageSwipe(
     zones: SwipeZones,
     currentPage: () -> Int,
     lastPage: () -> Int,
     onPage: (Int) -> Unit,
+    enabled: Boolean = true,
 ): Modifier = composed {
     val getPage = rememberUpdatedState(currentPage)
     val getLast = rememberUpdatedState(lastPage)
     val setPage = rememberUpdatedState(onPage)
+    val isEnabled = rememberUpdatedState(enabled)
     val origin = remember { FloatArray(2) }
     this
         .onGloballyPositioned {
@@ -70,38 +66,43 @@ internal fun Modifier.pageSwipe(
             origin[0] = p.x
             origin[1] = p.y
         }
-        .pointerInput(zones) {
+        .pointerInput(zones, enabled) {
             val slop = viewConfiguration.touchSlop
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                if (zones.contains(Offset(down.position.x + origin[0], down.position.y + origin[1]))) return@awaitEachGesture
+                if (!isEnabled.value || zones.contains(Offset(down.position.x + origin[0], down.position.y + origin[1]))) return@awaitEachGesture
                 var dx = 0f
                 var dy = 0f
-                var swiping = false
+                var draggingVertically = false
+                val velocity = VelocityTracker().apply { addPosition(down.uptimeMillis, down.position) }
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    // Two fingers = pinch or something else, not a page swipe.
-                    if (!swiping && event.changes.size > 1) return@awaitEachGesture
-                    dx += change.position.x - change.previousPosition.x
-                    dy += change.position.y - change.previousPosition.y
-                    if (!swiping) {
-                        if (abs(dy) > slop && abs(dy) > abs(dx)) return@awaitEachGesture
-                        if (abs(dx) > slop * 1.5f && abs(dx) > abs(dy) * 1.5f) {
-                            val canMove = if (dx < 0f) getPage.value() < getLast.value() else getPage.value() > 0
+                    if (!draggingVertically && event.changes.size > 1) return@awaitEachGesture
+                    val delta = change.position - change.previousPosition
+                    dx += delta.x
+                    dy += delta.y
+                    velocity.addPosition(change.uptimeMillis, change.position)
+                    if (!draggingVertically) {
+                        // Let horizontal motion, taps and ordinary scroll intent pass through.
+                        if (abs(dx) > slop && abs(dx) > abs(dy)) return@awaitEachGesture
+                        if (abs(dy) > slop * 1.25f && abs(dy) > abs(dx) * 1.25f) {
+                            val canMove = if (dy > 0f) getPage.value() < getLast.value() else getPage.value() > 0
                             if (!canMove) return@awaitEachGesture
-                            swiping = true
+                            draggingVertically = true
                         }
                     }
-                    if (swiping) change.consume()
+                    if (draggingVertically) change.consume()
                     if (!change.pressed) break
                 }
-                if (swiping) {
-                    val threshold = (size.width * 0.10f).coerceAtMost(220f)
+                if (draggingVertically) {
+                    val distanceThreshold = (size.height * 0.075f).coerceIn(64f, 150f)
+                    val velocityY = velocity.calculateVelocity().y
+                    val fastFlick = abs(velocityY) > 950f && abs(dy) > slop * 2f
                     val page = getPage.value()
                     when {
-                        dx < -threshold -> setPage.value((page + 1).coerceAtMost(getLast.value()))
-                        dx > threshold -> setPage.value((page - 1).coerceAtLeast(0))
+                        dy > distanceThreshold || (fastFlick && velocityY > 0f) -> setPage.value((page + 1).coerceAtMost(getLast.value()))
+                        dy < -distanceThreshold || (fastFlick && velocityY < 0f) -> setPage.value((page - 1).coerceAtLeast(0))
                     }
                 }
             }

@@ -115,9 +115,21 @@ fun Modifier.glass(
     fill: Color = G.fill,
     profile: com.hoisly.launcher.ui.glass.GlassProfile = com.hoisly.launcher.ui.glass.GlassProfile.Panel,
 ): Modifier = this.composed {
-    // The shade draws plain frosted surfaces over the live blur of whatever is behind it; the
-    // setup/editor screens keep the launcher's Liquid glass.
-    if (LocalCcFrost.current) frostedSurface(shape, frostFill(fill)) else Modifier.hoislyGlass(shape = shape, tint = fill, profile = profile)
+    // One shared Hoisly renderer for Liquid and Frosted. Tile bodies are deliberately low-tint:
+    // the sampled wallpaper is the material, while the renderer owns the rim and optical depth.
+    Modifier.hoislyGlass(shape = shape, tint = shadeGlassTint(fill), profile = profile)
+}
+
+/** Keep state contrast without painting a bright/opaque tile body over the shared wallpaper. */
+private fun shadeGlassTint(fill: Color): Color {
+    if (!fill.isSpecified) return fill
+    val alpha = when {
+        fill == G.white -> 0.105f       // active state: subtle lift, never a solid white button
+        fill == G.fillDeep -> 0.075f
+        fill == G.fill -> 0.045f
+        else -> fill.alpha.coerceAtMost(0.11f)
+    }
+    return fill.copy(alpha = alpha)
 }
 
 /** True inside the Control Center shade: surfaces are frosted (no Liquid lens, no wallpaper sampling). */
@@ -159,8 +171,7 @@ fun GlassButton(
         spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 440f),
         label = "press",
     )
-    val frost = LocalCcFrost.current
-    val bg by animateColorAsState(if (frost) frostFill(fill) else fill, tween(200, easing = Op.ColorEasing), label = "glassFill")
+    val bg by animateColorAsState(fill, tween(200, easing = Op.ColorEasing), label = "glassFill")
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }

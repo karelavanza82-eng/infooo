@@ -2,7 +2,15 @@ package com.hoisly.launcher.controlcenter
 
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -296,20 +304,39 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 // Landscape: the main page uses the whole width itself; the other pages are a centred column.
                                 (if (landscape) Modifier.fillMaxSize()
                                 else Modifier.align(Alignment.TopCenter).width(360.u).fillMaxHeight())
-                                    // Landscape also has the settings page (4th page); portrait stops at connectivity.
-                                    .pageSwipe(swipeZones, { page }, { 3 }) { page = it },
+                                    // Both orientations expose the same four vertical pages.
+                                    .pageSwipe(
+                                        swipeZones, { page }, { 3 },
+                                        onPage = { page = it },
+                                        // Settings owns vertical scrolling; use its page rail for navigation.
+                                        enabled = page != 3,
+                                    ),
                             ) {
                                 // Clip both outgoing and incoming page layers to the panel viewport.
                                 // This prevents page transitions from drawing outside the panel and looking cropped/overlapped.
                                 Box(Modifier.fillMaxSize().clipToBounds()) {
-                                  Crossfade(targetState = page, label = "page") { pg ->
+                                  AnimatedContent(
+                                    targetState = page,
+                                    transitionSpec = {
+                                        val forward = targetState > initialState
+                                        (slideInVertically(
+                                            animationSpec = spring(dampingRatio = 0.80f, stiffness = 320f),
+                                            initialOffsetY = { height -> if (forward) height else -height },
+                                        ) + fadeIn(tween(150))) togetherWith
+                                            (slideOutVertically(
+                                                animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f),
+                                                targetOffsetY = { height -> if (forward) -height / 12 else height / 12 },
+                                            ) + fadeOut(tween(110)))
+                                    },
+                                    label = "verticalPageSpring",
+                                ) { pg ->
                                     Box(Modifier.fillMaxSize().clipToBounds()) {
-                                    when (pg) {
-                                        0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout) { frac(controller.expansion.value, 1f, 2f) }
-                                        1 -> MusicPageLarge(media, host)
-                                        2 -> ConnectivityPageList(states, tiles, host)
-                                        else -> ControlCenterSettingsPage(ccPrefs, ctx)
-                                    }
+                                        when (pg) {
+                                            0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout) { frac(controller.expansion.value, 1f, 2f) }
+                                            1 -> ConnectivityPageList(states, tiles, host)
+                                            2 -> MusicPageLarge(media, host)
+                                            else -> ControlCenterSettingsPage(ccPrefs, ctx)
+                                        }
                                     }
                                   }
                                 }
@@ -576,7 +603,7 @@ private fun ConnectivityPage(states: Map<String, TileUi>, tiles: TileRepository,
  */
 @Composable
 private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
-    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.MusicNote, Icons.Rounded.CellTower, Icons.Rounded.Settings)
+    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.CellTower, Icons.Rounded.MusicNote, Icons.Rounded.Settings)
     // Icon centres and the rail's top edge, all in root coordinates.
     val centers = remember { FloatArray(icons.size) }
     val railTop = remember { FloatArray(1) }

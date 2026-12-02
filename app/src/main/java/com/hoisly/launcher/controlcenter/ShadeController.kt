@@ -1,9 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -104,9 +101,14 @@ class ShadeController(
         val stiffness = if (opening) 380f else 300f
         job = scope.launch {
             if (from >= 0f) expansion.snapTo(from)
-            // Finger release: a spring that keeps the finger's velocity. Programmatic: eased tween.
+            // Both finger release and programmatic open/close preserve spring continuity.
             val spec = if (smooth) {
-                tween<Float>(if (opening) 340 else 230, easing = if (opening) CubicBezierEasing(0.2f, 0f, 0f, 1f) else FastOutLinearInEasing)
+                // Programmatic open/close uses the same soft, weighted spring as a released drag.
+                spring<Float>(
+                    dampingRatio = if (opening) 0.82f else 0.86f,
+                    stiffness = if (opening) 340f else 300f,
+                    visibilityThreshold = 0.001f,
+                )
             } else {
                 spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = stiffness, visibilityThreshold = 0.001f)
             }
