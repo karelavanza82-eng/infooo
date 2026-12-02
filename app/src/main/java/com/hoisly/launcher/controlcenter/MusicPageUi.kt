@@ -79,11 +79,11 @@ internal fun MusicPageLarge(media: List<MediaItem>, host: ShadeService) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(artSize).clip(RoundedCornerShape(22.u)).background(Color(0xFF2A2C33)),
+                Modifier.size(artSize).clip(RoundedCornerShape(22.u)).background(Color.White.copy(alpha = 0.035f)),
                 contentAlignment = Alignment.Center,
             ) {
                 if (item?.art != null) Image(item.art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                else Icon(Icons.Rounded.MusicNote, null, tint = Color.White, modifier = Modifier.size(72.u))
+                else Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.22f), modifier = Modifier.size(72.u))
                 item?.appIcon?.let { Image(it, null, modifier = Modifier.align(Alignment.BottomEnd).padding(8.u).size(28.u).clip(RoundedCornerShape(8.u))) }
             }
             Column(
@@ -123,14 +123,16 @@ fun TallMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
         Column(Modifier.fillMaxWidth().fillMaxHeight().padding(16.u)) {
             // Artwork. Tanpa cover selalu tampil gambar watermark (not musik besar), jadi tidak pernah kosong.
             Box(
-                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.u)).background(Color(0xFF2A2C33)),
+                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.u)).background(Color.White.copy(alpha = 0.035f)),
                 contentAlignment = Alignment.Center,
             ) {
                 val art = item?.art
                 if (art != null) {
                     Image(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().fillMaxHeight())
                 } else {
-                    Icon(Icons.Rounded.MusicNote, null, tint = Color.White, modifier = Modifier.size(120.u))
+                    // Keep the empty artwork area visually continuous with the wallpaper glass behind it.
+                    // A low-alpha glyph preserves the media identity without creating a dark tile.
+                    Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.20f), modifier = Modifier.size(120.u))
                 }
                 // Watermark kecil di pojok kanan bawah: ikon aplikasi pemutar, atau not musik.
                 Box(
