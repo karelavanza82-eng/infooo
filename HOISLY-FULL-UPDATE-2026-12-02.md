@@ -29,7 +29,7 @@ This update extends the supplied Hoisly source archive. It keeps the existing na
 - Date visibility, battery/weather widgets, music and notifications can be switched independently.
 - Added Glass/Compact notification card style.
 - The existing Android keyguard/PIN/pattern/biometric flow is preserved.
-- Reduced the one-time SCREEN_ON fallback recheck from 250 ms to 120 ms. The normal immediate SCREEN_ON launch path is unchanged; absolute zero-delay launch is not guaranteed by Android/HiOS.
+- Reduced the one-time SCREEN_ON fallback recheck from 250 ms to 50 ms. The normal immediate SCREEN_ON launch path is unchanged; absolute zero-delay launch is not guaranteed by Android/HiOS.
 
 ## Verification status
 
