@@ -69,7 +69,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.ui.geometry.Size
@@ -95,7 +98,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Date
-import com.hoisly.launcher.ui.glass.GlassSource
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.glass.LocalGlassSource
 import com.hoisly.launcher.ui.glass.WallpaperBlur
@@ -153,11 +155,11 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val wallpaperVersion = com.hoisly.launcher.ui.glass.rememberWallpaperVersion()
     LaunchedEffect(wallpaperVersion) { ShadeBackdrop.loadWallpaper(ctx) }
 
-    // Only used when the system cannot blur the live content behind the shade: then the blurred wallpaper stands in.
-    val glassSource by produceState<GlassSource?>(initialValue = null, ctx, blurEnabled, wallpaperVersion) {
+    // Fallback source for devices without Android cross-window blur. Keep this image sharp here;
+    // the Compose blur modifier below applies the user's live intensity (including a true 0 dp).
+    val glassSource by produceState<ImageBitmap?>(initialValue = null, ctx, blurEnabled, wallpaperVersion) {
         value = if (blurEnabled) null else try {
-            val sharp = WallpaperBlur.loadPreview(ctx)
-            WallpaperBlur.load(ctx, sharp)
+            WallpaperBlur.loadPreview(ctx)
         } catch (_: Throwable) {
             null
         }
@@ -193,16 +195,19 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // One backdrop for both sides (Control Center and notifications), so they look the same:
             // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
             Box(Modifier.fillMaxSize()) {
-                // Without window blur: the blurred wallpaper stands in as the backdrop.
-                val backdropImage = glassSource?.image
+                // Without window blur, blur the sharp wallpaper using the actual slider value.
+                // At 0%, the image remains completely sharp instead of retaining a baked-in blur.
+                val backdropImage = glassSource
                 if (!blurEnabled && backdropImage != null) {
                     Image(
                         backdropImage, null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().graphicsLayer {
-                            val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                            val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
-                            alpha = if (ccPrefs.backgroundMode == 1) backdropProgress else 0f
-                        },
+                        modifier = Modifier.fillMaxSize()
+                            .blur((24f * ccPrefs.blurIntensity).dp)
+                            .graphicsLayer {
+                                val expansion = controller.expansion.value.coerceIn(0f, 2f)
+                                val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
+                                alpha = if (ccPrefs.backgroundMode == 1) backdropProgress else 0f
+                            },
                     )
                 }
                 Box(
@@ -278,13 +283,19 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     // Landscape also has the settings page (4th page); portrait stops at connectivity.
                                     .pageSwipe(swipeZones, { page }, { 3 }) { page = it },
                             ) {
-                                Crossfade(targetState = page, label = "page") { pg ->
+                                // Clip both outgoing and incoming page layers to the panel viewport.
+                                // This prevents page transitions from drawing outside the panel and looking cropped/overlapped.
+                                Box(Modifier.fillMaxSize().clipToBounds()) {
+                                  Crossfade(targetState = page, label = "page") { pg ->
+                                    Box(Modifier.fillMaxSize().clipToBounds()) {
                                     when (pg) {
                                         0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout) { frac(controller.expansion.value, 1f, 2f) }
                                         1 -> MusicPageLarge(media, host)
                                         2 -> ConnectivityPageList(states, tiles, host)
                                         else -> ControlCenterSettingsPage(ccPrefs, ctx)
                                     }
+                                    }
+                                  }
                                 }
                                 if (!landscape) PageRail(page, false) { page = it }
                             }
@@ -364,83 +375,69 @@ private fun NotificationPage(host: ShadeService, onClose: () -> Unit, modifier: 
 /** Live panel settings. Values persist immediately. Landscape: two columns, so nothing needs scrolling. */
 @Composable
 private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: android.content.Context) {
-    val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    val label = Color.White.copy(alpha = 0.85f)
+    var advanced by remember { mutableStateOf(false) }
+    val label = Color.White.copy(alpha = 0.90f)
+    val muted = Color.White.copy(alpha = 0.62f)
     val update: ((ControlCenterPreferences) -> ControlCenterPreferences) -> Unit = { ControlCenterPreferences.update(context, it) }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(start = 38.u, end = 38.u, top = 48.u, bottom = 30.u),
+        verticalArrangement = Arrangement.spacedBy(9.u),
+    ) {
+        Text("Tampilan Control Center", color = Color.White, fontSize = 21.us, fontWeight = FontWeight.SemiBold)
+        Text("Atur tampilan dengan mudah. Perubahan tersimpan otomatis.", color = muted, fontSize = 11.us)
 
-    val panelBlock: @Composable () -> Unit = {
-        Text("Size · ${(value.scale * 100).toInt()}%", color = label, fontSize = 13.us)
-        Slider(value.scale, { v -> update { it.copy(scale = v) } }, Modifier.swipeExempt(), valueRange = 0.75f..1.2f)
-        Text("Horizontal position · ${value.offsetX.toInt()} dp", color = label, fontSize = 13.us)
-        Slider(value.offsetX, { v -> update { it.copy(offsetX = v) } }, Modifier.swipeExempt(), valueRange = -48f..48f)
-        Text("Vertical position · ${value.offsetY.toInt()} dp", color = label, fontSize = 13.us)
-        Slider(value.offsetY, { v -> update { it.copy(offsetY = v) } }, Modifier.swipeExempt(), valueRange = -48f..48f)
+        Text("Gaya latar", color = label, fontSize = 13.us)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.u)) {
+            listOf("Jernih" to 0, "Glass" to 1, "Solid" to 2).forEach { (name, index) ->
+                Text(name, color = if (value.backgroundMode == index) Color.White else muted,
+                    modifier = Modifier.clip(RoundedCornerShape(50))
+                        .background(if (value.backgroundMode == index) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.07f))
+                        .clickable { update { it.copy(backgroundMode = index) } }
+                        .padding(horizontal = 12.u, vertical = 8.u), fontSize = 12.us)
+            }
+        }
         Text("Blur · ${(value.blurIntensity * 100).toInt()}%", color = label, fontSize = 13.us)
         Slider(value.blurIntensity, { v -> update { it.copy(blurIntensity = v) } }, Modifier.swipeExempt(), valueRange = 0f..1f)
-        Text("Panel transparency · ${((1f - value.panelOpacity) * 100).toInt()}%", color = label, fontSize = 13.us)
+        Text("Transparansi panel · ${((1f - value.panelOpacity) * 100).toInt()}%", color = label, fontSize = 13.us)
         Slider(value.panelOpacity, { v -> update { it.copy(panelOpacity = v) } }, Modifier.swipeExempt(), valueRange = 0.45f..1f)
-        Text("Backdrop dim · ${(value.backgroundDim * 100).toInt()}%", color = label, fontSize = 13.us)
+        Text("Gelapkan latar · ${(value.backgroundDim * 100).toInt()}%", color = label, fontSize = 13.us)
         Slider(value.backgroundDim, { v -> update { it.copy(backgroundDim = v) } }, Modifier.swipeExempt(), valueRange = 0f..ControlCenterPreferences.MAX_DIM)
-        Text("Glass corner radius · ${value.panelCornerRadius.toInt()} dp", color = label, fontSize = 13.us)
-        Slider(value.panelCornerRadius, { v -> update { it.copy(panelCornerRadius = v) } }, Modifier.swipeExempt(), valueRange = 16f..48f)
-        Text("Indicator color", color = label, fontSize = 13.us)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.u)) {
-            listOf("Auto", "Blue", "Green", "Orange").forEachIndexed { index, name ->
-                Text(name, color = if (value.indicatorColor == index) Color.White else Color.White.copy(alpha = 0.58f),
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (value.indicatorColor == index) Color.White.copy(alpha = 0.20f) else Color.Transparent)
-                        .clickable { update { it.copy(indicatorColor = index) } }.padding(horizontal = 10.u, vertical = 7.u), fontSize = 12.us)
-            }
-        }
-        Text("Background appearance", color = label, fontSize = 13.us)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.u)) {
-            listOf("Clear" to 0, "Glass" to 1, "Solid" to 2).forEach { (name, index) ->
-                Text(name, color = if (value.backgroundMode == index) Color.White else Color.White.copy(alpha = 0.58f),
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (value.backgroundMode == index) Color.White.copy(alpha = 0.20f) else Color.Transparent)
-                        .clickable { update { it.copy(backgroundMode = index) } }.padding(horizontal = 10.u, vertical = 7.u), fontSize = 12.us)
-            }
-        }
-    }
-    val stripBlock: @Composable () -> Unit = {
-        Text("Transparansi strip · ${(value.handleAlpha * 100).toInt()}%", color = label, fontSize = 13.us)
-        Slider(value.handleAlpha, { v -> update { it.copy(handleAlpha = v) } }, Modifier.swipeExempt(), valueRange = 0f..1f)
-        Text("Panjang strip · ${value.handleLength.toInt()} dp", color = label, fontSize = 13.us)
-        Slider(
-            value.handleLength,
-            { v -> update { it.copy(handleLength = v) } },
-            Modifier.swipeExempt(),
-            valueRange = ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH,
-        )
-        Text("Changes are saved automatically", color = Color.White.copy(alpha = 0.55f), fontSize = 11.us)
-        Text(
-            "Reset",
-            color = Color.White,
-            fontSize = 14.us,
-            modifier = Modifier.clip(RoundedCornerShape(50)).clickable { ControlCenterPreferences.reset(context) }.padding(horizontal = 16.u, vertical = 9.u),
-        )
-    }
 
-    if (landscape) {
-        // The unit follows the screen width, which is huge in landscape; use a fixed dp-like unit here.
-        CompositionLocalProvider(LocalUnit provides 1.1f) {
-            Row(
-                Modifier.fillMaxSize().padding(start = 48.dp, end = 72.dp, top = 50.dp, bottom = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(36.dp),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Control Center", color = Color.White, fontSize = 22.us, fontWeight = FontWeight.SemiBold)
-                    panelBlock()
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) { stripBlock() }
+        Text("Warna indikator", color = label, fontSize = 13.us)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.u)) {
+            listOf("Auto", "Biru", "Hijau", "Oranye").forEachIndexed { index, name ->
+                Text(name, color = if (value.indicatorColor == index) Color.White else muted,
+                    modifier = Modifier.clip(RoundedCornerShape(50))
+                        .background(if (value.indicatorColor == index) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.07f))
+                        .clickable { update { it.copy(indicatorColor = index) } }
+                        .padding(horizontal = 9.u, vertical = 7.u), fontSize = 11.us)
             }
         }
-    } else {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 38.u, end = 38.u, top = 56.u, bottom = 24.u),
-            verticalArrangement = Arrangement.spacedBy(10.u),
-        ) {
-            Text("Control Center", color = Color.White, fontSize = 22.us, fontWeight = FontWeight.SemiBold)
-            panelBlock()
-            stripBlock()
+
+        Text(
+            if (advanced) "Tutup pengaturan lanjutan  −" else "Pengaturan lanjutan  +",
+            color = Color.White, fontSize = 13.us, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(14.u))
+                .background(Color.White.copy(alpha = 0.12f))
+                .clickable { advanced = !advanced }
+                .padding(horizontal = 13.u, vertical = 10.u),
+        )
+        if (advanced) {
+            Text("Ukuran dan posisi", color = label, fontSize = 13.us, fontWeight = FontWeight.SemiBold)
+            Text("Ukuran panel · ${(value.scale * 100).toInt()}%", color = label, fontSize = 12.us)
+            Slider(value.scale, { v -> update { it.copy(scale = v) } }, Modifier.swipeExempt(), valueRange = 0.75f..1.2f)
+            Text("Geser horizontal · ${value.offsetX.toInt()} dp", color = label, fontSize = 12.us)
+            Slider(value.offsetX, { v -> update { it.copy(offsetX = v) } }, Modifier.swipeExempt(), valueRange = -48f..48f)
+            Text("Geser vertikal · ${value.offsetY.toInt()} dp", color = label, fontSize = 12.us)
+            Slider(value.offsetY, { v -> update { it.copy(offsetY = v) } }, Modifier.swipeExempt(), valueRange = -48f..48f)
+            Text("Bulat sudut · ${value.panelCornerRadius.toInt()} dp", color = label, fontSize = 12.us)
+            Slider(value.panelCornerRadius, { v -> update { it.copy(panelCornerRadius = v) } }, Modifier.swipeExempt(), valueRange = 16f..48f)
+            Text("Panjang strip pembuka · ${value.handleLength.toInt()} dp", color = label, fontSize = 12.us)
+            Slider(value.handleLength, { v -> update { it.copy(handleLength = v) } }, Modifier.swipeExempt(), valueRange = ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH)
+            Text("Reset pengaturan", color = Color.White, fontSize = 12.us,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.12f))
+                    .clickable { ControlCenterPreferences.reset(context) }.padding(horizontal = 14.u, vertical = 8.u))
         }
     }
 }
