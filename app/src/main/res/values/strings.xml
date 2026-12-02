@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="app_name" translatable="false">Hiosly</string>
     <string name="search">Search</string>
@@ -479,7 +479,7 @@
     <string name="tile_label">Island</string>
     <string name="a11y_desc">Shows a Dynamic Island–style capsule over the camera: music, timers, download progress, the flashlight and system events. The service sees which app is open to hide the player and show payments. The screen is read only in navigation apps (2GIS, Yandex Navigator, Maps and others), the Clock app and payment apps while they are open: in navigation apps — the distance to the next turn, the street, the arrival time and the arrow direction; in Clock — the timer and stopwatch time; in payment apps (Mir Pay, T-Pay, Google Wallet and others) — the phone payment screen and the amount, to show “Hold near reader” and then “Paid”. What is read stays on the phone. Song title, artist, album and duration are sent to lyrics providers. Optional weather sends your selected city and coordinates to Open-Meteo. Optional shade detection examines only the system notification panel; contacts and step counts stay on the phone. For the optional scroll-to-top gesture, the service checks scrollable elements in the foreground app without reading their text.</string>
 
-    <!-- Additional built-in widget catalogue entries -->
+    
     <string name="widget_worldclock">World Clock</string>
     <string name="widget_worldclock_description">See the local time and date.</string>
     <string name="widget_variant_worldclock">World Clock</string>
@@ -538,4 +538,61 @@
     <string name="bold_clock_font_tech_mono">Tech Mono</string>
     <string name="bold_clock_font_rounded_heavy">Rounded Heavy</string>
     <string name="unlock_animation_title">Hoisly iOS Spring Unlock</string>
+<string name="ime_name">Hoisly Keyboard</string>
+    <string name="subtype_en_us">English (US)</string>
+    <string name="subtype_es_es">Spanish (Español)</string>
+    <string name="subtype_fr_fr">French (Français)</string>
+    <string name="subtype_de_de">German (Deutsch)</string>
+    <string name="subtype_ru_ru">Russian (Русский)</string>
+    <string name="subtype_ar">Arabic (العربية)</string>
+
+    
+    <string name="section_activation">Activation</string>
+    <string name="section_appearance">Appearance</string>
+    <string name="section_audio_haptics">Key Sounds &amp; Haptics</string>
+    <string name="section_typing">Typing &amp; Autocorrect</string>
+    <string name="section_languages">Languages &amp; Layouts</string>
+    <string name="section_clipboard">Clipboard Manager</string>
+    <string name="section_translation">Inline Translation</string>
+    <string name="section_about">About &amp; Privacy</string>
+
+    
+    <string name="enable_keyboard">Enable iOS Keyboard</string>
+    <string name="enable_keyboard_desc">Enable keyboard in Android system settings</string>
+    <string name="select_keyboard">Switch Active Keyboard</string>
+    <string name="select_keyboard_desc">Set iOS Keyboard as current input method</string>
+
+    <string name="theme_title">Theme</string>
+    <string name="theme_system">Match System</string>
+    <string name="theme_light">iOS Light</string>
+    <string name="theme_dark">iOS Dark</string>
+
+    <string name="key_height">Keyboard Height</string>
+    <string name="key_popups">Key Popups (Magnifier)</string>
+    <string name="key_popups_desc">Show enlarged key bubble above finger</string>
+
+    <string name="sound_enabled">Keystroke Sounds</string>
+    <string name="sound_volume">Keystroke Sound Volume</string>
+    <string name="haptics_enabled">Haptic Feedback</string>
+    <string name="haptics_strength">Taptic Engine Haptic Intensity</string>
+
+    <string name="autocorrect">Auto-Correction</string>
+    <string name="predictive_text">Predictive Text Bar</string>
+    <string name="gesture_typing">Glide / Gesture Typing</string>
+    <string name="double_space_period">Double-Tap Space for Period</string>
+    <string name="spacebar_trackpad">Spacebar Cursor Trackpad</string>
+    <string name="spacebar_trackpad_desc">Long press spacebar and drag to navigate cursor</string>
+
+    <string name="clipboard_history">Clipboard History</string>
+    <string name="clipboard_auto_suggest">Suggest Recent Clipboard in Strip</string>
+    <string name="clear_clipboard">Clear Clipboard History</string>
+
+    <string name="translation_enabled">Inline Translation Tool</string>
+    <string name="translation_target">Default Target Language</string>
+    <string name="translation_endpoint">LibreTranslate API Endpoint</string>
+
+    <string name="privacy_title">100% Offline Privacy Guarantee</string>
+    <string name="privacy_desc">iOS Keyboard never logs keystrokes, passwords, or personal data. No analytics or tracking.</string>
+    <string name="version_title">Version</string>
+    <string name="license_title">Open Source License</string>
 </resources>

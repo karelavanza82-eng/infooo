@@ -188,7 +188,7 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                         OutlinedTextField(
                             value = newPin,
                             onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) newPin = it },
-                            label = { Text("PIN baru (4–6 digit)") },
+                            label = { Text("PIN baru (4 digit)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                             singleLine = true,
                         )
@@ -214,7 +214,7 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                             HoislyPinSecurity.clear(context)
                             pinDialog = false
                         }
-                        newPin.length !in 4..6 -> pinError = "PIN baru harus 4–6 digit."
+                        newPin.length != 4 -> pinError = "PIN baru harus 4 digit."
                         newPin != confirmPin -> pinError = "Konfirmasi PIN tidak sama."
                         else -> {
                             HoislyPinSecurity.setPin(context, newPin)

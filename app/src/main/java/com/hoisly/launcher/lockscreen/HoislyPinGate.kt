@@ -109,18 +109,6 @@ fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismis
                 )
             )
         )
-        // This is a separate full-screen page, not a Dialog over the lock screen.
-        Box(
-            Modifier.align(Alignment.TopStart)
-                .windowInsetsPadding(WindowInsets.systemBars)
-                .padding(start = 18.dp, top = 10.dp)
-                .size(44.dp)
-                .glass(CircleShape, Color.White.copy(alpha = .12f), GlassProfile.Button)
-                .clickable { onDismiss() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("‹", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Light)
-        }
         Column(
             Modifier.fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.systemBars)
@@ -164,9 +152,9 @@ fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismis
                 ) {
                     row.forEach { key ->
                         when (key) {
-                            "" -> Spacer(Modifier.size(62.dp))
+                            "" -> Spacer(Modifier.size(82.dp))
                             "⌫" -> Box(
-                                Modifier.size(62.dp).clickable {
+                                Modifier.size(82.dp).clickable {
                                     entered = entered.dropLast(1)
                                     message = if (configured) "Enter password" else if (confirm) "Confirm your PIN" else "Create Hoisly PIN"
                                 },
@@ -183,18 +171,18 @@ fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismis
                                     label = "pin-key-$key",
                                 )
                                 Box(
-                                    Modifier.size(62.dp).scale(keyScale)
+                                    Modifier.size(82.dp).scale(keyScale)
                                         .glass(CircleShape, Color.White.copy(alpha = if (pressed) .25f else .105f), GlassProfile.Button)
                                         .clickable(interactionSource = interaction, indication = null) { press(key) },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(key, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Light)
+                                    Text(key, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Light)
                                 }
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
             }
             Spacer(Modifier.height(24.dp))
             Text(
