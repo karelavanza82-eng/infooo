@@ -113,6 +113,7 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
         item { SettingsMenuRow(Icons.Rounded.GridView, pick(indo, "Tata letak Pusat Kontrol", "Control Center layout"), pick(indo, "Atur susunan tombol", "Arrange control tiles"), T.Cyan) {
             context.startActivity(Intent().setClassName(context, "com.hoisly.launcher.controlcenter.CcLayoutPickerActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } }
+        item { SettingsMenuRow(Icons.Rounded.Tune, pick(indo, "Strip & Recent Apps", "Strips & Recent Apps"), pick(indo, "Atur strip Control Center dan aplikasi terbaru", "Configure Control Center and Recent Apps strips"), T.Teal) { navigate(SettingsRoute.ControlCenter) } }
         item { SettingsMenuRow(Icons.Rounded.Lock, "Lock Screen", pick(indo, "Wallpaper, jam, widget, dan PIN", "Wallpaper, clock, widgets and PIN"), T.Indigo) { navigate(SettingsRoute.LockScreen) } }
         item { SettingsMenuRow(Icons.Rounded.Backup, stringResource(R.string.backup_title), pick(indo, "Simpan dan pulihkan pengaturan", "Save and restore settings"), T.Green) { navigate(SettingsRoute.Backup) } }
 
@@ -171,15 +172,15 @@ private fun SettingsMenuRow(
     val shape = RoundedCornerShape(22.dp)
     Row(
         Modifier.fillMaxWidth().padding(bottom = 9.dp)
-            .glass(shape, tint = Color.White.copy(alpha = .075f), profile = GlassProfile.Tile)
+            .glass(shape, tint = Color.Black.copy(alpha = .19f), profile = GlassProfile.Tile)
             .clip(shape)
-            .border(1.dp, Color.White.copy(alpha = .17f), shape)
+            .border(0.8.dp, Color.White.copy(alpha = .12f), shape)
             .bouncyClick(onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(tint.copy(alpha = .18f)),
+            Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(tint.copy(alpha = .12f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(23.dp))

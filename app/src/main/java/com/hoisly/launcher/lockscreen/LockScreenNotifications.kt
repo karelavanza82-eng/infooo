@@ -135,12 +135,12 @@ private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, compact
             Box(
                 Modifier.matchParentSize()
                     .graphicsLayer {
-                        translationY = (i * 9).dp.toPx()
+                        translationY = (i * 7).dp.toPx()
                         val s = 1f - 0.055f * i
                         scaleX = s
-                        alpha = 1f - 0.25f * i
+                        alpha = 0.62f - 0.08f * i
                     }
-                    .wallpaperGlass(CardShape, tint = Color.Black.copy(alpha = 0.10f + 0.05f * i)),
+                    .wallpaperGlass(CardShape, tint = Color.Black.copy(alpha = 0.25f + 0.04f * i), border = Color.White.copy(alpha = 0.14f)),
             )
         }
         NotificationCard(items.first(), onClick = onExpand, extraCount = items.size - 1, compact = compact)
@@ -151,7 +151,7 @@ private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, compact
 fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, extraCount: Int = 0, compact: Boolean = false) {
     val shape = if (compact) RoundedCornerShape(14.dp) else CardShape
     Row(
-        modifier.fillMaxWidth().wallpaperGlass(shape)
+        modifier.fillMaxWidth().wallpaperGlass(shape, tint = Color.Black.copy(alpha = 0.25f), border = Color.White.copy(alpha = 0.16f))
             .clickable { if (onClick != null) onClick() else runCatching { item.contentIntent?.send() } }
             .padding(horizontal = if (compact) 10.dp else 13.dp, vertical = if (compact) 7.dp else 11.dp),
         verticalAlignment = Alignment.Top,

@@ -8,7 +8,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -36,30 +35,71 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     ControlCenterPreferences.init(context)
     val value by ControlCenterPreferences.state.collectAsState()
-    var advanced by remember { mutableStateOf(false) }
     val save: ((ControlCenterPreferences) -> ControlCenterPreferences) -> Unit =
         { change -> ControlCenterPreferences.update(context, change) }
 
-    SettingsPage(title = "Control Center", onBack = onBack) {
+    SettingsPage(title = "Strip & Recent Apps", onBack = onBack) {
         item {
-            SectionHeader("Pengaturan utama")
+            SectionHeader("Strip Control Center")
             SettingsCard {
                 SwitchRow(
                     title = "Aktifkan Control Center",
-                    description = "Matikan untuk menonaktifkan seluruh panel Control Center.",
+                    description = "Aktifkan atau nonaktifkan panel Control Center.",
                     checked = value.controlCenterEnabled,
                     onCheckedChange = { v -> save { it.copy(controlCenterEnabled = v) } },
                 )
                 SwitchRow(
-                    title = "Tombol pintas tepi layar",
-                    description = "Garis kecil untuk membuka Control Center.",
+                    title = "Strip Control Center",
+                    description = "Garis kecil di bawah status bar untuk membuka Control Center.",
                     checked = value.handleEnabled,
                     onCheckedChange = { v -> save { it.copy(handleEnabled = v) } },
+                )
+                if (value.handleEnabled) {
+                    PrefSlider("Panjang strip Control Center", value.handleLength, ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH, { "${it.roundToInt()} dp" }) { v -> save { it.copy(handleLength = v) } }
+                    PrefSlider("Transparansi strip Control Center", value.handleAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(handleAlpha = v) } }
+                }
+            }
+        }
+        item {
+            SectionHeader("Strip Recent Apps")
+            SettingsCard {
+                SwitchRow(
+                    title = "Aktifkan strip Recent Apps",
+                    description = "Ketuk dua kali strip untuk membuka aplikasi terbaru.",
+                    checked = value.recentsEnabled,
+                    onCheckedChange = { v -> save { it.copy(recentsEnabled = v) } },
+                )
+                if (value.recentsEnabled) {
+                    SwitchRow(
+                        title = "Recent Apps bergaya iOS",
+                        description = if (Shell.available()) "Gunakan kartu aplikasi bertumpuk." else "Memerlukan Shizuku. Jika tidak tersedia, Recent bawaan HP akan dibuka.",
+                        checked = value.recentsSwitcher,
+                        onCheckedChange = { v -> save { it.copy(recentsSwitcher = v) } },
+                    )
+                    PrefSlider("Panjang strip Recent Apps", value.recentsLength, ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsLength = v) } }
+                    PrefSlider("Transparansi strip Recent Apps", value.recentsAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(recentsAlpha = v) } }
+                    SegmentedControl(
+                        options = listOf("Kiri", "Tengah"),
+                        selectedIndex = value.recentsPosition,
+                        onSelect = { i -> save { it.copy(recentsPosition = i) } },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
+        item {
+            SectionHeader("Perilaku strip")
+            SettingsCard {
+                SwitchRow(
+                    title = "Sembunyikan strip saat layar mendatar",
+                    description = "Mencegah strip mengganggu kontrol saat bermain game atau memakai layar landscape.",
+                    checked = value.disableStripsInLandscape,
+                    onCheckedChange = { v -> save { it.copy(disableStripsInLandscape = v) } },
                 )
             }
         }
         item {
-            SectionHeader("Tampilan")
+            SectionHeader("Tampilan Control Center")
             SettingsCard {
                 Text("Gaya latar", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 SegmentedControl(
@@ -78,54 +118,15 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
-            SectionFooter("Geser pengaturan untuk melihat perubahan. Blur 0% berarti latar tidak diburamkan.")
+            SectionFooter("Perubahan strip disimpan otomatis dan langsung diterapkan oleh layanan Control Center.")
         }
         item {
-            PrimaryButton(
-                if (advanced) "Tutup pengaturan lanjutan" else "Pengaturan lanjutan",
-                onClick = { advanced = !advanced },
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
-        }
-        if (advanced) {
-            item {
-                SectionHeader("Strip dan mode bermain")
-                SettingsCard {
-                    SwitchRow(
-                        title = "Sembunyikan strip saat layar mendatar",
-                        description = "Mencegah strip muncul dan menangkap sentuhan saat bermain game.",
-                        checked = value.disableStripsInLandscape,
-                        onCheckedChange = { v -> save { it.copy(disableStripsInLandscape = v) } },
-                    )
-                    SwitchRow(
-                        title = "Strip aplikasi terbaru",
-                        description = "Ketuk dua kali garis kiri untuk membuka aplikasi terbaru.",
-                        checked = value.recentsEnabled,
-                        onCheckedChange = { v -> save { it.copy(recentsEnabled = v) } },
-                    )
-                    if (value.recentsEnabled) {
-                        val shizukuReady = Shell.available()
-                        SwitchRow(
-                            title = "Tampilan Recent ala iOS",
-                            description = if (shizukuReady) "Gunakan kartu aplikasi bertumpuk." else "Memerlukan Shizuku; tanpa itu Recent bawaan HP tetap digunakan.",
-                            checked = value.recentsSwitcher,
-                            onCheckedChange = { v -> save { it.copy(recentsSwitcher = v) } },
-                        )
-                        PrefSlider("Panjang strip Recent", value.recentsLength, ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsLength = v) } }
-                        SegmentedControl(options = listOf("Kiri", "Tengah"), selectedIndex = value.recentsPosition, onSelect = { i -> save { it.copy(recentsPosition = i) } }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                    }
-                    PrefSlider("Panjang tombol pintas", value.handleLength, ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH, { "${it.roundToInt()} dp" }) { v -> save { it.copy(handleLength = v) } }
-                    PrefSlider("Transparansi tombol pintas", value.handleAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(handleAlpha = v) } }
-                }
-            }
-            item {
-                SectionHeader("Ukuran dan posisi panel")
-                SettingsCard {
-                    PrefSlider("Ukuran panel", value.scale, 0.75f..1.2f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(scale = v) } }
-                    PrefSlider("Geser kiri / kanan", value.offsetX, -48f..48f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(offsetX = v) } }
-                    PrefSlider("Geser atas / bawah", value.offsetY, -48f..48f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(offsetY = v) } }
-                    PrefSlider("Bulat sudut panel", value.panelCornerRadius, 16f..48f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(panelCornerRadius = v) } }
-                }
+            SectionHeader("Ukuran dan posisi panel")
+            SettingsCard {
+                PrefSlider("Ukuran panel", value.scale, 0.75f..1.2f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(scale = v) } }
+                PrefSlider("Geser kiri / kanan", value.offsetX, -48f..48f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(offsetX = v) } }
+                PrefSlider("Geser atas / bawah", value.offsetY, -48f..48f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(offsetY = v) } }
+                PrefSlider("Bulat sudut panel", value.panelCornerRadius, 16f..48f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(panelCornerRadius = v) } }
             }
         }
         item {

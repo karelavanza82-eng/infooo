@@ -47,7 +47,7 @@ class LockBackdropState {
 
 val LocalLockBackdrop = staticCompositionLocalOf { LockBackdropState() }
 
-private val GlassSaturation = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.45f) })
+private val GlassSaturation = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.08f) })
 
 /**
  * Frosted glass made from the blurred wallpaper behind this element, a [tint] on top and a hairline
@@ -56,8 +56,8 @@ private val GlassSaturation = ColorFilter.colorMatrix(ColorMatrix().apply { setT
  */
 fun Modifier.wallpaperGlass(
     shape: Shape,
-    tint: Color = Color.Black.copy(alpha = 0.16f),
-    border: Color = Color.White.copy(alpha = 0.22f),
+    tint: Color = Color.Black.copy(alpha = 0.23f),
+    border: Color = Color.White.copy(alpha = 0.16f),
 ): Modifier = composed {
     val backdrop = LocalLockBackdrop.current
     val style = LocalGlassStyle.current
@@ -89,7 +89,7 @@ fun Modifier.wallpaperGlass(
                     colorFilter = GlassSaturation,
                 )
             } else {
-                drawRect(Color.White.copy(alpha = 0.10f))
+                drawRect(Color.Black.copy(alpha = 0.20f))
             }
             drawRect(tint)
         }

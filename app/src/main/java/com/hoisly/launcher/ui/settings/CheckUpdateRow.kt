@@ -1,6 +1,9 @@
 package com.hoisly.launcher.ui.settings
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -21,6 +26,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.hoisly.launcher.ui.glass.GlassProfile
+import com.hoisly.launcher.ui.glass.glass
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -63,25 +76,39 @@ fun CheckUpdateTile(modifier: Modifier = Modifier, index: Int = 0) {
         is UpdateState.Error -> t("Gagal", "Failed")
     }
 
+    val cardShape = RoundedCornerShape(22.dp)
     Box(modifier) {
-    BentoTile(
-        icon = Icons.Rounded.SystemUpdate,
-        title = t("Cek pembaruan", "Check updates"),
-        subtitle = value ?: t("Ketuk untuk cek", "Tap to check"),
-        color = SettingsStyle.Tile.Blue,
-        kind = TileKind.Wide,
-        index = index,
-        modifier = Modifier.fillMaxWidth(),
-        onClick = {
-            val s = state
-            if (s is UpdateState.Available) {
-                showDialog = true
-            } else if (s !is UpdateState.Checking) {
-                userChecked = true
-                scope.launch { UpdateChecker.check(context.applicationContext, force = true) }
+        Row(
+            Modifier.fillMaxWidth()
+                .glass(cardShape, tint = Color.Black.copy(alpha = 0.19f), profile = GlassProfile.Tile)
+                .clip(cardShape)
+                .border(0.8.dp, Color.White.copy(alpha = 0.12f), cardShape)
+                .clickable {
+                    val current = state
+                    if (current is UpdateState.Available) {
+                        showDialog = true
+                    } else if (current !is UpdateState.Checking) {
+                        userChecked = true
+                        scope.launch { UpdateChecker.check(context.applicationContext, force = true) }
+                    }
+                }
+                .padding(horizontal = 16.dp, vertical = 15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(46.dp).clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF80B8FF).copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Color(0xFFB9D5F5), modifier = Modifier.size(25.dp))
             }
-        },
-    )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(t("Cek pembaruan", "Check updates"), color = Color.White, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                Text(value ?: t("Ketuk untuk cek", "Tap to check"), color = Color.White.copy(alpha = 0.68f), fontSize = 12.sp)
+            }
+            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.58f), modifier = Modifier.size(22.dp))
+        }
 
     val release = (state as? UpdateState.Available)?.release
     if (showDialog && release != null) {
