@@ -4,7 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -19,10 +19,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.drawBehind
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.max
+import kotlin.math.roundToInt
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -40,14 +54,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private data class ClockFontChoice(val id: String, val resource: Int)
-private val clockFontChoices = listOf(
-    ClockFontChoice("original", R.font.hoisly_lock_clock),
-    ClockFontChoice("sf", R.font.lock_sf_ui),
-    ClockFontChoice("rothe", R.font.lock_rothefight),
-    ClockFontChoice("hy", R.font.lock_hywenhei),
-    ClockFontChoice("disclaimer", R.font.lock_disclaimer),
-)
 private enum class StudioPage { HOME, CLOCK, WIDGETS, NOTIFICATIONS, WALLPAPER }
 
 @Composable
@@ -58,6 +64,7 @@ internal fun LockScreenVisualEditor(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp.toFloat()
     SideEffect {
         val window = (view.parent as? DialogWindowProvider)?.window
         if (window != null) {
@@ -67,6 +74,17 @@ internal fun LockScreenVisualEditor(
         }
     }
     val wallpaper by rememberLockWallpaper(prefs.wallpaperUri)
+    var blurredWallpaper by remember { mutableStateOf<ImageBitmap?>(null) }
+    var studioRootSize by remember { mutableStateOf(IntSize.Zero) }
+    var studioPanelPosition by remember { mutableStateOf(Offset.Zero) }
+    LaunchedEffect(wallpaper) {
+        val source = wallpaper
+        blurredWallpaper = if (source == null) null else withContext(Dispatchers.Default) { blurForGlass(source) }
+    }
+    LaunchedEffect(Unit) {
+        // This Studio intentionally exposes one stable clock face/font until more styles are ready.
+        LockScreenPreferences.update(context) { it.copy(clockFont = "original", clockStyle = "preset") }
+    }
     var page by remember { mutableStateOf(StudioPage.HOME) }
     var clockText by remember { mutableStateOf("09:41") }
     var offsetY by remember { mutableFloatStateOf(prefs.clockOffsetY) }
@@ -91,7 +109,7 @@ internal fun LockScreenVisualEditor(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .06f))) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .02f)).onSizeChanged { studioRootSize = it }) {
             // Full-screen lock-screen canvas: the wallpaper remains the dominant surface.
             if (wallpaper != null) {
                 Image(wallpaper!!, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -120,26 +138,29 @@ internal fun LockScreenVisualEditor(
                     color = Color.White.copy(alpha = .82f), fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(12.dp))
                 Box(
-                    Modifier.fillMaxWidth().height(184.dp)
+                    Modifier.fillMaxWidth().height((screenHeightDp * .40f).dp)
                         .then(if (page == StudioPage.CLOCK) Modifier.border(1.dp, Color.White.copy(alpha = .40f), RoundedCornerShape(18.dp)) else Modifier)
                         .clickable { page = StudioPage.CLOCK },
                     contentAlignment = Alignment.Center,
                 ) {
+                    // The preview is a scaled viewport of the real lock screen: its clock uses
+                    // the same screen-height fraction as LockScreenRoot, scaled only by viewport size.
                     GlassClock(
                         text = clockText,
                         brightness = brightness,
                         modifier = Modifier.fillMaxWidth(width.coerceIn(.45f, 1f))
-                            .height((height * 310f).coerceIn(90f, 180f).dp)
-                            .pointerInput(width, height) {
-                                detectDragGestures { change, drag ->
-                                    change.consume()
-                                    val w = (width + drag.x / size.width).coerceIn(.45f, 1f)
-                                    val h = (height + drag.y / 520f).coerceIn(.18f, .55f)
-                                    width = w; height = h
-                                    LockScreenPreferences.update(context) { it.copy(clockWidthFraction = w, clockHeightFraction = h) }
+                            .height((screenHeightDp * .40f * height).coerceIn(70f, screenHeightDp * .30f).dp)
+                            .offset(y = (offsetY * .40f).dp)
+                            .pointerInput(width, height, offsetY) {
+                                detectTransformGestures { _, pan, zoom, _ ->
+                                    val w = (width * zoom).coerceIn(.45f, 1f)
+                                    val h = (height * zoom).coerceIn(.18f, .55f)
+                                    val y = (offsetY + pan.y / density / .40f).coerceIn(MIN_CLOCK_OFFSET_Y, MAX_CLOCK_OFFSET_Y)
+                                    width = w; height = h; offsetY = y
+                                    LockScreenPreferences.update(context) { it.copy(clockWidthFraction = w, clockHeightFraction = h, clockOffsetY = y) }
                                 }
                             },
-                        fontRes = clockFontChoices.firstOrNull { it.id == prefs.clockFont }?.resource ?: R.font.hoisly_lock_clock,
+                        fontRes = R.font.hoisly_lock_clock,
                         tint = lockClockTint(prefs.clockTint),
                     )
                 }
@@ -158,7 +179,18 @@ internal fun LockScreenVisualEditor(
                     .padding(horizontal = 12.dp, vertical = 8.dp)
                     .heightIn(min = 250.dp, max = 440.dp)
                     .clip(RoundedCornerShape(30.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xB83A4148), Color(0xA91B2529), Color(0xB81A2529))))
+                    .onGloballyPositioned { studioPanelPosition = it.positionInRoot() }
+                    .drawBehind {
+                        val image = blurredWallpaper
+                        val root = studioRootSize
+                        if (image != null && root.width > 0 && root.height > 0) {
+                            val scale = max(root.width.toFloat() / image.width, root.height.toFloat() / image.height)
+                            val srcW = (root.width / scale).roundToInt().coerceIn(1, image.width)
+                            val srcH = (root.height / scale).roundToInt().coerceIn(1, image.height)
+                            drawImage(image, srcOffset = IntOffset((image.width-srcW)/2, (image.height-srcH)/2), srcSize = IntSize(srcW, srcH), dstOffset = IntOffset(-studioPanelPosition.x.roundToInt(), -studioPanelPosition.y.roundToInt()), dstSize = root, filterQuality = FilterQuality.Medium)
+                        } else drawRect(Color.Black.copy(alpha = .20f))
+                        drawRect(Color(0x33131D24))
+                    }
                     .border(1.dp, Color.White.copy(alpha = .24f), RoundedCornerShape(30.dp))
                     .padding(horizontal = 18.dp, vertical = 14.dp)
                     .verticalScroll(rememberScrollState()),
@@ -181,41 +213,12 @@ internal fun LockScreenVisualEditor(
                         StudioDestination("Notifikasi", "Atur tampilan notifikasi asli pada layar kunci", "☷") { page = StudioPage.NOTIFICATIONS }
                     }
                     StudioPage.CLOCK -> {
-                        EditorLabel("GAYA")
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("glass", "preset", "minimal").forEach { id ->
-                                ChoiceBox(if (id == "glass") "09:41" else if (id == "preset") "09:41" else "09:41",
-                                    prefs.clockStyle == id, Modifier.weight(1f),
-                                    font = FontFamily(Font(R.font.hoisly_lock_clock))) {
-                                    LockScreenPreferences.update(context) { it.copy(clockStyle = id) }
-                                }
-                            }
-                        }
                         EditorLabel("FONT")
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            clockFontChoices.forEach { choice ->
-                                val selected = prefs.clockFont == choice.id
-                                Box(Modifier.weight(1f).height(58.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color.White.copy(alpha = if (selected) .18f else .07f))
-                                    .then(if (selected) Modifier.border(1.5.dp, Color.White, RoundedCornerShape(14.dp)) else Modifier)
-                                    .clickable { LockScreenPreferences.update(context) { it.copy(clockFont = choice.id) } },
-                                    contentAlignment = Alignment.Center) {
-                                    Text("09:41", color = Color.White, fontSize = 17.sp, maxLines = 1,
-                                        style = TextStyle(fontFamily = FontFamily(Font(choice.resource)), fontWeight = FontWeight.Medium))
-                                }
-                            }
-                        }
-                        EditorLabel("UKURAN JAM")
-                        Slider(value = height, onValueChange = {
-                            height = it
-                            LockScreenPreferences.update(context) { p -> p.copy(clockHeightFraction = it) }
-                        }, valueRange = .18f.. .55f)
-                        EditorLabel("POSISI VERTIKAL")
-                        Slider(value = offsetY, onValueChange = {
-                            offsetY = it
-                            LockScreenPreferences.update(context) { p -> p.copy(clockOffsetY = it) }
-                        }, valueRange = MIN_CLOCK_OFFSET_Y..MAX_CLOCK_OFFSET_Y)
+                        ChoiceBox("09:41", true, Modifier.fillMaxWidth(), font = FontFamily(Font(R.font.hoisly_lock_clock))) { }
+                        Text("Sentuh lalu cubit atau renggangkan jam pada preview untuk mengubah ukurannya. Geser untuk memindahkan posisi.",
+                            color = Color.White.copy(alpha = .70f), fontSize = 12.sp)
+                        EditorLabel("POSISI JAM")
+                        Text("Geser jam langsung pada preview untuk mengatur posisinya.", color = Color.White.copy(alpha = .70f), fontSize = 12.sp)
                         EditorLabel("WARNA")
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             listOf("white" to Color.White, "ice" to Color(0xFFD9F4FF), "mint" to Color(0xFFB9FFD9),

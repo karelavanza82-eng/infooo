@@ -27,8 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
-import com.hoisly.launcher.controlcenter.glass
-import com.hoisly.launcher.ui.glass.GlassProfile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -180,7 +178,7 @@ fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismis
                                 scaleX = reveal * dotPop[index].value
                                 scaleY = reveal * dotPop[index].value
                             }
-                            .glass(CircleShape, if (filled) Color.White.copy(alpha = .62f) else Color.White.copy(alpha = .12f), GlassProfile.SmallButton),
+                            .wallpaperGlass(CircleShape, tint = if (filled) Color.White.copy(alpha = .42f) else Color.Black.copy(alpha = .24f), border = Color.White.copy(alpha = .24f)),
                     )
                 }
             }
@@ -215,7 +213,7 @@ fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismis
                                 )
                                 Box(
                                     Modifier.size(82.dp).scale(keyScale)
-                                        .glass(CircleShape, Color.White.copy(alpha = if (pressed) .25f else .105f), GlassProfile.Button)
+                                        .wallpaperGlass(CircleShape, tint = Color.Black.copy(alpha = if (pressed) .12f else .25f), border = Color.White.copy(alpha = .30f))
                                         .clickable(interactionSource = interaction, indication = null, enabled = !authenticationStarted) { press(key) },
                                     contentAlignment = Alignment.Center,
                                 ) {

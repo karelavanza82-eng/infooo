@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -150,8 +151,13 @@ private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, compact
 @Composable
 fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, extraCount: Int = 0, compact: Boolean = false) {
     val shape = if (compact) RoundedCornerShape(14.dp) else CardShape
+    val cardSurface = if (compact) {
+        Modifier.clip(shape).background(Color(0xD91A2026)).then(Modifier.border(0.7.dp, Color.White.copy(alpha = 0.10f), shape))
+    } else {
+        Modifier.wallpaperGlass(shape, tint = Color.Black.copy(alpha = 0.075f), border = Color.White.copy(alpha = 0.20f))
+    }
     Row(
-        modifier.fillMaxWidth().wallpaperGlass(shape, tint = Color.Black.copy(alpha = 0.12f), border = Color.White.copy(alpha = 0.16f))
+        modifier.fillMaxWidth().then(cardSurface)
             .clickable { if (onClick != null) onClick() else runCatching { item.contentIntent?.send() } }
             .padding(horizontal = if (compact) 10.dp else 13.dp, vertical = if (compact) 7.dp else 11.dp),
         verticalAlignment = Alignment.Top,
