@@ -120,6 +120,17 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest :app:assembleRelease --stacktrace
 
+      - name: Upload test reports even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HOISLY-release-test-reports
+          path: |
+            app/build/reports/
+            app/build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
       - name: Verify APK
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
