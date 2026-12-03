@@ -72,6 +72,7 @@ fun HomeIcon(
     /** Unlock cascade: see [UnlockMotion.rowDelay] - 0 (default) plays no unlock motion on this icon. */
     unlockActive: Boolean = false,
     unlockRow: Int = 0,
+    unlockDelay: Float? = null,
     unlockProgress: Float = 1f,
 ) {
     if (entry is PlaceholderEntry || entry is PageWidgetEntry) return
@@ -137,7 +138,7 @@ fun HomeIcon(
                 val source = launchSource.value
                 alpha = if (hidden || (source != null && source == tappedBounds)) 0f else 1f
                 if (unlockActive) {
-                    val fx = UnlockMotion.homeFx(unlockProgress, UnlockMotion.rowDelay(unlockRow))
+                    val fx = UnlockMotion.homeFx(unlockProgress, unlockDelay ?: UnlockMotion.rowDelay(unlockRow))
                     scaleX = fx.contentScale
                     scaleY = fx.contentScale
                     val blurPx = fx.contentBlurDp * density

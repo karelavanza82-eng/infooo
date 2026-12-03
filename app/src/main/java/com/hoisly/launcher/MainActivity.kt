@@ -180,6 +180,12 @@ class MainActivity : ComponentActivity(), LauncherActions {
                 HomeScreen(vm, actions = this@MainActivity)
             }
         }
+        if (intent.getBooleanExtra(EXTRA_OPEN_HOME_SETUPS, false)) {
+            window.decorView.post {
+                vm.openHomeSetups()
+                intent.removeExtra(EXTRA_OPEN_HOME_SETUPS)
+            }
+        }
         WallpaperManager.getInstance(this)
             .addOnColorsChangedListener(wallpaperListener, Handler(Looper.getMainLooper()))
         trackTilt()
@@ -279,6 +285,13 @@ class MainActivity : ComponentActivity(), LauncherActions {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_HOME_SETUPS, false)) {
+            window.decorView.post {
+                vm.openHomeSetups()
+                intent.removeExtra(EXTRA_OPEN_HOME_SETUPS)
+            }
+        }
         val isHome = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)
         // React only when Home is pressed while the home screen is already showing, like iOS:
         // returning from an app keeps the page you left. The activity is paused during
@@ -577,9 +590,10 @@ class MainActivity : ComponentActivity(), LauncherActions {
 
     // endregion
 
-    private companion object {
+    companion object {
         const val REQUEST_CONFIGURE_WIDGET = 41
         const val KEY_PENDING_PHOTO = "pending_photo_widget"
+        const val EXTRA_OPEN_HOME_SETUPS = "com.hoisly.launcher.extra.OPEN_HOME_SETUPS"
     }
 
     private fun Rect.toAndroidRect(): android.graphics.Rect =

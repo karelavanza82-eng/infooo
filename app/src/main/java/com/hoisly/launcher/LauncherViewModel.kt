@@ -4,6 +4,7 @@ import com.hoisly.launcher.ui.home.AppTransition
 import com.hoisly.launcher.ui.home.AppTransitionPhase
 import com.hoisly.launcher.ui.home.iconSurfaceColor
 import android.app.Application
+import android.graphics.Bitmap
 import android.appwidget.AppWidgetProviderInfo
 import com.hoisly.launcher.data.AppWidgetItem
 import com.hoisly.launcher.data.Span
@@ -376,11 +377,15 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Saves the current pages, folders, dock, widgets and grid privately inside Hoisly. */
-    fun saveHomeSetup(name: String) {
+    fun saveHomeSetup(name: String, preview: Bitmap? = null) {
         val current = layout.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { homeSetupStore.save(name, current, store.legacyGrid()) }
-                .onSuccess { homeSetups.value = it }
+            try {
+                runCatching { homeSetupStore.save(name, current, store.legacyGrid(), preview) }
+                    .onSuccess { homeSetups.value = it }
+            } finally {
+                preview?.recycle()
+            }
         }
     }
 

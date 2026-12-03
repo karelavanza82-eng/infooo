@@ -87,17 +87,19 @@ object SettingsStyle {
 
     /** iOS system colors (dark appearance) for the icon tiles in front of rows. */
     object Tile {
-        val Gray = Color(0xFF8E8E93)
-        val Blue = Color(0xFF0A84FF)
-        val Indigo = Color(0xFF5E5CE6)
-        val Purple = Color(0xFFBF5AF2)
-        val Pink = Color(0xFFFF375F)
-        val Red = Color(0xFFFF453A)
-        val Orange = Color(0xFFFF9F0A)
-        val Yellow = Color(0xFFFFCC00)
-        val Green = Color(0xFF30D158)
-        val Teal = Color(0xFF40C8E0)
-        val Cyan = Color(0xFF64D2FF)
+        // Hoisly Settings uses one restrained monochrome accent for every category icon.
+        private val Mono = Color(0xFFE8E8EA)
+        val Gray = Mono
+        val Blue = Mono
+        val Indigo = Mono
+        val Purple = Mono
+        val Pink = Mono
+        val Red = Mono
+        val Orange = Mono
+        val Yellow = Mono
+        val Green = Mono
+        val Teal = Mono
+        val Cyan = Mono
     }
 }
 

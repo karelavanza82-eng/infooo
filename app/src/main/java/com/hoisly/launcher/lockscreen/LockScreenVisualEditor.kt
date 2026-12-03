@@ -221,10 +221,10 @@ internal fun LockScreenVisualEditor(
                         Text("Geser jam langsung pada preview untuk mengatur posisinya.", color = Color.White.copy(alpha = .70f), fontSize = 12.sp)
                         EditorLabel("WARNA")
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            listOf("white" to Color.White, "ice" to Color(0xFFD9F4FF), "mint" to Color(0xFFB9FFD9),
+                            listOf("white" to Color.White, "black" to Color(0xFF08090B), "ice" to Color(0xFFD9F4FF), "mint" to Color(0xFFB9FFD9),
                                 "blue" to Color(0xFF9FCBFF), "violet" to Color(0xFFD7C2FF), "amber" to Color(0xFFFFE2AE)).forEach { (id, color) ->
                                 Box(Modifier.size(31.dp).clip(CircleShape).background(color)
-                                    .then(if (prefs.clockTint == id) Modifier.border(2.dp, Color.White, CircleShape) else Modifier)
+                                    .then(if (id == "black" || prefs.clockTint == id) Modifier.border(if (prefs.clockTint == id) 2.dp else 1.dp, Color.White.copy(alpha = if (prefs.clockTint == id) 1f else .55f), CircleShape) else Modifier)
                                     .clickable { LockScreenPreferences.update(context) { it.copy(clockTint = id) } })
                             }
                         }

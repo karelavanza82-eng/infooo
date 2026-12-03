@@ -110,6 +110,7 @@ fun HomeWidget(
     mergeTarget: Boolean = false,
     unlockActive: Boolean = false,
     unlockRow: Int = 0,
+    unlockDelay: Float? = null,
     unlockProgress: Float = 1f,
 ) {
     val haptic = launcherHaptics()
@@ -157,7 +158,7 @@ fun HomeWidget(
                 .graphicsLayer {
                     alpha = if (hidden) 0f else 1f
                     if (unlockActive) {
-                        val fx = UnlockMotion.homeFx(unlockProgress, UnlockMotion.rowDelay(unlockRow))
+                        val fx = UnlockMotion.homeFx(unlockProgress, unlockDelay ?: UnlockMotion.rowDelay(unlockRow))
                         scaleX = fx.contentScale
                         scaleY = fx.contentScale
                         val blurPx = with(density) { fx.contentBlurDp.dp.toPx() }

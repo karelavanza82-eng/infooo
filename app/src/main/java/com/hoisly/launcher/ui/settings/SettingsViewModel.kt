@@ -194,6 +194,8 @@ interface SettingsActions {
     fun openIslandAppInfo(): Unit
     fun requestIslandMusicAccess(): Unit
     fun reconnectIsland(): Unit
+    /** Opens the Home Screen setup manager on the launcher surface. */
+    fun openHomeSetups()
     /** Switches Hoisly's UI language (`null` = follow the system); recreates the activity. */
     fun setAppLanguage(tag: String?)
     /** "Get Started": marks the onboarding as done and goes home. */

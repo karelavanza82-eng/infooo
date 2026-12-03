@@ -189,4 +189,4 @@ const val MIN_CLOCK_HEIGHT_FRACTION = 0.18f
 const val MAX_CLOCK_HEIGHT_FRACTION = 0.55f
 const val DEFAULT_CLOCK_HEIGHT_FRACTION = 0.36f
 const val DEFAULT_CLOCK_TINT = "white"
-val CLOCK_TINTS = setOf("white", "ice", "mint", "blue", "violet", "amber")
+val CLOCK_TINTS = setOf("white", "black", "ice", "mint", "blue", "violet", "amber")

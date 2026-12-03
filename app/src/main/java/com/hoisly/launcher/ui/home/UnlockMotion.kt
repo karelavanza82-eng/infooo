@@ -8,6 +8,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
 import kotlin.math.roundToInt
+import kotlin.math.abs
 
 /**
  * Hoisly iOS Spring Unlock, the only unlock animation. Constants were measured frame by frame from the
@@ -107,6 +108,18 @@ object UnlockMotion {
      * cascade, row by row, down the screen.
      */
     fun rowDelay(row: Int): Float = (row.coerceAtLeast(0) * HOME_ROW_STAGGER).coerceAtMost(HOME_MAX_STAGGER)
+
+    /**
+     * Home icons enter from the centre outwards: central column/row first, then the
+     * neighbouring ring, with the outermost icons last. The delay is normalized to the grid.
+     */
+    fun centerOutDelay(row: Int, column: Int, rows: Int, columns: Int): Float {
+        val centerRow = (rows - 1) / 2f
+        val centerColumn = (columns - 1) / 2f
+        val distance = abs(row - centerRow) + abs(column - centerColumn)
+        val maxDistance = abs(centerRow) + abs(centerColumn)
+        return if (maxDistance <= 0f) 0f else (distance / maxDistance * HOME_MAX_STAGGER).coerceIn(0f, HOME_MAX_STAGGER)
+    }
 
     /** Plays the lock half on [progress]; 0 -> 1. */
     suspend fun playLock(progress: Animatable<Float, AnimationVector1D>, speedPercent: Int) {
