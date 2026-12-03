@@ -48,7 +48,7 @@ private val clockFontChoices = listOf(
     ClockFontChoice("hy", R.font.lock_hywenhei),
     ClockFontChoice("disclaimer", R.font.lock_disclaimer),
 )
-private enum class StudioPage { CLOCK, WIDGETS, NOTIFICATIONS, WALLPAPER }
+private enum class StudioPage { HOME, CLOCK, WIDGETS, NOTIFICATIONS, WALLPAPER }
 
 @Composable
 internal fun LockScreenVisualEditor(
@@ -67,16 +67,16 @@ internal fun LockScreenVisualEditor(
         }
     }
     val wallpaper by rememberLockWallpaper(prefs.wallpaperUri)
-    var page by remember { mutableStateOf(StudioPage.CLOCK) }
+    var page by remember { mutableStateOf(StudioPage.HOME) }
     var clockText by remember { mutableStateOf("09:41") }
     var offsetY by remember { mutableFloatStateOf(prefs.clockOffsetY) }
     var width by remember { mutableFloatStateOf(prefs.clockWidthFraction) }
     var height by remember { mutableFloatStateOf(prefs.clockHeightFraction) }
     var brightness by remember { mutableFloatStateOf(prefs.clockBrightness) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(prefs.is24Hour) {
         while (true) {
-            clockText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+            clockText = SimpleDateFormat(if (prefs.is24Hour) "HH:mm" else "h:mm", Locale.getDefault()).format(Date())
             delay(1_000)
         }
     }
@@ -144,14 +144,11 @@ internal fun LockScreenVisualEditor(
                     )
                 }
                 Spacer(Modifier.height(12.dp))
-                Text("TEKANKAN BAGIAN YANG INGIN DIUBAH", color = Color.White.copy(alpha = .65f),
-                    fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StudioTarget("Jam", page == StudioPage.CLOCK, Modifier.weight(1f)) { page = StudioPage.CLOCK }
-                    StudioTarget("Widget", page == StudioPage.WIDGETS, Modifier.weight(1f)) { page = StudioPage.WIDGETS }
-                    StudioTarget("Notifikasi", page == StudioPage.NOTIFICATIONS, Modifier.weight(1f)) { page = StudioPage.NOTIFICATIONS }
-                    StudioTarget("Wallpaper", page == StudioPage.WALLPAPER, Modifier.weight(1f)) { page = StudioPage.WALLPAPER }
-                }
+                Text(
+                    if (page == StudioPage.HOME) "PILIH BAGIAN LAYAR KUNCI UNTUK DIATUR" else "KETUK JAM UNTUK KEMBALI KE PENGATURAN JAM",
+                    color = Color.White.copy(alpha = .65f), fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp,
+                )
             }
 
             // iOS-style contextual bottom sheet, kept translucent so wallpaper remains visible through it.
@@ -171,10 +168,18 @@ internal fun LockScreenVisualEditor(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(pageTitle(page), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
-                    Text("Kembali", color = Color.White.copy(alpha = .85f), fontSize = 13.sp,
-                        modifier = Modifier.clickable { page = StudioPage.CLOCK }.padding(6.dp))
+                    if (page != StudioPage.HOME) {
+                        Text("Semua pengaturan", color = Color.White.copy(alpha = .88f), fontSize = 12.sp,
+                            modifier = Modifier.clickable { page = StudioPage.HOME }.padding(6.dp))
+                    }
                 }
                 when (page) {
+                    StudioPage.HOME -> {
+                        StudioDestination("Font & Warna", "Font jam, warna, ukuran, posisi, efek kaca dan format waktu", "Aa") { page = StudioPage.CLOCK }
+                        StudioDestination("Wallpaper", "Pilih wallpaper, atur sumber dan tampilan latar", "▧") { page = StudioPage.WALLPAPER }
+                        StudioDestination("Widget", "Tambah atau sembunyikan widget yang didukung perangkat", "▦") { page = StudioPage.WIDGETS }
+                        StudioDestination("Notifikasi", "Atur tampilan notifikasi asli pada layar kunci", "☷") { page = StudioPage.NOTIFICATIONS }
+                    }
                     StudioPage.CLOCK -> {
                         EditorLabel("GAYA")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -225,16 +230,25 @@ internal fun LockScreenVisualEditor(
                             brightness = it
                             LockScreenPreferences.update(context) { p -> p.copy(clockBrightness = it) }
                         }, valueRange = 0f..1f)
+                        EditorLabel("FORMAT WAKTU")
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ChoiceBox("12 jam", !prefs.is24Hour, Modifier.weight(1f)) {
+                                LockScreenPreferences.update(context) { it.copy(is24Hour = false) }
+                            }
+                            ChoiceBox("24 jam", prefs.is24Hour, Modifier.weight(1f)) {
+                                LockScreenPreferences.update(context) { it.copy(is24Hour = true) }
+                            }
+                        }
                     }
                     StudioPage.WIDGETS -> {
-                        EditorLabel("WIDGET LOCK SCREEN")
-                        SwitchCustomizerRow("Widget baterai / cuaca", prefs.showWidgets) { v ->
+                        EditorLabel("WIDGET YANG TERSEDIA")
+                        SwitchCustomizerRow("Baterai perangkat", prefs.showWidgets) { v ->
                             LockScreenPreferences.update(context) { it.copy(showWidgets = v) }
                         }
-                        SwitchCustomizerRow("Widget musik", prefs.showMusic) { v ->
+                        SwitchCustomizerRow("Pemutar musik", prefs.showMusic) { v ->
                             LockScreenPreferences.update(context) { it.copy(showMusic = v) }
                         }
-                        Text("Cuaca hanya ditampilkan jika sumber data cuaca tersedia. Widget musik memakai sesi media perangkat.",
+                        Text("Widget ditampilkan jika data perangkat tersedia. Musik memakai sesi media aktif; tidak ada data cuaca atau musik contoh yang dibuat-buat.",
                             color = Color.White.copy(alpha = .68f), fontSize = 12.sp)
                     }
                     StudioPage.NOTIFICATIONS -> {
@@ -262,6 +276,28 @@ internal fun LockScreenVisualEditor(
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun StudioDestination(title: String, description: String, glyph: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(Color.White.copy(alpha = 0.10f))
+            .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color.White.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Text(glyph, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(description, color = Color.White.copy(alpha = 0.68f), fontSize = 10.sp, lineHeight = 13.sp)
+        }
+        Text("›", color = Color.White.copy(alpha = 0.8f), fontSize = 25.sp)
     }
 }
 
@@ -316,7 +352,8 @@ private fun EditorLabel(text: String) {
 }
 
 private fun pageTitle(page: StudioPage) = when (page) {
-    StudioPage.CLOCK -> "Jam"
+    StudioPage.HOME -> "Studio Layar Kunci"
+    StudioPage.CLOCK -> "Font & Warna"
     StudioPage.WIDGETS -> "Widget"
     StudioPage.NOTIFICATIONS -> "Notifikasi"
     StudioPage.WALLPAPER -> "Wallpaper"

@@ -47,6 +47,8 @@ data class LockScreenPreferences(
     val notificationStyle: String = "glass",
     /** Date can be shown independently from the selected preset. */
     val showDate: Boolean = true,
+    /** User-selected lock-screen clock format. */
+    val is24Hour: Boolean = false,
 ) {
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
@@ -83,6 +85,7 @@ data class LockScreenPreferences(
         private const val KEY_CLOCK_STYLE = "clock_style"
         private const val KEY_NOTIFICATION_STYLE = "notification_style"
         private const val KEY_SHOW_DATE = "show_date"
+        private const val KEY_24_HOUR = "clock_24_hour"
         private const val LEGACY_KEY_PIN_HASH = "hoisly_pin_hash"
 
         private val mutable = MutableStateFlow(LockScreenPreferences())
@@ -121,6 +124,7 @@ data class LockScreenPreferences(
                 clockStyle = p.getString(KEY_CLOCK_STYLE, d.clockStyle) ?: d.clockStyle,
                 notificationStyle = p.getString(KEY_NOTIFICATION_STYLE, d.notificationStyle) ?: d.notificationStyle,
                 showDate = p.getBoolean(KEY_SHOW_DATE, d.showDate),
+                is24Hour = p.getBoolean(KEY_24_HOUR, d.is24Hour),
             ).normalized()
             // The Hoisly-only PIN was removed: drop any stored hash.
             if (p.contains(LEGACY_KEY_PIN_HASH) || p.contains(LEGACY_KEY_SHIZUKU_LOCK)) {
@@ -160,6 +164,7 @@ data class LockScreenPreferences(
                 .putString(KEY_CLOCK_STYLE, n.clockStyle)
                 .putString(KEY_NOTIFICATION_STYLE, n.notificationStyle)
                 .putBoolean(KEY_SHOW_DATE, n.showDate)
+                .putBoolean(KEY_24_HOUR, n.is24Hour)
                 .apply()
         }
     }

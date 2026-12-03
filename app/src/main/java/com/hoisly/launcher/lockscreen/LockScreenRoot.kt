@@ -189,7 +189,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     }
     LaunchedEffect(notifications.size) { if (notifications.size <= 1) expanded = false }
 
-    val clock = remember(currentTime.hour, currentTime.minute) { clockParts(currentTime.hour, currentTime.minute, is24Hour = false) }
+    val clock = remember(currentTime.hour, currentTime.minute, prefs.is24Hour) { clockParts(currentTime.hour, currentTime.minute, is24Hour = prefs.is24Hour) }
     val dateText = remember(currentTime.toLocalDate()) {
         val locale = Locale.getDefault()
         SimpleDateFormat("EEEE, d MMM", locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
