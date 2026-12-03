@@ -91,7 +91,7 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
     var tint by remember(settings.glassTint) { mutableFloatStateOf(settings.glassTint) }
     var refraction by remember(settings.glassRefraction) { mutableFloatStateOf(settings.glassRefraction) }
     var radius by remember(settings.homeBlurRadius) { mutableFloatStateOf(settings.homeBlurRadius) }
-    // Android 12 has no runtime shaders: the choice isn't offered and glass stays Frosted.
+    // The Hoisly shader is API 33+; Backdrop remains selectable as an independent renderer.
     val liquidSupported = isLiquidGlassSupported(Build.VERSION.SDK_INT)
     val liquid = liquidSupported && settings.glassMode == GlassMode.Liquid
 
@@ -121,16 +121,14 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
         item { SectionHeader(stringResource(R.string.glass_section_panels)) }
         item {
             SettingsCard {
-                if (liquidSupported) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        RowTitle(stringResource(R.string.glass_style))
-                        Spacer(Modifier.height(10.dp))
-                        SegmentedControl(
-                            options = GlassMode.entries.map { stringResource(it.labelRes) },
-                            selectedIndex = GlassMode.entries.indexOf(settings.glassMode),
-                            onSelect = { index -> vm.settings.update { it.copy(glassMode = GlassMode.entries[index]) } },
-                        )
-                    }
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    RowTitle(stringResource(R.string.glass_style))
+                    Spacer(Modifier.height(10.dp))
+                    SegmentedControl(
+                        options = GlassMode.entries.map { stringResource(it.labelRes) },
+                        selectedIndex = GlassMode.entries.indexOf(settings.glassMode),
+                        onSelect = { index -> vm.settings.update { it.copy(glassMode = GlassMode.entries[index]) } },
+                    )
                 }
                 SwitchRow(stringResource(R.string.general_blur), settings.blurEffect, vm.settings::setBlurEffect)
                 SliderRow(
@@ -199,6 +197,7 @@ private val GlassMode.labelRes: Int
     get() = when (this) {
         GlassMode.Frosted -> R.string.glass_style_frosted
         GlassMode.Liquid -> R.string.glass_style_liquid
+        GlassMode.Backdrop -> R.string.glass_style_backdrop
     }
 
 /**

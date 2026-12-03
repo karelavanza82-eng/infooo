@@ -181,7 +181,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     // the Compose blur modifier below applies the user's live intensity (including a true 0 dp).
     val glassSource by produceState<GlassSource?>(initialValue = null, ctx, wallpaperVersion, activeGlassMode) {
         value = try {
-            val sharp = if (activeGlassMode == GlassMode.Liquid) WallpaperBlur.loadPreview(ctx) else null
+            val sharp = if (activeGlassMode == GlassMode.Liquid || activeGlassMode == GlassMode.Backdrop) WallpaperBlur.loadPreview(ctx) else null
             WallpaperBlur.load(ctx, sharp)
         } catch (_: Throwable) { null }
     }

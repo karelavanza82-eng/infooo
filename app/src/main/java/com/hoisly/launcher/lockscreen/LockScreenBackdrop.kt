@@ -61,7 +61,7 @@ fun Modifier.wallpaperGlass(
 ): Modifier = composed {
     val backdrop = LocalLockBackdrop.current
     val style = LocalGlassStyle.current
-    if (style.mode == GlassMode.Liquid) {
+    if (style.mode == GlassMode.Liquid || style.mode == GlassMode.Backdrop) {
         return@composed this.hoislyGlass(shape = shape, tint = tint, profile = GlassProfile.Panel)
     }
     val position = remember { PositionHolder() }

@@ -89,7 +89,7 @@ fun AppIconImage(
     val liquid = loader.packVariant == IosIconPack.Variant.White
     val glassStyle = LocalGlassStyle.current
     val iconCorner = LocalSettingsState.current.iconCorner
-    CompositionLocalProvider(LocalGlassStyle provides if (liquid) glassStyle.copy(mode = GlassMode.Liquid) else glassStyle) {
+    CompositionLocalProvider(LocalGlassStyle provides if (liquid) glassStyle.copy(mode = if (glassStyle.mode == GlassMode.Backdrop) GlassMode.Backdrop else GlassMode.Liquid) else glassStyle) {
     Spacer(
         modifier
             .size(size)

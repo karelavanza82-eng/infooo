@@ -86,7 +86,7 @@ val LocalWidgetForeground = compositionLocalOf { Color.White }
 fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
     val currentGlass = LocalGlassStyle.current
     val widgetGlass = if (entry.visualStyle == WidgetVisualStyle.LiquidGlass) currentGlass.copy(
-        mode = GlassMode.Liquid,
+        mode = if (currentGlass.mode == GlassMode.Backdrop) GlassMode.Backdrop else GlassMode.Liquid,
         tintAlpha = 0.018f,
         fallback = Color.White.copy(alpha = 0.035f),
     ) else currentGlass
