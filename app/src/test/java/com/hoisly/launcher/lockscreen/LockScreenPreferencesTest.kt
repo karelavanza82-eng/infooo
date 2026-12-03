@@ -15,6 +15,14 @@ class LockScreenPreferencesTest {
         assertEquals("", d.wallpaperUri)
     }
 
+    @Test fun clockDimensionsAreClamped() {
+        val normalized = LockScreenPreferences(clockWidthFraction = 2f, clockHeightFraction = -1f).normalized()
+        assertEquals(MAX_CLOCK_WIDTH_FRACTION, normalized.clockWidthFraction, 0f)
+        assertEquals(MIN_CLOCK_HEIGHT_FRACTION, normalized.clockHeightFraction, 0f)
+        assertEquals(DEFAULT_CLOCK_WIDTH_FRACTION, LockScreenPreferences().clockWidthFraction, 0f)
+        assertEquals(DEFAULT_CLOCK_HEIGHT_FRACTION, LockScreenPreferences().clockHeightFraction, 0f)
+    }
+
     @Test fun clockOffsetIsClampedAndOnlyMovesDown() {
         assertEquals(MAX_CLOCK_OFFSET_Y, LockScreenPreferences(clockOffsetY = 999f).normalized().clockOffsetY, 0f)
         assertEquals(MIN_CLOCK_OFFSET_Y, LockScreenPreferences(clockOffsetY = -40f).normalized().clockOffsetY, 0f)

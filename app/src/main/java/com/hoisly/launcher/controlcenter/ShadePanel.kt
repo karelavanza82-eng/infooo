@@ -223,10 +223,12 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // One backdrop for both sides (Control Center and notifications), so they look the same:
             // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
             Box(Modifier.fillMaxSize()) {
-                // Without window blur, blur the sharp wallpaper using the actual slider value.
-                // At 0%, the image remains completely sharp instead of retaining a baked-in blur.
+                // The blur slider controls whether a backdrop exists as well as its strength:
+                // 0% means a fully transparent shade background (show the real app/wallpaper
+                // underneath), not a sharp wallpaper image. Above 0%, use Android's live
+                // cross-window blur when available, or blur the wallpaper fallback below.
                 val backdropImage = glassSource?.image
-                if (!blurEnabled && backdropImage != null) {
+                if (!blurEnabled && ccPrefs.blurIntensity > 0f && backdropImage != null) {
                     Image(
                         backdropImage, null, contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()

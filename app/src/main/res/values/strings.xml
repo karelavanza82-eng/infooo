@@ -538,7 +538,6 @@
     <string name="bold_clock_font_tech_mono">Tech Mono</string>
     <string name="bold_clock_font_rounded_heavy">Rounded Heavy</string>
     <string name="unlock_animation_title">Hoisly iOS Spring Unlock</string>
-<string name="ime_name">Hoisly Keyboard</string>
     <string name="subtype_en_us">English (US)</string>
     <string name="subtype_es_es">Spanish (Español)</string>
     <string name="subtype_fr_fr">French (Français)</string>
@@ -555,12 +554,6 @@
     <string name="section_clipboard">Clipboard Manager</string>
     <string name="section_translation">Inline Translation</string>
     <string name="section_about">About &amp; Privacy</string>
-
-    
-    <string name="enable_keyboard">Enable iOS Keyboard</string>
-    <string name="enable_keyboard_desc">Enable keyboard in Android system settings</string>
-    <string name="select_keyboard">Switch Active Keyboard</string>
-    <string name="select_keyboard_desc">Set iOS Keyboard as current input method</string>
 
     <string name="theme_title">Theme</string>
     <string name="theme_system">Match System</string>

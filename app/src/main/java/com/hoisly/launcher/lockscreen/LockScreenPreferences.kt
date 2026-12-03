@@ -18,10 +18,15 @@ data class LockScreenPreferences(
     /** 0 = almost fully transparent glass clock, 1 = bright solid white clock. */
     val clockBrightness: Float = DEFAULT_CLOCK_BRIGHTNESS,
     /**
-     * How far (dp) the date + clock block is moved DOWN from the top. The clock keeps its exact size and
-     * shape; only its height on the screen changes, so the Dynamic Island no longer covers it.
+     * How far (dp) the date + clock block is moved DOWN from the top of the lock screen.
      */
     val clockOffsetY: Float = DEFAULT_CLOCK_OFFSET_Y,
+    /** Width of the large glass clock as a fraction of the available screen width. */
+    val clockWidthFraction: Float = DEFAULT_CLOCK_WIDTH_FRACTION,
+    /** Height of the large glass clock as a fraction of the available screen height. */
+    val clockHeightFraction: Float = DEFAULT_CLOCK_HEIGHT_FRACTION,
+    /** Accent tint used by the custom Hoisly glass clock renderer. */
+    val clockTint: String = DEFAULT_CLOCK_TINT,
     /** Look of the lock screen, see [LockPreset]. */
     val preset: String = LockPreset.IOS_GLASS.id,
     /** Show the clock-side widgets of the preset (battery, weather, day). */
@@ -46,6 +51,9 @@ data class LockScreenPreferences(
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
         clockOffsetY = clockOffsetY.coerceIn(MIN_CLOCK_OFFSET_Y, MAX_CLOCK_OFFSET_Y),
+        clockWidthFraction = clockWidthFraction.coerceIn(MIN_CLOCK_WIDTH_FRACTION, MAX_CLOCK_WIDTH_FRACTION),
+        clockHeightFraction = clockHeightFraction.coerceIn(MIN_CLOCK_HEIGHT_FRACTION, MAX_CLOCK_HEIGHT_FRACTION),
+        clockTint = clockTint.takeIf { it in CLOCK_TINTS } ?: DEFAULT_CLOCK_TINT,
         preset = LockPreset.from(preset).id,
         ownerName = ownerName.take(MAX_LOCK_TEXT),
         bannerText = bannerText.take(MAX_LOCK_TEXT),
@@ -60,6 +68,9 @@ data class LockScreenPreferences(
         private const val KEY_WALLPAPER = "v2_wallpaper_uri"
         private const val KEY_BRIGHTNESS = "v3_clock_brightness"
         private const val KEY_CLOCK_OFFSET = "v4_clock_offset_y"
+        private const val KEY_CLOCK_WIDTH = "v5_clock_width_fraction"
+        private const val KEY_CLOCK_HEIGHT = "v5_clock_height_fraction"
+        private const val KEY_CLOCK_TINT = "v6_clock_tint"
         /** Removed setting: navigation is no longer blocked. The stored value is dropped on first load. */
         private const val LEGACY_KEY_SHIZUKU_LOCK = "shizuku_lock"
         private const val KEY_PRESET = "preset"
@@ -97,6 +108,9 @@ data class LockScreenPreferences(
                 wallpaperUri = p.getString(KEY_WALLPAPER, d.wallpaperUri) ?: d.wallpaperUri,
                 clockBrightness = p.getFloat(KEY_BRIGHTNESS, d.clockBrightness),
                 clockOffsetY = p.getFloat(KEY_CLOCK_OFFSET, d.clockOffsetY),
+                clockWidthFraction = p.getFloat(KEY_CLOCK_WIDTH, d.clockWidthFraction),
+                clockHeightFraction = p.getFloat(KEY_CLOCK_HEIGHT, d.clockHeightFraction),
+                clockTint = p.getString(KEY_CLOCK_TINT, d.clockTint) ?: d.clockTint,
                 preset = p.getString(KEY_PRESET, d.preset) ?: d.preset,
                 showWidgets = p.getBoolean(KEY_SHOW_WIDGETS, d.showWidgets),
                 showMusic = p.getBoolean(KEY_SHOW_MUSIC, d.showMusic),
@@ -133,6 +147,9 @@ data class LockScreenPreferences(
                 .putString(KEY_WALLPAPER, n.wallpaperUri)
                 .putFloat(KEY_BRIGHTNESS, n.clockBrightness)
                 .putFloat(KEY_CLOCK_OFFSET, n.clockOffsetY)
+                .putFloat(KEY_CLOCK_WIDTH, n.clockWidthFraction)
+                .putFloat(KEY_CLOCK_HEIGHT, n.clockHeightFraction)
+                .putString(KEY_CLOCK_TINT, n.clockTint)
                 .putString(KEY_PRESET, n.preset)
                 .putBoolean(KEY_SHOW_WIDGETS, n.showWidgets)
                 .putBoolean(KEY_SHOW_MUSIC, n.showMusic)
@@ -160,3 +177,11 @@ const val DEFAULT_CLOCK_BRIGHTNESS = 0.35f
 const val MIN_CLOCK_OFFSET_Y = 0f
 const val MAX_CLOCK_OFFSET_Y = 120f
 const val DEFAULT_CLOCK_OFFSET_Y = 24f
+const val MIN_CLOCK_WIDTH_FRACTION = 0.45f
+const val MAX_CLOCK_WIDTH_FRACTION = 1.0f
+const val DEFAULT_CLOCK_WIDTH_FRACTION = 0.90f
+const val MIN_CLOCK_HEIGHT_FRACTION = 0.18f
+const val MAX_CLOCK_HEIGHT_FRACTION = 0.55f
+const val DEFAULT_CLOCK_HEIGHT_FRACTION = 0.36f
+const val DEFAULT_CLOCK_TINT = "white"
+val CLOCK_TINTS = setOf("white", "ice", "mint", "blue", "violet", "amber")

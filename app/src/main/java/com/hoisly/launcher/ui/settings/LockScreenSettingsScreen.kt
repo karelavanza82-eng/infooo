@@ -40,21 +40,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.hoisly.launcher.lockscreen.LockScreenActivity
 import com.hoisly.launcher.lockscreen.LockScreenPreferences
-import com.hoisly.launcher.lockscreen.MAX_CLOCK_BRIGHTNESS
-import com.hoisly.launcher.lockscreen.MAX_CLOCK_OFFSET_Y
-import com.hoisly.launcher.lockscreen.MIN_CLOCK_OFFSET_Y
-import com.hoisly.launcher.lockscreen.MIN_CLOCK_BRIGHTNESS
-import kotlin.math.roundToInt
+import com.hoisly.launcher.lockscreen.LockScreenVisualEditor
 
 /**
  * Lock Screen settings: choose a preset, preview it over the active wallpaper, and mix independent
@@ -66,8 +60,7 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     LockScreenPreferences.init(context)
     val prefs by LockScreenPreferences.state.collectAsState()
     val status by LockScreenPreferences.lastLaunch.collectAsState()
-    var brightness by remember { mutableFloatStateOf(prefs.clockBrightness) }
-    var clockOffset by remember { mutableFloatStateOf(prefs.clockOffsetY) }
+    var showVisualEditor by remember { mutableStateOf(false) }
     var pinDialog by remember { mutableStateOf(false) }
     var pinAction by remember { mutableStateOf("change") }
     var oldPin by remember { mutableStateOf("") }
@@ -75,8 +68,6 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     var confirmPin by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf("") }
     val hasPin = remember(pinDialog) { HoislyPinSecurity.isConfigured(context) }
-    LaunchedEffect(prefs.clockBrightness) { brightness = prefs.clockBrightness }
-    LaunchedEffect(prefs.clockOffsetY) { clockOffset = prefs.clockOffsetY }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -89,7 +80,7 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
             SettingsCard {
                 SwitchRow(
                     title = "Aktifkan Lock Screen Hoisly",
-                    description = "Tampil otomatis saat layar menyala. PIN, pola, dan sidik jari tetap ditangani keamanan Android.",
+                    description = "Tampil otomatis saat layar menyala. Setelah reboot, pastikan layanan Aksesibilitas Hoisly dan fitur ini tetap aktif.",
                     checked = prefs.enabled,
                     onCheckedChange = { v -> LockScreenPreferences.update(context) { it.copy(enabled = v) } },
                 )
@@ -121,22 +112,7 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
         item { SectionHeader("Tampilan & mix and match") }
         item {
             SettingsCard {
-                SliderRow(
-                    title = "Kecerahan jam",
-                    value = brightness,
-                    valueText = if (brightness < 0.05f) "Transparan" else "${(brightness * 100).roundToInt()}%",
-                    onValueChange = { brightness = it },
-                    onValueChangeFinished = { LockScreenPreferences.update(context) { it.copy(clockBrightness = brightness) } },
-                    valueRange = MIN_CLOCK_BRIGHTNESS..MAX_CLOCK_BRIGHTNESS,
-                )
-                SliderRow(
-                    title = "Tinggi jam",
-                    value = clockOffset,
-                    valueText = if (clockOffset < 1f) "Paling atas" else "Turun ${clockOffset.roundToInt()} dp",
-                    onValueChange = { clockOffset = it },
-                    onValueChangeFinished = { LockScreenPreferences.update(context) { it.copy(clockOffsetY = clockOffset) } },
-                    valueRange = MIN_CLOCK_OFFSET_Y..MAX_CLOCK_OFFSET_Y,
-                )
+                NavRow(Icons.Rounded.Image, "Buka editor visual lockscreen", onClick = { showVisualEditor = true })
                 NavRow(Icons.Rounded.Image, "Ganti wallpaper", onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) })
                 if (prefs.wallpaperUri.isNotBlank()) {
                     NavRow(Icons.Rounded.Wallpaper, "Pakai wallpaper sistem", onClick = { LockScreenPreferences.update(context) { it.copy(wallpaperUri = "") } })
@@ -151,22 +127,18 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                     selectedIndex = if (prefs.notificationStyle == "compact") 1 else 0,
                     onSelect = { index -> LockScreenPreferences.update(context) { it.copy(notificationStyle = if (index == 1) "compact" else "glass") } },
                 )
-                androidx.compose.material3.Text("Desain jam", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                SegmentedControl(
-                    options = listOf("Preset", "Glass", "Minimal"),
-                    selectedIndex = listOf("preset", "glass", "minimal").indexOf(prefs.clockStyle).coerceAtLeast(0),
-                    onSelect = { index -> LockScreenPreferences.update(context) { it.copy(clockStyle = listOf("preset", "glass", "minimal")[index]) } },
-                )
-                androidx.compose.material3.Text("Font jam & tanggal", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                SegmentedControl(
-                    options = listOf("Original", "SF", "Rothe", "HY"),
-                    selectedIndex = listOf("original", "sf", "rothe", "hy").indexOf(prefs.clockFont).coerceAtLeast(0),
-                    onSelect = { index -> LockScreenPreferences.update(context) { it.copy(clockFont = listOf("original", "sf", "rothe", "hy")[index]) } },
-                )
                 NavRow(Icons.Rounded.Refresh, "Atur ulang tampilan", onClick = { LockScreenPreferences.reset(context) })
             }
-            SectionFooter("Tinggi jam hanya menurunkan posisi tanggal dan jam. Ukuran dan bentuk jam tetap sama. Naikkan nilainya jika Dynamic Island menutupi jam. Status terakhir: $status")
+            SectionFooter("Atur font, warna, lebar, tinggi, dan posisi jam melalui editor visual. Status terakhir: $status")
         }
+    }
+
+    if (showVisualEditor) {
+        LockScreenVisualEditor(
+            prefs = prefs,
+            onWallpaper = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+            onDismiss = { showVisualEditor = false },
+        )
     }
 
     if (pinDialog) {

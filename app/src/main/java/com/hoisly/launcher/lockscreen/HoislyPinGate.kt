@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.hoisly.launcher.controlcenter.glass
 import com.hoisly.launcher.ui.glass.GlassProfile
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 /**
  * Hoisly PIN gate styled with the launcher's shared Liquid Glass renderer.
@@ -45,10 +46,26 @@ fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismis
     var failed by remember { mutableIntStateOf(0) }
     val shake = remember { Animatable(0f) }
     val entrance = remember { Animatable(0f) }
+    val dotReveal = remember { List(4) { Animatable(0f) } }
+    val dotPop = remember { List(4) { Animatable(1f) } }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
-        entrance.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 260f))
+        entrance.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = 300f))
+        // Reveal the four indicators in a short, evenly paced cascade after the PIN sheet lands.
+        dotReveal.forEach { dot ->
+            dot.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 520f))
+            delay(58)
+        }
+    }
+
+    LaunchedEffect(entered.length) {
+        val index = entered.length - 1
+        if (index in dotPop.indices) {
+            dotPop[index].snapTo(1f)
+            dotPop[index].animateTo(1.24f, spring(dampingRatio = 0.48f, stiffness = 620f))
+            dotPop[index].animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 500f))
+        }
     }
 
     fun reject(text: String) {
@@ -119,7 +136,6 @@ fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismis
                     scaleX = 0.92f + 0.08f * p
                     scaleY = 0.92f + 0.08f * p
                     translationY = (1f - p) * 34.dp.toPx()
-                    translationX = (shake.value * 13f * if (failed % 2 == 0) 1f else -1f).dp.toPx()
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -127,16 +143,23 @@ fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismis
             Text(message, color = Color.White.copy(alpha = .96f), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(28.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.graphicsLayer {
+                    translationX = (shake.value * 10f * if (failed % 2 == 0) 1f else -1f).dp.toPx()
+                },
+                horizontalArrangement = Arrangement.spacedBy(13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 repeat(4) { index ->
                     val filled = index < entered.length
-                    val dotScale by animateFloatAsState(
-                        if (filled) 1.28f else 1f,
-                        spring(dampingRatio = 0.48f, stiffness = 520f),
-                        label = "pin-dot-$index",
-                    )
                     Box(
-                        Modifier.size(10.dp).scale(dotScale)
+                        Modifier.size(10.dp)
+                            .graphicsLayer {
+                                val reveal = dotReveal[index].value
+                                alpha = reveal
+                                scaleX = reveal * dotPop[index].value
+                                scaleY = reveal * dotPop[index].value
+                            }
                             .glass(CircleShape, if (filled) Color.White.copy(alpha = .62f) else Color.White.copy(alpha = .12f), GlassProfile.SmallButton),
                     )
                 }
@@ -185,12 +208,6 @@ fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismis
                 Spacer(Modifier.height(14.dp))
             }
             Spacer(Modifier.height(24.dp))
-            Text(
-                "Hoisly PIN only protects the launcher interface, not Android device security.",
-                color = Color.White.copy(alpha = .62f),
-                fontSize = 10.sp,
-                lineHeight = 14.sp,
-            )
         }
     }
 }

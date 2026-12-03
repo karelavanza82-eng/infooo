@@ -113,36 +113,6 @@
             </intent-filter>
         </service>
 
-        <!-- Hoisly keyboard engine (upstream iOS-style IME, with height-only settings). -->
-        <service
-            android:name="org.iosclone.keyboard.service.IOSInputMethodService"
-            android:label="@string/ime_name"
-            android:permission="android.permission.BIND_INPUT_METHOD"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.view.InputMethod" />
-            </intent-filter>
-            <meta-data android:name="android.view.im" android:resource="@xml/method" />
-        </service>
-        <service
-            android:name="org.iosclone.keyboard.spell.IOSSpellCheckerService"
-            android:label="@string/ime_name"
-            android:permission="android.permission.BIND_TEXT_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.textservice.SpellCheckerService" />
-            </intent-filter>
-            <meta-data android:name="android.view.textservice.scs" android:resource="@xml/spellchecker" />
-        </service>
-        <activity
-            android:name="org.iosclone.keyboard.settings.SettingsActivity"
-            android:exported="true"
-            android:label="Keyboard height"
-            android:theme="@style/Theme.Hoisly.Settings" />
-        <activity
-            android:name="org.iosclone.keyboard.dictation.DictationPermissionActivity"
-            android:exported="false"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
     <queries>
         <intent>

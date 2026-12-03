@@ -18,7 +18,14 @@ private val screenRecorders = setOf("com.miui.screenrecorder", "com.coloros.scre
     "com.hihonor.screenrecorder", "com.android.systemui",
     // Transsion (Tecno/Infinix/itel): HiOS and XOS ship their own screen recorder instead of the AOSP one.
     "com.transsion.screenrecorder", "com.hios.screenrecorder", "com.xos.screenrecorder",
-    "com.transsion.systemscreenrecord", "com.transsion.recorder")
+    "com.transsion.systemscreenrecord", "com.transsion.recorder",
+    // Popular third-party screen recorders. They still use NotificationListener evidence for live state;
+    // package matching alone never marks an app as recording.
+    "com.hecorat.screenrecorder.free", "videoeditor.videorecorder.screenrecorder",
+    "com.inshot.xrecorder", "com.kimcy929.screenrecorder",
+    "com.rsupport.mvagent", "com.duapps.recorder",
+    "com.screenrecorder.recorder", "com.recorder.screenrecorder",
+    "com.tianxingjian.screenshot", "com.mobizen", "com.sand.airdroid")
 private val voiceRecorders = setOf("com.android.soundrecorder", "com.miui.soundrecorder", "com.coloros.soundrecorder",
     "com.oplus.soundrecorder", "com.sec.android.app.voicenote", "com.google.android.apps.recorder", "com.huawei.soundrecorder",
     "com.hihonor.soundrecorder", "com.android.bbksoundrecorder", "com.asus.soundrecorder", "com.transsion.soundrecorder",

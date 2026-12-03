@@ -110,6 +110,15 @@ fun GlassClock(
     )
 }
 
+fun lockClockTint(id: String): Color = when (id) {
+    "ice" -> Color(0xFFD9F4FF)
+    "mint" -> Color(0xFFB9FFD9)
+    "blue" -> Color(0xFF9FCBFF)
+    "violet" -> Color(0xFFD7C2FF)
+    "amber" -> Color(0xFFFFE2AE)
+    else -> Color.White
+}
+
 private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 
 /** "Senin, 2 Nov" above the clock, SF Pro Rounded, white at 74 % like the preset. */

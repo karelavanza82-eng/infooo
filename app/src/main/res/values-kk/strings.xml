@@ -537,7 +537,6 @@
     <string name="widget_bold_clock_description">The big tall clock from the lock screen. Long-press to change its brightness.</string>
     <string name="widget_variant_bold_clock">Bold Digital</string>
     <string name="unlock_animation_title">Hoisly iOS Spring Unlock</string>
-    <string name="ime_name">Hoisly Keyboard</string>
     
     <string name="subtype_en_us">English (US)</string>
     
@@ -568,16 +567,6 @@
     <string name="section_translation">Inline Translation</string>
     
     <string name="section_about">About &amp; Privacy</string>
-
-    
-    
-    <string name="enable_keyboard">Enable iOS Keyboard</string>
-    
-    <string name="enable_keyboard_desc">Enable keyboard in Android system settings</string>
-    
-    <string name="select_keyboard">Switch Active Keyboard</string>
-    
-    <string name="select_keyboard_desc">Set iOS Keyboard as current input method</string>
 
     
     <string name="theme_title">Theme</string>
