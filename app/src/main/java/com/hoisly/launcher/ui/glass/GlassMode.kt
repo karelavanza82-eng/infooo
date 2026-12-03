@@ -9,10 +9,8 @@ import kotlin.math.asin
 enum class GlassMode {
     /** A slice of the blurred wallpaper with a tint and a gradient edge: works on every Android version. */
     Frosted,
-    /** A lens computed by Hoisly's AGSL shader from the wallpaper under the element (Android 13+). */
-    Liquid,
-    /** Alternative renderer powered by Kyant Backdrop; falls back to Frosted if no source is available. */
-    Backdrop;
+    /** A lens computed by an AGSL shader from the wallpaper under the element (Android 13+). */
+    Liquid;
 
     companion object {
         fun fromStored(name: String?, default: GlassMode): GlassMode = entries.firstOrNull { it.name == name } ?: default
@@ -25,15 +23,11 @@ const val LIQUID_GLASS_MIN_SDK: Int = 33
 fun isLiquidGlassSupported(sdkInt: Int): Boolean = sdkInt >= LIQUID_GLASS_MIN_SDK
 
 /**
- * Resolves the requested renderer against platform support. A failed Hoisly shader falls back
- * only for the original Liquid mode; Backdrop remains independent of that shader state.
+ * The mode actually drawn: Liquid only when asked for, supported by the platform and the
+ * shader compiled; Frosted in every other case.
  */
-fun resolveGlassMode(requested: GlassMode, sdkInt: Int, shaderReady: Boolean): GlassMode = when (requested) {
-    GlassMode.Frosted -> GlassMode.Frosted
-    GlassMode.Liquid -> if (isLiquidGlassSupported(sdkInt) && shaderReady) GlassMode.Liquid else GlassMode.Frosted
-    // Backdrop's blur path is available from Android 12; its RuntimeShader lens is enabled on API 33+.
-    GlassMode.Backdrop -> if (sdkInt >= 31) GlassMode.Backdrop else GlassMode.Frosted
-}
+fun resolveGlassMode(requested: GlassMode, sdkInt: Int, shaderReady: Boolean): GlassMode =
+    if (requested == GlassMode.Liquid && isLiquidGlassSupported(sdkInt) && shaderReady) GlassMode.Liquid else GlassMode.Frosted
 
 /**
  * Whether the tilt sensor should run: only for a visible home screen with Liquid glass and

@@ -112,7 +112,7 @@
     <string name="icons_corner">Скругление углов</string>
     <string name="icons_labels">Названия приложений</string>
     <string name="icons_edge">Обводка</string>
-    <string name="icons_footer" formatted="false">0% — квадрат, 100% — круг. Размер подписей — в разделе «Основные».</string>
+    <string name="icons_footer">0% — квадрат, 100% — круг. Размер подписей — в разделе «Основные».</string>
     <string name="icons_section_appearance">Вид</string>
     <string name="icons_appearance_default">Стандартный</string>
     <string name="icons_appearance_dark">Тёмный</string>

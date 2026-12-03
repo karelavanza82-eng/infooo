@@ -7,11 +7,7 @@ plugins {
 
 android {
     namespace = "com.hoisly.launcher"
-    compileSdk {
-        version = release(37) {
-            minorApiLevel = 2
-        }
-    }
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.hoisly.launcher"
@@ -112,8 +108,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0")
     implementation("androidx.palette:palette-ktx:1.0.0")
     implementation("androidx.savedstate:savedstate-ktx:1.2.1")
-    // Optional third glass renderer; the existing Hoisly Liquid/Frosted engines remain intact.
-    implementation("io.github.kyant0:backdrop:2.0.2")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
     implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")

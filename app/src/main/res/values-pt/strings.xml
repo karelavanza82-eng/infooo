@@ -101,7 +101,6 @@
     <string name="glass_style">Estilo do vidro</string>
     <string name="glass_style_frosted">Fosco</string>
     <string name="glass_style_liquid">Líquido</string>
-    <string name="glass_style_backdrop">Backdrop</string>
     <string name="glass_refraction">Refração</string>
     <string name="glass_tilt_light">Brilho acompanha a inclinação</string>
     <string name="glass_section_background">Fundo</string>

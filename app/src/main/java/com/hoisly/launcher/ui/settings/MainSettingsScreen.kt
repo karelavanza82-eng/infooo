@@ -98,210 +98,98 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
 
     SettingsPage(title = stringResource(R.string.settings_title), onBack = null) {
         item { HeroCard(actions.isDefaultHome, onClick = actions::requestDefaultHome) }
-
         if (unfinished > 0) {
-            item { Spacer(Modifier.height(14.dp)) }
+            item { Spacer(Modifier.height(12.dp)) }
             item { FinishSetupBanner(unfinished) { navigate(SettingsRoute.FinishSetup) } }
         }
 
-        // ── Main ─────────────────────────────────────────────
-        item { BentoHeader(pick(indo, "Utama", "Main"), 1) }
-        item {
-            Box(Modifier.padding(bottom = 12.dp)) {
-                BentoTile(
-                    icon = Icons.Rounded.ViewCarousel,
-                    title = "Dynamic Island",
-                    subtitle = pick(indo, "Aktivitas langsung & kapsul", "Live activities & capsule"),
-                    color = T.Purple,
-                    kind = TileKind.Wide,
-                    pulse = true,
-                    index = 2,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { context.startActivity(Intent().setClassName(context, "com.akira.island.ui.MainActivity")) },
-                )
-            }
-        }
-        item {
-            Box(Modifier.padding(bottom = 12.dp)) {
-                BentoTile(
-                    icon = Icons.Rounded.Tune,
-                    title = pick(indo, "Pusat Kontrol", "Control Center"),
-                    subtitle = pick(indo, "Geser turun dari status bar: kontrol, media & notifikasi", "Swipe down from the status bar: controls, media & notifications"),
-                    color = T.Cyan,
-                    kind = TileKind.Wide,
-                    index = 2,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { context.startActivity(Intent().setClassName(context, "com.hoisly.launcher.controlcenter.ControlCenterSetupActivity")) },
-                )
-            }
-        }
-        item {
-            Box(Modifier.padding(bottom = 12.dp)) {
-                BentoTile(
-                    icon = Icons.Rounded.Tune,
-                    title = pick(indo, "Tampilan Control Center", "Control Center appearance"),
-                    subtitle = pick(indo, "Atur transparansi, blur, posisi, dan gesture", "Adjust transparency, blur, position and gestures"),
-                    color = T.Cyan,
-                    kind = TileKind.Wide,
-                    index = 2,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { navigate(SettingsRoute.ControlCenter) },
-                )
-            }
-        }
-        item {
-            Box(Modifier.padding(bottom = 12.dp)) {
-                BentoTile(
-                    icon = Icons.Rounded.GridView,
-                    title = pick(indo, "Layout Pusat Kontrol", "Control Center layout"),
-                    subtitle = pick(indo, "Pilih tata letak Hiosly 1-4, lengkap dengan contoh gambar", "Pick a Hiosly 1-4 arrangement, with previews"),
-                    color = T.Cyan,
-                    kind = TileKind.Wide,
-                    index = 2,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { context.startActivity(Intent().setClassName(context, "com.hoisly.launcher.controlcenter.CcLayoutPickerActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
-                )
-            }
-        }
-        item {
-            Box(Modifier.padding(bottom = 14.dp)) {
-                BentoTile(
-                    icon = Icons.Rounded.Lock,
-                    title = "Lock Screen",
-                    subtitle = pick(indo, "Jam liquid glass, wallpaper, widget, dan tombol", "Liquid glass clock, wallpaper, widgets and shortcuts"),
-                    color = T.Indigo,
-                    kind = TileKind.Wide,
-                    index = 2,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { navigate(SettingsRoute.LockScreen) },
-                )
-            }
-        }
-        item {
-            Box(Modifier.padding(bottom = 14.dp)) {
-                BentoTile(
-                    icon = Icons.Rounded.Science,
-                    title = "UI Lab",
-                    subtitle = pick(indo, "10 alat untuk mengulik tampilan: dim, FPS, preset, dll", "10 tools to tinker with the UI: dim, FPS, presets and more"),
-                    color = T.Cyan,
-                    kind = TileKind.Wide,
-                    index = 2,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { navigate(SettingsRoute.Lab) },
-                )
-            }
-        }
-        item {
-            BentoRow {
-                BentoTile(Icons.Rounded.Settings, stringResource(R.string.row_general), T.Gray, { navigate(SettingsRoute.General) }, Modifier.weight(1f), index = 3)
-                BentoTile(Icons.Rounded.SignalCellularAlt, stringResource(R.string.statusbar_title), T.Blue, { navigate(SettingsRoute.StatusBar) }, Modifier.weight(1f), index = 4)
-            }
-        }
-        item {
-            BentoRow {
-                BentoTile(Icons.Rounded.Backup, stringResource(R.string.backup_title), T.Green, { navigate(SettingsRoute.Backup) }, Modifier.weight(1f), index = 5)
-                BentoTile(
-                    Icons.Rounded.Translate, stringResource(R.string.row_language), T.Teal, { navigate(SettingsRoute.Language) }, Modifier.weight(1f), index = 6,
-                    subtitle = locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) },
-                )
-            }
-        }
-        item {
-            BentoRow {
-                BentoTile(
-                    Icons.Rounded.GridView, stringResource(R.string.row_grid), T.Indigo, { navigate(SettingsRoute.Grid) }, Modifier.weight(1f), index = 7,
-                    subtitle = (layout?.grid ?: vm.savedGrid()).toString(),
-                )
-                BentoTile(Icons.Rounded.WbSunny, stringResource(R.string.widget_weather), T.Cyan, { navigate(SettingsRoute.Weather) }, Modifier.weight(1f), index = 8)
-            }
-        }
+        item { SimpleSettingsHeader(pick(indo, "Utama", "Main")) }
+        item { SettingsMenuRow(Icons.Rounded.ViewCarousel, "Dynamic Island", pick(indo, "Aktivitas langsung dan kapsul", "Live activities and capsule"), T.Purple) {
+            context.startActivity(Intent().setClassName(context, "com.akira.island.ui.MainActivity"))
+        } }
+        item { SettingsMenuRow(Icons.Rounded.Tune, pick(indo, "Pusat Kontrol", "Control Center"), pick(indo, "Panel kontrol, media, dan notifikasi", "Controls, media and notifications"), T.Cyan) {
+            context.startActivity(Intent().setClassName(context, "com.hoisly.launcher.controlcenter.ControlCenterSetupActivity"))
+        } }
+        item { SettingsMenuRow(Icons.Rounded.GridView, pick(indo, "Tata letak Pusat Kontrol", "Control Center layout"), pick(indo, "Atur susunan tombol", "Arrange control tiles"), T.Cyan) {
+            context.startActivity(Intent().setClassName(context, "com.hoisly.launcher.controlcenter.CcLayoutPickerActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } }
+        item { SettingsMenuRow(Icons.Rounded.Lock, "Lock Screen", pick(indo, "Wallpaper, jam, widget, dan PIN", "Wallpaper, clock, widgets and PIN"), T.Indigo) { navigate(SettingsRoute.LockScreen) } }
+        item { SettingsMenuRow(Icons.Rounded.Backup, stringResource(R.string.backup_title), pick(indo, "Simpan dan pulihkan pengaturan", "Save and restore settings"), T.Green) { navigate(SettingsRoute.Backup) } }
 
-        // ── Appearance carousel ──────────────────────────────
-        item { BentoHeader(pick(indo, "Tampilan", "Appearance"), 9) }
-        item {
-            LazyRow(
-                modifier = Modifier.padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item {
-                    BentoTile(
-                        Icons.Rounded.Palette, stringResource(R.string.row_dynamic_color),
-                        if (settings.dynamicColor) T.Pink else T.Gray,
-                        { vm.settings.setDynamicColor(!settings.dynamicColor) },
-                        Modifier.width(172.dp), index = 10,
-                        subtitle = if (settings.dynamicColor) pick(indo, "Aktif", "On") else pick(indo, "Mati", "Off"),
-                    )
-                }
-                item { BentoTile(Icons.Rounded.BlurOn, stringResource(R.string.row_glass), T.Teal, { navigate(SettingsRoute.Glass) }, Modifier.width(172.dp), index = 11) }
-                item { BentoTile(Icons.Rounded.Apps, stringResource(R.string.row_icons), T.Orange, { navigate(SettingsRoute.Icons) }, Modifier.width(172.dp), index = 12) }
-                item { BentoTile(Icons.Rounded.Folder, stringResource(R.string.area_folders), T.Indigo, { navigate(SettingsRoute.Folders) }, Modifier.width(172.dp), index = 13) }
-                item { BentoTile(Icons.Rounded.Dock, stringResource(R.string.row_home_screen), T.Purple, { navigate(SettingsRoute.HomeScreen) }, Modifier.width(172.dp), index = 14) }
-                item { BentoTile(Icons.Rounded.ViewModule, stringResource(R.string.library_title), T.Blue, { navigate(SettingsRoute.AppLibrary) }, Modifier.width(172.dp), index = 15) }
-                item { BentoTile(Icons.Rounded.Apps, stringResource(R.string.gestures_home), T.Green, { navigate(SettingsRoute.HomeBehavior) }, Modifier.width(172.dp), index = 16) }
-                item { BentoTile(Icons.AutoMirrored.Rounded.ViewList, stringResource(R.string.row_context_menu), T.Gray, { navigate(SettingsRoute.ContextMenu) }, Modifier.width(172.dp), index = 17) }
-            }
-        }
+        item { SimpleSettingsHeader(pick(indo, "Layar Utama", "Home Screen")) }
+        item { SettingsMenuRow(Icons.Rounded.Dock, stringResource(R.string.row_home_screen), pick(indo, "Dock, halaman, dan tampilan layar utama", "Dock, pages and home screen appearance"), T.Purple) { navigate(SettingsRoute.HomeScreen) } }
+        item { SettingsMenuRow(Icons.Rounded.GridView, stringResource(R.string.row_grid), (layout?.grid ?: vm.savedGrid()).toString(), T.Indigo) { navigate(SettingsRoute.Grid) } }
+        item { SettingsMenuRow(Icons.Rounded.Apps, stringResource(R.string.row_icons), pick(indo, "Ikon aplikasi dan ukuran", "App icons and sizing"), T.Orange) { navigate(SettingsRoute.Icons) } }
+        item { SettingsMenuRow(Icons.Rounded.Folder, stringResource(R.string.area_folders), pick(indo, "Tampilan dan perilaku folder", "Folder appearance and behavior"), T.Indigo) { navigate(SettingsRoute.Folders) } }
+        item { SettingsMenuRow(Icons.Rounded.ViewModule, stringResource(R.string.library_title), pick(indo, "Atur App Library", "Configure App Library"), T.Blue) { navigate(SettingsRoute.AppLibrary) } }
+        item { SettingsMenuRow(Icons.Rounded.WbSunny, stringResource(R.string.widget_weather), pick(indo, "Sumber dan tampilan cuaca", "Weather source and appearance"), T.Cyan) { navigate(SettingsRoute.Weather) } }
 
-        // ── Motion ───────────────────────────────────────────
-        item { BentoHeader(pick(indo, "Gerakan", "Motion"), 18) }
-        item {
-            BentoRow {
-                BentoTile(
-                    Icons.Rounded.ViewCarousel, stringResource(R.string.row_transition), T.Red, { navigate(SettingsRoute.Transition) }, Modifier.weight(1f), index = 19,
-                    subtitle = stringResource(settings.pageTransition.labelRes),
-                )
-                BentoTile(Icons.Rounded.Animation, stringResource(R.string.row_animations), T.Yellow, { navigate(SettingsRoute.Animations) }, Modifier.weight(1f), index = 20, pulse = true)
-            }
-        }
+        item { SimpleSettingsHeader(pick(indo, "Tampilan & Efek", "Appearance & Effects")) }
+        item { SettingsMenuRow(Icons.Rounded.BlurOn, stringResource(R.string.row_glass), pick(indo, "Liquid Glass, Frosted Glass, dan blur", "Liquid Glass, Frosted Glass and blur"), T.Teal) { navigate(SettingsRoute.Glass) } }
+        item { SettingsMenuRow(Icons.Rounded.Palette, stringResource(R.string.row_dynamic_color), pick(indo, "Warna antarmuka", "Interface colors"), T.Pink) { vm.settings.setDynamicColor(!settings.dynamicColor) } }
+        item { SettingsMenuRow(Icons.Rounded.SignalCellularAlt, stringResource(R.string.statusbar_title), pick(indo, "Ikon dan tampilan status bar", "Status bar icons and appearance"), T.Blue) { navigate(SettingsRoute.StatusBar) } }
+        item { SettingsMenuRow(Icons.Rounded.Animation, stringResource(R.string.row_animations), pick(indo, "Animasi buka aplikasi dan layar", "App and screen animations"), T.Yellow) { navigate(SettingsRoute.Animations) } }
+        item { SettingsMenuRow(Icons.Rounded.ViewCarousel, stringResource(R.string.row_transition), stringResource(settings.pageTransition.labelRes), T.Red) { navigate(SettingsRoute.Transition) } }
 
-        // ── Personal ─────────────────────────────────────────
-        item { BentoHeader(pick(indo, "Personal", "Personal"), 21) }
-        item {
-            BentoRow {
-                BentoTile(
-                    Icons.Rounded.VisibilityOff, stringResource(R.string.row_hidden_apps), T.Gray, { navigate(SettingsRoute.HiddenApps) }, Modifier.weight(1f), index = 22,
-                    subtitle = settings.hiddenApps.size.takeIf { it > 0 }?.toString(),
-                )
-                BentoTile(Icons.Rounded.Category, stringResource(R.string.row_change_icon), T.Blue, { navigate(SettingsRoute.AppIcons) }, Modifier.weight(1f), index = 23)
-            }
-        }
-        item {
-            Box(Modifier.padding(bottom = 12.dp)) {
-                BentoTile(
-                    Icons.Rounded.DriveFileRenameOutline, stringResource(R.string.row_change_name), T.Green, { navigate(SettingsRoute.AppNames) },
-                    Modifier.fillMaxWidth(), index = 24, kind = TileKind.Wide,
-                )
-            }
-        }
+        item { SimpleSettingsHeader(pick(indo, "Perilaku & Personalisasi", "Behavior & Personalization")) }
+        item { SettingsMenuRow(Icons.Rounded.Settings, stringResource(R.string.row_general), pick(indo, "Preferensi umum Hoisly", "General Hoisly preferences"), T.Gray) { navigate(SettingsRoute.General) } }
+        item { SettingsMenuRow(Icons.Rounded.Apps, stringResource(R.string.gestures_home), pick(indo, "Gestur dan tindakan layar utama", "Home gestures and actions"), T.Green) { navigate(SettingsRoute.HomeBehavior) } }
+        item { SettingsMenuRow(Icons.AutoMirrored.Rounded.ViewList, stringResource(R.string.row_context_menu), pick(indo, "Atur menu saat ikon ditekan lama", "Configure long-press menus"), T.Gray) { navigate(SettingsRoute.ContextMenu) } }
+        item { SettingsMenuRow(Icons.Rounded.VisibilityOff, stringResource(R.string.row_hidden_apps), settings.hiddenApps.size.takeIf { it > 0 }?.let { "$it ${pick(indo, "aplikasi tersembunyi", "hidden apps")}" } ?: pick(indo, "Kelola aplikasi tersembunyi", "Manage hidden apps"), T.Gray) { navigate(SettingsRoute.HiddenApps) } }
+        item { SettingsMenuRow(Icons.Rounded.Category, stringResource(R.string.row_change_icon), pick(indo, "Ubah ikon aplikasi", "Change app icons"), T.Blue) { navigate(SettingsRoute.AppIcons) } }
+        item { SettingsMenuRow(Icons.Rounded.DriveFileRenameOutline, stringResource(R.string.row_change_name), pick(indo, "Ubah nama aplikasi", "Change app names"), T.Green) { navigate(SettingsRoute.AppNames) } }
+        item { SettingsMenuRow(Icons.Rounded.Translate, stringResource(R.string.row_language), locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }, T.Teal) { navigate(SettingsRoute.Language) } }
 
-        // ── Info ─────────────────────────────────────────────
-        item { BentoHeader(pick(indo, "Info & pembaruan", "Info & updates"), 25) }
-        item { Box(Modifier.padding(bottom = 14.dp)) { CheckUpdateTile(Modifier.fillMaxWidth(), index = 26) } }
-        item {
-            Box(Modifier.padding(bottom = 14.dp)) {
-                BentoTile(
-                    Icons.Rounded.Info, stringResource(R.string.row_about), T.Purple, { navigate(SettingsRoute.About) },
-                    Modifier.fillMaxWidth(), index = 27, kind = TileKind.Wide,
-                    subtitle = pick(indo, "Pengembang, versi, dan kredit", "Developer, version and credits"),
-                )
-            }
+        item { SimpleSettingsHeader(pick(indo, "Info & Pembaruan", "Info & Updates")) }
+        item { Box(Modifier.padding(bottom = 10.dp)) { CheckUpdateTile(Modifier.fillMaxWidth(), index = 26) } }
+        item { SettingsMenuRow(Icons.Rounded.Info, stringResource(R.string.row_about), pick(indo, "Pengembang, versi, dan kredit", "Developer, version and credits"), T.Purple) { navigate(SettingsRoute.About) } }
+        item { SettingsMenuRow(Icons.Rounded.Gavel, stringResource(R.string.row_license), "GPL-3.0+", T.Orange) { navigate(SettingsRoute.License) } }
+        item { SettingsMenuRow(Icons.Rounded.Science, "UI Lab", pick(indo, "Pengaturan eksperimen antarmuka", "Experimental interface settings"), T.Cyan) { navigate(SettingsRoute.Lab) } }
+    }
+}
+
+@Composable
+private fun SimpleSettingsHeader(title: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 8.dp, top = 22.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(22.dp).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = .72f)))
+        Spacer(Modifier.width(12.dp))
+        Text(title.uppercase(), color = Color.White.copy(alpha = .78f), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+    }
+}
+
+@Composable
+private fun SettingsMenuRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 9.dp)
+            .glass(shape, tint = Color.White.copy(alpha = .075f), profile = GlassProfile.Tile)
+            .clip(shape)
+            .border(1.dp, Color.White.copy(alpha = .17f), shape)
+            .bouncyClick(onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(tint.copy(alpha = .18f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(23.dp))
         }
-        item {
-            Box(Modifier.padding(bottom = 14.dp)) {
-                BentoTile(
-                    Icons.Rounded.Info, stringResource(R.string.row_version), T.Gray, {}, Modifier.fillMaxWidth(), index = 28,
-                    kind = TileKind.Wide, subtitle = actions.versionName,
-                )
-            }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(subtitle, color = Color.White.copy(alpha = .68f), fontSize = 12.sp, maxLines = 1)
         }
-        item {
-            Box(Modifier.padding(bottom = 14.dp)) {
-                BentoTile(
-                    Icons.Rounded.Gavel, stringResource(R.string.row_license), T.Orange, { navigate(SettingsRoute.License) },
-                    Modifier.fillMaxWidth(), index = 29, kind = TileKind.Wide, subtitle = "GPL-3.0+",
-                )
-            }
-        }
+        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = .58f), modifier = Modifier.size(22.dp))
     }
 }
 

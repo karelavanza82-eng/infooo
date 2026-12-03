@@ -103,7 +103,6 @@
     <string name="glass_style">Styl szkła</string>
     <string name="glass_style_frosted">Matowe</string>
     <string name="glass_style_liquid">Płynne</string>
-    <string name="glass_style_backdrop">Backdrop</string>
     <string name="glass_refraction">Załamanie światła</string>
     <string name="glass_tilt_light">Podświetlenie podąża za pochyleniem</string>
     <string name="glass_section_background">Tło</string>

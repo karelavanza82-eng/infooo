@@ -3,29 +3,12 @@ package com.hoisly.launcher.ui.glass
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.runtime.remember
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.shape.CornerBasedShape
-import kotlin.math.roundToInt
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shader
@@ -86,14 +69,13 @@ enum class GlassProfile(internal val touch: Boolean) {
  * wallpaper right under this element, a light [tint] on top and a thin gradient [stroke]
  * that imitates the highlight on the glass edge.
  *
- * Liquid (Android 13+): Hoisly's shader computes a thick lens from the wallpaper under the element:
+ * Liquid (Android 13+): a shader computes a thick lens from the wallpaper under the element:
  * the rim refracts it, the body is blurred and tinted, a Fresnel highlight in the [stroke]
  * color follows [LocalGlassLight], and [profile] sets the lens and the touch reaction.
  *
- * Backdrop: Kyant's renderer applies its blur/vibrancy/lens effects to the same wallpaper image;
- * unsupported custom squircle shapes safely omit the SDF lens. An unspecified [tint] follows
- * [LocalGlassStyle]; the edge is drawn only when enabled. Without wallpaper access the existing
- * Frosted fallback is used. The element tracks its own window position, so it
+ * An unspecified [tint] follows [LocalGlassStyle] (and, when Liquid, the brightness of the
+ * background); the edge is drawn only when the style enables it. Without wallpaper access
+ * both modes draw the same flat tint. The element tracks its own window position, so it
  * stays correct while scrolling, with no state and no recomposition when it moves.
  */
 fun Modifier.glass(
@@ -101,57 +83,7 @@ fun Modifier.glass(
     tint: Color = Color.Unspecified,
     stroke: Color = Tokens.GlassStroke,
     profile: GlassProfile = GlassProfile.Panel,
-): Modifier = composed {
-    val style = LocalGlassStyle.current
-    val source = LocalGlassSource.current
-    if (style.mode == GlassMode.Backdrop && source != null) {
-        // Backdrop samples the same wallpaper Hoisly already loads. Prefer the sharp preview
-        // so the new lens can refract it; use the blurred bitmap as a safe fallback.
-        val image = source.sharp ?: source.image
-        val scale = if (source.sharp != null) source.sharpDownscale else source.downscale
-        val backdrop = remember(image, scale) { WallpaperImageBackdrop(image, scale) }
-        this.drawBackdrop(
-            backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                vibrancy()
-                blur(1.5f.dp.toPx())
-                // RuntimeShader-backed lens is automatically skipped on unsupported APIs.
-                // Kyant's SDF lens currently supports rounded-rectangle shapes; custom Hoisly
-                // squircles deliberately use the safe blur/vibrancy path instead of crashing.
-                if (shape is CornerBasedShape) lens(10f.dp.toPx(), 18f.dp.toPx(), depthEffect = true)
-            },
-            highlight = if (style.edge) ({ Highlight(alpha = stroke.alpha) }) else null,
-            onDrawSurface = {
-                if (tint.isSpecified) drawRect(tint)
-                else drawRect(Color.White.copy(alpha = style.tintAlpha.coerceIn(0f, 0.35f)))
-            },
-        )
-    } else {
-        this.then(GlassElement(shape, tint, stroke, profile))
-    }
-}
-
-/** A window-aligned wallpaper backdrop for Kyant Backdrop's renderer. */
-private class WallpaperImageBackdrop(
-    private val image: ImageBitmap,
-    private val scale: Int,
-) : Backdrop {
-    override val isCoordinatesDependent: Boolean = true
-
-    override fun DrawScope.drawBackdrop(
-        density: Density,
-        coordinates: LayoutCoordinates?,
-        layerBlock: (androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit)?,
-    ) {
-        val position = coordinates?.positionInWindow() ?: androidx.compose.ui.geometry.Offset.Zero
-        drawImage(
-            image = image,
-            dstOffset = IntOffset(-position.x.roundToInt(), -position.y.roundToInt()),
-            dstSize = IntSize(image.width * scale, image.height * scale),
-        )
-    }
-}
+): Modifier = this then GlassElement(shape, tint, stroke, profile)
 
 private data class GlassElement(
     val shape: Shape,

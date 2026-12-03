@@ -67,7 +67,7 @@ data class SettingsState(
     val glassTint: Float = DEFAULT_GLASS_TINT,
     /** Thin highlight along the edge of glass surfaces. */
     val glassEdge: Boolean = true,
-    /** Frosted, Hoisly Liquid, or the alternative Backdrop renderer. */
+    /** Frosted or Liquid glass; Liquid needs Android 13+ and falls back to Frosted elsewhere. */
     val glassMode: GlassMode = DEFAULT_GLASS_MODE,
     /** How strongly the rim of Liquid glass bends the wallpaper, 0..1. */
     val glassRefraction: Float = DEFAULT_GLASS_REFRACTION,

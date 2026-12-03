@@ -181,6 +181,9 @@ internal fun PageContent(
                     draggable = true,
                     hidden = entry.id == liftedId,
                     mergeTarget = drag.mergeArmed && drag.mergeCandidate == entry.id,
+                    unlockActive = unlockActive,
+                    unlockRow = grid.rowOf(cells[entry.id] ?: 0),
+                    unlockProgress = unlockProgress,
                 )
             } else {
                 HomeIcon(

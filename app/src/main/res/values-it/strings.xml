@@ -102,7 +102,6 @@
     <string name="glass_style">Stile del vetro</string>
     <string name="glass_style_frosted">Satinato</string>
     <string name="glass_style_liquid">Liquido</string>
-    <string name="glass_style_backdrop">Backdrop</string>
     <string name="glass_refraction">Rifrazione</string>
     <string name="glass_tilt_light">Riflesso secondo l’inclinazione</string>
     <string name="glass_section_background">Sfondo</string>

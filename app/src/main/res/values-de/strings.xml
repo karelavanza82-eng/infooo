@@ -100,7 +100,6 @@
     <string name="glass_style">Glasstil</string>
     <string name="glass_style_frosted">Milchglas</string>
     <string name="glass_style_liquid">Flüssigglas</string>
-    <string name="glass_style_backdrop">Backdrop</string>
     <string name="glass_refraction">Lichtbrechung</string>
     <string name="glass_tilt_light">Licht folgt der Neigung</string>
     <string name="glass_section_background">Hintergrund</string>

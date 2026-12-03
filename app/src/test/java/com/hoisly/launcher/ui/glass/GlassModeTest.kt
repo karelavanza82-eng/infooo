@@ -17,9 +17,6 @@ class GlassModeTest {
         assertEquals(GlassMode.Frosted, resolveGlassMode(GlassMode.Liquid, 32, shaderReady = true))
         assertEquals(GlassMode.Frosted, resolveGlassMode(GlassMode.Liquid, 34, shaderReady = false))
         assertEquals(GlassMode.Frosted, resolveGlassMode(GlassMode.Frosted, 34, shaderReady = true))
-        assertEquals(GlassMode.Backdrop, resolveGlassMode(GlassMode.Backdrop, 35, shaderReady = false))
-        assertEquals(GlassMode.Backdrop, resolveGlassMode(GlassMode.Backdrop, 31, shaderReady = false))
-        assertEquals(GlassMode.Frosted, resolveGlassMode(GlassMode.Backdrop, 30, shaderReady = true))
     }
 
     @Test
@@ -27,14 +24,12 @@ class GlassModeTest {
         assertEquals(GlassMode.Liquid, GlassMode.fromStored("Liquid", GlassMode.Frosted))
         assertEquals(GlassMode.Frosted, GlassMode.fromStored(null, GlassMode.Frosted))
         assertEquals(GlassMode.Liquid, GlassMode.fromStored("Glossy", GlassMode.Liquid))
-        assertEquals(GlassMode.Backdrop, GlassMode.fromStored("Backdrop", GlassMode.Frosted))
     }
 
     @Test
     fun tiltSensorRunsOnlyWhenEverythingAsksForIt() {
         assertTrue(shouldTrackTilt(GlassMode.Liquid, tiltEnabled = true, visible = true, animationsEnabled = true, hasSensor = true))
         assertFalse(shouldTrackTilt(GlassMode.Frosted, tiltEnabled = true, visible = true, animationsEnabled = true, hasSensor = true))
-        assertFalse(shouldTrackTilt(GlassMode.Backdrop, tiltEnabled = true, visible = true, animationsEnabled = true, hasSensor = true))
         assertFalse(shouldTrackTilt(GlassMode.Liquid, tiltEnabled = false, visible = true, animationsEnabled = true, hasSensor = true))
         assertFalse(shouldTrackTilt(GlassMode.Liquid, tiltEnabled = true, visible = false, animationsEnabled = true, hasSensor = true))
         assertFalse(shouldTrackTilt(GlassMode.Liquid, tiltEnabled = true, visible = true, animationsEnabled = false, hasSensor = true))

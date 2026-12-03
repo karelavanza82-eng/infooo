@@ -178,7 +178,7 @@ internal fun IconPackPicker(
     val style = LocalGlassStyle.current
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        CompositionLocalProvider(LocalGlassStyle provides style.copy(mode = if (style.mode == GlassMode.Backdrop) GlassMode.Backdrop else GlassMode.Liquid)) {
+        CompositionLocalProvider(LocalGlassStyle provides style.copy(mode = GlassMode.Liquid)) {
             // Only a light dim: the wallpaper and the glass cards carry the look.
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f))) {
                 LazyColumn(
