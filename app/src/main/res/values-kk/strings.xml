@@ -110,7 +110,7 @@
     <string name="icons_corner">Бұрыштарды дөңгелектеу</string>
     <string name="icons_labels">Қолданба атаулары</string>
     <string name="icons_edge">Жиектің жарқырауы</string>
-    <string name="icons_footer">0% — шаршы, 100% — шеңбер. Жазу өлшемі «Жалпы» бөлімінде.</string>
+    <string name="icons_footer" formatted="false">0% — шаршы, 100% — шеңбер. Жазу өлшемі «Жалпы» бөлімінде.</string>
     <string name="icons_section_appearance">Сыртқы көрініс</string>
     <string name="icons_appearance_default">Әдепкі</string>
     <string name="icons_appearance_dark">Қараңғы</string>

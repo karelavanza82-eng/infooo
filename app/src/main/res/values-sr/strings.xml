@@ -111,7 +111,7 @@
     <string name="icons_corner">Заобљеност углова</string>
     <string name="icons_labels">Називи апликација</string>
     <string name="icons_edge">Одсјај ивице</string>
-    <string name="icons_footer">0% је квадрат, 100% је круг. Величина натписа је у одељку Опште.</string>
+    <string name="icons_footer" formatted="false">0% је квадрат, 100% је круг. Величина натписа је у одељку Опште.</string>
     <string name="icons_section_appearance">Изглед</string>
     <string name="icons_appearance_default">Подразумевано</string>
     <string name="icons_appearance_dark">Тамно</string>

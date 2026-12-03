@@ -110,7 +110,7 @@
     <string name="icons_corner">Köşe yuvarlaklığı</string>
     <string name="icons_labels">Uygulama adları</string>
     <string name="icons_edge">Kenar vurgusu</string>
-    <string name="icons_footer">%0 kare, %100 dairedir. Etiket boyutu Genel bölümündedir.</string>
+    <string name="icons_footer" formatted="false">%0 kare, %100 dairedir. Etiket boyutu Genel bölümündedir.</string>
     <string name="icons_section_appearance">Görünüm</string>
     <string name="icons_appearance_default">Varsayılan</string>
     <string name="icons_appearance_dark">Koyu</string>

@@ -117,7 +117,7 @@
     <string name="icons_corner">Pembulatan sudut</string>
     <string name="icons_labels">Nama aplikasi</string>
     <string name="icons_edge">Edge highlight</string>
-    <string name="icons_footer">0% berbentuk persegi, 100% berbentuk lingkaran. Ukuran label diatur pada bagian Umum.</string>
+    <string name="icons_footer" formatted="false">0% berbentuk persegi, 100% berbentuk lingkaran. Ukuran label diatur pada bagian Umum.</string>
     <string name="icons_section_appearance">Tampilan</string>
     <string name="icons_appearance_default">Default</string>
     <string name="icons_appearance_dark">Gelap</string>
