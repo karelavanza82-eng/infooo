@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,6 +54,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -60,6 +62,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -156,6 +159,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val scope = rememberCoroutineScope()
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
+    // Fake AOD: minimal black screen with only the active preset clock.
+    var fakeAodVisible by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(settingsSignal > 0) }
     var showPinGate by remember { mutableStateOf(false) }
     val requestUnlock = { showPinGate = true }
@@ -226,6 +231,17 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             )
         } else null
     }
+    // Software AOD keeps the display awake while its clock-only surface is visible.
+    // It cannot wake a fully powered-off display; double-tap works while this lock Activity is on screen.
+    LaunchedEffect(fakeAodVisible) {
+        val activity = context as? android.app.Activity
+        if (fakeAodVisible) {
+            activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
     CompositionLocalProvider(
         LocalLockBackdrop provides backdrop,
         LocalGlassSource provides lockGlassSource,
@@ -240,7 +256,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         BoxWithConstraints(
             Modifier.fillMaxSize().background(Color.Black)
                 .onSizeChanged { backdrop.rootSize = it }
-                .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}, onLongClick = { showSettings = true })
+                .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}, onDoubleClick = { fakeAodVisible = !fakeAodVisible }, onLongClick = { if (!fakeAodVisible) showSettings = true })
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
                         onDragEnd = {
@@ -259,7 +275,21 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     )
                 },
         ) {
-            if (showPinGate) {
+            if (fakeAodVisible && !showPinGate) {
+                // Strict AOD layout: no wallpaper, date, widgets, notifications, music or controls.
+                // Only one large clock remains visible. Double-tap anywhere to return to the lock screen.
+                Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = clock.text,
+                        color = Color.White.copy(alpha = 0.88f),
+                        fontSize = 82.sp,
+                        fontWeight = FontWeight.Light,
+                        letterSpacing = (-3).sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                }
+            } else if (showPinGate) {
                 HoislyPinGate(
                     // Keep the PIN canvas crisp; glass controls may sample their own backdrop,
                     // but the full-screen wallpaper must not inherit the notification blur.
@@ -341,7 +371,31 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             ) {
                 // Only the height changes: the clock keeps its size and shape, it is just lowered (see settings).
                 Spacer(Modifier.height(8.dp + prefs.clockOffsetY.dp))
-                if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
+                if (preset == LockPreset.OKTO_V4) {
+                    // Native reconstruction of the supplied KLCK V4 preview. The preset's
+                    // transparent subject PNG is deliberately rendered AFTER the clock so it
+                    // occludes the digits and creates a real foreground depth layer.
+                    Box(Modifier.fillMaxWidth().height(screenHeight * 0.68f)) {
+                        Column(Modifier.fillMaxWidth().align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Spacer(Modifier.height(screenHeight * 0.075f))
+                            Text(presetDate, color = Color.White.copy(alpha = 0.86f), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(8.dp))
+                            GlassClock(
+                                clock.text,
+                                0.72f,
+                                Modifier.fillMaxWidth(0.96f).height(screenHeight * 0.34f),
+                                fontRes = R.font.okto_v4_clock,
+                                tint = Color(0xFFF2EDF0),
+                            )
+                        }
+                        Image(
+                            painter = painterResource(R.drawable.okto_v4_subject),
+                            contentDescription = null,
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxHeight(0.92f),
+                            contentScale = ContentScale.Fit,
+                        )
+                    }
+                } else if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                     Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.height(6.dp))
                     if (prefs.showDate) {
@@ -439,5 +493,48 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
  */
 @Composable
 private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> Unit, onDismiss: () -> Unit) {
-    LockScreenVisualEditor(prefs = prefs, onWallpaper = onWallpaper, onDismiss = onDismiss)
+    val context = LocalContext.current
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.94f))) {
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Pilih Lock Screen", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(18.dp))
+                Image(
+                    painter = painterResource(R.drawable.okto_v4_preview),
+                    contentDescription = "Preview iOS Lock Screen V4",
+                    modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(28.dp)),
+                    contentScale = ContentScale.Fit,
+                )
+                Spacer(Modifier.height(14.dp))
+                Text("iOS Lock Screen V4 by Oktoo", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("Jam besar • foto depth effect", color = Color.White.copy(alpha = 0.68f), fontSize = 13.sp)
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    if (prefs.preset == LockPreset.OKTO_V4.id) "Sedang digunakan ✓" else "Gunakan preset ini",
+                    color = Color.Black,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50.dp))
+                        .background(Color.White).clickable {
+                            LockScreenPreferences.update(context) {
+                                it.copy(preset = LockPreset.OKTO_V4.id, clockStyle = "preset", clockFont = "original")
+                            }
+                            onDismiss()
+                        }.padding(vertical = 16.dp),
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text("Ganti wallpaper", color = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.clickable(onClick = onWallpaper).padding(10.dp))
+                Text("Tutup", color = Color.White.copy(alpha = 0.6f),
+                    modifier = Modifier.clickable(onClick = onDismiss).padding(8.dp))
+            }
+        }
+    }
 }
