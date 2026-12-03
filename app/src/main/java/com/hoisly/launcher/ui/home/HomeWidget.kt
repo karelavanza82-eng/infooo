@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -45,6 +47,7 @@ import com.hoisly.launcher.ui.widgets.titleRes
 import com.hoisly.launcher.ui.widgets.MediaWidgetBridge
 import com.hoisly.launcher.ui.widgets.musicWidgetLabel
 import com.hoisly.launcher.data.WidgetKind
+import com.hoisly.launcher.ui.home.UnlockMotion
 import androidx.compose.runtime.collectAsState
 import com.hoisly.launcher.ui.theme.Haptics
 
@@ -105,6 +108,10 @@ fun HomeWidget(
     slotInset: Dp? = null,
     hidden: Boolean = false,
     mergeTarget: Boolean = false,
+    /** Unlock cascade: same semantics as HomeIcon — 0 means no animation. */
+    unlockActive: Boolean = false,
+    unlockRow: Int = 0,
+    unlockProgress: Float = 1f,
 ) {
     val haptic = launcherHaptics()
     var bounds by remember { mutableStateOf(Rect.Zero) }
@@ -147,7 +154,16 @@ fun HomeWidget(
         val body = widgetBodySize(DpSize(maxWidth, maxHeight), entry.span, entry.isSquare, slot.iconSize, showLabel, slotInset)
         Column(
             Modifier
-                .graphicsLayer { alpha = if (hidden) 0f else 1f }
+                .graphicsLayer {
+                alpha = if (hidden) 0f else 1f
+                if (unlockActive && !hidden) {
+                    val fx = UnlockMotion.homeFx(unlockProgress, UnlockMotion.rowDelay(unlockRow))
+                    scaleX = fx.contentScale
+                    scaleY = fx.contentScale
+                    val blurPx = fx.contentBlurDp * density
+                    renderEffect = if (blurPx > 0.5f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
+                }
+            }
                 .jiggle(editMode, jiggleSeed),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

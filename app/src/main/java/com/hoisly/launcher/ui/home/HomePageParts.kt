@@ -181,6 +181,10 @@ internal fun PageContent(
                     draggable = true,
                     hidden = entry.id == liftedId,
                     mergeTarget = drag.mergeArmed && drag.mergeCandidate == entry.id,
+                    // Widgets share the same unlock cascade as icons in their row.
+                    unlockActive = unlockActive,
+                    unlockRow = grid.rowOf(cells[entry.id] ?: 0),
+                    unlockProgress = unlockProgress,
                 )
             } else {
                 HomeIcon(
