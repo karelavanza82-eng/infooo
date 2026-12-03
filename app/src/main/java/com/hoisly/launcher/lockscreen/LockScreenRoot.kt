@@ -261,7 +261,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         ) {
             if (showPinGate) {
                 HoislyPinGate(
-                    // Keep the PIN canvas crisp; glass controls may sample their own backdrop,\n                    // but the full-screen wallpaper must not inherit the notification blur.\n                    wallpaper = wallpaper,
+                    // Keep the PIN canvas crisp; glass controls may sample their own backdrop,
+                    // but the full-screen wallpaper must not inherit the notification blur.
+                    wallpaper = wallpaper,
                     onAuthenticated = { showPinGate = false; actions.unlock() },
                     onDismiss = { showPinGate = false },
                 )
