@@ -1,0 +1,341 @@
+package com.hoisly.launcher.controlcenter
+
+import android.os.SystemClock
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.VolumeDown
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import java.util.Locale
+
+/** Music page adapts to portrait and landscape; landscape uses a two-column player. */
+@Composable
+internal fun MusicPageLarge(media: List<MediaItem>, host: ShadeService) {
+    val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    if (!landscape) {
+        Column(Modifier.offset(LEFT_PAD.u, 47.u).width(CONTENT_WIDTH.u)) {
+            TallMediaCard(media.firstOrNull(), host, Modifier.fillMaxWidth().height(520.u))
+        }
+        return
+    }
+    val item = media.firstOrNull()
+    val ctx = LocalContext.current
+    val enabled = item != null
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 22.u, vertical = 18.u)) {
+        val artSize = minOf(maxHeight - 4.u, maxWidth * 0.43f).coerceAtLeast(120.u)
+        Row(
+            Modifier.fillMaxSize().glass(RoundedCornerShape(30.u), G.fill).padding(16.u),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(artSize).clip(RoundedCornerShape(22.u)).background(Color.White.copy(alpha = 0.035f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (item?.art != null) Image(item.art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                else Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.22f), modifier = Modifier.size(72.u))
+                item?.appIcon?.let { Image(it, null, modifier = Modifier.align(Alignment.BottomEnd).padding(8.u).size(28.u).clip(RoundedCornerShape(8.u))) }
+            }
+            Column(
+                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).swipeExempt().padding(start = 18.u, top = 8.u, bottom = 8.u),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text("Hiosly Control Center", color = Color.White.copy(alpha = 0.55f), fontSize = 12.us, fontFamily = Op.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item?.title ?: "Not Playing", color = Color.White, fontSize = 19.us, fontFamily = Op.Display, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item?.artist.orEmpty(), color = Color.White.copy(alpha = 0.65f), fontSize = 14.us, fontFamily = Op.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(14.u))
+                SeekRow(item)
+                Spacer(Modifier.height(8.u))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    TallButton(Icons.Rounded.FastRewind, enabled && item!!.has(android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS)) { item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.PREV) } }
+                    TallButton(if (item?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, enabled, big = true) { item?.let { MediaRepo.command(it.token, if (it.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY) } }
+                    TallButton(Icons.Rounded.FastForward, enabled && item!!.has(android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT)) { item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.NEXT) } }
+                }
+                var vol by remember { mutableFloatStateOf(MediaVolume.read(ctx)) }
+                Row(Modifier.fillMaxWidth().padding(top = 8.u), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.VolumeDown, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.u))
+                    Bar(vol, Modifier.weight(1f).padding(horizontal = 8.u), onChange = { vol = it }, onDone = { MediaVolume.write(ctx, it) })
+                    Icon(Icons.Rounded.VolumeUp, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.u))
+                }
+            }
+        }
+    }
+}
+
+private const val LEFT_PAD = 34f
+private const val CONTENT_WIDTH = 291f
+
+@Composable
+fun TallMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
+    val ctx = LocalContext.current
+    val enabled = item != null
+    Box(modifier.glass(RoundedCornerShape(34.u), G.fill)) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight().padding(16.u)) {
+            // Artwork. Tanpa cover selalu tampil gambar watermark (not musik besar), jadi tidak pernah kosong.
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.u)).background(Color.White.copy(alpha = 0.035f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                val art = item?.art
+                if (art != null) {
+                    Image(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().fillMaxHeight())
+                } else {
+                    // Keep the empty artwork area visually continuous with the wallpaper glass behind it.
+                    // A low-alpha glyph preserves the media identity without creating a dark tile.
+                    Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.20f), modifier = Modifier.size(120.u))
+                }
+                // Watermark kecil di pojok kanan bawah: ikon aplikasi pemutar, atau not musik.
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(10.u).size(30.u).clip(RoundedCornerShape(9.u))
+                        .background(Color.Black.copy(alpha = 0.35f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val icon = item?.appIcon
+                    if (icon != null) Image(icon, null, modifier = Modifier.size(24.u).clip(RoundedCornerShape(7.u)))
+                    else Icon(Icons.Rounded.MusicNote, null, tint = Color.White, modifier = Modifier.size(18.u))
+                }
+            }
+            Spacer(Modifier.height(12.u))
+            Text(
+                "Hiosly Control Center", color = Color.White.copy(alpha = 0.55f), fontSize = 13.us, fontFamily = Op.Body,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                item?.title ?: "Not Playing", color = Color.White, fontSize = 20.us, fontFamily = Op.Display,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                item?.artist.orEmpty(), color = Color.White.copy(alpha = 0.6f), fontSize = 15.us, fontFamily = Op.Body,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.weight(1f))
+            SeekRow(item)
+            Spacer(Modifier.height(6.u))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                TallButton(Icons.Rounded.FastRewind, enabled && item!!.has(android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {
+                    item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.PREV) }
+                }
+                TallButton(if (item?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, enabled, big = true) {
+                    item?.let { MediaRepo.command(it.token, if (it.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY) }
+                }
+                TallButton(Icons.Rounded.FastForward, enabled && item!!.has(android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT)) {
+                    item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.NEXT) }
+                }
+            }
+            Spacer(Modifier.height(10.u))
+            var vol by remember { mutableFloatStateOf(MediaVolume.read(ctx)) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.VolumeDown, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.u))
+                Bar(vol, Modifier.weight(1f).padding(horizontal = 8.u), onChange = { vol = it }, onDone = { MediaVolume.write(ctx, it) })
+                Icon(Icons.Rounded.VolumeUp, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.u))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TallButton(icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, big: Boolean = false, onClick: () -> Unit) {
+    val box: Dp = if (big) 58.u else 48.u
+    Box(
+        Modifier.size(box).clip(CircleShape).combinedClickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, tint = Color.White.copy(alpha = if (enabled) 1f else 0.35f), modifier = Modifier.size(if (big) 40.u else 32.u))
+    }
+}
+
+private fun mmss(ms: Long): String {
+    val s = (ms / 1000).coerceAtLeast(0)
+    return String.format(Locale.US, "%d:%02d", s / 60, s % 60)
+}
+
+@Composable
+private fun SeekRow(item: MediaItem?) {
+    val canSeek = item != null && item.duration > 0 && item.has(android.media.session.PlaybackState.ACTION_SEEK_TO)
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(item?.playing, item?.positionTime) {
+        while (item?.playing == true) { now = SystemClock.elapsedRealtime(); delay(250) }
+        now = SystemClock.elapsedRealtime()
+    }
+    var drag by remember { mutableFloatStateOf(-1f) }
+    val dur = item?.duration ?: 0L
+    val pos = item?.positionAt(now) ?: 0L
+    val fraction = if (drag >= 0f) drag else if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+    Column(Modifier.fillMaxWidth()) {
+        Bar(
+            fraction, Modifier.fillMaxWidth(), enabled = canSeek,
+            onChange = { drag = it },
+            onDone = { f -> item?.let { MediaRepo.controller(it.token)?.transportControls?.seekTo((f * it.duration).toLong()) }; drag = -1f },
+        )
+        Row(Modifier.fillMaxWidth().padding(top = 4.u), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(mmss((fraction * dur).toLong()), color = Color.White.copy(alpha = 0.6f), fontSize = 12.us, fontFamily = Op.Body)
+            Text("-" + mmss(dur - (fraction * dur).toLong()), color = Color.White.copy(alpha = 0.6f), fontSize = 12.us, fontFamily = Op.Body)
+        }
+    }
+}
+
+/** Bilah glass sederhana: tap atau geser untuk mengubah nilai 0..1. */
+@Composable
+private fun Bar(value: Float, modifier: Modifier, enabled: Boolean = true, onChange: (Float) -> Unit, onDone: (Float) -> Unit) {
+    val change = rememberUpdatedState(onChange)
+    val done = rememberUpdatedState(onDone)
+    var last by remember { mutableFloatStateOf(value) }
+    Box(
+        modifier.height(22.u)
+            .swipeExempt()
+            .then(
+                if (!enabled) Modifier else Modifier
+                    .pointerInput(Unit) {
+                        detectTapGestures { o -> val f = (o.x / size.width).coerceIn(0f, 1f); change.value(f); done.value(f) }
+                    }
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { o -> last = (o.x / size.width).coerceIn(0f, 1f); change.value(last) },
+                            onDragEnd = { done.value(last) },
+                            onDragCancel = { done.value(last) },
+                        ) { ch, _ -> ch.consume(); last = (ch.position.x / size.width).coerceIn(0f, 1f); change.value(last) }
+                    },
+            ),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(Modifier.fillMaxWidth().height(8.u).clip(CircleShape).background(Color.White.copy(alpha = 0.28f)))
+        Box(Modifier.fillMaxWidth(value.coerceIn(0f, 1f)).height(8.u).clip(CircleShape).background(Color.White))
+    }
+}
+
+private val CONNECTIVITY_IDS = listOf("airplane", "wifi", "cell", "bt", "hotspot", "nfc", "location", "datasaver")
+
+/**
+ * Connectivity page. Portrait: wide pills in one column. Landscape: a grid computed from the real screen
+ * size so every pill is visible without scrolling (the portrait column is taller than a landscape screen).
+ */
+@Composable
+internal fun ConnectivityPageList(states: Map<String, TileUi>, tiles: TileRepository, host: ShadeService) {
+    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    if (landscape) {
+        ConnectivityGridLandscape(states, tiles, host)
+        return
+    }
+    Column(Modifier.offset(LEFT_PAD.u, 47.u).width(CONTENT_WIDTH.u), verticalArrangement = Arrangement.spacedBy(10.u)) {
+        CONNECTIVITY_IDS.forEach { id ->
+            val s = states[id] ?: return@forEach
+            ConnectivityRow(id, s, tiles, host, Modifier.fillMaxWidth().height(58.u))
+        }
+    }
+}
+
+/** One wide pill; sized by [modifier]. Everything inside is in `u`, so a scoped [LocalUnit] scales it. */
+@Composable
+private fun ConnectivityRow(id: String, s: TileUi, tiles: TileRepository, host: ShadeService, modifier: Modifier) {
+    val on = s.active && !s.stateless
+    Row(
+        modifier.glass(RoundedCornerShape(29.u), G.fill)
+            .combinedClickable(
+                onClick = { tiles.byId(id)?.let { tiles.click(it, host) } },
+                onLongClick = { tiles.byId(id)?.longClick(host) },
+            )
+            .padding(horizontal = 6.u),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ConnectivityButton(
+            s, 46.u, 24.u,
+            onClick = { tiles.byId(id)?.let { tiles.click(it, host) } },
+            onLongClick = { tiles.byId(id)?.longClick(host) },
+        )
+        Column(Modifier.padding(start = 12.u)) {
+            Text(s.label, color = Color.White, fontSize = 16.us, fontFamily = Op.Display, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (s.stateless) "" else if (on) "On" else "Off", color = Color.White.copy(alpha = 0.6f), fontSize = 13.us, fontFamily = Op.Body)
+        }
+    }
+}
+
+/**
+ * Landscape: fewest columns (2..4) that keep every pill at least 52dp tall, so all tiles fit in the visible
+ * area. Margins match the landscape main page: room for the camera cut-out on the left and the page rail
+ * on the right. Filled row by row, centred in the free area.
+ */
+@Composable
+private fun ConnectivityGridLandscape(states: Map<String, TileUi>, tiles: TileRepository, host: ShadeService) {
+    val ids = CONNECTIVITY_IDS.filter { states.containsKey(it) }
+    if (ids.isEmpty()) return
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val sideL = 44f
+        val sideR = 56f
+        val top = 50f
+        val bottom = 18f
+        val gap = 10f
+        val availW = maxWidth.value - sideL - sideR
+        val availH = maxHeight.value - top - bottom
+        var cols = 4
+        for (c in 2..4) {
+            val r = (ids.size + c - 1) / c
+            if ((availH - (r - 1) * gap) / r >= 52f) { cols = c; break }
+        }
+        val rows = (ids.size + cols - 1) / cols
+        val h = ((availH - (rows - 1) * gap) / rows).coerceAtMost(68f)
+        val w = ((availW - (cols - 1) * gap) / cols).coerceAtMost(340f)
+        val gridW = cols * w + (cols - 1) * gap
+        val gridH = rows * h + (rows - 1) * gap
+        val x0 = sideL + (availW - gridW) / 2f
+        val y0 = top + (availH - gridH) / 2f
+        ids.forEachIndexed { i, id ->
+            val s = states[id] ?: return@forEachIndexed
+            Box(Modifier.offset((x0 + (i % cols) * (w + gap)).dp, (y0 + (i / cols) * (h + gap)).dp).size(w.dp, h.dp)) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalUnit provides h / 58f) {
+                    ConnectivityRow(id, s, tiles, host, Modifier.fillMaxSize())
+                }
+            }
+        }
+    }
+}
