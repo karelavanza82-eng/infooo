@@ -93,7 +93,6 @@ class LockActions(
     val unlock: () -> Unit,
     val toggleTorch: () -> Unit,
     val openCamera: () -> Unit,
-    val pickWallpaper: () -> Unit,
 )
 
 /**
@@ -174,12 +173,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             delay(1_000L)
         }
     }
-    LaunchedEffect(wallpaper, launcherSettings.blurEffect) {
+    LaunchedEffect(wallpaper, launcherSettings.blurEffect, activeGlassMode) {
         val source = wallpaper
-        // The global glass switch must control lock-screen cards too. Previously the lock
-        // backdrop was blurred unconditionally, so notifications stayed frosted when blur
-        // was switched off in Settings.
-        backdrop.blurred = if (source == null || !launcherSettings.blurEffect) {
+        // Lock Screen follows the selected global material: Liquid samples the sharp Home
+        // wallpaper; only Frosted is allowed to generate a blurred backdrop.
+        backdrop.blurred = if (source == null || activeGlassMode != GlassMode.Frosted || !launcherSettings.blurEffect) {
             null
         } else {
             withContext(Dispatchers.Default) { blurForGlass(source) }
@@ -206,7 +204,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // Liquid Glass must remain active even when the user turns wallpaper blur off.
             // In that case the same sharp wallpaper feeds both shader inputs: the lens and
             // rim still refract it, while the flat body stays clear instead of falling back.
-            val sampled = if (launcherSettings.blurEffect) backdrop.blurred ?: sharp else sharp
+            val sampled = if (activeGlassMode == GlassMode.Frosted && launcherSettings.blurEffect) backdrop.blurred ?: sharp else sharp
             val body = runCatching {
                 if (sampled.width == sharp.width && sampled.height == sharp.height) sampled
                 else Bitmap.createScaledBitmap(

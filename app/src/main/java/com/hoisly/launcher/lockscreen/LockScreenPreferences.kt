@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
  */
 data class LockScreenPreferences(
     val enabled: Boolean = false,
-    /** Wallpaper picked by the user; empty = the system wallpaper. */
+    /** Legacy field retained for migration only; Lock Screen always follows the Home/System wallpaper. */
     val wallpaperUri: String = "",
     /** 0 = almost fully transparent glass clock, 1 = bright solid white clock. */
     val clockBrightness: Float = DEFAULT_CLOCK_BRIGHTNESS,
@@ -112,7 +112,7 @@ data class LockScreenPreferences(
             val d = LockScreenPreferences()
             mutable.value = LockScreenPreferences(
                 enabled = p.getBoolean(KEY_ENABLED, d.enabled),
-                wallpaperUri = p.getString(KEY_WALLPAPER, d.wallpaperUri) ?: d.wallpaperUri,
+                wallpaperUri = "",
                 clockBrightness = p.getFloat(KEY_BRIGHTNESS, d.clockBrightness),
                 clockOffsetY = p.getFloat(KEY_CLOCK_OFFSET, d.clockOffsetY),
                 clockWidthFraction = p.getFloat(KEY_CLOCK_WIDTH, d.clockWidthFraction),
@@ -153,7 +153,7 @@ data class LockScreenPreferences(
         private fun write(context: Context, n: LockScreenPreferences) {
             context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
                 .putBoolean(KEY_ENABLED, n.enabled)
-                .putString(KEY_WALLPAPER, n.wallpaperUri)
+                .remove(KEY_WALLPAPER)
                 .putFloat(KEY_BRIGHTNESS, n.clockBrightness)
                 .putFloat(KEY_CLOCK_OFFSET, n.clockOffsetY)
                 .putFloat(KEY_CLOCK_WIDTH, n.clockWidthFraction)
