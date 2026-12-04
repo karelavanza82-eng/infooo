@@ -588,5 +588,4 @@
     <string name="privacy_desc">iOS Keyboard never logs keystrokes, passwords, or personal data. No analytics or tracking.</string>
     <string name="version_title">Version</string>
     <string name="license_title">Open Source License</string>
-    <string name="hoisly_keyboard_name">Hoisly</string>
 </resources>
