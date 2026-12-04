@@ -1,7 +1,13 @@
 package com.hoisly.launcher.lockscreen
 
 import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 
 /**
  * Elastic "liquid" bottom edge used while swiping up to unlock: instead of a flat horizontal
@@ -52,4 +58,23 @@ fun elasticUnlockShape(bulgeHeightPx: Float, widthFraction: Float = 0.62f): Shap
         0f, h,
     )
     close()
+}
+
+/**
+ * Silhouette of the lock sheet while it is pulled up, like iOS: the bottom edge stays flat and
+ * straight and only the two bottom corners are rounded by [bottomRadiusPx] (0f = resting, square).
+ */
+fun liftedSheetShape(bottomRadiusPx: Float): Shape = object : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val r = bottomRadiusPx.coerceIn(0f, minOf(size.width, size.height) / 2f)
+        return Outline.Rounded(
+            RoundRect(
+                left = 0f, top = 0f, right = size.width, bottom = size.height,
+                topLeftCornerRadius = CornerRadius.Zero,
+                topRightCornerRadius = CornerRadius.Zero,
+                bottomRightCornerRadius = CornerRadius(r, r),
+                bottomLeftCornerRadius = CornerRadius(r, r),
+            )
+        )
+    }
 }

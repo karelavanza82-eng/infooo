@@ -46,6 +46,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -265,10 +266,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // The whole lock screen is a "sheet": it slides up with the finger and its bottom edge is a
             // rounded bottom edge (curved sides) with the real wallpaper showing underneath.
             val lift = maxOf(dragDistance, settle.value)
-            // During an upward pull the whole lock UI behaves like one elastic glass sheet.
-            // Its lower boundary rises into a soft centre curve while the wallpaper stays fixed.
-            val lowerCurve = (lift * 0.24f).coerceIn(0f, with(LocalDensity.current) { 92.dp.toPx() })
-            val sheetShape = remember(lowerCurve) { elasticUnlockShape(lowerCurve, widthFraction = 0.78f) }
+            // During an upward pull the lock UI is one glass sheet: flat bottom edge, big rounded bottom
+            // corners (like the iOS reference), the wallpaper stays fixed behind it.
+            val cornerPx = (lift * 1.4f).coerceIn(0f, with(LocalDensity.current) { 48.dp.toPx() })
+            val sheetShape = remember(cornerPx) { liftedSheetShape(cornerPx) }
             // Behind the sheet: the real wallpaper, as-is (no blur, no dimming), so the revealed area follows it live.
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 if (current != null) Image(current, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -285,14 +286,25 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         ambientShadowColor = androidx.compose.ui.graphics.Color.Black
                         spotShadowColor = androidx.compose.ui.graphics.Color.Black
                     }
-                    // A single hairline follows the same elastic silhouette; it is an edge
-                    // highlight, not a rectangular panel behind the lock-screen contents.
+                    // Glass veil: while the sheet is lifted it turns a little milky/bright so it reads as glass.
+                    .drawBehind {
+                        val k = (lift / (unlockThresholdPx * 1.2f)).coerceIn(0f, 1f)
+                        if (k > 0f) {
+                            drawRect(
+                                Brush.verticalGradient(
+                                    0f to Color.White.copy(alpha = 0.05f * k),
+                                    1f to Color.White.copy(alpha = 0.16f * k),
+                                )
+                            )
+                        }
+                    }
+                    // Rim that follows the rounded silhouette: bright at the lower corners and edge while lifted.
                     .border(
-                        width = 0.8.dp,
+                        width = if (lift > 1f) 1.4.dp else 0.8.dp,
                         brush = Brush.verticalGradient(
                             0f to Color.White.copy(alpha = 0.20f),
                             0.72f to Color.White.copy(alpha = 0.07f),
-                            1f to Color.White.copy(alpha = if (lift > 1f) 0.58f else 0.10f),
+                            1f to Color.White.copy(alpha = if (lift > 1f) 0.85f else 0.10f),
                         ),
                         shape = sheetShape,
                     )

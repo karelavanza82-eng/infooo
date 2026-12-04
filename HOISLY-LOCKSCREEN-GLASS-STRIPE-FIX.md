@@ -12,3 +12,8 @@ Perubahan:
 - `LockScreenClock.kt`: angka jam digambar sebagai kaca (isi putih memudar ke bawah + bevel dalam + garis tipis luar).
 
 Belum dibuild/diuji di lingkungan ini (tidak ada Gradle/jaringan); tolong build lewat GitHub Actions / Android Studio.
+
+## Swipe up: sudut bawah melengkung + kaca terlihat
+- `ElasticUnlockShape.kt`: fungsi baru `liftedSheetShape(bottomRadiusPx)` = tepi bawah lurus, dua sudut bawah membulat.
+- `LockScreenRoot.kt`: radius sudut naik mengikuti tarikan (maks 48dp); sheet diberi lapisan kaca tipis (veil) dan garis tepi
+  yang lebih terang di bawah/sudut saat ditarik.
