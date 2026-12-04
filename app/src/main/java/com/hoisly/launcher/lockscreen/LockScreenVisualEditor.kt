@@ -1,5 +1,9 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,18 +53,22 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import android.view.WindowManager
 import com.hoisly.launcher.R
+import com.hoisly.launcher.ui.glass.GlassProfile
+import com.hoisly.launcher.ui.glass.glass
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class StudioPage { HOME, CLOCK, WIDGETS, NOTIFICATIONS, WALLPAPER }
+private enum class StudioPage { HOME, CLOCK, DATE, WALLPAPER, SHORTCUTS, WIDGETS, NOTIFICATIONS }
 
 @Composable
 internal fun LockScreenVisualEditor(
     prefs: LockScreenPreferences,
     onWallpaper: () -> Unit,
     onDismiss: () -> Unit,
+    onToggleTorch: () -> Unit,
+    onCamera: () -> Unit,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -74,18 +82,11 @@ internal fun LockScreenVisualEditor(
         }
     }
     val wallpaper by rememberLockWallpaper(prefs.wallpaperUri)
-    var blurredWallpaper by remember { mutableStateOf<ImageBitmap?>(null) }
-    var studioRootSize by remember { mutableStateOf(IntSize.Zero) }
-    var studioPanelPosition by remember { mutableStateOf(Offset.Zero) }
-    LaunchedEffect(wallpaper) {
-        val source = wallpaper
-        blurredWallpaper = if (source == null) null else withContext(Dispatchers.Default) { blurForGlass(source) }
-    }
-    LaunchedEffect(Unit) {
-        // This Studio intentionally exposes one stable clock face/font until more styles are ready.
-        LockScreenPreferences.update(context) { it.copy(clockFont = "original", clockStyle = "preset") }
-    }
-    var page by remember { mutableStateOf(StudioPage.HOME) }
+    // Never reset a user's saved clock choices when opening the editor.
+    var page by remember { mutableStateOf(StudioPage.CLOCK) }
+    var shortcutTab by remember { mutableStateOf("Kontrol") }
+    var datePattern by remember { mutableStateOf(prefs.datePattern) }
+    var customDateOrder by remember { mutableStateOf(listOf("Hari", "Tanggal", "Bulan", "Tahun")) }
     var clockText by remember { mutableStateOf("09:41") }
     var offsetY by remember { mutableFloatStateOf(prefs.clockOffsetY) }
     var width by remember { mutableFloatStateOf(prefs.clockWidthFraction) }
@@ -109,7 +110,7 @@ internal fun LockScreenVisualEditor(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .02f)).onSizeChanged { studioRootSize = it }) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .02f))) {
             // Full-screen lock-screen canvas: the wallpaper remains the dominant surface.
             if (wallpaper != null) {
                 Image(wallpaper!!, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -127,15 +128,23 @@ internal fun LockScreenVisualEditor(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Kustomisasi", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("‹", color = Color.White, fontSize = 27.sp, modifier = Modifier
+                        .clip(CircleShape).background(Color.Black.copy(alpha = .24f))
+                        .clickable { if (page == StudioPage.CLOCK) onDismiss() else page = StudioPage.CLOCK }
+                        .padding(horizontal = 12.dp, vertical = 3.dp))
                     Spacer(Modifier.weight(1f))
-                    Text("Selesai", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = .15f))
-                            .clickable(onClick = onDismiss).padding(horizontal = 16.dp, vertical = 8.dp))
+                    Text(pageTitle(page), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Text("✓", color = Color(0xFF303438), fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = .94f))
+                            .clickable(onClick = onDismiss).padding(horizontal = 10.dp, vertical = 5.dp))
                 }
                 Spacer(Modifier.height(24.dp))
-                Text(SimpleDateFormat("EEEE, d MMM", Locale("id", "ID")).format(Date()),
-                    color = Color.White.copy(alpha = .82f), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(SimpleDateFormat(datePattern, Locale("id", "ID")).format(Date()),
+                    color = Color.White.copy(alpha = .92f), fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = .20f))
+                        .border(1.dp, Color.White.copy(alpha = .55f), RoundedCornerShape(18.dp))
+                        .clickable { page = StudioPage.DATE }.padding(horizontal = 24.dp, vertical = 7.dp))
                 Spacer(Modifier.height(12.dp))
                 Box(
                     Modifier.fillMaxWidth().height((screenHeightDp * .40f).dp)
@@ -178,19 +187,11 @@ internal fun LockScreenVisualEditor(
                     .navigationBarsPadding()
                     .padding(horizontal = 12.dp, vertical = 8.dp)
                     .heightIn(min = 250.dp, max = 440.dp)
-                    .clip(RoundedCornerShape(30.dp))
-                    .onGloballyPositioned { studioPanelPosition = it.positionInRoot() }
-                    .drawBehind {
-                        val image = blurredWallpaper
-                        val root = studioRootSize
-                        if (image != null && root.width > 0 && root.height > 0) {
-                            val scale = max(root.width.toFloat() / image.width, root.height.toFloat() / image.height)
-                            val srcW = (root.width / scale).roundToInt().coerceIn(1, image.width)
-                            val srcH = (root.height / scale).roundToInt().coerceIn(1, image.height)
-                            drawImage(image, srcOffset = IntOffset((image.width-srcW)/2, (image.height-srcH)/2), srcSize = IntSize(srcW, srcH), dstOffset = IntOffset(-studioPanelPosition.x.roundToInt(), -studioPanelPosition.y.roundToInt()), dstSize = root, filterQuality = FilterQuality.Medium)
-                        } else drawRect(Color.Black.copy(alpha = .20f))
-                        drawRect(Color(0x33131D24))
-                    }
+                    .glass(
+                        shape = RoundedCornerShape(30.dp),
+                        tint = Color(0x33131D24),
+                        profile = GlassProfile.Panel,
+                    )
                     .border(1.dp, Color.White.copy(alpha = .24f), RoundedCornerShape(30.dp))
                     .padding(horizontal = 18.dp, vertical = 14.dp)
                     .verticalScroll(rememberScrollState()),
@@ -207,32 +208,56 @@ internal fun LockScreenVisualEditor(
                 }
                 when (page) {
                     StudioPage.HOME -> {
-                        StudioDestination("Font & Warna", "Font jam, warna, ukuran, posisi, efek kaca dan format waktu", "Aa") { page = StudioPage.CLOCK }
-                        StudioDestination("Wallpaper", "Pilih wallpaper, atur sumber dan tampilan latar", "▧") { page = StudioPage.WALLPAPER }
-                        StudioDestination("Widget", "Tambah atau sembunyikan widget yang didukung perangkat", "▦") { page = StudioPage.WIDGETS }
-                        StudioDestination("Notifikasi", "Atur tampilan notifikasi asli pada layar kunci", "☷") { page = StudioPage.NOTIFICATIONS }
+                        StudioDestination("Font & Warna", "Gaya angka, warna, ukuran, transparansi dan material", "12") { page = StudioPage.CLOCK }
+                        StudioDestination("Tanggal", "Format, susunan dan teks tanggal", "31") { page = StudioPage.DATE }
+                        StudioDestination("Wallpaper", "Foto, warna, gradien dan wallpaper sistem", "▧") { page = StudioPage.WALLPAPER }
+                        StudioDestination("Tombol Layar Kunci", "Kontrol, pintasan dan aplikasi", "⌘") { page = StudioPage.SHORTCUTS }
+                        StudioDestination("Widget", "Widget yang tersedia pada perangkat", "▦") { page = StudioPage.WIDGETS }
+                        StudioDestination("Notifikasi", "Tampilan notifikasi asli pada layar kunci", "☷") { page = StudioPage.NOTIFICATIONS }
                     }
                     StudioPage.CLOCK -> {
-                        EditorLabel("FONT")
-                        ChoiceBox("09:41", true, Modifier.fillMaxWidth(), font = FontFamily(Font(R.font.hoisly_lock_clock))) { }
+                        EditorLabel("GAYA ANGKA")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            ChoiceBox("12⁴", prefs.clockFont == "original", Modifier.weight(1f), font = FontFamily(Font(R.font.hoisly_lock_clock))) { LockScreenPreferences.update(context) { it.copy(clockFont = "original") } }
+                            ChoiceBox("12", prefs.clockFont == "sf", Modifier.weight(1f)) { LockScreenPreferences.update(context) { it.copy(clockFont = "sf") } }
+                            ChoiceBox("12", prefs.clockFont == "rothe", Modifier.weight(1f)) { LockScreenPreferences.update(context) { it.copy(clockFont = "rothe") } }
+                            ChoiceBox("12", prefs.clockFont == "disclaimer", Modifier.weight(1f)) { LockScreenPreferences.update(context) { it.copy(clockFont = "disclaimer") } }
+                        }
                         Text("Sentuh lalu cubit atau renggangkan jam pada preview untuk mengubah ukurannya. Geser untuk memindahkan posisi.",
                             color = Color.White.copy(alpha = .70f), fontSize = 12.sp)
                         EditorLabel("POSISI JAM")
                         Text("Geser jam langsung pada preview untuk mengatur posisinya.", color = Color.White.copy(alpha = .70f), fontSize = 12.sp)
                         EditorLabel("WARNA")
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            listOf("white" to Color.White, "black" to Color(0xFF08090B), "ice" to Color(0xFFD9F4FF), "mint" to Color(0xFFB9FFD9),
-                                "blue" to Color(0xFF9FCBFF), "violet" to Color(0xFFD7C2FF), "amber" to Color(0xFFFFE2AE)).forEach { (id, color) ->
-                                Box(Modifier.size(31.dp).clip(CircleShape).background(color)
+                            listOf("white" to Color.White, "black" to Color(0xFF08090B), "rainbow" to Color(0xFFBFA0FF), "ice" to Color(0xFFFFD85F),
+                                "amber" to Color(0xFFF4B9A5), "violet" to Color(0xFFE991B9)).forEach { (id, color) ->
+                                Box(Modifier.size(31.dp).clip(CircleShape).background(
+                                    if (id == "rainbow") Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red))
+                                    else Brush.linearGradient(listOf(color, color))
+                                )
                                     .then(if (id == "black" || prefs.clockTint == id) Modifier.border(if (prefs.clockTint == id) 2.dp else 1.dp, Color.White.copy(alpha = if (prefs.clockTint == id) 1f else .55f), CircleShape) else Modifier)
                                     .clickable { LockScreenPreferences.update(context) { it.copy(clockTint = id) } })
                             }
                         }
+                        EditorLabel("UKURAN / LEBAR JAM")
+                        Slider(value = width, onValueChange = {
+                            width = it
+                            LockScreenPreferences.update(context) { p -> p.copy(clockWidthFraction = it) }
+                        }, valueRange = .45f..1f)
+                        EditorLabel("TINGGI JAM")
+                        Slider(value = height, onValueChange = {
+                            height = it
+                            LockScreenPreferences.update(context) { p -> p.copy(clockHeightFraction = it) }
+                        }, valueRange = .18f.. .55f)
                         EditorLabel("TRANSPARANSI / CAHAYA")
                         Slider(value = brightness, onValueChange = {
                             brightness = it
                             LockScreenPreferences.update(context) { p -> p.copy(clockBrightness = it) }
                         }, valueRange = 0f..1f)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ChoiceBox("Kaca", prefs.clockStyle != "minimal", Modifier.weight(1f)) { LockScreenPreferences.update(context) { it.copy(clockStyle = "glass") } }
+                            ChoiceBox("Solid", prefs.clockStyle == "minimal", Modifier.weight(1f)) { LockScreenPreferences.update(context) { it.copy(clockStyle = "minimal") } }
+                        }
                         EditorLabel("FORMAT WAKTU")
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             ChoiceBox("12 jam", !prefs.is24Hour, Modifier.weight(1f)) {
@@ -240,6 +265,63 @@ internal fun LockScreenVisualEditor(
                             }
                             ChoiceBox("24 jam", prefs.is24Hour, Modifier.weight(1f)) {
                                 LockScreenPreferences.update(context) { it.copy(is24Hour = true) }
+                            }
+                        }
+                    }
+                    StudioPage.DATE -> {
+                        EditorLabel("FORMAT TANGGAL")
+                        listOf("EEEE, d MMMM yyyy", "EEEE, d MMMM", "EEE, d MMM", "dd/MM/yyyy", "MMMM d, yyyy").forEach { pattern ->
+                            ChoiceBox(SimpleDateFormat(pattern, Locale("id", "ID")).format(Date()), datePattern == pattern, Modifier.fillMaxWidth()) {
+                                datePattern = pattern
+                                LockScreenPreferences.update(context) { it.copy(datePattern = pattern) }
+                            }
+                        }
+                        EditorLabel("SUSUNAN TANGGAL")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf("Hari", "Tanggal", "Bulan", "Tahun").forEach { token ->
+                                ChoiceBox(token, token in customDateOrder, Modifier.weight(1f)) {
+                                    customDateOrder = if (token in customDateOrder) customDateOrder - token else customDateOrder + token
+                                }
+                            }
+                        }
+                        Text(customDateOrder.joinToString(" · "), color = Color.White.copy(alpha = .78f), fontSize = 11.sp)
+                    }
+                    StudioPage.SHORTCUTS -> {
+                        EditorLabel("TOMBOL LAYAR KUNCI")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Kontrol", "Pintasan", "Aplikasi").forEach { tab ->
+                                ChoiceBox(tab, shortcutTab == tab, Modifier.weight(1f)) { shortcutTab = tab }
+                            }
+                        }
+                        val controls = when (shortcutTab) {
+                            "Kontrol" -> listOf("Senter", "Kamera", "Timer", "Kalkulator", "Telepon", "Pesan", "Musik", "Kalender", "Browser", "Pengaturan")
+                            "Pintasan" -> listOf("Senter", "Kamera", "Timer", "Kalender")
+                            else -> emptyList()
+                        }
+                        if (shortcutTab == "Aplikasi") {
+                            Text("Aplikasi terpasang dapat dipilih dari daftar aplikasi Android.", color = Color.White.copy(alpha = .75f), fontSize = 12.sp)
+                            StudioAction("Buka pemilih aplikasi", onClick = { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) } })
+                        } else {
+                            controls.chunked(4).forEach { items ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    items.forEach { item ->
+                                        StudioTarget(item, false, Modifier.weight(1f)) {
+                                            when (item) {
+                                                "Senter" -> onToggleTorch()
+                                                "Kamera" -> onCamera()
+                                                "Timer" -> runCatching { context.startActivity(android.content.Intent(android.provider.AlarmClock.ACTION_SET_TIMER)) }
+                                                "Kalkulator" -> runCatching { context.startActivity(android.content.Intent("android.intent.action.MAIN").addCategory("android.intent.category.APP_CALCULATOR")) }
+                                                "Telepon" -> runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL)) }
+                                                "Pesan" -> runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_APP_MESSAGING)) }
+                                                "Musik" -> runCatching { context.startActivity(android.content.Intent.makeMainSelectorActivity(android.content.Intent.ACTION_MAIN, android.content.Intent.CATEGORY_APP_MUSIC)) }
+                                                "Kalender" -> runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.provider.CalendarContract.CONTENT_URI)) }
+                                                "Browser" -> runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com"))) }
+                                                "Pengaturan" -> runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) }
+                                            }
+                                        }
+                                    }
+                                    repeat(4 - items.size) { Spacer(Modifier.weight(1f)) }
+                                }
                             }
                         }
                     }
@@ -270,11 +352,21 @@ internal fun LockScreenVisualEditor(
                         }
                     }
                     StudioPage.WALLPAPER -> {
-                        EditorLabel("WALLPAPER")
+                        EditorLabel("KATEGORI WALLPAPER")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Foto", "Warna", "Gradien", "Cuaca").forEachIndexed { index, item ->
+                                ChoiceBox(item, index == 0, Modifier.weight(1f)) { if (index == 0) onWallpaper() }
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().height(110.dp), contentAlignment = Alignment.Center) {
+                            if (wallpaper != null) Image(wallpaper!!, null, Modifier.fillMaxHeight().aspectRatio(.56f).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                            else Text("Wallpaper sistem", color = Color.White)
+                        }
                         StudioAction("Pilih wallpaper dari galeri", onWallpaper)
                         if (prefs.wallpaperUri.isNotBlank()) StudioAction("Gunakan wallpaper sistem") {
                             LockScreenPreferences.update(context) { it.copy(wallpaperUri = "") }
                         }
+                        Text("Perubahan wallpaper mengikuti sumber wallpaper lockscreen dan backdrop Liquid Glass HOISLY.", color = Color.White.copy(alpha = .7f), fontSize = 11.sp)
                     }
                 }
             }
@@ -357,6 +449,8 @@ private fun EditorLabel(text: String) {
 private fun pageTitle(page: StudioPage) = when (page) {
     StudioPage.HOME -> "Studio Layar Kunci"
     StudioPage.CLOCK -> "Font & Warna"
+    StudioPage.DATE -> "Tanggal"
+    StudioPage.SHORTCUTS -> "Tombol Layar Kunci"
     StudioPage.WIDGETS -> "Widget"
     StudioPage.NOTIFICATIONS -> "Notifikasi"
     StudioPage.WALLPAPER -> "Wallpaper"

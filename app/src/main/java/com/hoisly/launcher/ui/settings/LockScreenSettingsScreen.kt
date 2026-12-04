@@ -46,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.hoisly.launcher.lockscreen.LockScreenActivity
 import com.hoisly.launcher.lockscreen.LockScreenPreferences
-import com.hoisly.launcher.lockscreen.LockScreenVisualEditor
 
 /**
  * Lock Screen settings: choose a preset, preview it over the active wallpaper, and mix independent
@@ -58,7 +57,6 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     LockScreenPreferences.init(context)
     val prefs by LockScreenPreferences.state.collectAsState()
     val status by LockScreenPreferences.lastLaunch.collectAsState()
-    var showVisualEditor by remember { mutableStateOf(false) }
     var pinPage by remember { mutableStateOf(false) }
     var pinAction by remember { mutableStateOf("change") }
     var oldPin by remember { mutableStateOf("") }
@@ -117,37 +115,28 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
             }
             SectionFooter("Ganti PIN memerlukan PIN lama. Reset akan menghapus PIN Hoisly setelah PIN lama diverifikasi. Sakelar ON/OFF hanya mengatur PIN internal Hoisly, bukan keamanan layar kunci Android.")
         }
-        item { SectionHeader("Tampilan & mix and match") }
+        item { SectionHeader("Tampilan Lock Screen") }
         item {
             SettingsCard {
-                NavRow(Icons.Rounded.Image, "Buka editor visual lockscreen", onClick = { showVisualEditor = true })
+                Text("Posisi jam", modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), fontWeight = FontWeight.SemiBold)
+                Text("Geser untuk menaikkan atau menurunkan jam agar tidak tertutup Dynamic Island.", modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${prefs.clockOffsetY.toInt()} dp", modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium)
+                IosSlider(
+                    value = prefs.clockOffsetY,
+                    onValueChange = { v -> LockScreenPreferences.update(context) { it.copy(clockOffsetY = v) } },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    valueRange = 0f..120f,
+                )
                 NavRow(Icons.Rounded.Image, "Ganti wallpaper", onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) })
                 if (prefs.wallpaperUri.isNotBlank()) {
                     NavRow(Icons.Rounded.Wallpaper, "Pakai wallpaper sistem", onClick = { LockScreenPreferences.update(context) { it.copy(wallpaperUri = "") } })
                 }
                 NavRow(Icons.Rounded.Lock, "Pratinjau Lock Screen", onClick = { launchLockScreenPreview(context, edit = false) })
-                SwitchRow("Tampilkan tanggal", prefs.showDate, { v -> LockScreenPreferences.update(context) { it.copy(showDate = v) } }, "Pisahkan tanggal dari tema preset.")
-                SwitchRow("Widget baterai / cuaca", prefs.showWidgets, { v -> LockScreenPreferences.update(context) { it.copy(showWidgets = v) } }, "Komponen widget dapat diaktifkan terpisah.")
-                SwitchRow("Widget musik", prefs.showMusic, { v -> LockScreenPreferences.update(context) { it.copy(showMusic = v) } }, "Tampilkan kartu musik saat ada pemutar.")
-                SwitchRow("Notifikasi", prefs.showNotifications, { v -> LockScreenPreferences.update(context) { it.copy(showNotifications = v) } }, "Tampilkan tumpukan notifikasi.")
-                SegmentedControl(
-                    options = listOf("Glass", "Compact"),
-                    selectedIndex = if (prefs.notificationStyle == "compact") 1 else 0,
-                    onSelect = { index -> LockScreenPreferences.update(context) { it.copy(notificationStyle = if (index == 1) "compact" else "glass") } },
-                )
-                NavRow(Icons.Rounded.Refresh, "Atur ulang tampilan", onClick = { LockScreenPreferences.reset(context) })
             }
-            SectionFooter("Atur font, warna, lebar, tinggi, dan posisi jam melalui editor visual. Status terakhir: $status")
+            SectionFooter("Warna jam akan menyesuaikan wallpaper secara otomatis.")
         }
     }
 
-    if (showVisualEditor) {
-        LockScreenVisualEditor(
-            prefs = prefs,
-            onWallpaper = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
-            onDismiss = { showVisualEditor = false },
-        )
-    }
 
     if (pinPage) {
         SettingsPage(

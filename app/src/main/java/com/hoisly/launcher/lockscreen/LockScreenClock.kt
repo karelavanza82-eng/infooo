@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -110,13 +112,42 @@ fun GlassClock(
     )
 }
 
+
+/** Derive a wallpaper-aware clock ink: use a harmonious hue from the wallpaper and
+ * choose a dark/light luminance opposite to the sampled background for legibility. */
+fun adaptiveLockClockTint(wallpaper: ImageBitmap?): Color {
+    if (wallpaper == null || wallpaper.width <= 0 || wallpaper.height <= 0) return Color.White
+    return runCatching {
+        val pixels = wallpaper.toPixelMap()
+        var red = 0.0; var green = 0.0; var blue = 0.0; var count = 0
+        val stepX = (wallpaper.width / 24).coerceAtLeast(1)
+        val stepY = (wallpaper.height / 32).coerceAtLeast(1)
+        for (y in stepY until wallpaper.height step stepY) {
+            for (x in stepX until wallpaper.width step stepX) {
+                val c = pixels[x, y]
+                red += c.red; green += c.green; blue += c.blue; count++
+            }
+        }
+        val r = (red / count).toFloat(); val g = (green / count).toFloat(); val b = (blue / count).toFloat()
+        val luminance = .2126f * r + .7152f * g + .0722f * b
+        val hsv = FloatArray(3)
+        android.graphics.Color.RGBToHSV((r * 255).toInt(), (g * 255).toInt(), (b * 255).toInt(), hsv)
+        hsv[1] = hsv[1].coerceIn(.28f, .58f)
+        hsv[2] = if (luminance > .52f) .24f else .94f
+        Color(android.graphics.Color.HSVToColor(hsv))
+    }.getOrDefault(Color.White)
+}
+
 fun lockClockTint(id: String): Color = when (id) {
     "black" -> Color(0xFF08090B)
-    "ice" -> Color(0xFFD9F4FF)
-    "mint" -> Color(0xFFB9FFD9)
+    "ice" -> Color(0xFFFFD85F)
+    "mint" -> Color(0xFFE86FB7)
     "blue" -> Color(0xFF9FCBFF)
-    "violet" -> Color(0xFFD7C2FF)
-    "amber" -> Color(0xFFFFE2AE)
+    "violet" -> Color(0xFFE991B9)
+    "amber" -> Color(0xFFF4B9A5)
+    "pink" -> Color(0xFFFFA8C8)
+    "rose" -> Color(0xFFE98AC5)
+    "rainbow" -> Color(0xFFB5A4FF)
     else -> Color.White
 }
 

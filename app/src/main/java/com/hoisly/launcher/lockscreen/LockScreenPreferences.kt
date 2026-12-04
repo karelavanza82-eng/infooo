@@ -49,6 +49,8 @@ data class LockScreenPreferences(
     val showDate: Boolean = true,
     /** User-selected lock-screen clock format. */
     val is24Hour: Boolean = false,
+    /** User-selected date presentation pattern. */
+    val datePattern: String = "EEEE, d MMM",
 ) {
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
@@ -62,6 +64,7 @@ data class LockScreenPreferences(
         clockFont = clockFont.takeIf { it in setOf("original", "sf", "rothe", "disclaimer", "hy") } ?: "original",
         clockStyle = clockStyle.takeIf { it in setOf("preset", "glass", "minimal") } ?: "preset",
         notificationStyle = notificationStyle.takeIf { it in setOf("glass", "compact") } ?: "glass",
+        datePattern = datePattern.takeIf { it in setOf("EEEE, d MMM", "EEEE, d MMMM yyyy", "EEEE, d MMMM", "EEE, d MMM", "dd/MM/yyyy", "MMMM d, yyyy") } ?: "EEEE, d MMM",
     )
 
     companion object {
@@ -86,6 +89,7 @@ data class LockScreenPreferences(
         private const val KEY_NOTIFICATION_STYLE = "notification_style"
         private const val KEY_SHOW_DATE = "show_date"
         private const val KEY_24_HOUR = "clock_24_hour"
+        private const val KEY_DATE_PATTERN = "date_pattern_v1"
         private const val LEGACY_KEY_PIN_HASH = "hoisly_pin_hash"
 
         private val mutable = MutableStateFlow(LockScreenPreferences())
@@ -125,6 +129,7 @@ data class LockScreenPreferences(
                 notificationStyle = p.getString(KEY_NOTIFICATION_STYLE, d.notificationStyle) ?: d.notificationStyle,
                 showDate = p.getBoolean(KEY_SHOW_DATE, d.showDate),
                 is24Hour = p.getBoolean(KEY_24_HOUR, d.is24Hour),
+                datePattern = p.getString(KEY_DATE_PATTERN, d.datePattern) ?: d.datePattern,
             ).normalized()
             // The Hoisly-only PIN was removed: drop any stored hash.
             if (p.contains(LEGACY_KEY_PIN_HASH) || p.contains(LEGACY_KEY_SHIZUKU_LOCK)) {
@@ -165,6 +170,7 @@ data class LockScreenPreferences(
                 .putString(KEY_NOTIFICATION_STYLE, n.notificationStyle)
                 .putBoolean(KEY_SHOW_DATE, n.showDate)
                 .putBoolean(KEY_24_HOUR, n.is24Hour)
+                .putString(KEY_DATE_PATTERN, n.datePattern)
                 .apply()
         }
     }
@@ -189,4 +195,4 @@ const val MIN_CLOCK_HEIGHT_FRACTION = 0.18f
 const val MAX_CLOCK_HEIGHT_FRACTION = 0.55f
 const val DEFAULT_CLOCK_HEIGHT_FRACTION = 0.36f
 const val DEFAULT_CLOCK_TINT = "white"
-val CLOCK_TINTS = setOf("white", "black", "ice", "mint", "blue", "violet", "amber")
+val CLOCK_TINTS = setOf("white", "black", "ice", "mint", "blue", "violet", "amber", "pink", "rose", "rainbow")

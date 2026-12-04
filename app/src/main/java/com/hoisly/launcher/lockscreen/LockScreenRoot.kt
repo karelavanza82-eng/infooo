@@ -147,6 +147,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val mediaList by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
     val wallpaper by rememberLockWallpaper(prefs.wallpaperUri)
+    val adaptiveClockTint = remember(wallpaper) { adaptiveLockClockTint(wallpaper) }
     val battery = rememberBattery(context)
     val preset = LockPreset.from(prefs.preset)
     val weather = rememberLockWeather()
@@ -156,8 +157,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val scope = rememberCoroutineScope()
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(settingsSignal > 0) }
     var showPinGate by remember { mutableStateOf(false) }
+    var showCustomization by remember { mutableStateOf(false) }
+    LaunchedEffect(settingsSignal) { if (settingsSignal > 0) showCustomization = true }
     // PIN OFF skips only the app-level PIN gate; it does not disable or replace Android Keyguard.
     // The existing lock-screen exit and Home hand-off still run through the normal unlock action.
     val requestUnlock = {
@@ -174,7 +176,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         UnlockMotion.playLock(exitProgress, request.speedPercent)
         exitDone()
     }
-    LaunchedEffect(settingsSignal) { if (settingsSignal > 0) showSettings = true }
     LaunchedEffect(Unit) {
         while (true) {
             currentTime = LocalDateTime.now()
@@ -195,9 +196,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     LaunchedEffect(notifications.size) { if (notifications.size <= 1) expanded = false }
 
     val clock = remember(currentTime.hour, currentTime.minute, prefs.is24Hour) { clockParts(currentTime.hour, currentTime.minute, is24Hour = prefs.is24Hour) }
-    val dateText = remember(currentTime.toLocalDate()) {
+    val dateText = remember(currentTime.toLocalDate(), prefs.datePattern) {
         val locale = Locale.getDefault()
-        SimpleDateFormat("EEEE, d MMM", locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
+        SimpleDateFormat(prefs.datePattern, locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
     }
     val presetDate = remember(currentTime.toLocalDate()) { SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date()) }
     val dayName = remember(currentTime.toLocalDate()) {
@@ -245,7 +246,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         BoxWithConstraints(
             Modifier.fillMaxSize().background(Color.Black)
                 .onSizeChanged { backdrop.rootSize = it }
-                .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}, onLongClick = { showSettings = true })
+                .combinedClickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                    onLongClick = { showCustomization = true },
+                )
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
                         onDragEnd = {
@@ -432,17 +438,17 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 }
             }
             }
-            if (showSettings) LockQuickSettings(prefs, onWallpaper = actions.pickWallpaper, onDismiss = { showSettings = false })
+            }
+            if (showCustomization) {
+                LockScreenVisualEditor(
+                    prefs = prefs,
+                    onWallpaper = actions.pickWallpaper,
+                    onDismiss = { showCustomization = false },
+                    onToggleTorch = actions.toggleTorch,
+                    onCamera = actions.openCamera,
+                )
             }
         }
     }
 }
 
-/**
- * The only lock-screen settings left: change the wallpaper (or go back to the system one) and
- * make the glass clock more transparent or brighter.
- */
-@Composable
-private fun LockQuickSettings(prefs: LockScreenPreferences, onWallpaper: () -> Unit, onDismiss: () -> Unit) {
-    LockScreenVisualEditor(prefs = prefs, onWallpaper = onWallpaper, onDismiss = onDismiss)
-}
