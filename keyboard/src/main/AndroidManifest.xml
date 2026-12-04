@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <application>
+        <service
+            android:name="org.iosclone.keyboard.service.IOSInputMethodService"
+            android:label="@string/kbd_ime_name"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/kbd_method" />
+        </service>
+        <service
+            android:name="org.iosclone.keyboard.spell.IOSSpellCheckerService"
+            android:label="@string/kbd_ime_name"
+            android:permission="android.permission.BIND_TEXT_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.textservice.SpellCheckerService" />
+            </intent-filter>
+            <meta-data android:name="android.view.textservice.scs" android:resource="@xml/kbd_spellchecker" />
+        </service>
+        <activity android:name="org.iosclone.keyboard.settings.KeyCustomizationActivity"
+            android:exported="false" android:label="Customize Keys"
+            android:theme="@style/kbd_Theme.IOSKeyboard.Settings" />
+        <activity android:name="org.iosclone.keyboard.settings.SettingsActivity"
+            android:exported="true" android:label="@string/kbd_settings_title"
+            android:theme="@style/kbd_Theme.IOSKeyboard.Settings" />
+        <activity android:name="org.iosclone.keyboard.dictation.DictationPermissionActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:exported="false" />
+    </application>
+</manifest>

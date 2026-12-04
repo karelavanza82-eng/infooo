@@ -1,0 +1,13 @@
+HOISLY LITE - size reduction pass
+
+Changes in this pass:
+- Removed bundled language dictionary assets (English word list, n-grams, glide list, proper nouns, and other bundled dictionary data).
+- Removed dictionary entries from keyboard/src/main/assets/packs_index.json so the app no longer advertises those deleted packs.
+- Removed keyboard/src/main/assets/fonts/HoislyEmoji.ttf (about 27 MB).
+- Changed the iOS emoji-font preference default to off. Emoji rendering falls back to the Android device's system emoji font.
+
+Important limitations:
+- This reduces source/assets size, but does NOT guarantee a 10-20 MB APK. The APK must be built in release mode and measured.
+- With the 27 MB font removed, emoji glyph appearance is controlled by the Android device; it will not be guaranteed to look exactly like iOS 15.
+- Dictionary-related Kotlin code remains in the project for now; missing dictionary assets should fall back through existing error handling. This pass removes the large data files, not every dictionary UI/code path.
+- No APK build or runtime test was performed in this environment.

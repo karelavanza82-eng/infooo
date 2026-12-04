@@ -113,20 +113,6 @@
             </intent-filter>
         </service>
 
-        <!-- Hoisly Keyboard: minimal iOS-inspired keyboard and emoji picker only. -->
-        <service
-            android:name="com.hoisly.launcher.keyboard.HoislyKeyboardService"
-            android:label="@string/hoisly_keyboard_name"
-            android:permission="android.permission.BIND_INPUT_METHOD"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.view.InputMethod" />
-            </intent-filter>
-            <meta-data
-                android:name="android.view.im"
-                android:resource="@xml/hoisly_input_method" />
-        </service>
-
     </application>
     <queries>
         <intent>
