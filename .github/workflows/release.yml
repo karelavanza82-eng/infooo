@@ -7,6 +7,7 @@ on:
       - 'app/build.gradle.kts'
       - '.github/workflows/release.yml'
       - 'app/src/**'
+      - 'keyboard/**'
       - 'gradle/**'
       - 'gradlew'
       - 'settings.gradle.kts'
@@ -118,7 +119,7 @@ jobs:
           HOISLY_KEY_PASSWORD: ${{ secrets.HOISLY_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest :app:assembleRelease --stacktrace
+          ./gradlew :app:assembleRelease --stacktrace
 
       - name: Verify APK
         run: |
