@@ -11,10 +11,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import com.hoisly.launcher.ui.glass.glass
 import androidx.compose.ui.platform.LocalContext
@@ -82,7 +84,29 @@ fun GlassClock(
                     transform(Matrix().apply { setScale(scale, scale); postTranslate(dx, dy) })
                 }.asComposePath()
                 onDrawWithContent {
-                    clipPath(path) { this@onDrawWithContent.drawContent() }
+                    clipPath(path) {
+                        this@onDrawWithContent.drawContent()
+                        // Glass body: white ink that fades towards the bottom, like the preset.
+                        drawPath(
+                            path,
+                            Brush.verticalGradient(
+                                0f to Color.White.copy(alpha = lerp(0.20f, 0.34f, b)),
+                                1f to Color.White.copy(alpha = lerp(0.03f, 0.08f, b)),
+                            ),
+                        )
+                        // Inner bevel: a stroke centred on the outline, the clip keeps only its inner half.
+                        drawPath(
+                            path,
+                            Brush.verticalGradient(
+                                0f to Color.White.copy(alpha = 0.85f),
+                                0.55f to Color.White.copy(alpha = 0.30f),
+                                1f to Color.White.copy(alpha = 0.55f),
+                            ),
+                            style = Stroke(width = 3.dp.toPx()),
+                        )
+                    }
+                    // Thin outer hairline so the digits stay readable on bright wallpapers.
+                    drawPath(path, Color.White.copy(alpha = 0.22f), style = Stroke(width = 0.8.dp.toPx()))
                 }
             }
             // The numerals themselves are transparent liquid lenses: no rectangular glass

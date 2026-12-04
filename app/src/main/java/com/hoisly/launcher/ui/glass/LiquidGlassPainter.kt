@@ -95,7 +95,7 @@ internal class LiquidGlassPainter {
         shader.setFloatUniform("tint", tone.red, tone.green, tone.blue, tone.alpha)
         // The stroke color of the call site colors the rim; its alpha is relative to the default stroke.
         val hl = frame.highlight
-        val strength = if (frame.edge) LiquidGlassTokens.HighlightStrength * tone.highlight * hl.alpha / Tokens.GlassStroke.alpha else 0f
+        val strength = if (frame.edge && frame.refraction > 0f) LiquidGlassTokens.HighlightStrength * tone.highlight * hl.alpha / Tokens.GlassStroke.alpha else 0f
         shader.setFloatUniform("rimColor", hl.red, hl.green, hl.blue, strength)
         // Angle 0 = light from the top of the screen (y grows downwards), negative = from the left.
         val angle = LIGHT_BASE + frame.lightAngle
