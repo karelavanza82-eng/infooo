@@ -110,7 +110,8 @@ fun GlassClock(
     )
 }
 
-fun lockClockTint(id: String): Color = when (id) {\n    "black" -> Color(0xFF08090B)
+fun lockClockTint(id: String): Color = when (id) {
+    "black" -> Color(0xFF08090B)
     "ice" -> Color(0xFFD9F4FF)
     "mint" -> Color(0xFFB9FFD9)
     "blue" -> Color(0xFF9FCBFF)
