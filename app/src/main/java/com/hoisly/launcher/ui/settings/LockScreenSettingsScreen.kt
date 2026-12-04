@@ -35,9 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import com.hoisly.launcher.lockscreen.HoislyPinSecurity
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -61,13 +59,14 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     val prefs by LockScreenPreferences.state.collectAsState()
     val status by LockScreenPreferences.lastLaunch.collectAsState()
     var showVisualEditor by remember { mutableStateOf(false) }
-    var pinDialog by remember { mutableStateOf(false) }
+    var pinPage by remember { mutableStateOf(false) }
     var pinAction by remember { mutableStateOf("change") }
     var oldPin by remember { mutableStateOf("") }
     var newPin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf("") }
-    val hasPin = remember(pinDialog) { HoislyPinSecurity.isConfigured(context) }
+    var pinEnabled by remember { mutableStateOf(HoislyPinSecurity.isEnabled(context)) }
+    val hasPin = HoislyPinSecurity.isConfigured(context)
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -94,20 +93,29 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     fontWeight = FontWeight.SemiBold,
                 )
+                SwitchRow(
+                    title = "Gunakan PIN saat unlock",
+                    checked = pinEnabled,
+                    onCheckedChange = { enabled ->
+                        pinEnabled = enabled
+                        HoislyPinSecurity.setEnabled(context, enabled)
+                    },
+                    description = "OFF melewati PIN Hoisly. PIN tersimpan dan bisa digunakan lagi saat ON.",
+                )
                 NavRow(Icons.Rounded.Lock, if (HoislyPinSecurity.isConfigured(context)) "Ganti PIN" else "Atur PIN", onClick = {
                     pinAction = "change"
                     oldPin = ""; newPin = ""; confirmPin = ""; pinError = ""
-                    pinDialog = true
+                    pinPage = true
                 })
                 if (HoislyPinSecurity.isConfigured(context)) {
                     NavRow(Icons.Rounded.Refresh, "Reset / hapus PIN", onClick = {
                         pinAction = "reset"
                         oldPin = ""; newPin = ""; confirmPin = ""; pinError = ""
-                        pinDialog = true
+                        pinPage = true
                     })
                 }
             }
-            SectionFooter("Ganti PIN memerlukan PIN lama. Reset akan menghapus PIN Hoisly setelah PIN lama diverifikasi. Ini bukan pengganti keamanan layar kunci Android.")
+            SectionFooter("Ganti PIN memerlukan PIN lama. Reset akan menghapus PIN Hoisly setelah PIN lama diverifikasi. Sakelar ON/OFF hanya mengatur PIN internal Hoisly, bukan keamanan layar kunci Android.")
         }
         item { SectionHeader("Tampilan & mix and match") }
         item {
@@ -141,62 +149,92 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
         )
     }
 
-    if (pinDialog) {
-        AlertDialog(
-            onDismissRequest = { pinDialog = false },
-            title = { Text(if (pinAction == "reset") "Reset PIN Hoisly" else if (hasPin) "Ganti PIN Hoisly" else "Atur PIN Hoisly") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (hasPin) {
-                        OutlinedTextField(
-                            value = oldPin,
-                            onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) oldPin = it },
-                            label = { Text("PIN lama") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                            singleLine = true,
+    if (pinPage) {
+        SettingsPage(
+            title = if (pinAction == "reset") "Reset PIN Hoisly" else if (hasPin) "Ganti PIN Hoisly" else "Atur PIN Hoisly",
+            onBack = { pinPage = false },
+        ) {
+            item {
+                SettingsCard {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Text(
+                            if (pinAction == "reset") "Verifikasi PIN lama untuk menghapus PIN."
+                            else if (hasPin) "Masukkan PIN lama, lalu buat PIN baru 4 digit."
+                            else "Buat PIN 4 digit untuk melindungi proses unlock HOISLY.",
+                            style = MaterialTheme.typography.bodyMedium,
                         )
+                        if (hasPin) {
+                            OutlinedTextField(
+                                value = oldPin,
+                                onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) oldPin = it },
+                                label = { Text("PIN lama") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (pinAction == "change") {
+                            OutlinedTextField(
+                                value = newPin,
+                                onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) newPin = it },
+                                label = { Text("PIN baru (4 digit)") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = confirmPin,
+                                onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) confirmPin = it },
+                                label = { Text("Ulangi PIN baru") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (pinError.isNotBlank()) {
+                            Text(pinError, color = MaterialTheme.colorScheme.error)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Button(
+                                onClick = { pinPage = false },
+                                modifier = Modifier.weight(1f),
+                            ) { Text("Batal") }
+                            Button(
+                                onClick = {
+                                    val validOld = !hasPin || HoislyPinSecurity.verify(context, oldPin)
+                                    when {
+                                        !validOld -> pinError = "PIN lama salah."
+                                        pinAction == "reset" -> {
+                                            HoislyPinSecurity.clear(context)
+                                            pinEnabled = false
+                                            HoislyPinSecurity.setEnabled(context, false)
+                                            pinPage = false
+                                        }
+                                        newPin.length != 4 -> pinError = "PIN baru harus 4 digit."
+                                        newPin != confirmPin -> pinError = "Konfirmasi PIN tidak sama."
+                                        else -> {
+                                            HoislyPinSecurity.setPin(context, newPin)
+                                            pinEnabled = true
+                                            HoislyPinSecurity.setEnabled(context, true)
+                                            pinPage = false
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) { Text(if (pinAction == "reset") "Hapus PIN" else "Simpan PIN") }
+                        }
                     }
-                    if (pinAction == "change") {
-                        OutlinedTextField(
-                            value = newPin,
-                            onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) newPin = it },
-                            label = { Text("PIN baru (4 digit)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                            singleLine = true,
-                        )
-                        OutlinedTextField(
-                            value = confirmPin,
-                            onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) confirmPin = it },
-                            label = { Text("Ulangi PIN baru") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                            singleLine = true,
-                        )
-                    } else {
-                        Text("PIN lama akan diverifikasi sebelum PIN dihapus.")
-                    }
-                    if (pinError.isNotBlank()) Text(pinError, color = MaterialTheme.colorScheme.error)
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val validOld = !hasPin || HoislyPinSecurity.verify(context, oldPin)
-                    when {
-                        !validOld -> pinError = "PIN lama salah."
-                        pinAction == "reset" -> {
-                            HoislyPinSecurity.clear(context)
-                            pinDialog = false
-                        }
-                        newPin.length != 4 -> pinError = "PIN baru harus 4 digit."
-                        newPin != confirmPin -> pinError = "Konfirmasi PIN tidak sama."
-                        else -> {
-                            HoislyPinSecurity.setPin(context, newPin)
-                            pinDialog = false
-                        }
-                    }
-                }) { Text(if (pinAction == "reset") "Hapus PIN" else "Simpan PIN") }
-            },
-            dismissButton = { TextButton(onClick = { pinDialog = false }) { Text("Batal") } },
-        )
+                SectionFooter("PIN lama diverifikasi sebelum PIN diganti atau dihapus. PIN hanya mengatur keamanan internal HOISLY, bukan PIN sistem Android.")
+            }
+        }
+        return
     }
 }
 

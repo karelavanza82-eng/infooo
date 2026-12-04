@@ -12,10 +12,22 @@ object HoislyPinSecurity {
     private const val PREFS = "hoisly_lockscreen_pin"
     private const val SALT = "pin_salt_v1"
     private const val HASH = "pin_hash_v1"
+    private const val ENABLED = "pin_gate_enabled_v1"
     private const val ITERATIONS = 180_000
     private const val KEY_BITS = 256
 
     fun isConfigured(context: Context): Boolean = prefs(context).contains(HASH)
+
+    /**
+     * Whether the Hoisly PIN gate should be shown during Lock Screen unlock.
+     * Defaults to true to preserve the existing behavior for current installations.
+     * Turning this off never deletes the saved PIN hash or salt.
+     */
+    fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(ENABLED, true)
+
+    fun setEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(ENABLED, enabled).apply()
+    }
 
     fun setPin(context: Context, pin: String) {
         require(pin.length in 4..6 && pin.all(Char::isDigit))

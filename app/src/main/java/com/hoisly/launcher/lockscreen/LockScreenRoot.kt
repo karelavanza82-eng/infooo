@@ -158,7 +158,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     var expanded by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(settingsSignal > 0) }
     var showPinGate by remember { mutableStateOf(false) }
-    val requestUnlock = { showPinGate = true }
+    // PIN OFF skips only the app-level PIN gate; it does not disable or replace Android Keyguard.
+    // The existing lock-screen exit and Home hand-off still run through the normal unlock action.
+    val requestUnlock = {
+        if (HoislyPinSecurity.isEnabled(context)) showPinGate = true
+        else actions.unlock()
+    }
     // Lock half of the unlock animation (see UnlockMotion): 0 -> 1 over UnlockMotion.LOCK_MS, then the Activity closes.
     val exiting = exit != null
     val exitProgress = remember { Animatable(0f) }

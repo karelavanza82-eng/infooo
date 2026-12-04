@@ -37,6 +37,10 @@ data class UnlockLockFx(
 data class UnlockHomeFx(
     val contentScale: Float = 1f,
     val contentBlurDp: Float = 0f,
+    /** Each real Home element fades in as it travels into its final slot. */
+    val contentAlpha: Float = 1f,
+    /** Small upward offset at the start, settling to zero (dp). */
+    val contentTranslationYDp: Float = 0f,
     val wallpaperScale: Float = 1f,
     /** Opacity of the blurred wallpaper copy laid over the sharp one. */
     val wallpaperBlurAlpha: Float = 0f,
@@ -93,6 +97,8 @@ object UnlockMotion {
         return UnlockHomeFx(
             contentScale = HOME_START_SCALE + (1f - HOME_START_SCALE) * local,
             contentBlurDp = HOME_BLUR_DP * (1f - unit(local / 0.45f)),
+            contentAlpha = unit(local / 0.12f),
+            contentTranslationYDp = -30f * (1f - unit(local)),
             wallpaperScale = 1f + LOCK_WALLPAPER_ZOOM * (1f - unit(local)),
             wallpaperBlurAlpha = 1f - unit(local / 0.55f),
         )

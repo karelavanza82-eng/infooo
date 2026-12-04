@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -77,6 +78,7 @@ fun HomeIcon(
 ) {
     if (entry is PlaceholderEntry || entry is PageWidgetEntry) return
     val haptic = launcherHaptics()
+    val density = LocalDensity.current.density
     var bounds by remember { mutableStateOf(Rect.Zero) }
     var columnOrigin by remember { mutableStateOf(Offset.Zero) }
     var pressed by remember { mutableStateOf(false) }
@@ -136,13 +138,18 @@ fun HomeIcon(
             .onGloballyPositioned { columnOrigin = it.boundsInWindow().topLeft }
             .graphicsLayer {
                 val source = launchSource.value
-                alpha = if (hidden || (source != null && source == tappedBounds)) 0f else 1f
                 if (unlockActive) {
                     val fx = UnlockMotion.homeFx(unlockProgress, unlockDelay ?: UnlockMotion.rowDelay(unlockRow))
+                    alpha = if (hidden || (source != null && source == tappedBounds)) 0f else fx.contentAlpha
                     scaleX = fx.contentScale
                     scaleY = fx.contentScale
+                    translationY = fx.contentTranslationYDp * density
                     val blurPx = fx.contentBlurDp * density
                     renderEffect = if (blurPx > 0.5f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
+                } else {
+                    alpha = if (hidden || (source != null && source == tappedBounds)) 0f else 1f
+                    translationY = 0f
+                    renderEffect = null
                 }
             }
             .jiggle(editMode, jiggleSeed)

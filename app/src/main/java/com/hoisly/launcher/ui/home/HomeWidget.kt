@@ -156,14 +156,17 @@ fun HomeWidget(
         Column(
             Modifier
                 .graphicsLayer {
-                    alpha = if (hidden) 0f else 1f
                     if (unlockActive) {
                         val fx = UnlockMotion.homeFx(unlockProgress, unlockDelay ?: UnlockMotion.rowDelay(unlockRow))
+                        alpha = if (hidden) 0f else fx.contentAlpha
                         scaleX = fx.contentScale
                         scaleY = fx.contentScale
+                        translationY = with(density) { fx.contentTranslationYDp.dp.toPx() }
                         val blurPx = with(density) { fx.contentBlurDp.dp.toPx() }
                         renderEffect = if (blurPx > 0f) BlurEffect(blurPx, blurPx, TileMode.Clamp) else null
                     } else {
+                        alpha = if (hidden) 0f else 1f
+                        translationY = 0f
                         renderEffect = null
                     }
                 }
