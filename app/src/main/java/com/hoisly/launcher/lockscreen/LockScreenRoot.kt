@@ -5,13 +5,11 @@ import com.hoisly.launcher.R
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -48,17 +46,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -79,6 +72,8 @@ import com.hoisly.launcher.ui.glass.LocalGlassSource
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.glass.resolveGlassMode
 import com.hoisly.launcher.ui.glass.isLiquidGlassReady
+import com.hoisly.launcher.ui.glass.glass
+import com.hoisly.launcher.lockscreen.elasticUnlockShape
 import android.os.Build
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -107,7 +102,7 @@ class LockActions(
  * type name, glass music widget, stacked scrolling notifications on blurred wallpaper, fingerprint
  * ring, flashlight / "● N Notification" / camera and the home bar.
  *
- * Nothing is customisable except the wallpaper and the clock brightness (long-press the screen).
+ * The lock-screen appearance is fixed; customization controls are intentionally unavailable.
  */
 @Composable
 fun HoislyLockScreen(
@@ -137,7 +132,6 @@ private const val REF_HEIGHT_DP = 844f
 private const val MIN_SCALE = 0.72f
 private const val MAX_SCALE = 1.35f
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSignal: Int, exit: UnlockExit?, onExitDone: () -> Unit) {
     val context = LocalContext.current
@@ -158,8 +152,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
     var showPinGate by remember { mutableStateOf(false) }
-    var showCustomization by remember { mutableStateOf(false) }
-    LaunchedEffect(settingsSignal) { if (settingsSignal > 0) showCustomization = true }
     // PIN OFF skips only the app-level PIN gate; it does not disable or replace Android Keyguard.
     // The existing lock-screen exit and Home hand-off still run through the normal unlock action.
     val requestUnlock = {
@@ -209,31 +201,28 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     // iOS: the clock steps back (smaller) while the notification list is spread open.
 
     val lockGlassSource = remember(wallpaper, backdrop.blurred, activeGlassMode, launcherSettings.blurEffect) {
-        val blurred = backdrop.blurred
         val sharp = wallpaper
-        if (launcherSettings.blurEffect && blurred != null && sharp != null) {
-            // The shader body must be a blurred, full-resolution image matching the sharp
-            // wallpaper dimensions. Passing the sharp wallpaper as both inputs made the
-            // liquid lens magnify high-frequency grass/tree detail into visible bands.
+        if (sharp == null) null else {
+            // Liquid Glass must remain active even when the user turns wallpaper blur off.
+            // In that case the same sharp wallpaper feeds both shader inputs: the lens and
+            // rim still refract it, while the flat body stays clear instead of falling back.
+            val sampled = if (launcherSettings.blurEffect) backdrop.blurred ?: sharp else sharp
             val body = runCatching {
-                Bitmap.createScaledBitmap(
-                    blurred.asAndroidBitmap(),
-                    sharp.width,
-                    sharp.height,
-                    true,
+                if (sampled.width == sharp.width && sampled.height == sharp.height) sampled
+                else Bitmap.createScaledBitmap(
+                    sampled.asAndroidBitmap(), sharp.width, sharp.height, true,
                 ).asImageBitmap()
             }.getOrNull()
             if (body == null) null else GlassSource(
-                image = blurred,
-                downscale = (sharp.width / blurred.width).coerceAtLeast(1),
+                image = sampled,
+                downscale = (sharp.width / sampled.width).coerceAtLeast(1),
                 sharp = sharp,
                 sharpDownscale = 1,
                 body = body,
             )
-        } else null
+        }
     }
     CompositionLocalProvider(
-        LocalLockBackdrop provides backdrop,
         LocalGlassSource provides lockGlassSource,
         LocalGlassStyle provides GlassStyle(
             tintAlpha = launcherSettings.glassTint,
@@ -245,13 +234,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     ) {
         BoxWithConstraints(
             Modifier.fillMaxSize().background(Color.Black)
-                .onSizeChanged { backdrop.rootSize = it }
-                .combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                    onLongClick = { showCustomization = true },
-                )
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
                         onDragEnd = {
@@ -284,8 +266,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // The whole lock screen is a "sheet": it slides up with the finger and its bottom edge is a
             // rounded bottom edge (curved sides) with the real wallpaper showing underneath.
             val lift = maxOf(dragDistance, settle.value)
-            val rimRadiusPx = with(LocalDensity.current) { 46.dp.toPx() }
-            val cornerPx = rimRadiusPx * (lift / 40f).coerceIn(0f, 1f)
+            // During an upward pull the whole lock UI behaves like one elastic glass sheet.
+            // Its lower boundary rises into a soft centre curve while the wallpaper stays fixed.
+            val lowerCurve = (lift * 0.24f).coerceIn(0f, with(LocalDensity.current) { 92.dp.toPx() })
+            val sheetShape = remember(lowerCurve) { elasticUnlockShape(lowerCurve, widthFraction = 0.78f) }
             // Behind the sheet: the real wallpaper, as-is (no blur, no dimming), so the revealed area follows it live.
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 if (current != null) Image(current, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -294,46 +278,31 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 Modifier.fillMaxSize()
                     .graphicsLayer {
                         translationY = -lift
-                        shape = RoundedCornerShape(bottomStart = cornerPx.toDp(), bottomEnd = cornerPx.toDp())
+                        shape = sheetShape
                         clip = true
-                        // Soft shadow under the curved edge so the sheet stays visible even when the lock
-                        // and home wallpapers are identical (shadow is just darkening, not glass).
-                        val sh = if (cornerPx > 1f) 28.dp.toPx() * (lift / 60f).coerceIn(0f, 1f) else 0f
+                        // Soft lift shadow follows the curved glass-sheet boundary.
+                        val sh = if (lift > 1f) 24.dp.toPx() * (lift / 90f).coerceIn(0f, 1f) else 0f
                         shadowElevation = sh
                         ambientShadowColor = androidx.compose.ui.graphics.Color.Black
                         spotShadowColor = androidx.compose.ui.graphics.Color.Black
                     }
-                    .drawWithContent {
-                        drawContent()
-                        if (cornerPx > 1f) {
-                            // Plain thin rim along the curved bottom edge (flat, not glass).
-                            val w = size.width
-                            val h = size.height
-                            val r = cornerPx
-                            val path = androidx.compose.ui.graphics.Path().apply {
-                                moveTo(0f, h - r)
-                                arcTo(androidx.compose.ui.geometry.Rect(0f, h - 2 * r, 2 * r, h), 180f, -90f, false)
-                                lineTo(w - r, h)
-                                arcTo(androidx.compose.ui.geometry.Rect(w - 2 * r, h - 2 * r, w, h), 90f, -90f, false)
-                                lineTo(w, h - r)
-                            }
-                            drawPath(path, Color.White.copy(alpha = 0.45f), style = Stroke(width = 1.2.dp.toPx()))
-                        }
-                    },
+                    // A single hairline follows the same elastic silhouette; it is an edge
+                    // highlight, not a rectangular panel behind the lock-screen contents.
+                    .border(
+                        width = 0.8.dp,
+                        brush = Brush.verticalGradient(
+                            0f to Color.White.copy(alpha = 0.20f),
+                            0.72f to Color.White.copy(alpha = 0.07f),
+                            1f to Color.White.copy(alpha = if (lift > 1f) 0.58f else 0.10f),
+                        ),
+                        shape = sheetShape,
+                    )
+                    // One full-screen Liquid Glass sheet sits between the single wallpaper
+                    // and all lock UI. The outer elastic clip also clips this glass layer.
+                    .glass(RoundedCornerShape(1.dp)),
             ) {
-            if (current != null) Image(
-                current, null,
-                Modifier.fillMaxSize().graphicsLayer {
-                    val fx = exitFx.value
-                    if (fx != null) {
-                        scaleX = fx.wallpaperScale
-                        scaleY = fx.wallpaperScale
-                        val blur = fx.wallpaperBlurDp * density
-                        if (blur > 0.5f) renderEffect = BlurEffect(blur, blur, TileMode.Clamp)
-                    }
-                },
-                contentScale = ContentScale.Crop,
-            )
+            // Intentionally no second wallpaper image here. The one system/Home wallpaper is
+            // rendered behind this moving UI sheet, so swipe moves only the glass interface.
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                 0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
             )))
@@ -366,22 +335,18 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         Spacer(Modifier.height(4.dp))
                     }
                     if (prefs.clockStyle == "minimal") {
-                        Text(
+                        GlassClock(
                             clock.text,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 26.dp),
-                            color = Color.White.copy(alpha = (0.55f + prefs.clockBrightness * 0.45f).coerceIn(0f, 1f)),
-                            textAlign = TextAlign.Center,
-                            style = TextStyle(
-                                fontFamily = when (prefs.clockFont) {
-                                    "sf" -> LockSfFont
-                                    "rothe" -> LockRotheFont
-                                    "disclaimer" -> LockDisclaimerFont
-                                    "hy" -> LockHyFont
-                                    else -> LockRoundedFont
-                                },
-                                fontSize = 76.sp,
-                                fontWeight = FontWeight.Light,
-                            ),
+                            prefs.clockBrightness,
+                            Modifier.fillMaxWidth().height(124.dp).padding(vertical = 8.dp),
+                            fontRes = when (prefs.clockFont) {
+                                "sf" -> R.font.lock_sf_ui
+                                "rothe" -> R.font.lock_rothefight
+                                "disclaimer" -> R.font.lock_disclaimer
+                                "hy" -> R.font.lock_hywenhei
+                                else -> R.font.hoisly_lock_clock
+                            },
+                            tint = lockClockTint(prefs.clockTint),
                         )
                     } else {
                         GlassClock(
@@ -438,15 +403,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 }
             }
             }
-            }
-            if (showCustomization) {
-                LockScreenVisualEditor(
-                    prefs = prefs,
-                    onWallpaper = actions.pickWallpaper,
-                    onDismiss = { showCustomization = false },
-                    onToggleTorch = actions.toggleTorch,
-                    onCamera = actions.openCamera,
-                )
             }
         }
     }

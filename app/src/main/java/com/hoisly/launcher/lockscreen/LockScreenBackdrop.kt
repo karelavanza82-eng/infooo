@@ -1,101 +1,38 @@
 package com.hoisly.launcher.lockscreen
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.border
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
+import com.hoisly.launcher.ui.glass.GlassProfile
+import com.hoisly.launcher.ui.glass.glass
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/**
- * A blurred copy of the lock-screen wallpaper, shared by every glass surface of the lock screen
- * (notification cards, music widget, battery widget, round buttons). Each surface draws the part
- * of this blurred image that lies exactly behind it, so the card shows the *wallpaper* blurred
- * behind it — on every Android version, without RenderEffect.
- */
+/** Small shared blurred wallpaper used as the body input for the launcher's Liquid/Frosted renderer. */
 @Stable
 class LockBackdropState {
     var blurred: ImageBitmap? by mutableStateOf(null)
-    var rootSize: IntSize by mutableStateOf(IntSize.Zero)
 }
 
-val LocalLockBackdrop = staticCompositionLocalOf { LockBackdropState() }
-
-private val GlassSaturation = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.08f) })
-
-/**
- * Frosted glass made from the blurred wallpaper behind this element, a [tint] on top and a hairline
- * [border]. The element must not be scaled relative to the screen for the alignment to be exact
- * (small graphicsLayer animations are fine).
- */
+/** Routes Lock Screen surfaces through the same global glass renderer as the rest of Hiosly. */
 fun Modifier.wallpaperGlass(
     shape: Shape,
     tint: Color = Color.Black.copy(alpha = 0.11f),
     border: Color = Color.White.copy(alpha = 0.16f),
-): Modifier = composed {
-    val backdrop = LocalLockBackdrop.current
-    // Lock-screen surfaces must sample the exact wallpaper pixels behind their own bounds.
-    // The generic liquid lens uses a separate shader coordinate space; on media artwork and PIN
-    // buttons that produced displaced reflection bands. Keep the lock-screen renderer unified.
-    val position = remember { PositionHolder() }
-    this
-        .onGloballyPositioned { position.value = it.positionInRoot() }
-        .clip(shape)
-        .drawBehind {
-            val image = backdrop.blurred
-            val root = backdrop.rootSize
-            if (image != null && root.width > 0 && root.height > 0) {
-                // Same mapping as ContentScale.Crop used for the sharp wallpaper.
-                val scale = max(root.width.toFloat() / image.width, root.height.toFloat() / image.height)
-                val srcW = (root.width / scale).roundToInt().coerceIn(1, image.width)
-                val srcH = (root.height / scale).roundToInt().coerceIn(1, image.height)
-                val srcX = ((image.width - srcW) / 2).coerceAtLeast(0)
-                val srcY = ((image.height - srcH) / 2).coerceAtLeast(0)
-                val p = position.value
-                drawImage(
-                    image = image,
-                    srcOffset = IntOffset(srcX, srcY),
-                    srcSize = IntSize(srcW, srcH),
-                    dstOffset = IntOffset(-p.x.roundToInt(), -p.y.roundToInt()),
-                    dstSize = root,
-                    filterQuality = FilterQuality.Low,
-                    colorFilter = GlassSaturation,
-                )
-            } else {
-                drawRect(Color(0xFF65727A).copy(alpha = 0.10f))
-                drawRect(Color.White.copy(alpha = 0.045f))
-            }
-            drawRect(tint)
-        }
-        .border(0.7.dp, border, shape)
-}
-
-/** Holds the last on-screen position; read in draw only, so moving does not recompose. */
-private class PositionHolder {
-    var value: Offset by mutableStateOf(Offset.Zero)
-}
+): Modifier = glass(
+    shape = shape,
+    tint = tint,
+    stroke = border,
+    profile = GlassProfile.Panel,
+)
 
 /** Small, heavily blurred copy of [source] for [wallpaperGlass]. Call off the main thread. */
 fun blurForGlass(source: ImageBitmap): ImageBitmap? = runCatching {

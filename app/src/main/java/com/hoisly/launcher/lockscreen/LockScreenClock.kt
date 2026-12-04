@@ -5,19 +5,18 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asComposePath
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.clipPath
+import com.hoisly.launcher.ui.glass.glass
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -34,9 +33,9 @@ val LockRoundedFont = FontFamily(Font(R.font.hoisly_lock_date))
 
 /**
  * The fixed big iOS-Glass clock: the preset's own tall, narrow "MyFontlarge" digits, filling the
- * given box (as large as fits, centred horizontally, hanging from the top), drawn as frosted glass:
- * a see-through white fill fading downward plus a bright rim, exactly like the preset's layered
- * "JAM IOS GLASS" komponent. [brightness] 0 = almost invisible glass, 1 = bright solid white.
+ * given box (as large as fits, centred horizontally, hanging from the top). The actual digit
+ * outlines clip Hiosly's shared Liquid/Frosted glass renderer, so the numerals refract the wallpaper
+ * themselves without a rectangular plate. [brightness] adjusts the glass tint strength.
  *
  * The digits are drawn from their real outlines (Paint.getTextPath) so the ink — not the font's
  * line box — fills the box: no empty font padding above or below the numbers.
@@ -68,47 +67,27 @@ fun GlassClock(
     }
     val b = brightness.coerceIn(0f, 1f)
     Spacer(
-        modifier.drawWithCache {
-            val (source, bounds) = outline
-            if (bounds.width() <= 0f || bounds.height() <= 0f || size.width <= 0f || size.height <= 0f) {
-                return@drawWithCache onDrawBehind { }
-            }
-            val scale = min(size.width / bounds.width(), size.height / bounds.height())
-            val dx = (size.width - bounds.width() * scale) / 2f - bounds.left * scale
-            val dy = -bounds.top * scale
-            val path = Path(source).apply { transform(Matrix().apply { setScale(scale, scale); postTranslate(dx, dy) }) }.asComposePath()
-            val top = 0f
-            val bottom = bounds.height() * scale
-
-            val fillTop = lerp(0.08f, 0.96f, b)
-            val fillBottom = lerp(0.02f, 0.90f, b * b)
-            val rim = lerp(0.50f, 1f, b)
-            val fill = Brush.verticalGradient(
-                0f to tint.copy(alpha = fillTop),
-                0.55f to tint.copy(alpha = (fillTop + fillBottom) / 2f),
-                1f to tint.copy(alpha = fillBottom),
-                startY = top, endY = bottom,
-            )
-            val rimBrush = Brush.verticalGradient(
-                0f to tint.copy(alpha = rim),
-                0.5f to tint.copy(alpha = rim * 0.45f),
-                1f to tint.copy(alpha = rim * 0.85f),
-                startY = top, endY = bottom,
-            )
-            val rimWidth = 1.6.dp.toPx()
-            val bevel = 1.2.dp.toPx()
-            val shade = Color.Black.copy(alpha = 0.10f * (1f - b))
-            onDrawBehind {
-                // Faint shadow edge below, so the glass still reads on very bright wallpapers.
-                translate(top = bevel) { drawPath(path, shade, style = Stroke(rimWidth)) }
-                drawPath(path, fill)
-                // Bevel highlight (the preset's offset layers): a thin bright sliver along the top edges.
-                translate(top = -bevel) {
-                    drawPath(path, tint.copy(alpha = rim * 0.35f), style = Stroke(rimWidth * 0.8f, join = StrokeJoin.Round))
+        modifier
+            // Clip the shared renderer from the outside, so its glass pixels (not just its
+            // child content) are restricted to the actual digit outlines.
+            .drawWithCache {
+                val bounds = outline.second
+                if (bounds.width() <= 0f || bounds.height() <= 0f || size.width <= 0f || size.height <= 0f) {
+                    return@drawWithCache onDrawWithContent { drawContent() }
                 }
-                drawPath(path, rimBrush, style = Stroke(rimWidth, join = StrokeJoin.Round))
+                val scale = min(size.width / bounds.width(), size.height / bounds.height())
+                val dx = (size.width - bounds.width() * scale) / 2f - bounds.left * scale
+                val dy = -bounds.top * scale
+                val path = Path(outline.first).apply {
+                    transform(Matrix().apply { setScale(scale, scale); postTranslate(dx, dy) })
+                }.asComposePath()
+                onDrawWithContent {
+                    clipPath(path) { this@onDrawWithContent.drawContent() }
+                }
             }
-        },
+            // The numerals themselves are transparent liquid lenses: no rectangular glass
+            // plate and no font-only gradient is drawn around them.
+            .glass(RoundedCornerShape(1.dp), tint = tint.copy(alpha = lerp(0.06f, 0.20f, b))),
     )
 }
 

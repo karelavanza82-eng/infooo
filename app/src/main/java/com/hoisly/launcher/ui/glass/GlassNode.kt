@@ -24,6 +24,7 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.min
 import com.hoisly.launcher.ui.theme.LiquidGlassTokens
+import com.hoisly.launcher.ui.theme.Tokens
 
 /**
  * Node behind [glass]: tracks the window position, draws Liquid glass when the style asks
@@ -145,7 +146,10 @@ internal class GlassNode(
         }
 
         // Frosted, or the flat tint without a wallpaper.
-        val color = if (tint.isSpecified) tint else Color.White.copy(alpha = style.tintAlpha)
+        val color = if (tint.isSpecified) {
+            val globalScale = (style.tintAlpha / Tokens.GlassTint.alpha).coerceIn(0f, 4.0f)
+            tint.copy(alpha = (tint.alpha * globalScale).coerceIn(0f, 1f))
+        } else Color.White.copy(alpha = style.tintAlpha)
         with(frosted) {
             drawBody(path, source, color, windowPos, style.fallback)
             if (style.edge) drawEdge(path, stroke)
@@ -195,7 +199,10 @@ internal class GlassNode(
             (windowPos.x + outlineSize.width) / k, (windowPos.y + outlineSize.height) / k,
         ) ?: luminance
         if (tint.isSpecified) {
-            fixedTone(tint.red, tint.green, tint.blue, tint.alpha, luminance, frame.tone)
+            // Per-surface hue/opacity remains available, but the global Hiosly glass-opacity
+            // control scales every surface consistently instead of being bypassed by a tint.
+            val globalScale = (style.tintAlpha / Tokens.GlassTint.alpha).coerceIn(0f, 4.0f)
+            fixedTone(tint.red, tint.green, tint.blue, (tint.alpha * globalScale).coerceIn(0f, 1f), luminance, frame.tone)
         } else {
             glassTone(luminance, style.tintAlpha, frame.tone)
         }

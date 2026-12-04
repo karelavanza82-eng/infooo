@@ -151,11 +151,13 @@ private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, compact
 @Composable
 fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, extraCount: Int = 0, compact: Boolean = false) {
     val shape = if (compact) RoundedCornerShape(14.dp) else CardShape
-    val cardSurface = if (compact) {
-        Modifier.clip(shape).background(Color(0xD91A2026)).then(Modifier.border(0.7.dp, Color.White.copy(alpha = 0.10f), shape))
-    } else {
-        Modifier.wallpaperGlass(shape, tint = Color.Black.copy(alpha = 0.075f), border = Color.White.copy(alpha = 0.20f))
-    }
+    // Compact changes density only. Every notification still uses the shared Hiosly glass
+    // renderer, so switching to Liquid never leaves a plain opaque card behind.
+    val cardSurface = Modifier.wallpaperGlass(
+        shape,
+        tint = Color.Black.copy(alpha = if (compact) 0.055f else 0.075f),
+        border = Color.White.copy(alpha = if (compact) 0.16f else 0.20f),
+    )
     Row(
         modifier.fillMaxWidth().then(cardSurface)
             .clickable { if (onClick != null) onClick() else runCatching { item.contentIntent?.send() } }

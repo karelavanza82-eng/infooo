@@ -1,37 +1,19 @@
 package com.hoisly.launcher.ui.settings
 
-import android.content.Context
-import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import com.hoisly.launcher.lockscreen.HoislyPinSecurity
@@ -44,7 +26,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.hoisly.launcher.lockscreen.LockScreenActivity
 import com.hoisly.launcher.lockscreen.LockScreenPreferences
 
 /**
@@ -65,13 +46,6 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     var pinError by remember { mutableStateOf("") }
     var pinEnabled by remember { mutableStateOf(HoislyPinSecurity.isEnabled(context)) }
     val hasPin = HoislyPinSecurity.isConfigured(context)
-    val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
-        if (uri != null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            LockScreenPreferences.update(context) { it.copy(wallpaperUri = uri.toString()) }
-        }
-    }
-
     SettingsPage(title = "Lock Screen", onBack = onBack) {
         item {
             SettingsCard {
@@ -82,7 +56,7 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                     onCheckedChange = { v -> LockScreenPreferences.update(context) { it.copy(enabled = v) } },
                 )
             }
-            SectionFooter("Geser ke atas atau ketuk cincin sidik jari untuk membuka. Tahan lama di lock screen untuk ganti wallpaper dan kecerahan jam.")
+            SectionFooter("Geser ke atas atau ketuk cincin sidik jari untuk membuka.")
         }
         item {
             SettingsCard {
@@ -115,26 +89,7 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
             }
             SectionFooter("Ganti PIN memerlukan PIN lama. Reset akan menghapus PIN Hoisly setelah PIN lama diverifikasi. Sakelar ON/OFF hanya mengatur PIN internal Hoisly, bukan keamanan layar kunci Android.")
         }
-        item { SectionHeader("Tampilan Lock Screen") }
-        item {
-            SettingsCard {
-                Text("Posisi jam", modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), fontWeight = FontWeight.SemiBold)
-                Text("Geser untuk menaikkan atau menurunkan jam agar tidak tertutup Dynamic Island.", modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("${prefs.clockOffsetY.toInt()} dp", modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium)
-                IosSlider(
-                    value = prefs.clockOffsetY,
-                    onValueChange = { v -> LockScreenPreferences.update(context) { it.copy(clockOffsetY = v) } },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    valueRange = 0f..120f,
-                )
-                NavRow(Icons.Rounded.Image, "Ganti wallpaper", onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) })
-                if (prefs.wallpaperUri.isNotBlank()) {
-                    NavRow(Icons.Rounded.Wallpaper, "Pakai wallpaper sistem", onClick = { LockScreenPreferences.update(context) { it.copy(wallpaperUri = "") } })
-                }
-                NavRow(Icons.Rounded.Lock, "Pratinjau Lock Screen", onClick = { launchLockScreenPreview(context, edit = false) })
-            }
-            SectionFooter("Warna jam akan menyesuaikan wallpaper secara otomatis.")
-        }
+
     }
 
 
@@ -227,11 +182,3 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     }
 }
 
-private fun launchLockScreenPreview(context: Context, edit: Boolean) {
-    context.startActivity(
-        Intent(context, LockScreenActivity::class.java)
-            .putExtra(LockScreenActivity.EXTRA_EDIT, edit)
-            .putExtra(LockScreenActivity.EXTRA_PREVIEW, true)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS),
-    )
-}
