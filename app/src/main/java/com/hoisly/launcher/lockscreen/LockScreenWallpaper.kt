@@ -38,13 +38,17 @@ object LockWallpaperCache {
     }
 
     suspend fun load(context: Context, uri: String): ImageBitmap? {
-        // There is deliberately no Lock Screen wallpaper source. Always read the Home/System
-        // wallpaper (FLAG_SYSTEM) so Lock Screen glass reveals the same single wallpaper.
         val app = context.applicationContext
-        val image = withContext(Dispatchers.IO) { WallpaperBlur.loadPreview(app, 2) }
+        val image = if (uri.isBlank()) {
+            runCatching { WallpaperBlur.loadPreview(app, 2) }.getOrNull()
+                ?: withContext(Dispatchers.IO) { decodeBundled(app) }
+        } else {
+            withContext(Dispatchers.IO) { decodeSampled(app, uri)?.asImageBitmap() }
+                ?: withContext(Dispatchers.IO) { decodeBundled(app) }
+        }
         if (image != null) {
             cached = image
-            cachedUri = ""
+            cachedUri = uri
         }
         return image
     }
@@ -53,7 +57,8 @@ object LockWallpaperCache {
     fun preload(context: Context) {
         val app = context.applicationContext
         LockScreenPreferences.init(app)
-        scope.launch { load(app, "") }
+        val uri = LockScreenPreferences.state.value.wallpaperUri
+        scope.launch { load(app, uri) }
     }
 }
 
@@ -67,13 +72,33 @@ fun rememberLockWallpaper(uri: String): State<ImageBitmap?> {
     val context = LocalContext.current
     val version = rememberWallpaperVersion()
     val firstVersion = remember { version }
-    return produceState<ImageBitmap?>(initialValue = LockWallpaperCache.peek(""), version) {
-        val hit = LockWallpaperCache.peek("")
+    return produceState<ImageBitmap?>(initialValue = LockWallpaperCache.peek(uri), uri, version) {
+        val hit = LockWallpaperCache.peek(uri)
         if (hit != null && version == firstVersion) {
             value = hit
             return@produceState
         }
-        value = LockWallpaperCache.load(context, "")
+        value = LockWallpaperCache.load(context, uri)
     }
 }
 
+private fun decodeBundled(context: Context): ImageBitmap? = runCatching {
+    val options = BitmapFactory.Options().apply { inSampleSize = 2; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+    BitmapFactory.decodeResource(context.resources, R.drawable.ios26_lock_wallpaper, options)?.asImageBitmap()
+}.getOrNull()
+
+/** Decodes the picked image no bigger than about the screen, so a 50-megapixel photo cannot exhaust memory. */
+private fun decodeSampled(context: Context, uriString: String): Bitmap? = runCatching {
+    val uri = Uri.parse(uriString)
+    val resolver = context.contentResolver
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+    val metrics = context.resources.displayMetrics
+    val targetW = (metrics.widthPixels * 1.5f).toInt().coerceAtLeast(720)
+    val targetH = (metrics.heightPixels * 1.5f).toInt().coerceAtLeast(1280)
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= targetW && bounds.outHeight / (sample * 2) >= targetH) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+}.getOrNull()

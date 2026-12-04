@@ -15,7 +15,9 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +56,13 @@ class LockScreenActivity : ComponentActivity() {
 
         override fun onTorchModeUnavailable(cameraId: String) {
             if (cameraId == torchId) torchOn = false
+        }
+    }
+
+    private val wallpaperPicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            LockScreenPreferences.update(this) { it.copy(wallpaperUri = uri.toString()) }
         }
     }
 
@@ -150,6 +159,7 @@ class LockScreenActivity : ComponentActivity() {
                     unlock = { requestSystemUnlock() },
                     toggleTorch = { toggleTorch() },
                     openCamera = { openCamera() },
+                    pickWallpaper = { wallpaperPicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
                 ),
                 torchOn = torchOn,
                 settingsSignal = settingsSignal,

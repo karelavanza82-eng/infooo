@@ -227,7 +227,8 @@ internal fun LockScreenVisualEditor(
                     StudioPage.HOME -> {
                         StudioDestination("Font & Warna", "Kostumisasi jam saja", "12") { page = StudioPage.CLOCK }
                         StudioDestination("Tanggal", "Kostumisasi tanggal secara terpisah", "31") { page = StudioPage.DATE }
-                                                StudioDestination("Tombol Layar Kunci", "Kostumisasi pintasan secara terpisah", "⌘") { page = StudioPage.SHORTCUTS }
+                        StudioDestination("Wallpaper", "Kostumisasi wallpaper secara terpisah", "▧") { page = StudioPage.WALLPAPER }
+                        StudioDestination("Tombol Layar Kunci", "Kostumisasi pintasan secara terpisah", "⌘") { page = StudioPage.SHORTCUTS }
                         StudioDestination("Widget", "Kostumisasi widget secara terpisah", "▦") { page = StudioPage.WIDGETS }
                         StudioDestination("Notifikasi", "Kostumisasi notifikasi secara terpisah", "☷") { page = StudioPage.NOTIFICATIONS }
                     }
@@ -360,11 +361,21 @@ internal fun LockScreenVisualEditor(
                         }
                     }
                     StudioPage.WALLPAPER -> {
-                        Text("Lock Screen selalu menggunakan wallpaper Home Screen. Wallpaper terpisah tidak tersedia.", color = Color.White.copy(alpha = .78f), fontSize = 13.sp)
-                        Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
-                            if (wallpaper != null) Image(wallpaper!!, null, Modifier.fillMaxHeight().aspectRatio(.56f).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
-                            else Text("Wallpaper Home Screen tidak dapat dibaca", color = Color.White)
+                        EditorLabel("KATEGORI WALLPAPER")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Foto", "Warna", "Gradien", "Cuaca").forEachIndexed { index, item ->
+                                ChoiceBox(item, index == 0, Modifier.weight(1f)) { if (index == 0) onWallpaper() }
+                            }
                         }
+                        Box(Modifier.fillMaxWidth().height(110.dp), contentAlignment = Alignment.Center) {
+                            if (wallpaper != null) Image(wallpaper!!, null, Modifier.fillMaxHeight().aspectRatio(.56f).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                            else Text("Wallpaper sistem", color = Color.White)
+                        }
+                        StudioAction("Pilih wallpaper dari galeri", onWallpaper)
+                        if (prefs.wallpaperUri.isNotBlank()) StudioAction("Gunakan wallpaper sistem") {
+                            LockScreenPreferences.update(context) { it.copy(wallpaperUri = "") }
+                        }
+                        Text("Perubahan wallpaper mengikuti sumber wallpaper lockscreen dan backdrop Liquid Glass HOISLY.", color = Color.White.copy(alpha = .7f), fontSize = 11.sp)
                     }
                 }
             }
