@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -49,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -59,6 +61,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -67,6 +70,7 @@ import com.hoisly.launcher.controlcenter.MediaRepo
 import com.hoisly.launcher.controlcenter.NotifListener
 import com.hoisly.launcher.settings.LauncherSettings
 import com.hoisly.launcher.ui.glass.GlassMode
+import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.GlassSource
 import com.hoisly.launcher.ui.glass.GlassStyle
 import com.hoisly.launcher.ui.glass.LocalGlassSource
@@ -88,6 +92,7 @@ import java.text.SimpleDateFormat
 import java.time.LocalDateTime
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** Actions stay in the Activity so system functions are isolated from screen presentation. */
 class LockActions(
@@ -222,15 +227,16 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             )
         }
     }
+    val lockGlassStyle = GlassStyle(
+        tintAlpha = launcherSettings.glassTint,
+        edge = launcherSettings.glassEdge,
+        mode = activeGlassMode,
+        refraction = launcherSettings.glassRefraction,
+        fallback = Color.White.copy(alpha = 0.14f),
+    )
     CompositionLocalProvider(
         LocalGlassSource provides lockGlassSource,
-        LocalGlassStyle provides GlassStyle(
-            tintAlpha = launcherSettings.glassTint,
-            edge = launcherSettings.glassEdge,
-            mode = activeGlassMode,
-            refraction = launcherSettings.glassRefraction,
-            fallback = Color.White.copy(alpha = 0.14f),
-        ),
+        LocalGlassStyle provides lockGlassStyle,
     ) {
         BoxWithConstraints(
             Modifier.fillMaxSize().background(Color.Black)
@@ -274,37 +280,49 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 if (current != null) Image(current, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
+            // Real glass plate that only exists while the sheet is pulled up. It sits UNDER the UI sheet and is
+            // drawn by the shared Liquid/Frosted renderer, so the curved bottom edge is a thick lens that
+            // magnifies and bends the wallpaper (maximum refraction while swiping), and the renderer draws
+            // the soft drop shadow OUTSIDE the glass only.
+            // The old Android shadowElevation was removed: on this see-through sheet it showed through the
+            // interior as dark bands along the left/right edges.
+            val glassK = (lift / (unlockThresholdPx * 0.45f)).coerceIn(0f, 1f)
+            if (glassK > 0f) {
+                // Top corners stay at ~0 but never exactly 0 (the shader divides by the corner radius).
+                val plateShape = remember(cornerPx) {
+                    RoundedCornerShape(2f, 2f, maxOf(cornerPx, 2f), maxOf(cornerPx, 2f))
+                }
+                CompositionLocalProvider(
+                    LocalGlassStyle provides lockGlassStyle.copy(edge = true, refraction = 1f),
+                ) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            // offset (layout), not translationY, so the glass re-reads its window position every frame.
+                            .offset { IntOffset(0, -lift.roundToInt()) }
+                            .graphicsLayer {
+                                alpha = glassK * 0.94f
+                                // No offscreen layer: it would clip the shadow below the bottom edge.
+                                compositingStrategy = CompositingStrategy.ModulateAlpha
+                            }
+                            .glass(plateShape, profile = GlassProfile.Panel)
+                    )
+                }
+            }
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer {
                         translationY = -lift
                         shape = sheetShape
                         clip = true
-                        // Soft lift shadow follows the curved glass-sheet boundary.
-                        val sh = if (lift > 1f) 24.dp.toPx() * (lift / 90f).coerceIn(0f, 1f) else 0f
-                        shadowElevation = sh
-                        ambientShadowColor = androidx.compose.ui.graphics.Color.Black
-                        spotShadowColor = androidx.compose.ui.graphics.Color.Black
                     }
-                    // Glass veil: while the sheet is lifted it turns a little milky/bright so it reads as glass.
-                    .drawBehind {
-                        val k = (lift / (unlockThresholdPx * 1.2f)).coerceIn(0f, 1f)
-                        if (k > 0f) {
-                            drawRect(
-                                Brush.verticalGradient(
-                                    0f to Color.White.copy(alpha = 0.05f * k),
-                                    1f to Color.White.copy(alpha = 0.16f * k),
-                                )
-                            )
-                        }
-                    }
-                    // Rim that follows the rounded silhouette: bright at the lower corners and edge while lifted.
+                    // Faint, thin silhouette line along the curved sides/bottom: only a hint of the edge,
+                    // the depth itself comes from the glass plate underneath.
                     .border(
-                        width = if (lift > 1f) 1.4.dp else 0.8.dp,
+                        width = 0.8.dp,
                         brush = Brush.verticalGradient(
-                            0f to Color.White.copy(alpha = 0.20f),
-                            0.72f to Color.White.copy(alpha = 0.07f),
-                            1f to Color.White.copy(alpha = if (lift > 1f) 0.85f else 0.10f),
+                            0f to Color.White.copy(alpha = 0.10f),
+                            0.72f to Color.White.copy(alpha = 0.03f),
+                            1f to Color.White.copy(alpha = if (lift > 1f) 0.30f else 0.08f),
                         ),
                         shape = sheetShape,
                     )
@@ -313,7 +331,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             ) {
             // Intentionally no second wallpaper image here. The one system/Home wallpaper is
             // rendered behind this moving UI sheet, so swipe moves only the glass interface.
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - glassK * 0.8f }.background(Brush.verticalGradient(
                 0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
             )))
             Column(

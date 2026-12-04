@@ -18,7 +18,9 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.glass.glass
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -68,51 +70,74 @@ fun GlassClock(
         path to bounds
     }
     val b = brightness.coerceIn(0f, 1f)
-    Spacer(
-        modifier
-            // Clip the shared renderer from the outside, so its glass pixels (not just its
-            // child content) are restricted to the actual digit outlines.
-            .drawWithCache {
-                val bounds = outline.second
-                if (bounds.width() <= 0f || bounds.height() <= 0f || size.width <= 0f || size.height <= 0f) {
-                    return@drawWithCache onDrawWithContent { drawContent() }
-                }
-                val scale = min(size.width / bounds.width(), size.height / bounds.height())
-                val dx = (size.width - bounds.width() * scale) / 2f - bounds.left * scale
-                val dy = -bounds.top * scale
-                val path = Path(outline.first).apply {
-                    transform(Matrix().apply { setScale(scale, scale); postTranslate(dx, dy) })
-                }.asComposePath()
-                onDrawWithContent {
-                    clipPath(path) {
-                        this@onDrawWithContent.drawContent()
-                        // Glass body: white ink that fades towards the bottom, like the preset.
-                        drawPath(
-                            path,
-                            Brush.verticalGradient(
-                                0f to Color.White.copy(alpha = lerp(0.20f, 0.34f, b)),
-                                1f to Color.White.copy(alpha = lerp(0.03f, 0.08f, b)),
-                            ),
-                        )
-                        // Inner bevel: a stroke centred on the outline, the clip keeps only its inner half.
-                        drawPath(
-                            path,
-                            Brush.verticalGradient(
-                                0f to Color.White.copy(alpha = 0.85f),
-                                0.55f to Color.White.copy(alpha = 0.30f),
-                                1f to Color.White.copy(alpha = 0.55f),
-                            ),
-                            style = Stroke(width = 3.dp.toPx()),
-                        )
+    // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
+    // show up as a hard line on the numerals, so inside the clock the rim and refraction are switched off.
+    val style = LocalGlassStyle.current
+    CompositionLocalProvider(LocalGlassStyle provides style.copy(edge = false, refraction = 0f)) {
+        Spacer(
+            modifier
+                // Clip the shared renderer from the outside, so its glass pixels (not just its
+                // child content) are restricted to the actual digit outlines.
+                .drawWithCache {
+                    val bounds = outline.second
+                    if (bounds.width() <= 0f || bounds.height() <= 0f || size.width <= 0f || size.height <= 0f) {
+                        return@drawWithCache onDrawWithContent { drawContent() }
                     }
-                    // Thin outer hairline so the digits stay readable on bright wallpapers.
-                    drawPath(path, Color.White.copy(alpha = 0.22f), style = Stroke(width = 0.8.dp.toPx()))
+                    val scale = min(size.width / bounds.width(), size.height / bounds.height())
+                    val dx = (size.width - bounds.width() * scale) / 2f - bounds.left * scale
+                    val dy = -bounds.top * scale
+                    val path = Path(outline.first).apply {
+                        transform(Matrix().apply { setScale(scale, scale); postTranslate(dx, dy) })
+                    }.asComposePath()
+                    onDrawWithContent {
+                        clipPath(path) {
+                            this@onDrawWithContent.drawContent()
+                            // 1) Glass body: the whole numeral is a solid, slightly milky glass slab that
+                            //    is brighter at the top and clearer at the bottom. No line anywhere.
+                            drawPath(
+                                path,
+                                Brush.verticalGradient(
+                                    0f to Color.White.copy(alpha = lerp(0.26f, 0.42f, b)),
+                                    0.5f to Color.White.copy(alpha = lerp(0.14f, 0.24f, b)),
+                                    1f to Color.White.copy(alpha = lerp(0.08f, 0.16f, b)),
+                                ),
+                            )
+                            // 2) Thickness: a SOFT light that fades inwards from the edge (stacked strokes of
+                            //    growing width and falling alpha; the clip keeps only the inner half). It reads as
+                            //    glass depth, not as an outline.
+                            val glow = floatArrayOf(2f, 4f, 7f, 11f, 16f)
+                            for (w in glow) {
+                                drawPath(
+                                    path,
+                                    Brush.verticalGradient(
+                                        0f to Color.White.copy(alpha = 0.075f),
+                                        0.6f to Color.White.copy(alpha = 0.035f),
+                                        1f to Color.White.copy(alpha = 0.06f),
+                                    ),
+                                    style = Stroke(width = w.dp.toPx()),
+                                )
+                            }
+                            // 3) A broad diagonal sheen across the digits, like light running over a glass pane.
+                            drawRect(
+                                Brush.linearGradient(
+                                    0f to Color.Transparent,
+                                    0.38f to Color.White.copy(alpha = 0.10f),
+                                    0.5f to Color.White.copy(alpha = 0.16f),
+                                    0.62f to Color.White.copy(alpha = 0.05f),
+                                    1f to Color.Transparent,
+                                    start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                                    end = androidx.compose.ui.geometry.Offset(size.width, size.height),
+                                ),
+                            )
+                        }
+                        // Intentionally NO outer hairline and NO hard inner stroke: the numerals are glass, not outlined.
+                    }
                 }
-            }
-            // The numerals themselves are transparent liquid lenses: no rectangular glass
-            // plate and no font-only gradient is drawn around them.
-            .glass(RoundedCornerShape(1.dp), tint = tint.copy(alpha = lerp(0.06f, 0.20f, b))),
-    )
+                // The numerals themselves are transparent liquid lenses: no rectangular glass
+                // plate and no font-only gradient is drawn around them.
+                .glass(RoundedCornerShape(1.dp), tint = tint.copy(alpha = lerp(0.06f, 0.20f, b))),
+        )
+    }
 }
 
 
