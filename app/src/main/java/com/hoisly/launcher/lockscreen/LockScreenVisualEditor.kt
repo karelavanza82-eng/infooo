@@ -154,24 +154,41 @@ internal fun LockScreenVisualEditor(
                 ) {
                     // The preview is a scaled viewport of the real lock screen: its clock uses
                     // the same screen-height fraction as LockScreenRoot, scaled only by viewport size.
-                    GlassClock(
-                        text = clockText,
-                        brightness = brightness,
-                        modifier = Modifier.fillMaxWidth(width.coerceIn(.45f, 1f))
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.fillMaxWidth(width.coerceIn(.45f, 1f))
                             .height((screenHeightDp * .40f * height).coerceIn(70f, screenHeightDp * .30f).dp)
                             .offset(y = (offsetY * .40f).dp)
                             .pointerInput(width, height, offsetY) {
-                                detectTransformGestures { _, pan, zoom, _ ->
+                                detectTransformGestures { centroid, pan, zoom, _ ->
                                     val w = (width * zoom).coerceIn(.45f, 1f)
-                                    val h = (height * zoom).coerceIn(.18f, .55f)
-                                    val y = (offsetY + pan.y / density / .40f).coerceIn(MIN_CLOCK_OFFSET_Y, MAX_CLOCK_OFFSET_Y)
+                                    val draggingStretchHandle = centroid.y > size.height * .78f
+                                    val h = if (draggingStretchHandle)
+                                        (height + pan.y / size.height.toFloat() * .55f).coerceIn(.18f, .75f)
+                                    else height
+                                    val y = if (draggingStretchHandle) offsetY else
+                                        (offsetY + pan.y / density / .40f).coerceIn(MIN_CLOCK_OFFSET_Y, MAX_CLOCK_OFFSET_Y)
                                     width = w; height = h; offsetY = y
                                     LockScreenPreferences.update(context) { it.copy(clockWidthFraction = w, clockHeightFraction = h, clockOffsetY = y) }
                                 }
                             },
-                        fontRes = R.font.hoisly_lock_clock,
-                        tint = lockClockTint(prefs.clockTint),
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        GlassClock(
+                            text = clockText,
+                            brightness = brightness,
+                            modifier = Modifier.fillMaxSize(),
+                            fontRes = R.font.hoisly_lock_clock,
+                            tint = lockClockTint(prefs.clockTint),
+                        )
+                        if (page == StudioPage.CLOCK) {
+                            Column(Modifier.align(Alignment.BottomCenter).offset(y = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.width(42.dp).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = .95f)))
+                                Text("TARIK UNTUK MEMANJANGKAN JAM", color = Color.White.copy(alpha = .72f), fontSize = 8.sp, letterSpacing = .7.sp)
+                            }
+                        }
+                    }
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
@@ -208,12 +225,12 @@ internal fun LockScreenVisualEditor(
                 }
                 when (page) {
                     StudioPage.HOME -> {
-                        StudioDestination("Font & Warna", "Gaya angka, warna, ukuran, transparansi dan material", "12") { page = StudioPage.CLOCK }
-                        StudioDestination("Tanggal", "Format, susunan dan teks tanggal", "31") { page = StudioPage.DATE }
-                        StudioDestination("Wallpaper", "Foto, warna, gradien dan wallpaper sistem", "▧") { page = StudioPage.WALLPAPER }
-                        StudioDestination("Tombol Layar Kunci", "Kontrol, pintasan dan aplikasi", "⌘") { page = StudioPage.SHORTCUTS }
-                        StudioDestination("Widget", "Widget yang tersedia pada perangkat", "▦") { page = StudioPage.WIDGETS }
-                        StudioDestination("Notifikasi", "Tampilan notifikasi asli pada layar kunci", "☷") { page = StudioPage.NOTIFICATIONS }
+                        StudioDestination("Font & Warna", "Kostumisasi jam saja", "12") { page = StudioPage.CLOCK }
+                        StudioDestination("Tanggal", "Kostumisasi tanggal secara terpisah", "31") { page = StudioPage.DATE }
+                        StudioDestination("Wallpaper", "Kostumisasi wallpaper secara terpisah", "▧") { page = StudioPage.WALLPAPER }
+                        StudioDestination("Tombol Layar Kunci", "Kostumisasi pintasan secara terpisah", "⌘") { page = StudioPage.SHORTCUTS }
+                        StudioDestination("Widget", "Kostumisasi widget secara terpisah", "▦") { page = StudioPage.WIDGETS }
+                        StudioDestination("Notifikasi", "Kostumisasi notifikasi secara terpisah", "☷") { page = StudioPage.NOTIFICATIONS }
                     }
                     StudioPage.CLOCK -> {
                         EditorLabel("GAYA ANGKA")
@@ -239,16 +256,8 @@ internal fun LockScreenVisualEditor(
                                     .clickable { LockScreenPreferences.update(context) { it.copy(clockTint = id) } })
                             }
                         }
-                        EditorLabel("UKURAN / LEBAR JAM")
-                        Slider(value = width, onValueChange = {
-                            width = it
-                            LockScreenPreferences.update(context) { p -> p.copy(clockWidthFraction = it) }
-                        }, valueRange = .45f..1f)
-                        EditorLabel("TINGGI JAM")
-                        Slider(value = height, onValueChange = {
-                            height = it
-                            LockScreenPreferences.update(context) { p -> p.copy(clockHeightFraction = it) }
-                        }, valueRange = .18f.. .55f)
+                        Text("Geser jam untuk memindahkan. Cubit untuk mengubah lebar. Tarik pegangan di bawah jam untuk memanjangkan atau memendekkan jam.",
+                            color = Color.White.copy(alpha = .72f), fontSize = 12.sp, lineHeight = 16.sp)
                         EditorLabel("TRANSPARANSI / CAHAYA")
                         Slider(value = brightness, onValueChange = {
                             brightness = it
