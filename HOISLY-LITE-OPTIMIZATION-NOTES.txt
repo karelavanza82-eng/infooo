@@ -11,3 +11,13 @@ Important limitations:
 - With the 27 MB font removed, emoji glyph appearance is controlled by the Android device; it will not be guaranteed to look exactly like iOS 15.
 - Dictionary-related Kotlin code remains in the project for now; missing dictionary assets should fall back through existing error handling. This pass removes the large data files, not every dictionary UI/code path.
 - No APK build or runtime test was performed in this environment.
+
+Emoji fix (iOS emoji mode):
+- Packs.EMOJI_FONT pointed to fonts/HoislyEmoji.ttf, which is not in packs_index.json (only fonts/AppleColorEmoji.ttf is), so the download never started and the phone's own emoji were shown.
+- EMOJI_FONT now = fonts/AppleColorEmoji.ttf (matches the index, 22 MB, SHA-256 checked, downloaded once on Wi-Fi from Settings or first run).
+- Download sources: this repo's packs/ folder first (optional copy), then the original upstream repo.
+- iOS emoji preference defaults to on again.
+
+APK size pass 2:
+- app/build.gradle.kts: abiFilters = arm64-v8a + armeabi-v7a (x86/x86_64 native libs of Vosk, JNA and ML Kit dropped).
+- app/build.gradle.kts: jniLibs useLegacyPackaging = true so native libraries are compressed inside the APK.

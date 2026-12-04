@@ -23,10 +23,11 @@ import java.util.concurrent.Executors
  */
 object Packs {
     private const val TAG = "Packs"
-    const val EMOJI_FONT = "fonts/HoislyEmoji.ttf"
+    const val EMOJI_FONT = "fonts/AppleColorEmoji.ttf"
 
     /** Where packs come from: the repository's packs/ folder (main first, then the test branch). */
     private val SOURCES = listOf(
+        "https://raw.githubusercontent.com/karelavanza82-eng/infooo/main/packs/",
         "https://raw.githubusercontent.com/qxmcu/ios-keyboard-android/main/packs/",
         "https://raw.githubusercontent.com/qxmcu/ios-keyboard-android/temp/packs/"
     )

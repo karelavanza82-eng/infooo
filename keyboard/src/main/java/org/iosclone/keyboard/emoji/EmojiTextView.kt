@@ -42,7 +42,7 @@ class EmojiTextView @JvmOverloads constructor(
                 try {
                     val file = org.iosclone.keyboard.settings.Packs.file(context, org.iosclone.keyboard.settings.Packs.EMOJI_FONT)
                     val tf = if (file != null) Typeface.createFromFile(file)
-                        else Typeface.createFromAsset(context.assets, "fonts/HoislyEmoji.ttf")
+                        else Typeface.createFromAsset(context.assets, org.iosclone.keyboard.settings.Packs.EMOJI_FONT)
                     // Some phones can't draw this font (blank cells = a "white page"): check that
                     // it really draws an emoji, else use the phone's own emoji font.
                     bundledEmojiTypeface = if (drawsEmoji(tf)) tf else Typeface.DEFAULT

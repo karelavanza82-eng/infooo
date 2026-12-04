@@ -333,7 +333,7 @@ class KeyboardPreferences(context: Context) {
 
     /** iOS emoji font inside the keyboard (used once downloaded). */
     var iosEmojiFont: Boolean
-        get() = prefs.getBoolean("ios_emoji_font", false)
+        get() = prefs.getBoolean("ios_emoji_font", true)
         set(value) = prefs.edit().putBoolean("ios_emoji_font", value).apply()
 
     /** 1.6.0 first-run: "" = not decided yet, "fresh" (setup popup shown) or "upgrade". */

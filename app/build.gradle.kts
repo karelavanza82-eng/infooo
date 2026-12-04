@@ -15,6 +15,9 @@ android {
         targetSdk = 37
         versionCode = 20105
         versionName = "2.2.1"
+
+        // Size: no x86/x86_64 native libraries (emulators only); phones are arm.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     // CI signs release builds with secrets supplied through the environment.
@@ -65,6 +68,11 @@ android {
 
     androidResources {
         noCompress += listOf("ttf")
+    }
+
+    // Size: compress native libraries inside the APK (the library module setting is ignored).
+    packaging {
+        jniLibs { useLegacyPackaging = true }
     }
 
     buildFeatures {
