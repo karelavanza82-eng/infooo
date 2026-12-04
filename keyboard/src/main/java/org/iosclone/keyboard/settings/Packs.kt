@@ -23,7 +23,7 @@ import java.util.concurrent.Executors
  */
 object Packs {
     private const val TAG = "Packs"
-    const val EMOJI_FONT = "fonts/AppleColorEmoji.ttf"
+    const val EMOJI_FONT = "fonts/HoislyEmoji.ttf"
 
     /** Where packs come from: the repository's packs/ folder (main first, then the test branch). */
     private val SOURCES = listOf(
@@ -73,7 +73,11 @@ object Packs {
         return try { context.assets.open(path) } catch (_: Exception) { null }
     }
 
-    fun sizeMb(context: Context, path: String): Int = ((index(context)[path]?.size ?: 0L) / 1_000_000L).toInt().coerceAtLeast(1)
+    fun sizeMb(context: Context, path: String): Int {
+        val indexed = index(context)[path]?.size
+        val bytes = indexed ?: try { context.assets.open(path).use { it.available().toLong() } } catch (_: Exception) { 0L }
+        return (bytes / 1_000_000L).toInt().coerceAtLeast(1)
+    }
 
     fun isDownloading(path: String) = running[path] == true
 

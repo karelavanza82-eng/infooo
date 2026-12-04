@@ -19,6 +19,7 @@ class SettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         preferences = KeyboardPreferences(this)
         org.iosclone.keyboard.view.Motion.fontDir = CustomFonts.dir(this)
+        org.iosclone.keyboard.view.Motion.installBundledFont(this)
         // Before anything writes settings: new install or update (tiny APK, 1.6.0).
         FirstRun.decide(this, preferences)
         org.iosclone.keyboard.i18n.I18n.init(this)
@@ -71,7 +72,7 @@ class SettingsActivity : ComponentActivity() {
         val mb = org.iosclone.keyboard.i18n.tr("{0} MB download")
         return listOf(
             org.iosclone.keyboard.settings.ui.SetupChoice("iOS Emoji",
-                org.iosclone.keyboard.i18n.tr("Apple-style emoji inside the keyboard") + " · " + mb.replace("{0}", Packs.sizeMb(this, Packs.EMOJI_FONT).toString()), true),
+                org.iosclone.keyboard.i18n.tr("Custom emoji font inside the keyboard") + " · " + mb.replace("{0}", Packs.sizeMb(this, Packs.EMOJI_FONT).toString()), true),
             org.iosclone.keyboard.settings.ui.SetupChoice("Translate",
                 org.iosclone.keyboard.i18n.tr("On-device translation; each language downloads when you first use it"), false)
         )

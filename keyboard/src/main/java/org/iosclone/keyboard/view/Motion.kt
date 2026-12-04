@@ -25,9 +25,20 @@ object Motion {
     @Volatile var keyTypeface: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
         private set
     private var fontChoice = "system"
+    @Volatile private var bundledBoldTypeface: Typeface? = null
+
+    /** Load the supplied Hoisly Bold TAN font once from the keyboard assets. */
+    fun installBundledFont(context: android.content.Context) {
+        if (bundledBoldTypeface == null) synchronized(this) {
+            if (bundledBoldTypeface == null) bundledBoldTypeface = try {
+                Typeface.createFromAsset(context.assets, "fonts/hoisly_ios_bold.ttf")
+            } catch (_: Exception) { null }
+        }
+        if (fontChoice == "system") keyTypeface = builtIn("system")
+    }
 
     val FONTS = linkedMapOf(
-        "system" to "Default", "light" to "Light", "medium" to "Medium", "bold" to "Bold",
+        "system" to "Hoisly Bold (TAN)", "light" to "Light", "medium" to "Medium", "bold" to "Bold",
         "condensed" to "Condensed", "serif" to "Serif", "mono" to "Monospace", "rounded" to "Casual"
     )
 
@@ -55,7 +66,7 @@ object Motion {
         "serif" -> Typeface.create("serif", Typeface.NORMAL)
         "mono" -> Typeface.create("monospace", Typeface.NORMAL)
         "rounded" -> Typeface.create("casual", Typeface.NORMAL)
-        else -> Typeface.create("sans-serif", Typeface.NORMAL)
+        else -> bundledBoldTypeface ?: Typeface.create("sans-serif", Typeface.NORMAL)
     }
 
     fun apply(animation: String, font: String) {

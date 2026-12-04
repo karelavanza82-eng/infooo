@@ -178,6 +178,7 @@ class IOSInputMethodService : InputMethodService(), KeyboardActionListener {
         super.onCreate()
         running = java.lang.ref.WeakReference(this)
         org.iosclone.keyboard.view.Motion.fontDir = org.iosclone.keyboard.settings.CustomFonts.dir(this)
+        org.iosclone.keyboard.view.Motion.installBundledFont(this)
         preferences = KeyboardPreferences(this)
         org.iosclone.keyboard.settings.FirstRun.decide(this, preferences)
         themeResolver = KeyboardTheme(this)
@@ -564,6 +565,7 @@ class IOSInputMethodService : InputMethodService(), KeyboardActionListener {
         // 1. Prediction bar
         suggestionStripView = SuggestionStripView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (46 * density).toInt())
+            visibility = View.GONE // Compact iOS-style keyboard: remove the prediction words row.
             onCandidateSelected = { candidate -> commitCandidate(candidate) }
             onQuickPasteSelected = { pasteText ->
                 currentInputConnection?.commitText(pasteText, 1)
@@ -1041,6 +1043,9 @@ class IOSInputMethodService : InputMethodService(), KeyboardActionListener {
             lp.leftMargin = 0; lp.bottomMargin = 0
         }
         root.layoutParams = lp
+        // Slightly lower the docked keyboard without changing its measured size.
+        // A small translation preserves key dimensions and spacing exactly.
+        root.translationY = if (floating) 0f else 4f * d
         floatHandle?.visibility = if (floating) View.VISIBLE else View.GONE
         floatHandle?.dark = currentTheme.isDark
         panelDrawable?.roundAllCorners = floating
@@ -1145,9 +1150,11 @@ class IOSInputMethodService : InputMethodService(), KeyboardActionListener {
         keyboardView?.applyTheme(currentTheme)
         keyboardView?.appearance = appearance()
         suggestionStripView?.applyTheme(currentTheme)
-        suggestionStripView?.showOrb = preferences.writingToolsEnabled
-        suggestionStripView?.showClipboardButton = preferences.showClipboardButton
-        suggestionStripView?.showToolsButton = preferences.toolsButtonInBar
+        // Keep the compact iOS-style top edge clean: no orb/globe-like shortcut,
+        // clipboard shortcut, or overflow button in the prediction strip.
+        suggestionStripView?.showOrb = false
+        suggestionStripView?.showClipboardButton = false
+        suggestionStripView?.showToolsButton = false
         emojiPickerView?.applyTheme(currentTheme)
         emojiPickerView?.showMic = preferences.dictationEnabled && preferences.showMicKey
         clipboardDrawerView?.historyEnabled = preferences.clipboardHistoryEnabled
@@ -1404,7 +1411,7 @@ class IOSInputMethodService : InputMethodService(), KeyboardActionListener {
         emojiPickerView?.visibility = View.GONE
         clipboardDrawerView?.visibility = View.GONE
         writingToolsView?.visibility = View.GONE
-        suggestionStripView?.visibility = if (translateActive) View.GONE else View.VISIBLE
+        suggestionStripView?.visibility = View.GONE
         translatePanel?.visibility = if (translateActive) View.VISIBLE else View.GONE
     }
 
@@ -2779,7 +2786,7 @@ class IOSInputMethodService : InputMethodService(), KeyboardActionListener {
         translateActive = false
         translateJob?.cancel()
         translatePanel?.visibility = View.GONE
-        suggestionStripView?.visibility = View.VISIBLE
+        suggestionStripView?.visibility = View.GONE
         updateKeyboardLayout()
         updateNextWordPredictions()
     }
