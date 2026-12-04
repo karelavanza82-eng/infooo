@@ -1,9 +1,6 @@
 package com.hoisly.launcher.ui.home
 
 import android.appwidget.AppWidgetProviderInfo
-import android.app.Activity
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import androidx.compose.runtime.produceState
 import com.hoisly.launcher.ui.widgets.WidgetProviderGroup
 import kotlinx.coroutines.Dispatchers
@@ -17,28 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import android.graphics.BitmapFactory
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -112,17 +87,6 @@ internal fun HomeOverlays(
         )
     }
 
-    val setupDialog by vm.homeSetupDialog.collectAsStateWithLifecycle()
-    val setups by vm.homeSetups.collectAsStateWithLifecycle()
-    if (setupDialog) {
-        HomeSetupDialog(
-            setups = setups,
-            onSave = vm::saveHomeSetup,
-            onApply = vm::applyHomeSetup,
-            onDelete = vm::deleteHomeSetup,
-            onClose = vm::closeHomeSetups,
-        )
-    }
 
     FolderOverlay(
         open = openFolder,
@@ -208,74 +172,3 @@ internal fun HomeOverlays(
 }
 
 
-@Composable
-private fun HomeSetupDialog(
-    setups: List<com.hoisly.launcher.data.HomeSetupStore.Setup>,
-    onSave: (String, Bitmap?) -> Unit,
-    onApply: (String) -> Unit,
-    onDelete: (String) -> Unit,
-    onClose: () -> Unit,
-) {
-    var name by remember { mutableStateOf("") }
-    val context = LocalContext.current
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Simpan Setup Home Screen") },
-        text = {
-            Column {
-                Text("Simpan susunan halaman, folder, widget, dock, dan grid. Setup tersimpan otomatis di Hoisly.")
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it.take(40) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Nama setup") },
-                    placeholder = { Text("Contoh: Liquid Glass") },
-                    singleLine = true,
-                )
-                TextButton(
-                    onClick = {
-                        if (name.isNotBlank()) {
-                            val activity = context as? Activity
-                            val root = activity?.window?.decorView
-                            val preview = if (root != null && root.width > 0 && root.height > 0) {
-                                runCatching {
-                                    Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { bitmap ->
-                                        root.draw(Canvas(bitmap))
-                                    }
-                                }.getOrNull()
-                            } else null
-                            onSave(name.trim(), preview)
-                            name = ""
-                        }
-                    },
-                    enabled = name.isNotBlank(),
-                ) { Text("Simpan setup ini") }
-                if (setups.isNotEmpty()) {
-                    Text("Setup tersimpan", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                    LazyColumn {
-                        items(setups, key = { it.id }) { setup ->
-                            val preview = remember(setup.previewPath) {
-                                setup.previewPath?.let { path -> runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull() }
-                            }
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (preview != null) {
-                                    Image(preview, contentDescription = "Pratinjau ${setup.name}",
-                                        modifier = Modifier.size(width = 54.dp, height = 68.dp).clip(RoundedCornerShape(9.dp)),
-                                        contentScale = ContentScale.Crop)
-                                }
-                                TextButton(onClick = { onApply(setup.id) }, modifier = Modifier.weight(1f)) {
-                                    Text(setup.name)
-                                }
-                                TextButton(onClick = { onDelete(setup.id) }) { Text("Hapus") }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text("Selesai") } },
-    )
-}

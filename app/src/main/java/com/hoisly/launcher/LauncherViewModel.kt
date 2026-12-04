@@ -4,7 +4,6 @@ import com.hoisly.launcher.ui.home.AppTransition
 import com.hoisly.launcher.ui.home.AppTransitionPhase
 import com.hoisly.launcher.ui.home.iconSurfaceColor
 import android.app.Application
-import android.graphics.Bitmap
 import android.appwidget.AppWidgetProviderInfo
 import com.hoisly.launcher.data.AppWidgetItem
 import com.hoisly.launcher.data.Span
@@ -51,7 +50,6 @@ import com.hoisly.launcher.data.addToHome
 import com.hoisly.launcher.data.syncedWith
 import com.hoisly.launcher.data.visibleApps
 import com.hoisly.launcher.data.LayoutStore
-import com.hoisly.launcher.data.HomeSetupStore
 import com.hoisly.launcher.data.removeFromHome
 import com.hoisly.launcher.data.buildHomeLayout
 import com.hoisly.launcher.data.move
@@ -106,9 +104,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val settings: LauncherSettings = LauncherSettings.get(app)
     private val layoutRepository = LayoutRepository.get(app)
     private val store: LayoutStore = layoutRepository.store
-    private val homeSetupStore = HomeSetupStore(app)
-    val homeSetups: MutableStateFlow<List<HomeSetupStore.Setup>> = MutableStateFlow(homeSetupStore.all(store.legacyGrid()))
-    val homeSetupDialog: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     /** The persisted arrangement; null until loaded. Always normalized for the current grid size. */
     private val layout: StateFlow<LayoutData?> = layoutRepository.layout
@@ -359,49 +354,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun removeFromHome(app: AppInfo) {
         removeRequest.value = null
         writer.arrange { it.removeFromHome(app.key, dockCapacity) }
-    }
-
-    /** Opens the local Home Screen setup manager from the edit menu. */
-    fun openHomeSetups() {
-        homeSetupDialog.value = true
-        refreshHomeSetups()
-    }
-
-    fun closeHomeSetups() { homeSetupDialog.value = false }
-
-    private fun refreshHomeSetups() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val saved = homeSetupStore.all(store.legacyGrid())
-            homeSetups.value = saved
-        }
-    }
-
-    /** Saves the current pages, folders, dock, widgets and grid privately inside Hoisly. */
-    fun saveHomeSetup(name: String, preview: Bitmap? = null) {
-        val current = layout.value ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                runCatching { homeSetupStore.save(name, current, store.legacyGrid(), preview) }
-                    .onSuccess { homeSetups.value = it }
-            } finally {
-                preview?.recycle()
-            }
-        }
-    }
-
-    /** Applies a saved arrangement in one layout update; no JSON download or import is needed. */
-    fun applyHomeSetup(id: String) {
-        // Applying a saved snapshot is a restore operation, not a user rearrangement.
-        // It must remain available even when ordinary layout editing is locked.
-        val setup = homeSetups.value.firstOrNull { it.id == id } ?: return
-        writer.sync { setup.layout }
-        homeSetupDialog.value = false
-    }
-
-    fun deleteHomeSetup(id: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            homeSetups.value = homeSetupStore.delete(id, store.legacyGrid())
-        }
     }
 
     /** Removes every truly empty Home Screen page while always keeping at least one page. */

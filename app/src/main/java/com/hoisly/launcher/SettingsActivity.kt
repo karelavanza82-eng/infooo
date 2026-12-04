@@ -144,15 +144,7 @@ class SettingsActivity : ComponentActivity(), SettingsActions {
             .onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) } }
     }
 
-    override fun openHomeSetups() {
-        startActivity(
-            Intent(this, MainActivity::class.java)
-                .setAction(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_HOME)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(MainActivity.EXTRA_OPEN_HOME_SETUPS, true)
-        )
-    }
+
 
     override fun setAppLanguage(tag: String?) {
         AppLanguage.set(this, tag)

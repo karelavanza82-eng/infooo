@@ -119,7 +119,7 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
 
         item { SimpleSettingsHeader(pick(indo, "Layar Utama", "Home Screen")) }
         item { SettingsMenuRow(Icons.Rounded.Dock, stringResource(R.string.row_home_screen), pick(indo, "Dock, halaman, dan tampilan layar utama", "Dock, pages and home screen appearance"), T.Purple) { navigate(SettingsRoute.HomeScreen) } }
-        item { SettingsMenuRow(Icons.Rounded.Backup, "Simpan Setup", pick(indo, "Simpan dan pulihkan susunan Home Screen", "Save and restore Home Screen layouts"), T.Gray, onClick = actions::openHomeSetups) }
+        item { SettingsMenuRow(Icons.Rounded.Backup, "Simpan Setup", pick(indo, "Simpan dan pulihkan susunan Home Screen", "Save and restore Home Screen layouts"), T.Gray) { navigate(SettingsRoute.HomeSetups) } }
         item { SettingsMenuRow(Icons.Rounded.GridView, stringResource(R.string.row_grid), (layout?.grid ?: vm.savedGrid()).toString(), T.Indigo) { navigate(SettingsRoute.Grid) } }
         item { SettingsMenuRow(Icons.Rounded.Apps, stringResource(R.string.row_icons), pick(indo, "Ikon aplikasi dan ukuran", "App icons and sizing"), T.Orange) { navigate(SettingsRoute.Icons) } }
         item { SettingsMenuRow(Icons.Rounded.Folder, stringResource(R.string.area_folders), pick(indo, "Tampilan dan perilaku folder", "Folder appearance and behavior"), T.Indigo) { navigate(SettingsRoute.Folders) } }
