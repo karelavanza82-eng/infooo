@@ -65,6 +65,11 @@ class StatusBarView(context: Context) : View(context) {
     private val arcRect = RectF()
     private val density = resources.displayMetrics.density
 
+    // Must be declared BEFORE the init block below: init -> applyPrefs() -> font() reads fontCache. Declared further
+    // down it was still null at that point and the Status Bar settings screen (which builds a preview view) crashed.
+    private val fontCache = HashMap<Int, Typeface>(4)
+    private val mediumBold: Typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+
     // Three independent layout sets (see StatusBarPreferences): the clock has its own, and the right-hand icons
     // use the normal set or the duo set. While the duo morph runs the two icon sets are blended with [duoBlend],
     // so toggling the mode glides between them instead of jumping.
@@ -954,9 +959,6 @@ class StatusBarView(context: Context) : View(context) {
         shapePaint.color = ColorUtils.setAlphaComponent(color, (255 * alpha.coerceIn(0f, 1f)).toInt())
         canvas.drawPath(boltWork, shapePaint)
     }
-
-    private val fontCache = HashMap<Int, Typeface>(4)
-    private val mediumBold: Typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
 
     /** Cached: loading a font resource inside onDraw ran on every frame and made scrolling stutter. */
     private fun font(weight: Int): Typeface = fontCache.getOrPut(weight) { loadFont(weight) }

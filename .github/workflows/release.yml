@@ -45,7 +45,10 @@ jobs:
 
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "tag=v$name" >> "$GITHUB_OUTPUT"
+          # App version (versionName/versionCode) is untouched. Every run gets its OWN release + file name via the
+          # run number, so an earlier release and its APK / SHA-256 are never overwritten.
+          echo "label=$name-build$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "tag=v$name-build$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
 
           echo "Building Hiosly $name"
 
@@ -148,7 +151,7 @@ jobs:
 
       - name: Prepare release assets
         env:
-          VERSION: ${{ steps.version.outputs.name }}
+          VERSION: ${{ steps.version.outputs.label }}
         run: |
           mkdir -p dist
 
@@ -165,7 +168,7 @@ jobs:
       - name: Upload APK for direct download
         uses: actions/upload-artifact@v4
         with:
-          name: HOISLY-${{ steps.version.outputs.name }}
+          name: HOISLY-${{ steps.version.outputs.label }}
           path: dist/*
           if-no-files-found: error
           retention-days: 30
@@ -175,7 +178,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
-          VERSION: ${{ steps.version.outputs.name }}
+          VERSION: ${{ steps.version.outputs.label }}
           CODE: ${{ steps.version.outputs.code }}
         run: |
           APK="HOISLY-${VERSION}.apk"

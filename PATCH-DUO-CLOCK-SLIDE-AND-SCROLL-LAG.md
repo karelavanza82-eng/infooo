@@ -40,5 +40,18 @@ Test lain yang berkaitan (DuoRingGeometryTest, StatusBarPreferencesTest, sisa Un
 ## 5. Release
 - `.github/workflows/release.yml`: langkah build sekarang hanya `:app:assembleRelease` (sebelumnya `:app:testDebugUnitTest` ikut,
   jadi satu test gagal membatalkan seluruh release). Unit test tetap jalan di `ci.yml`.
-- Versi dinaikkan 2.2.1 (20105) -> 2.2.2 (20106) supaya APK baru bisa menimpa yang terpasang dan dapat tag/release baru `v2.2.2`.
-  Mau tetap 2.2.1? Kembalikan dua baris di app/build.gradle.kts.
+- Versi TIDAK diubah: tetap 2.2.1 (20105).
+
+## 6. (hotfix) Force close saat membuka "Bilah Status" di Pengaturan
+`fontCache` / `mediumBold` (cache font) dideklarasikan SETELAH blok `init` di StatusBarView, padahal `init -> applyPrefs() -> font()`
+memakainya, jadi masih null -> NullPointerException saat layar pengaturan membuat view preview. Dipindah ke atas `init`.
+Versi tetap 2.2.1 (20105).
+
+## 7. Release tidak menimpa release lama
+Versi aplikasi tetap 2.2.1 (20105). Tag & nama file release sekarang membawa nomor build workflow:
+`v2.2.1-build<N>` dan `HOISLY-2.2.1-build<N>.apk` (+ `.sha256`). Release lama (mis. `v2.2.1`) dan checksum-nya tidak disentuh.
+Tanda tangan tetap diverifikasi ke sertifikat HOISLY yang sama.
+
+## 7. Release tidak menimpa release lama
+`release.yml`: tag dan nama APK sekarang `v<versionName>-build<run>` / `HOISLY-<versionName>-build<run>.apk`.
+Versi aplikasi tidak diubah (2.2.1 / 20105). Release sebelumnya dan checksum-nya tidak ditimpa lagi.
