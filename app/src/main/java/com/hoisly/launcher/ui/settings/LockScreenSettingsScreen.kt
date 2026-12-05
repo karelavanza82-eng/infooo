@@ -33,9 +33,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.hoisly.launcher.lockscreen.LockScreenPreferences
-import com.hoisly.launcher.lockscreen.DepthMask
-import com.hoisly.launcher.lockscreen.rememberDepthMask
-import com.hoisly.launcher.lockscreen.rememberLockWallpaper
+import com.hoisly.launcher.lockscreen.LockSubjectLayer
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * Lock Screen settings: choose a preset, preview it over the active wallpaper, and mix independent
@@ -47,10 +51,16 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     LockScreenPreferences.init(context)
     val prefs by LockScreenPreferences.state.collectAsState()
     val status by LockScreenPreferences.lastLaunch.collectAsState()
-    // Depth effect: run the subject detection while this page is open so its status is visible here.
-    val depthWallpaper by rememberLockWallpaper(prefs.wallpaperUri)
-    @Suppress("UNUSED_VARIABLE") val depthMaskPreview by rememberDepthMask(depthWallpaper, prefs.depthEffect)
-    val depthStatus by DepthMask.status.collectAsState()
+    // Depth effect (manual): the user picks a transparent PNG (the wallpaper's subject, cut out) that is drawn in front of the clock.
+    val layerScope = rememberCoroutineScope()
+    val layerVersion by LockSubjectLayer.version.collectAsState()
+    val hasLayer = remember(layerVersion) { LockSubjectLayer.exists(context) }
+    var layerMessage by remember { mutableStateOf("") }
+    val pickLayer = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) layerScope.launch {
+            layerMessage = if (LockSubjectLayer.import(context, uri)) "PNG berhasil dipasang." else "Gagal membaca gambar itu."
+        }
+    }
     var pinPage by remember { mutableStateOf(false) }
     var pinAction by remember { mutableStateOf("change") }
     var oldPin by remember { mutableStateOf("") }
@@ -95,14 +105,25 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
         }
         item {
             SettingsCard {
-                SwitchRow(
-                    title = "Depth effect",
-                    description = "Jam tampil di belakang objek wallpaper (orang, mobil, dll.). Butuh Google Play Services dan internet saat pertama kali untuk mengunduh model.",
-                    checked = prefs.depthEffect,
-                    onCheckedChange = { v -> LockScreenPreferences.update(context) { it.copy(depthEffect = v) } },
+                NavRow(
+                    Icons.Rounded.Image,
+                    if (hasLayer) "Ganti PNG transparan" else "Pilih PNG transparan",
+                    value = if (hasLayer) "Terpasang" else "Belum ada",
+                    onClick = { pickLayer.launch("image/*") },
                 )
+                if (hasLayer) {
+                    NavRow(Icons.Rounded.Delete, "Hapus PNG transparan", onClick = {
+                        LockSubjectLayer.remove(context)
+                        layerMessage = "PNG dihapus."
+                    })
+                }
             }
-            SectionFooter("Status depth effect: $depthStatus")
+            SectionFooter(
+                "Depth effect (jam di belakang objek): pilih PNG berlatar transparan, yaitu objek dari wallpaper yang sama " +
+                    "(orang, mobil, dll.) hasil cutout, dengan proporsi gambar yang sama seperti wallpaper. PNG tampil di depan jam " +
+                    "dan langsung menghilang saat layar kunci di-swipe ke atas." +
+                    if (layerMessage.isNotEmpty()) "\n\n$layerMessage" else "",
+            )
         }
         item {
             SettingsCard {

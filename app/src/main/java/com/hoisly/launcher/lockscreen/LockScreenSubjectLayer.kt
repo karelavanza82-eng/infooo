@@ -14,6 +14,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -31,7 +35,7 @@ import kotlin.math.roundToInt
 /**
  * A transparent PNG the user picks (usually the subject of the wallpaper, cut out, with a transparent
  * background). It is drawn in FRONT of the clock, in the clock's rectangle, so the digits pass behind it,
- * and it stays where it is while the lock screen is swiped up (it does not follow the sheet).
+ * and it stays where it is while the lock screen is swiped up (it does not follow the sheet and fades out as soon as the sheet is pulled up).
  *
  * The PNG should be exported from the same picture as the wallpaper (same proportions): it is laid over
  * the screen exactly like the wallpaper is (center-crop), so the subject lines up with the wallpaper.
@@ -90,7 +94,10 @@ fun rememberSubjectLayer(): State<ImageBitmap?> {
 fun SubjectLayerForeground(layer: ImageBitmap, clipBounds: Rect, alpha: Float, modifier: Modifier = Modifier.fillMaxSize()) {
     Spacer(
         modifier
-            .graphicsLayer { this.alpha = alpha }
+            .graphicsLayer {
+                compositingStrategy = CompositingStrategy.Offscreen
+                this.alpha = alpha
+            }
             .drawWithContent {
                 if (clipBounds.isEmpty || alpha <= 0.01f) return@drawWithContent
                 val scale = max(size.width / layer.width, size.height / layer.height)
@@ -101,6 +108,12 @@ fun SubjectLayerForeground(layer: ImageBitmap, clipBounds: Rect, alpha: Float, m
                         layer,
                         dstOffset = IntOffset(((size.width - dstW) / 2f).roundToInt(), ((size.height - dstH) / 2f).roundToInt()),
                         dstSize = IntSize(dstW, dstH),
+                    )
+                    // The lock screen dims the wallpaper a little; give the cut-out the same dimming (only where the
+                    // PNG has pixels) so it joins the wallpaper underneath without a seam.
+                    drawRect(
+                        Brush.verticalGradient(0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f)),
+                        blendMode = BlendMode.SrcAtop,
                     )
                 }
             },

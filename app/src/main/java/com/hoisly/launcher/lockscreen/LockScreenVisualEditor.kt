@@ -85,9 +85,6 @@ internal fun LockScreenVisualEditor(
         }
     }
     val wallpaper by rememberLockWallpaper(prefs.wallpaperUri)
-    // Opening the editor also runs the depth-effect detection, so its status below shows right away.
-    @Suppress("UNUSED_VARIABLE") val depthMaskPreview by rememberDepthMask(wallpaper, prefs.depthEffect)
-    val depthStatus by DepthMask.status.collectAsState()
     val layerVersion by LockSubjectLayer.version.collectAsState()
     val hasLayer = remember(layerVersion) { LockSubjectLayer.exists(context) }
     val layerScope = rememberCoroutineScope()
@@ -287,19 +284,12 @@ internal fun LockScreenVisualEditor(
                                 LockScreenPreferences.update(context) { it.copy(is24Hour = true) }
                             }
                         }
-                        EditorLabel("EFEK KEDALAMAN")
-                        SwitchCustomizerRow("Depth effect (jam di belakang objek)", prefs.depthEffect) { v ->
-                            LockScreenPreferences.update(context) { it.copy(depthEffect = v) }
-                        }
-                        Text("Status: " + depthStatus, color = Color(0xFFFFD85F), fontSize = 12.sp)
-                        EditorLabel("LAYER PNG TRANSPARAN (DI DEPAN JAM)")
+                        EditorLabel("DEPTH EFFECT: PNG TRANSPARAN (DI DEPAN JAM)")
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ChoiceBox(if (hasLayer) "Ganti PNG" else "Pilih PNG", hasLayer, Modifier.weight(1f)) { pickLayer.launch("image/*") }
                             if (hasLayer) ChoiceBox("Hapus", false, Modifier.weight(1f)) { LockSubjectLayer.remove(context) }
                         }
-                        Text("Pilih PNG dengan latar transparan (objek hasil cutout dari wallpaper yang sama, proporsi sama). Layer ini tampil di depan jam dan tetap diam saat layar kunci di-swipe ke atas. Kalau ada layer PNG, deteksi otomatis tidak dipakai.",
-                            color = Color.White.copy(alpha = .68f), fontSize = 12.sp)
-                        Text("Objek utama wallpaper (orang, mobil, dll) tampil di depan jam, seperti iPhone. Dideteksi otomatis di perangkat; jika wallpaper tidak punya objek yang jelas, jam tidak berubah.",
+                        Text("Pilih PNG dengan latar transparan (objek hasil cutout dari wallpaper yang sama, proporsi sama). Layer ini tampil di depan jam dan langsung menghilang saat layar kunci di-swipe ke atas.",
                             color = Color.White.copy(alpha = .68f), fontSize = 12.sp)
                     }
                     StudioPage.DATE -> {

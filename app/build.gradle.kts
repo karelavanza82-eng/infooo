@@ -116,9 +116,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0")
     implementation("androidx.palette:palette-ktx:1.0.0")
-    // Depth effect of the lock-screen clock: on-device subject segmentation (model comes through Google Play services).
-    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
-    implementation("com.google.android.gms:play-services-base:18.5.0") // ModuleInstall: downloads the segmentation model
     implementation("androidx.savedstate:savedstate-ktx:1.2.1")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")

@@ -17,3 +17,4 @@
 -keep class rikka.shizuku.ShizukuBinderWrapper { *; }
 -keep class rikka.shizuku.SystemServiceHelper { *; }
 -dontwarn org.lsposed.hiddenapibypass.**
+
