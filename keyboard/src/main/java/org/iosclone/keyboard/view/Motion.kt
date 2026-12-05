@@ -38,7 +38,7 @@ object Motion {
     }
 
     val FONTS = linkedMapOf(
-        "system" to "Hoisly Bold (TAN)", "light" to "Light", "medium" to "Medium", "bold" to "Bold",
+        "regular" to "Regular (iOS classic)", "system" to "Hoisly Bold (TAN)", "light" to "Light", "medium" to "Medium", "bold" to "Bold",
         "condensed" to "Condensed", "serif" to "Serif", "mono" to "Monospace", "rounded" to "Casual"
     )
 
@@ -59,6 +59,7 @@ object Motion {
     }
 
     private fun builtIn(choice: String): Typeface = when (choice) {
+        "regular" -> Typeface.create("sans-serif", Typeface.NORMAL)
         "light" -> Typeface.create("sans-serif-light", Typeface.NORMAL)
         "medium" -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
         "bold" -> Typeface.create("sans-serif", Typeface.BOLD)

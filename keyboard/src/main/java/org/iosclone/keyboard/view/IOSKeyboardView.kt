@@ -134,7 +134,7 @@ class IOSKeyboardView @JvmOverloads constructor(
         val l = layout ?: return
         val d = density
         val t = currentTheme
-        val radius = (l.rowHeight * 0.205f).coerceIn(6f * d, 11f * d)
+        val radius = (l.rowHeight * 0.13f).coerceIn(4.5f * d, 7.5f * d)
         // The key it came from turns into an empty slot.
         dragDim.color = org.iosclone.keyboard.theme.ColorMath.withAlpha(t.keyboardBackground or 0xFF000000.toInt(), 0xD9)
         canvas.drawRoundRect(k.bounds, radius, radius, dragDim)
@@ -396,7 +396,7 @@ class IOSKeyboardView @JvmOverloads constructor(
         super.onDraw(canvas)
         val l = layout ?: return
         val d = density
-        val radius = (l.rowHeight * 0.205f).coerceIn(6f * d, 11f * d)
+        val radius = (l.rowHeight * 0.13f).coerceIn(4.5f * d, 7.5f * d)
 
         // Key Press Animation (Settings): Bounce dips the key and springs it back,
         // Glow lights it up and fades out. iOS (default) draws nothing extra.
@@ -544,7 +544,7 @@ class IOSKeyboardView @JvmOverloads constructor(
             KeyType.EMOJI -> drawIcon(canvas, "ic_emoji", b.centerX(), b.centerY(), iconSize * 1.02f, fg)
             KeyType.DICTATION -> drawIcon(canvas, if (l.micIsTools) "ic_more_vert" else if (l.micIsTranslate) "ic_translate" else "ic_dictation", b.centerX(), b.centerY(), iconSize, fg)
             KeyType.RETURN -> {
-                if (retLabel == "return" || l.returnKeyLabel == "↵") {
+                if (l.returnKeyLabel == "↵") {
                     drawIcon(canvas, "ic_return", b.centerX(), b.centerY(), iconSize, fg)
                 } else {
                     drawLabel(canvas, tr(l.returnKeyLabel), b, fg, (l.rowHeight * 0.37f).coerceAtMost(17f * d))

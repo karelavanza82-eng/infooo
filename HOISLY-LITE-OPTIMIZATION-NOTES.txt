@@ -21,3 +21,10 @@ Emoji fix (iOS emoji mode):
 APK size pass 2:
 - app/build.gradle.kts: abiFilters = arm64-v8a + armeabi-v7a (x86/x86_64 native libs of Vosk, JNA and ML Kit dropped).
 - app/build.gradle.kts: jniLibs useLegacyPackaging = true so native libraries are compressed inside the APK.
+
+Keyboard classic iOS look (matches the reference photo):
+- Solid panel (Liquid Glass panel off by default), light panel #D2D4DB, white letter keys, gray function keys (#ADB3BC), darker key edge, no top highlight line.
+- Key corner radius smaller (about 5-7 dp), regular key font (new "Regular (iOS classic)" choice, now the default; Hoisly Bold TAN still selectable).
+- "space" label on the space bar, "return" text on the return key.
+- Suggestion bar: Writing Tools button and clipboard button hidden by default (both can be turned back on in Settings).
+- Action key (Go/Search/Send) is iOS blue again.

@@ -48,50 +48,52 @@ data class ThemeColors(
     companion object {
         val Light = ThemeColors(
             isDark = false,
-            keyboardBackground = Color.parseColor("#EDE3E5EA"),     // frosted light glass
+            keyboardBackground = Color.parseColor("#FFD2D4DB"),     // classic iOS light panel
             keyboardGlassStroke = Color.parseColor("#00FFFFFF"),
             keyBackground = Color.parseColor("#FFFFFFFF"),          // white pebble
             keyBackgroundPressed = Color.parseColor("#FFD8DADF"),   // pressed key turns gray
-            keyShadow = Color.parseColor("#1F000000"),
-            modifierKeyBackground = Color.parseColor("#FFFFFFFF"),  // iOS 26: function keys are white too
-            modifierKeyBackgroundPressed = Color.parseColor("#FFD8DADF"),
+            keyShadow = Color.parseColor("#59000000"),
+            modifierKeyBackground = Color.parseColor("#FFADB3BC"),  // classic iOS: function keys are gray
+            modifierKeyBackgroundPressed = Color.parseColor("#FFFFFFFF"),
             textPrimary = Color.parseColor("#FF000000"),
             textSecondary = Color.parseColor("#FF8A8A8E"),
             // Graphite accent (Liquid Glass look, no blue): action keys/buttons are near-black.
-            accentBlue = Color.parseColor("#FF1C1C1E"),
-            returnKeyBlue = Color.parseColor("#FF1C1C1E"),
+            accentBlue = Color.parseColor("#FF007AFF"),
+            returnKeyBlue = Color.parseColor("#FF007AFF"),
             returnKeyText = Color.parseColor("#FFFFFFFF"),
             suggestionStripBackground = Color.TRANSPARENT,
-            suggestionStripText = Color.parseColor("#FF3A3A3C"),
+            suggestionStripText = Color.parseColor("#FF000000"),
             suggestionAutocorrectBackground = Color.parseColor("#FFFFFFFF"),
             popupBackground = Color.parseColor("#FFFFFFFF"),
             popupShadow = Color.parseColor("#33000000"),
             gestureTrailColor = Color.parseColor("#661C1C1E"),
-            trackpadHighlightColor = Color.parseColor("#00000000")
+            trackpadHighlightColor = Color.parseColor("#00000000"),
+            panelHighlight = Color.TRANSPARENT
         )
 
         val Dark = ThemeColors(
             isDark = true,
-            keyboardBackground = Color.parseColor("#F01E1E20"),     // frosted graphite glass
+            keyboardBackground = Color.parseColor("#FF2A2A2C"),     // classic iOS dark panel
             keyboardGlassStroke = Color.parseColor("#00FFFFFF"),
             keyBackground = Color.parseColor("#FF636366"),
             keyBackgroundPressed = Color.parseColor("#FF8E8E93"),
             keyShadow = Color.parseColor("#40000000"),
-            modifierKeyBackground = Color.parseColor("#FF636366"),
-            modifierKeyBackgroundPressed = Color.parseColor("#FF8E8E93"),
+            modifierKeyBackground = Color.parseColor("#FF454547"),
+            modifierKeyBackgroundPressed = Color.parseColor("#FF6B6B6E"),
             textPrimary = Color.parseColor("#FFFFFFFF"),
             textSecondary = Color.parseColor("#FF98989F"),
             // Dark mode: soft-white accent with dark labels on it.
-            accentBlue = Color.parseColor("#FFF2F2F7"),
-            returnKeyBlue = Color.parseColor("#FFF2F2F7"),
-            returnKeyText = Color.parseColor("#FF1C1C1E"),
+            accentBlue = Color.parseColor("#FF0A84FF"),
+            returnKeyBlue = Color.parseColor("#FF0A84FF"),
+            returnKeyText = Color.parseColor("#FFFFFFFF"),
             suggestionStripBackground = Color.TRANSPARENT,
             suggestionStripText = Color.parseColor("#FFE5E5EA"),
             suggestionAutocorrectBackground = Color.parseColor("#FF636366"),
             popupBackground = Color.parseColor("#FF636366"),
             popupShadow = Color.parseColor("#66000000"),
             gestureTrailColor = Color.parseColor("#66FFFFFF"),
-            trackpadHighlightColor = Color.parseColor("#00000000")
+            trackpadHighlightColor = Color.parseColor("#00000000"),
+            panelHighlight = Color.TRANSPARENT
         )
     }
 }

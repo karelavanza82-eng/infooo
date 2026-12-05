@@ -131,7 +131,7 @@ class KeyboardPreferences(context: Context) {
         set(value) = prefs.edit().putBoolean("translate_key", value).apply()
 
     var writingToolsEnabled: Boolean
-        get() = prefs.getBoolean("writing_tools_enabled", true)
+        get() = prefs.getBoolean("writing_tools_enabled", false)
         set(value) = prefs.edit().putBoolean("writing_tools_enabled", value).apply()
 
     var dictationAutoPunctuation: Boolean
@@ -323,7 +323,7 @@ class KeyboardPreferences(context: Context) {
 
     /** Key label font: system (iOS-like default), light, medium, bold, condensed, serif, mono, rounded. */
     var keyFont: String
-        get() = prefs.getString("key_font", "system") ?: "system"
+        get() = prefs.getString("key_font", "regular") ?: "regular"
         set(value) = prefs.edit().putString("key_font", value).apply()
 
     /** A comma key left of the space bar (letters page). */
@@ -434,7 +434,7 @@ class KeyboardPreferences(context: Context) {
 
     /** Show the clipboard button at the right end of the prediction bar. */
     var showClipboardButton: Boolean
-        get() = prefs.getBoolean("show_clipboard_button", true)
+        get() = prefs.getBoolean("show_clipboard_button", false)
         set(value) = prefs.edit().putBoolean("show_clipboard_button", value).apply()
 
     /**
@@ -538,7 +538,7 @@ class KeyboardPreferences(context: Context) {
 
     /** Your own text on the space bar (empty = none, like iOS). */
     var spaceBarText: String
-        get() = prefs.getString("space_bar_text", "") ?: ""
+        get() = prefs.getString("space_bar_text", "space") ?: "space"
         set(value) = prefs.edit().putString("space_bar_text", value.take(24)).apply()
 
     /** Keyboard height in landscape, as a factor; 0 = same as portrait. */

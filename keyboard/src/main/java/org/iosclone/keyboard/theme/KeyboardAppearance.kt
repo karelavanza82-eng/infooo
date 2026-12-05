@@ -66,7 +66,7 @@ data class AppearanceConfig(
     val glassKeys: Boolean = true,
     val perKey: Map<String, KeyStyle> = emptyMap(),
     /** iOS 26 Liquid Glass panel (see-through, blurred). Off = the solid panel. */
-    val glassBackground: Boolean = true,
+    val glassBackground: Boolean = false,
     /** 0 = no tint, otherwise the colour mixed into the glass. */
     val glassTint: Int = 0,
     val glassTintStrength: Float = 0.25f,
@@ -124,7 +124,7 @@ class AppearanceStore(context: Context) {
         panelTintStrength = prefs.getFloat("appearance_panel_tint_strength", 0.25f),
         glassKeys = prefs.getBoolean("appearance_glass_keys", true),
         perKey = AppearanceConfig.parsePerKey(prefs.getString("appearance_per_key", null)),
-        glassBackground = prefs.getBoolean("glass_background", true),
+        glassBackground = prefs.getBoolean("glass_background", false),
         glassTint = prefs.getInt("glass_tint", 0),
         glassTintStrength = prefs.getFloat("glass_tint_strength", 0.25f),
         glassTransparency = prefs.getFloat("glass_transparency", 0.45f),
