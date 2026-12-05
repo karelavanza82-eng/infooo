@@ -1,0 +1,41 @@
+HOISLY LITE - size reduction pass
+
+Changes in this pass:
+- Removed bundled language dictionary assets (English word list, n-grams, glide list, proper nouns, and other bundled dictionary data).
+- Removed dictionary entries from keyboard/src/main/assets/packs_index.json so the app no longer advertises those deleted packs.
+- Removed keyboard/src/main/assets/fonts/HoislyEmoji.ttf (about 27 MB).
+- Changed the iOS emoji-font preference default to off. Emoji rendering falls back to the Android device's system emoji font.
+
+Important limitations:
+- This reduces source/assets size, but does NOT guarantee a 10-20 MB APK. The APK must be built in release mode and measured.
+- With the 27 MB font removed, emoji glyph appearance is controlled by the Android device; it will not be guaranteed to look exactly like iOS 15.
+- Dictionary-related Kotlin code remains in the project for now; missing dictionary assets should fall back through existing error handling. This pass removes the large data files, not every dictionary UI/code path.
+- No APK build or runtime test was performed in this environment.
+
+Emoji fix (iOS emoji mode):
+- Packs.EMOJI_FONT pointed to fonts/HoislyEmoji.ttf, which is not in packs_index.json (only fonts/AppleColorEmoji.ttf is), so the download never started and the phone's own emoji were shown.
+- EMOJI_FONT now = fonts/AppleColorEmoji.ttf (matches the index, 22 MB, SHA-256 checked, downloaded once on Wi-Fi from Settings or first run).
+- Download sources: this repo's packs/ folder first (optional copy), then the original upstream repo.
+- iOS emoji preference defaults to on again.
+
+APK size pass 2:
+- app/build.gradle.kts: abiFilters = arm64-v8a + armeabi-v7a (x86/x86_64 native libs of Vosk, JNA and ML Kit dropped).
+- app/build.gradle.kts: jniLibs useLegacyPackaging = true so native libraries are compressed inside the APK.
+
+Keyboard classic iOS look (matches the reference photo):
+- Solid panel (Liquid Glass panel off by default), light panel #D2D4DB, white letter keys, gray function keys (#ADB3BC), darker key edge, no top highlight line.
+- Key corner radius smaller (about 5-7 dp), regular key font (new "Regular (iOS classic)" choice, now the default; Hoisly Bold TAN still selectable).
+- "space" label on the space bar, "return" text on the return key.
+- Suggestion bar: Writing Tools button and clipboard button hidden by default (both can be turned back on in Settings).
+- Action key (Go/Search/Send) is iOS blue again.
+
+Classic look, round 2:
+- Square top corners (the 26 dp glass corners clipped the Q and P keys); only the glass panel keeps them.
+- Prediction strip is visible again; "return" label is no longer translated to "enter"; thinner key edge; one-time migration of old saved look settings (key font, glass panel, space label).
+- NOTE: word predictions need the dictionaries that the Lite build removed (assets/dictionaries); the strip stays empty until they are restored.
+
+Features restored without bloating the APK:
+- English word lists (assets/dictionaries/en_*.txt) are bundled again: prediction strip, autocorrect and glide typing work (about 4 MB compressed in the APK).
+- packs_index.json restored with every language pack (downloaded on demand) plus the iOS emoji font fonts/HoislyEmoji.ttf (27 MB, sha256 checked).
+- The emoji font itself lives in packs/fonts/HoislyEmoji.ttf of this repository, NOT in the APK. The keyboard downloads it once over Wi-Fi from raw.githubusercontent.com/karelavanza82-eng/infooo/main/packs/.
+- FirstRun.restoreAfterUpdate no longer needs the setup card: the iOS emoji pack is fetched whenever it is missing (Wi-Fi only).

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ios26_*,@drawable/kb_ic_*,@raw/kb_key_*,@raw/kb_sp_*" />
