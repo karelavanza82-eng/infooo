@@ -207,6 +207,6 @@ class StatusBarOverlay(
 
     private companion object {
         /** Safety net for backgrounds that change without an accessibility event (scrolling, video). */
-        const val POLL_MS = 1500L
+        const val POLL_MS = 2500L
     }
 }

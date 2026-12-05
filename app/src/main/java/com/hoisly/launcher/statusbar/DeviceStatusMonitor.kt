@@ -48,6 +48,10 @@ data class StatusBarState(
     val bluetooth: Boolean = false,
     val alarm: Boolean = false,
     val headphones: Boolean = false,
+    /** A Bluetooth audio device (earbuds / headset) is connected. Wired headphones never set this. */
+    val bluetoothAudio: Boolean = false,
+    /** Battery of the connected Bluetooth earbuds/headset, 0..100, or -1 when unknown (or none connected). */
+    val headsetBattery: Int = -1,
     val vpn: Boolean = false,
 )
 
@@ -74,6 +78,9 @@ class DeviceStatusMonitor(
     private var defaultNetwork: Network? = null
     private var audioDeviceCallback: android.media.AudioDeviceCallback? = null
 
+    /** Last battery level broadcast per Bluetooth address (the platform only pushes changes, so it is cached). */
+    private val btLevels = HashMap<String, Int>()
+
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
@@ -82,10 +89,22 @@ class DeviceStatusMonitor(
                 Intent.ACTION_AIRPLANE_MODE_CHANGED -> state = state.copy(airplane = isAirplane())
                 android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED -> state = state.copy(
                     bluetooth = intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, -1) == android.bluetooth.BluetoothAdapter.STATE_ON,
-                    headphones = hasHeadphones(),
-                )
+                ).withHeadset()
+                BT_BATTERY_CHANGED -> {
+                    val address = btDevice(intent)?.address
+                    val level = intent.getIntExtra(EXTRA_BT_BATTERY, -1)
+                    if (address != null) {
+                        if (level in 0..100) btLevels[address] = level else btLevels.remove(address)
+                    }
+                    state = state.withHeadset()
+                }
+                android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                    btDevice(intent)?.address?.let { btLevels.remove(it) }
+                    state = state.withHeadset()
+                }
+                android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED -> state = state.withHeadset()
                 android.app.AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED -> state = state.copy(alarm = hasAlarm())
-                Intent.ACTION_HEADSET_PLUG -> state = state.copy(headphones = intent.getIntExtra("state", 0) == 1)
+                Intent.ACTION_HEADSET_PLUG -> state = state.copy(headphones = intent.getIntExtra("state", 0) == 1).withHeadset()
                 android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED ->
                     state = state.copy(doNotDisturb = isDoNotDisturb())
                 else -> state = state.copy(time = formatTime())
@@ -108,10 +127,13 @@ class DeviceStatusMonitor(
             addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(android.app.AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED)
             addAction(Intent.ACTION_HEADSET_PLUG)
+            addAction(BT_BATTERY_CHANGED)
+            addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
         }
         val sticky = ContextCompat.registerReceiver(app, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         state = state.copy(time = formatTime(), silent = isSilent(), doNotDisturb = isDoNotDisturb(), airplane = isAirplane(),
-            bluetooth = isBluetoothOn(), alarm = hasAlarm(), headphones = hasHeadphones())
+            bluetooth = isBluetoothOn(), alarm = hasAlarm(), headphones = hasHeadphones()).withHeadset()
         if (sticky?.action == Intent.ACTION_BATTERY_CHANGED) applyBattery(sticky)
         publish()
         startTelephony()
@@ -179,6 +201,43 @@ class DeviceStatusMonitor(
         } == true
     } catch (_: Throwable) { false }
 
+    private fun btDevice(intent: Intent): android.bluetooth.BluetoothDevice? =
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            intent.getParcelableExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE, android.bluetooth.BluetoothDevice::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE)
+        }
+
+    /** Addresses of the Bluetooth audio outputs that are connected right now (A2DP, SCO, LE Audio headset). */
+    private fun bluetoothAudioAddresses(): List<String> = try {
+        audio?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.filter { device ->
+            device.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                device.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                device.type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET
+        }?.map { it.address }?.filter { it.isNotEmpty() }.orEmpty()
+    } catch (_: Throwable) { emptyList() }
+
+    /**
+     * Battery of one connected device: the last broadcast value, else the platform's own reading
+     * (`BluetoothDevice.getBatteryLevel`, hidden on some builds, so it is optional and failure just means "unknown").
+     */
+    private fun batteryOf(address: String): Int? {
+        btLevels[address]?.let { return it }
+        return runCatching {
+            val device = android.bluetooth.BluetoothAdapter.getDefaultAdapter()?.getRemoteDevice(address) ?: return null
+            val level = android.bluetooth.BluetoothDevice::class.java.getMethod("getBatteryLevel").invoke(device) as? Int
+            level?.takeIf { it in 0..100 }?.also { btLevels[address] = it }
+        }.getOrNull()
+    }
+
+    /** Re-reads the Bluetooth audio device and its battery (the lowest one when several are connected). */
+    private fun StatusBarState.withHeadset(): StatusBarState {
+        val addresses = bluetoothAudioAddresses()
+        val level = addresses.mapNotNull { batteryOf(it) }.minOrNull() ?: -1
+        return copy(bluetoothAudio = addresses.isNotEmpty(), headsetBattery = level)
+    }
+
     private fun formatTime(): String {
         val pattern = if (DateFormat.is24HourFormat(app)) "HH:mm" else "h:mm"
         return SimpleDateFormat(pattern, Locale.US).format(Date())
@@ -239,14 +298,14 @@ class DeviceStatusMonitor(
         val manager = audio ?: return
         val callback = object : android.media.AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<android.media.AudioDeviceInfo>) {
-                state = state.copy(headphones = hasHeadphones()); publish()
+                state = state.copy(headphones = hasHeadphones()).withHeadset(); publish()
             }
             override fun onAudioDevicesRemoved(removedDevices: Array<android.media.AudioDeviceInfo>) {
-                state = state.copy(headphones = hasHeadphones()); publish()
+                state = state.copy(headphones = hasHeadphones()).withHeadset(); publish()
             }
         }
         runCatching { manager.registerAudioDeviceCallback(callback, main); audioDeviceCallback = callback }
-        state = state.copy(headphones = hasHeadphones())
+        state = state.copy(headphones = hasHeadphones()).withHeadset()
     }
 
     private fun stopConnectivity() {
@@ -339,5 +398,10 @@ class DeviceStatusMonitor(
         TelephonyManager.NETWORK_TYPE_CDMA, TelephonyManager.NETWORK_TYPE_1xRTT,
         TelephonyManager.NETWORK_TYPE_IDEN, TelephonyManager.NETWORK_TYPE_GSM -> "2G"
         else -> ""
+    }
+
+    private companion object {
+        const val BT_BATTERY_CHANGED = "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED"
+        const val EXTRA_BT_BATTERY = "android.bluetooth.device.extra.BATTERY_LEVEL"
     }
 }

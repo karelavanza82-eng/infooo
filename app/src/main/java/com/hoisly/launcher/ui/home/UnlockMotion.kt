@@ -3,28 +3,44 @@ package com.hoisly.launcher.ui.home
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.SpringSpec
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
+import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.roundToInt
-import kotlin.math.abs
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
- * Hoisly iOS Spring Unlock, the only unlock animation. Constants were measured frame by frame from the
- * reference recording (30 fps):
+ * Hoisly iOS Unlock, the only unlock animation. Every constant below was measured frame by frame (30 fps) from the
+ * reference recording by tracking real icons (Libros, Casa, Traducir, YouTube, the dock's Phone) across the frames:
  *
  * - Lock half: the lock picture zooms in a little and softens while its clock and controls shrink and fade
  *   (about 180 ms).
- * - Home half: the icons start about 3x too big and slightly blurred, zoom in quickly, dip to about 0.85x
- *   (about 0.5 s in) and settle at 1.0x by about 0.9 s. That curve is a spring with a damping ratio of 0.63
- *   (an 8 % overshoot of the travel) and a stiffness of 65, so Home is driven by one spring progress value
- *   [UnlockHomeFx] reads, not by a tween with hand-made bounce.
+ * - Home half, icons and widgets: everything starts about 3x too big and shrinks to 1x around the CENTRE OF THE
+ *   SCREEN (so the grid is spread apart and the outer icons start off-screen). All elements start together but
+ *   do not take the same time: the further DOWN an element sits, the shorter its zoom. Lower rows land first
+ *   (about 0.3 s), the top row lands last (about 0.9 s), so the cascade runs from the bottom up and the top
+ *   icons are "behind", exactly as in the recording.
+ * - Home half, dock: the dock does not zoom at all. It rises from below the screen on a damped spring that
+ *   overshoots upwards by about 17 % of its travel and then settles.
  *
  * The animation has two halves because the lock screen and Home are two Activities: [lockFx] runs on the lock
- * screen, [homeFx] on Home right after (see UnlockHandoff). The settings preview plays the very same
- * functions, so preview and real unlock always match.
+ * screen, the Home half right after (see UnlockHandoff). Home is driven by one LINEAR progress value (0..1 over
+ * [HOME_TOTAL_S]); every element turns that into its own time, so nothing depends on a shared spring.
+ * The settings preview plays the very same functions, so preview and real unlock always match.
  */
+@Immutable
+data class UnlockElementFx(
+    val scale: Float = 1f,
+    /** Added on top of the scale-about-own-centre so the element is effectively scaled about the screen centre (px). */
+    val translationX: Float = 0f,
+    val translationY: Float = 0f,
+    val alpha: Float = 1f,
+    val blurDp: Float = 0f,
+)
+
 @Immutable
 data class UnlockLockFx(
     val wallpaperScale: Float = 1f,
@@ -51,15 +67,31 @@ object UnlockMotion {
     fun speedFactor(percent: Int): Float = (1.3f - percent.coerceIn(0, 100) / 100f).coerceIn(0.5f, 1.5f)
 
     private const val LOCK_MS = 180
-    private const val HOME_DAMPING_RATIO = 0.63f
-    private const val HOME_STIFFNESS = 65f
-    /** The spring is done when it is this close to its target; it then lands exactly on 1. */
-    private const val HOME_VISIBILITY_THRESHOLD = 0.001f
+
+    /** Length of the Home half in seconds; the progress value runs 0..1 linearly over it. */
+    const val HOME_TOTAL_S = 1.05f
 
     private const val LOCK_WALLPAPER_ZOOM = 0.12f
     private const val LOCK_CONTENT_SHRINK = 0.08f
     private const val HOME_START_SCALE = 3f
     private const val HOME_BLUR_DP = 14f
+    private const val WALLPAPER_SETTLE_S = 0.45f
+    private const val WALLPAPER_BLUR_FADE_S = 0.30f
+    private const val ALPHA_RAMP_S = 0.06f
+
+    // Zoom duration of an element = ELEMENT_MIN_S below the row at ELEMENT_FULL_Y, growing with the square of how
+    // far above that row it sits (fits the measured landings: 0.30 s lowest rows ... 0.90 s top row).
+    private const val ELEMENT_MIN_S = 0.15f
+    private const val ELEMENT_MAX_S = 0.90f
+    private const val ELEMENT_K = 6.5f
+    private const val ELEMENT_FULL_Y = 0.43f
+
+    // Dock: damped spring fitted to the recording (first zero crossing 0.165 s, peak 0.25 s, overshoot 1.6 % of the
+    // window height): damping ratio 0.485, 14.4 rad/s, starting 9.2 % of the window height below its rest position.
+    private const val DOCK_TRAVEL = 0.092f
+    private const val DOCK_ZETA = 0.485f
+    private const val DOCK_OMEGA = 14.4f
+
     /** Blur of the lock picture at the end of the lock half and of the wallpaper copy at the start of Home's: equal, so there is no pop. */
     const val WALLPAPER_BLUR_DP = 12f
 
@@ -79,52 +111,63 @@ object UnlockMotion {
         )
     }
 
+    private fun cube(x: Float): Float = x * x * x
+
+    /** Seconds into the Home half for a linear [progress] 0..1. */
+    fun homeSeconds(progress: Float): Float = unit(progress) * HOME_TOTAL_S
+
+    /** How long an element whose centre sits at [yNorm] (0 = top of the screen, 1 = bottom) takes to zoom to 1x. */
+    fun elementDuration(yNorm: Float): Float {
+        val d = (ELEMENT_FULL_Y - yNorm).coerceAtLeast(0f)
+        return (ELEMENT_MIN_S + ELEMENT_K * d * d).coerceAtMost(ELEMENT_MAX_S)
+    }
+
     /**
-     * [t] is the spring progress: 0 at the start, 1 at rest, and above 1 while it overshoots. Content scale
-     * follows [t] unclamped (that is the dip below 1x); blur and wallpaper are clamped so they never overshoot.
+     * One icon or widget. [centerX]/[centerY] is the element's centre in window pixels as laid out at rest,
+     * [rootWidth]/[rootHeight] the window. The element is scaled about the screen centre: its own scale plus a
+     * translation of (scale - 1) times its offset from that centre.
      */
-    /**
-     * [delay] replays the very same curve on a window that starts late and is squeezed to still land on
-     * t = 1 together with the undelayed icons - so a delayed icon is visibly still mid-spring while an
-     * undelayed one has already settled, instead of every icon moving as one block. 0 (the default) is the
-     * original, single-block motion.
-     */
-    fun homeFx(t: Float, delay: Float = 0f): UnlockHomeFx {
-        val local = if (delay <= 0f) t else {
-            val span = (1f - delay).coerceAtLeast(HOME_MIN_STAGGER_SPAN)
-            ((t - delay) / span).coerceAtLeast(0f)
-        }
-        return UnlockHomeFx(
-            contentScale = HOME_START_SCALE + (1f - HOME_START_SCALE) * local,
-            contentBlurDp = HOME_BLUR_DP * (1f - unit(local / 0.45f)),
-            contentAlpha = unit(local / 0.12f),
-            contentTranslationYDp = -30f * (1f - unit(local)),
-            wallpaperScale = 1f + LOCK_WALLPAPER_ZOOM * (1f - unit(local)),
-            wallpaperBlurAlpha = 1f - unit(local / 0.55f),
+    fun elementFx(progress: Float, centerX: Float, centerY: Float, rootWidth: Float, rootHeight: Float): UnlockElementFx {
+        if (rootWidth <= 0f || rootHeight <= 0f) return UnlockElementFx()
+        val sec = homeSeconds(progress)
+        val x = unit(sec / elementDuration(centerY / rootHeight))
+        val scale = 1f + (HOME_START_SCALE - 1f) * cube(1f - x)
+        return UnlockElementFx(
+            scale = scale,
+            translationX = (scale - 1f) * (centerX - rootWidth / 2f),
+            translationY = (scale - 1f) * (centerY - rootHeight / 2f),
+            alpha = unit(sec / ALPHA_RAMP_S),
+            blurDp = HOME_BLUR_DP * (1f - unit(x / 0.45f)),
         )
     }
 
-    private const val HOME_ROW_STAGGER = 0.16f
-    private const val HOME_MAX_STAGGER = 0.6f
-    private const val HOME_MIN_STAGGER_SPAN = 0.4f
+    /** The dock rises from below the screen: [DOCK_TRAVEL] of the window height at the start, a damped spring to 0. */
+    fun dockOffsetPx(progress: Float, rootHeight: Float): Float {
+        val tau = homeSeconds(progress)
+        val z = DOCK_ZETA
+        val root = sqrt(1f - z * z)
+        val wd = DOCK_OMEGA * root
+        val decay = exp(-z * DOCK_OMEGA * tau)
+        val x = decay * (cos(wd * tau) + (z / root) * sin(wd * tau))
+        return DOCK_TRAVEL * rootHeight * x
+    }
 
     /**
-     * How much later [row] (0 = top row; the dock passes the grid's row count to land last) starts its own
-     * [homeFx], as a fraction of the spring's travel - this is what turns the single uniform zoom into a
-     * cascade, row by row, down the screen.
+     * Whole-screen values for the wallpaper copy and the settings preview. [t] is the linear Home progress 0..1.
+     * [UnlockHomeFx.contentScale] is the zoom of an element in the middle of the screen.
      */
-    fun rowDelay(row: Int): Float = (row.coerceAtLeast(0) * HOME_ROW_STAGGER).coerceAtMost(HOME_MAX_STAGGER)
-
-    /**
-     * Home icons enter from the centre outwards: central column/row first, then the
-     * neighbouring ring, with the outermost icons last. The delay is normalized to the grid.
-     */
-    fun centerOutDelay(row: Int, column: Int, rows: Int, columns: Int): Float {
-        val centerRow = (rows - 1) / 2f
-        val centerColumn = (columns - 1) / 2f
-        val distance = abs(row - centerRow) + abs(column - centerColumn)
-        val maxDistance = abs(centerRow) + abs(centerColumn)
-        return if (maxDistance <= 0f) 0f else (distance / maxDistance * HOME_MAX_STAGGER).coerceIn(0f, HOME_MAX_STAGGER)
+    fun homeFx(t: Float): UnlockHomeFx {
+        val sec = homeSeconds(t)
+        val x = unit(sec / elementDuration(0.5f))
+        val w = unit(sec / WALLPAPER_SETTLE_S)
+        return UnlockHomeFx(
+            contentScale = 1f + (HOME_START_SCALE - 1f) * cube(1f - x),
+            contentBlurDp = HOME_BLUR_DP * (1f - unit(x / 0.45f)),
+            contentAlpha = unit(sec / ALPHA_RAMP_S),
+            contentTranslationYDp = 0f,
+            wallpaperScale = 1f + LOCK_WALLPAPER_ZOOM * (1f - w) * (1f - w),
+            wallpaperBlurAlpha = 1f - unit(sec / WALLPAPER_BLUR_FADE_S),
+        )
     }
 
     /** Plays the lock half on [progress]; 0 -> 1. */
@@ -134,12 +177,10 @@ object UnlockMotion {
         progress.animateTo(1f, tween(ms, easing = LockEase))
     }
 
-    /** Plays the Home half on [progress]: a spring from 0 to 1 that overshoots on the way. */
+    /** Plays the Home half on [progress]: a LINEAR 0 -> 1 over [HOME_TOTAL_S]; each element shapes its own motion from it. */
     suspend fun playHome(progress: Animatable<Float, AnimationVector1D>, speedPercent: Int) {
-        val f = speedFactor(speedPercent)
-        // Stiffness scales with 1 / time^2, so the same shape plays faster or slower.
-        val spec: SpringSpec<Float> = spring(HOME_DAMPING_RATIO, HOME_STIFFNESS / (f * f), HOME_VISIBILITY_THRESHOLD)
+        val ms = (HOME_TOTAL_S * 1000f * speedFactor(speedPercent)).roundToInt().coerceAtLeast(1)
         progress.snapTo(0f)
-        progress.animateTo(1f, spec)
+        progress.animateTo(1f, tween(ms, easing = LinearEasing))
     }
 }

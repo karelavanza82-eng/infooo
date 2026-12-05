@@ -43,4 +43,10 @@
     <string name="statusbar_clock_style">Desain jam</string>
     <string name="statusbar_mix_styles_footer">Setiap komponen berdiri sendiri. Campur gaya baterai, Wi-Fi, sinyal, dan jam sesuka hati.</string>
     <string name="statusbar_airplane_style">Ikon mode pesawat</string>
+    <string name="statusbar_section_clock">Jam</string>
+    <string name="statusbar_clock_footer">Jam punya ukuran, jarak samping, dan posisi vertikal sendiri. Tidak ikut ikon di kanan.</string>
+    <string name="statusbar_section_normal">Ikon kanan · Mode normal</string>
+    <string name="statusbar_normal_footer">Dipakai saat Mode iOS Duo mati. Terpisah dari jam dan dari mode Duo.</string>
+    <string name="statusbar_section_duo">Ikon kanan · Mode iOS Duo</string>
+    <string name="statusbar_duo_footer">Dipakai hanya saat Mode iOS Duo aktif. Terpisah dari jam dan dari mode normal. Pratinjau di atas mengikuti set yang sedang kamu geser.</string>
 </resources>

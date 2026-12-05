@@ -16,7 +16,9 @@ class StatusBarPreferencesTest {
         val custom = StatusBarPreferences(
             enabled = true, colorMode = StatusBarColorMode.White, showSilent = false, showSignal = false,
             showNetworkLabel = false, showWifi = false, showBattery = false, hideInLandscape = false, hideSystemIcons = true,
-            scale = 1.2f, sidePadding = 30f, verticalOffset = -4f, clockWeight = 700,
+            clockScale = 0.9f, clockPadding = 18f, clockVerticalOffset = 2f,
+            scale = 1.2f, sidePadding = 30f, verticalOffset = -4f,
+            duoScale = 1.35f, duoPadding = 12f, duoVerticalOffset = 5f, clockWeight = 700,
             batteryTheme = 4, wifiTheme = 3, signalTheme = 1, clockTheme = 0, airplaneTheme = 4,
             signalStyle = 1, wifiStyle = 1, batteryStyle = 1, duoMode = true,
         )
@@ -33,5 +35,33 @@ class StatusBarPreferencesTest {
         assertEquals(StatusBarPreferences.DEFAULT_SIDE_PADDING, parsed.sidePadding)
         assertEquals(StatusBarPreferences.DEFAULT_CLOCK_WEIGHT, parsed.clockWeight)
         assertFalse(parsed.enabled)
+    }
+
+    @Test
+    fun upgradeKeepsTheOldSingleLayoutForEverySet() {
+        // Prefs saved before the sets were split only have the legacy keys.
+        val parsed = StatusBarPreferences.fromStored(
+            mapOf("sb_scale" to 1.2f, "sb_side_padding" to 30f, "sb_vertical_offset" to -4f),
+        )
+        assertEquals(1.2f, parsed.scale)
+        assertEquals(1.2f, parsed.clockScale)
+        assertEquals(1.2f, parsed.duoScale)
+        assertEquals(30f, parsed.clockPadding)
+        assertEquals(30f, parsed.duoPadding)
+        assertEquals(-4f, parsed.clockVerticalOffset)
+        assertEquals(-4f, parsed.duoVerticalOffset)
+    }
+
+    @Test
+    fun clockNormalAndDuoSetsAreIndependent() {
+        val base = StatusBarPreferences()
+        val changed = base.copy(duoScale = 1.4f, duoPadding = 9f, duoVerticalOffset = -6f)
+        assertEquals(base.clockScale, changed.clockScale)
+        assertEquals(base.scale, changed.scale)
+        assertEquals(base.sidePadding, changed.sidePadding)
+        val reloaded = StatusBarPreferences.fromStored(changed.copy(clockScale = 0.8f).storedValues())
+        assertEquals(0.8f, reloaded.clockScale)
+        assertEquals(base.scale, reloaded.scale)
+        assertEquals(1.4f, reloaded.duoScale)
     }
 }

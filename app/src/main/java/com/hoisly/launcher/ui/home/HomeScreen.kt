@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import com.hoisly.launcher.ui.theme.Tokens
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -241,6 +242,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     // are read only in layer / draw blocks, so the animation never recomposes the home screen.
     val unlockActive = remember { mutableStateOf(false) }
     val unlockProgress = remember { Animatable(0f) }
+    val unlockRootView = LocalView.current.rootView
     val speedPercent by rememberUpdatedState(settings.animationSpeedPercent)
     LaunchedEffect(vm) {
         suspend fun playUnlock() {
@@ -428,6 +430,13 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                         metrics = dockMetrics,
                         slots = settings.dockSlots,
                         height = settings.dockHeight(dockMetrics.labelBlock),
+                        // Unlock: the whole dock (bar and icons together) rises from below and overshoots a little;
+                        // it does not zoom (see UnlockMotion).
+                        modifier = Modifier.graphicsLayer {
+                            translationY = if (unlockActive.value) {
+                                UnlockMotion.dockOffsetPx(unlockProgress.value, unlockRootView.height.toFloat())
+                            } else 0f
+                        },
                         background = settings.dockBackground,
                         onBounds = { drag.dockBounds = it },
                         dropOrigin = drag::takeDropOrigin,
@@ -440,10 +449,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                             callbacks = dockIcons,
                             hidden = entry.id == liftedId,
                             mergeTarget = drag.mergeArmed && drag.mergeCandidate == entry.id,
-                            // The dock sits under every grid row, so it lands last in the unlock cascade.
-                            unlockActive = unlockActive.value,
-                            unlockRow = state.grid.rows,
-                            unlockProgress = unlockProgress.value,
+                            // No unlockActive here: the dock bar itself plays the unlock motion (see above).
                         )
                     }
                 }

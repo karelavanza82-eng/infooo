@@ -46,7 +46,7 @@ import com.hoisly.launcher.statusbar.StatusBarView
 import com.hoisly.launcher.statusbar.SystemIconHider
 import kotlin.math.roundToInt
 
-private val PreviewState = StatusBarState(time = "1:55", silent = true, signalLevel = 3, networkLabel = "5G", cellularData = true, wifiConnected = true, wifiLevel = 3, batteryPercent = 69, charging = true, bluetooth = true, alarm = true, headphones = true, vpn = true)
+private val PreviewState = StatusBarState(time = "1:55", silent = true, signalLevel = 3, networkLabel = "5G", cellularData = true, wifiConnected = true, wifiLevel = 3, batteryPercent = 69, charging = true, bluetooth = true, alarm = true, headphones = true, bluetoothAudio = true, headsetBattery = 78, vpn = true)
 private const val GRANT_COMMAND = "adb shell pm grant com.hoisly.launcher android.permission.WRITE_SECURE_SETTINGS"
 
 /** Status bar settings: switch, live preview, colour mode, visible elements, size and spacing. */
@@ -64,10 +64,10 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
     }
     fun save(change: (StatusBarPreferences) -> StatusBarPreferences) = StatusBarStore.update(change)
 
-    // Sliders keep the dragged value locally and save once released.
-    var scale by remember(prefs.scale) { mutableFloatStateOf(prefs.scale) }
-    var padding by remember(prefs.sidePadding) { mutableFloatStateOf(prefs.sidePadding) }
-    var offset by remember(prefs.verticalOffset) { mutableFloatStateOf(prefs.verticalOffset) }
+    // Sliders keep the dragged values in a draft (so the preview follows the finger) and save once released.
+    var draft by remember(prefs) { mutableStateOf(prefs) }
+    // The preview shows the set being edited: dragging a Duo slider previews Duo, a Normal slider previews the normal row.
+    var previewDuo by remember { mutableStateOf<Boolean?>(null) }
 
     val status = when {
         !prefs.enabled -> R.string.statusbar_off
@@ -76,7 +76,7 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
     }
 
     SettingsPage(stringResource(R.string.statusbar_title), onBack) {
-        item { StatusBarPreview(prefs.copy(scale = scale, sidePadding = padding, verticalOffset = offset)) }
+        item { StatusBarPreview(draft.copy(duoMode = previewDuo ?: prefs.duoMode)) }
         item { SectionGap() }
         item {
             SettingsCard {
@@ -111,7 +111,7 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
         item { SectionHeader("Mode") }
         item {
             SettingsCard {
-                SwitchRow("Mode iOS Duo", prefs.duoMode, { v -> save { it.copy(duoMode = v) } })
+                SwitchRow("Mode iOS Duo", prefs.duoMode, { v -> previewDuo = null; save { it.copy(duoMode = v) } })
             }
             SectionFooter("Wi-Fi di tengah, baterai melingkar di sekelilingnya (makin pendek sesuai persen), sinyal jadi titik-titik di bawah Wi-Fi. Ikon lain seperti mode pesawat ikut merapat dengan animasi.")
         }
@@ -132,7 +132,8 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
                 SwitchRow("VPN", prefs.showVpn, { v -> save { it.copy(showVpn = v) } })
             }
         }
-        item { SectionHeader(stringResource(R.string.statusbar_section_look)) }
+        // ---- Clock: its own size, side margin and vertical position. Never shared with the icons on the right.
+        item { SectionHeader(stringResource(R.string.statusbar_section_clock)) }
         item {
             SettingsCard {
                 Column(Modifier.padding(horizontal = SettingsStyle.RowPadding, vertical = 12.dp)) {
@@ -149,31 +150,39 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
                         onSelect = { index -> save { it.copy(clockWeight = StatusBarPreferences.CLOCK_WEIGHTS[index]) } },
                     )
                 }
-                SliderRow(
-                    title = stringResource(R.string.statusbar_size),
-                    value = scale,
-                    valueText = "${(scale * 100).roundToInt()}%",
-                    onValueChange = { scale = it },
-                    onValueChangeFinished = { save { it.copy(scale = (scale * 20).roundToInt() / 20f) } },
-                    valueRange = StatusBarPreferences.SCALE_RANGE,
-                )
-                SliderRow(
-                    title = stringResource(R.string.statusbar_side_padding),
-                    value = padding,
-                    valueText = "${padding.roundToInt()} dp",
-                    onValueChange = { padding = it },
-                    onValueChangeFinished = { save { it.copy(sidePadding = padding.roundToInt().toFloat()) } },
-                    valueRange = StatusBarPreferences.SIDE_PADDING_RANGE,
-                )
-                SliderRow(
-                    title = stringResource(R.string.statusbar_vertical_offset),
-                    value = offset,
-                    valueText = "${offset.roundToInt()} dp",
-                    onValueChange = { offset = it },
-                    onValueChangeFinished = { save { it.copy(verticalOffset = offset.roundToInt().toFloat()) } },
-                    valueRange = StatusBarPreferences.VERTICAL_OFFSET_RANGE,
+                LayoutSliders(
+                    scale = prefs.clockScale, padding = prefs.clockPadding, offset = prefs.clockVerticalOffset,
+                    onLive = { sc, pd, of -> draft = draft.copy(clockScale = sc, clockPadding = pd, clockVerticalOffset = of) },
+                    onSave = { sc, pd, of -> save { it.copy(clockScale = sc, clockPadding = pd, clockVerticalOffset = of) } },
                 )
             }
+            SectionFooter(stringResource(R.string.statusbar_clock_footer))
+        }
+
+        // ---- Right-hand icons, normal mode.
+        item { SectionHeader(stringResource(R.string.statusbar_section_normal)) }
+        item {
+            SettingsCard {
+                LayoutSliders(
+                    scale = prefs.scale, padding = prefs.sidePadding, offset = prefs.verticalOffset,
+                    onLive = { sc, pd, of -> previewDuo = false; draft = draft.copy(scale = sc, sidePadding = pd, verticalOffset = of) },
+                    onSave = { sc, pd, of -> save { it.copy(scale = sc, sidePadding = pd, verticalOffset = of) } },
+                )
+            }
+            SectionFooter(stringResource(R.string.statusbar_normal_footer))
+        }
+
+        // ---- Right-hand icons, iOS Duo mode.
+        item { SectionHeader(stringResource(R.string.statusbar_section_duo)) }
+        item {
+            SettingsCard {
+                LayoutSliders(
+                    scale = prefs.duoScale, padding = prefs.duoPadding, offset = prefs.duoVerticalOffset,
+                    onLive = { sc, pd, of -> previewDuo = true; draft = draft.copy(duoScale = sc, duoPadding = pd, duoVerticalOffset = of) },
+                    onSave = { sc, pd, of -> save { it.copy(duoScale = sc, duoPadding = pd, duoVerticalOffset = of) } },
+                )
+            }
+            SectionFooter(stringResource(R.string.statusbar_duo_footer))
         }
         item { SectionHeader(stringResource(R.string.statusbar_section_system)) }
         item {
@@ -210,6 +219,50 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
             }
         }
     }
+}
+
+/** Size, side margin and vertical position of ONE layout set. Each set (clock / normal / duo) gets its own instance. */
+@Composable
+private fun LayoutSliders(
+    scale: Float,
+    padding: Float,
+    offset: Float,
+    onLive: (Float, Float, Float) -> Unit,
+    onSave: (Float, Float, Float) -> Unit,
+) {
+    var sc by remember(scale) { mutableFloatStateOf(scale) }
+    var pd by remember(padding) { mutableFloatStateOf(padding) }
+    var of by remember(offset) { mutableFloatStateOf(offset) }
+    fun commit() {
+        sc = (sc * 20).roundToInt() / 20f
+        pd = pd.roundToInt().toFloat()
+        of = of.roundToInt().toFloat()
+        onSave(sc, pd, of)
+    }
+    SliderRow(
+        title = stringResource(R.string.statusbar_size),
+        value = sc,
+        valueText = "${(sc * 100).roundToInt()}%",
+        onValueChange = { sc = it; onLive(sc, pd, of) },
+        onValueChangeFinished = { commit() },
+        valueRange = StatusBarPreferences.SCALE_RANGE,
+    )
+    SliderRow(
+        title = stringResource(R.string.statusbar_side_padding),
+        value = pd,
+        valueText = "${pd.roundToInt()} dp",
+        onValueChange = { pd = it; onLive(sc, pd, of) },
+        onValueChangeFinished = { commit() },
+        valueRange = StatusBarPreferences.SIDE_PADDING_RANGE,
+    )
+    SliderRow(
+        title = stringResource(R.string.statusbar_vertical_offset),
+        value = of,
+        valueText = "${of.roundToInt()} dp",
+        onValueChange = { of = it; onLive(sc, pd, of) },
+        onValueChangeFinished = { commit() },
+        valueRange = StatusBarPreferences.VERTICAL_OFFSET_RANGE,
+    )
 }
 
 /** Light and dark sample of the bar with the current options applied, so changes are visible at once. */

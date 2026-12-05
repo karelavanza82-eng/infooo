@@ -182,13 +182,6 @@ internal fun PageContent(
                     hidden = entry.id == liftedId,
                     mergeTarget = drag.mergeArmed && drag.mergeCandidate == entry.id,
                     unlockActive = unlockActive,
-                    unlockRow = grid.rowOf(cells[entry.id] ?: 0),
-                    unlockDelay = UnlockMotion.centerOutDelay(
-                        grid.rowOf(cells[entry.id] ?: 0),
-                        grid.columnOf(cells[entry.id] ?: 0),
-                        grid.rows,
-                        grid.columns,
-                    ),
                     unlockProgress = unlockProgress,
                 )
             } else {
@@ -201,13 +194,6 @@ internal fun PageContent(
                     hidden = entry.id == liftedId,
                     mergeTarget = drag.mergeArmed && drag.mergeCandidate == entry.id,
                     unlockActive = unlockActive,
-                    unlockRow = grid.rowOf(cells[entry.id] ?: 0),
-                    unlockDelay = UnlockMotion.centerOutDelay(
-                        grid.rowOf(cells[entry.id] ?: 0),
-                        grid.columnOf(cells[entry.id] ?: 0),
-                        grid.rows,
-                        grid.columns,
-                    ),
                     unlockProgress = unlockProgress,
                 )
             }

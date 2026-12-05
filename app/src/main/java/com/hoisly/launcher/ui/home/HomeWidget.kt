@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -115,7 +116,10 @@ fun HomeWidget(
 ) {
     val haptic = launcherHaptics()
     val density = LocalDensity.current
+    val rootView = LocalView.current.rootView
     var bounds by remember { mutableStateOf(Rect.Zero) }
+    // Resting position of the animated column; measured before the layer below, so the unlock motion never moves it.
+    var columnOrigin by remember { mutableStateOf(Offset.Zero) }
     val currentEntry by rememberUpdatedState(entry)
     val currentCallbacks by rememberUpdatedState(callbacks)
     val showLabel = withLabel && slot.showLabel
@@ -155,17 +159,26 @@ fun HomeWidget(
         val body = widgetBodySize(DpSize(maxWidth, maxHeight), entry.span, entry.isSquare, slot.iconSize, showLabel, slotInset)
         Column(
             Modifier
+                .onGloballyPositioned { columnOrigin = it.boundsInWindow().topLeft }
                 .graphicsLayer {
                     if (unlockActive) {
-                        val fx = UnlockMotion.homeFx(unlockProgress, unlockDelay ?: UnlockMotion.rowDelay(unlockRow))
-                        alpha = if (hidden) 0f else fx.contentAlpha
-                        scaleX = fx.contentScale
-                        scaleY = fx.contentScale
-                        translationY = with(density) { fx.contentTranslationYDp.dp.toPx() }
-                        val blurPx = with(density) { fx.contentBlurDp.dp.toPx() }
+                        val fx = UnlockMotion.elementFx(
+                            unlockProgress,
+                            columnOrigin.x + size.width / 2f,
+                            columnOrigin.y + size.height / 2f,
+                            rootView.width.toFloat(),
+                            rootView.height.toFloat(),
+                        )
+                        alpha = if (hidden) 0f else fx.alpha
+                        scaleX = fx.scale
+                        scaleY = fx.scale
+                        translationX = fx.translationX
+                        translationY = fx.translationY
+                        val blurPx = with(density) { fx.blurDp.dp.toPx() }
                         renderEffect = if (blurPx > 0f) BlurEffect(blurPx, blurPx, TileMode.Clamp) else null
                     } else {
                         alpha = if (hidden) 0f else 1f
+                        translationX = 0f
                         translationY = 0f
                         renderEffect = null
                     }

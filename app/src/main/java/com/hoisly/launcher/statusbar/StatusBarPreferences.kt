@@ -27,9 +27,22 @@ data class StatusBarPreferences(
     val hideInLandscape: Boolean = true,
     /** Experimental: asks SystemUI to hide its own clock/signal/battery slots (needs WRITE_SECURE_SETTINGS). */
     val hideSystemIcons: Boolean = false,
+    /**
+     * Three fully independent layout sets. Nothing is shared between them:
+     *  - clock*  : the clock (+ silent bell / DND moon) on the left
+     *  - scale / sidePadding / verticalOffset : right-hand icons in the NORMAL row (these keys are the old
+     *    single-set keys, so existing users keep what they had for the normal mode)
+     *  - duo*    : right-hand icons while "Mode iOS Duo" is on
+     */
+    val clockScale: Float = DEFAULT_SCALE,
+    val clockPadding: Float = DEFAULT_SIDE_PADDING,
+    val clockVerticalOffset: Float = 0f,
     val scale: Float = DEFAULT_SCALE,
     val sidePadding: Float = DEFAULT_SIDE_PADDING,
     val verticalOffset: Float = 0f,
+    val duoScale: Float = DEFAULT_SCALE,
+    val duoPadding: Float = DEFAULT_SIDE_PADDING,
+    val duoVerticalOffset: Float = 0f,
     /** 400 regular, 500 medium, 600 semibold, 700 bold. */
     val clockWeight: Int = DEFAULT_CLOCK_WEIGHT,
     /** Legacy theme values are retained only to read older preferences; the UI now uses one fixed icon family. */
@@ -51,6 +64,8 @@ data class StatusBarPreferences(
         SHOW_BLUETOOTH to showBluetooth, SHOW_ALARM to showAlarm, SHOW_HEADPHONES to showHeadphones, SHOW_VPN to showVpn,
         HIDE_LANDSCAPE to hideInLandscape, HIDE_SYSTEM to hideSystemIcons, SCALE to scale,
         SIDE_PADDING to sidePadding, VERTICAL_OFFSET to verticalOffset, CLOCK_WEIGHT to clockWeight,
+        CLOCK_SCALE to clockScale, CLOCK_PADDING to clockPadding, CLOCK_VERTICAL to clockVerticalOffset,
+        DUO_SCALE to duoScale, DUO_PADDING to duoPadding, DUO_VERTICAL to duoVerticalOffset,
         BATTERY_THEME to batteryTheme, WIFI_THEME to wifiTheme, SIGNAL_THEME to signalTheme, CLOCK_THEME to clockTheme, AIRPLANE_THEME to airplaneTheme,
         SIGNAL_STYLE to signalStyle, WIFI_STYLE to wifiStyle, BATTERY_STYLE to batteryStyle, DUO_MODE to duoMode,
     )
@@ -90,6 +105,12 @@ data class StatusBarPreferences(
         private const val WIFI_STYLE = "sb_wifi_style"
         private const val BATTERY_STYLE = "sb_battery_style"
         private const val DUO_MODE = "sb_duo_mode"
+        private const val CLOCK_SCALE = "sb_clock_scale"
+        private const val CLOCK_PADDING = "sb_clock_padding"
+        private const val CLOCK_VERTICAL = "sb_clock_vertical"
+        private const val DUO_SCALE = "sb_duo_scale"
+        private const val DUO_PADDING = "sb_duo_padding"
+        private const val DUO_VERTICAL = "sb_duo_vertical"
         /** 0 = original, 1 = iOS reference design. */
         val ICON_STYLES: List<Int> = listOf(0, 1)
         val ICON_THEMES: List<Int> = (0..4).toList()
@@ -100,6 +121,11 @@ data class StatusBarPreferences(
             fun flag(key: String, default: Boolean): Boolean = values[key] as? Boolean ?: default
             fun number(key: String, default: Float, range: ClosedFloatingPointRange<Float>): Float =
                 (values[key] as? Float)?.takeIf { it.isFinite() }?.coerceIn(range) ?: default
+            // Normal set first: it keeps the legacy keys, and the clock / duo sets start from it
+            // the first time they are missing so an upgrade never changes how the bar looks.
+            val scale = number(SCALE, d.scale, SCALE_RANGE)
+            val sidePadding = number(SIDE_PADDING, d.sidePadding, SIDE_PADDING_RANGE)
+            val verticalOffset = number(VERTICAL_OFFSET, d.verticalOffset, VERTICAL_OFFSET_RANGE)
             return StatusBarPreferences(
                 enabled = flag(ENABLED, false),
                 colorMode = (values[COLOR_MODE] as? String)
@@ -115,9 +141,15 @@ data class StatusBarPreferences(
                 showVpn = flag(SHOW_VPN, d.showVpn),
                 hideInLandscape = flag(HIDE_LANDSCAPE, d.hideInLandscape),
                 hideSystemIcons = flag(HIDE_SYSTEM, false),
-                scale = number(SCALE, d.scale, SCALE_RANGE),
-                sidePadding = number(SIDE_PADDING, d.sidePadding, SIDE_PADDING_RANGE),
-                verticalOffset = number(VERTICAL_OFFSET, d.verticalOffset, VERTICAL_OFFSET_RANGE),
+                clockScale = number(CLOCK_SCALE, scale, SCALE_RANGE),
+                clockPadding = number(CLOCK_PADDING, sidePadding, SIDE_PADDING_RANGE),
+                clockVerticalOffset = number(CLOCK_VERTICAL, verticalOffset, VERTICAL_OFFSET_RANGE),
+                scale = scale,
+                sidePadding = sidePadding,
+                verticalOffset = verticalOffset,
+                duoScale = number(DUO_SCALE, scale, SCALE_RANGE),
+                duoPadding = number(DUO_PADDING, sidePadding, SIDE_PADDING_RANGE),
+                duoVerticalOffset = number(DUO_VERTICAL, verticalOffset, VERTICAL_OFFSET_RANGE),
                 clockWeight = (values[CLOCK_WEIGHT] as? Int)?.takeIf { it in CLOCK_WEIGHTS } ?: d.clockWeight,
                 batteryTheme = (values[BATTERY_THEME] as? Int)?.takeIf { it in ICON_THEMES } ?: d.batteryTheme,
                 wifiTheme = (values[WIFI_THEME] as? Int)?.takeIf { it in ICON_THEMES } ?: d.wifiTheme,

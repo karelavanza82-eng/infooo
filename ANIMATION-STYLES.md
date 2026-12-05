@@ -8,13 +8,16 @@ Lock-screen unlock styles are separate and unchanged.
 
 ## Lock-screen unlock animation
 
-There is exactly one unlock animation: **Hoisly iOS Spring Unlock** (`ui/home/UnlockMotion.kt`).
-The Bloom Zoom / Frost Veil / Blur Zoom picker, the `unlockAnimationStyle` setting and its setter were removed;
-the stored key `unlock_animation_style` is deleted on first start (`LauncherSettings.migrateUnlockAnimationStyle`).
-The lock screen plays a ~180 ms exit (`lockFx`), then Home plays one spring (damping ratio 0.63, stiffness 65,
-measured from the reference recording) that zooms the icons from 3x to 1x with a dip to ~0.85x (`homeFx`).
-Icons no longer all move as one block: each `HomeIcon` plays `homeFx` itself, delayed by `UnlockMotion.rowDelay`
-(≈16% of the spring's travel per grid row, capped at 60%, squeezed so every row still lands on rest together) -
-so the top row settles first while lower rows, and the dock last, are still visibly mid-spring, matching the
-reference recording's cascade instead of animating every icon in lockstep.
-The settings preview calls the same `UnlockMotion` functions.
+There is exactly one unlock animation: **Hoisly iOS Unlock** (`ui/home/UnlockMotion.kt`), rebuilt from frame-by-frame
+measurements of the reference recording (icons, widget and dock tracked across 30 fps frames).
+
+- Lock half: ~180 ms exit (`lockFx`).
+- Home half, icons and widgets: every element starts ~3x too big and shrinks to 1x around the CENTRE OF THE SCREEN
+  (`UnlockMotion.elementFx`: own scale + translation of `(scale-1) * offset from screen centre`). All elements
+  start together; the zoom time depends on how high the element sits (`elementDuration`): lower rows land first
+  (~0.15-0.3 s), the top row last (~0.6-0.9 s), so the cascade runs bottom -> top and the top icons are "behind".
+  Widgets use the same rule as icons.
+- Home half, dock: no zoom. The whole `DockBar` (bar + icons) rises from below on a damped spring that overshoots
+  slightly and settles (`UnlockMotion.dockOffsetPx`).
+- Home is driven by one linear progress value 0..1 over `HOME_TOTAL_S` (1.05 s at default speed); every element
+  derives its own time from it. The settings preview calls the same `UnlockMotion` functions.

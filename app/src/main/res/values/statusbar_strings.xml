@@ -44,4 +44,10 @@
     <string name="statusbar_clock_style">Clock design</string>
     <string name="statusbar_mix_styles_footer">Each component is independent. Mix battery, Wi-Fi, signal and clock styles freely.</string>
     <string name="statusbar_airplane_style">Airplane icon</string>
+    <string name="statusbar_section_clock">Clock</string>
+    <string name="statusbar_clock_footer">The clock has its own size, side margin and vertical position. It does not follow the icons on the right.</string>
+    <string name="statusbar_section_normal">Right icons · Normal mode</string>
+    <string name="statusbar_normal_footer">Used while iOS Duo mode is off. Independent from the clock and from Duo mode.</string>
+    <string name="statusbar_section_duo">Right icons · iOS Duo mode</string>
+    <string name="statusbar_duo_footer">Used only while iOS Duo mode is on. Independent from the clock and from Normal mode. The preview above shows the set you are dragging.</string>
 </resources>

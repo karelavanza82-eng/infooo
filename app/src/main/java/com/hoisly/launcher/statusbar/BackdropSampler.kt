@@ -18,7 +18,9 @@ class BackdropSampler(
     private val service: AccessibilityService,
     private val onLuminance: (Float) -> Unit,
 ) {
-    private val worker: ExecutorService = Executors.newSingleThreadExecutor()
+    private val worker: ExecutorService = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "hoisly-backdrop").apply { priority = Thread.MIN_PRIORITY }
+    }
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var busy = false
     private var lastRequest = 0L
@@ -49,7 +51,15 @@ class BackdropSampler(
         val buffer = result.hardwareBuffer
         try {
             val hardware = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace) ?: error("no bitmap")
-            val soft = hardware.copy(Bitmap.Config.ARGB_8888, false)
+            // Only the status bar strip is needed. Copying the whole screen to ARGB_8888 on every sample was a big
+            // allocation + GPU readback that caused dropped frames while scrolling, so crop first and copy the strip.
+            val cropH = stripHeightPx.coerceIn(1, hardware.height)
+            val soft = runCatching {
+                val strip = Bitmap.createBitmap(hardware, 0, 0, hardware.width, cropH)
+                val copy = strip.copy(Bitmap.Config.ARGB_8888, false)
+                if (strip !== hardware) strip.recycle()
+                copy
+            }.getOrNull() ?: hardware.copy(Bitmap.Config.ARGB_8888, false)
             hardware.recycle()
             try {
                 val w = soft.width
@@ -81,8 +91,8 @@ class BackdropSampler(
     }
 
     private companion object {
-        const val MIN_INTERVAL_MS = 400L
-        const val STEP_X = 8
-        const val STEP_Y = 4
+        const val MIN_INTERVAL_MS = 900L
+        const val STEP_X = 16
+        const val STEP_Y = 6
     }
 }

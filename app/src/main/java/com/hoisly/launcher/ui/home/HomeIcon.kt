@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -70,7 +71,11 @@ fun HomeIcon(
     hidden: Boolean = false,
     mergeTarget: Boolean = false,
     labelModifier: Modifier = Modifier,
-    /** Unlock cascade: see [UnlockMotion.rowDelay] - 0 (default) plays no unlock motion on this icon. */
+    /**
+     * Unlock motion: while true this icon plays [UnlockMotion.elementFx] (zoom about the screen centre, lower
+     * icons land first). The dock does not use this; the whole DockBar slides instead. [unlockRow] and
+     * [unlockDelay] are no longer used and only kept so existing call sites compile.
+     */
     unlockActive: Boolean = false,
     unlockRow: Int = 0,
     unlockDelay: Float? = null,
@@ -79,6 +84,7 @@ fun HomeIcon(
     if (entry is PlaceholderEntry || entry is PageWidgetEntry) return
     val haptic = launcherHaptics()
     val density = LocalDensity.current.density
+    val rootView = LocalView.current.rootView
     var bounds by remember { mutableStateOf(Rect.Zero) }
     var columnOrigin by remember { mutableStateOf(Offset.Zero) }
     var pressed by remember { mutableStateOf(false) }
@@ -139,15 +145,24 @@ fun HomeIcon(
             .graphicsLayer {
                 val source = launchSource.value
                 if (unlockActive) {
-                    val fx = UnlockMotion.homeFx(unlockProgress, unlockDelay ?: UnlockMotion.rowDelay(unlockRow))
-                    alpha = if (hidden || (source != null && source == tappedBounds)) 0f else fx.contentAlpha
-                    scaleX = fx.contentScale
-                    scaleY = fx.contentScale
-                    translationY = fx.contentTranslationYDp * density
-                    val blurPx = fx.contentBlurDp * density
+                    // columnOrigin is measured before this layer, so it is the resting position.
+                    val fx = UnlockMotion.elementFx(
+                        unlockProgress,
+                        columnOrigin.x + size.width / 2f,
+                        columnOrigin.y + size.height / 2f,
+                        rootView.width.toFloat(),
+                        rootView.height.toFloat(),
+                    )
+                    alpha = if (hidden || (source != null && source == tappedBounds)) 0f else fx.alpha
+                    scaleX = fx.scale
+                    scaleY = fx.scale
+                    translationX = fx.translationX
+                    translationY = fx.translationY
+                    val blurPx = fx.blurDp * density
                     renderEffect = if (blurPx > 0.5f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
                 } else {
                     alpha = if (hidden || (source != null && source == tappedBounds)) 0f else 1f
+                    translationX = 0f
                     translationY = 0f
                     renderEffect = null
                 }
