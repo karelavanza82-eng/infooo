@@ -33,6 +33,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.hoisly.launcher.lockscreen.LockScreenPreferences
+import com.hoisly.launcher.lockscreen.DepthMask
+import com.hoisly.launcher.lockscreen.rememberDepthMask
+import com.hoisly.launcher.lockscreen.rememberLockWallpaper
 
 /**
  * Lock Screen settings: choose a preset, preview it over the active wallpaper, and mix independent
@@ -44,6 +47,10 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     LockScreenPreferences.init(context)
     val prefs by LockScreenPreferences.state.collectAsState()
     val status by LockScreenPreferences.lastLaunch.collectAsState()
+    // Depth effect: run the subject detection while this page is open so its status is visible here.
+    val depthWallpaper by rememberLockWallpaper(prefs.wallpaperUri)
+    @Suppress("UNUSED_VARIABLE") val depthMaskPreview by rememberDepthMask(depthWallpaper, prefs.depthEffect)
+    val depthStatus by DepthMask.status.collectAsState()
     var pinPage by remember { mutableStateOf(false) }
     var pinAction by remember { mutableStateOf("change") }
     var oldPin by remember { mutableStateOf("") }
@@ -85,6 +92,17 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                 )
             }
             SectionFooter("Status terakhir: $status\n\nKalau lockscreen tidak muncul saat layar menyala, aktifkan izin \"tampil di atas aplikasi lain\" dan pastikan layanan Aksesibilitas Hoisly menyala.")
+        }
+        item {
+            SettingsCard {
+                SwitchRow(
+                    title = "Depth effect",
+                    description = "Jam tampil di belakang objek wallpaper (orang, mobil, dll.). Butuh Google Play Services dan internet saat pertama kali untuk mengunduh model.",
+                    checked = prefs.depthEffect,
+                    onCheckedChange = { v -> LockScreenPreferences.update(context) { it.copy(depthEffect = v) } },
+                )
+            }
+            SectionFooter("Status depth effect: $depthStatus")
         }
         item {
             SettingsCard {
