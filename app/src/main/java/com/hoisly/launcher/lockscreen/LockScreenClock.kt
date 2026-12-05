@@ -39,7 +39,8 @@ val LockRoundedFont = FontFamily(Font(R.font.hoisly_lock_date))
  * The fixed big iOS-Glass clock: the preset's own tall, narrow "MyFontlarge" digits, filling the
  * given box (as large as fits, centred horizontally, hanging from the top). The actual digit
  * outlines clip Hiosly's shared Liquid/Frosted glass renderer, so the numerals refract the wallpaper
- * themselves without a rectangular plate. [brightness] adjusts the glass tint strength.
+ * themselves without a rectangular plate. The digits are CLEAR glass (no white fill), like the
+ * battery / weather widgets; [brightness] only adjusts the tint and the rim strength.
  *
  * The digits are drawn from their real outlines (Paint.getTextPath) so the ink — not the font's
  * line box — fills the box: no empty font padding above or below the numbers.
@@ -91,51 +92,55 @@ fun GlassClock(
                     }.asComposePath()
                     onDrawWithContent {
                         clipPath(path) {
+                            // The clear liquid-glass body comes from .glass() below: the wallpaper itself,
+                            // lightly blurred and saturated, exactly like the battery / weather widgets.
                             this@onDrawWithContent.drawContent()
-                            // 1) Glass body: the whole numeral is a solid, slightly milky glass slab that
-                            //    is brighter at the top and clearer at the bottom. No line anywhere.
+                            // 1) Almost-invisible top light: only a hint of thickness. No milky white fill.
                             drawPath(
                                 path,
                                 Brush.verticalGradient(
-                                    0f to Color.White.copy(alpha = lerp(0.26f, 0.42f, b)),
-                                    0.5f to Color.White.copy(alpha = lerp(0.14f, 0.24f, b)),
-                                    1f to Color.White.copy(alpha = lerp(0.08f, 0.16f, b)),
+                                    0f to Color.White.copy(alpha = lerp(0.02f, 0.09f, b)),
+                                    0.45f to Color.White.copy(alpha = lerp(0f, 0.025f, b)),
+                                    1f to Color.Transparent,
                                 ),
                             )
-                            // 2) Thickness: a SOFT light that fades inwards from the edge (stacked strokes of
-                            //    growing width and falling alpha; the clip keeps only the inner half). It reads as
-                            //    glass depth, not as an outline.
-                            val glow = floatArrayOf(2f, 4f, 7f, 11f, 16f)
-                            for (w in glow) {
-                                drawPath(
-                                    path,
-                                    Brush.verticalGradient(
-                                        0f to Color.White.copy(alpha = 0.075f),
-                                        0.6f to Color.White.copy(alpha = 0.035f),
-                                        1f to Color.White.copy(alpha = 0.06f),
-                                    ),
-                                    style = Stroke(width = w.dp.toPx()),
-                                )
-                            }
-                            // 3) A broad diagonal sheen across the digits, like light running over a glass pane.
-                            drawRect(
+                            // 2) Depth: a thin soft shade hugging the lower-right inner edge.
+                            drawPath(
+                                path,
                                 Brush.linearGradient(
-                                    0f to Color.Transparent,
-                                    0.38f to Color.White.copy(alpha = 0.10f),
-                                    0.5f to Color.White.copy(alpha = 0.16f),
-                                    0.62f to Color.White.copy(alpha = 0.05f),
-                                    1f to Color.Transparent,
+                                    0.35f to Color.Transparent,
+                                    1f to Color.Black.copy(alpha = 0.16f),
                                     start = androidx.compose.ui.geometry.Offset(0f, 0f),
                                     end = androidx.compose.ui.geometry.Offset(size.width, size.height),
                                 ),
+                                style = Stroke(width = 7.dp.toPx()),
+                            )
+                            // 3) Specular rim: a crisp thin highlight along the digit edge, brightest
+                            //    top-left and fading to the opposite corner (the clip keeps the inner half).
+                            val rimA = lerp(0.6f, 1f, b)
+                            drawPath(
+                                path,
+                                Brush.linearGradient(
+                                    0f to Color.White.copy(alpha = 0.95f * rimA),
+                                    0.5f to Color.White.copy(alpha = 0.40f * rimA),
+                                    1f to Color.White.copy(alpha = 0.55f * rimA),
+                                    start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                                    end = androidx.compose.ui.geometry.Offset(size.width, size.height),
+                                ),
+                                style = Stroke(width = 2.6.dp.toPx()),
+                            )
+                            // 4) Soft inner glow behind the rim so the edge has a little bevel.
+                            drawPath(
+                                path,
+                                Color.White.copy(alpha = 0.07f * rimA),
+                                style = Stroke(width = 9.dp.toPx()),
                             )
                         }
-                        // Intentionally NO outer hairline and NO hard inner stroke: the numerals are glass, not outlined.
                     }
                 }
                 // The numerals themselves are transparent liquid lenses: no rectangular glass
                 // plate and no font-only gradient is drawn around them.
-                .glass(RoundedCornerShape(1.dp), tint = tint.copy(alpha = lerp(0.06f, 0.20f, b))),
+                .glass(RoundedCornerShape(1.dp), tint = tint.copy(alpha = lerp(0.01f, 0.06f, b))),
         )
     }
 }
