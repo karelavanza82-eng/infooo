@@ -155,6 +155,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     // Depth effect: subject of the wallpaper (computed in the background) and the clock's rectangle on screen.
     val depthMask by rememberDepthMask(wallpaper, prefs.depthEffect)
     var clockBounds by remember { mutableStateOf(Rect.Zero) }
+    val subjectLayer by rememberSubjectLayer()
     val battery = rememberBattery(context)
     val preset = LockPreset.from(prefs.preset)
     val weather = rememberLockWeather()
@@ -445,8 +446,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // Depth effect: the wallpaper's subject is drawn once more OVER the clock, so the digits pass behind it.
             // Only inside the clock's own rectangle (widgets and notifications stay in front), faded out while the
             // sheet is pulled up or the unlock animation plays, because the clock moves then and the cut-out would not.
-            val depth = depthMask
-            if (depth != null && current != null && prefs.depthEffect && exit == null && !clockBounds.isEmpty) {
+            val layer = subjectLayer
+            if (layer != null && !clockBounds.isEmpty) {
+                // The picked transparent PNG: fixed in place while the sheet is swiped up, gone when the unlock animation ends.
+                SubjectLayerForeground(layer, clockBounds, alpha = (1f - exitProgress.value).coerceIn(0f, 1f))
+            } else if (depthMask != null && current != null && prefs.depthEffect && exit == null && !clockBounds.isEmpty) {
+                val depth = depthMask!!
                 val fadeDistance = with(LocalDensity.current) { 24.dp.toPx() }
                 DepthForeground(
                     wallpaper = current,

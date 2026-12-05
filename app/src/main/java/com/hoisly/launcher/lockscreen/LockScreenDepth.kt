@@ -27,6 +27,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -49,21 +50,25 @@ import kotlin.math.roundToInt
  */
 object DepthMask {
     private const val MAX_SIDE = 640
+    /** Human-readable state of the last attempt, shown in the lock-screen editor to find out why the effect is off. */
+    val status = MutableStateFlow("Belum dicoba")
     @Volatile private var memoryKey: Long = 0L
     @Volatile private var memoryMask: ImageBitmap? = null
 
     /** The subject mask of [wallpaper] (alpha = how much a pixel belongs to the subject), or null. Off the main thread. */
     suspend fun maskFor(context: Context, wallpaper: ImageBitmap): ImageBitmap? = withContext(Dispatchers.Default) {
+        status.value = "Menghitung objek wallpaper..."
         runCatching {
             val source = wallpaper.asAndroidBitmap().let {
                 if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it
             }
             val key = fingerprint(source)
-            if (memoryKey == key) memoryMask?.let { return@runCatching it }
+            if (memoryKey == key) memoryMask?.let { status.value = "Siap: objek wallpaper terdeteksi"; return@runCatching it }
             val file = File(context.applicationContext.cacheDir, "lock_depth_$key.png")
             if (file.exists()) {
                 BitmapFactory.decodeFile(file.path)?.asImageBitmap()?.let {
                     memoryKey = key; memoryMask = it
+                    status.value = "Siap: objek wallpaper terdeteksi"
                     return@runCatching it
                 }
             }
@@ -71,8 +76,9 @@ object DepthMask {
             runCatching { file.outputStream().use { mask.compress(Bitmap.CompressFormat.PNG, 100, it) } }
             // Keep only the latest mask on disk.
             context.applicationContext.cacheDir.listFiles { f -> f.name.startsWith("lock_depth_") && f != file }?.forEach { it.delete() }
+            status.value = "Siap: objek wallpaper terdeteksi"
             mask.asImageBitmap().also { memoryKey = key; memoryMask = it }
-        }.getOrNull()
+        }.onFailure { status.value = "Gagal: ${it.javaClass.simpleName} ${it.message.orEmpty().take(80)}" }.getOrNull()
     }
 
     /** Cheap identity of a bitmap's content: size plus a grid of sampled pixels. */
@@ -98,9 +104,9 @@ object DepthMask {
             val confidence = suspendCancellableCoroutine<java.nio.FloatBuffer?> { cont ->
                 segmenter.process(InputImage.fromBitmap(small, 0))
                     .addOnSuccessListener { result -> if (cont.isActive) cont.resume(result.foregroundConfidenceMask) }
-                    .addOnFailureListener { if (cont.isActive) cont.resume(null) }
+                    .addOnFailureListener { e -> status.value = "Gagal memuat model: ${e.message.orEmpty().take(90)}"; if (cont.isActive) cont.resume(null) }
                     .addOnCanceledListener { if (cont.isActive) cont.resume(null) }
-            } ?: return null
+            } ?: return null // status already set by the failure listener
             val w = small.width
             val h = small.height
             if (confidence.capacity() < w * h) return null
@@ -117,7 +123,10 @@ object DepthMask {
             }
             // No real subject (or the whole picture is "subject"): leave the clock alone.
             val share = covered / (w * h).toFloat()
-            if (share < 0.01f || share > 0.90f) return null
+            if (share < 0.01f || share > 0.90f) {
+                status.value = "Tidak ada objek yang jelas di wallpaper (${(share * 100).roundToInt()}% terdeteksi)"
+                return null
+            }
             Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
         } finally {
             segmenter.close()

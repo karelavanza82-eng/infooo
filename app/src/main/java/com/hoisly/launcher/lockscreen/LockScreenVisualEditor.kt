@@ -1,5 +1,7 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -56,6 +58,7 @@ import com.hoisly.launcher.R
 import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.glass
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -82,6 +85,15 @@ internal fun LockScreenVisualEditor(
         }
     }
     val wallpaper by rememberLockWallpaper(prefs.wallpaperUri)
+    // Opening the editor also runs the depth-effect detection, so its status below shows right away.
+    @Suppress("UNUSED_VARIABLE") val depthMaskPreview by rememberDepthMask(wallpaper, prefs.depthEffect)
+    val depthStatus by DepthMask.status.collectAsState()
+    val layerVersion by LockSubjectLayer.version.collectAsState()
+    val hasLayer = remember(layerVersion) { LockSubjectLayer.exists(context) }
+    val layerScope = rememberCoroutineScope()
+    val pickLayer = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) layerScope.launch { LockSubjectLayer.import(context, uri) }
+    }
     // Never reset a user's saved clock choices when opening the editor.
     var page by remember { mutableStateOf(StudioPage.CLOCK) }
     var shortcutTab by remember { mutableStateOf("Kontrol") }
@@ -279,6 +291,14 @@ internal fun LockScreenVisualEditor(
                         SwitchCustomizerRow("Depth effect (jam di belakang objek)", prefs.depthEffect) { v ->
                             LockScreenPreferences.update(context) { it.copy(depthEffect = v) }
                         }
+                        Text("Status: " + depthStatus, color = Color(0xFFFFD85F), fontSize = 12.sp)
+                        EditorLabel("LAYER PNG TRANSPARAN (DI DEPAN JAM)")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ChoiceBox(if (hasLayer) "Ganti PNG" else "Pilih PNG", hasLayer, Modifier.weight(1f)) { pickLayer.launch("image/*") }
+                            if (hasLayer) ChoiceBox("Hapus", false, Modifier.weight(1f)) { LockSubjectLayer.remove(context) }
+                        }
+                        Text("Pilih PNG dengan latar transparan (objek hasil cutout dari wallpaper yang sama, proporsi sama). Layer ini tampil di depan jam dan tetap diam saat layar kunci di-swipe ke atas. Kalau ada layer PNG, deteksi otomatis tidak dipakai.",
+                            color = Color.White.copy(alpha = .68f), fontSize = 12.sp)
                         Text("Objek utama wallpaper (orang, mobil, dll) tampil di depan jam, seperti iPhone. Dideteksi otomatis di perangkat; jika wallpaper tidak punya objek yang jelas, jam tidak berubah.",
                             color = Color.White.copy(alpha = .68f), fontSize = 12.sp)
                     }
