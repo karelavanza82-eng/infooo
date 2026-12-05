@@ -1,0 +1,230 @@
+package com.hoisly.launcher.ui.settings
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
+import com.hoisly.launcher.lockscreen.LockScreenActivity
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import com.hoisly.launcher.lockscreen.HoislyPinSecurity
+import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.hoisly.launcher.lockscreen.LockScreenPreferences
+import com.hoisly.launcher.lockscreen.DepthMask
+import com.hoisly.launcher.lockscreen.rememberDepthMask
+import com.hoisly.launcher.lockscreen.rememberLockWallpaper
+
+/**
+ * Lock Screen settings: choose a preset, preview it over the active wallpaper, and mix independent
+ * clock, font, widget, music and notification components.
+ */
+@Composable
+fun LockScreenSettingsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    LockScreenPreferences.init(context)
+    val prefs by LockScreenPreferences.state.collectAsState()
+    val status by LockScreenPreferences.lastLaunch.collectAsState()
+    // Depth effect: run the subject detection while this page is open so its status is visible here.
+    val depthWallpaper by rememberLockWallpaper(prefs.wallpaperUri)
+    @Suppress("UNUSED_VARIABLE") val depthMaskPreview by rememberDepthMask(depthWallpaper, prefs.depthEffect)
+    val depthStatus by DepthMask.status.collectAsState()
+    var pinPage by remember { mutableStateOf(false) }
+    var pinAction by remember { mutableStateOf("change") }
+    var oldPin by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var pinError by remember { mutableStateOf("") }
+    var pinEnabled by remember { mutableStateOf(HoislyPinSecurity.isEnabled(context)) }
+    val hasPin = HoislyPinSecurity.isConfigured(context)
+    SettingsPage(title = "Lock Screen", onBack = onBack) {
+        item {
+            SettingsCard {
+                SwitchRow(
+                    title = "Aktifkan Lock Screen Hoisly",
+                    description = "Tampil otomatis saat layar menyala. Setelah reboot, pastikan layanan Aksesibilitas Hoisly dan fitur ini tetap aktif.",
+                    checked = prefs.enabled,
+                    onCheckedChange = { v -> LockScreenPreferences.update(context) { it.copy(enabled = v) } },
+                )
+            }
+            SectionFooter("Geser ke atas atau ketuk cincin sidik jari untuk membuka.")
+        }
+        item {
+            SettingsCard {
+                NavRow(Icons.Rounded.PlayArrow, "Preview Lock Screen", onClick = {
+                    val intent = Intent(context, LockScreenActivity::class.java)
+                        .putExtra(LockScreenActivity.EXTRA_PREVIEW, true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { context.startActivity(intent) }
+                })
+                val overlayOk = Settings.canDrawOverlays(context)
+                NavRow(
+                    Icons.Rounded.Settings,
+                    "Izin tampil di atas aplikasi lain",
+                    value = if (overlayOk) "Aktif" else "Belum aktif",
+                    onClick = {
+                        val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        runCatching { context.startActivity(i) }
+                    },
+                )
+            }
+            SectionFooter("Status terakhir: $status\n\nKalau lockscreen tidak muncul saat layar menyala, aktifkan izin \"tampil di atas aplikasi lain\" dan pastikan layanan Aksesibilitas Hoisly menyala.")
+        }
+        item {
+            SettingsCard {
+                SwitchRow(
+                    title = "Depth effect",
+                    description = "Jam tampil di belakang objek wallpaper (orang, mobil, dll.). Butuh Google Play Services dan internet saat pertama kali untuk mengunduh model.",
+                    checked = prefs.depthEffect,
+                    onCheckedChange = { v -> LockScreenPreferences.update(context) { it.copy(depthEffect = v) } },
+                )
+            }
+            SectionFooter("Status depth effect: $depthStatus")
+        }
+        item {
+            SettingsCard {
+                androidx.compose.material3.Text(
+                    "Keamanan PIN Hoisly",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    fontWeight = FontWeight.SemiBold,
+                )
+                SwitchRow(
+                    title = "Gunakan PIN saat unlock",
+                    checked = pinEnabled,
+                    onCheckedChange = { enabled ->
+                        pinEnabled = enabled
+                        HoislyPinSecurity.setEnabled(context, enabled)
+                    },
+                    description = "OFF melewati PIN Hoisly. PIN tersimpan dan bisa digunakan lagi saat ON.",
+                )
+                NavRow(Icons.Rounded.Lock, if (HoislyPinSecurity.isConfigured(context)) "Ganti PIN" else "Atur PIN", onClick = {
+                    pinAction = "change"
+                    oldPin = ""; newPin = ""; confirmPin = ""; pinError = ""
+                    pinPage = true
+                })
+                if (HoislyPinSecurity.isConfigured(context)) {
+                    NavRow(Icons.Rounded.Refresh, "Reset / hapus PIN", onClick = {
+                        pinAction = "reset"
+                        oldPin = ""; newPin = ""; confirmPin = ""; pinError = ""
+                        pinPage = true
+                    })
+                }
+            }
+            SectionFooter("Ganti PIN memerlukan PIN lama. Reset akan menghapus PIN Hoisly setelah PIN lama diverifikasi. Sakelar ON/OFF hanya mengatur PIN internal Hoisly, bukan keamanan layar kunci Android.")
+        }
+
+    }
+
+
+    if (pinPage) {
+        SettingsPage(
+            title = if (pinAction == "reset") "Reset PIN Hoisly" else if (hasPin) "Ganti PIN Hoisly" else "Atur PIN Hoisly",
+            onBack = { pinPage = false },
+        ) {
+            item {
+                SettingsCard {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Text(
+                            if (pinAction == "reset") "Verifikasi PIN lama untuk menghapus PIN."
+                            else if (hasPin) "Masukkan PIN lama, lalu buat PIN baru 4 digit."
+                            else "Buat PIN 4 digit untuk melindungi proses unlock HOISLY.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        if (hasPin) {
+                            OutlinedTextField(
+                                value = oldPin,
+                                onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) oldPin = it },
+                                label = { Text("PIN lama") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (pinAction == "change") {
+                            OutlinedTextField(
+                                value = newPin,
+                                onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) newPin = it },
+                                label = { Text("PIN baru (4 digit)") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = confirmPin,
+                                onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) confirmPin = it },
+                                label = { Text("Ulangi PIN baru") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (pinError.isNotBlank()) {
+                            Text(pinError, color = MaterialTheme.colorScheme.error)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Button(
+                                onClick = { pinPage = false },
+                                modifier = Modifier.weight(1f),
+                            ) { Text("Batal") }
+                            Button(
+                                onClick = {
+                                    val validOld = !hasPin || HoislyPinSecurity.verify(context, oldPin)
+                                    when {
+                                        !validOld -> pinError = "PIN lama salah."
+                                        pinAction == "reset" -> {
+                                            HoislyPinSecurity.clear(context)
+                                            pinEnabled = false
+                                            HoislyPinSecurity.setEnabled(context, false)
+                                            pinPage = false
+                                        }
+                                        newPin.length != 4 -> pinError = "PIN baru harus 4 digit."
+                                        newPin != confirmPin -> pinError = "Konfirmasi PIN tidak sama."
+                                        else -> {
+                                            HoislyPinSecurity.setPin(context, newPin)
+                                            pinEnabled = true
+                                            HoislyPinSecurity.setEnabled(context, true)
+                                            pinPage = false
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) { Text(if (pinAction == "reset") "Hapus PIN" else "Simpan PIN") }
+                        }
+                    }
+                }
+                SectionFooter("PIN lama diverifikasi sebelum PIN diganti atau dihapus. PIN hanya mengatur keamanan internal HOISLY, bukan PIN sistem Android.")
+            }
+        }
+        return
+    }
+}
+
