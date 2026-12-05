@@ -27,7 +27,7 @@ object ScreenStateController {
     private const val TAG = "ScreenState"
 
     /** Gap before the single re-check when the keyguard flag was not up yet at SCREEN_ON. */
-    private const val RECHECK_DELAY_MS = 10L
+    private const val RECHECK_DELAY_MS = 100L
 
     /** Snapshot of the device at one moment. */
     data class State(val interactive: Boolean, val keyguardLocked: Boolean)
@@ -108,10 +108,12 @@ object ScreenStateController {
             LockScreenPreferences.lastLaunch.value = "Hoisly lock screen is switched off in settings"
             return false
         }
-        // Do not require isKeyguardLocked: several ROMs (HiOS / XOS) raise it late or never report it, which
-        // hid the lock screen entirely. The Activity itself never unlocks anything; Android still decides.
+        // Only show Hoisly's lock screen when Android confirms the device is actually locked.
+        // SCREEN_ON alone is not enough: games and OEM overlays can cause extra screen-on events.
+        // A delayed re-check below gives slower ROMs time to update the keyguard state.
         if (LockScreenPreferences.visible) return false
-        return snapshot(app).interactive
+        val deviceState = snapshot(app)
+        return deviceState.interactive && deviceState.keyguardLocked
     }
 
     private fun handle(app: Context, action: String?) {

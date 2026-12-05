@@ -124,6 +124,16 @@ open class ShadeService : AccessibilityService(), TileHost {
         scope.launch { blurredWallpaper() } // warm the cache so the first open is instant
         scope.launch { ControlCenterPreferences.state.collect { prefs ->
             if (!prefs.controlCenterEnabled && ::controller.isInitialized) controller.closeNow()
+            // Turning the landscape strip lock on must also clear any previous first-swipe reveal.
+            if (prefs.disableStripsInLandscape &&
+                resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+                statusBarRevealed
+            ) {
+                statusBarRevealed = false
+                com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(
+                    controller.isOpen || controller.expansion.value > 0.01f,
+                )
+            }
             applyHandleGeometry()
             updateHandle()
             if (::shadeRoot.isInitialized) applyBlur(controller.expansion.value)
@@ -387,8 +397,10 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     /** Landscape with Hoisly's status bar hidden at rest (games etc.): the strip must be "unlocked" by a swipe first. */
     private fun landscapeGated(): Boolean {
+        // This gate is only the original two-stage reveal behavior when the Hoisly bar
+        // is hidden at rest. The separate disable setting must never trigger a reveal.
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        return landscape && (ControlCenterPreferences.state.value.disableStripsInLandscape || barHiddenAtRestInLandscape())
+        return landscape && barHiddenAtRestInLandscape()
     }
 
     private fun stripsDisabledInLandscape(): Boolean =
@@ -407,6 +419,8 @@ open class ShadeService : AccessibilityService(), TileHost {
      * visible/tappable. Portrait ignores swipes; the Control Center is opened by tapping the strip.
      */
     private fun onHandleSwipe() {
+        // When disabled in landscape, even the first swipe is ignored completely.
+        if (stripsDisabledInLandscape()) return
         if (landscapeGated() && !statusBarRevealed) setStatusBarRevealed(true)
     }
 
@@ -544,7 +558,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     private fun openRecents() {
-        if (keyguard.isKeyguardLocked) return
+        if (keyguard.isKeyguardLocked || stripsDisabledInLandscape()) return
         if (landscapeGated() && !statusBarRevealed) return
         if (controller.isOpen) controller.closeNow()
         if (switcherState.shown) { hideSwitcher(); return }
