@@ -259,17 +259,10 @@ fun LockAppShortcuts(onOpen: (List<String>) -> Unit, modifier: Modifier = Modifi
     }
 }
 
+/** App logo without a circle (see [LockAppLogo]): flat white in Frosted mode, a liquid-glass logo in Liquid mode. */
 @Composable
 private fun AppGlassButton(glyph: Int, onClick: () -> Unit) {
-    Box(
-        Modifier.size(52.dp)
-            .wallpaperGlass(CircleShape, tint = Color.White.copy(alpha = 0.11f), border = Color.White.copy(alpha = 0.11f))
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(painterResource(glyph), null, Modifier.size(28.dp), contentScale = ContentScale.Fit)
-    }
+    LockAppLogo(glyph, height = 34.dp, onClick = onClick)
 }
 
 // ---------------------------------------------------------------- bottom controls

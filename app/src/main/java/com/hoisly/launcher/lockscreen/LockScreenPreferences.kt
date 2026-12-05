@@ -51,6 +51,8 @@ data class LockScreenPreferences(
     val is24Hour: Boolean = false,
     /** User-selected date presentation pattern. */
     val datePattern: String = "EEEE, d MMM",
+    /** iOS "Depth Effect": the wallpaper's subject (person, car...) is drawn in front of the clock. */
+    val depthEffect: Boolean = true,
 ) {
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
@@ -90,6 +92,7 @@ data class LockScreenPreferences(
         private const val KEY_SHOW_DATE = "show_date"
         private const val KEY_24_HOUR = "clock_24_hour"
         private const val KEY_DATE_PATTERN = "date_pattern_v1"
+        private const val KEY_DEPTH_EFFECT = "depth_effect"
         private const val LEGACY_KEY_PIN_HASH = "hoisly_pin_hash"
 
         private val mutable = MutableStateFlow(LockScreenPreferences())
@@ -130,6 +133,7 @@ data class LockScreenPreferences(
                 showDate = p.getBoolean(KEY_SHOW_DATE, d.showDate),
                 is24Hour = p.getBoolean(KEY_24_HOUR, d.is24Hour),
                 datePattern = p.getString(KEY_DATE_PATTERN, d.datePattern) ?: d.datePattern,
+                depthEffect = p.getBoolean(KEY_DEPTH_EFFECT, d.depthEffect),
             ).normalized()
             // The Hoisly-only PIN was removed: drop any stored hash.
             if (p.contains(LEGACY_KEY_PIN_HASH) || p.contains(LEGACY_KEY_SHIZUKU_LOCK)) {
@@ -171,6 +175,7 @@ data class LockScreenPreferences(
                 .putBoolean(KEY_SHOW_DATE, n.showDate)
                 .putBoolean(KEY_24_HOUR, n.is24Hour)
                 .putString(KEY_DATE_PATTERN, n.datePattern)
+                .putBoolean(KEY_DEPTH_EFFECT, n.depthEffect)
                 .apply()
         }
     }

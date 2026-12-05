@@ -108,7 +108,7 @@ fun GlassClock(
                     // Rendered once per size / mode / brightness, so each frame is one clipped glass draw + one bitmap.
                     val relief = bevelOverlay(
                         glyph, size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1),
-                        pad, 4.dp.toPx(), liquid, b,
+                        pad, 2.2.dp.toPx(), liquid, b,
                     ).asImageBitmap()
                     onDrawWithContent {
                         // The shared renderer, clipped to the digits: clear (Liquid) or blurred (Frosted) wallpaper.
@@ -117,16 +117,18 @@ fun GlassClock(
                     }
                 }
                 // The numerals themselves are the glass: no rectangular plate is drawn around them.
-                .glass(RoundedCornerShape(1.dp), tint = tint.copy(alpha = if (liquid) lerp(0.01f, 0.05f, b) else lerp(0.10f, 0.22f, b))),
+                .glass(RoundedCornerShape(1.dp), tint = tint.copy(alpha = if (liquid) lerp(0.20f, 0.46f, b) else lerp(0.24f, 0.50f, b))),
         )
     }
 }
 
 /**
  * The relief of the digits as one transparent bitmap ([pad] px larger than the box on every side, so the
- * cast shadow is not cut): cast shadow outside, then — clipped to the digits — a frosted sheen, a light
- * bevel on the top-left inner edge, a shade on the bottom-right inner edge and a thin specular rim.
- * Drawn with android.graphics so the soft edges can use BlurMaskFilter once instead of every frame.
+ * cast shadow is not cut). It is deliberately CRISP, like the clock of the iOS lock screen: a tight shadow and
+ * a dark hairline just outside the digits, then — clipped to the digits — a top-lit sheen, a thin sharp bevel
+ * (light on the top-left inner edge, shade on the bottom-right) and a clean specular rim. Nothing is blurred
+ * more than a pixel or two, so the numerals read as hard-edged glass and not as soft "bubble" lettering.
+ * Drawn with android.graphics so the blur filters run once instead of every frame.
  */
 private fun bevelOverlay(glyph: Path, w: Int, h: Int, pad: Int, bw: Float, liquid: Boolean, b: Float): Bitmap {
     val bmp = Bitmap.createBitmap(w + 2 * pad, h + 2 * pad, Bitmap.Config.ARGB_8888)
@@ -134,45 +136,53 @@ private fun bevelOverlay(glyph: Path, w: Int, h: Int, pad: Int, bw: Float, liqui
     c.translate(pad.toFloat(), pad.toFloat())
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
     fun argb(a: Float, v: Int = 255) = android.graphics.Color.argb((a.coerceIn(0f, 1f) * 255).toInt(), v, v, v)
-    val bevel = if (liquid) bw else bw * 1.3f // Frosted glass is thicker and softer
-    val depth = lerp(0.8f, 1f, b)
+    val bevel = if (liquid) bw else bw * 1.1f
+    val depth = lerp(0.85f, 1f, b)
 
-    // 1) Cast shadow around the digits only (clipped OUT of the glyph, so the glass itself is not darkened).
+    // 1) Tight cast shadow around the digits only (clipped OUT of the glyph, so the glass is not darkened).
     c.save()
     c.clipOutPath(glyph)
     p.style = Paint.Style.FILL
-    p.maskFilter = BlurMaskFilter(bevel * 1.5f, BlurMaskFilter.Blur.NORMAL)
-    p.color = argb(if (liquid) 0.30f else 0.42f, 0)
-    c.translate(bevel * 0.25f, bevel * 0.7f)
+    p.maskFilter = BlurMaskFilter(bevel * 0.9f, BlurMaskFilter.Blur.NORMAL)
+    p.color = argb(if (liquid) 0.22f else 0.30f, 0)
+    c.translate(bevel * 0.15f, bevel * 0.45f)
     c.drawPath(glyph, p)
     c.restore()
     p.maskFilter = null
 
+    // 1b) Dark hairline just outside the edge: keeps the digits sharp on light wallpapers.
+    c.save()
+    c.clipOutPath(glyph)
+    p.style = Paint.Style.STROKE
+    p.strokeWidth = bevel * 0.8f
+    p.color = argb(0.34f, 0)
+    c.drawPath(glyph, p)
+    c.restore()
+
     c.save()
     c.clipPath(glyph)
-    // 2) Frosted: milky sheen, brighter at the top, like frosted glass catching light.
-    if (!liquid) {
-        p.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), argb(0.16f * depth), argb(0.03f), Shader.TileMode.CLAMP)
-        c.drawPath(glyph, p)
-        p.shader = null
-    }
+    // 2) Top-lit sheen over the whole digit, so it has a body of its own on any wallpaper.
+    p.style = Paint.Style.FILL
+    p.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), argb((if (liquid) 0.16f else 0.20f) * depth), argb(0.02f), Shader.TileMode.CLAMP)
+    c.drawPath(glyph, p)
+    p.shader = null
     // 3) Bevel: the part of the digit that its copy shifted down-right does not cover is the lit top-left
-    //    edge; shifted up-left, the shaded bottom-right edge. Blurred a little so it reads as a rounded edge.
-    val d = bevel * 1.1f
+    //    edge; shifted up-left, the shaded bottom-right edge. Only a pixel of blur, so the edge stays sharp.
+    val d = bevel * 0.9f
     val lit = Path().apply { op(glyph, Path(glyph).apply { offset(d, d) }, Path.Op.DIFFERENCE) }
     val shade = Path().apply { op(glyph, Path(glyph).apply { offset(-d, -d) }, Path.Op.DIFFERENCE) }
-    p.maskFilter = BlurMaskFilter(bevel * 0.6f, BlurMaskFilter.Blur.NORMAL)
-    p.color = argb((if (liquid) 0.95f else 0.75f) * depth)
+    p.maskFilter = BlurMaskFilter(bevel * 0.18f, BlurMaskFilter.Blur.NORMAL)
+    p.color = argb(0.95f * depth)
     c.drawPath(lit, p)
-    p.color = argb(if (liquid) 0.50f else 0.55f, 0)
+    p.color = argb(if (liquid) 0.55f else 0.60f, 0)
     c.drawPath(shade, p)
     p.maskFilter = null
     // 4) Specular rim: crisp and thin, brightest top-left (the clip keeps only the inner half of the stroke).
     p.style = Paint.Style.STROKE
-    p.strokeWidth = bw * 0.6f
+    p.strokeWidth = bevel * 0.9f
     p.shader = LinearGradient(
         0f, 0f, w.toFloat(), h.toFloat(),
-        intArrayOf(argb(0.95f * depth), argb(0.35f), argb(0.55f * depth)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
+        intArrayOf(argb(1f * depth), argb(0.50f), argb(0.75f * depth)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
     )
     c.drawPath(glyph, p)
     c.restore()

@@ -275,6 +275,12 @@ internal fun LockScreenVisualEditor(
                                 LockScreenPreferences.update(context) { it.copy(is24Hour = true) }
                             }
                         }
+                        EditorLabel("EFEK KEDALAMAN")
+                        SwitchCustomizerRow("Depth effect (jam di belakang objek)", prefs.depthEffect) { v ->
+                            LockScreenPreferences.update(context) { it.copy(depthEffect = v) }
+                        }
+                        Text("Objek utama wallpaper (orang, mobil, dll) tampil di depan jam, seperti iPhone. Dideteksi otomatis di perangkat; jika wallpaper tidak punya objek yang jelas, jam tidak berubah.",
+                            color = Color.White.copy(alpha = .68f), fontSize = 12.sp)
                     }
                     StudioPage.DATE -> {
                         EditorLabel("FORMAT TANGGAL")

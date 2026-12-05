@@ -89,7 +89,12 @@ fun AppIconImage(
     val liquid = loader.packVariant == IosIconPack.Variant.White
     val glassStyle = LocalGlassStyle.current
     val iconCorner = LocalSettingsState.current.iconCorner
-    CompositionLocalProvider(LocalGlassStyle provides if (liquid) glassStyle.copy(mode = GlassMode.Liquid) else glassStyle) {
+    // Icon tiles keep the refraction of the lens low: at full strength the rim bends busy wallpapers (trees,
+    // patterns) into wavy streaks that look like a rendering glitch. A small value gives the clean, smooth
+    // iOS glass tile with a thin bright rim.
+    CompositionLocalProvider(
+        LocalGlassStyle provides if (liquid) glassStyle.copy(mode = GlassMode.Liquid, refraction = minOf(glassStyle.refraction, ICON_TILE_REFRACTION)) else glassStyle,
+    ) {
     Spacer(
         modifier
             .size(size)
@@ -117,6 +122,9 @@ fun AppIconImage(
 private class IconSlot(var key: String?, bitmap: ImageBitmap?) {
     var bitmap: ImageBitmap? by mutableStateOf(bitmap)
 }
+
+/** Upper limit of the lens refraction on White Glass icon tiles (0..1). */
+private const val ICON_TILE_REFRACTION = 0.3f
 
 private val PressedDim = ColorFilter.tint(Color.Black.copy(alpha = 0.3f), BlendMode.SrcAtop)
 

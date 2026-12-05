@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Typeface
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -184,7 +185,10 @@ object IosIconPack {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         Canvas(out).drawBitmap(source, null, RectF(left, top, left + w, top + h), paint)
         source.recycle()
-        if (variant == Variant.White) toWhite(out)
+        if (variant == Variant.White) {
+            toWhite(out)
+            if (id == R.drawable.ios26_com_apple_mobilecal) drawCalendarDate(out)
+        }
         return out.asImageBitmap()
     }
 
@@ -197,96 +201,218 @@ object IosIconPack {
         return image
     }
 
-    private class Backdrop(val luma: Float, val saturation: Float, val r: Float, val g: Float, val b: Float)
-
-    /** Average colour of a thin ring near the icon's edge: what the artwork's backdrop looks like. */
-    private fun sampleBackdrop(px: IntArray, w: Int, h: Int): Backdrop {
-        val inset = (minOf(w, h) * 0.05f).toInt().coerceAtLeast(1)
-        var n = 0
-        var sr = 0f; var sg = 0f; var sb = 0f
-        fun add(x: Int, y: Int) {
-            val p = px[y.coerceIn(0, h - 1) * w + x.coerceIn(0, w - 1)]
-            if ((p ushr 24) < 200) return
-            sr += (p shr 16) and 0xFF; sg += (p shr 8) and 0xFF; sb += p and 0xFF; n++
-        }
-        val steps = 24
-        for (i in 1 until steps) {
-            val t = i / steps.toFloat()
-            val x = (t * (w - 1)).toInt()
-            val y = (t * (h - 1)).toInt()
-            add(x, inset * 3); add(x, h - 1 - inset * 3)
-            add(inset * 3, y); add(w - 1 - inset * 3, y)
-        }
-        if (n == 0) return Backdrop(0.5f, 1f, 128f, 128f, 128f)
-        val r = sr / n; val g = sg / n; val b = sb / n
-        val mx = maxOf(r, g, b); val mn = minOf(r, g, b)
-        val luma = (0.2126f * r + 0.7152f * g + 0.0722f * b) / 255f
-        return Backdrop(luma, if (mx <= 0f) 0f else (mx - mn) / mx, r, g, b)
-    }
-
     /**
      * White look: the artwork's coloured backdrop is dropped (fully transparent) and only the glyph
-     * is kept, painted pure white. The home screen draws Hoisly's liquid-glass shader under the
-     * bitmap (see AppIconImage), so the wallpaper shows through the tile. The glyph is told from the
-     * backdrop by its distance to the backdrop colour of the same row. Full-art icons (no plain
-     * backdrop, e.g. games) become a white-on-transparent luminance version of the artwork.
+     * is kept, painted white on a see-through tile. The home screen draws Hoisly's liquid-glass
+     * shader under the bitmap (see AppIconImage), so the wallpaper shows through the tile.
+     *
+     * The glyph is told from the plate by fitting a smooth colour surface (quadratic in x and y,
+     * robust least squares that ignores the glyph) to the plate, then measuring how far each pixel
+     * is from that surface. Unlike a per-row comparison this never leaves horizontal streaks where
+     * a glyph touches the edge. The glyph keeps a little of its own light/dark detail (lens ring,
+     * envelope flap, calculator keys) so it reads as carved glass instead of a flat blob.
+     * Full-art icons (almost every pixel differs from a plain plate, e.g. Maps) use luminance.
      */
     private fun toWhite(bitmap: Bitmap) {
         val w = bitmap.width; val h = bitmap.height
-        val px = IntArray(w * h)
+        if (w < 8 || h < 8) return
+        val n = w * h
+        val px = IntArray(n)
         bitmap.getPixels(px, 0, w, 0, 0, w, h)
-        val bg = sampleBackdrop(px, w, h)
-        val edge = (w * 0.07f).toInt().coerceIn(1, w / 4)
-        val glyphAlpha = FloatArray(w * h)
+        val alpha = FloatArray(n) { (px[it] ushr 24) / 255f }
+        val chan = Array(3) { c -> FloatArray(n) { ((px[it] shr (16 - 8 * c)) and 0xFF) / 255f } }
+        val lum = FloatArray(n) { 0.2126f * chan[0][it] + 0.7152f * chan[1][it] + 0.0722f * chan[2][it] }
+
+        // Plate sample: opaque pixels in a thin band inside the squircle's edge (the glyph rarely reaches it).
+        val rowFirst = IntArray(h) { -1 }; val rowLast = IntArray(h) { -1 }
+        val colFirst = IntArray(w) { -1 }; val colLast = IntArray(w) { -1 }
+        for (y in 0 until h) for (x in 0 until w) {
+            if (alpha[y * w + x] <= 0.95f) continue
+            if (rowFirst[y] < 0) rowFirst[y] = x
+            rowLast[y] = x
+            if (colFirst[x] < 0) colFirst[x] = y
+            colLast[x] = y
+        }
+        val reach = minOf(w, h) * 0.10f
+        val inlier = BooleanArray(n)
         var opaque = 0
-        var glyphs = 0
-        for (y in 0 until h) {
-            fun rowAvg(x0: Int, x1: Int): FloatArray {
-                var sr = 0f; var sg = 0f; var sb = 0f; var n = 0
-                for (x in x0 until x1) {
-                    val p = px[y * w + x]
-                    if ((p ushr 24) < 200) continue
-                    sr += (p shr 16) and 0xFF; sg += (p shr 8) and 0xFF; sb += p and 0xFF; n++
-                }
-                return if (n == 0) floatArrayOf(bg.r, bg.g, bg.b) else floatArrayOf(sr / n, sg / n, sb / n)
-            }
-            val left = rowAvg(edge, edge * 2)
-            val right = rowAvg(w - edge * 2, w - edge)
-            for (x in 0 until w) {
+        for (y in 0 until h) for (x in 0 until w) {
+            val i = y * w + x
+            if (alpha[i] <= 0.95f) continue
+            opaque++
+            val d = minOf(minOf(x - rowFirst[y], rowLast[y] - x), minOf(y - colFirst[x], colLast[x] - y))
+            inlier[i] = d >= 2 && d <= reach
+        }
+        if (opaque < 30) return
+
+        val xn = FloatArray(w) { it / (w - 1f) * 2f - 1f }
+        val yn = FloatArray(h) { it / (h - 1f) * 2f - 1f }
+        val coef = Array(3) { DoubleArray(SURFACE_TERMS) }
+        val term = DoubleArray(SURFACE_TERMS)
+        val residual = FloatArray(n)
+        repeat(4) {
+            var used = 0
+            for (i in 0 until n) if (alpha[i] > 0.95f && inlier[i]) used++
+            val useAll = used < 30
+            val ata = Array(SURFACE_TERMS) { DoubleArray(SURFACE_TERMS) }
+            val atb = Array(3) { DoubleArray(SURFACE_TERMS) }
+            for (y in 0 until h) for (x in 0 until w) {
                 val i = y * w + x
-                val p = px[i]
-                val a = (p ushr 24) / 255f
-                if (a <= 0f) continue
-                opaque++
-                val t = x / (w - 1f)
-                val br = left[0] + (right[0] - left[0]) * t
-                val bgc = left[1] + (right[1] - left[1]) * t
-                val bb = left[2] + (right[2] - left[2]) * t
-                val pr = ((p shr 16) and 0xFF).toFloat()
-                val pg = ((p shr 8) and 0xFF).toFloat()
-                val pb = (p and 0xFF).toFloat()
-                val dist = maxOf(kotlin.math.abs(pr - br), kotlin.math.abs(pg - bgc), kotlin.math.abs(pb - bb)) / 255f
-                val glyph = ((dist - 0.10f) / 0.22f).coerceIn(0f, 1f)
-                glyphAlpha[i] = glyph * a
-                if (glyph > 0.5f) glyphs++
+                if (alpha[i] <= 0.95f || !(useAll || inlier[i])) continue
+                surfaceTerms(xn[x], yn[y], term)
+                for (a in 0 until SURFACE_TERMS) {
+                    for (b in 0 until SURFACE_TERMS) ata[a][b] += term[a] * term[b]
+                    for (c in 0 until 3) atb[c][a] += term[a] * chan[c][i]
+                }
+            }
+            for (a in 0 until SURFACE_TERMS) ata[a][a] += 1e-6
+            for (c in 0 until 3) {
+                val solved = solveLinear(ata, atb[c])
+                if (solved != null) solved.copyInto(coef[c])
+                else { coef[c].fill(0.0); coef[c][0] = atb[c][0] / maxOf(ata[0][0], 1.0) }
+            }
+            for (y in 0 until h) for (x in 0 until w) {
+                val i = y * w + x
+                if (alpha[i] <= 0.95f) continue
+                surfaceTerms(xn[x], yn[y], term)
+                var worst = 0f
+                for (c in 0 until 3) {
+                    var m = 0.0
+                    for (a in 0 until SURFACE_TERMS) m += coef[c][a] * term[a]
+                    worst = maxOf(worst, kotlin.math.abs(chan[c][i] - m.toFloat()))
+                }
+                residual[i] = worst
+                inlier[i] = worst < 0.08f
             }
         }
-        // Most of the icon differs from its edge colour: it is full artwork, not a glyph on a plate.
-        val fullArt = opaque > 0 && glyphs.toFloat() / opaque > 0.62f
-        for (i in px.indices) {
-            val p = px[i]
-            val a = (p ushr 24) / 255f
-            if (a <= 0f) { px[i] = 0; continue }
-            val alpha = if (fullArt) {
-                val r = ((p shr 16) and 0xFF) / 255f
-                val g = ((p shr 8) and 0xFF) / 255f
-                val b = (p and 0xFF) / 255f
-                val luma = 0.2126f * r + 0.7152f * g + 0.0722f * b
-                a * ((luma - 0.10f) / 0.70f).coerceIn(0f, 1f)
-            } else glyphAlpha[i]
-            px[i] = ((alpha * 255f + 0.5f).toInt().coerceIn(0, 255) shl 24) or 0x00FFFFFF
+
+        var strong = 0
+        for (i in 0 until n) if (alpha[i] > 0.95f && residual[i] > 0.18f) strong++
+        val fullArt = strong.toFloat() / opaque > 0.62f
+
+        var glyph = FloatArray(n)
+        for (i in 0 until n) {
+            val a = alpha[i]
+            if (a <= 0f) continue
+            glyph[i] = (if (fullArt) ((lum[i] - 0.12f) / 0.65f) else ((residual[i] - 0.10f) / 0.16f)).coerceIn(0f, 1f) * a
+        }
+        // Remove speckle and the stair-stepping of the colour threshold, then restore the contrast.
+        glyph = smooth121(glyph, w, h)
+        for (i in 0 until n) glyph[i] = ((glyph[i] - 0.08f) / 0.84f).coerceIn(0f, 1f) * alpha[i]
+
+        // A little of the artwork's own light/dark detail stays in the glyph.
+        val r = maxOf(2, w / 32)
+        val weighted = boxBlur(boxBlur(FloatArray(n) { lum[it] * glyph[it] }, w, h, r), w, h, r)
+        val weights = boxBlur(boxBlur(glyph, w, h, r), w, h, r)
+        for (i in 0 until n) {
+            val g = glyph[i]
+            val out = if (g <= 0f) 0f else {
+                val local = weighted[i] / (weights[i] + 1e-4f)
+                val detail = (0.88f + (lum[i] - local) * 2.2f).coerceIn(0.55f, 1f)
+                (g * detail * 1.1f).coerceIn(0f, 1f)
+            }
+            px[i] = ((out * 255f + 0.5f).toInt().coerceIn(0, 255) shl 24) or 0x00FFFFFF
         }
         bitmap.setPixels(px, 0, w, 0, 0, w, h)
+    }
+
+    private const val SURFACE_TERMS = 6
+
+    private fun surfaceTerms(x: Float, y: Float, out: DoubleArray) {
+        out[0] = 1.0; out[1] = x.toDouble(); out[2] = y.toDouble()
+        out[3] = (x * y).toDouble(); out[4] = (x * x).toDouble(); out[5] = (y * y).toDouble()
+    }
+
+    /** Gauss elimination with partial pivoting; `null` when the system is singular. */
+    private fun solveLinear(a: Array<DoubleArray>, b: DoubleArray): DoubleArray? {
+        val m = b.size
+        val mat = Array(m) { a[it].copyOf() }
+        val rhs = b.copyOf()
+        for (col in 0 until m) {
+            var pivot = col
+            for (row in col + 1 until m) if (kotlin.math.abs(mat[row][col]) > kotlin.math.abs(mat[pivot][col])) pivot = row
+            if (kotlin.math.abs(mat[pivot][col]) < 1e-12) return null
+            if (pivot != col) {
+                val t = mat[pivot]; mat[pivot] = mat[col]; mat[col] = t
+                val u = rhs[pivot]; rhs[pivot] = rhs[col]; rhs[col] = u
+            }
+            for (row in col + 1 until m) {
+                val k = mat[row][col] / mat[col][col]
+                for (c in col until m) mat[row][c] -= k * mat[col][c]
+                rhs[row] -= k * rhs[col]
+            }
+        }
+        val out = DoubleArray(m)
+        for (row in m - 1 downTo 0) {
+            var s = rhs[row]
+            for (c in row + 1 until m) s -= mat[row][c] * out[c]
+            out[row] = s / mat[row][row]
+        }
+        return out
+    }
+
+    /** 3 x 3 binomial blur (1-2-1 in both directions). */
+    private fun smooth121(src: FloatArray, w: Int, h: Int): FloatArray {
+        val tmp = FloatArray(src.size)
+        val out = FloatArray(src.size)
+        for (y in 0 until h) for (x in 0 until w) {
+            val row = y * w
+            tmp[row + x] = (src[row + maxOf(x - 1, 0)] + 2f * src[row + x] + src[row + minOf(x + 1, w - 1)]) / 4f
+        }
+        for (y in 0 until h) for (x in 0 until w) {
+            out[y * w + x] = (tmp[maxOf(y - 1, 0) * w + x] + 2f * tmp[y * w + x] + tmp[minOf(y + 1, h - 1) * w + x]) / 4f
+        }
+        return out
+    }
+
+    /** Box blur of radius [r] (edge pixels repeated). */
+    private fun boxBlur(src: FloatArray, w: Int, h: Int, r: Int): FloatArray {
+        val tmp = FloatArray(src.size)
+        val out = FloatArray(src.size)
+        val win = (2 * r + 1).toFloat()
+        for (y in 0 until h) {
+            val row = y * w
+            var sum = 0f
+            for (i in -r..r) sum += src[row + i.coerceIn(0, w - 1)]
+            for (x in 0 until w) {
+                tmp[row + x] = sum / win
+                sum += src[row + minOf(x + r + 1, w - 1)] - src[row + maxOf(x - r, 0)]
+            }
+        }
+        for (x in 0 until w) {
+            var sum = 0f
+            for (i in -r..r) sum += tmp[i.coerceIn(0, h - 1) * w + x]
+            for (y in 0 until h) {
+                out[y * w + x] = sum / win
+                sum += tmp[minOf(y + r + 1, h - 1) * w + x] - tmp[maxOf(y - r, 0) * w + x]
+            }
+        }
+        return out
+    }
+
+    /**
+     * The Calendar tile of the pack is an empty plate, so the White look prints today's weekday and
+     * date on it, like the real iOS icon (white, thin numerals).
+     */
+    private fun drawCalendarDate(bitmap: Bitmap) {
+        val s = bitmap.width.toFloat()
+        val now = java.util.Calendar.getInstance()
+        val locale = java.util.Locale.getDefault()
+        val weekday = java.text.SimpleDateFormat("EEE", locale).format(now.time).uppercase(locale).trimEnd('.')
+        val day = now.get(java.util.Calendar.DAY_OF_MONTH).toString()
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt()
+            textAlign = Paint.Align.CENTER
+        }
+        paint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        paint.textSize = s * 0.15f
+        paint.alpha = 215
+        canvas.drawText(weekday, s / 2f, s * 0.33f, paint)
+        paint.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        paint.textSize = s * 0.56f
+        paint.alpha = 255
+        canvas.drawText(day, s / 2f, s * 0.80f, paint)
     }
 
     // endregion

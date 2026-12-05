@@ -53,6 +53,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -149,6 +152,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val notifications by NotifListener.items.collectAsState()
     val wallpaper by rememberLockWallpaper(prefs.wallpaperUri)
     val adaptiveClockTint = remember(wallpaper) { adaptiveLockClockTint(wallpaper) }
+    // Depth effect: subject of the wallpaper (computed in the background) and the clock's rectangle on screen.
+    val depthMask by rememberDepthMask(wallpaper, prefs.depthEffect)
+    var clockBounds by remember { mutableStateOf(Rect.Zero) }
     val battery = rememberBattery(context)
     val preset = LockPreset.from(prefs.preset)
     val weather = rememberLockWeather()
@@ -368,7 +374,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         GlassClock(
                             clock.text,
                             prefs.clockBrightness,
-                            Modifier.fillMaxWidth().height(124.dp).padding(vertical = 8.dp),
+                            Modifier.fillMaxWidth().height(124.dp).padding(vertical = 8.dp)
+                                .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
                             fontRes = when (prefs.clockFont) {
                                 "sf" -> R.font.lock_sf_ui
                                 "rothe" -> R.font.lock_rothefight
@@ -381,7 +388,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     } else {
                         GlassClock(
                             clock.text, prefs.clockBrightness,
-                            Modifier.fillMaxWidth(prefs.clockWidthFraction).height(screenHeight * prefs.clockHeightFraction * (if (expanded) (0.24f / 0.36f) else 1f)),
+                            Modifier.fillMaxWidth(prefs.clockWidthFraction).height(screenHeight * prefs.clockHeightFraction * (if (expanded) (0.24f / 0.36f) else 1f))
+                                .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
                             fontRes = when (prefs.clockFont) {
                                 "sf" -> R.font.lock_sf_ui
                                 "rothe" -> R.font.lock_rothefight
@@ -433,6 +441,19 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     )
                 }
             }
+            }
+            // Depth effect: the wallpaper's subject is drawn once more OVER the clock, so the digits pass behind it.
+            // Only inside the clock's own rectangle (widgets and notifications stay in front), faded out while the
+            // sheet is pulled up or the unlock animation plays, because the clock moves then and the cut-out would not.
+            val depth = depthMask
+            if (depth != null && current != null && prefs.depthEffect && exit == null && !clockBounds.isEmpty) {
+                val fadeDistance = with(LocalDensity.current) { 24.dp.toPx() }
+                DepthForeground(
+                    wallpaper = current,
+                    mask = depth,
+                    clipBounds = clockBounds,
+                    alpha = (1f - lift / fadeDistance).coerceIn(0f, 1f),
+                )
             }
             }
         }
