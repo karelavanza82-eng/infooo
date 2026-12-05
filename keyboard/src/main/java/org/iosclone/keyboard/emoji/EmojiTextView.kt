@@ -35,22 +35,28 @@ class EmojiTextView @JvmOverloads constructor(
 
         fun getBundledTypeface(context: Context): Typeface? {
             if (!typefaceLoaded) {
-                // Hoisly: the emoji font ships inside the APK (assets/fonts/HoislyEmoji.ttf), so every
-                // user gets it with no download or setup. Only the keyboard's own emoji cells, suggestion
-                // strip and key popups use it; what gets sent to the app is still the plain emoji character.
-                if (!org.iosclone.keyboard.settings.KeyboardPreferences(context).iosEmojiFont) return null
-                val tf: Typeface? = try {
-                    Typeface.createFromAsset(context.assets, org.iosclone.keyboard.settings.Packs.EMOJI_FONT)
-                } catch (e: Exception) {
-                    // Not bundled (old build): fall back to a downloaded copy, if any.
-                    try {
-                        org.iosclone.keyboard.settings.Packs.file(context, org.iosclone.keyboard.settings.Packs.EMOJI_FONT)
-                            ?.let { Typeface.createFromFile(it) }
-                    } catch (e2: Exception) { null }
+                // Display only: the keyboard's emoji cells, suggestion strip and key popups. What is sent
+                // to the app is always the plain emoji character, drawn there by that app / the system.
+                val source = org.iosclone.keyboard.settings.KeyboardPreferences(context).emojiSource
+                var tf: Typeface? = null
+                if (source == EmojiFontStore.SOURCE_SYSTEM) {
+                    // The phone's own emoji (e.g. a system emoji font the user applied themselves).
+                    bundledEmojiTypeface = null
+                    typefaceLoaded = true
+                    return null
                 }
-                // Some phones can't draw this font (blank cells = a "white page"): check that it really
-                // draws an emoji, else use the phone's own emoji font.
-                bundledEmojiTypeface = if (tf != null && drawsEmoji(tf)) tf else Typeface.DEFAULT
+                if (source == EmojiFontStore.SOURCE_CUSTOM && EmojiFontStore.hasCustom(context)) {
+                    tf = EmojiFontStore.load(EmojiFontStore.file(context))?.takeIf { drawsEmoji(it) }
+                }
+                if (tf == null) {
+                    // Font bundled in the APK (assets/fonts/HoislyEmoji.ttf): works with no download or setup.
+                    tf = try {
+                        Typeface.createFromAsset(context.assets, org.iosclone.keyboard.settings.Packs.EMOJI_FONT)
+                    } catch (e: Exception) { null }
+                    // Some phones can't draw it (blank cells): then use the phone's own emoji font.
+                    if (tf != null && !drawsEmoji(tf)) tf = null
+                }
+                bundledEmojiTypeface = tf ?: Typeface.DEFAULT
                 typefaceLoaded = true
             }
             return bundledEmojiTypeface

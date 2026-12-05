@@ -348,6 +348,15 @@ class KeyboardPreferences(context: Context) {
         get() = prefs.getBoolean("ios_emoji_font", true)
         set(value) = prefs.edit().putBoolean("ios_emoji_font", value).apply()
 
+    /**
+     * Where the keyboard's own emoji come from (display only; what is typed is always the plain emoji):
+     * "builtin" = the font bundled in the app, "system" = the phone's own emoji font,
+     * "custom" = a font file the user picked themselves in the keyboard settings.
+     */
+    var emojiSource: String
+        get() = prefs.getString("emoji_source", if (iosEmojiFont) "builtin" else "system") ?: "builtin"
+        set(value) = prefs.edit().putString("emoji_source", value).apply()
+
     /** 1.6.0 first-run: "" = not decided yet, "fresh" (setup popup shown) or "upgrade". */
     var setupV160: String
         get() = prefs.getString("setup_v160", "") ?: ""
