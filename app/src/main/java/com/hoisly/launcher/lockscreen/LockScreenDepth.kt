@@ -23,12 +23,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.google.android.gms.common.api.OptionalModuleApi
+import com.google.android.gms.common.moduleinstall.InstallStatusListener
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.resume
@@ -72,13 +78,13 @@ object DepthMask {
                     return@runCatching it
                 }
             }
-            val mask = segment(source) ?: return@runCatching null
+            val mask = segment(context.applicationContext, source) ?: return@runCatching null
             runCatching { file.outputStream().use { mask.compress(Bitmap.CompressFormat.PNG, 100, it) } }
             // Keep only the latest mask on disk.
             context.applicationContext.cacheDir.listFiles { f -> f.name.startsWith("lock_depth_") && f != file }?.forEach { it.delete() }
             status.value = "Siap: objek wallpaper terdeteksi"
             mask.asImageBitmap().also { memoryKey = key; memoryMask = it }
-        }.onFailure { status.value = "Gagal: ${it.javaClass.simpleName} ${it.message.orEmpty().take(80)}" }.getOrNull()
+        }.onFailure { status.value = "Gagal: ${it.javaClass.simpleName} ${it.message.orEmpty().take(220)}" }.getOrNull()
     }
 
     /** Cheap identity of a bitmap's content: size plus a grid of sampled pixels. */
@@ -93,7 +99,69 @@ object DepthMask {
         return hash
     }
 
-    private suspend fun segment(source: Bitmap): Bitmap? {
+    /**
+     * The subject-segmentation model is an optional Google Play services module. Apps installed outside the Play Store
+     * (sideloaded APKs) never get it from the manifest hint, and using the segmenter without it crashes inside Play
+     * services (NullPointerException). So ask Play services to install it first and wait until it is ready.
+     */
+    private suspend fun ensureModel(context: Context, api: OptionalModuleApi): Boolean {
+        val client = ModuleInstall.getClient(context)
+        val available = suspendCancellableCoroutine<Boolean> { cont ->
+            client.areModulesAvailable(api)
+                .addOnSuccessListener { if (cont.isActive) cont.resume(it.areModulesAvailable()) }
+                .addOnFailureListener { if (cont.isActive) cont.resume(true) } // cannot check: just try
+        }
+        if (available) return true
+        status.value = "Mengunduh model objek (butuh internet)..."
+        return withTimeoutOrNull(180_000L) {
+            suspendCancellableCoroutine<Boolean> { cont ->
+                val listener = object : InstallStatusListener {
+                    override fun onInstallStatusUpdated(update: ModuleInstallStatusUpdate) {
+                        when (update.installState) {
+                            ModuleInstallStatusUpdate.InstallState.STATE_COMPLETED -> {
+                                client.unregisterListener(this)
+                                if (cont.isActive) cont.resume(true)
+                            }
+                            ModuleInstallStatusUpdate.InstallState.STATE_FAILED,
+                            ModuleInstallStatusUpdate.InstallState.STATE_CANCELED -> {
+                                client.unregisterListener(this)
+                                status.value = "Gagal mengunduh model (kode ${update.errorCode})"
+                                if (cont.isActive) cont.resume(false)
+                            }
+                            else -> {
+                                // Live progress, so the status line shows that the download is really running.
+                                val info = update.progressInfo
+                                val total = info?.totalBytesToDownload ?: 0L
+                                val label = when (update.installState) {
+                                    ModuleInstallStatusUpdate.InstallState.STATE_PENDING -> "Menunggu giliran unduh..."
+                                    ModuleInstallStatusUpdate.InstallState.STATE_INSTALLING -> "Memasang model..."
+                                    ModuleInstallStatusUpdate.InstallState.STATE_DOWNLOAD_PAUSED -> "Unduhan terjeda (cek internet / Wi-Fi)"
+                                    else -> "Mengunduh model objek"
+                                }
+                                status.value = if (total > 0L) {
+                                    val done = info?.bytesDownloaded ?: 0L
+                                    "$label: ${(done * 100 / total).toInt()}% (${done / 1024} / ${total / 1024} KB)"
+                                } else "$label..."
+                            }
+                        }
+                    }
+                }
+                val request = ModuleInstallRequest.newBuilder().addApi(api).setListener(listener).build()
+                client.installModules(request)
+                    .addOnSuccessListener { r ->
+                        if (r.areModulesAlreadyInstalled()) { client.unregisterListener(listener); if (cont.isActive) cont.resume(true) }
+                    }
+                    .addOnFailureListener { e ->
+                        client.unregisterListener(listener)
+                        status.value = "Gagal minta unduh model: ${e.message.orEmpty().take(120)}"
+                        if (cont.isActive) cont.resume(false)
+                    }
+                cont.invokeOnCancellation { client.unregisterListener(listener) }
+            }
+        } ?: run { status.value = "Unduh model terlalu lama (timeout 3 menit)"; false }
+    }
+
+    private suspend fun segment(context: Context, source: Bitmap): Bitmap? {
         val scale = MAX_SIDE / max(source.width, source.height).toFloat()
         val small = if (scale < 1f) {
             Bitmap.createScaledBitmap(source, (source.width * scale).roundToInt().coerceAtLeast(1), (source.height * scale).roundToInt().coerceAtLeast(1), true)
@@ -101,6 +169,8 @@ object DepthMask {
         val options = SubjectSegmenterOptions.Builder().enableForegroundConfidenceMask().build()
         val segmenter = SubjectSegmentation.getClient(options)
         return try {
+            if (!ensureModel(context, segmenter)) return null // status already set
+            status.value = "Menghitung objek wallpaper..."
             val confidence = suspendCancellableCoroutine<java.nio.FloatBuffer?> { cont ->
                 segmenter.process(InputImage.fromBitmap(small, 0))
                     .addOnSuccessListener { result -> if (cont.isActive) cont.resume(result.foregroundConfidenceMask) }
