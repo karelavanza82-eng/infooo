@@ -108,8 +108,8 @@ class KeyboardPreferences(context: Context) {
 
     var activeLanguage: LanguageLayout
         get() {
-            val name = prefs.getString("active_language", LanguageLayout.QWERTY.name) ?: LanguageLayout.QWERTY.name
-            return try { LanguageLayout.valueOf(name) } catch (e: Exception) { LanguageLayout.QWERTY }
+            val name = prefs.getString("active_language", LanguageLayout.INDONESIAN.name) ?: LanguageLayout.INDONESIAN.name
+            return try { LanguageLayout.valueOf(name) } catch (e: Exception) { LanguageLayout.INDONESIAN }
         }
         set(value) = prefs.edit().putString("active_language", value.name).apply()
 

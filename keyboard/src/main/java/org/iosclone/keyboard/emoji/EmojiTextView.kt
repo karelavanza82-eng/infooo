@@ -35,21 +35,22 @@ class EmojiTextView @JvmOverloads constructor(
 
         fun getBundledTypeface(context: Context): Typeface? {
             if (!typefaceLoaded) {
-                // 1.6.0: the font is an optional download (Settings / first-run setup). Until it
-                // is on the phone the phone's own emoji are used (and nothing is cached, so it
-                // shows as soon as the download finishes).
+                // Hoisly: the emoji font ships inside the APK (assets/fonts/HoislyEmoji.ttf), so every
+                // user gets it with no download or setup. Only the keyboard's own emoji cells, suggestion
+                // strip and key popups use it; what gets sent to the app is still the plain emoji character.
                 if (!org.iosclone.keyboard.settings.KeyboardPreferences(context).iosEmojiFont) return null
-                try {
-                    val file = org.iosclone.keyboard.settings.Packs.file(context, org.iosclone.keyboard.settings.Packs.EMOJI_FONT)
-                    val tf = if (file != null) Typeface.createFromFile(file)
-                        else Typeface.createFromAsset(context.assets, org.iosclone.keyboard.settings.Packs.EMOJI_FONT)
-                    // Some phones can't draw this font (blank cells = a "white page"): check that
-                    // it really draws an emoji, else use the phone's own emoji font.
-                    bundledEmojiTypeface = if (drawsEmoji(tf)) tf else Typeface.DEFAULT
+                val tf: Typeface? = try {
+                    Typeface.createFromAsset(context.assets, org.iosclone.keyboard.settings.Packs.EMOJI_FONT)
                 } catch (e: Exception) {
-                    // Fall back to default system typeface if font is unavailable or unsupported on older API
-                    bundledEmojiTypeface = Typeface.DEFAULT
+                    // Not bundled (old build): fall back to a downloaded copy, if any.
+                    try {
+                        org.iosclone.keyboard.settings.Packs.file(context, org.iosclone.keyboard.settings.Packs.EMOJI_FONT)
+                            ?.let { Typeface.createFromFile(it) }
+                    } catch (e2: Exception) { null }
                 }
+                // Some phones can't draw this font (blank cells = a "white page"): check that it really
+                // draws an emoji, else use the phone's own emoji font.
+                bundledEmojiTypeface = if (tf != null && drawsEmoji(tf)) tf else Typeface.DEFAULT
                 typefaceLoaded = true
             }
             return bundledEmojiTypeface

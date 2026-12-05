@@ -7,7 +7,6 @@ on:
       - 'app/build.gradle.kts'
       - '.github/workflows/release.yml'
       - 'app/src/**'
-      - 'keyboard/**'
       - 'gradle/**'
       - 'gradlew'
       - 'settings.gradle.kts'

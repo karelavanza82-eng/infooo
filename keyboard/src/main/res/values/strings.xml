@@ -5,6 +5,7 @@
     <string name="kbd_settings_title">Hiosly</string>
 
     <!-- Subtypes -->
+    <string name="kbd_subtype_id_id">Indonesia (Indonesia)</string>
     <string name="kbd_subtype_en_us">English (US)</string>
     <string name="kbd_subtype_es_es">Spanish (Español)</string>
     <string name="kbd_subtype_fr_fr">French (Français)</string>
