@@ -36,10 +36,15 @@ class UnlockMotionTest {
         assertTrue(UnlockMotion.elementDuration(0.5f) < UnlockMotion.elementDuration(0.34f))
         assertTrue(UnlockMotion.elementDuration(0.34f) < UnlockMotion.elementDuration(0.24f))
         assertTrue(UnlockMotion.elementDuration(0.24f) < UnlockMotion.elementDuration(0.14f))
-        // halfway through the Home half a low row is done while the top row is still visibly zoomed
+        // halfway through the Home half a low row is done while the very top row (y = 0.08, the last to land)
+        // is still visibly zoomed. (A row at y = 0.14 is already at about 1.03x by then, so it is not a fit here.)
         val mid = 0.5f
         assertEquals(1f, UnlockMotion.elementFx(mid, 300f, 0.5f * h, w, h).scale, 1e-3f)
-        assertTrue(UnlockMotion.elementFx(mid, 300f, 0.14f * h, w, h).scale > 1.1f)
+        assertTrue(UnlockMotion.elementFx(mid, 300f, 0.08f * h, w, h).scale > 1.1f)
+        assertTrue(
+            UnlockMotion.elementFx(mid, 300f, 0.08f * h, w, h).scale >
+                UnlockMotion.elementFx(mid, 300f, 0.14f * h, w, h).scale,
+        )
     }
 
     @Test

@@ -24,8 +24,6 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import com.hoisly.launcher.ui.theme.launcherHaptics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -117,9 +115,9 @@ fun HomeWidget(
     val haptic = launcherHaptics()
     val density = LocalDensity.current
     val rootView = LocalView.current.rootView
-    var bounds by remember { mutableStateOf(Rect.Zero) }
+    val boundsHolder = remember { WindowBounds() }
     // Resting position of the animated column; measured before the layer below, so the unlock motion never moves it.
-    var columnOrigin by remember { mutableStateOf(Offset.Zero) }
+    val originHolder = remember { WindowBounds() }
     val currentEntry by rememberUpdatedState(entry)
     val currentCallbacks by rememberUpdatedState(callbacks)
     val showLabel = withLabel && slot.showLabel
@@ -135,7 +133,7 @@ fun HomeWidget(
                     if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
                         change.consume()
                         haptic.performHapticFeedback(Haptics.Lift)
-                        currentCallbacks.onDragStart(currentEntry, bounds, bounds.topLeft + change.position)
+                        currentCallbacks.onDragStart(currentEntry, boundsHolder.rect, boundsHolder.rect.topLeft + change.position)
                         break
                     }
                 }
@@ -145,11 +143,11 @@ fun HomeWidget(
         Modifier.pointerInput(false) {
             detectTapGestures(
                 onTap = { p ->
-                    currentCallbacks.onTap(currentEntry, Offset(p.x / size.width, p.y / size.height), bounds)
+                    currentCallbacks.onTap(currentEntry, Offset(p.x / size.width, p.y / size.height), boundsHolder.rect)
                 },
                 onLongPress = { p ->
                     haptic.performHapticFeedback(Haptics.Lift)
-                    currentCallbacks.onLongPress(currentEntry, bounds, bounds.topLeft + p)
+                    currentCallbacks.onLongPress(currentEntry, boundsHolder.rect, boundsHolder.rect.topLeft + p)
                 },
             )
         }
@@ -159,13 +157,13 @@ fun HomeWidget(
         val body = widgetBodySize(DpSize(maxWidth, maxHeight), entry.span, entry.isSquare, slot.iconSize, showLabel, slotInset)
         Column(
             Modifier
-                .onGloballyPositioned { columnOrigin = it.boundsInWindow().topLeft }
+                .trackWindowBounds(originHolder)
                 .graphicsLayer {
                     if (unlockActive) {
                         val fx = UnlockMotion.elementFx(
                             unlockProgress,
-                            columnOrigin.x + size.width / 2f,
-                            columnOrigin.y + size.height / 2f,
+                            originHolder.origin.x + size.width / 2f,
+                            originHolder.origin.y + size.height / 2f,
                             rootView.width.toFloat(),
                             rootView.height.toFloat(),
                         )
@@ -189,21 +187,21 @@ fun HomeWidget(
             Box(Modifier.stackMergeHighlight(mergeTarget)) {
                 val bodyModifier = Modifier
                     .size(body)
-                    .onGloballyPositioned { bounds = it.boundsInWindow() }
+                    .trackWindowBounds(boundsHolder)
                 if (entry is WidgetStackEntry) {
                     WidgetStackBody(
                         entry,
                         bodyModifier,
                         interactive = !editMode,
-                        onTap = { item, position -> currentCallbacks.onTap(item, position, bounds) },
-                        onLongPress = { pointer -> currentCallbacks.onLongPress(currentEntry, bounds, pointer) },
+                        onTap = { item, position -> currentCallbacks.onTap(item, position, boundsHolder.rect) },
+                        onLongPress = { pointer -> currentCallbacks.onLongPress(currentEntry, boundsHolder.rect, pointer) },
                         onSettled = { index -> currentCallbacks.onStackSettled(currentEntry.id, index) },
                     )
                 } else {
                     PageWidgetBody(
                         entry,
                         bodyModifier,
-                        onLongPress = { pointer -> currentCallbacks.onLongPress(currentEntry, bounds, pointer) },
+                        onLongPress = { pointer -> currentCallbacks.onLongPress(currentEntry, boundsHolder.rect, pointer) },
                     )
                 }
                 // Our own gesture layer; over another app's widget (and a stack, which has its own) only in edit mode.

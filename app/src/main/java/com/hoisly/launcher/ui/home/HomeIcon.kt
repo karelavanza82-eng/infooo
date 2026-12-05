@@ -24,8 +24,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import com.hoisly.launcher.ui.theme.launcherHaptics
 import androidx.compose.ui.unit.dp
 import com.hoisly.launcher.data.AppEntry
@@ -85,8 +83,8 @@ fun HomeIcon(
     val haptic = launcherHaptics()
     val density = LocalDensity.current.density
     val rootView = LocalView.current.rootView
-    var bounds by remember { mutableStateOf(Rect.Zero) }
-    var columnOrigin by remember { mutableStateOf(Offset.Zero) }
+    val boundsHolder = remember { WindowBounds() }
+    val originHolder = remember { WindowBounds() }
     var pressed by remember { mutableStateOf(false) }
     val currentEntry by rememberUpdatedState(entry)
     val currentCallbacks by rememberUpdatedState(callbacks)
@@ -109,13 +107,13 @@ fun HomeIcon(
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                     if (!change.pressed) {
-                        tapAndLaunch(currentEntry, bounds)
+                        tapAndLaunch(currentEntry, boundsHolder.rect)
                         break
                     }
                     if ((change.position - start).getDistance() > viewConfiguration.touchSlop) {
                         change.consume()
                         haptic.performHapticFeedback(Haptics.Lift)
-                        currentCallbacks.onDragStart(currentEntry, bounds, columnOrigin + change.position)
+                        currentCallbacks.onDragStart(currentEntry, boundsHolder.rect, originHolder.origin + change.position)
                         break
                     }
                 }
@@ -129,10 +127,10 @@ fun HomeIcon(
                     tryAwaitRelease()
                     pressed = false
                 },
-                onTap = { tapAndLaunch(currentEntry, bounds) },
+                onTap = { tapAndLaunch(currentEntry, boundsHolder.rect) },
                 onLongPress = { position ->
                     haptic.performHapticFeedback(Haptics.Lift)
-                    currentCallbacks.onLongPress(currentEntry, bounds, columnOrigin + position)
+                    currentCallbacks.onLongPress(currentEntry, boundsHolder.rect, originHolder.origin + position)
                 },
             )
         }
@@ -141,15 +139,15 @@ fun HomeIcon(
     Column(
         modifier
             .width(slot.width)
-            .onGloballyPositioned { columnOrigin = it.boundsInWindow().topLeft }
+            .trackWindowBounds(originHolder)
             .graphicsLayer {
                 val source = launchSource.value
                 if (unlockActive) {
-                    // columnOrigin is measured before this layer, so it is the resting position.
+                    // the origin is measured before this layer, so it is the resting position.
                     val fx = UnlockMotion.elementFx(
                         unlockProgress,
-                        columnOrigin.x + size.width / 2f,
-                        columnOrigin.y + size.height / 2f,
+                        originHolder.origin.x + size.width / 2f,
+                        originHolder.origin.y + size.height / 2f,
                         rootView.width.toFloat(),
                         rootView.height.toFloat(),
                     )
@@ -173,7 +171,7 @@ fun HomeIcon(
     ) {
         Box(contentAlignment = Alignment.Center) {
             MergeHalo(visible = mergeTarget && entry is AppEntry, size = slot.iconSize)
-            val iconModifier = Modifier.onGloballyPositioned { bounds = it.boundsInWindow() }
+            val iconModifier = Modifier.trackWindowBounds(boundsHolder)
             // Edit mode hides badges, as on iOS: nothing sits next to the "−" button.
             val badge = if (editMode) IconBadge.Hidden else IconBadge.Shown
             when (entry) {
