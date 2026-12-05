@@ -18,6 +18,7 @@ class StatusBarPreferencesTest {
             showNetworkLabel = false, showWifi = false, showBattery = false, hideInLandscape = false, hideSystemIcons = true,
             scale = 1.2f, sidePadding = 30f, verticalOffset = -4f, clockWeight = 700,
             batteryTheme = 4, wifiTheme = 3, signalTheme = 1, clockTheme = 0, airplaneTheme = 4,
+            signalStyle = 1, wifiStyle = 1, batteryStyle = 1, duoMode = true,
         )
         assertEquals(custom, StatusBarPreferences.fromStored(custom.storedValues()))
     }

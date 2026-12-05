@@ -69,6 +69,32 @@ import kotlinx.coroutines.delay
 /** Inter Bold — the music widget font of the KLCK preset. */
 private val InterBold = FontFamily(Font(R.font.inter_bold, FontWeight.Bold))
 
+/** SF (San Francisco) text faces: the lock-screen accessory widgets on iOS are set in SF, not in Roboto/Inter. */
+private val LockSfBold = FontFamily(Font(R.font.ios_sf_bold, FontWeight.Bold))
+private val LockSfMedium = FontFamily(Font(R.font.ios_sf_medium, FontWeight.Medium))
+private val LockSfRegular = FontFamily(Font(R.font.ios_sf_regular, FontWeight.Normal))
+
+/** The iPhone silhouette used by the iOS "Batteries" widget (rounded body + Dynamic Island), drawn as vectors. */
+@Composable
+private fun IPhoneGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width * 0.58f
+        val h = size.height * 0.94f
+        val left = (size.width - w) / 2f
+        val top = (size.height - h) / 2f
+        val stroke = size.width * 0.085f
+        drawRoundRect(
+            color, Offset(left + stroke / 2, top + stroke / 2), Size(w - stroke, h - stroke),
+            androidx.compose.ui.geometry.CornerRadius(w * 0.26f), style = Stroke(stroke),
+        )
+        val iw = w * 0.36f
+        drawRoundRect(
+            color, Offset(left + (w - iw) / 2f, top + h * 0.075f), Size(iw, h * 0.05f),
+            androidx.compose.ui.geometry.CornerRadius(h * 0.03f),
+        )
+    }
+}
+
 // ---------------------------------------------------------------- battery + device name
 
 /** Battery percent and charging state, kept up to date while the lock screen is composed. */
@@ -133,17 +159,17 @@ fun DeviceBatteryWidget(level: Int, charging: Boolean, modifier: Modifier = Modi
                 drawArc(Color.White.copy(alpha = 0.22f), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(w))
                 drawArc(ringColor, -90f, 360f * fraction, false, Offset(inset, inset), arcSize, style = Stroke(w, cap = StrokeCap.Round))
             }
-            Icon(Icons.Rounded.Smartphone, null, tint = Color.White, modifier = Modifier.size(17.dp))
+            IPhoneGlyph(Color.White, Modifier.size(20.dp))
         }
         Spacer(Modifier.width(10.dp))
         Column {
             Text(
                 name, color = Color.White.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = LockRoundedFont, fontSize = 13.sp),
+                style = TextStyle(fontFamily = LockSfMedium, fontSize = 13.sp),
             )
             Text(
                 if (level < 0) "—" else "$level%", color = Color.White, maxLines = 1,
-                style = TextStyle(fontFamily = LockRoundedFont, fontSize = 21.sp, lineHeight = 22.sp),
+                style = TextStyle(fontFamily = LockSfBold, fontSize = 21.sp, lineHeight = 22.sp),
             )
         }
     }
@@ -175,18 +201,18 @@ fun LockMusicWidget(item: MediaItem, modifier: Modifier = Modifier) {
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(item.title.ifBlank { "Now Playing" }, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = InterBold, fontSize = 15.sp))
-                Text(item.artist.ifBlank { item.pkg }, color = Color(0x9DFAFAFA), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = InterBold, fontSize = 13.sp))
+                Text(item.title.ifBlank { "Now Playing" }, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = LockSfBold, fontSize = 15.sp))
+                Text(item.artist.ifBlank { item.pkg }, color = Color(0x9DFAFAFA), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = LockSfBold, fontSize = 13.sp))
             }
             Image(painterResource(R.drawable.lock_ic_music), null, Modifier.size(width = 20.dp, height = 23.dp).padding(start = 4.dp))
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(mediaTime(position), color = Color.White.copy(alpha = 0.75f), style = TextStyle(fontFamily = InterBold, fontSize = 10.sp))
+            Text(mediaTime(position), color = Color.White.copy(alpha = 0.75f), style = TextStyle(fontFamily = LockSfBold, fontSize = 10.sp))
             Box(Modifier.weight(1f).padding(horizontal = 9.dp).height(5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f))) {
                 Box(Modifier.fillMaxWidth(fraction).height(5.dp).clip(CircleShape).background(Color.White))
             }
-            Text("-" + mediaTime((duration - position).coerceAtLeast(0L)), color = Color.White.copy(alpha = 0.75f), style = TextStyle(fontFamily = InterBold, fontSize = 10.sp))
+            Text("-" + mediaTime((duration - position).coerceAtLeast(0L)), color = Color.White.copy(alpha = 0.75f), style = TextStyle(fontFamily = LockSfBold, fontSize = 10.sp))
         }
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(38.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
@@ -228,16 +254,16 @@ fun LockBatteryStrip(level: Int, charging: Boolean, modifier: Modifier = Modifie
     }
     Column(modifier.width(150.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Smartphone, null, tint = Color.White, modifier = Modifier.size(15.dp))
+            IPhoneGlyph(Color.White, Modifier.size(17.dp))
             Spacer(Modifier.width(6.dp))
             Text(
                 if (level < 0) "—" else "$level%", color = Color.White, maxLines = 1,
-                style = TextStyle(fontFamily = LockRoundedFont, fontSize = 19.sp, lineHeight = 22.sp),
+                style = TextStyle(fontFamily = LockSfMedium, fontSize = 20.sp, lineHeight = 22.sp, letterSpacing = (-0.3).sp),
             )
         }
         Text(
             name, color = Color.White.copy(alpha = 0.92f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFamily = LockRoundedFont, fontSize = 17.sp, lineHeight = 21.sp),
+            style = TextStyle(fontFamily = LockSfMedium, fontSize = 17.sp, lineHeight = 21.sp, letterSpacing = (-0.3).sp),
         )
         Spacer(Modifier.height(7.dp))
         Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.28f))) {
@@ -300,7 +326,7 @@ fun LockBottomControls(
             ) {
                 Box(Modifier.size(7.dp).clip(CircleShape).background(Color.White))
                 Spacer(Modifier.width(6.dp))
-                Text("$notificationCount Notification", color = Color.White, style = TextStyle(fontFamily = LockRoundedFont, fontSize = 15.sp))
+                Text("$notificationCount Notification", color = Color.White, style = TextStyle(fontFamily = LockSfBold, fontSize = 15.sp))
             }
             RoundGlassButton(R.drawable.lock_ic_camera, lit = false, onClick = onCamera)
         }

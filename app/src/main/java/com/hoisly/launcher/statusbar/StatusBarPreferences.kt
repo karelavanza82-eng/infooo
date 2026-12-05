@@ -38,6 +38,12 @@ data class StatusBarPreferences(
     val signalTheme: Int = 2,
     val clockTheme: Int = 2,
     val airplaneTheme: Int = 2,
+    /** Icon design per element. 0 keeps the original glyph; 1 is the iOS reference glyph (see [ICON_STYLES]). */
+    val signalStyle: Int = 0,
+    val wifiStyle: Int = 0,
+    val batteryStyle: Int = 0,
+    /** iOS "Duo" mode: Wi-Fi in the middle, ringed by the battery arc, signal as dots beneath. Morphs with an animation. */
+    val duoMode: Boolean = false,
 ) {
     fun storedValues(): Map<String, Any> = mapOf(
         ENABLED to enabled, COLOR_MODE to colorMode.name, SHOW_SILENT to showSilent,
@@ -46,6 +52,7 @@ data class StatusBarPreferences(
         HIDE_LANDSCAPE to hideInLandscape, HIDE_SYSTEM to hideSystemIcons, SCALE to scale,
         SIDE_PADDING to sidePadding, VERTICAL_OFFSET to verticalOffset, CLOCK_WEIGHT to clockWeight,
         BATTERY_THEME to batteryTheme, WIFI_THEME to wifiTheme, SIGNAL_THEME to signalTheme, CLOCK_THEME to clockTheme, AIRPLANE_THEME to airplaneTheme,
+        SIGNAL_STYLE to signalStyle, WIFI_STYLE to wifiStyle, BATTERY_STYLE to batteryStyle, DUO_MODE to duoMode,
     )
 
     companion object {
@@ -79,6 +86,12 @@ data class StatusBarPreferences(
         private const val SIGNAL_THEME = "sb_signal_theme"
         private const val CLOCK_THEME = "sb_clock_theme"
         private const val AIRPLANE_THEME = "sb_airplane_theme"
+        private const val SIGNAL_STYLE = "sb_signal_style"
+        private const val WIFI_STYLE = "sb_wifi_style"
+        private const val BATTERY_STYLE = "sb_battery_style"
+        private const val DUO_MODE = "sb_duo_mode"
+        /** 0 = original, 1 = iOS reference design. */
+        val ICON_STYLES: List<Int> = listOf(0, 1)
         val ICON_THEMES: List<Int> = (0..4).toList()
 
         /** Missing, legacy or wrongly typed values fall back to defaults; the overlay is never on by accident. */
@@ -111,6 +124,10 @@ data class StatusBarPreferences(
                 signalTheme = (values[SIGNAL_THEME] as? Int)?.takeIf { it in ICON_THEMES } ?: d.signalTheme,
                 clockTheme = (values[CLOCK_THEME] as? Int)?.takeIf { it in ICON_THEMES } ?: d.clockTheme,
                 airplaneTheme = (values[AIRPLANE_THEME] as? Int)?.takeIf { it in ICON_THEMES } ?: d.airplaneTheme,
+                signalStyle = (values[SIGNAL_STYLE] as? Int)?.takeIf { it in ICON_STYLES } ?: d.signalStyle,
+                wifiStyle = (values[WIFI_STYLE] as? Int)?.takeIf { it in ICON_STYLES } ?: d.wifiStyle,
+                batteryStyle = (values[BATTERY_STYLE] as? Int)?.takeIf { it in ICON_STYLES } ?: d.batteryStyle,
+                duoMode = flag(DUO_MODE, d.duoMode),
             )
         }
     }

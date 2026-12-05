@@ -15,11 +15,19 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.view.View
+import android.view.animation.LinearInterpolator
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.PathParser
 import com.hoisly.launcher.R
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
 
 /**
  * Custom status bar with one consistent compact icon family, live system indicators,
@@ -39,6 +47,14 @@ class StatusBarView(context: Context) : View(context) {
         set(value) { field = value; invalidate() }
 
     private var prefs = StatusBarPreferences()
+
+    // iOS "Duo" morph: 0 = normal row (signal, Wi-Fi, battery), 1 = Wi-Fi ringed by the battery arc with signal dots beneath.
+    private var duoT = 0f
+    private var duoTarget = false
+    private var duoAnimator: ValueAnimator? = null
+    private var drawnOnce = false
+    private val arcPath = Path()
+    private val arcRect = RectF()
     private val density = resources.displayMetrics.density
     private fun dp(v: Float) = v * density * prefs.scale
 
@@ -92,6 +108,10 @@ class StatusBarView(context: Context) : View(context) {
 
     fun applyPrefs(value: StatusBarPreferences) {
         prefs = value
+        if (value.duoMode != duoTarget) {
+            duoTarget = value.duoMode
+            animateDuo(duoTarget)
+        }
         clockPaint.textSize = dp(Metrics.CLOCK_TEXT)
         clockPaint.typeface = when (value.clockWeight) {
             400 -> Typeface.create("sans-serif", Typeface.NORMAL)
@@ -130,8 +150,35 @@ class StatusBarView(context: Context) : View(context) {
 
     override fun onDetachedFromWindow() {
         colorAnimator?.cancel()
+        duoAnimator?.cancel()
         super.onDetachedFromWindow()
     }
+
+    /** Plays the morph (normal row <-> duo ring). Before the first draw there is nothing to animate, so it just snaps. */
+    private fun animateDuo(on: Boolean) {
+        val target = if (on) 1f else 0f
+        duoAnimator?.cancel()
+        if (!drawnOnce || !isAttachedToWindow) {
+            duoT = target
+            invalidate()
+            return
+        }
+        val remaining = abs(target - duoT)
+        if (remaining < 0.001f) return
+        duoAnimator = ValueAnimator.ofFloat(duoT, target).apply {
+            duration = (Metrics.DUO_ANIM_MS * remaining).toLong().coerceAtLeast(250L)
+            interpolator = LinearInterpolator()
+            addUpdateListener { duoT = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+
+    private fun ease(x: Float): Float {
+        val c = x.coerceIn(0f, 1f)
+        return c * c * (3f - 2f * c)
+    }
+
+    private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val h = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) {
@@ -141,6 +188,7 @@ class StatusBarView(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
+        drawnOnce = true
         val cy = height / 2f + prefs.verticalOffset * density
         val pad = prefs.sidePadding * density
         drawLeft(canvas, pad, cy)
@@ -210,95 +258,285 @@ class StatusBarView(context: Context) : View(context) {
 
     private fun drawRight(canvas: Canvas, right: Float, cy: Float) {
         val st = state
-        var cursor = right
+        val t = duoT
+        val a = ease(t / 0.30f)              // stage 1: battery narrows, signal bars become dots
+        val m = ease((t - 0.22f) / 0.62f)    // stage 2: battery bends into the ring, dots drop beneath Wi-Fi
         val gap = u(Metrics.ICON_GAP)
+        val stroke = u(Metrics.DUO_STROKE)
+        val ringR = u(Metrics.DUO_R)
+        val ringW = ringR * 2f + stroke
 
-        // Battery: pill that fills from the left, gray remainder, percentage cut out of the pill.
-        // Charging turns the filled part green; the bolt sits to the RIGHT of the nub.
+        // ---- widths of every element
+        val bw = u(Metrics.BATT_W)
+        val bh = u(Metrics.BATT_H)
+        val nubW = u(Metrics.NUB_W)
+        val nubH = u(Metrics.NUB_H)
+        val nubGap = u(Metrics.NUB_GAP)
+        val boltW = if (st.charging) u(Metrics.BOLT_W) else 0f
+        val boltGap = if (st.charging) u(Metrics.BOLT_GAP) else 0f
+        val extras = nubGap + nubW + boltW + boltGap
+        val bodyW = lerp(bw, stroke, a)
+        val wBatt = if (prefs.showBattery) bodyW + extras * (1f - a) else 0f
+        val battLeft = right - wBatt
+
+        netPaint.textSize = u(13f)
+        netPaint.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        val inds = ArrayList<String>(4)
+        if (prefs.showVpn && st.vpn) inds.add("VPN")
+        if (prefs.showHeadphones && st.headphones) inds.add("HP")
+        if (prefs.showAlarm && st.alarm) inds.add("ALM")
+        if (prefs.showBluetooth && st.bluetooth) inds.add("BT")
+        var wInd = 0f
+        for (l in inds) wInd += netPaint.measureText(l) + gap
+        val dotR = dp(Metrics.DOT_R)
+        val dotW = if (showActivityDot) dotR * 2f + gap else 0f
+
+        val showWifi = prefs.showWifi && st.wifiConnected
+        val wifiW = u(Metrics.WIFI_W)
+        val showLabel = prefs.showNetworkLabel && !st.airplane && st.networkLabel.isNotEmpty()
+        netPaint.textSize = u(Metrics.NET_TEXT)
+        netPaint.typeface = font(600)
+        val labelTw = if (showLabel) netPaint.measureText(st.networkLabel) else 0f
+        val labelW = if (showLabel) labelTw + gap else 0f
+
+        val barW = u(Metrics.BAR_W)
+        val barGap = u(Metrics.BAR_GAP)
+        val dotD = u(Metrics.SIG_DOT)
+        val dotGap = u(Metrics.SIG_DOT_GAP)
+        val planeSize = u(Metrics.PLANE)
+        val showSignal = prefs.showSignal && !st.airplane
+        val hasRing = prefs.showBattery || showWifi || showSignal
+
+        // ---- positions: normal order (right to left) = battery, indicators, dot, Wi-Fi, label, signal.
+        // Duo order = ring (battery + Wi-Fi + signal dots), indicators, dot, label, plane. Each x is blended by [m],
+        // so every other icon (airplane, VPN, ...) glides in against the ring.
+        val indRightN = battLeft - if (prefs.showBattery) gap else 0f
+        val afterIndN = indRightN - wInd - dotW
+        val wifiCxN = afterIndN - wifiW / 2f
+        val labelRightN = afterIndN - if (showWifi) wifiW + gap else 0f
+        val sigRightN = labelRightN - labelW
+
+        val ringSlot = if (hasRing) ringW else 0f
+        val indRightD = right - ringSlot - if (hasRing) gap else 0f
+        val afterIndD = indRightD - wInd - dotW
+        val wifiCxD = right - ringW / 2f
+        val labelRightD = afterIndD
+        val sigRightD = labelRightD - labelW
+
+        val indRight = lerp(indRightN, indRightD, m)
+        val wifiCx = lerp(wifiCxN, wifiCxD, m)
+        val labelRight = lerp(labelRightN, labelRightD, m)
+        val planeRight = lerp(sigRightN, sigRightD, m)
+
+        // ---- battery: pill -> thin bar -> arc around the Wi-Fi
         if (prefs.showBattery) {
-            val bw = u(Metrics.BATT_W)
-            val bh = u(Metrics.BATT_H)
-            val nubW = u(Metrics.NUB_W)
-            val nubH = u(Metrics.NUB_H)
-            val nubGap = u(Metrics.NUB_GAP)
-            val boltW = if (st.charging) u(Metrics.BOLT_W) else 0f
-            val boltGap = if (st.charging) u(Metrics.BOLT_GAP) else 0f
-            val bodyRight = right - boltW - boltGap - nubW - nubGap
-            body.set(bodyRight - bw, cy - bh / 2f, bodyRight, cy + bh / 2f)
-
-            shapePaint.style = Paint.Style.FILL
-            shapePaint.color = ColorUtils.setAlphaComponent(color, Metrics.NUB_ALPHA)
-            val nubLeft = bodyRight + nubGap
-            canvas.drawRoundRect(nubLeft, cy - nubH / 2f, nubLeft + nubW, cy + nubH / 2f,
-                nubW / 2f, nubW / 2f, shapePaint)
-
-            drawBatteryGlyph(canvas, body, st.batteryPercent, st.charging)
-            if (st.charging) drawBolt(canvas, right - boltW, cy)
-            cursor = body.left - gap
+            val bodyLeft = battLeft
+            if (m <= 0f) {
+                body.set(bodyLeft, cy - bh / 2f, bodyLeft + bodyW, cy + bh / 2f)
+                val nubLeft = body.right + nubGap * (1f - a)
+                val nubAlpha = (Metrics.NUB_ALPHA * (1f - a)).toInt()
+                if (nubAlpha > 0) {
+                    shapePaint.style = Paint.Style.FILL
+                    shapePaint.color = ColorUtils.setAlphaComponent(color, nubAlpha)
+                    canvas.drawRoundRect(nubLeft, cy - nubH / 2f, nubLeft + nubW, cy + nubH / 2f, nubW / 2f, nubW / 2f, shapePaint)
+                }
+                drawBatteryGlyph(canvas, body, st.batteryPercent, st.charging, a)
+                if (st.charging && a < 0.6f) drawBolt(canvas, right - boltW, cy, 1f - a / 0.6f)
+            } else {
+                drawBatteryRing(canvas, wifiCx, cy, bodyLeft + bodyW / 2f, bodyW, bh, m, st.batteryPercent, st.charging, ringR, stroke)
+            }
         }
 
-        // Optional system indicators. Text glyphs are intentionally compact and use the same
-        // resolved foreground color as the rest of the bar.
-        fun drawIndicator(label: String, enabled: Boolean) {
-            if (!enabled) return
-            netPaint.color = color
-            netPaint.textSize = u(13f)
-            netPaint.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        // ---- indicators, activity dot
+        var cursor = indRight
+        // While the ring forms, these icons slide past the Wi-Fi; fade them out and back in at the crossing so they never overlap it.
+        val crossFade = if (m > 0f && m < 1f) abs(1f - 2f * m) else 1f
+        val crossColor = ColorUtils.setAlphaComponent(color, (Color.alpha(color) * crossFade).toInt())
+        netPaint.textSize = u(13f)
+        netPaint.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        netPaint.color = crossColor
+        for (label in inds) {
             val width = netPaint.measureText(label)
             canvas.drawText(label, cursor - width, cy + u(4f), netPaint)
             cursor -= width + gap
         }
-        drawIndicator("VPN", prefs.showVpn && st.vpn)
-        drawIndicator("HP", prefs.showHeadphones && st.headphones)
-        drawIndicator("ALM", prefs.showAlarm && st.alarm)
-        drawIndicator("BT", prefs.showBluetooth && st.bluetooth)
-
-        // --- Orange activity dot ---
         if (showActivityDot) {
-            val dotR = dp(Metrics.DOT_R)
             dotPaint.color = Color.parseColor("#FF9500")
+            dotPaint.alpha = (255 * crossFade).toInt()
             canvas.drawCircle(cursor - dotR, cy, dotR, dotPaint)
-            cursor -= dotR * 2 + gap
+            dotPaint.alpha = 255
         }
 
-        // --- Wi-Fi, or the 4G/5G label in the same slot when there is no Wi-Fi ---
-        val showWifi = prefs.showWifi && st.wifiConnected
+        // ---- Wi-Fi (shrinks to sit inside the ring), or nothing when hidden
         if (showWifi) {
-            val w = u(Metrics.WIFI_W)
-            drawWifiGlyph(canvas, cursor - w, cy, st.wifiLevel)
-            cursor -= w + gap
-        }
-        if (prefs.showNetworkLabel && !st.airplane && st.networkLabel.isNotEmpty()) {
-            netPaint.color = color
-            netPaint.textSize = u(Metrics.NET_TEXT)
-            netPaint.getTextBounds("5", 0, 1, bounds)
-            val tw = netPaint.measureText(st.networkLabel)
-            canvas.drawText(st.networkLabel, cursor - tw, cy + bounds.height() / 2f, netPaint)
-            cursor -= tw + gap
+            val sc = lerp(1f, Metrics.DUO_WIFI_SCALE, m)
+            canvas.save()
+            canvas.scale(sc, sc, wifiCx, cy)
+            drawWifi(canvas, wifiCx - wifiW / 2f, cy, st.wifiLevel)
+            canvas.restore()
         }
 
-        // --- Airplane mode, or cellular bars ---
+        // ---- 4G/5G label
+        if (showLabel) {
+            netPaint.color = if (inds.isEmpty()) color else crossColor
+            netPaint.textSize = u(Metrics.NET_TEXT)
+            netPaint.typeface = font(600)
+            netPaint.getTextBounds("5", 0, 1, bounds)
+            canvas.drawText(st.networkLabel, labelRight - labelTw, cy + bounds.height() / 2f, netPaint)
+        }
+
+        // ---- airplane, or cellular bars -> dots -> dots under Wi-Fi
         if (st.airplane) {
-            val size = u(Metrics.PLANE)
-            drawAirplaneGlyph(canvas, cursor - size, cy, size)
-        } else if (prefs.showSignal) {
-            val barW = u(Metrics.BAR_W)
-            val barGap = u(Metrics.BAR_GAP)
-            drawSignalGlyph(canvas, cursor - (4 * barW + 3 * barGap), cy, barW, barGap, st.signalLevel)
+            drawAirplaneGlyph(canvas, planeRight - planeSize, cy, planeSize)
+        } else if (showSignal) {
+            drawSignal(canvas, sigRightN, cy, a, m, wifiCx, ringR, st.signalLevel)
         }
     }
 
-    private fun drawSignalGlyph(canvas: Canvas, left: Float, cy: Float, barW: Float, gap: Float, level: Int) {
-        // Heights step evenly from 12 to 32 units; the bars share one baseline, centred on the row.
-        val bottom = cy + u(Metrics.BAR_HEIGHTS.last()) / 2f
-        val radius = minOf(u(Metrics.BAR_RADIUS), barW / 2f)
+    /** Cellular signal for every stage of the morph: bars (or iOS dotted columns) -> a row of dots -> dots on the ring's gap. */
+    private fun drawSignal(canvas: Canvas, sigRight: Float, cy: Float, a: Float, m: Float, wifiCx: Float, ringR: Float, level: Int) {
+        val barW = u(Metrics.BAR_W)
+        val barGap = u(Metrics.BAR_GAP)
+        val dotD = u(Metrics.SIG_DOT)
+        val dotGap = u(Metrics.SIG_DOT_GAP)
+        val ringDot = u(Metrics.DUO_DOT)
+        val wSig = lerp(4 * barW + 3 * barGap, 4 * dotD + 3 * dotGap, a)
+        val left = sigRight - wSig
+        val bottom = lerp(cy + u(Metrics.BAR_HEIGHTS.last()) / 2f, cy + u(7f) + dotD / 2f, a)
+        val w = lerp(barW, dotD, a)
+        val step = lerp(barW + barGap, dotD + dotGap, a)
+        val dim = ColorUtils.setAlphaComponent(color, Metrics.INACTIVE_ALPHA)
         shapePaint.style = Paint.Style.FILL
         for (i in 0 until 4) {
-            val h = u(Metrics.BAR_HEIGHTS[i])
-            val x = left + i * (barW + gap)
-            shapePaint.color = if (i < level) color else ColorUtils.setAlphaComponent(color, Metrics.INACTIVE_ALPHA)
-            canvas.drawRoundRect(x, bottom - h, x + barW, bottom, radius, radius, shapePaint)
+            shapePaint.color = if (i < level) color else dim
+            val x = left + i * step
+            if (m > 0f) {
+                // one dot per bar travelling to its place on the ring (leftmost bar = lower-left dot)
+                val h = if (prefs.signalStyle == 1) w else lerp(Metrics.BAR_HEIGHTS[i] * u(1f), dotD, a)
+                val cxN = x + w / 2f
+                val cyN = bottom - h / 2f
+                val ang = Math.toRadians(Metrics.DUO_DOT_ANGLES[i].toDouble())
+                val cxD = wifiCx + (ringR * cos(ang)).toFloat()
+                val cyD = cy + (ringR * sin(ang)).toFloat()
+                val ww = lerp(w, ringDot, m)
+                val hh = lerp(h, ringDot, m)
+                val px = lerp(cxN, cxD, m)
+                val py = lerp(cyN, cyD, m)
+                val r = min(ww, hh) / 2f
+                canvas.drawRoundRect(px - ww / 2f, py - hh / 2f, px + ww / 2f, py + hh / 2f, r, r, shapePaint)
+            } else if (prefs.signalStyle == 1) {
+                // iOS reference: every column is a dot with a segment above it; the segment grows with the column.
+                val d = lerp(barW, dotD, a)
+                canvas.drawRoundRect(x, bottom - d, x + d, bottom, d / 2f, d / 2f, shapePaint)
+                val topH = u(Metrics.SIG_TOP[i]) * (1f - a)
+                if (topH > 0.5f) {
+                    val topBottom = bottom - d - u(Metrics.SIG_SEG_GAP) * (1f - a)
+                    val r = min(d / 2f, topH / 2f)
+                    canvas.drawRoundRect(x, topBottom - topH, x + d, topBottom, r, r, shapePaint)
+                }
+            } else {
+                val h = lerp(u(Metrics.BAR_HEIGHTS[i]), dotD, a)
+                val r = lerp(min(u(Metrics.BAR_RADIUS), barW / 2f), w / 2f, a)
+                canvas.drawRoundRect(x, bottom - h, x + w, bottom, r, r, shapePaint)
+            }
         }
+    }
+
+    /** The battery as a stroked polyline, morphed in polar space around the Wi-Fi centre from a vertical bar into the arc. */
+    private fun drawBatteryRing(
+        canvas: Canvas, wx: Float, cy: Float, lineCx: Float, lineW: Float, bh: Float,
+        m: Float, percent: Int, charging: Boolean, ringR: Float, ringStroke: Float,
+    ) {
+        val sweepFull = Metrics.DUO_SWEEP
+        val sweep = max(Metrics.DUO_MIN_SWEEP, sweepFull * percent.coerceIn(0, 100) / 100f)
+        val startA = Metrics.DUO_START
+        val w = lerp(lineW, ringStroke, m)
+        val half = max(0f, (bh - w) / 2f)
+        val col = if (charging) Metrics.CHARGING_GREEN else color
+
+        // Faint track for the part of the ring that is not charged, so a lower percentage visibly shortens the arc.
+        if (sweepFull - sweep > 2f && m > 0.05f) {
+            arcRect.set(wx - ringR, cy - ringR, wx + ringR, cy + ringR)
+            shapePaint.style = Paint.Style.STROKE
+            shapePaint.strokeCap = Paint.Cap.ROUND
+            shapePaint.strokeWidth = ringStroke
+            shapePaint.color = ColorUtils.setAlphaComponent(color, (70 * m).toInt())
+            canvas.drawArc(arcRect, startA + sweep, sweepFull - sweep, false, shapePaint)
+        }
+
+        arcPath.reset()
+        val n = 40
+        for (k in 0..n) {
+            val s = k / n.toFloat()
+            val dx = lineCx - wx
+            val dy = (cy - half + s * 2f * half) - cy
+            val rl = hypot(dx, dy)
+            val thl = Math.toDegrees(atan2(dy, dx).toDouble()).toFloat() + 360f
+            val r = lerp(rl, ringR, m)
+            val th = lerp(thl, startA + s * sweep, m)
+            val rad = Math.toRadians(th.toDouble())
+            val px = wx + (r * cos(rad)).toFloat()
+            val py = cy + (r * sin(rad)).toFloat()
+            if (k == 0) arcPath.moveTo(px, py) else arcPath.lineTo(px, py)
+        }
+        shapePaint.style = Paint.Style.STROKE
+        shapePaint.strokeCap = Paint.Cap.ROUND
+        shapePaint.strokeJoin = Paint.Join.ROUND
+        shapePaint.strokeWidth = w
+        shapePaint.color = col
+        canvas.drawPath(arcPath, shapePaint)
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.strokeCap = Paint.Cap.BUTT
+        shapePaint.strokeJoin = Paint.Join.MITER
+        shapePaint.strokeWidth = 0f
+    }
+
+    private fun drawWifi(canvas: Canvas, left: Float, cy: Float, level: Int) {
+        if (prefs.wifiStyle == 1) drawWifiIos(canvas, left + u(Metrics.WIFI_W) / 2f, cy, level)
+        else drawWifiGlyph(canvas, left, cy, level)
+    }
+
+    /**
+     * iOS reference Wi-Fi: two thick round-capped arcs over a fan whose lower tip is ROUNDED (not a sharp cone).
+     * All shapes are concentric on a centre lifted just above the glyph's bottom edge.
+     */
+    private fun drawWifiIos(canvas: Canvas, cx: Float, cy: Float, level: Int) {
+        val bottom = cy + u(Metrics.WIFI_H) / 2f
+        val stroke = u(6.6f)
+        val gap = u(4.4f)
+        val soften = u(5.2f)
+        val half = 46f
+        val centerY = bottom - soften / 2f
+        val wedgeR = u(10.5f)
+        val dim = ColorUtils.setAlphaComponent(color, Metrics.INACTIVE_ALPHA)
+        val start = 270f - half
+        val sweep = half * 2f
+
+        val r = wedgeR - soften / 2f
+        wifiRect.set(cx - r, centerY - r, cx + r, centerY + r)
+        wifiPath.reset()
+        wifiPath.moveTo(cx, centerY)
+        wifiPath.arcTo(wifiRect, start, sweep, false)
+        wifiPath.close()
+        shapePaint.style = Paint.Style.FILL_AND_STROKE
+        shapePaint.strokeWidth = soften
+        shapePaint.strokeJoin = Paint.Join.ROUND
+        shapePaint.color = if (level >= 1) color else dim
+        canvas.drawPath(wifiPath, shapePaint)
+
+        shapePaint.style = Paint.Style.STROKE
+        shapePaint.strokeCap = Paint.Cap.ROUND
+        shapePaint.strokeWidth = stroke
+        for (i in 1..2) {
+            val mid = wedgeR + gap * i + stroke * (i - 0.5f)
+            shapePaint.color = if (level >= i + 1) color else dim
+            wifiRect.set(cx - mid, centerY - mid, cx + mid, centerY + mid)
+            canvas.drawArc(wifiRect, start, sweep, false, shapePaint)
+        }
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.strokeCap = Paint.Cap.BUTT
+        shapePaint.strokeJoin = Paint.Join.MITER
+        shapePaint.strokeWidth = 0f
     }
 
     /** Fan with a filled wedge and two thick round-capped arcs, all concentric on the bottom apex. */
@@ -341,29 +579,35 @@ class StatusBarView(context: Context) : View(context) {
         shapePaint.strokeWidth = 0f
     }
 
-    private fun drawBatteryGlyph(canvas: Canvas, rect: RectF, percent: Int, charging: Boolean) {
-        val radius = u(Metrics.BATT_RADIUS)
+    /** [narrow] 0..1 is the first morph stage: the pill narrows toward a bar, its number fading out and the fill filling it. */
+    private fun drawBatteryGlyph(canvas: Canvas, rect: RectF, percent: Int, charging: Boolean, narrow: Float = 0f) {
+        val radius = min(u(Metrics.BATT_RADIUS), rect.width() / 2f)
         val layer = canvas.saveLayer(rect.left - 1f, rect.top - 1f, rect.right + 1f, rect.bottom + 1f, null)
         clip.reset()
         clip.addRoundRect(rect, radius, radius, Path.Direction.CW)
         canvas.save()
         canvas.clipPath(clip)
 
-        // Empty capacity is opaque gray; no outline is drawn.
+        // Original design: opaque gray remainder. iOS design: the remainder is the same ink, translucent.
         shapePaint.style = Paint.Style.FILL
-        shapePaint.color = Metrics.EMPTY_GRAY
+        shapePaint.color = if (prefs.batteryStyle == 1) ColorUtils.setAlphaComponent(color, 92) else Metrics.EMPTY_GRAY
         canvas.drawRect(rect, shapePaint)
 
-        val fill = percent.coerceIn(0, 100) / 100f
+        val fill = lerp(percent.coerceIn(0, 100) / 100f, 1f, narrow)
         shapePaint.color = if (charging) Metrics.CHARGING_GREEN else color
         canvas.drawRect(rect.left, rect.top, rect.left + rect.width() * fill, rect.bottom, shapePaint)
         canvas.restore()
 
         // Percentage is a true transparent cut-out of the pill.
-        val text = percent.coerceIn(0, 100).toString()
-        batteryCutoutPaint.textSize = u(if (text.length >= 3) Metrics.BATT_TEXT_3 else Metrics.BATT_TEXT)
-        batteryCutoutPaint.getTextBounds(text, 0, text.length, bounds)
-        canvas.drawText(text, rect.centerX(), rect.centerY() + bounds.height() / 2f, batteryCutoutPaint)
+        val textAlpha = (1f - narrow * 2.2f).coerceIn(0f, 1f)
+        if (textAlpha > 0f) {
+            val text = percent.coerceIn(0, 100).toString()
+            val size = if (prefs.batteryStyle == 1) (if (text.length >= 3) 23f else 31f) else (if (text.length >= 3) Metrics.BATT_TEXT_3 else Metrics.BATT_TEXT)
+            batteryCutoutPaint.textSize = u(size)
+            batteryCutoutPaint.alpha = (255 * textAlpha).toInt()
+            batteryCutoutPaint.getTextBounds(text, 0, text.length, bounds)
+            canvas.drawText(text, rect.centerX(), rect.centerY() + bounds.height() / 2f, batteryCutoutPaint)
+        }
         canvas.restoreToCount(layer)
     }
 
@@ -379,7 +623,7 @@ class StatusBarView(context: Context) : View(context) {
         canvas.drawPath(planeWork, shapePaint)
     }
 
-    private fun drawBolt(canvas: Canvas, left: Float, cy: Float) {
+    private fun drawBolt(canvas: Canvas, left: Float, cy: Float, alpha: Float = 1f) {
         val w = u(Metrics.BOLT_W)
         val h = u(Metrics.BOLT_H)
         val top = cy - h / 2f
@@ -392,7 +636,7 @@ class StatusBarView(context: Context) : View(context) {
         boltWork.lineTo(left + w * 0.55f, top + h * 0.40f)
         boltWork.close()
         shapePaint.style = Paint.Style.FILL
-        shapePaint.color = color
+        shapePaint.color = ColorUtils.setAlphaComponent(color, (255 * alpha.coerceIn(0f, 1f)).toInt())
         canvas.drawPath(boltWork, shapePaint)
     }
 
@@ -461,5 +705,22 @@ class StatusBarView(context: Context) : View(context) {
         const val DOT_R = 2.5f
 
         const val COLOR_ANIM_MS = 180L
+
+        // signal dots (row stage) and the iOS dotted-column signal
+        const val SIG_DOT = 6.5f
+        const val SIG_DOT_GAP = 4.5f
+        const val SIG_SEG_GAP = 3.6f
+        val SIG_TOP = floatArrayOf(7.5f, 9f, 15.5f, 20.5f)
+
+        // iOS Duo ring: battery arc around the Wi-Fi, signal dots in its gap
+        const val DUO_ANIM_MS = 2600L
+        const val DUO_R = 24f
+        const val DUO_STROKE = 6.6f
+        const val DUO_WIFI_SCALE = 0.56f
+        const val DUO_DOT = 5.2f
+        const val DUO_START = 155f
+        const val DUO_SWEEP = 232f
+        const val DUO_MIN_SWEEP = 22f
+        val DUO_DOT_ANGLES = floatArrayOf(121f, 98f, 82f, 59f)
     }
 }

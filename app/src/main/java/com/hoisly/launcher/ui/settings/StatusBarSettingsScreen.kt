@@ -1,6 +1,16 @@
 package com.hoisly.launcher.ui.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -98,14 +108,24 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
             }
             SectionFooter(stringResource(R.string.statusbar_color_footer))
         }
+        item { SectionHeader("Mode") }
+        item {
+            SettingsCard {
+                SwitchRow("Mode iOS Duo", prefs.duoMode, { v -> save { it.copy(duoMode = v) } })
+            }
+            SectionFooter("Wi-Fi di tengah, baterai melingkar di sekelilingnya (makin pendek sesuai persen), sinyal jadi titik-titik di bawah Wi-Fi. Ikon lain seperti mode pesawat ikut merapat dengan animasi.")
+        }
         item { SectionHeader(stringResource(R.string.statusbar_section_elements)) }
         item {
             SettingsCard {
                 SwitchRow(stringResource(R.string.statusbar_show_silent), prefs.showSilent, { v -> save { it.copy(showSilent = v) } })
                 SwitchRow(stringResource(R.string.statusbar_show_signal), prefs.showSignal, { v -> save { it.copy(showSignal = v) } })
+                if (prefs.showSignal) StyleChoiceRow(IconKind.Signal, stringResource(R.string.statusbar_signal_style), prefs.signalStyle) { v -> save { it.copy(signalStyle = v) } }
                 SwitchRow(stringResource(R.string.statusbar_show_network), prefs.showNetworkLabel, { v -> save { it.copy(showNetworkLabel = v) } })
                 SwitchRow(stringResource(R.string.statusbar_show_wifi), prefs.showWifi, { v -> save { it.copy(showWifi = v) } })
+                if (prefs.showWifi) StyleChoiceRow(IconKind.Wifi, stringResource(R.string.statusbar_wifi_style), prefs.wifiStyle) { v -> save { it.copy(wifiStyle = v) } }
                 SwitchRow(stringResource(R.string.statusbar_show_battery), prefs.showBattery, { v -> save { it.copy(showBattery = v) } })
+                if (prefs.showBattery) StyleChoiceRow(IconKind.Battery, stringResource(R.string.statusbar_battery_style), prefs.batteryStyle) { v -> save { it.copy(batteryStyle = v) } }
                 SwitchRow("Bluetooth", prefs.showBluetooth, { v -> save { it.copy(showBluetooth = v) } })
                 SwitchRow("Alarm", prefs.showAlarm, { v -> save { it.copy(showAlarm = v) } })
                 SwitchRow("Headphone", prefs.showHeadphones, { v -> save { it.copy(showHeadphones = v) } })
@@ -212,5 +232,51 @@ private fun PreviewStrip(prefs: StatusBarPreferences, background: Color, black: 
                 view.setBlackIcons(black, animate = false)
             },
         )
+    }
+}
+
+private enum class IconKind { Signal, Wifi, Battery }
+
+/** Icon designs directly under an element's switch: "Bawaan" keeps the original glyph, "iOS" is the reference design. */
+@Composable
+private fun StyleChoiceRow(kind: IconKind, title: String, selected: Int, onSelect: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = SettingsStyle.RowPadding, vertical = 10.dp)) {
+        Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Box(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf("Bawaan" to 0, "iOS" to 1).forEach { (label, style) ->
+                val on = selected == style
+                Column(
+                    Modifier.width(96.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.Black.copy(alpha = 0.28f))
+                        .border(BorderStroke(if (on) 2.dp else 1.dp, if (on) Color(0xFF30D158) else Color.White.copy(alpha = 0.16f)), RoundedCornerShape(14.dp))
+                        .clickable { onSelect(style) }
+                        .padding(bottom = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    AndroidView(
+                        modifier = Modifier.width(96.dp).height(34.dp),
+                        factory = { StatusBarView(it) },
+                        update = { view ->
+                            val pad = when (kind) { IconKind.Battery -> 34f; else -> 38f }
+                            view.state = PreviewState.copy(time = "", silent = false, doNotDisturb = false, charging = false, bluetooth = false, alarm = false, headphones = false, vpn = false, airplane = false, wifiConnected = true)
+                            view.applyPrefs(
+                                StatusBarPreferences(
+                                    showSilent = false, showNetworkLabel = false, showBluetooth = false, showAlarm = false, showHeadphones = false, showVpn = false,
+                                    showSignal = kind == IconKind.Signal, showWifi = kind == IconKind.Wifi, showBattery = kind == IconKind.Battery,
+                                    signalStyle = if (kind == IconKind.Signal) style else 0,
+                                    wifiStyle = if (kind == IconKind.Wifi) style else 0,
+                                    batteryStyle = if (kind == IconKind.Battery) style else 0,
+                                    sidePadding = pad,
+                                ),
+                            )
+                            view.setBlackIcons(false, animate = false)
+                        },
+                    )
+                    Text(label, color = Color.White.copy(alpha = if (on) 1f else 0.6f), fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                }
+            }
+        }
     }
 }

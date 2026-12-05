@@ -150,15 +150,6 @@ private fun bevelOverlay(glyph: Path, w: Int, h: Int, pad: Int, bw: Float, liqui
     c.restore()
     p.maskFilter = null
 
-    // 1b) Dark hairline just outside the edge: keeps the digits sharp on light wallpapers.
-    c.save()
-    c.clipOutPath(glyph)
-    p.style = Paint.Style.STROKE
-    p.strokeWidth = bevel * 0.8f
-    p.color = argb(0.34f, 0)
-    c.drawPath(glyph, p)
-    c.restore()
-
     c.save()
     c.clipPath(glyph)
     // 2) Top-lit sheen over the whole digit, so it has a body of its own on any wallpaper.
@@ -177,14 +168,6 @@ private fun bevelOverlay(glyph: Path, w: Int, h: Int, pad: Int, bw: Float, liqui
     p.color = argb(if (liquid) 0.55f else 0.60f, 0)
     c.drawPath(shade, p)
     p.maskFilter = null
-    // 4) Specular rim: crisp and thin, brightest top-left (the clip keeps only the inner half of the stroke).
-    p.style = Paint.Style.STROKE
-    p.strokeWidth = bevel * 0.9f
-    p.shader = LinearGradient(
-        0f, 0f, w.toFloat(), h.toFloat(),
-        intArrayOf(argb(1f * depth), argb(0.50f), argb(0.75f * depth)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
-    )
-    c.drawPath(glyph, p)
     c.restore()
     return bmp
 }
