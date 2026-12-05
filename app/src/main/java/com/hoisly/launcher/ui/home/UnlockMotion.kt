@@ -20,9 +20,10 @@ import kotlin.math.sqrt
  *   (about 180 ms).
  * - Home half, icons and widgets: everything starts about 3x too big and shrinks to 1x around the CENTRE OF THE
  *   SCREEN (so the grid is spread apart and the outer icons start off-screen). All elements start together but
- *   do not take the same time: the further DOWN an element sits, the shorter its zoom. Lower rows land first
- *   (about 0.3 s), the top row lands last (about 0.9 s), so the cascade runs from the bottom up and the top
- *   icons are "behind", exactly as in the recording.
+ *   do not take the same time: the further DOWN an element sits, the shorter its zoom. Lower rows land first,
+ *   the top row lands last, so the cascade runs from the bottom up and the top icons are "behind".
+ *   The shrink is an under-damped SPRING, not an ease: every element passes 1x, dips a few percent below it
+ *   (it "bounces" like on iOS) and then settles, see [bounce].
  * - Home half, dock: the dock does not zoom at all. It rises from below the screen on a damped spring that
  *   overshoots upwards by about 17 % of its travel and then settles.
  *
@@ -69,7 +70,7 @@ object UnlockMotion {
     private const val LOCK_MS = 180
 
     /** Length of the Home half in seconds; the progress value runs 0..1 linearly over it. */
-    const val HOME_TOTAL_S = 1.05f
+    const val HOME_TOTAL_S = 1.15f
 
     private const val LOCK_WALLPAPER_ZOOM = 0.12f
     private const val LOCK_CONTENT_SHRINK = 0.08f
@@ -81,15 +82,15 @@ object UnlockMotion {
 
     // Zoom duration of an element = ELEMENT_MIN_S below the row at ELEMENT_FULL_Y, growing with the square of how
     // far above that row it sits (fits the measured landings: 0.30 s lowest rows ... 0.90 s top row).
-    private const val ELEMENT_MIN_S = 0.15f
-    private const val ELEMENT_MAX_S = 0.90f
+    private const val ELEMENT_MIN_S = 0.32f
+    private const val ELEMENT_MAX_S = 1.00f
     private const val ELEMENT_K = 6.5f
     private const val ELEMENT_FULL_Y = 0.43f
 
     // Dock: damped spring fitted to the recording (first zero crossing 0.165 s, peak 0.25 s, overshoot 1.6 % of the
     // window height): damping ratio 0.485, 14.4 rad/s, starting 9.2 % of the window height below its rest position.
     private const val DOCK_TRAVEL = 0.092f
-    private const val DOCK_ZETA = 0.485f
+    private const val DOCK_ZETA = 0.42f
     private const val DOCK_OMEGA = 14.4f
 
     /** Blur of the lock picture at the end of the lock half and of the wallpaper copy at the start of Home's: equal, so there is no pop. */
@@ -111,7 +112,28 @@ object UnlockMotion {
         )
     }
 
-    private fun cube(x: Float): Float = x * x * x
+    // Bounce of the icons and widgets: an under-damped spring in NORMALISED time u = 0..1 (1 = the element's
+    // own duration). ζ = 0.72 gives an overshoot of about 4 % of the travel, i.e. with a 3x start the element dips
+    // to roughly 0.92x before it comes back to 1x. The spring first crosses 1x at u = 0.5 and has died away by u = 1.
+    private const val BOUNCE_ZETA = 0.72f
+    private const val BOUNCE_CROSS_U = 0.5f
+
+    /** Remaining distance to rest, 1 at u = 0, passes 0 at u = [BOUNCE_CROSS_U], goes slightly negative, ends at 0. */
+    fun bounce(u: Float): Float {
+        val x = unit(u)
+        if (x >= 1f) return 0f
+        val z = BOUNCE_ZETA
+        val root = sqrt(1f - z * z)
+        // first zero crossing of cos(wd t) + (z / root) sin(wd t) is at wd t = PI - atan(root / z)
+        val firstCross = (Math.PI.toFloat() - kotlin.math.atan(root / z))
+        val wd = firstCross / BOUNCE_CROSS_U
+        val w0 = wd / root
+        val raw = exp(-z * w0 * x) * (cos(wd * x) + (z / root) * sin(wd * x))
+        // the last few percent of the time fade the tiny residue away, so nothing pops when the animation ends
+        val tail = ((x - 0.8f) / 0.2f).coerceIn(0f, 1f)
+        val smooth = tail * tail * (3f - 2f * tail)
+        return raw * (1f - smooth)
+    }
 
     /** Seconds into the Home half for a linear [progress] 0..1. */
     fun homeSeconds(progress: Float): Float = unit(progress) * HOME_TOTAL_S
@@ -131,13 +153,13 @@ object UnlockMotion {
         if (rootWidth <= 0f || rootHeight <= 0f) return UnlockElementFx()
         val sec = homeSeconds(progress)
         val x = unit(sec / elementDuration(centerY / rootHeight))
-        val scale = 1f + (HOME_START_SCALE - 1f) * cube(1f - x)
+        val scale = 1f + (HOME_START_SCALE - 1f) * bounce(x)
         return UnlockElementFx(
             scale = scale,
             translationX = (scale - 1f) * (centerX - rootWidth / 2f),
             translationY = (scale - 1f) * (centerY - rootHeight / 2f),
             alpha = unit(sec / ALPHA_RAMP_S),
-            blurDp = HOME_BLUR_DP * (1f - unit(x / 0.45f)),
+            blurDp = HOME_BLUR_DP * (1f - unit(x / 0.35f)),
         )
     }
 
@@ -161,8 +183,8 @@ object UnlockMotion {
         val x = unit(sec / elementDuration(0.5f))
         val w = unit(sec / WALLPAPER_SETTLE_S)
         return UnlockHomeFx(
-            contentScale = 1f + (HOME_START_SCALE - 1f) * cube(1f - x),
-            contentBlurDp = HOME_BLUR_DP * (1f - unit(x / 0.45f)),
+            contentScale = 1f + (HOME_START_SCALE - 1f) * bounce(x),
+            contentBlurDp = HOME_BLUR_DP * (1f - unit(x / 0.35f)),
             contentAlpha = unit(sec / ALPHA_RAMP_S),
             contentTranslationYDp = 0f,
             wallpaperScale = 1f + LOCK_WALLPAPER_ZOOM * (1f - w) * (1f - w),

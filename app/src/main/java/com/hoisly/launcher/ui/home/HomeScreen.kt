@@ -248,6 +248,10 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         suspend fun playUnlock() {
             // One hand-off plays once: a cue that arrives while the spring is running is dropped.
             if (unlockActive.value) return
+            // iOS shows the main Home page the moment the phone unlocks: jump there instantly (no scroll
+            // animation) BEFORE anything moves, so a side page is never seen first.
+            val live = vm.settings.state.value
+            pager.scrollToPage(HomePages(vm.state.value.pages.size, live.homeBehavior.showToday, live.appLibrary).main(live.homeBehavior.mainPage))
             unlockActive.value = true
             try {
                 UnlockMotion.playHome(unlockProgress, speedPercent)
@@ -346,6 +350,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                             onEnterEdit = vm::enterEditMode,
                             onExitEdit = vm::exitEditMode,
                             modifier = Modifier
+                                .hideSidePageWhileUnlocking(unlockActive, page == pager.currentPage)
                                 .pageTransition(settings.pageTransition) { (page - pager.currentPage) - pager.currentPageOffsetFraction }
                                 .padding(top = editInset)
                                 .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility),
@@ -360,7 +365,9 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                             onViewChange = vm.library::setView,
                             callbacks = libraryCallbacks,
                             drag = drag,
-                            modifier = Modifier.padding(top = editInset)
+                            modifier = Modifier
+                                .hideSidePageWhileUnlocking(unlockActive, page == pager.currentPage)
+                                .padding(top = editInset)
                                 .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility),
                         )
                         return@HorizontalPager
@@ -386,9 +393,12 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                         behavior = settings.homeBehavior,
                         gesturesEnabled = !vm.globalGestureBlocked(drag),
                         onAction = { dispatcher.execute(it, vm.settings.state.value.appLibrary, vm.globalGestureBlocked(drag)) },
-                        unlockActive = unlockActive.value,
+                        // Only the page on screen plays the unlock motion; its neighbours (kept composed by
+                        // beyondViewportPageCount) would otherwise zoom in from the side.
+                        unlockActive = unlockActive.value && page == pager.currentPage,
                         unlockProgress = unlockProgress.value,
                         modifier = Modifier
+                            .hideSidePageWhileUnlocking(unlockActive, page == pager.currentPage)
                             .pageTransition(settings.pageTransition) {
                                 (page - pager.currentPage) - pager.currentPageOffsetFraction
                             }

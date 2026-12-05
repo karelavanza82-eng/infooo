@@ -36,15 +36,31 @@ class UnlockMotionTest {
         assertTrue(UnlockMotion.elementDuration(0.5f) < UnlockMotion.elementDuration(0.34f))
         assertTrue(UnlockMotion.elementDuration(0.34f) < UnlockMotion.elementDuration(0.24f))
         assertTrue(UnlockMotion.elementDuration(0.24f) < UnlockMotion.elementDuration(0.14f))
-        // halfway through the Home half a low row is done while the very top row (y = 0.08, the last to land)
-        // is still visibly zoomed. (A row at y = 0.14 is already at about 1.03x by then, so it is not a fit here.)
-        val mid = 0.5f
-        assertEquals(1f, UnlockMotion.elementFx(mid, 300f, 0.5f * h, w, h).scale, 1e-3f)
-        assertTrue(UnlockMotion.elementFx(mid, 300f, 0.08f * h, w, h).scale > 1.1f)
+        // early in the Home half the very top row (y = 0.08, the last to land) is still visibly zoomed and
+        // further out than the row below it, while a low row has already reached 1x and is bouncing back.
+        val early = 0.2f
+        assertTrue(UnlockMotion.elementFx(early, 300f, 0.08f * h, w, h).scale > 1.1f)
         assertTrue(
-            UnlockMotion.elementFx(mid, 300f, 0.08f * h, w, h).scale >
-                UnlockMotion.elementFx(mid, 300f, 0.14f * h, w, h).scale,
+            UnlockMotion.elementFx(early, 300f, 0.08f * h, w, h).scale >
+                UnlockMotion.elementFx(early, 300f, 0.14f * h, w, h).scale,
         )
+        assertTrue(UnlockMotion.elementFx(early, 300f, 0.5f * h, w, h).scale < 1.05f)
+    }
+
+    @Test
+    fun elementsBounceBelowRestAndSettle() {
+        assertEquals(1f, UnlockMotion.bounce(0f), 1e-4f)
+        assertEquals(0f, UnlockMotion.bounce(1f), 1e-4f)
+        var lowest = Float.MAX_VALUE
+        var u = 0f
+        while (u <= 1f) { lowest = minOf(lowest, UnlockMotion.bounce(u)); u += 0.005f }
+        // 3x start: the element dips to about 0.92x - visibly "mentul", but not wobbly.
+        val dipScale = 1f + 2f * lowest
+        assertTrue("should dip below 1x (was $dipScale)", dipScale < 0.97f)
+        assertTrue("dip stays gentle (was $dipScale)", dipScale > 0.85f)
+        // it reaches 1x for the first time around the middle of its own duration
+        assertTrue(UnlockMotion.bounce(0.4f) > 0f)
+        assertTrue(UnlockMotion.bounce(0.6f) < 0f)
     }
 
     @Test

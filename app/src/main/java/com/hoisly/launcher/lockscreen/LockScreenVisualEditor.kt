@@ -104,7 +104,7 @@ internal fun LockScreenVisualEditor(
 
     LaunchedEffect(prefs.is24Hour) {
         while (true) {
-            clockText = SimpleDateFormat(if (prefs.is24Hour) "HH:mm" else "h:mm", Locale.getDefault()).format(Date())
+            clockText = SimpleDateFormat(if (prefs.is24Hour) "HH:mm" else "hh:mm", Locale.getDefault()).format(Date())
             delay(1_000)
         }
     }

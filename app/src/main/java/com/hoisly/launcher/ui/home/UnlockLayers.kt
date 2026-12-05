@@ -67,3 +67,11 @@ internal fun UnlockWallpaperLayer(
             },
     )
 }
+
+/**
+ * While the unlock animation plays, every pager page that is NOT the visible one is fully transparent, so
+ * a neighbouring page can never show up on the main screen during the zoom (it is only kept composed for
+ * swiping). Read in the layer block, so it costs no recomposition.
+ */
+internal fun Modifier.hideSidePageWhileUnlocking(active: State<Boolean>, isCurrent: Boolean): Modifier =
+    graphicsLayer { if (active.value && !isCurrent) alpha = 0f }

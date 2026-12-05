@@ -11,11 +11,13 @@ class LockScreenModelTest {
     }
 
     @Test
-    fun twelveHourClockHasNoLeadingZeroAndMidnightIsTwelve() {
+    fun twelveHourClockAlsoPadsHoursAndMidnightIsTwelve() {
         assertEquals(ClockParts("12", "05"), clockParts(0, 5, false))
         assertEquals(ClockParts("12", "00"), clockParts(12, 0, false))
-        assertEquals(ClockParts("1", "30"), clockParts(13, 30, false))
-        assertEquals("3:50", clockParts(15, 50, false).text)
+        assertEquals(ClockParts("01", "30"), clockParts(13, 30, false))
+        assertEquals("03:50", clockParts(15, 50, false).text)
+        assertEquals("03:01", clockParts(3, 1, false).text)
+        assertEquals("04:23", clockParts(4, 23, false).text)
     }
 
     @Test

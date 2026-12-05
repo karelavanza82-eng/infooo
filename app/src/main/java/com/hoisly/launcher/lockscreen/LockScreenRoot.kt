@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -65,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -141,9 +145,17 @@ private const val REF_WIDTH_DP = 390f
 private const val REF_HEIGHT_DP = 844f
 private const val MIN_SCALE = 0.72f
 private const val MAX_SCALE = 1.35f
+/** Space (dp) kept free at the top for the island overlay: it ends about 11 + 31 + 6 dp below the screen edge. */
+private const val LOCK_TOP_SAFE_DP = 54f
 
 @Composable
 private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSignal: Int, exit: UnlockExit?, onExitDone: () -> Unit) {
+    // Read here, before the content column consumes the insets (inside it they would read as 0).
+    val reportedTop = maxOf(
+        WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+        WindowInsets.displayCutout.asPaddingValues().calculateTopPadding(),
+    )
+    val islandClearance = (LOCK_TOP_SAFE_DP.dp - reportedTop).coerceAtLeast(0.dp)
     val context = LocalContext.current
     val launcherSettings by LauncherSettings.get(context).state.collectAsState()
     val activeGlassMode = resolveGlassMode(launcherSettings.glassMode, Build.VERSION.SDK_INT, isLiquidGlassReady())
@@ -356,7 +368,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // Only the height changes: the clock keeps its size and shape, it is just lowered (see settings).
-                Spacer(Modifier.height(8.dp + prefs.clockOffsetY.dp))
+                // The Dynamic Island overlay hangs below the status bar on most phones and used to cover the lock icon
+                // and the date. Whatever the device reports, the block starts at least LOCK_TOP_SAFE_DP from the top.
+                Spacer(Modifier.height(8.dp + islandClearance + prefs.clockOffsetY.dp))
                 if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                     Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.height(6.dp))
