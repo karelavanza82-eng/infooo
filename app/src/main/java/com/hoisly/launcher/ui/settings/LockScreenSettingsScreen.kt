@@ -1,6 +1,12 @@
 package com.hoisly.launcher.ui.settings
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
+import com.hoisly.launcher.lockscreen.LockScreenActivity
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +63,28 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                 )
             }
             SectionFooter("Geser ke atas atau ketuk cincin sidik jari untuk membuka.")
+        }
+        item {
+            SettingsCard {
+                NavRow(Icons.Rounded.PlayArrow, "Preview Lock Screen", onClick = {
+                    val intent = Intent(context, LockScreenActivity::class.java)
+                        .putExtra(LockScreenActivity.EXTRA_PREVIEW, true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { context.startActivity(intent) }
+                })
+                val overlayOk = Settings.canDrawOverlays(context)
+                NavRow(
+                    Icons.Rounded.Settings,
+                    "Izin tampil di atas aplikasi lain",
+                    value = if (overlayOk) "Aktif" else "Belum aktif",
+                    onClick = {
+                        val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        runCatching { context.startActivity(i) }
+                    },
+                )
+            }
+            SectionFooter("Status terakhir: $status\n\nKalau lockscreen tidak muncul saat layar menyala, aktifkan izin \"tampil di atas aplikasi lain\" dan pastikan layanan Aksesibilitas Hoisly menyala.")
         }
         item {
             SettingsCard {

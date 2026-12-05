@@ -1,4 +1,36 @@
-# Patch Hoisly Keyboard
+# Patch Hoisly Gabungan (Keyboard + Lock Screen + Strip Landscape)
+
+Salin isi folder ini ke root proyek (timpa file yang sama). Belum di-build / diuji di HP: cek compile dulu.
+
+## A. Strip landscape (ShadeService.kt)
+Pengaturan: "Nonaktifkan strip di landscape" (Control Center > tampilan).
+- OFF: di landscape, 1x swipe turun di area strip kanan atas memunculkan status bar Hoisly. Setelah itu cukup TAP strip untuk buka Control Center. Kalau tidak di-tap, status bar otomatis hilang lagi setelah 6 detik.
+- ON: tidak ada strip sama sekali di landscape (Control Center dan Recent Apps), tidak ada swipe, tidak ada area sentuh. Aman untuk game.
+Bug yang diperbaiki:
+1. Strip dibuat tidak bisa disentuh sebelum status bar muncul, padahal status bar baru muncul kalau strip di-swipe. Jadi mode OFF tidak pernah bisa jalan. Sekarang area swipe tetap bisa disentuh (tak terlihat).
+2. Logika "gated" salah membaca pengaturan ON sebagai mode swipe-dulu. Sekarang ON = benar-benar mati.
+3. Update flag sentuh hanya dilakukan kalau berubah (tidak spam updateViewLayout).
+
+## A2. Strip bisa ditaruh di mana saja (ShadeService.kt, ControlCenterPreferences.kt, ControlCenterAppearanceSettingsScreen.kt)
+- Pengaturan > Strip & Recent Apps > "Posisi bebas" (untuk strip Control Center dan strip Recent Apps, terpisah).
+- Cara cepat: TAHAN strip sekitar setengah detik sampai bergetar dan menebal, lalu geser ke mana saja dan lepas. Posisi tersimpan otomatis.
+- Cara presisi: slider posisi mendatar dan tegak (0-100% layar).
+- Tap, swipe, dan ketuk dua kali tetap berfungsi seperti biasa. Posisi dipakai di portrait dan landscape (berbasis persen layar).
+- Di landscape mode swipe-dulu, strip yang belum muncul tidak bisa dipindah (supaya tidak kegeser saat ngegame).
+
+## A3. Diagnosa font sistem (FontDiagnostic.kt + layar Strip & Recent Apps)
+Tombol "Salin laporan diagnosa font" (butuh Shizuku): membaca info font/emoji HP (read-only) dan menyalin ke clipboard. Dipakai untuk menyiapkan emoji sistem tanpa zFont. Cara: pasang emoji iOS lewat zFont dulu, jalankan diagnosa, tempel hasilnya ke chat.
+
+## B. Lockscreen muncul sendiri saat ngegame (ScreenStateController.kt)
+Saat layanan Aksesibilitas Hoisly tersambung ulang (sering terjadi di game karena RAM), kode memanggil showIfNeeded tanpa cek keyguard, jadi lockscreen Hoisly menimpa game. Sekarang jalur itu memakai requireLocked = true: hanya tampil kalau HP memang sedang terkunci. Jalur SCREEN_ON biasa tidak diubah.
+
+## C. Menu Lock Screen (LockScreenSettingsScreen.kt + AndroidManifest.xml)
+- Tombol "Preview Lock Screen".
+- Baris "Izin tampil di atas aplikasi lain" (izin SYSTEM_ALERT_WINDOW ditambah di manifest) supaya Android tidak memblokir lockscreen dari background.
+- Teks "Status terakhir" untuk melihat kenapa lockscreen gagal muncul.
+- Kalau lockscreen belum muncul: aktifkan izin di atas, pastikan layanan Aksesibilitas Hoisly menyala.
+
+## D. Keyboard (patch sebelumnya, tidak berubah)
 
 Salin isi folder ini ke root proyek (timpa file yang sama).
 

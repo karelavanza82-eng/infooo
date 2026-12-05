@@ -9,6 +9,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +39,7 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
     val value by ControlCenterPreferences.state.collectAsState()
     val save: ((ControlCenterPreferences) -> ControlCenterPreferences) -> Unit =
         { change -> ControlCenterPreferences.update(context, change) }
+    val scope = rememberCoroutineScope()
 
     SettingsPage(title = "Strip & Recent Apps", onBack = onBack) {
         item {
@@ -57,6 +60,16 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                 if (value.handleEnabled) {
                     PrefSlider("Panjang strip Control Center", value.handleLength, ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH, { "${it.roundToInt()} dp" }) { v -> save { it.copy(handleLength = v) } }
                     PrefSlider("Transparansi strip Control Center", value.handleAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(handleAlpha = v) } }
+                    SwitchRow(
+                        title = "Posisi bebas",
+                        description = "Taruh strip di mana saja. Tahan strip setengah detik sampai bergetar, lalu geser ke tempat yang kamu mau. Atau pakai slider di bawah.",
+                        checked = value.handleFree,
+                        onCheckedChange = { v -> save { it.copy(handleFree = v) } },
+                    )
+                    if (value.handleFree) {
+                        PrefSlider("Posisi mendatar strip Control Center", value.handleX, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(handleX = v) } }
+                        PrefSlider("Posisi tegak strip Control Center", value.handleY, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(handleY = v) } }
+                    }
                 }
             }
         }
@@ -78,12 +91,24 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                     )
                     PrefSlider("Panjang strip Recent Apps", value.recentsLength, ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsLength = v) } }
                     PrefSlider("Transparansi strip Recent Apps", value.recentsAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(recentsAlpha = v) } }
-                    SegmentedControl(
-                        options = listOf("Kiri", "Tengah"),
-                        selectedIndex = value.recentsPosition,
-                        onSelect = { i -> save { it.copy(recentsPosition = i) } },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    if (!value.recentsFree) {
+                        SegmentedControl(
+                            options = listOf("Kiri", "Tengah"),
+                            selectedIndex = value.recentsPosition,
+                            onSelect = { i -> save { it.copy(recentsPosition = i) } },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                    SwitchRow(
+                        title = "Posisi bebas",
+                        description = "Taruh strip Recent Apps di mana saja. Tahan strip setengah detik lalu geser, atau pakai slider.",
+                        checked = value.recentsFree,
+                        onCheckedChange = { v -> save { it.copy(recentsFree = v) } },
                     )
+                    if (value.recentsFree) {
+                        PrefSlider("Posisi mendatar strip Recent Apps", value.recentsX, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(recentsX = v) } }
+                        PrefSlider("Posisi tegak strip Recent Apps", value.recentsY, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(recentsY = v) } }
+                    }
                 }
             }
         }
@@ -128,6 +153,23 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                 PrefSlider("Geser atas / bawah", value.offsetY, -48f..48f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(offsetY = v) } }
                 PrefSlider("Bulat sudut panel", value.panelCornerRadius, 16f..48f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(panelCornerRadius = v) } }
             }
+        }
+        item {
+            SectionHeader("Diagnosa font sistem")
+            SectionFooter("Untuk menyiapkan emoji sistem tanpa zFont. Hanya membaca info HP lewat Shizuku, tidak mengubah apa pun. Tombol di bawah menyalin laporan ke clipboard, lalu tempel ke chat.")
+            Spacer(Modifier.height(8.dp))
+            PrimaryButton(
+                "Salin laporan diagnosa font",
+                enabled = Shell.available(),
+                onClick = {
+                    scope.launch {
+                        val report = FontDiagnostic.collect()
+                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("hoisly-font-diagnostic", report))
+                        android.widget.Toast.makeText(context, "Laporan disalin (" + report.length + " karakter). Tempel ke chat.", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                },
+            )
         }
         item {
             Spacer(Modifier.height(16.dp))

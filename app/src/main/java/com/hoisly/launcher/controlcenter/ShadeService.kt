@@ -124,16 +124,6 @@ open class ShadeService : AccessibilityService(), TileHost {
         scope.launch { blurredWallpaper() } // warm the cache so the first open is instant
         scope.launch { ControlCenterPreferences.state.collect { prefs ->
             if (!prefs.controlCenterEnabled && ::controller.isInitialized) controller.closeNow()
-            // Turning the landscape strip lock on must also clear any previous first-swipe reveal.
-            if (prefs.disableStripsInLandscape &&
-                resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
-                statusBarRevealed
-            ) {
-                statusBarRevealed = false
-                com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(
-                    controller.isOpen || controller.expansion.value > 0.01f,
-                )
-            }
             applyHandleGeometry()
             updateHandle()
             if (::shadeRoot.isInitialized) applyBlur(controller.expansion.value)
@@ -148,7 +138,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         // Reboot / service restart: the screen-on broadcast already happened before this service existed, so
         // without this the lock screen would only appear after the NEXT screen-on. Show it right now instead.
         com.hoisly.launcher.lockscreen.ScreenStateController.start(this)
-        com.hoisly.launcher.lockscreen.ScreenStateController.showIfNeeded(this)
+        com.hoisly.launcher.lockscreen.ScreenStateController.showIfNeeded(this, requireLocked = true)
 
         scope.launch {
             snapshotFlow { controller.expansion.value }.collect { expansion ->
@@ -333,6 +323,75 @@ open class ShadeService : AccessibilityService(), TileHost {
         }
     }
 
+    /** Puts an overlay window so that its centre is at (fx, fy) of the screen, kept fully on screen. */
+    private fun placeFree(p: WindowManager.LayoutParams, fx: Float, fy: Float) {
+        val dm = resources.displayMetrics
+        p.gravity = Gravity.TOP or Gravity.START
+        p.x = (fx * dm.widthPixels - p.width / 2f).roundToInt().coerceIn(0, (dm.widthPixels - p.width).coerceAtLeast(0))
+        p.y = (fy * dm.heightPixels - p.height / 2f).roundToInt().coerceIn(0, (dm.heightPixels - p.height).coerceAtLeast(0))
+    }
+
+    /**
+     * Long press (~0.5 s, the strip thickens and the phone vibrates) then drag moves a strip anywhere on
+     * screen; the drop position is saved. A normal tap, swipe or double tap is never affected.
+     */
+    private inner class StripDragger(
+        private val view: View,
+        private val cue: View,
+        private val params: () -> WindowManager.LayoutParams,
+        private val canMove: () -> Boolean,
+        private val onDrop: (Float, Float) -> Unit,
+    ) {
+        private val touchSlop = ViewConfiguration.get(this@ShadeService).scaledTouchSlop
+        private var downX = 0f
+        private var downY = 0f
+        private var active = false
+        private val begin = Runnable {
+            if (canMove()) {
+                active = true
+                view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                cue.alpha = 1f
+                cue.animate().scaleY(2.4f).setDuration(120).start()
+            }
+        }
+
+        fun down(e: MotionEvent) {
+            active = false
+            downX = e.rawX
+            downY = e.rawY
+            view.postDelayed(begin, 550L)
+        }
+
+        /** True while a drag is in progress (the event is consumed). */
+        fun move(e: MotionEvent): Boolean {
+            if (!active) {
+                if (abs(e.rawX - downX) > touchSlop || abs(e.rawY - downY) > touchSlop) view.removeCallbacks(begin)
+                return false
+            }
+            val p = params()
+            val dm = resources.displayMetrics
+            p.gravity = Gravity.TOP or Gravity.START
+            p.x = (e.rawX - p.width / 2f).roundToInt().coerceIn(0, (dm.widthPixels - p.width).coerceAtLeast(0))
+            p.y = (e.rawY - p.height / 2f).roundToInt().coerceIn(0, (dm.heightPixels - p.height).coerceAtLeast(0))
+            try { wm.updateViewLayout(view, p) } catch (_: Exception) {}
+            return true
+        }
+
+        /** True if this gesture was a drag, so the caller must not treat it as a tap or swipe. */
+        fun up(e: MotionEvent, canceled: Boolean = false): Boolean {
+            view.removeCallbacks(begin)
+            if (!active) return false
+            active = false
+            cue.animate().scaleY(1f).setDuration(120).start()
+            if (!canceled) {
+                val dm = resources.displayMetrics
+                onDrop((e.rawX / dm.widthPixels).coerceIn(0f, 1f), (e.rawY / dm.heightPixels).coerceIn(0f, 1f))
+            }
+            updateHandle()
+            return true
+        }
+    }
+
     /**
      * A thin line under the status bar icons (right side). One tap opens the panel: no swipe, no zone
      * that covers an app's toolbar, and SystemUI's own shade is never involved. Works in portrait and
@@ -355,10 +414,22 @@ open class ShadeService : AccessibilityService(), TileHost {
         val slop = ViewConfiguration.get(this).scaledTouchSlop
         var downX = 0f
         var downY = 0f
+        val handleDrag = StripDragger(
+            view = handle,
+            cue = handlePill,
+            params = { handleParams },
+            canMove = {
+                val p = ControlCenterPreferences.state.value
+                p.handleEnabled && !(landscapeGated() && !statusBarRevealed)
+            },
+            onDrop = { fx, fy -> ControlCenterPreferences.update(this) { it.copy(handleFree = true, handleX = fx, handleY = fy) } },
+        )
         handle.setOnTouchListener { v, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY }
-                MotionEvent.ACTION_UP -> {
+                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; handleDrag.down(e) }
+                MotionEvent.ACTION_MOVE -> handleDrag.move(e)
+                MotionEvent.ACTION_CANCEL -> handleDrag.up(e, canceled = true)
+                MotionEvent.ACTION_UP -> if (!handleDrag.up(e)) {
                     val dy = e.rawY - downY
                     val dx = e.rawX - downX
                     if (dy > slop * 2 && dy > kotlin.math.abs(dx)) onHandleSwipe()
@@ -386,8 +457,17 @@ open class ShadeService : AccessibilityService(), TileHost {
     /** True while Hoisly's status bar is kept on screen in landscape (it stays until the strip is tapped). */
     private var statusBarRevealed = false
 
+    /** Hides the revealed Hoisly status bar again if nobody tapped the strip (no leftover bar over a game). */
+    private val hideRevealRunnable = Runnable {
+        if (statusBarRevealed && !controller.isOpen) setStatusBarRevealed(false)
+    }
+
     private fun setStatusBarRevealed(on: Boolean) {
         statusBarRevealed = on
+        if (::handle.isInitialized) {
+            handle.removeCallbacks(hideRevealRunnable)
+            if (on) handle.postDelayed(hideRevealRunnable, 6000L)
+        }
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(
             landscape && (on || controller.isOpen || controller.expansion.value > 0.01f),
@@ -397,10 +477,9 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     /** Landscape with Hoisly's status bar hidden at rest (games etc.): the strip must be "unlocked" by a swipe first. */
     private fun landscapeGated(): Boolean {
-        // This gate is only the original two-stage reveal behavior when the Hoisly bar
-        // is hidden at rest. The separate disable setting must never trigger a reveal.
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        return landscape && barHiddenAtRestInLandscape()
+        // Strips switched off in landscape = no strip at all, so there is nothing to "unlock" either.
+        return landscape && !ControlCenterPreferences.state.value.disableStripsInLandscape && barHiddenAtRestInLandscape()
     }
 
     private fun stripsDisabledInLandscape(): Boolean =
@@ -419,8 +498,6 @@ open class ShadeService : AccessibilityService(), TileHost {
      * visible/tappable. Portrait ignores swipes; the Control Center is opened by tapping the strip.
      */
     private fun onHandleSwipe() {
-        // When disabled in landscape, even the first swipe is ignored completely.
-        if (stripsDisabledInLandscape()) return
         if (landscapeGated() && !statusBarRevealed) setStatusBarRevealed(true)
     }
 
@@ -457,6 +534,9 @@ open class ShadeService : AccessibilityService(), TileHost {
             (handlePill.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (length * d).roundToInt(); handlePill.layoutParams = it }
         }
         handleParams.y = (statusBarHeight() - 14 * d).roundToInt().coerceAtLeast(0)
+        val free = ControlCenterPreferences.state.value
+        if (free.handleFree) placeFree(handleParams, free.handleX, free.handleY)
+        else handleParams.gravity = Gravity.TOP or Gravity.END
         if (attach && ::handle.isInitialized && handle.isAttachedToWindow) {
             try { wm.updateViewLayout(handle, handleParams) } catch (_: Exception) {}
         }
@@ -476,10 +556,15 @@ open class ShadeService : AccessibilityService(), TileHost {
         // GONE alone is not sufficient for every OEM WindowManager: explicitly remove this
         // overlay from input dispatch while disabled/hidden (especially in landscape games).
         if (::handleParams.isInitialized && handle.isAttachedToWindow) {
-            val touchable = show && !(landscapeGated() && !statusBarRevealed)
-            handleParams.flags = if (touchable) handleParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            // The invisible strip must stay touchable while the bar is still hidden: the reveal swipe lands
+            // on it (a tap there does nothing, see onHandleTap). Only when strips are off is it untouchable.
+            val touchable = show
+            val newFlags = if (touchable) handleParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
                 else handleParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            try { wm.updateViewLayout(handle, handleParams) } catch (_: Exception) {}
+            if (newFlags != handleParams.flags) {
+                handleParams.flags = newFlags
+                try { wm.updateViewLayout(handle, handleParams) } catch (_: Exception) {}
+            }
         }
         updateRecents()
     }
@@ -515,10 +600,20 @@ open class ShadeService : AccessibilityService(), TileHost {
         var lastTapAt = 0L
         var lastX = 0f
         var lastY = 0f
+        val recentsDrag = StripDragger(
+            view = recents,
+            cue = recentsPill,
+            params = { recentsParams },
+            canMove = {
+                ControlCenterPreferences.state.value.recentsEnabled && !(landscapeGated() && !statusBarRevealed)
+            },
+            onDrop = { fx, fy -> ControlCenterPreferences.update(this) { it.copy(recentsFree = true, recentsX = fx, recentsY = fy) } },
+        )
         recents.setOnTouchListener { v, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY }
-                MotionEvent.ACTION_UP -> {
+                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; recentsDrag.down(e) }
+                MotionEvent.ACTION_MOVE -> recentsDrag.move(e)
+                MotionEvent.ACTION_UP -> if (!recentsDrag.up(e)) {
                     val moved = abs(e.rawX - downX) > slop * 2 || abs(e.rawY - downY) > slop * 2
                     if (moved) {
                         lastTapAt = 0L
@@ -537,7 +632,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                         }
                     }
                 }
-                MotionEvent.ACTION_CANCEL -> lastTapAt = 0L
+                MotionEvent.ACTION_CANCEL -> { lastTapAt = 0L; recentsDrag.up(e, canceled = true) }
             }
             true
         }
@@ -558,7 +653,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     private fun openRecents() {
-        if (keyguard.isKeyguardLocked || stripsDisabledInLandscape()) return
+        if (keyguard.isKeyguardLocked) return
         if (landscapeGated() && !statusBarRevealed) return
         if (controller.isOpen) controller.closeNow()
         if (switcherState.shown) { hideSwitcher(); return }
@@ -742,6 +837,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         recentsParams.x = if (center) 0 else (12 * d).roundToInt()
         recentsParams.width = ((prefs.recentsLength + 24f) * d).roundToInt()
         recentsParams.y = (statusBarHeight() - 14 * d).roundToInt().coerceAtLeast(0)
+        if (prefs.recentsFree) placeFree(recentsParams, prefs.recentsX, prefs.recentsY)
         if (::recentsPill.isInitialized) {
             (recentsPill.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (prefs.recentsLength * d).roundToInt(); recentsPill.layoutParams = it }
         }
@@ -761,9 +857,12 @@ open class ShadeService : AccessibilityService(), TileHost {
         // Independent touch gating for Recent Apps; never leave an invisible input-capturing window.
         if (::recentsParams.isInitialized && recents.isAttachedToWindow) {
             val touchable = show && !(landscapeGated() && !statusBarRevealed)
-            recentsParams.flags = if (touchable) recentsParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            val newFlags = if (touchable) recentsParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
                 else recentsParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            try { wm.updateViewLayout(recents, recentsParams) } catch (_: Exception) {}
+            if (newFlags != recentsParams.flags) {
+                recentsParams.flags = newFlags
+                try { wm.updateViewLayout(recents, recentsParams) } catch (_: Exception) {}
+            }
         }
     }
 

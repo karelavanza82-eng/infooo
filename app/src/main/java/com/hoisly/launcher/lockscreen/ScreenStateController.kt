@@ -27,7 +27,7 @@ object ScreenStateController {
     private const val TAG = "ScreenState"
 
     /** Gap before the single re-check when the keyguard flag was not up yet at SCREEN_ON. */
-    private const val RECHECK_DELAY_MS = 100L
+    private const val RECHECK_DELAY_MS = 10L
 
     /** Snapshot of the device at one moment. */
     data class State(val interactive: Boolean, val keyguardLocked: Boolean)
@@ -95,8 +95,11 @@ object ScreenStateController {
      * Shows the lock screen if the device is locked right now and the lock screen is not already up.
      * Also used after the service (re)starts, because the SCREEN_ON broadcast of that moment was missed.
      */
-    fun showIfNeeded(context: Context): Boolean {
+    fun showIfNeeded(context: Context, requireLocked: Boolean = false): Boolean {
         val app = context.applicationContext
+        // requireLocked: used when the accessibility service (re)connects. Then there is no SCREEN_ON event,
+        // and an unlocked phone (for example mid-game) must never get the lock screen on top.
+        if (requireLocked && !snapshot(app).keyguardLocked) return false
         if (!shouldShow(app)) return false
         return launch(app)
     }
@@ -108,12 +111,10 @@ object ScreenStateController {
             LockScreenPreferences.lastLaunch.value = "Hoisly lock screen is switched off in settings"
             return false
         }
-        // Only show Hoisly's lock screen when Android confirms the device is actually locked.
-        // SCREEN_ON alone is not enough: games and OEM overlays can cause extra screen-on events.
-        // A delayed re-check below gives slower ROMs time to update the keyguard state.
+        // Do not require isKeyguardLocked: several ROMs (HiOS / XOS) raise it late or never report it, which
+        // hid the lock screen entirely. The Activity itself never unlocks anything; Android still decides.
         if (LockScreenPreferences.visible) return false
-        val deviceState = snapshot(app)
-        return deviceState.interactive && deviceState.keyguardLocked
+        return snapshot(app).interactive
     }
 
     private fun handle(app: Context, action: String?) {

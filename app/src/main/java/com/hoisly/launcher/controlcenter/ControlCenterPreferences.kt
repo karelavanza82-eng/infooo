@@ -45,6 +45,14 @@ data class ControlCenterPreferences(
     val handleEnabled: Boolean = true,
     /** Disable both touch overlays in landscape (gaming) mode. */
     val disableStripsInLandscape: Boolean = true,
+    /** Free placement of the Control Center strip: centre of the strip as a fraction (0..1) of the screen. */
+    val handleFree: Boolean = false,
+    val handleX: Float = 0.8f,
+    val handleY: Float = 0.05f,
+    /** Free placement of the Recent Apps strip, same idea. */
+    val recentsFree: Boolean = false,
+    val recentsX: Float = 0.2f,
+    val recentsY: Float = 0.05f,
 ) {
     companion object {
         const val DEFAULT_DIM = 0.10f
@@ -81,6 +89,12 @@ data class ControlCenterPreferences(
                 controlCenterEnabled = p.getBoolean("cc_enabled", true),
                 handleEnabled = p.getBoolean("handle_enabled", true),
                 disableStripsInLandscape = p.getBoolean("strips_disable_landscape", true),
+                handleFree = p.getBoolean("handle_free", false),
+                handleX = p.getFloat("handle_x", 0.8f).coerceIn(0f, 1f),
+                handleY = p.getFloat("handle_y", 0.05f).coerceIn(0f, 1f),
+                recentsFree = p.getBoolean("recents_free", false),
+                recentsX = p.getFloat("recents_x", 0.2f).coerceIn(0f, 1f),
+                recentsY = p.getFloat("recents_y", 0.05f).coerceIn(0f, 1f),
                 backgroundDim = p.getFloat("background_dim", DEFAULT_DIM).coerceIn(0f, MAX_DIM),
                 backgroundMode = p.getInt("background_mode", 1).coerceIn(0, 2),
                 blurIntensity = p.getFloat("blur_intensity", 0.72f).coerceIn(0f, 1f),
@@ -103,6 +117,10 @@ data class ControlCenterPreferences(
                     recentsAlpha = it.recentsAlpha.coerceIn(0f, 1f),
                     recentsLength = it.recentsLength.coerceIn(MIN_HANDLE_LENGTH, MAX_HANDLE_LENGTH),
                     recentsPosition = it.recentsPosition.coerceIn(RECENTS_LEFT, RECENTS_CENTER),
+                    handleX = it.handleX.coerceIn(0f, 1f),
+                    handleY = it.handleY.coerceIn(0f, 1f),
+                    recentsX = it.recentsX.coerceIn(0f, 1f),
+                    recentsY = it.recentsY.coerceIn(0f, 1f),
                     panelCornerRadius = it.panelCornerRadius.coerceIn(16f, 48f),
                     panelOpacity = it.panelOpacity.coerceIn(0.45f, 1f),
                     indicatorColor = it.indicatorColor.coerceIn(0, 3),
@@ -124,6 +142,12 @@ data class ControlCenterPreferences(
                 .putBoolean("cc_enabled", next.controlCenterEnabled)
                 .putBoolean("handle_enabled", next.handleEnabled)
                 .putBoolean("strips_disable_landscape", next.disableStripsInLandscape)
+                .putBoolean("handle_free", next.handleFree)
+                .putFloat("handle_x", next.handleX)
+                .putFloat("handle_y", next.handleY)
+                .putBoolean("recents_free", next.recentsFree)
+                .putFloat("recents_x", next.recentsX)
+                .putFloat("recents_y", next.recentsY)
                 .putFloat("background_dim", next.backgroundDim.coerceIn(0f, MAX_DIM))
                 .putInt("background_mode", next.backgroundMode.coerceIn(0, 2))
                 .putFloat("blur_intensity", next.blurIntensity.coerceIn(0f, 1f))
