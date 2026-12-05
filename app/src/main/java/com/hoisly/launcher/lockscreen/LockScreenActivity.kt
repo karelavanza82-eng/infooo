@@ -74,6 +74,8 @@ class LockScreenActivity : ComponentActivity() {
         if (exitStarted || closed) return
         exitStarted = true
         LockScreenPreferences.sessionActive = false
+        // A Spotify / TikTok shortcut was tapped: Android has just been unlocked, so open that app now.
+        pendingApp?.let { app -> pendingApp = null; runCatching { startActivity(app) } }
         val settings = LauncherSettings.get(this).state.value
         UnlockHandoff.arm()
         unlockExit = UnlockExit(settings.animationSpeedPercent)
@@ -150,6 +152,7 @@ class LockScreenActivity : ComponentActivity() {
                     unlock = { requestSystemUnlock() },
                     toggleTorch = { toggleTorch() },
                     openCamera = { openCamera() },
+                    openApp = { packages -> prepareApp(packages) },
                 ),
                 torchOn = torchOn,
                 settingsSignal = settingsSignal,
@@ -227,6 +230,25 @@ class LockScreenActivity : ComponentActivity() {
         if (!started) Toast.makeText(this, "No camera app found", Toast.LENGTH_SHORT).show()
     }
 
+    /** The app a lock-screen shortcut should open once the device is unlocked (see [beginUnlockExit]). */
+    private var pendingApp: Intent? = null
+
+    /**
+     * Remembers the first installed app of [packages] for after the unlock. An empty list forgets it (the PIN
+     * screen was dismissed). Returns false, with a message, when none of the apps is installed.
+     */
+    private fun prepareApp(packages: List<String>): Boolean {
+        pendingApp = null
+        if (packages.isEmpty()) return false
+        val intent = packages.firstNotNullOfOrNull { packageManager.getLaunchIntentForPackage(it) }
+        if (intent == null) {
+            Toast.makeText(this, "App is not installed", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        pendingApp = intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return true
+    }
+
     private fun requestSystemUnlock() {
         val keyguard = getSystemService(KeyguardManager::class.java)
         if (keyguard?.isKeyguardLocked != true) {
@@ -240,6 +262,7 @@ class LockScreenActivity : ComponentActivity() {
 
             override fun onDismissCancelled() {
                 // Stay on the Hoisly screen; Android keeps the device protected.
+                pendingApp = null
             }
 
             override fun onDismissError() {

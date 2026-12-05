@@ -99,13 +99,15 @@ class LockActions(
     val unlock: () -> Unit,
     val toggleTorch: () -> Unit,
     val openCamera: () -> Unit,
+    /** Remembers an app (first installed package) to open once the device is unlocked; false if none is installed. */
+    val openApp: (List<String>) -> Boolean,
 )
 
 /**
  * The Hoisly lock screen — one fixed look copied from the "PRESET V11 iOS GLASS" KLCK preset:
  * lock icon, "Senin, 2 Nov" date, the huge tall glass clock, the battery widget with the phone's
  * type name, glass music widget, stacked scrolling notifications on blurred wallpaper, fingerprint
- * ring, flashlight / "● N Notification" / camera and the home bar.
+ * ring (removed), flashlight / "● N Notification" / camera and the home bar.
  *
  * The lock-screen appearance is fixed; customization controls are intentionally unavailable.
  */
@@ -264,7 +266,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     // but the full-screen wallpaper must not inherit the notification blur.
                     wallpaper = wallpaper,
                     onAuthenticated = { showPinGate = false; actions.unlock() },
-                    onDismiss = { showPinGate = false },
+                    onDismiss = { showPinGate = false; actions.openApp(emptyList()) },
                 )
             } else {
             val screenHeight = maxHeight
@@ -391,7 +393,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         )
                     }
                     Spacer(Modifier.height(14.dp))
-                    if (prefs.showWidgets) DeviceBatteryWidget(battery.first, battery.second)
                 } else {
                     PresetHeader(preset, presetDate, requestUnlock, prefs)
                     Spacer(Modifier.height(6.dp))
@@ -413,10 +414,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     LockBottomControls(
                         notificationCount = notifications.size,
                         torchOn = torchOn,
-                        onUnlock = requestUnlock,
+                        batteryLevel = battery.first,
+                        charging = battery.second,
                         onTorch = actions.toggleTorch,
                         onCamera = actions.openCamera,
                         onNotifications = { if (notifications.size > 1) expanded = !expanded },
+                        onOpenApp = { packages -> if (actions.openApp(packages)) requestUnlock() },
                     )
                 } else {
                     PresetBottomControls(

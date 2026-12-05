@@ -1,9 +1,15 @@
 package com.hoisly.launcher.lockscreen
 
+import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
+import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
+import android.os.Build
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -11,14 +17,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.asComposePath
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.clipPath
+import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
+import com.hoisly.launcher.ui.glass.isLiquidGlassReady
+import com.hoisly.launcher.ui.glass.resolveGlassMode
 import com.hoisly.launcher.ui.glass.glass
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
@@ -37,13 +46,16 @@ val LockRoundedFont = FontFamily(Font(R.font.hoisly_lock_date))
 
 /**
  * The fixed big iOS-Glass clock: the preset's own tall, narrow "MyFontlarge" digits, filling the
- * given box (as large as fits, centred horizontally, hanging from the top). The actual digit
- * outlines clip Hiosly's shared Liquid/Frosted glass renderer, so the numerals refract the wallpaper
- * themselves without a rectangular plate. The digits are CLEAR glass (no white fill), like the
- * battery / weather widgets; [brightness] only adjusts the tint and the rim strength.
+ * given box (as large as fits, centred horizontally, hanging from the top).
+ *
+ * The digits are RAISED glass, like the iOS lock screen: a bevel lit from the top-left (bright inner
+ * edge), shaded on the bottom-right, a thin specular rim and a soft cast shadow around them. The body
+ * follows the global glass mode of Hoisly:
+ *  - Frosted: the blurred wallpaper under the digits with a milky tint and a wide, soft bevel;
+ *  - Liquid: clear glass (the sharp wallpaper, no blur, almost no tint) with a crisper bevel.
  *
  * The digits are drawn from their real outlines (Paint.getTextPath) so the ink — not the font's
- * line box — fills the box: no empty font padding above or below the numbers.
+ * line box — fills the box. [brightness] adjusts the tint and the strength of the bevel.
  */
 @Composable
 fun GlassClock(
@@ -71,14 +83,15 @@ fun GlassClock(
         path to bounds
     }
     val b = brightness.coerceIn(0f, 1f)
-    // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
-    // show up as a hard line on the numerals, so inside the clock the rim and refraction are switched off.
+    // The same decision the rest of Hoisly uses: Liquid only when asked for AND supported, else Frosted.
     val style = LocalGlassStyle.current
+    val liquid = resolveGlassMode(style.mode, Build.VERSION.SDK_INT, isLiquidGlassReady()) == GlassMode.Liquid
+    // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
+    // show up as a hard line on the numerals, so inside the clock the rim and refraction are switched off;
+    // the bevel below is drawn along the real digit outline instead.
     CompositionLocalProvider(LocalGlassStyle provides style.copy(edge = false, refraction = 0f)) {
         Spacer(
             modifier
-                // Clip the shared renderer from the outside, so its glass pixels (not just its
-                // child content) are restricted to the actual digit outlines.
                 .drawWithCache {
                     val bounds = outline.second
                     if (bounds.width() <= 0f || bounds.height() <= 0f || size.width <= 0f || size.height <= 0f) {
@@ -87,62 +100,83 @@ fun GlassClock(
                     val scale = min(size.width / bounds.width(), size.height / bounds.height())
                     val dx = (size.width - bounds.width() * scale) / 2f - bounds.left * scale
                     val dy = -bounds.top * scale
-                    val path = Path(outline.first).apply {
+                    val glyph = Path(outline.first).apply {
                         transform(Matrix().apply { setScale(scale, scale); postTranslate(dx, dy) })
-                    }.asComposePath()
+                    }
+                    val clip = glyph.asComposePath()
+                    val pad = 18.dp.toPx().toInt()
+                    // Rendered once per size / mode / brightness, so each frame is one clipped glass draw + one bitmap.
+                    val relief = bevelOverlay(
+                        glyph, size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1),
+                        pad, 4.dp.toPx(), liquid, b,
+                    ).asImageBitmap()
                     onDrawWithContent {
-                        clipPath(path) {
-                            // The clear liquid-glass body comes from .glass() below: the wallpaper itself,
-                            // lightly blurred and saturated, exactly like the battery / weather widgets.
-                            this@onDrawWithContent.drawContent()
-                            // 1) Almost-invisible top light: only a hint of thickness. No milky white fill.
-                            drawPath(
-                                path,
-                                Brush.verticalGradient(
-                                    0f to Color.White.copy(alpha = lerp(0.02f, 0.09f, b)),
-                                    0.45f to Color.White.copy(alpha = lerp(0f, 0.025f, b)),
-                                    1f to Color.Transparent,
-                                ),
-                            )
-                            // 2) Depth: a thin soft shade hugging the lower-right inner edge.
-                            drawPath(
-                                path,
-                                Brush.linearGradient(
-                                    0.35f to Color.Transparent,
-                                    1f to Color.Black.copy(alpha = 0.16f),
-                                    start = androidx.compose.ui.geometry.Offset(0f, 0f),
-                                    end = androidx.compose.ui.geometry.Offset(size.width, size.height),
-                                ),
-                                style = Stroke(width = 7.dp.toPx()),
-                            )
-                            // 3) Specular rim: a crisp thin highlight along the digit edge, brightest
-                            //    top-left and fading to the opposite corner (the clip keeps the inner half).
-                            val rimA = lerp(0.6f, 1f, b)
-                            drawPath(
-                                path,
-                                Brush.linearGradient(
-                                    0f to Color.White.copy(alpha = 0.95f * rimA),
-                                    0.5f to Color.White.copy(alpha = 0.40f * rimA),
-                                    1f to Color.White.copy(alpha = 0.55f * rimA),
-                                    start = androidx.compose.ui.geometry.Offset(0f, 0f),
-                                    end = androidx.compose.ui.geometry.Offset(size.width, size.height),
-                                ),
-                                style = Stroke(width = 2.6.dp.toPx()),
-                            )
-                            // 4) Soft inner glow behind the rim so the edge has a little bevel.
-                            drawPath(
-                                path,
-                                Color.White.copy(alpha = 0.07f * rimA),
-                                style = Stroke(width = 9.dp.toPx()),
-                            )
-                        }
+                        // The shared renderer, clipped to the digits: clear (Liquid) or blurred (Frosted) wallpaper.
+                        clipPath(clip) { this@onDrawWithContent.drawContent() }
+                        drawImage(relief, topLeft = Offset(-pad.toFloat(), -pad.toFloat()))
                     }
                 }
-                // The numerals themselves are transparent liquid lenses: no rectangular glass
-                // plate and no font-only gradient is drawn around them.
-                .glass(RoundedCornerShape(1.dp), tint = tint.copy(alpha = lerp(0.01f, 0.06f, b))),
+                // The numerals themselves are the glass: no rectangular plate is drawn around them.
+                .glass(RoundedCornerShape(1.dp), tint = tint.copy(alpha = if (liquid) lerp(0.01f, 0.05f, b) else lerp(0.10f, 0.22f, b))),
         )
     }
+}
+
+/**
+ * The relief of the digits as one transparent bitmap ([pad] px larger than the box on every side, so the
+ * cast shadow is not cut): cast shadow outside, then — clipped to the digits — a frosted sheen, a light
+ * bevel on the top-left inner edge, a shade on the bottom-right inner edge and a thin specular rim.
+ * Drawn with android.graphics so the soft edges can use BlurMaskFilter once instead of every frame.
+ */
+private fun bevelOverlay(glyph: Path, w: Int, h: Int, pad: Int, bw: Float, liquid: Boolean, b: Float): Bitmap {
+    val bmp = Bitmap.createBitmap(w + 2 * pad, h + 2 * pad, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    c.translate(pad.toFloat(), pad.toFloat())
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    fun argb(a: Float, v: Int = 255) = android.graphics.Color.argb((a.coerceIn(0f, 1f) * 255).toInt(), v, v, v)
+    val bevel = if (liquid) bw else bw * 1.3f // Frosted glass is thicker and softer
+    val depth = lerp(0.8f, 1f, b)
+
+    // 1) Cast shadow around the digits only (clipped OUT of the glyph, so the glass itself is not darkened).
+    c.save()
+    c.clipOutPath(glyph)
+    p.style = Paint.Style.FILL
+    p.maskFilter = BlurMaskFilter(bevel * 1.5f, BlurMaskFilter.Blur.NORMAL)
+    p.color = argb(if (liquid) 0.30f else 0.42f, 0)
+    c.translate(bevel * 0.25f, bevel * 0.7f)
+    c.drawPath(glyph, p)
+    c.restore()
+    p.maskFilter = null
+
+    c.save()
+    c.clipPath(glyph)
+    // 2) Frosted: milky sheen, brighter at the top, like frosted glass catching light.
+    if (!liquid) {
+        p.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), argb(0.16f * depth), argb(0.03f), Shader.TileMode.CLAMP)
+        c.drawPath(glyph, p)
+        p.shader = null
+    }
+    // 3) Bevel: the part of the digit that its copy shifted down-right does not cover is the lit top-left
+    //    edge; shifted up-left, the shaded bottom-right edge. Blurred a little so it reads as a rounded edge.
+    val d = bevel * 1.1f
+    val lit = Path().apply { op(glyph, Path(glyph).apply { offset(d, d) }, Path.Op.DIFFERENCE) }
+    val shade = Path().apply { op(glyph, Path(glyph).apply { offset(-d, -d) }, Path.Op.DIFFERENCE) }
+    p.maskFilter = BlurMaskFilter(bevel * 0.6f, BlurMaskFilter.Blur.NORMAL)
+    p.color = argb((if (liquid) 0.95f else 0.75f) * depth)
+    c.drawPath(lit, p)
+    p.color = argb(if (liquid) 0.50f else 0.55f, 0)
+    c.drawPath(shade, p)
+    p.maskFilter = null
+    // 4) Specular rim: crisp and thin, brightest top-left (the clip keeps only the inner half of the stroke).
+    p.style = Paint.Style.STROKE
+    p.strokeWidth = bw * 0.6f
+    p.shader = LinearGradient(
+        0f, 0f, w.toFloat(), h.toFloat(),
+        intArrayOf(argb(0.95f * depth), argb(0.35f), argb(0.55f * depth)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
+    )
+    c.drawPath(glyph, p)
+    c.restore()
+    return bmp
 }
 
 

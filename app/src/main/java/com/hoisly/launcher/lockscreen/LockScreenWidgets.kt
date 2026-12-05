@@ -9,12 +9,9 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -209,28 +206,98 @@ private fun Transport(icon: androidx.compose.ui.graphics.vector.ImageVector, siz
     }
 }
 
+// ---------------------------------------------------------------- bottom widgets (iOS lock-screen widgets)
+
+/** Packages of the app shortcuts above the camera; the first one that is installed is opened. */
+private val SPOTIFY_PACKAGES = listOf("com.spotify.music")
+private val TIKTOK_PACKAGES = listOf("com.ss.android.ugc.trill", "com.zhiliaoapp.musically")
+
+/**
+ * The iOS "33 % / Anita's iPhone" lock-screen widget: battery icon and percent, the phone's name and a
+ * thin bar that fills with the charge. Text only, no card, like the iOS lock-screen accessory widgets.
+ */
+@Composable
+fun LockBatteryStrip(level: Int, charging: Boolean, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val name = remember { deviceTypeName(context) }
+    val fraction = if (level < 0) 0f else (level / 100f).coerceIn(0f, 1f)
+    val fill = when {
+        charging -> Color(0xFF4CD964)
+        level in 0..19 -> Color(0xFFFF453A)
+        else -> Color.White
+    }
+    Column(modifier.width(150.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Smartphone, null, tint = Color.White, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                if (level < 0) "—" else "$level%", color = Color.White, maxLines = 1,
+                style = TextStyle(fontFamily = LockRoundedFont, fontSize = 19.sp, lineHeight = 22.sp),
+            )
+        }
+        Text(
+            name, color = Color.White.copy(alpha = 0.92f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontFamily = LockRoundedFont, fontSize = 17.sp, lineHeight = 21.sp),
+        )
+        Spacer(Modifier.height(7.dp))
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.28f))) {
+            Box(Modifier.fillMaxWidth(fraction).height(6.dp).clip(CircleShape).background(fill))
+        }
+    }
+}
+
+/**
+ * The Spotify and TikTok shortcuts (iOS "app" lock-screen controls). They sit on the same global glass as the
+ * flashlight and camera buttons, so they are blurred in Frosted mode and a lens in Liquid mode.
+ * Tapping one asks to unlock, then opens that app.
+ */
+@Composable
+fun LockAppShortcuts(onOpen: (List<String>) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        AppGlassButton(R.drawable.lock_ic_spotify) { onOpen(SPOTIFY_PACKAGES) }
+        AppGlassButton(R.drawable.lock_ic_tiktok) { onOpen(TIKTOK_PACKAGES) }
+    }
+}
+
+@Composable
+private fun AppGlassButton(glyph: Int, onClick: () -> Unit) {
+    Box(
+        Modifier.size(52.dp)
+            .wallpaperGlass(CircleShape, tint = Color.White.copy(alpha = 0.11f), border = Color.White.copy(alpha = 0.11f))
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(painterResource(glyph), null, Modifier.size(28.dp), contentScale = ContentScale.Fit)
+    }
+}
+
 // ---------------------------------------------------------------- bottom controls
 
 /**
- * Bottom of the preset: fingerprint ring (tap / long-press → Android unlock), then flashlight,
- * "● N Notification" and camera, then the home bar.
+ * Bottom of the preset: the battery widget (above the flashlight) and the Spotify / TikTok shortcuts (above the
+ * camera), then flashlight, "● N Notification" and camera, then the home bar. Unlock is by swiping up, as on iOS.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LockBottomControls(
     notificationCount: Int,
     torchOn: Boolean,
-    onUnlock: () -> Unit,
+    batteryLevel: Int,
+    charging: Boolean,
     onTorch: () -> Unit,
     onCamera: () -> Unit,
     onNotifications: () -> Unit,
+    onOpenApp: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(58.dp).clip(CircleShape).border(4.dp, Color(0xC4FFFFFF), CircleShape)
-                .combinedClickable(onClick = onUnlock, onLongClick = onUnlock),
-        )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom,
+        ) {
+            LockBatteryStrip(batteryLevel, charging)
+            LockAppShortcuts(onOpenApp)
+        }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundGlassButton(R.drawable.lock_ic_flashlight, lit = torchOn, onClick = onTorch)
