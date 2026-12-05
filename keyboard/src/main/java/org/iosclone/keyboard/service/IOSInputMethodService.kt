@@ -565,7 +565,7 @@ class IOSInputMethodService : InputMethodService(), KeyboardActionListener {
         // 1. Prediction bar
         suggestionStripView = SuggestionStripView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (46 * density).toInt())
-            visibility = View.GONE // Compact iOS-style keyboard: remove the prediction words row.
+            visibility = View.VISIBLE
             onCandidateSelected = { candidate -> commitCandidate(candidate) }
             onQuickPasteSelected = { pasteText ->
                 currentInputConnection?.commitText(pasteText, 1)
@@ -1123,6 +1123,7 @@ class IOSInputMethodService : InputMethodService(), KeyboardActionListener {
         updateBlurBackdrop()
         val appearance = appearance()
         panelDrawable?.apply {
+            cornerRadius = if (appearance.glassBackground) 26f * resources.displayMetrics.density else 0f
             // Without any blur, see-through glass would show sharp text behind the keys:
             // keep it frosted, but still follow the Transparency slider (default look as
             // before, 100% → about 30% opaque).
@@ -1145,6 +1146,7 @@ class IOSInputMethodService : InputMethodService(), KeyboardActionListener {
         }
         rootLayout?.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
         rootLayout?.clipToOutline = true
+        rootLayout?.invalidateOutline()
         applySystemBarColors()
 
         keyboardView?.applyTheme(currentTheme)
@@ -1411,7 +1413,7 @@ class IOSInputMethodService : InputMethodService(), KeyboardActionListener {
         emojiPickerView?.visibility = View.GONE
         clipboardDrawerView?.visibility = View.GONE
         writingToolsView?.visibility = View.GONE
-        suggestionStripView?.visibility = View.GONE
+        suggestionStripView?.visibility = if (translateActive) View.GONE else View.VISIBLE
         translatePanel?.visibility = if (translateActive) View.VISIBLE else View.GONE
     }
 
@@ -2786,7 +2788,7 @@ class IOSInputMethodService : InputMethodService(), KeyboardActionListener {
         translateActive = false
         translateJob?.cancel()
         translatePanel?.visibility = View.GONE
-        suggestionStripView?.visibility = View.GONE
+        suggestionStripView?.visibility = View.VISIBLE
         updateKeyboardLayout()
         updateNextWordPredictions()
     }

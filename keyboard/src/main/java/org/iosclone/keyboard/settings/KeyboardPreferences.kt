@@ -15,6 +15,18 @@ class KeyboardPreferences(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("ios_keyboard_prefs", Context.MODE_PRIVATE)
 
+    init {
+        // Classic iOS look (v2): switch old saved settings over once; afterwards the user can change them freely.
+        if (prefs.getInt("look_version", 0) < 2) {
+            prefs.edit()
+                .putString("key_font", "regular")
+                .putBoolean("glass_background", false)
+                .putString("space_bar_text", "space")
+                .putInt("look_version", 2)
+                .apply()
+        }
+    }
+
     var themeMode: ThemeMode
         get() {
             val name = prefs.getString("theme_mode", ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name

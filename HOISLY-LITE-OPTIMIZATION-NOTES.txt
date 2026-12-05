@@ -28,3 +28,14 @@ Keyboard classic iOS look (matches the reference photo):
 - "space" label on the space bar, "return" text on the return key.
 - Suggestion bar: Writing Tools button and clipboard button hidden by default (both can be turned back on in Settings).
 - Action key (Go/Search/Send) is iOS blue again.
+
+Classic look, round 2:
+- Square top corners (the 26 dp glass corners clipped the Q and P keys); only the glass panel keeps them.
+- Prediction strip is visible again; "return" label is no longer translated to "enter"; thinner key edge; one-time migration of old saved look settings (key font, glass panel, space label).
+- NOTE: word predictions need the dictionaries that the Lite build removed (assets/dictionaries); the strip stays empty until they are restored.
+
+Features restored without bloating the APK:
+- English word lists (assets/dictionaries/en_*.txt) are bundled again: prediction strip, autocorrect and glide typing work (about 4 MB compressed in the APK).
+- packs_index.json restored with every language pack (downloaded on demand) plus the iOS emoji font fonts/HoislyEmoji.ttf (27 MB, sha256 checked).
+- The emoji font itself lives in packs/fonts/HoislyEmoji.ttf of this repository, NOT in the APK. The keyboard downloads it once over Wi-Fi from raw.githubusercontent.com/karelavanza82-eng/infooo/main/packs/.
+- FirstRun.restoreAfterUpdate no longer needs the setup card: the iOS emoji pack is fetched whenever it is missing (Wi-Fi only).

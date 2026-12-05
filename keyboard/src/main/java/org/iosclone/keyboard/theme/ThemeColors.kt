@@ -52,7 +52,7 @@ data class ThemeColors(
             keyboardGlassStroke = Color.parseColor("#00FFFFFF"),
             keyBackground = Color.parseColor("#FFFFFFFF"),          // white pebble
             keyBackgroundPressed = Color.parseColor("#FFD8DADF"),   // pressed key turns gray
-            keyShadow = Color.parseColor("#59000000"),
+            keyShadow = Color.parseColor("#40000000"),
             modifierKeyBackground = Color.parseColor("#FFADB3BC"),  // classic iOS: function keys are gray
             modifierKeyBackgroundPressed = Color.parseColor("#FFFFFFFF"),
             textPrimary = Color.parseColor("#FF000000"),

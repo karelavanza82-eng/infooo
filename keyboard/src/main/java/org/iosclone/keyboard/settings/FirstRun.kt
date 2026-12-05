@@ -36,7 +36,7 @@ object FirstRun {
      * shown): only missing files are fetched.
      */
     fun restoreAfterUpdate(context: Context, prefs: KeyboardPreferences = KeyboardPreferences(context)) {
-        if (prefs.setupV160 != UPGRADE) return
+        // Minimal UI has no setup card, so the iOS emoji pack is always fetched when it is missing.
         // Language data is not restored here: it downloads when the user switches to the
         // language (the keyboard shows "Downloading…" then).
         if (prefs.iosEmojiFont && !Packs.isAvailable(context, Packs.EMOJI_FONT) && Packs.unmetered(context))

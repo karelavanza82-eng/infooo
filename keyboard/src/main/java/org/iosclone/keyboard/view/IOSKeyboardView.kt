@@ -489,7 +489,7 @@ class IOSKeyboardView @JvmOverloads constructor(
 
         // Soft contact shadow under the pebble
         keyShadowPaint.color = t.keyShadow
-        shadowRect.set(b.left, b.top + 1f * d, b.right, b.bottom + 1f * d)
+        shadowRect.set(b.left, b.top + 0.8f * d, b.right, b.bottom + 0.8f * d)
         canvas.drawRoundRect(shadowRect, radius, radius, keyShadowPaint)
 
         var surface = when {
@@ -547,7 +547,7 @@ class IOSKeyboardView @JvmOverloads constructor(
                 if (l.returnKeyLabel == "↵") {
                     drawIcon(canvas, "ic_return", b.centerX(), b.centerY(), iconSize, fg)
                 } else {
-                    drawLabel(canvas, tr(l.returnKeyLabel), b, fg, (l.rowHeight * 0.37f).coerceAtMost(17f * d))
+                    drawLabel(canvas, if (retLabel == "return") "return" else tr(l.returnKeyLabel), b, fg, (l.rowHeight * 0.37f).coerceAtMost(17f * d))
                 }
             }
             KeyType.SPACE -> {
@@ -555,7 +555,7 @@ class IOSKeyboardView @JvmOverloads constructor(
                 l.spaceText?.takeIf { it.isNotBlank() && key === l.rows.last().firstOrNull { k -> k.keyType == KeyType.SPACE } }?.let { txt ->
                     val size = (l.rowHeight * 0.34f).coerceAtMost(15f * d)
                     // The key's own label colour, softened, so it stays readable on any key colour.
-                    textPaint.color = (fg and 0x00FFFFFF) or ((android.graphics.Color.alpha(fg) * 0.7f).toInt() shl 24)
+                    textPaint.color = (fg and 0x00FFFFFF) or ((android.graphics.Color.alpha(fg) * 0.9f).toInt() shl 24)
                     textPaint.textSize = size
                     textPaint.typeface = Motion.keyTypeface
                     val shown = android.text.TextUtils.ellipsize(txt, android.text.TextPaint(textPaint), b.width() - 16f * d, android.text.TextUtils.TruncateAt.END).toString()

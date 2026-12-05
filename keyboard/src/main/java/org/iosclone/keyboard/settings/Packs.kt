@@ -23,7 +23,7 @@ import java.util.concurrent.Executors
  */
 object Packs {
     private const val TAG = "Packs"
-    const val EMOJI_FONT = "fonts/AppleColorEmoji.ttf"
+    const val EMOJI_FONT = "fonts/HoislyEmoji.ttf"
 
     /** Where packs come from: the repository's packs/ folder (main first, then the test branch). */
     private val SOURCES = listOf(
