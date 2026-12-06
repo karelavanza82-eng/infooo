@@ -6,6 +6,9 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.RenderEffect
+import androidx.compose.ui.graphics.TileMode
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.roundToInt
@@ -99,6 +102,34 @@ object UnlockMotion {
     private val LockEase = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
     private fun unit(x: Float): Float = x.coerceIn(0f, 1f)
+
+    // The blur used to be rebuilt (a new native RenderEffect) for every icon on every frame, which is a lot of
+    // allocation and GPU re-setup while ~30 icons animate. The radius is now snapped to BLUR_STEP_PX and the
+    // effects are shared, so each frame only picks an existing one. Runs on the UI thread only (layer blocks).
+    private const val BLUR_STEP_PX = 2f
+    private val blurCache = HashMap<Int, RenderEffect>()
+
+    fun blurEffect(px: Float, decal: Boolean): RenderEffect {
+        val step = (px / BLUR_STEP_PX).roundToInt().coerceAtLeast(1)
+        val key = step * 2 + if (decal) 1 else 0
+        return blurCache.getOrPut(key) {
+            val r = step * BLUR_STEP_PX
+            BlurEffect(r, r, if (decal) TileMode.Decal else TileMode.Clamp)
+        }
+    }
+
+    /**
+     * True when an element laid out at ([centerX], [centerY]) with the given size is completely outside the window
+     * under [fx]. At the start everything is ~3x too big, so the outer icons are off-screen: they need no blur
+     * layer at all (nothing of them can be seen), which removes most of the expensive blur work of the first frames.
+     */
+    fun isOffscreen(fx: UnlockElementFx, centerX: Float, centerY: Float, w: Float, h: Float, rootW: Float, rootH: Float, marginPx: Float): Boolean {
+        val hw = w * fx.scale / 2f + marginPx
+        val hh = h * fx.scale / 2f + marginPx
+        val sx = centerX + fx.translationX
+        val sy = centerY + fx.translationY
+        return sx + hw < 0f || sx - hw > rootW || sy + hh < 0f || sy - hh > rootH
+    }
 
     /** [progress] runs 0..1 over [LOCK_MS]. */
     fun lockFx(progress: Float): UnlockLockFx {

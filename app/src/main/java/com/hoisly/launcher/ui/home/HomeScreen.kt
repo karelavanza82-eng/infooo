@@ -242,6 +242,10 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     // are read only in layer / draw blocks, so the animation never recomposes the home screen.
     val unlockActive = remember { mutableStateOf(false) }
     val unlockProgress = remember { Animatable(0f) }
+    // Passed down as a lambda and read only inside graphicsLayer blocks. Passing `unlockProgress.value` (a Float)
+    // made the whole Home page (every icon and widget) recompose on every frame of the unlock, which is what
+    // made it stutter.
+    val unlockProgressProvider = remember(unlockProgress) { { unlockProgress.value } }
     val unlockRootView = LocalView.current.rootView
     val speedPercent by rememberUpdatedState(settings.animationSpeedPercent)
     LaunchedEffect(vm) {
@@ -251,7 +255,10 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
             // iOS shows the main Home page the moment the phone unlocks: jump there instantly (no scroll
             // animation) BEFORE anything moves, so a side page is never seen first.
             val live = vm.settings.state.value
-            pager.scrollToPage(HomePages(vm.state.value.pages.size, live.homeBehavior.showToday, live.appLibrary).main(live.homeBehavior.mainPage))
+            val mainPage = HomePages(vm.state.value.pages.size, live.homeBehavior.showToday, live.appLibrary).main(live.homeBehavior.mainPage)
+            // Only scroll when Home is on another page: scrollToPage costs a frame even when it changes nothing,
+            // and that frame was a visible hold before the icons started to move.
+            if (pager.currentPage != mainPage || pager.currentPageOffsetFraction != 0f) pager.scrollToPage(mainPage)
             unlockActive.value = true
             try {
                 UnlockMotion.playHome(unlockProgress, speedPercent)
@@ -396,7 +403,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                         // Only the page on screen plays the unlock motion; its neighbours (kept composed by
                         // beyondViewportPageCount) would otherwise zoom in from the side.
                         unlockActive = unlockActive.value && page == pager.currentPage,
-                        unlockProgress = unlockProgress.value,
+                        unlockProgress = unlockProgressProvider,
                         modifier = Modifier
                             .hideSidePageWhileUnlocking(unlockActive, page == pager.currentPage)
                             .pageTransition(settings.pageTransition) {

@@ -18,8 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -77,7 +75,7 @@ fun HomeIcon(
     unlockActive: Boolean = false,
     unlockRow: Int = 0,
     unlockDelay: Float? = null,
-    unlockProgress: Float = 1f,
+    unlockProgress: () -> Float = { 1f },
 ) {
     if (entry is PlaceholderEntry || entry is PageWidgetEntry) return
     val haptic = launcherHaptics()
@@ -144,20 +142,19 @@ fun HomeIcon(
                 val source = launchSource.value
                 if (unlockActive) {
                     // the origin is measured before this layer, so it is the resting position.
-                    val fx = UnlockMotion.elementFx(
-                        unlockProgress,
-                        originHolder.origin.x + size.width / 2f,
-                        originHolder.origin.y + size.height / 2f,
-                        rootView.width.toFloat(),
-                        rootView.height.toFloat(),
-                    )
+                    val cx = originHolder.origin.x + size.width / 2f
+                    val cy = originHolder.origin.y + size.height / 2f
+                    val rw = rootView.width.toFloat()
+                    val rh = rootView.height.toFloat()
+                    val fx = UnlockMotion.elementFx(unlockProgress(), cx, cy, rw, rh)
                     alpha = if (hidden || (source != null && source == tappedBounds)) 0f else fx.alpha
                     scaleX = fx.scale
                     scaleY = fx.scale
                     translationX = fx.translationX
                     translationY = fx.translationY
                     val blurPx = fx.blurDp * density
-                    renderEffect = if (blurPx > 0.5f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
+                    val offscreen = UnlockMotion.isOffscreen(fx, cx, cy, size.width, size.height, rw, rh, blurPx * 2f)
+                    renderEffect = if (blurPx > 0.5f && !offscreen) UnlockMotion.blurEffect(blurPx, decal = true) else null
                 } else {
                     alpha = if (hidden || (source != null && source == tappedBounds)) 0f else 1f
                     translationX = 0f

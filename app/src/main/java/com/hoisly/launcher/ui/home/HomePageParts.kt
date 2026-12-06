@@ -104,7 +104,7 @@ internal fun PageContent(
     onAction: (HomeAction) -> Unit,
     modifier: Modifier = Modifier,
     unlockActive: Boolean = false,
-    unlockProgress: Float = 1f,
+    unlockProgress: () -> Float = { 1f },
 ) {
     val density = LocalDensity.current
     val haptic = launcherHaptics()

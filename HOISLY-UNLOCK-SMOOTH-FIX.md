@@ -1,0 +1,16 @@
+# Unlock animation: smoothness fix (look unchanged)
+
+Cause of the stutter ("macet dulu baru jalan"):
+1. HomeScreen passed `unlockProgress.value` (a Float) down to every HomeIcon/HomeWidget, so the whole Home page
+   recomposed on every frame of the 1.15 s unlock. Now a `() -> Float` lambda is passed and only read inside
+   graphicsLayer blocks (draw phase, no recomposition).
+2. A new BlurEffect was created per icon per frame. Now blur radius is snapped to 2 px steps and the effects are cached
+   (UnlockMotion.blurEffect).
+3. At the start icons are 3x too big, so outer icons are off-screen but still got a blur layer. Those are now skipped
+   (UnlockMotion.isOffscreen).
+4. `pager.scrollToPage` ran even when Home was already on the main page, costing a frame before anything moved. It only runs
+   when a scroll is really needed.
+
+Motion curves, timings, bounce, dock spring: unchanged.
+Files: UnlockMotion.kt, HomeIcon.kt, HomeWidget.kt, HomePageParts.kt, HomeScreen.kt (app/src/main/java/com/hoisly/launcher/ui/home/)
+Not built here (no Android SDK / network): please run ./gradlew :app:assembleDebug.

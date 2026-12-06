@@ -110,7 +110,7 @@ fun HomeWidget(
     unlockActive: Boolean = false,
     unlockRow: Int = 0,
     unlockDelay: Float? = null,
-    unlockProgress: Float = 1f,
+    unlockProgress: () -> Float = { 1f },
 ) {
     val haptic = launcherHaptics()
     val density = LocalDensity.current
@@ -160,20 +160,19 @@ fun HomeWidget(
                 .trackWindowBounds(originHolder)
                 .graphicsLayer {
                     if (unlockActive) {
-                        val fx = UnlockMotion.elementFx(
-                            unlockProgress,
-                            originHolder.origin.x + size.width / 2f,
-                            originHolder.origin.y + size.height / 2f,
-                            rootView.width.toFloat(),
-                            rootView.height.toFloat(),
-                        )
+                        val cx = originHolder.origin.x + size.width / 2f
+                        val cy = originHolder.origin.y + size.height / 2f
+                        val rw = rootView.width.toFloat()
+                        val rh = rootView.height.toFloat()
+                        val fx = UnlockMotion.elementFx(unlockProgress(), cx, cy, rw, rh)
                         alpha = if (hidden) 0f else fx.alpha
                         scaleX = fx.scale
                         scaleY = fx.scale
                         translationX = fx.translationX
                         translationY = fx.translationY
                         val blurPx = with(density) { fx.blurDp.dp.toPx() }
-                        renderEffect = if (blurPx > 0f) BlurEffect(blurPx, blurPx, TileMode.Clamp) else null
+                        val offscreen = UnlockMotion.isOffscreen(fx, cx, cy, size.width, size.height, rw, rh, blurPx * 2f)
+                        renderEffect = if (blurPx > 0.5f && !offscreen) UnlockMotion.blurEffect(blurPx, decal = false) else null
                     } else {
                         alpha = if (hidden) 0f else 1f
                         translationX = 0f
