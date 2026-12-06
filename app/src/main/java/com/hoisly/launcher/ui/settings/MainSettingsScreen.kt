@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Science
@@ -118,6 +119,10 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
         } }
         item { SettingsMenuRow(Icons.Rounded.Tune, pick(indo, "Strip & Recent Apps", "Strips & Recent Apps"), pick(indo, "Atur strip Control Center dan aplikasi terbaru", "Configure Control Center and Recent Apps strips"), T.Teal) { navigate(SettingsRoute.ControlCenter) } }
         item { SettingsMenuRow(Icons.Rounded.Lock, "Lock Screen", pick(indo, "Wallpaper, jam, widget, dan PIN", "Wallpaper, clock, widgets and PIN"), T.Indigo) { navigate(SettingsRoute.LockScreen) } }
+        item { SettingsMenuRow(Icons.Rounded.Keyboard, pick(indo, "Keyboard", "Keyboard"), pick(indo, "Pengaturan Hoisly Keyboard", "Hoisly Keyboard settings"), T.Blue) {
+            context.startActivity(Intent().setClassName(context, "org.iosclone.keyboard.settings.SettingsActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } }
+        item { KeyboardThemeCard(indo); Spacer(Modifier.height(9.dp)) }
         item { SettingsMenuRow(Icons.Rounded.Backup, stringResource(R.string.backup_title), pick(indo, "Simpan dan pulihkan pengaturan", "Save and restore settings"), T.Green) { navigate(SettingsRoute.Backup) } }
 
         item { SimpleSettingsHeader(pick(indo, "Layar Utama", "Home Screen")) }

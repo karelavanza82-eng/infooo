@@ -298,7 +298,27 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val sheetShape = remember(cornerPx) { liftedSheetShape(cornerPx) }
             // Behind the sheet: the real wallpaper, as-is (no blur, no dimming), so the revealed area follows it live.
             Box(Modifier.fillMaxSize().background(Color.Black)) {
-                if (current != null) Image(current, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (current != null) {
+                    // Unlock: the picture zooms and softens exactly like the start of Home's half (same scale, same soft
+                    // copy), so the hand-over to Home has nothing left to jump.
+                    val soft = remember(current) { runCatching { com.hoisly.launcher.ui.home.softCopy(current) }.getOrNull() }
+                    Image(
+                        current, null,
+                        Modifier.fillMaxSize().graphicsLayer {
+                            val fx = exitFx.value
+                            if (fx != null) { scaleX = fx.wallpaperScale; scaleY = fx.wallpaperScale }
+                        },
+                        contentScale = ContentScale.Crop,
+                    )
+                    if (soft != null) Image(
+                        soft, null,
+                        Modifier.fillMaxSize().graphicsLayer {
+                            val fx = exitFx.value
+                            if (fx != null) { scaleX = fx.wallpaperScale; scaleY = fx.wallpaperScale; alpha = fx.wallpaperSoftAlpha } else alpha = 0f
+                        },
+                        contentScale = ContentScale.Crop,
+                    )
+                }
             }
             // Real glass plate that only exists while the sheet is pulled up. It sits UNDER the UI sheet and is
             // drawn by the shared Liquid/Frosted renderer, so the curved bottom edge is a thick lens that

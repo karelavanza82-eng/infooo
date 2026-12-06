@@ -52,6 +52,8 @@ data class UnlockLockFx(
     val wallpaperBlurDp: Float = 0f,
     val contentScale: Float = 1f,
     val contentAlpha: Float = 1f,
+    /** Opacity of the softened wallpaper copy laid over the sharp lock picture (1 = fully soft, same as Home's first frame). */
+    val wallpaperSoftAlpha: Float = 0f,
 )
 
 @Immutable
@@ -65,13 +67,15 @@ data class UnlockHomeFx(
     val wallpaperScale: Float = 1f,
     /** Opacity of the blurred wallpaper copy laid over the sharp one. */
     val wallpaperBlurAlpha: Float = 0f,
+    /** Opacity of the opaque sharp wallpaper copy under the soft one (it hands over to the real wallpaper at the very end). */
+    val wallpaperSharpAlpha: Float = 1f,
 )
 
 object UnlockMotion {
     /** The default speed (30 %) plays the reference 1:1, 100 % plays it twice as fast. */
     fun speedFactor(percent: Int): Float = (1.3f - percent.coerceIn(0, 100) / 100f).coerceIn(0.5f, 1.5f)
 
-    private const val LOCK_MS = 180
+    private const val LOCK_MS = 220
 
     /** Length of the Home half in seconds; the progress value runs 0..1 linearly over it. */
     const val HOME_TOTAL_S = 0.85f
@@ -80,9 +84,9 @@ object UnlockMotion {
     private const val LOCK_CONTENT_SHRINK = 0.08f
     private const val HOME_START_SCALE = 3f
     private const val HOME_BLUR_DP = 9f
-    private const val WALLPAPER_SETTLE_S = 0.45f
-    private const val WALLPAPER_BLUR_FADE_S = 0.30f
-    private const val ALPHA_RAMP_S = 0.06f
+    private const val WALLPAPER_SETTLE_S = 0.65f
+    private const val WALLPAPER_BLUR_FADE_S = 0.50f
+    private const val ALPHA_RAMP_S = 0.12f
 
     // Every element has its own start time (the reference shows no robotic "all at once"). Icons and widgets keep the
     // measured landing order (lower rows land first) but start in a ripple from the screen centre; widgets start a
@@ -116,10 +120,13 @@ object UnlockMotion {
 
     private fun unit(x: Float): Float = x.coerceIn(0f, 1f)
 
+    /** Smootherstep: zero speed AND zero acceleration at both ends, so nothing starts or stops with a visible kink. */
+    private fun smoother(x: Float): Float { val t = unit(x); return t * t * t * (t * (t * 6f - 15f) + 10f) }
+
     // The blur used to be rebuilt (a new native RenderEffect) for every icon on every frame, which is a lot of
     // allocation and GPU re-setup while ~30 icons animate. The radius is now snapped to BLUR_STEP_PX and the
     // effects are shared, so each frame only picks an existing one. Runs on the UI thread only (layer blocks).
-    private const val BLUR_STEP_PX = 3f
+    private const val BLUR_STEP_PX = 1.5f
     private val blurCache = HashMap<Int, RenderEffect>()
 
     fun blurEffect(px: Float, decal: Boolean): RenderEffect {
@@ -152,7 +159,8 @@ object UnlockMotion {
             wallpaperScale = 1f + LOCK_WALLPAPER_ZOOM * e,
             wallpaperBlurDp = WALLPAPER_BLUR_DP * e,
             contentScale = 1f - LOCK_CONTENT_SHRINK * e,
-            contentAlpha = 1f - unit(p / 0.8f),
+            contentAlpha = 1f - smoother(p / 0.8f),
+            wallpaperSoftAlpha = e,
         )
     }
 
@@ -215,8 +223,9 @@ object UnlockMotion {
             scale = scale,
             translationX = (scale - 1f) * (centerX - rootWidth / 2f),
             translationY = (scale - 1f) * (centerY - rootHeight / 2f),
-            alpha = unit(sec / ALPHA_RAMP_S),
-            blurDp = HOME_BLUR_DP * (1f - unit(x / 0.30f)),
+            alpha = smoother(sec / ALPHA_RAMP_S),
+            blurDp = HOME_BLUR_DP * (1f - smoother(x / 0.45f)),
+
         )
     }
 
@@ -260,11 +269,13 @@ object UnlockMotion {
         val w = unit(sec / WALLPAPER_SETTLE_S)
         return UnlockHomeFx(
             contentScale = 1f + (HOME_START_SCALE - 1f) * bounce(x),
-            contentBlurDp = HOME_BLUR_DP * (1f - unit(x / 0.35f)),
-            contentAlpha = unit(sec / ALPHA_RAMP_S),
+            contentBlurDp = HOME_BLUR_DP * (1f - smoother(x / 0.45f)),
+            contentAlpha = smoother(sec / ALPHA_RAMP_S),
             contentTranslationYDp = 0f,
-            wallpaperScale = 1f + LOCK_WALLPAPER_ZOOM * (1f - w) * (1f - w),
-            wallpaperBlurAlpha = 1f - unit(sec / WALLPAPER_BLUR_FADE_S),
+            wallpaperScale = 1f + LOCK_WALLPAPER_ZOOM * (1f - smoother(w)),
+            wallpaperBlurAlpha = 1f - smoother(sec / WALLPAPER_BLUR_FADE_S),
+            // Opaque sharp copy hands over to the real (system) wallpaper only once the scale has settled.
+            wallpaperSharpAlpha = 1f - smoother((w - 0.75f) / 0.25f),
         )
     }
 

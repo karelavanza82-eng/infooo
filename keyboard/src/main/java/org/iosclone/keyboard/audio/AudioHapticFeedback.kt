@@ -26,6 +26,9 @@ class AudioHapticFeedback(private val context: Context) {
     private var standardSoundId: Int = 0
     private var deleteSoundId: Int = 0
     private var returnSoundId: Int = 0
+    /** Two extra recordings of the same typing sound, rotated so repeated keys don't sound mechanical. */
+    private var clickVariantIds = IntArray(0)
+    private var clickRotation = 0
     private val loadedSoundIds = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
 
     /** Optional sound packs (made by tools/make_key_sounds.py): key, delete, return. */
@@ -109,6 +112,7 @@ class AudioHapticFeedback(private val context: Context) {
             standardSoundId = pool.load(context, R.raw.kbd_key_click, 1)
             deleteSoundId = pool.load(context, R.raw.kbd_key_delete, 1)
             returnSoundId = pool.load(context, R.raw.kbd_key_return, 1)
+            clickVariantIds = intArrayOf(pool.load(context, R.raw.kbd_key_click2, 1), pool.load(context, R.raw.kbd_key_click3, 1))
         } catch (e: Exception) {
             Log.w(tag, "Failed to load audio from raw resources: ${e.message}")
             try {
@@ -137,7 +141,12 @@ class AudioHapticFeedback(private val context: Context) {
         // The chosen pack once it has loaded, else the built-in iOS clicks.
         val packId = packIds[soundPack]?.get(idx)?.takeIf { it != 0 && it in loadedSoundIds }
         val soundId = packId ?: when (type) {
-            SoundType.STANDARD -> standardSoundId
+            SoundType.STANDARD -> {
+                // Rotate through the three typing recordings (Mengetik) for a natural feel.
+                val all = intArrayOf(standardSoundId) + clickVariantIds
+                val pick = all[clickRotation++ % all.size]
+                if (pick in loadedSoundIds) pick else standardSoundId
+            }
             SoundType.DELETE -> deleteSoundId
             SoundType.RETURN_SPACE -> returnSoundId
         }

@@ -75,6 +75,7 @@ class LauncherSettings private constructor(context: Context) {
             putBoolean(KEY_LAYOUT_LOCKED, next.layoutLocked)
             putString(KEY_TRANSITION, next.pageTransition.name)
             putBoolean(KEY_OPEN_ANIM, next.openCloseAnimation)
+            putInt(KEY_APP_ANIM_STYLE, next.appAnimationStyle)
             putBoolean(KEY_RESUME_ANIM, next.resumeAnimation)
             putInt(KEY_ANIMATION_SPEED, next.animationSpeedPercent)
             com.hoisly.launcher.ui.theme.Motion.setSpeedPercent(next.animationSpeedPercent)
@@ -209,6 +210,8 @@ class LauncherSettings private constructor(context: Context) {
     fun setBlurEffect(value: Boolean): Unit = update { it.copy(blurEffect = value) }
     fun setCustomTextSize(value: Boolean): Unit = update { it.copy(customTextSize = value) }
     fun setOpenCloseAnimation(value: Boolean): Unit = update { it.copy(openCloseAnimation = value) }
+
+    fun setAppAnimationStyle(value: Int): Unit = update { it.copy(appAnimationStyle = value.coerceIn(0, 1)) }
     fun setResumeAnimation(value: Boolean): Unit = update { it.copy(resumeAnimation = value) }
     fun setAnimationSpeedPercent(value: Int): Unit = update { it.copy(animationSpeedPercent = value.coerceIn(0, 100)) }
     fun setPageTransition(value: PageTransition): Unit = update { it.copy(pageTransition = value) }
@@ -279,6 +282,7 @@ class LauncherSettings private constructor(context: Context) {
             ?.let { name -> PageTransition.entries.firstOrNull { it.name == name } }
             ?: PageTransition.Default,
         openCloseAnimation = prefs.getBoolean(KEY_OPEN_ANIM, true),
+        appAnimationStyle = prefs.getInt(KEY_APP_ANIM_STYLE, 0).coerceIn(0, 1),
         resumeAnimation = prefs.getBoolean(KEY_RESUME_ANIM, true),
         animationSpeedPercent = prefs.getInt(KEY_ANIMATION_SPEED, 30).coerceIn(0, 100).also { com.hoisly.launcher.ui.theme.Motion.setSpeedPercent(it) },
         glassTint = prefs.getFloat(KEY_GLASS_TINT, Defaults.glassTint),
@@ -394,6 +398,7 @@ class LauncherSettings private constructor(context: Context) {
         private const val KEY_LAYOUT_LOCKED = "layout_locked"
         private const val KEY_TRANSITION = "page_transition"
         private const val KEY_OPEN_ANIM = "open_close_animation"
+        private const val KEY_APP_ANIM_STYLE = "app_animation_style"
         private const val KEY_RESUME_ANIM = "resume_animation"
         private const val KEY_ANIMATION_SPEED = "animation_speed_percent"
         /** Retired picker (HIOSLY 1-3): the key is only ever removed, see [migrateAppAnimationStyle]. */
@@ -445,7 +450,7 @@ class LauncherSettings private constructor(context: Context) {
         private val LOOK_KEYS: Set<String> = setOf(
             KEY_BLUR, KEY_CUSTOM_TEXT, KEY_TEXT_SCALE, KEY_LABEL_SPACING,
             KEY_GRID_SIDE, KEY_GRID_TOP, KEY_GRID_BOTTOM, KEY_GRID_ALIGNMENT,
-            KEY_TRANSITION, KEY_OPEN_ANIM, KEY_RESUME_ANIM, KEY_ANIMATION_SPEED,
+            KEY_TRANSITION, KEY_OPEN_ANIM, KEY_APP_ANIM_STYLE, KEY_RESUME_ANIM, KEY_ANIMATION_SPEED,
             KEY_GLASS_TINT, KEY_GLASS_EDGE, KEY_GLASS_MODE, KEY_GLASS_REFRACTION, KEY_GLASS_TILT,
             KEY_HOME_BLUR, KEY_HOME_BLUR_RADIUS, KEY_MENU_DIM,
             KEY_ICON_SCALE, KEY_ICON_CORNER, KEY_SHOW_LABELS, KEY_ICON_APPEARANCE,

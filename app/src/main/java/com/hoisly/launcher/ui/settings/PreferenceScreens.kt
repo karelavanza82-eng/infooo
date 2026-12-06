@@ -34,6 +34,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
@@ -54,6 +57,7 @@ import com.hoisly.launcher.settings.SettingsState
 import com.hoisly.launcher.ui.home.pageTransition
 import com.hoisly.launcher.ui.home.HomePreview
 import com.hoisly.launcher.ui.home.drawHoislySignature
+import com.hoisly.launcher.ui.home.drawIslandSuck
 import com.hoisly.launcher.ui.icon.AppIconImage
 import com.hoisly.launcher.ui.icon.IconLabel
 import com.hoisly.launcher.ui.shape.ContinuousRoundedShape
@@ -241,6 +245,19 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     checked = settings.openCloseAnimation,
                     onCheckedChange = vm.settings::setOpenCloseAnimation,
                 )
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text("Gaya animasi app", color = Color.White, fontSize = 16.sp)
+                    Text(
+                        "Buka app selalu sama. Pilih bagaimana app ditutup: kembali ke ikon, atau disedot Dynamic Island.",
+                        color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
+                    )
+                    SegmentedControl(
+                        options = listOf("Hoisly Signature", "Dynamic Island"),
+                        selectedIndex = settings.appAnimationStyle,
+                        onSelect = vm.settings::setAppAnimationStyle,
+                    )
+                }
                 var speedDraft by remember(settings.animationSpeedPercent) {
                     mutableFloatStateOf(settings.animationSpeedPercent.toFloat())
                 }
@@ -313,7 +330,8 @@ private fun AppAnimationStylePreview(
             else -> Color(0xFFE46A42)
         }
     }
-    LaunchedEffect(prefs.animationSpeedPercent) {
+    var previewClosing by remember { mutableStateOf(false) }
+    LaunchedEffect(prefs.animationSpeedPercent, prefs.appAnimationStyle) {
         val sig = com.hoisly.launcher.ui.home.SignatureMotion
         val openMs = sig.durationMs(sig.OPEN_MS, prefs.animationSpeedPercent)
         val closeMs = sig.durationMs(sig.CLOSE_MS, prefs.animationSpeedPercent)
@@ -322,7 +340,13 @@ private fun AppAnimationStylePreview(
             delay(350)
             progress.animateTo(1f, tween(openMs, easing = sig.openEasing))
             delay(420)
-            progress.animateTo(0f, tween(closeMs, easing = sig.closeEasing))
+            if (prefs.appAnimationStyle == 1) {
+                previewClosing = true
+                progress.animateTo(0f, tween(sig.durationMs(sig.CLOSE_ISLAND_MS, prefs.animationSpeedPercent), easing = sig.islandCloseEasing))
+                previewClosing = false
+            } else {
+                progress.animateTo(0f, tween(closeMs, easing = sig.closeEasing))
+            }
             delay(550)
         }
     }
@@ -350,7 +374,15 @@ private fun AppAnimationStylePreview(
                 val iconLeft = iconCenterX - iconW / 2f
                 val iconTop = iconCenterY - iconH / 2f
                 val bounds = Rect(iconLeft, iconTop, iconLeft + iconW, iconTop + iconH)
-                drawHoislySignature(bounds, null, previewColor, progress.value)
+                if (prefs.appAnimationStyle == 1) {
+                    // A small island at the top centre, like the real one.
+                    val pw = size.width * 0.30f
+                    val ph = size.width * 0.085f
+                    val target = Rect(size.width / 2f - pw / 2f, size.height * 0.02f, size.width / 2f + pw / 2f, size.height * 0.02f + ph)
+                    if (previewClosing) drawIslandSuck(null, previewColor, progress.value, target)
+                    else drawHoislySignature(bounds, null, previewColor, progress.value)
+                    drawRoundRect(Color.Black, Offset(target.left, target.top), Size(target.width, target.height), CornerRadius(ph / 2f))
+                } else drawHoislySignature(bounds, null, previewColor, progress.value)
             }
             if (progress.value > 0.78f) {
                 Box(

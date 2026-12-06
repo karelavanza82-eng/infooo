@@ -48,6 +48,23 @@ internal fun UnlockWallpaperLayer(
         val px = with(density) { UnlockMotion.WALLPAPER_BLUR_DP.dp.toPx() }
         BlurEffect(px, px, TileMode.Clamp)
     }
+    // Two layers that always share the SAME scale, so they stay perfectly aligned while the scale settles:
+    // an opaque sharp copy (hides the unscaled system wallpaper behind it, no double image) and the soft copy on top.
+    val sharpDst = IntSize(wallpaper.width * WallpaperBlur.PREVIEW_DOWNSCALE, wallpaper.height * WallpaperBlur.PREVIEW_DOWNSCALE)
+    Spacer(
+        modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                if (!active.value) { alpha = 0f; return@graphicsLayer }
+                val fx = UnlockMotion.homeFx(progress.value)
+                alpha = fx.wallpaperSharpAlpha
+                scaleX = fx.wallpaperScale
+                scaleY = fx.wallpaperScale
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+                clip = true
+            }
+            .drawBehind { drawImage(wallpaper, dstSize = sharpDst, filterQuality = FilterQuality.Medium) },
+    )
     Spacer(
         modifier
             .fillMaxSize()
@@ -67,20 +84,13 @@ internal fun UnlockWallpaperLayer(
             }
             .drawBehind {
                 // Same mapping as BlurredHomeCopy: the preview bitmap is the display at 1/PREVIEW_DOWNSCALE.
-                drawImage(
-                    soft ?: wallpaper,
-                    dstSize = IntSize(
-                        wallpaper.width * WallpaperBlur.PREVIEW_DOWNSCALE,
-                        wallpaper.height * WallpaperBlur.PREVIEW_DOWNSCALE,
-                    ),
-                    filterQuality = FilterQuality.Medium,
-                )
+                drawImage(soft ?: wallpaper, dstSize = sharpDst, filterQuality = FilterQuality.Medium)
             },
     )
 }
 
 /** Same size as [src], but soft like a blur: shrunk to 1/6 and enlarged again in smooth steps (done once). */
-private fun softCopy(src: ImageBitmap): ImageBitmap {
+internal fun softCopy(src: ImageBitmap): ImageBitmap {
     val w = src.width
     val h = src.height
     val base = src.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false) ?: error("copy failed")

@@ -37,6 +37,7 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -627,6 +628,10 @@ internal fun IslandBody(
         for (x in floatArrayOf(-8f, 7f, -5f, 3.5f, -2f, 0f)) shake.animateTo(x, tween(60))
     }
 
+    val swallowReduce by rememberUpdatedState(s.reduceEffects)
+    if (!preview) LaunchedEffect(Unit) {
+        com.akira.island.core.SwallowFx.requests.collectLatest { if (!swallowReduce) com.akira.island.core.SwallowFx.play() }
+    }
     val current by rememberUpdatedState(primary)
     val isExpanded by rememberUpdatedState(expanded)
     val settings by rememberUpdatedState(s)
@@ -660,12 +665,14 @@ internal fun IslandBody(
     }
     Box(
         Modifier
-            .onGloballyPositioned { onBounds(it.boundsInWindow()) }
+            .onGloballyPositioned { onBounds(it.boundsInWindow()); if (!preview) com.akira.island.core.SwallowFx.bounds = it.boundsInWindow() }
             .graphicsLayer {
                 // Пасхалка: остров подпрыгивает в такт песни; оплата прошла — на миг подрастает
                 val bump = if (preview) 1f else Egg.bump() * PayFx.pop.floatValue
-                scaleX = jellyX.value * (1f + 0.03f * pull.value) * bump
-                scaleY = jellyY.value * (1f + 0.08f * pull.value) * bump
+                // An app was just swallowed by the island (Hoisly app close style): widen a little, then settle.
+                val swallow = if (preview) 0f else com.akira.island.core.SwallowFx.stretch.floatValue
+                scaleX = jellyX.value * (1f + 0.03f * pull.value) * bump * (1f + 0.26f * swallow)
+                scaleY = jellyY.value * (1f + 0.08f * pull.value) * bump * (1f + 0.07f * swallow)
                 translationX = shake.value.dp.toPx()
                 transformOrigin = TransformOrigin(0.5f, 0f)
             }

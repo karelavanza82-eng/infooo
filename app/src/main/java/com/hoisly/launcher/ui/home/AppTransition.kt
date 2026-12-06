@@ -6,6 +6,9 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import com.akira.island.core.SwallowFx
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.Canvas
@@ -83,6 +86,10 @@ object SignatureMotion {
     /** Duration at the default speed setting (30%). The speed setting only stretches or shrinks this, never the shape. */
     const val OPEN_MS = 600
     const val CLOSE_MS = 600
+    /** Closing into the Dynamic Island: a little shorter, it travels in a straight line and accelerates into the island. */
+    const val CLOSE_ISLAND_MS = 540
+    /** Share of the island close after which the island is told to stretch (the surface is about to arrive). */
+    const val ISLAND_PULSE_AT = 0.76f
     const val DEFAULT_SPEED_PERCENT = 30
 
     private fun speedFactor(percent: Int): Float = 1.35f - percent.coerceIn(0, 100) / 100f * 0.7f
@@ -100,6 +107,8 @@ object SignatureMotion {
     /** Created once. Keeps moving until the very last frame (no long dead tail), so nothing "skips" at the end. */
     val openEasing: Easing = CubicBezierEasing(0.40f, 0f, 0.20f, 1f)
     val closeEasing: Easing = CubicBezierEasing(0.40f, 0f, 0.20f, 1f)
+    /** Starts gently, speeds up as it is pulled in, lands softly: the "sucked in" feel. */
+    val islandCloseEasing: Easing = CubicBezierEasing(0.50f, 0f, 0.18f, 1f)
 }
 
 @Composable
@@ -116,6 +125,8 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
     val outJob = remember { arrayOfNulls<Job>(1) }
     // The canvas is not necessarily at window (0,0); icon bounds are window pixels.
     var canvasOrigin by remember { mutableStateOf(Offset.Zero) }
+    // Which closing look the current transition uses (read while drawing, set when its closing starts).
+    var islandClose by remember { mutableStateOf(false) }
 
     LaunchedEffect(transition?.id, transition?.phase) {
         val t = transition ?: return@LaunchedEffect
@@ -124,6 +135,7 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
         val closeDuration = SignatureMotion.durationMs(SignatureMotion.CLOSE_MS, speed)
         when (t.phase) {
             AppTransitionPhase.Opening -> {
+                islandClose = false
                 val out = vm.appTransitionOut.value
                 if (out != null) {
                     // Hand the half-grown surface of the cancelled app over to the outgoing layer.
@@ -140,7 +152,17 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                 vm.appSurfaceNearFull.value = t.id
             }
             AppTransitionPhase.Closing -> {
-                progress.animateTo(0f, tween(closeDuration, easing = SignatureMotion.closeEasing))
+                if (vm.settings.state.value.appAnimationStyle == 1) {
+                    islandClose = true
+                    val ms = SignatureMotion.durationMs(SignatureMotion.CLOSE_ISLAND_MS, speed)
+                    coroutineScope {
+                        launch { delay((ms * SignatureMotion.ISLAND_PULSE_AT).toLong()); SwallowFx.pulse() }
+                        progress.animateTo(0f, tween(ms, easing = SignatureMotion.islandCloseEasing))
+                    }
+                } else {
+                    islandClose = false
+                    progress.animateTo(0f, tween(closeDuration, easing = SignatureMotion.closeEasing))
+                }
                 vm.endAppTransition(t.id)
             }
         }
@@ -151,7 +173,12 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
     // Draw-only canvas without pointer handlers: touches reach the launcher underneath at all times.
     Canvas(Modifier.fillMaxSize().onGloballyPositioned { canvasOrigin = it.positionInWindow() }) {
         if (out != null) drawHoislySignature(out.bounds, out.icon, out.color, outProgress.value, canvasOrigin)
-        if (transition != null) drawHoislySignature(transition.bounds, transition.icon, transition.color, progress.value, canvasOrigin)
+        if (transition != null) {
+            if (islandClose && transition.phase == AppTransitionPhase.Closing) {
+                val target = SwallowFx.target(size, density).translate(-canvasOrigin.x, -canvasOrigin.y)
+                drawIslandSuck(transition.icon, transition.color, progress.value, target)
+            } else drawHoislySignature(transition.bounds, transition.icon, transition.color, progress.value, canvasOrigin)
+        }
     }
 }
 
@@ -232,6 +259,45 @@ fun DrawScope.drawHoislySignature(
                     alpha = iconAlpha,
                 )
             }
+        }
+    }
+}
+
+/**
+ * The closing surface sucked into the Dynamic Island. [progress] 1 = full screen, 0 = exactly the island [target].
+ * The card shrinks in a straight line while its corners turn into the island's capsule, its colour fades to the
+ * island's black and the app icon shows for a moment in the middle; right at the end it hands over to the real island.
+ */
+fun DrawScope.drawIslandSuck(icon: ImageBitmap?, color: Color, progress: Float, target: Rect) {
+    val p = progress.coerceIn(0f, 1f)
+    val t = 1f - p
+    val screenW = size.width
+    val screenH = size.height
+    // Position leads a little, size follows (the card is pulled, then squeezed in).
+    val posT = smooth(t * 1.08f)
+    val sizeT = smooth(t)
+    val cx = lerp(screenW / 2f, target.center.x, posT)
+    val cy = lerp(screenH / 2f, target.center.y, posT)
+    val w = lerp(screenW, target.width, sizeT)
+    val h = lerp(screenH, target.height, Math.pow(sizeT.toDouble(), 0.92).toFloat())
+    val corner = lerp(Motion.APP_WINDOW_CORNER_DP * density, target.height / 2f, smooth(t / 0.9f)).coerceAtMost(minOf(w, h) / 2f)
+    val body = androidx.compose.ui.graphics.lerp(color, Color.Black, smooth((t - 0.45f) / 0.45f))
+    // Only the very last moment fades, so the real island takes over without a pop.
+    val alpha = 1f - smooth((t - 0.93f) / 0.07f)
+    drawRoundRect(body.copy(alpha = alpha), Offset(cx - w / 2f, cy - h / 2f), Size(w, h), CornerRadius(corner))
+    val iconAlpha = smooth((t - 0.06f) / 0.22f) * (1f - smooth((t - 0.50f) / 0.30f))
+    if (icon != null && iconAlpha > 0f) {
+        val side = minOf(w, h) * 0.30f
+        val il = cx - side / 2f
+        val ti = cy - side / 2f
+        val clip = Path().apply { addRoundRect(RoundRect(Rect(il, ti, il + side, ti + side), CornerRadius(side * 0.2237f))) }
+        clipPath(clip) {
+            drawImage(
+                icon,
+                dstOffset = androidx.compose.ui.unit.IntOffset(il.roundToInt(), ti.roundToInt()),
+                dstSize = androidx.compose.ui.unit.IntSize(side.roundToInt().coerceAtLeast(1), side.roundToInt().coerceAtLeast(1)),
+                alpha = iconAlpha * alpha,
+            )
         }
     }
 }

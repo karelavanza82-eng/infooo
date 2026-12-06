@@ -3,6 +3,15 @@ package com.hoisly.launcher.ui.settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,9 +27,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Coffee
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.rotate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,12 +63,18 @@ import com.hoisly.launcher.R
 @Composable
 fun CoffeeCard(indo: Boolean, modifier: Modifier = Modifier) {
     val accent = SettingsStyle.Tile.Gray
+    // Collapsed by default: only the header row shows; the arrow on the right reveals the invitation + QRIS.
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val arrowRotation by animateFloatAsState(if (expanded) 180f else 0f, tween(280), label = "coffeeArrow")
     SettingsCard(modifier) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(
                     Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(accent.copy(alpha = .12f)),
                     contentAlignment = Alignment.Center,
@@ -60,8 +83,19 @@ fun CoffeeCard(indo: Boolean, modifier: Modifier = Modifier) {
                 Text(
                     if (indo) "Traktir kopi buat mimin" else "Buy the admin a coffee",
                     color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    Icons.Rounded.KeyboardArrowDown, contentDescription = null,
+                    tint = Color.White.copy(alpha = .75f), modifier = Modifier.size(28.dp).rotate(arrowRotation),
                 )
             }
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(tween(300)) + fadeIn(tween(300)),
+                exit = shrinkVertically(tween(240)) + fadeOut(tween(160)),
+            ) {
+              Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Spacer(Modifier.height(10.dp))
             Text(
                 if (indo) "Suka sama Hiosly? Scan barcode di bawah pakai e-wallet atau m-banking apa saja, seikhlasnya ya."
@@ -92,6 +126,8 @@ fun CoffeeCard(indo: Boolean, modifier: Modifier = Modifier) {
             }
             Spacer(Modifier.height(12.dp))
             Text("QRIS", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+              }
+            }
         }
     }
 }

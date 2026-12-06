@@ -2959,6 +2959,13 @@ class IOSInputMethodService : InputMethodService(), KeyboardActionListener {
         blurBackdrop.hide()
     }
 
+    /** The phone switched between light and dark: "Match System" must follow it right away, not on the next field. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        mainHandler.removeCallbacks(refreshFromPrefs)
+        mainHandler.post(refreshFromPrefs)
+    }
+
     override fun onDestroy() {
         getSharedPreferences("ios_keyboard_prefs", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(prefListener)
         mainHandler.removeCallbacksAndMessages(null)
