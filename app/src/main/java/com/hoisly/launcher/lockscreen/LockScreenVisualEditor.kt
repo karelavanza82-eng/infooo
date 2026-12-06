@@ -91,6 +91,16 @@ internal fun LockScreenVisualEditor(
     val pickLayer = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) layerScope.launch { LockSubjectLayer.import(context, uri) }
     }
+    var pickingShortcut by remember { mutableStateOf(0) }
+    if (pickingShortcut != 0) {
+        ShortcutAppPickerDialog(
+            title = if (pickingShortcut == 1) "Pintasan kiri (bawaan: Spotify)" else "Pintasan kanan (bawaan: TikTok)",
+            onPick = { pkg ->
+                LockScreenPreferences.update(context) { if (pickingShortcut == 1) it.copy(shortcutApp1 = pkg) else it.copy(shortcutApp2 = pkg) }
+            },
+            onDismiss = { pickingShortcut = 0 },
+        )
+    }
     LockWallpaperInstaller.init(context)
     val installBusy by LockWallpaperInstaller.busy.collectAsState()
     val installMessage by LockWallpaperInstaller.message.collectAsState()
@@ -296,6 +306,11 @@ internal fun LockScreenVisualEditor(
                             ChoiceBox(if (hasLayer) "Ganti PNG" else "Pilih PNG", hasLayer, Modifier.weight(1f)) { pickLayer.launch("image/*") }
                             if (hasLayer) ChoiceBox("Hapus", false, Modifier.weight(1f)) { LockSubjectLayer.remove(context) }
                         }
+                        EditorLabel("MODE DEPTH SAAT SWIPE")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ChoiceBox("Memudar", prefs.depthMode != "follow", Modifier.weight(1f)) { LockScreenPreferences.update(context) { it.copy(depthMode = "fade") } }
+                            ChoiceBox("Ikut swipe", prefs.depthMode == "follow", Modifier.weight(1f)) { LockScreenPreferences.update(context) { it.copy(depthMode = "follow") } }
+                        }
                         Text("Pilih PNG dengan latar transparan (objek hasil cutout dari wallpaper yang sama, proporsi sama). Layer ini tampil di depan jam dan langsung menghilang saat layar kunci di-swipe ke atas.",
                             color = Color.White.copy(alpha = .68f), fontSize = 12.sp)
                     }
@@ -331,7 +346,11 @@ internal fun LockScreenVisualEditor(
                         }
                         if (shortcutTab == "Aplikasi") {
                             Text("Aplikasi terpasang dapat dipilih dari daftar aplikasi Android.", color = Color.White.copy(alpha = .75f), fontSize = 12.sp)
-                            StudioAction("Buka pemilih aplikasi", onClick = { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) } })
+                            Text("Pintasan di kanan bawah layar kunci (muncul saat widget hello mati).", color = Color.White.copy(alpha = .75f), fontSize = 12.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ChoiceBox(if (prefs.shortcutApp1.isBlank()) "Kiri: Spotify" else "Kiri: " + (loadShortcutLabel(context, prefs.shortcutApp1) ?: "?"), false, Modifier.weight(1f)) { pickingShortcut = 1 }
+                                ChoiceBox(if (prefs.shortcutApp2.isBlank()) "Kanan: TikTok" else "Kanan: " + (loadShortcutLabel(context, prefs.shortcutApp2) ?: "?"), false, Modifier.weight(1f)) { pickingShortcut = 2 }
+                            }
                         } else {
                             controls.chunked(4).forEach { items ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -360,6 +379,9 @@ internal fun LockScreenVisualEditor(
                         EditorLabel("WIDGET YANG TERSEDIA")
                         SwitchCustomizerRow("Baterai perangkat", prefs.showWidgets) { v ->
                             LockScreenPreferences.update(context) { it.copy(showWidgets = v) }
+                        }
+                        SwitchCustomizerRow("Widget hello", prefs.showHello) { v ->
+                            LockScreenPreferences.update(context) { it.copy(showHello = v) }
                         }
                         SwitchCustomizerRow("Pemutar musik", prefs.showMusic) { v ->
                             LockScreenPreferences.update(context) { it.copy(showMusic = v) }

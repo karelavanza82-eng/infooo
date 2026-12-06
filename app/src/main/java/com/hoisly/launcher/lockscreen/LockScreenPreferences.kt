@@ -51,6 +51,13 @@ data class LockScreenPreferences(
     val is24Hour: Boolean = false,
     /** User-selected date presentation pattern. */
     val datePattern: String = "EEEE, d MMM",
+    /** Depth effect while swiping up: "fade" = the cut-out fades away, "follow" = it simply moves up with the swipe. */
+    val depthMode: String = "fade",
+    /** The "hello" widget replaces the two app shortcuts at the bottom right. */
+    val showHello: Boolean = false,
+    /** Package of the first / second app shortcut. Empty = the default one (Spotify / TikTok). */
+    val shortcutApp1: String = "",
+    val shortcutApp2: String = "",
 ) {
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
@@ -64,6 +71,9 @@ data class LockScreenPreferences(
         clockFont = clockFont.takeIf { it in setOf("original", "sf", "rothe", "disclaimer", "hy") } ?: "original",
         clockStyle = clockStyle.takeIf { it in setOf("preset", "glass", "minimal") } ?: "preset",
         notificationStyle = notificationStyle.takeIf { it in setOf("glass", "compact") } ?: "glass",
+        depthMode = depthMode.takeIf { it in setOf("fade", "follow") } ?: "fade",
+        shortcutApp1 = shortcutApp1.take(200),
+        shortcutApp2 = shortcutApp2.take(200),
         datePattern = datePattern.takeIf { it in setOf("EEEE, d MMM", "EEEE, d MMMM yyyy", "EEEE, d MMMM", "EEE, d MMM", "dd/MM/yyyy", "MMMM d, yyyy") } ?: "EEEE, d MMM",
     )
 
@@ -90,6 +100,10 @@ data class LockScreenPreferences(
         private const val KEY_SHOW_DATE = "show_date"
         private const val KEY_24_HOUR = "clock_24_hour"
         private const val KEY_DATE_PATTERN = "date_pattern_v1"
+        private const val KEY_DEPTH_MODE = "depth_mode"
+        private const val KEY_SHOW_HELLO = "show_hello"
+        private const val KEY_SHORTCUT_1 = "shortcut_app_1"
+        private const val KEY_SHORTCUT_2 = "shortcut_app_2"
         private const val LEGACY_KEY_PIN_HASH = "hoisly_pin_hash"
 
         private val mutable = MutableStateFlow(LockScreenPreferences())
@@ -130,6 +144,10 @@ data class LockScreenPreferences(
                 showDate = p.getBoolean(KEY_SHOW_DATE, d.showDate),
                 is24Hour = p.getBoolean(KEY_24_HOUR, d.is24Hour),
                 datePattern = p.getString(KEY_DATE_PATTERN, d.datePattern) ?: d.datePattern,
+                depthMode = p.getString(KEY_DEPTH_MODE, d.depthMode) ?: d.depthMode,
+                showHello = p.getBoolean(KEY_SHOW_HELLO, d.showHello),
+                shortcutApp1 = p.getString(KEY_SHORTCUT_1, d.shortcutApp1) ?: d.shortcutApp1,
+                shortcutApp2 = p.getString(KEY_SHORTCUT_2, d.shortcutApp2) ?: d.shortcutApp2,
             ).normalized()
             // The Hoisly-only PIN was removed: drop any stored hash.
             if (p.contains(LEGACY_KEY_PIN_HASH) || p.contains(LEGACY_KEY_SHIZUKU_LOCK)) {
@@ -171,6 +189,10 @@ data class LockScreenPreferences(
                 .putBoolean(KEY_SHOW_DATE, n.showDate)
                 .putBoolean(KEY_24_HOUR, n.is24Hour)
                 .putString(KEY_DATE_PATTERN, n.datePattern)
+                .putString(KEY_DEPTH_MODE, n.depthMode)
+                .putBoolean(KEY_SHOW_HELLO, n.showHello)
+                .putString(KEY_SHORTCUT_1, n.shortcutApp1)
+                .putString(KEY_SHORTCUT_2, n.shortcutApp2)
                 .apply()
         }
     }

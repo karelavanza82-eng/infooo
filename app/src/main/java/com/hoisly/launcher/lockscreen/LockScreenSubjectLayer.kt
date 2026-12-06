@@ -100,44 +100,33 @@ fun rememberSubjectLayer(): State<ImageBitmap?> {
  * rectangle in screen pixels. It is a sibling of the lock sheet, so it does not move when the sheet is pulled up.
  */
 @Composable
-fun SubjectLayerForeground(layer: ImageBitmap, clipBounds: Rect, alpha: Float, modifier: Modifier = Modifier.fillMaxSize()) {
+fun SubjectLayerForeground(layer: ImageBitmap, clipBounds: Rect, alpha: Float, offsetY: Float = 0f, modifier: Modifier = Modifier.fillMaxSize()) {
     Spacer(
         modifier
             .graphicsLayer {
                 compositingStrategy = CompositingStrategy.Offscreen
                 this.alpha = alpha
+                translationY = offsetY
             }
             .drawWithContent {
                 if (clipBounds.isEmpty || alpha <= 0.01f) return@drawWithContent
                 val scale = max(size.width / layer.width, size.height / layer.height)
                 val dstW = (layer.width * scale).roundToInt()
                 val dstH = (layer.height * scale).roundToInt()
-                // Clip from the very top of the screen down to the bottom of the clock, full width: the top of the
-                // subject (a torch, a head, an arm) is never cut off. Below the clock the subject is simply the
-                // wallpaper itself, so the lower edge fades out instead of ending in a hard line.
+                // From the very top of the screen down to the bottom of the clock, full width. The picture is drawn
+                // exactly as it is: fully solid, no fade, no softening.
                 val clipBottom = clipBounds.bottom.coerceIn(0f, size.height)
-                val fade = (clipBounds.height * 0.35f).coerceIn(24f, 160f).coerceAtMost(clipBottom)
                 clipRect(0f, 0f, size.width, clipBottom) {
                     drawImage(
                         layer,
                         dstOffset = IntOffset(((size.width - dstW) / 2f).roundToInt(), ((size.height - dstH) / 2f).roundToInt()),
                         dstSize = IntSize(dstW, dstH),
                     )
-                    // The lock screen dims the wallpaper a little; give the cut-out the same dimming (only where the
-                    // PNG has pixels) so it joins the wallpaper underneath without a seam.
+                    // Same dimming the lock screen puts over the wallpaper (only where the PNG has pixels), so the
+                    // subject matches the wallpaper underneath.
                     drawRect(
                         Brush.verticalGradient(0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f)),
                         blendMode = BlendMode.SrcAtop,
-                    )
-                    // Soft lower edge (DstIn keeps the picture where the mask is opaque).
-                    drawRect(
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(0f to Color.Black, ((clipBottom - fade) / clipBottom).coerceIn(0f, 1f) to Color.Black, 1f to Color.Transparent),
-                            startY = 0f,
-                            endY = clipBottom,
-                        ),
-                        size = androidx.compose.ui.geometry.Size(size.width, clipBottom),
-                        blendMode = BlendMode.DstIn,
                     )
                 }
             },

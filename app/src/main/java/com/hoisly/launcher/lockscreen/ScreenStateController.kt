@@ -27,7 +27,7 @@ object ScreenStateController {
     private const val TAG = "ScreenState"
 
     /** Gap before the single re-check when the keyguard flag was not up yet at SCREEN_ON. */
-    private const val RECHECK_DELAY_MS = 10L
+    private const val RECHECK_DELAY_MS = 0L
 
     /** Snapshot of the device at one moment. */
     data class State(val interactive: Boolean, val keyguardLocked: Boolean)

@@ -74,12 +74,12 @@ object UnlockMotion {
     private const val LOCK_MS = 180
 
     /** Length of the Home half in seconds; the progress value runs 0..1 linearly over it. */
-    const val HOME_TOTAL_S = 1.25f
+    const val HOME_TOTAL_S = 0.85f
 
     private const val LOCK_WALLPAPER_ZOOM = 0.12f
     private const val LOCK_CONTENT_SHRINK = 0.08f
     private const val HOME_START_SCALE = 3f
-    private const val HOME_BLUR_DP = 14f
+    private const val HOME_BLUR_DP = 9f
     private const val WALLPAPER_SETTLE_S = 0.45f
     private const val WALLPAPER_BLUR_FADE_S = 0.30f
     private const val ALPHA_RAMP_S = 0.06f
@@ -88,8 +88,8 @@ object UnlockMotion {
     // measured landing order (lower rows land first) but start in a ripple from the screen centre; widgets start a
     // little after the icons next to them; the dock starts slightly after the first icons, its glass fades in on its
     // own and its icons enter one after another.
-    private const val CASCADE_DELAY_S = 0.05f
-    private const val WIDGET_DELAY_S = 0.045f
+    private const val CASCADE_DELAY_S = 0.035f
+    private const val WIDGET_DELAY_S = 0.03f
     private const val DOCK_START_S = 0.03f
     private const val DOCK_GLASS_FADE_S = 0.20f
     private const val DOCK_ICON_STAGGER_S = 0.03f
@@ -99,8 +99,8 @@ object UnlockMotion {
     // Zoom duration of an element = ELEMENT_MIN_S below the row at ELEMENT_FULL_Y, growing with the square of how
     // far above that row it sits (fits the measured landings: 0.30 s lowest rows ... 0.90 s top row).
     private const val ELEMENT_MIN_S = 0.32f
-    private const val ELEMENT_MAX_S = 1.00f
-    private const val ELEMENT_K = 6.5f
+    private const val ELEMENT_MAX_S = 0.70f
+    private const val ELEMENT_K = 3.5f
     private const val ELEMENT_FULL_Y = 0.43f
 
     // Dock: damped spring fitted to the recording (first zero crossing 0.165 s, peak 0.25 s, overshoot 1.6 % of the
@@ -119,7 +119,7 @@ object UnlockMotion {
     // The blur used to be rebuilt (a new native RenderEffect) for every icon on every frame, which is a lot of
     // allocation and GPU re-setup while ~30 icons animate. The radius is now snapped to BLUR_STEP_PX and the
     // effects are shared, so each frame only picks an existing one. Runs on the UI thread only (layer blocks).
-    private const val BLUR_STEP_PX = 2f
+    private const val BLUR_STEP_PX = 3f
     private val blurCache = HashMap<Int, RenderEffect>()
 
     fun blurEffect(px: Float, decal: Boolean): RenderEffect {
@@ -216,7 +216,7 @@ object UnlockMotion {
             translationX = (scale - 1f) * (centerX - rootWidth / 2f),
             translationY = (scale - 1f) * (centerY - rootHeight / 2f),
             alpha = unit(sec / ALPHA_RAMP_S),
-            blurDp = HOME_BLUR_DP * (1f - unit(x / 0.35f)),
+            blurDp = HOME_BLUR_DP * (1f - unit(x / 0.30f)),
         )
     }
 

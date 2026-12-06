@@ -160,9 +160,8 @@ object LockWallpaperInstaller {
 
 /** Foreground cut-out through ML Kit subject segmentation (needs Google Play services). */
 object SubjectCutout {
-    /** Confidence below LOW is background, above HIGH is fully solid; in between a short soft edge. */
-    private const val LOW = 0.30f
-    private const val HIGH = 0.60f
+    /** A pixel is either subject (fully solid) or background (fully transparent): no soft edge. */
+    private const val THRESHOLD = 0.5f
 
     suspend fun cutout(source: Bitmap): Bitmap? = withContext(Dispatchers.Main.immediate) {
         val options = SubjectSegmenterOptions.Builder()
@@ -179,7 +178,7 @@ object SubjectCutout {
         segmenter.close()
         if (result == null) return@withContext null
         // Preferred: keep the wallpaper's own full-resolution pixels and only take the alpha from the confidence
-        // mask, hardened so the subject is solid (the clock must not shine through it).
+        // mask, cut hard so the subject is fully solid.
         val mask = result.foregroundConfidenceMask
         val w = source.width
         val h = source.height
@@ -188,8 +187,7 @@ object SubjectCutout {
                 val pixels = IntArray(w * h)
                 source.getPixels(pixels, 0, w, 0, 0, w, h)
                 for (i in 0 until w * h) {
-                    val t = ((mask.get(i) - LOW) / (HIGH - LOW)).coerceIn(0f, 1f)
-                    val a = (t * t * (3f - 2f * t) * 255f).roundToInt()
+                    val a = if (mask.get(i) >= THRESHOLD) 255 else 0
                     pixels[i] = (pixels[i] and 0x00FFFFFF) or (a shl 24)
                 }
                 Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)

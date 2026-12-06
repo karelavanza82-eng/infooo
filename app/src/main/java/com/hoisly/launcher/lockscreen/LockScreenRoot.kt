@@ -442,6 +442,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         onCamera = actions.openCamera,
                         onNotifications = { if (notifications.size > 1) expanded = !expanded },
                         onOpenApp = { packages -> if (actions.openApp(packages)) requestUnlock() },
+                        showHello = prefs.showHello,
+                        shortcutApp1 = prefs.shortcutApp1,
+                        shortcutApp2 = prefs.shortcutApp2,
                     )
                 } else {
                     PresetBottomControls(
@@ -462,10 +465,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val layer = subjectLayer
             if (layer != null && !clockBounds.isEmpty) {
                 val fadeDistance = with(LocalDensity.current) { 24.dp.toPx() }
+                val follow = prefs.depthMode == "follow"
                 SubjectLayerForeground(
                     layer,
                     clockBounds,
-                    alpha = minOf(1f - lift / fadeDistance, 1f - exitProgress.value).coerceIn(0f, 1f),
+                    // "fade": gone as soon as the sheet is pulled up. "follow": solid, moves up together with the swipe.
+                    alpha = (if (follow) 1f - exitProgress.value else minOf(1f - lift / fadeDistance, 1f - exitProgress.value)).coerceIn(0f, 1f),
+                    offsetY = if (follow) -lift else 0f,
                 )
             }
             }

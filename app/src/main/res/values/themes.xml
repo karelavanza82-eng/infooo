@@ -29,5 +29,11 @@
          already has its window and first frame, instead of building them after the lock half ended. -->
     <style name="Theme.Hoisly.Lock" parent="Theme.Hoisly">
         <item name="android:windowIsTranslucent">true</item>
+        <!-- No app-icon splash and no window open animation: the lock screen must look like part of the system. -->
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowSplashScreenBackground">@android:color/transparent</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/lock_splash_blank</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
     </style>
 </resources>

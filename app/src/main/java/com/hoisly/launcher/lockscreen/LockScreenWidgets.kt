@@ -278,10 +278,17 @@ fun LockBatteryStrip(level: Int, charging: Boolean, modifier: Modifier = Modifie
  * Tapping one asks to unlock, then opens that app.
  */
 @Composable
-fun LockAppShortcuts(onOpen: (List<String>) -> Unit, modifier: Modifier = Modifier) {
+fun LockAppShortcuts(
+    onOpen: (List<String>) -> Unit,
+    modifier: Modifier = Modifier,
+    app1: String = "",
+    app2: String = "",
+) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        AppGlassButton(R.drawable.lock_ic_spotify) { onOpen(SPOTIFY_PACKAGES) }
-        AppGlassButton(R.drawable.lock_ic_tiktok) { onOpen(TIKTOK_PACKAGES) }
+        if (app1.isBlank()) AppGlassButton(R.drawable.lock_ic_spotify) { onOpen(SPOTIFY_PACKAGES) }
+        else LockCustomAppButton(app1, 34.dp) { onOpen(listOf(app1)) }
+        if (app2.isBlank()) AppGlassButton(R.drawable.lock_ic_tiktok) { onOpen(TIKTOK_PACKAGES) }
+        else LockCustomAppButton(app2, 34.dp) { onOpen(listOf(app2)) }
     }
 }
 
@@ -308,6 +315,9 @@ fun LockBottomControls(
     onNotifications: () -> Unit,
     onOpenApp: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
+    showHello: Boolean = false,
+    shortcutApp1: String = "",
+    shortcutApp2: String = "",
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
@@ -315,7 +325,8 @@ fun LockBottomControls(
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom,
         ) {
             LockBatteryStrip(batteryLevel, charging)
-            LockAppShortcuts(onOpenApp)
+            if (showHello) LockHelloWidget(Modifier.padding(end = 4.dp, bottom = 2.dp))
+            else LockAppShortcuts(onOpenApp, app1 = shortcutApp1, app2 = shortcutApp2)
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
