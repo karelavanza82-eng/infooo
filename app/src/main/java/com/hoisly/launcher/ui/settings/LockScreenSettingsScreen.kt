@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.hoisly.launcher.lockscreen.LockScreenPreferences
 import com.hoisly.launcher.lockscreen.LockSubjectLayer
+import com.hoisly.launcher.lockscreen.LockWallpaperInstaller
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.rounded.Delete
@@ -60,6 +61,14 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
         if (uri != null) layerScope.launch {
             layerMessage = if (LockSubjectLayer.import(context, uri)) "PNG berhasil dipasang." else "Gagal membaca gambar itu."
         }
+    }
+    // Wallpaper installed from Hoisly: Home + Lock get the same screen-sized picture, depth layer is made automatically.
+    remember { LockWallpaperInstaller.init(context) }
+    val installBusy by LockWallpaperInstaller.busy.collectAsState()
+    val installMessage by LockWallpaperInstaller.message.collectAsState()
+    val autoDepth by LockWallpaperInstaller.autoDepth.collectAsState()
+    val pickWallpaper = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) LockWallpaperInstaller.installAsync(context, uri)
     }
     var pinPage by remember { mutableStateOf(false) }
     var pinAction by remember { mutableStateOf("change") }
@@ -102,6 +111,27 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                 )
             }
             SectionFooter("Status terakhir: $status\n\nKalau lockscreen tidak muncul saat layar menyala, aktifkan izin \"tampil di atas aplikasi lain\" dan pastikan layanan Aksesibilitas Hoisly menyala.")
+        }
+        item {
+            SettingsCard {
+                NavRow(
+                    Icons.Rounded.Image,
+                    "Pasang wallpaper",
+                    value = if (installBusy) "Memproses…" else null,
+                    onClick = { if (!installBusy) pickWallpaper.launch("image/*") },
+                )
+                SwitchRow(
+                    title = "Depth effect otomatis",
+                    description = "Objek di wallpaper dipotong otomatis, jadi jam tampil di belakangnya. Tidak perlu membuat PNG sendiri.",
+                    checked = autoDepth,
+                    onCheckedChange = { LockWallpaperInstaller.setAutoDepth(context, it) },
+                )
+            }
+            SectionFooter(
+                "Wallpaper dipasang ke Home Screen dan Lock Screen sekaligus dengan ukuran yang sama persis, " +
+                    "dan depth effect lama otomatis dihapus." +
+                    if (installMessage.isNotEmpty()) "\n\n$installMessage" else "",
+            )
         }
         item {
             SettingsCard {

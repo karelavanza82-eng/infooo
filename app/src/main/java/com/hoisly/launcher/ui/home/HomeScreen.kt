@@ -504,7 +504,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                             // own small entrance (scale, fade, rise) after the icon before it.
                             modifier = Modifier.graphicsLayer {
                                 if (unlockActive.value) {
-                                    val fx = UnlockMotion.dockIconFx(unlockProgress.value, dockIndex, density)
+                                    val fx = UnlockMotion.dockIconFx(unlockProgress.value, dockIndex, density.density)
                                     alpha = fx.alpha
                                     scaleX = fx.scale
                                     scaleY = fx.scale

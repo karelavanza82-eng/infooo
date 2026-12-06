@@ -67,6 +67,15 @@ object LockSubjectLayer {
         }.getOrDefault(false)
     }
 
+    /** Saves an already-cut-out bitmap (same proportions as the wallpaper) as the depth layer. */
+    suspend fun save(context: Context, bitmap: Bitmap): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            file(context).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            version.value = version.value + 1
+            true
+        }.getOrDefault(false)
+    }
+
     fun remove(context: Context) {
         file(context).delete()
         version.value = version.value + 1
@@ -103,7 +112,12 @@ fun SubjectLayerForeground(layer: ImageBitmap, clipBounds: Rect, alpha: Float, m
                 val scale = max(size.width / layer.width, size.height / layer.height)
                 val dstW = (layer.width * scale).roundToInt()
                 val dstH = (layer.height * scale).roundToInt()
-                clipRect(clipBounds.left, clipBounds.top, clipBounds.right, clipBounds.bottom) {
+                // Clip from the very top of the screen down to the bottom of the clock, full width: the top of the
+                // subject (a torch, a head, an arm) is never cut off. Below the clock the subject is simply the
+                // wallpaper itself, so the lower edge fades out instead of ending in a hard line.
+                val clipBottom = clipBounds.bottom.coerceIn(0f, size.height)
+                val fade = (clipBounds.height * 0.35f).coerceIn(24f, 160f).coerceAtMost(clipBottom)
+                clipRect(0f, 0f, size.width, clipBottom) {
                     drawImage(
                         layer,
                         dstOffset = IntOffset(((size.width - dstW) / 2f).roundToInt(), ((size.height - dstH) / 2f).roundToInt()),
@@ -114,6 +128,16 @@ fun SubjectLayerForeground(layer: ImageBitmap, clipBounds: Rect, alpha: Float, m
                     drawRect(
                         Brush.verticalGradient(0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f)),
                         blendMode = BlendMode.SrcAtop,
+                    )
+                    // Soft lower edge (DstIn keeps the picture where the mask is opaque).
+                    drawRect(
+                        Brush.verticalGradient(
+                            colorStops = arrayOf(0f to Color.Black, ((clipBottom - fade) / clipBottom).coerceIn(0f, 1f) to Color.Black, 1f to Color.Transparent),
+                            startY = 0f,
+                            endY = clipBottom,
+                        ),
+                        size = androidx.compose.ui.geometry.Size(size.width, clipBottom),
+                        blendMode = BlendMode.DstIn,
                     )
                 }
             },

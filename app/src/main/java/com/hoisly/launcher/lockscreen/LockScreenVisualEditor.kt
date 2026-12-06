@@ -91,6 +91,13 @@ internal fun LockScreenVisualEditor(
     val pickLayer = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) layerScope.launch { LockSubjectLayer.import(context, uri) }
     }
+    LockWallpaperInstaller.init(context)
+    val installBusy by LockWallpaperInstaller.busy.collectAsState()
+    val installMessage by LockWallpaperInstaller.message.collectAsState()
+    val autoDepth by LockWallpaperInstaller.autoDepth.collectAsState()
+    val pickWallpaper = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) LockWallpaperInstaller.installAsync(context, uri)
+    }
     // Never reset a user's saved clock choices when opening the editor.
     var page by remember { mutableStateOf(StudioPage.CLOCK) }
     var shortcutTab by remember { mutableStateOf("Kontrol") }
@@ -376,7 +383,12 @@ internal fun LockScreenVisualEditor(
                         }
                     }
                     StudioPage.WALLPAPER -> {
-                        Text("Lock Screen selalu menggunakan wallpaper Home Screen. Wallpaper terpisah tidak tersedia.", color = Color.White.copy(alpha = .78f), fontSize = 13.sp)
+                        Text("Wallpaper dipasang ke Home Screen dan Lock Screen sekaligus dengan ukuran yang sama persis.", color = Color.White.copy(alpha = .78f), fontSize = 13.sp)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ChoiceBox(if (installBusy) "Memproses…" else "Pasang wallpaper", false, Modifier.weight(1f)) { if (!installBusy) pickWallpaper.launch("image/*") }
+                            ChoiceBox("Depth otomatis", autoDepth, Modifier.weight(1f)) { LockWallpaperInstaller.setAutoDepth(context, !autoDepth) }
+                        }
+                        if (installMessage.isNotEmpty()) Text(installMessage, color = Color.White.copy(alpha = .68f), fontSize = 12.sp)
                         Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
                             if (wallpaper != null) Image(wallpaper!!, null, Modifier.fillMaxHeight().aspectRatio(.56f).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
                             else Text("Wallpaper Home Screen tidak dapat dibaca", color = Color.White)
