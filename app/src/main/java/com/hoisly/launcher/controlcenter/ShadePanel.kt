@@ -166,7 +166,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val sidePager = rememberPagerState(initialPage = 1, pageCount = { 2 })
     val shadeScope = rememberCoroutineScope()
     LaunchedEffect(config.orientation) {
-        if (page > 3) page = 0
+        if (page > 2) page = 0
     }
     val closed by remember(controller) { derivedStateOf { controller.expansion.value == 0f } }
     LaunchedEffect(closed) {
@@ -317,10 +317,10 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 else Modifier.align(Alignment.TopCenter).width(360.u).fillMaxHeight())
                                     // Both orientations use horizontal paging: left advances, right returns.
                                     .pageSwipe(
-                                        swipeZones, { page }, { 3 },
+                                        swipeZones, { page }, { 2 },
                                         onPage = { page = it },
                                         // Settings owns vertical scrolling; use its page rail for navigation.
-                                        enabled = page != 3,
+                                        enabled = page != 2,
                                     ),
                             ) {
                                 // Clip both outgoing and incoming page layers to the panel viewport.
@@ -351,7 +351,6 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                         when (pg) {
                                             0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout) { frac(controller.expansion.value, 1f, 2f) }
                                             1 -> ConnectivityPageList(states, tiles, host)
-                                            2 -> MusicPageLarge(media, host)
                                             else -> ControlCenterSettingsPage(ccPrefs, ctx)
                                         }
                                     }
@@ -617,13 +616,13 @@ private fun ConnectivityPage(states: Map<String, TileUi>, tiles: TileRepository,
 }
 
 /**
- * The page icons down the right edge: favourites, music, connectivity, settings.
+ * The page icons down the right edge: favourites, connectivity, settings (the music page is gone: long-press the music tile).
  * Touch anywhere on the rail and slide up/down: the page under the finger opens at once,
  * so there is no need to tap each icon. A plain tap still works.
  */
 @Composable
 private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
-    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.CellTower, Icons.Rounded.MusicNote, Icons.Rounded.Settings)
+    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.CellTower, Icons.Rounded.Settings)
     // Icon centres and the rail's top edge, all in root coordinates.
     val centers = remember { FloatArray(icons.size) }
     val railTop = remember { FloatArray(1) }

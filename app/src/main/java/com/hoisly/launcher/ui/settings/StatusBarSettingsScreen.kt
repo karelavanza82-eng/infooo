@@ -1,6 +1,21 @@
 package com.hoisly.launcher.ui.settings
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -91,9 +106,10 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
             }
             SectionFooter(stringResource(status))
         }
-        item { SectionHeader(stringResource(R.string.statusbar_section_color)) }
+        // Every group below is a collapsed card: tap the arrow to open it, tap again to hide it (no long scrolling).
+        item { CardGap() }
         item {
-            SettingsCard {
+            ExpandCard(stringResource(R.string.statusbar_section_color)) {
                 Column(Modifier.padding(horizontal = SettingsStyle.RowPadding, vertical = 12.dp)) {
                     SegmentedControl(
                         options = listOf(
@@ -108,85 +124,64 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
             }
             SectionFooter(stringResource(R.string.statusbar_color_footer))
         }
+
+        // ---- Mode iOS Duo: the switch, and right under it its own settings (hidden until the arrow is tapped).
         item { SectionHeader("Mode") }
         item {
             SettingsCard {
                 SwitchRow("Mode iOS Duo", prefs.duoMode, { v -> previewDuo = null; save { it.copy(duoMode = v) } })
-            }
-            SectionFooter("Wi-Fi di tengah, baterai melingkar di sekelilingnya (makin pendek sesuai persen), sinyal jadi titik-titik di bawah Wi-Fi. Ikon lain seperti mode pesawat ikut merapat dengan animasi.")
-        }
-        item { SectionHeader(stringResource(R.string.statusbar_section_elements)) }
-        item {
-            SettingsCard {
-                SwitchRow(stringResource(R.string.statusbar_show_silent), prefs.showSilent, { v -> save { it.copy(showSilent = v) } })
-                SwitchRow(stringResource(R.string.statusbar_show_signal), prefs.showSignal, { v -> save { it.copy(showSignal = v) } })
-                if (prefs.showSignal) StyleChoiceRow(IconKind.Signal, stringResource(R.string.statusbar_signal_style), prefs.signalStyle) { v -> save { it.copy(signalStyle = v) } }
-                SwitchRow(stringResource(R.string.statusbar_show_network), prefs.showNetworkLabel, { v -> save { it.copy(showNetworkLabel = v) } })
-                SwitchRow(stringResource(R.string.statusbar_show_wifi), prefs.showWifi, { v -> save { it.copy(showWifi = v) } })
-                if (prefs.showWifi) StyleChoiceRow(IconKind.Wifi, stringResource(R.string.statusbar_wifi_style), prefs.wifiStyle) { v -> save { it.copy(wifiStyle = v) } }
-                SwitchRow(stringResource(R.string.statusbar_show_battery), prefs.showBattery, { v -> save { it.copy(showBattery = v) } })
-                if (prefs.showBattery) StyleChoiceRow(IconKind.Battery, stringResource(R.string.statusbar_battery_style), prefs.batteryStyle) { v -> save { it.copy(batteryStyle = v) } }
-                SwitchRow("Bluetooth", prefs.showBluetooth, { v -> save { it.copy(showBluetooth = v) } })
-                SwitchRow("Alarm", prefs.showAlarm, { v -> save { it.copy(showAlarm = v) } })
-                SwitchRow("Headphone", prefs.showHeadphones, { v -> save { it.copy(showHeadphones = v) } })
-                SwitchRow("VPN", prefs.showVpn, { v -> save { it.copy(showVpn = v) } })
-                SwitchRow("Lokasi", prefs.showLocation, { v -> save { it.copy(showLocation = v) } })
-            }
-            SectionFooter("Di Mode iOS Duo semua indikator (lonceng senyap, 4G/5G, mode pesawat, Bluetooth, VPN, alarm, lokasi) pindah ke kiri. Di kanan hanya jam, Wi-Fi, sinyal, dan baterai.")
-        }
-        // ---- One size per element. Nothing here changes any other element.
-        item { SectionHeader("Ukuran per ikon · Mode normal") }
-        item {
-            SettingsCard {
-                for ((key, title) in ELEMENT_TITLES) {
-                    ElementSizeRow(title, prefs.elementScale(key, false)) { v -> previewDuo = false; save { it.withElementScale(key, false, v) } }
+                SubExpand("Pengaturan iOS Duo") {
+                    LayoutSliders(
+                        scale = prefs.duoScale, padding = prefs.duoPadding, offset = prefs.duoVerticalOffset,
+                        onLive = { sc, pd, of -> previewDuo = true; draft = draft.copy(duoScale = sc, duoPadding = pd, duoVerticalOffset = of) },
+                        onSave = { sc, pd, of -> save { it.copy(duoScale = sc, duoPadding = pd, duoVerticalOffset = of) } },
+                    )
                 }
             }
-            SectionFooter("Setiap ikon punya ukuran sendiri. Menggeser Bluetooth tidak mengubah ikon lain.")
+            SectionFooter("Wi-Fi di tengah, baterai melingkar di sekelilingnya, sinyal jadi titik-titik di bawah Wi-Fi. Di kanan hanya jam dan cincin; semua indikator lain pindah ke kiri.")
         }
-        item { SectionHeader("Ukuran per ikon · Mode iOS Duo") }
+
+        // ---- Clock: one card, normal and Duo each with their own settings.
+        item { CardGap() }
         item {
-            SettingsCard {
-                for ((key, title) in ELEMENT_TITLES) {
-                    if (key == "signal" || key == "battery") continue // they live inside the ring: use "Ikon kanan · Mode iOS Duo"
-                    ElementSizeRow(title, prefs.elementScale(key, true)) { v -> previewDuo = true; save { it.withElementScale(key, true, v) } }
+            ExpandCard("Jam") {
+                SubExpand("Mode normal") {
+                    ClockWeightRow(prefs.clockWeight) { w -> previewDuo = false; save { it.copy(clockWeight = w) } }
+                    LayoutSliders(
+                        scale = prefs.clockScale, padding = prefs.clockPadding, offset = prefs.clockVerticalOffset,
+                        onLive = { sc, pd, of -> previewDuo = false; draft = draft.copy(clockScale = sc, clockPadding = pd, clockVerticalOffset = of) },
+                        onSave = { sc, pd, of -> save { it.copy(clockScale = sc, clockPadding = pd, clockVerticalOffset = of) } },
+                    )
+                }
+                SubExpand("Mode iOS Duo") {
+                    ClockWeightRow(prefs.clockDuoWeight) { w -> previewDuo = true; save { it.copy(clockDuoWeight = w) } }
+                    LayoutSliders(
+                        scale = prefs.clockDuoScale, padding = prefs.clockDuoPadding, offset = prefs.clockDuoVerticalOffset,
+                        paddingTitle = "Jarak ke ikon",
+                        onLive = { sc, pd, of -> previewDuo = true; draft = draft.copy(clockDuoScale = sc, clockDuoPadding = pd, clockDuoVerticalOffset = of) },
+                        onSave = { sc, pd, of -> save { it.copy(clockDuoScale = sc, clockDuoPadding = pd, clockDuoVerticalOffset = of) } },
+                    )
                 }
             }
-            SectionFooter("Terpisah dari mode normal. Ukuran cincin (sinyal + baterai) diatur di bagian Ikon kanan · Mode iOS Duo.")
-        }
-        // ---- Clock, normal mode: its own weight, size, side margin and vertical position.
-        item { SectionHeader("Jam · Mode normal") }
-        item {
-            SettingsCard {
-                ClockWeightRow(prefs.clockWeight) { w -> previewDuo = false; save { it.copy(clockWeight = w) } }
-                LayoutSliders(
-                    scale = prefs.clockScale, padding = prefs.clockPadding, offset = prefs.clockVerticalOffset,
-                    onLive = { sc, pd, of -> previewDuo = false; draft = draft.copy(clockScale = sc, clockPadding = pd, clockVerticalOffset = of) },
-                    onSave = { sc, pd, of -> save { it.copy(clockScale = sc, clockPadding = pd, clockVerticalOffset = of) } },
-                )
-            }
-            SectionFooter("Dipakai hanya saat Mode iOS Duo mati: jam di pojok kiri. Terpisah dari jam Mode iOS Duo dan dari ikon di kanan.")
+            SectionFooter("Mode normal: jam di pojok kiri. Mode iOS Duo: jam di samping cincin. Keduanya terpisah.")
         }
 
-        // ---- Clock, iOS Duo mode.
-        item { SectionHeader("Jam · Mode iOS Duo") }
-        item {
-            SettingsCard {
-                ClockWeightRow(prefs.clockDuoWeight) { w -> previewDuo = true; save { it.copy(clockDuoWeight = w) } }
-                LayoutSliders(
-                    scale = prefs.clockDuoScale, padding = prefs.clockDuoPadding, offset = prefs.clockDuoVerticalOffset,
-                    paddingTitle = "Jarak ke ikon",
-                    onLive = { sc, pd, of -> previewDuo = true; draft = draft.copy(clockDuoScale = sc, clockDuoPadding = pd, clockDuoVerticalOffset = of) },
-                    onSave = { sc, pd, of -> save { it.copy(clockDuoScale = sc, clockDuoPadding = pd, clockDuoVerticalOffset = of) } },
-                )
+        // ---- One card per icon. Each has its own switch, and (hidden) its own size / sideways / vertical for Normal and Duo.
+        item { SectionHeader("Ikon") }
+        for ((key, title) in ELEMENT_ORDER) {
+            item(key = "el_$key") {
+                ElementCard(key, title, prefs) { duo -> previewDuo = duo }
+                Spacer(Modifier.height(12.dp))
             }
-            SectionFooter("Dipakai hanya saat Mode iOS Duo aktif: jam berada di samping ikon. Jarak ke ikon mengatur seberapa jauh jam dari lingkaran baterai. Pratinjau di atas ikut Mode iOS Duo saat kamu menggeser.")
+        }
+        item {
+            SectionFooter("Tombol di kanan judul = tampil / sembunyi. Ketuk panahnya untuk membuka ukuran, geser samping, dan geser vertikal, terpisah untuk Mode normal dan Mode iOS Duo. Mode normal: di kanan hanya baterai, sinyal, Wi-Fi; lokasi dan indikator lain di kiri setelah jam.")
         }
 
-        // ---- Right-hand icons, normal mode.
-        item { SectionHeader(stringResource(R.string.statusbar_section_normal)) }
+        // ---- Whole right-hand group, normal mode (move/resize all right-hand icons together).
+        item { CardGap() }
         item {
-            SettingsCard {
+            ExpandCard("Posisi semua ikon kanan · Mode normal") {
                 LayoutSliders(
                     scale = prefs.scale, padding = prefs.sidePadding, offset = prefs.verticalOffset,
                     onLive = { sc, pd, of -> previewDuo = false; draft = draft.copy(scale = sc, sidePadding = pd, verticalOffset = of) },
@@ -194,19 +189,6 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
                 )
             }
             SectionFooter(stringResource(R.string.statusbar_normal_footer))
-        }
-
-        // ---- Right-hand icons, iOS Duo mode.
-        item { SectionHeader(stringResource(R.string.statusbar_section_duo)) }
-        item {
-            SettingsCard {
-                LayoutSliders(
-                    scale = prefs.duoScale, padding = prefs.duoPadding, offset = prefs.duoVerticalOffset,
-                    onLive = { sc, pd, of -> previewDuo = true; draft = draft.copy(duoScale = sc, duoPadding = pd, duoVerticalOffset = of) },
-                    onSave = { sc, pd, of -> save { it.copy(duoScale = sc, duoPadding = pd, duoVerticalOffset = of) } },
-                )
-            }
-            SectionFooter(stringResource(R.string.statusbar_duo_footer))
         }
         item { SectionHeader(stringResource(R.string.statusbar_section_system)) }
         item {
@@ -245,32 +227,167 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
     }
 }
 
-private val ELEMENT_TITLES = listOf(
-    "bell" to "Lonceng senyap / Jangan Ganggu",
-    "label" to "Jenis jaringan (5G, 4G)",
-    "plane" to "Mode pesawat",
-    "bluetooth" to "Bluetooth",
-    "vpn" to "VPN",
-    "alarm" to "Alarm",
-    "location" to "Lokasi",
-    "headphones" to "Headphone",
+/** Order of the per-icon cards: the three right-hand icons first, then the small indicators. */
+private val ELEMENT_ORDER = listOf(
     "signal" to "Sinyal",
     "wifi" to "Wi-Fi",
     "battery" to "Baterai",
+    "location" to "Lokasi",
+    "bluetooth" to "Bluetooth",
+    "alarm" to "Alarm",
+    "headphones" to "Headphone",
+    "vpn" to "VPN",
+    "bell" to "Lonceng senyap / Jangan Ganggu",
+    "label" to "Jenis jaringan (5G, 4G)",
+    "plane" to "Mode pesawat",
 )
 
-/** Size slider of ONE element. Saved when released. */
+private fun savePrefs(change: (StatusBarPreferences) -> StatusBarPreferences) = StatusBarStore.update(change)
+
+/** On/off of one element; null when the element has no switch (airplane mode follows the system). */
+private fun shownOf(key: String, p: StatusBarPreferences): Boolean? = when (key) {
+    "bell" -> p.showSilent
+    "label" -> p.showNetworkLabel
+    "bluetooth" -> p.showBluetooth
+    "vpn" -> p.showVpn
+    "alarm" -> p.showAlarm
+    "location" -> p.showLocation
+    "headphones" -> p.showHeadphones
+    "signal" -> p.showSignal
+    "wifi" -> p.showWifi
+    "battery" -> p.showBattery
+    else -> null
+}
+
+private fun withShown(key: String, p: StatusBarPreferences, v: Boolean): StatusBarPreferences = when (key) {
+    "bell" -> p.copy(showSilent = v)
+    "label" -> p.copy(showNetworkLabel = v)
+    "bluetooth" -> p.copy(showBluetooth = v)
+    "vpn" -> p.copy(showVpn = v)
+    "alarm" -> p.copy(showAlarm = v)
+    "location" -> p.copy(showLocation = v)
+    "headphones" -> p.copy(showHeadphones = v)
+    "signal" -> p.copy(showSignal = v)
+    "wifi" -> p.copy(showWifi = v)
+    "battery" -> p.copy(showBattery = v)
+    else -> p
+}
+
 @Composable
-private fun ElementSizeRow(title: String, value: Float, onSave: (Float) -> Unit) {
+private fun CardGap() { Spacer(Modifier.height(14.dp)) }
+
+/** Header row of a collapsible block: title, optional trailing control (a switch), and an arrow that turns when open. */
+@Composable
+private fun ExpandHeader(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    big: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val rotation by animateFloatAsState(if (expanded) 180f else 0f, tween(280), label = "sbArrow")
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onToggle() }
+            .padding(horizontal = SettingsStyle.RowPadding, vertical = if (big) 16.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title, color = Color.White,
+            fontSize = if (big) 19.sp else 16.sp,
+            fontWeight = if (big) FontWeight.Bold else FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
+        if (trailing != null) { trailing(); Spacer(Modifier.width(10.dp)) }
+        Icon(
+            Icons.Rounded.KeyboardArrowDown, contentDescription = null,
+            tint = Color.White.copy(alpha = .75f),
+            modifier = Modifier.size(if (big) 28.dp else 24.dp).rotate(rotation),
+        )
+    }
+}
+
+@Composable
+private fun ExpandBody(visible: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(tween(300)) + fadeIn(tween(300)),
+        exit = shrinkVertically(tween(240)) + fadeOut(tween(160)),
+    ) { Column(Modifier.fillMaxWidth(), content = content) }
+}
+
+/** A card that is closed by default (same arrow behaviour as the "Traktir kopi" card in Settings). */
+@Composable
+private fun ExpandCard(title: String, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    SettingsCard {
+        ExpandHeader(title, open, { open = !open }, big = true, trailing = trailing)
+        ExpandBody(open, content)
+    }
+}
+
+/** A smaller collapsible block inside a card (for example "Mode normal" / "Mode iOS Duo"). */
+@Composable
+private fun SubExpand(title: String, content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    ExpandHeader(title, open, { open = !open }, big = false)
+    ExpandBody(open, content)
+}
+
+/** One slider that keeps the dragged value locally and saves it (snapped) when released. */
+@Composable
+private fun PrefSlider(
+    title: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    format: (Float) -> String,
+    snap: (Float) -> Float,
+    onSave: (Float) -> Unit,
+) {
     var v by remember(value) { mutableFloatStateOf(value) }
     SliderRow(
         title = title,
         value = v,
-        valueText = "${(v * 100).roundToInt()}%",
+        valueText = format(v),
         onValueChange = { v = it },
-        onValueChangeFinished = { v = (v * 20).roundToInt() / 20f; onSave(v) },
-        valueRange = StatusBarPreferences.ELEMENT_SCALE_RANGE,
+        onValueChangeFinished = { v = snap(v); onSave(v) },
+        valueRange = range,
     )
+}
+
+/** Size, sideways and vertical position of ONE icon in ONE mode. Nothing here touches any other icon or mode. */
+@Composable
+private fun ElementSliders(key: String, duo: Boolean, prefs: StatusBarPreferences, onPreview: (Boolean) -> Unit) {
+    PrefSlider(
+        "Ukuran", prefs.elementScale(key, duo), StatusBarPreferences.ELEMENT_SCALE_RANGE,
+        { "${(it * 100).roundToInt()}%" }, { (it * 20).roundToInt() / 20f },
+    ) { v -> onPreview(duo); savePrefs { it.withElementScale(key, duo, v) } }
+    PrefSlider(
+        "Geser samping", prefs.elementOffsetX(key, duo), StatusBarPreferences.ELEMENT_OFFSET_X_RANGE,
+        { "${it.roundToInt()} dp" }, { it.roundToInt().toFloat() },
+    ) { v -> onPreview(duo); savePrefs { it.withElementOffsetX(key, duo, v) } }
+    PrefSlider(
+        "Geser vertikal", prefs.elementOffsetY(key, duo), StatusBarPreferences.ELEMENT_OFFSET_Y_RANGE,
+        { "${it.roundToInt()} dp" }, { it.roundToInt().toFloat() },
+    ) { v -> onPreview(duo); savePrefs { it.withElementOffsetY(key, duo, v) } }
+}
+
+/** The card of one icon: switch on the header, then (hidden) design choice and the two settings sets. */
+@Composable
+private fun ElementCard(key: String, title: String, prefs: StatusBarPreferences, onPreview: (Boolean) -> Unit) {
+    val shown = shownOf(key, prefs)
+    ExpandCard(
+        title,
+        trailing = if (shown != null) ({ IosSwitch(shown, { v -> savePrefs { withShown(key, it, v) } }) }) else null,
+    ) {
+        when (key) {
+            "signal" -> StyleChoiceRow(IconKind.Signal, stringResource(R.string.statusbar_signal_style), prefs.signalStyle) { v -> savePrefs { it.copy(signalStyle = v) } }
+            "wifi" -> StyleChoiceRow(IconKind.Wifi, stringResource(R.string.statusbar_wifi_style), prefs.wifiStyle) { v -> savePrefs { it.copy(wifiStyle = v) } }
+            "battery" -> StyleChoiceRow(IconKind.Battery, stringResource(R.string.statusbar_battery_style), prefs.batteryStyle) { v -> savePrefs { it.copy(batteryStyle = v) } }
+        }
+        SubExpand("Mode normal") { ElementSliders(key, false, prefs, onPreview) }
+        SubExpand("Mode iOS Duo") { ElementSliders(key, true, prefs, onPreview) }
+    }
 }
 
 /** Weight picker of one clock set (regular / medium / semibold / bold). */

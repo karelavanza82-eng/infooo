@@ -330,6 +330,8 @@ class StatusBarView(context: Context) : View(context) {
         shiftL = -hv * slide
         shiftR = hv * slide
         bellGroupW = bellBlockWidth()
+        // Normal mode: the small indicators (location, Bluetooth, alarm, headphones, VPN) sit on the LEFT, after the clock and bell.
+        normalLeftPx = (clockPad - pushLeftPx) + clockTextWidth() + cdp(4f)
 
         canvas.save()
         canvas.translate(shiftR, 0f)
@@ -354,6 +356,8 @@ class StatusBarView(context: Context) : View(context) {
 
     /** Left edge of the right-hand group in Duo (the ring). Set by [drawRight]; the clock sits next to it. */
     private var duoGroupLeft = 0f
+    /** Right edge of the clock in the normal row (+ a small gap): where the left-hand indicator group starts. Set by [onDraw]. */
+    private var normalLeftPx = 0f
 
     private fun clockTextWidth(): Float {
         clockPaint.textSize = cdp(Metrics.CLOCK_TEXT)
@@ -382,14 +386,14 @@ class StatusBarView(context: Context) : View(context) {
         val slideFix = -m * (shiftR - shiftL)
         if (state.doNotDisturb) {
             val moonSize = cdp(12.5f) * bellScale
-            drawDoNotDisturbMoon(canvas, lerp(afterClock, duoLeft, m) + slideFix, cy - moonSize / 2f, moonSize)
+            drawDoNotDisturbMoon(canvas, lerp(afterClock, duoLeft, m) + slideFix + eox("bell", m), cy - moonSize / 2f + eoy("bell", m), moonSize)
             return
         }
         if (!prefs.showSilent || !state.silent) return
         val box = cdp(Metrics.BELL_BOX) * bellScale
         val leftN = afterClock + cdp(Metrics.BELL_GAP) - box * (4f / 24f)
         val leftD = duoLeft - box * (4f / 24f)
-        drawMutedBell(canvas, lerp(leftN, leftD, m) + slideFix, cy - box / 2f, box)
+        drawMutedBell(canvas, lerp(leftN, leftD, m) + slideFix + eox("bell", m), cy - box / 2f + eoy("bell", m), box)
     }
 
 
@@ -436,6 +440,9 @@ class StatusBarView(context: Context) : View(context) {
     private class Ind(val kind: Int, val key: String, val w: Float)
 
     private fun es(key: String, m: Float) = lerp(prefs.elementScale(key, false), prefs.elementScale(key, true), m)
+    /** Sideways / vertical nudge of one element in px (each element has its own, normal row and Duo are blended by [m]). */
+    private fun eox(key: String, m: Float) = lerp(prefs.elementOffsetX(key, false), prefs.elementOffsetX(key, true), m) * density
+    private fun eoy(key: String, m: Float) = lerp(prefs.elementOffsetY(key, false), prefs.elementOffsetY(key, true), m) * density
 
     private fun glyphWidth(kind: Int, size: Float): Float = when (kind) {
         IND_BT -> size * 0.62f
@@ -460,10 +467,10 @@ class StatusBarView(context: Context) : View(context) {
         val glyph = u(Metrics.GLYPH)
 
         // ---- element sizes (each one independent; normal row and Duo have their own sets, blended while the morph runs)
-        val sBatt = lerp(prefs.elementScale("battery", false), 1f, m)
+        val sBatt = lerp(prefs.elementScale("battery", false), prefs.elementScale("battery", true), m)
         val sWifiN = prefs.elementScale("wifi", false)
         val sWifiD = prefs.elementScale("wifi", true)
-        val sSig = lerp(prefs.elementScale("signal", false), 1f, m)
+        val sSig = lerp(prefs.elementScale("signal", false), prefs.elementScale("signal", true), m)
 
         // ---- widths of every element
         val bw = u(Metrics.BATT_W)
@@ -482,16 +489,14 @@ class StatusBarView(context: Context) : View(context) {
         // ---- small indicators: each one is a glyph with its own size. Order right-to-left in the normal row.
         val inds = ArrayList<Ind>(5)
         fun add(kind: Int, key: String) { inds.add(Ind(kind, key, glyphWidth(kind, glyph * es(key, m)))) }
-        if (prefs.showVpn && st.vpn) add(IND_VPN, "vpn")
+        // Left-to-right order on the LEFT side (both modes): location, Bluetooth, alarm, headphones, VPN.
+        if (prefs.showLocation && st.location) add(IND_LOC, "location")
+        if (prefs.showBluetooth && st.bluetooth) add(IND_BT, "bluetooth")
+        if (prefs.showAlarm && st.alarm) add(IND_ALARM, "alarm")
         // In Duo the earbuds sit inside the ring, so the headphone glyph would only duplicate them.
         if (prefs.showHeadphones && st.headphones && !prefs.duoMode) add(IND_HP, "headphones")
-        if (prefs.showAlarm && st.alarm) add(IND_ALARM, "alarm")
-        if (prefs.showBluetooth && st.bluetooth) add(IND_BT, "bluetooth")
-        if (prefs.showLocation && st.location) add(IND_LOC, "location")
-        var wInd = 0f
-        for (i in inds) wInd += i.w + gap
+        if (prefs.showVpn && st.vpn) add(IND_VPN, "vpn")
         val dotR = rdp(Metrics.DOT_R)
-        val dotW = if (showActivityDot) dotR * 2f + gap else 0f
 
         val showWifi = prefs.showWifi && st.wifiConnected
         val wifiW = u(Metrics.WIFI_W)
@@ -508,9 +513,10 @@ class StatusBarView(context: Context) : View(context) {
         val headsetOn = prefs.showHeadphones && st.headphones
         val hasRing = prefs.showBattery || showWifi || showSignal || headsetOn
 
-        // ---- NORMAL row, right to left: battery, indicators, dot, Wi-Fi, label, signal / airplane.
+        // ---- NORMAL row, right side, right to left: battery, Wi-Fi, label, signal / airplane. Nothing else lives here:
+        // location, Bluetooth, alarm, headphones, VPN and the activity dot are on the left (see below).
         val indRightN = battLayoutLeft - if (prefs.showBattery) gap else 0f
-        val afterIndN = indRightN - wInd - dotW
+        val afterIndN = indRightN
         val wifiCxN = afterIndN - wifiWl / 2f
         val labelRightN = afterIndN - if (showWifi) wifiWl + gap else 0f
         val sigRightN = labelRightN - labelW
@@ -529,14 +535,26 @@ class StatusBarView(context: Context) : View(context) {
         val indLeftD = FloatArray(inds.size)
         for ((i, ind) in inds.withIndex()) { indLeftD[i] = leftCursor; leftCursor += ind.w + gap }
         val dotLeftD = leftCursor
+        // Same group in the normal row: right after the clock and the bell.
+        var normalCursor = normalLeftPx + (if (bellGroupW > 0f) cdp(Metrics.BELL_GAP) + bellGroupW + gap else gap)
+        val indLeftN = FloatArray(inds.size)
+        for ((i, ind) in inds.withIndex()) { indLeftN[i] = normalCursor; normalCursor += ind.w + gap }
+        val dotLeftN = normalCursor
+        // Normal row: these items follow the clock's vertical position; Duo: the right-hand set's.
+        val cyIndN = height / 2f + prefs.clockVerticalOffset * density
+        val cyInd = lerp(cyIndN, cy, m)
+        val leftSlide = shiftL - shiftR   // the whole left group always slides to the LEFT edge
 
         val wifiCx = lerp(wifiCxN, wifiCxD, m)
 
         // ---- battery: pill -> thin bar -> arc around the Wi-Fi
         if (prefs.showBattery) {
             val bodyLeft = battLeft
+            val bOx = eox("battery", m)
+            val bOy = eoy("battery", m)
             if (m <= 0f) {
                 canvas.save()
+                canvas.translate(bOx, bOy)
                 canvas.scale(sBatt, sBatt, right, cy)
                 body.set(bodyLeft, cy - bh / 2f, bodyLeft + bodyW, cy + bh / 2f)
                 val nubLeft = body.right + nubGap * (1f - a)
@@ -550,27 +568,26 @@ class StatusBarView(context: Context) : View(context) {
                 if (st.charging && a < 0.6f) drawBolt(canvas, right - boltW, cy, 1f - a / 0.6f)
                 canvas.restore()
             } else {
+                canvas.save()
+                canvas.translate(bOx, bOy)
+                val ringPivot = lerp(right, wifiCx, m)
+                canvas.scale(sBatt, sBatt, ringPivot, cy)
                 drawBatteryRing(canvas, wifiCx, cy, bodyLeft + bodyW / 2f, bodyW, bh, m, ringR, stroke)
+                canvas.restore()
             }
         }
 
-        // ---- indicators, activity dot. While the morph runs they glide from the right row to the left edge; they fade at
-        // the crossing so they never overlap the Wi-Fi.
+        // ---- indicators + activity dot: always on the LEFT (after the clock in the normal row, at the far left in Duo).
+        // The crossFade only applies to the label / airplane, which really do travel from the right to the left.
         val crossFade = if (m > 0f && m < 1f) abs(1f - 2f * m) else 1f
         val crossColor = ColorUtils.setAlphaComponent(color, (Color.alpha(color) * crossFade).toInt())
-        var cursor = indRightN
         for ((i, ind) in inds.withIndex()) {
-            val leftN = cursor - ind.w
-            cursor = leftN - gap
-            val x = lerp(leftN, indLeftD[i], m) + slideDelta
-            drawIndicator(canvas, ind.kind, x, cy, glyph * es(ind.key, m), crossColor)
+            val x = lerp(indLeftN[i], indLeftD[i], m) + leftSlide
+            drawIndicator(canvas, ind.kind, x + eox(ind.key, m), cyInd + eoy(ind.key, m), glyph * es(ind.key, m), color)
         }
         if (showActivityDot) {
             dotPaint.color = Metrics.ORANGE
-            dotPaint.alpha = (255 * crossFade).toInt()
-            val dotLeftN = cursor - dotR * 2f
-            canvas.drawCircle(lerp(dotLeftN, dotLeftD, m) + slideDelta + dotR, cy, dotR, dotPaint)
-            dotPaint.alpha = 255
+            canvas.drawCircle(lerp(dotLeftN, dotLeftD, m) + leftSlide + dotR, cyInd, dotR, dotPaint)
         }
 
         // ---- middle of the ring: Wi-Fi (shrunk to fit), taken over by the earbuds while a headset is connected.
@@ -583,6 +600,7 @@ class StatusBarView(context: Context) : View(context) {
                     canvas.saveLayerAlpha(wifiCx - wifiW, cy - wifiW, wifiCx + wifiW, cy + wifiW, (255 * keep).toInt())
                 } else -1
                 canvas.save()
+                canvas.translate(eox("wifi", m), eoy("wifi", m))
                 canvas.scale(sc, sc, wifiCx, cy)
                 drawWifi(canvas, wifiCx - wifiW / 2f, cy, st.wifiLevel)
                 canvas.restore()
@@ -603,16 +621,17 @@ class StatusBarView(context: Context) : View(context) {
             netPaint.typeface = font(600)
             netPaint.getTextBounds("5", 0, 1, bounds)
             val labelLeftN = labelRightN - labelTw
-            canvas.drawText(st.networkLabel, lerp(labelLeftN, labelLeftD, m) + slideDelta, cy + bounds.height() / 2f, netPaint)
+            canvas.drawText(st.networkLabel, lerp(labelLeftN, labelLeftD, m) + slideDelta + eox("label", m), cy + bounds.height() / 2f + eoy("label", m), netPaint)
         }
 
         // ---- airplane (Duo: left edge), or cellular bars -> dots -> dots under Wi-Fi
         if (st.airplane) {
             val planeLeftN = sigRightN - planeSize
-            drawAirplaneGlyph(canvas, lerp(planeLeftN, planeLeftD, m) + slideDelta, cy, planeSize)
+            drawAirplaneGlyph(canvas, lerp(planeLeftN, planeLeftD, m) + slideDelta + eox("plane", m), cy + eoy("plane", m), planeSize)
         } else if (showSignal) {
             canvas.save()
-            canvas.scale(sSig, sSig, sigRightN, cy)
+            canvas.translate(eox("signal", m), eoy("signal", m))
+            canvas.scale(sSig, sSig, lerp(sigRightN, wifiCx, m), cy)
             drawSignal(canvas, sigRightN, cy, a, m, wifiCx, ringR, st.signalLevel)
             canvas.restore()
         }

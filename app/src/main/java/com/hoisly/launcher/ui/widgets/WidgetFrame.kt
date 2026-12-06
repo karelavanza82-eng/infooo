@@ -87,11 +87,16 @@ val LocalWidgetForeground = compositionLocalOf { Color.White }
 fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
     val currentGlass = LocalGlassStyle.current
     val wallpaperTint = rememberWallpaperTint()
-    val widgetGlass = if (entry.visualStyle == WidgetVisualStyle.LiquidGlass || entry.visualStyle == WidgetVisualStyle.Auto) currentGlass.copy(
-        mode = GlassMode.Liquid,
-        tintAlpha = 0.018f,
-        fallback = Color.White.copy(alpha = 0.035f),
-    ) else currentGlass
+    val widgetGlass = when (entry.visualStyle) {
+        WidgetVisualStyle.LiquidGlass -> currentGlass.copy(
+            mode = GlassMode.Liquid,
+            tintAlpha = 0.018f,
+            fallback = Color.White.copy(alpha = 0.035f),
+        )
+        // Auto is the classic Hiosly FROSTED blur (never the Liquid lens - that is what "Liquid Glass" is for).
+        WidgetVisualStyle.Auto -> currentGlass.copy(mode = GlassMode.Frosted)
+        else -> currentGlass
+    }
     val foreground = when {
         entry.visualStyle == WidgetVisualStyle.Light -> Color(0xFF17181C)
         // Auto: very light wallpapers get dark text, everything else white.

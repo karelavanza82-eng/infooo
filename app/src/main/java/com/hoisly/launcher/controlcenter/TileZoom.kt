@@ -125,7 +125,7 @@ fun TileZoomOverlay(state: TileZoomState) {
         val cardW = minOf(screenW * if (narrow) 0.72f else 0.88f, with(density) { (if (narrow) 300.dp else 360.dp).toPx() })
         val wantedH = when (req.kind) {
             ZoomKind.Brightness, ZoomKind.Volume -> 470.dp
-            ZoomKind.Media -> 190.dp
+            ZoomKind.Media -> 580.dp   // the big (tall) music tile: artwork, title, seek bar, transport, volume
             ZoomKind.Tile -> when (tile?.id) { "bt" -> 420.dp; "flashlight" -> 380.dp; else -> 300.dp }
         }
         val cardH = with(density) { wantedH.toPx() }.coerceAtMost(screenH * 0.85f)
@@ -164,10 +164,10 @@ fun TileZoomOverlay(state: TileZoomState) {
                     ZoomKind.Brightness -> BrightnessBody(ctx)
                     ZoomKind.Volume -> VolumeBody(ctx)
                     ZoomKind.Media -> {
-                        // The same small player that sits on the front page, just enlarged (not the tall music page).
-                        // Works with nothing playing too. Provided null so a long-press inside cannot open another zoom.
+                        // The big music tile (the one the old music page used to show). Works with nothing playing too.
+                        // Provided null so a long-press inside cannot open another zoom.
                         androidx.compose.runtime.CompositionLocalProvider(LocalTileZoom provides null) {
-                            IosMediaCard(req.media, req.host, Modifier.fillMaxWidth().height(139.u))
+                            TallMediaContent(req.media, Modifier.fillMaxSize())
                         }
                     }
                     ZoomKind.Tile -> if (spec != null && tile != null) {

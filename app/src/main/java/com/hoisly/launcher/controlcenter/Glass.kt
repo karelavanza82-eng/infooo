@@ -438,7 +438,17 @@ private fun SeekWithTimes(item: MediaItem?) {
 @Composable
 fun IosMediaCompact(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
     val enabled = item != null
-    Box(modifier.glass(RoundedCornerShape(LocalPanelRadius.current.u), G.fill)) {
+    // Long-press on this tile (the square music tile on the front page) zooms into the big music tile.
+    val zoomHost = LocalTileZoom.current
+    var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    Box(
+        modifier.onGloballyPositioned { bounds = it.boundsInRoot() }
+            .glass(RoundedCornerShape(LocalPanelRadius.current.u), G.fill)
+            .combinedClickable(
+                enabled = true, indication = null, interactionSource = remember { MutableInteractionSource() },
+                onClick = {}, onLongClick = { zoomHost?.openMedia(item, host, bounds) },
+            ),
+    ) {
         Column(Modifier.fillMaxSize().padding(start = 12.u, end = 12.u, top = 12.u, bottom = 10.u)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Box(

@@ -129,8 +129,6 @@ private const val CONTENT_WIDTH = 291f
 
 @Composable
 fun TallMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
-    val ctx = LocalContext.current
-    val enabled = item != null
     val zoomHost = LocalTileZoom.current
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     Box(
@@ -140,7 +138,20 @@ fun TallMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
                 onClick = {}, onLongClick = { zoomHost?.openMedia(item, host, bounds) },
             ),
     ) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight().padding(16.u)) {
+        TallMediaContent(item, Modifier.fillMaxSize().padding(16.u))
+    }
+}
+
+/**
+ * The big music tile WITHOUT its own glass: artwork, title, seek bar, transport and volume.
+ * Used as the body of the long-press zoom of the front-page music tile (the card draws the glass around it).
+ */
+@Composable
+fun TallMediaContent(item: MediaItem?, modifier: Modifier) {
+    val ctx = LocalContext.current
+    val enabled = item != null
+    run {
+        Column(modifier) {
             // Artwork. Tanpa cover selalu tampil gambar watermark (not musik besar), jadi tidak pernah kosong.
             Box(
                 Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.u)).background(Color.White.copy(alpha = 0.035f)),

@@ -86,4 +86,18 @@ class StatusBarPreferencesTest {
         assertEquals(1f, reloaded.elementScale("alarm", false), 0f)
         assertEquals(0.8f, reloaded.elementScale("vpn", true), 0f)
     }
+
+    @Test
+    fun elementOffsetsAreIndependentPerIconAndModeAndSurviveStorage() {
+        val changed = StatusBarPreferences()
+            .withElementOffsetX("location", false, 6f)
+            .withElementOffsetY("location", false, -3f)
+            .withElementOffsetX("battery", true, 99f) // clamped to the range
+        val reloaded = StatusBarPreferences.fromStored(changed.storedValues())
+        assertEquals(6f, reloaded.elementOffsetX("location", false), 0f)
+        assertEquals(-3f, reloaded.elementOffsetY("location", false), 0f)
+        assertEquals(0f, reloaded.elementOffsetX("location", true), 0f)
+        assertEquals(0f, reloaded.elementOffsetX("wifi", false), 0f)
+        assertEquals(StatusBarPreferences.ELEMENT_OFFSET_X_RANGE.endInclusive, reloaded.elementOffsetX("battery", true), 0f)
+    }
 }

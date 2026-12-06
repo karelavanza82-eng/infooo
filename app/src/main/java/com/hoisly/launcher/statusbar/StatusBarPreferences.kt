@@ -73,12 +73,24 @@ data class StatusBarPreferences(
      * or "d" (Mode iOS Duo) and element is one of [ELEMENT_KEYS]. Missing = 1. Changing one never touches another.
      */
     val elementScales: Map<String, Float> = emptyMap(),
+    /** Horizontal (sideways) and vertical nudge in dp of every single element, same keys as [elementScales]. Missing = 0. */
+    val elementOffsetsX: Map<String, Float> = emptyMap(),
+    val elementOffsetsY: Map<String, Float> = emptyMap(),
 ) {
     /** Size multiplier of one element in the normal row ([duo] = false) or in Mode iOS Duo. */
     fun elementScale(element: String, duo: Boolean): Float = elementScales[(if (duo) "d_" else "n_") + element] ?: 1f
 
     fun withElementScale(element: String, duo: Boolean, value: Float): StatusBarPreferences =
         copy(elementScales = elementScales + ((if (duo) "d_" else "n_") + element to value.coerceIn(ELEMENT_SCALE_RANGE)))
+
+    fun elementOffsetX(element: String, duo: Boolean): Float = elementOffsetsX[(if (duo) "d_" else "n_") + element] ?: 0f
+    fun elementOffsetY(element: String, duo: Boolean): Float = elementOffsetsY[(if (duo) "d_" else "n_") + element] ?: 0f
+
+    fun withElementOffsetX(element: String, duo: Boolean, value: Float): StatusBarPreferences =
+        copy(elementOffsetsX = elementOffsetsX + ((if (duo) "d_" else "n_") + element to value.coerceIn(ELEMENT_OFFSET_X_RANGE)))
+
+    fun withElementOffsetY(element: String, duo: Boolean, value: Float): StatusBarPreferences =
+        copy(elementOffsetsY = elementOffsetsY + ((if (duo) "d_" else "n_") + element to value.coerceIn(ELEMENT_OFFSET_Y_RANGE)))
 
     fun storedValues(): Map<String, Any> = mapOf(
         ENABLED to enabled, COLOR_MODE to colorMode.name, SHOW_SILENT to showSilent,
@@ -95,6 +107,9 @@ data class StatusBarPreferences(
         SHOW_LOCATION to showLocation,
     ) + ELEMENT_KEYS.flatMap { e -> listOf(true, false).map { duo ->
         ES_PREFIX + (if (duo) "d_" else "n_") + e to elementScale(e, duo)
+    } } + ELEMENT_KEYS.flatMap { e -> listOf(true, false).flatMap { duo ->
+        val k = (if (duo) "d_" else "n_") + e
+        listOf(EX_PREFIX + k to elementOffsetX(e, duo), EY_PREFIX + k to elementOffsetY(e, duo))
     } }
 
     companion object {
@@ -106,9 +121,13 @@ data class StatusBarPreferences(
         val VERTICAL_OFFSET_RANGE: ClosedFloatingPointRange<Float> = -10f..10f
         val CLOCK_WEIGHTS: List<Int> = listOf(400, 500, 600, 700)
         val ELEMENT_SCALE_RANGE: ClosedFloatingPointRange<Float> = 0.6f..1.8f
+        val ELEMENT_OFFSET_X_RANGE: ClosedFloatingPointRange<Float> = -30f..30f
+        val ELEMENT_OFFSET_Y_RANGE: ClosedFloatingPointRange<Float> = -10f..10f
         /** Elements that have their own size. In Duo, "signal" and "battery" live inside the ring (sized by the Duo icon set). */
         val ELEMENT_KEYS: List<String> = listOf("bell", "label", "plane", "bluetooth", "vpn", "alarm", "location", "headphones", "signal", "wifi", "battery")
         private const val ES_PREFIX = "sb_es_"
+        private const val EX_PREFIX = "sb_ex_"
+        private const val EY_PREFIX = "sb_ey_"
         private const val SHOW_LOCATION = "sb_show_location"
 
         private const val ENABLED = "sb_enabled"
@@ -170,8 +189,17 @@ data class StatusBarPreferences(
                 val k = (if (duo) "d_" else "n_") + e
                 number(ES_PREFIX + k, 1f, ELEMENT_SCALE_RANGE).takeIf { it != 1f }?.let { scales[k] = it }
             }
+            val offX = HashMap<String, Float>()
+            val offY = HashMap<String, Float>()
+            for (e in ELEMENT_KEYS) for (duo in listOf(true, false)) {
+                val k = (if (duo) "d_" else "n_") + e
+                number(EX_PREFIX + k, 0f, ELEMENT_OFFSET_X_RANGE).takeIf { it != 0f }?.let { offX[k] = it }
+                number(EY_PREFIX + k, 0f, ELEMENT_OFFSET_Y_RANGE).takeIf { it != 0f }?.let { offY[k] = it }
+            }
             return StatusBarPreferences(
                 elementScales = scales,
+                elementOffsetsX = offX,
+                elementOffsetsY = offY,
                 showLocation = flag(SHOW_LOCATION, d.showLocation),
                 enabled = flag(ENABLED, false),
                 colorMode = (values[COLOR_MODE] as? String)
