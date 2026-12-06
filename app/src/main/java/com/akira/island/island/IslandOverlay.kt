@@ -671,8 +671,8 @@ internal fun IslandBody(
                 val bump = if (preview) 1f else Egg.bump() * PayFx.pop.floatValue
                 // An app was just swallowed by the island (Hoisly app close style): widen a little, then settle.
                 val swallow = if (preview) 0f else com.akira.island.core.SwallowFx.stretch.floatValue
-                scaleX = jellyX.value * (1f + 0.03f * pull.value) * bump * (1f + 0.26f * swallow)
-                scaleY = jellyY.value * (1f + 0.08f * pull.value) * bump * (1f + 0.07f * swallow)
+                scaleX = jellyX.value * (1f + 0.03f * pull.value) * bump * (1f + com.akira.island.core.SwallowFx.STRETCH_X * swallow)
+                scaleY = jellyY.value * (1f + 0.08f * pull.value) * bump * (1f + com.akira.island.core.SwallowFx.STRETCH_Y * swallow)
                 translationX = shake.value.dp.toPx()
                 transformOrigin = TransformOrigin(0.5f, 0f)
             }

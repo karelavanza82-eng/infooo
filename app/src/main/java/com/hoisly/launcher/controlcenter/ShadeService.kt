@@ -100,6 +100,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         super.onServiceConnected()
         running = this
         wm = getSystemService(WindowManager::class.java)
+        watchDisplayRotation()
         owner.start()
         tiles = TileRepository(this)
         blurEnabled = wm.isCrossWindowBlurEnabled
@@ -197,6 +198,23 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     override fun onInterrupt() {}
 
+    private val rotationListener = object : android.hardware.display.DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) {}
+        override fun onDisplayRemoved(displayId: Int) {}
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId != Display.DEFAULT_DISPLAY) return
+            val rotation = getSystemService(android.hardware.display.DisplayManager::class.java)
+                ?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: return
+            // Remembered for the app-close animation (Home itself is portrait-only, so its own turns are no hint).
+            com.hoisly.launcher.ui.home.AppOrientationHint.onDisplayRotation(rotation)
+        }
+    }
+
+    private fun watchDisplayRotation() {
+        getSystemService(android.hardware.display.DisplayManager::class.java)
+            ?.registerDisplayListener(rotationListener, android.os.Handler(android.os.Looper.getMainLooper()))
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (newConfig.orientation != Configuration.ORIENTATION_LANDSCAPE) {
@@ -208,6 +226,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     override fun onDestroy() {
+        runCatching { getSystemService(android.hardware.display.DisplayManager::class.java)?.unregisterDisplayListener(rotationListener) }
         running = null
         com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false)
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}

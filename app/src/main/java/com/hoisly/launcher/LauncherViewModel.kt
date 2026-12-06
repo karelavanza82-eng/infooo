@@ -170,6 +170,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Starts the surface growing out of the icon at [bounds] (window pixels). */
     fun beginAppTransition(bounds: Rect, icon: ImageBitmap?) {
+        com.hoisly.launcher.ui.home.AppOrientationHint.reset()
         appTransition.value = AppTransition(++appTransitionIds, AppTransitionPhase.Opening, bounds, icon, iconSurfaceColor(icon))
     }
 
@@ -194,7 +195,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Turns an opening surface into a closing one. `false` if no app was opened through the surface. */
     fun beginAppClosing(): Boolean {
         val open = appTransition.value?.takeIf { it.phase == AppTransitionPhase.Opening } ?: return false
-        appTransition.value = open.copy(id = ++appTransitionIds, phase = AppTransitionPhase.Closing)
+        appTransition.value = open.copy(
+            id = ++appTransitionIds,
+            phase = AppTransitionPhase.Closing,
+            turnDeg = com.hoisly.launcher.ui.home.AppOrientationHint.consume(),
+        )
         return true
     }
 

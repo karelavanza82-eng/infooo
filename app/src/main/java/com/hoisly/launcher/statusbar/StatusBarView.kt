@@ -194,7 +194,16 @@ class StatusBarView(context: Context) : View(context) {
         invalidate()
     }
 
+    /** Redraws the bar while the Dynamic Island widens (an app was swallowed): the content steps aside with it. */
+    private val swallowRedraw = Runnable { postInvalidateOnAnimation() }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        com.akira.island.core.SwallowFx.listeners.add(swallowRedraw)
+    }
+
     override fun onDetachedFromWindow() {
+        com.akira.island.core.SwallowFx.listeners.remove(swallowRedraw)
         colorAnimator?.cancel()
         duoAnimator?.cancel()
         super.onDetachedFromWindow()
@@ -277,7 +286,10 @@ class StatusBarView(context: Context) : View(context) {
         val clockPad = prefs.clockPadding * density
         val rightCy = height / 2f + lerp(prefs.verticalOffset, prefs.duoVerticalOffset, m) * density
         val rightPad = lerp(prefs.sidePadding, prefs.duoPadding, m) * density
-        drawRight(canvas, width - rightPad, rightCy)
+        // The island is widening: the clock side slides left and the icon side slides right, but never off the screen.
+        val push = com.akira.island.core.SwallowFx.stretch.floatValue.coerceIn(0f, 1.2f) *
+            com.akira.island.core.SwallowFx.STATUS_PUSH_DP * density
+        drawRight(canvas, width - rightPad + minOf(push, (rightPad - 2f * density).coerceAtLeast(0f)), rightCy)
         // Clock: leading edge in the normal mode; in Duo it is pulled to the right until it sits right beside the
         // ring group (the left edge stays empty). Size / padding / offset stay on the clock's own set.
         val clockW = clockBlockWidth()
@@ -286,7 +298,7 @@ class StatusBarView(context: Context) : View(context) {
             .coerceAtLeast(0f)
         val clockXDuo = duoGroupLeft - duoGap - clockW
         val clockX = lerp(clockPad, max(clockPad, clockXDuo), m)
-        drawLeft(canvas, clockX, clockCy)
+        drawLeft(canvas, clockX - minOf(push, (clockX - 2f * density).coerceAtLeast(0f)), clockCy)
         scheduleFrames(frame)
     }
 

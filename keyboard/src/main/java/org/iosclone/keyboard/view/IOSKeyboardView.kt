@@ -297,6 +297,8 @@ class IOSKeyboardView @JvmOverloads constructor(
     private val longPressRunnable = Runnable { onLongPress() }
 
     init {
+        // Key sounds come only from AudioHapticFeedback; the view's own system click would play on top of them.
+        isSoundEffectsEnabled = false
         isFocusable = true
         isHapticFeedbackEnabled = true
         setBackgroundColor(Color.TRANSPARENT)

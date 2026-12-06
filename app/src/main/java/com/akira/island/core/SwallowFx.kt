@@ -1,7 +1,7 @@
 package com.akira.island.core
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.mutableFloatStateOf
@@ -25,14 +25,33 @@ object SwallowFx {
 
     private val anim = Animatable(0f)
 
+    /** Widening of the island at full [stretch]: it ends up 60% longer, sideways only (height barely changes). */
+    const val STRETCH_X = 0.60f
+    const val STRETCH_Y = 0.03f
+    /** How far (dp) the status bar content is pushed aside to the left / right at full [stretch]. */
+    const val STATUS_PUSH_DP = 11f
+
+    /** Status bar views (plain Android views) redraw with the stretch; they are not Compose, so they listen here. */
+    val listeners = java.util.concurrent.CopyOnWriteArraySet<Runnable>()
+
+    private fun publish(v: Float) {
+        stretch.floatValue = v
+        for (l in listeners) l.run()
+    }
+
+    private val widenEasing = CubicBezierEasing(0.22f, 0f, 0.14f, 1f)
+
     fun pulse() { requests.tryEmit(Unit) }
 
-    /** Short on purpose: quick widening, then a small springy settle back to the resting pill. */
+    /**
+     * Soft and mostly sideways: a calm widening that eases in (it starts a little before the card arrives and is
+     * nearly at its widest when the card lands), then a slow, softly damped settle back to the resting pill.
+     */
     suspend fun play() {
-        anim.animateTo(1f, tween(140, easing = FastOutSlowInEasing)) { stretch.floatValue = value }
-        anim.animateTo(0f, spring(dampingRatio = 0.52f, stiffness = 330f)) { stretch.floatValue = value }
+        anim.animateTo(1f, tween(260, easing = widenEasing)) { publish(value) }
+        anim.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 190f)) { publish(value) }
         anim.snapTo(0f)
-        stretch.floatValue = 0f
+        publish(0f)
     }
 
     /** Where the closing surface should end up, in the same pixel space as [bounds] (a pill at the top centre by default). */

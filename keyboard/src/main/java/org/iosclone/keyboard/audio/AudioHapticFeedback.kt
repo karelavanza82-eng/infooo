@@ -104,45 +104,41 @@ class AudioHapticFeedback(private val context: Context) {
         }
     }
 
+    /**
+     * Loads the iOS keyboard sounds by name from `res/raw`: `kbd_ios_click` (letters; optional `kbd_ios_click2`,
+     * `kbd_ios_click3` are rotated with it), `kbd_ios_delete` and `kbd_ios_return` (space and return).
+     * The old built-in sounds were removed (the click file held two clicks, which sounded doubled). Nothing is
+     * played for a sound whose file is missing; the system key sounds are NOT used as a fallback, because they
+     * would play on top of ours.
+     */
     private fun loadSounds() {
         val pool = soundPool ?: return
-
-        try {
-            // Direct static R.raw reference to guarantee fast loading without reflection
-            standardSoundId = pool.load(context, R.raw.kbd_key_click, 1)
-            deleteSoundId = pool.load(context, R.raw.kbd_key_delete, 1)
-            returnSoundId = pool.load(context, R.raw.kbd_key_return, 1)
-            clickVariantIds = intArrayOf(pool.load(context, R.raw.kbd_key_click2, 1), pool.load(context, R.raw.kbd_key_click3, 1))
-        } catch (e: Exception) {
-            Log.w(tag, "Failed to load audio from raw resources: ${e.message}")
-            try {
-                val clickFd = context.assets.openFd("sounds/key_click.wav")
-                standardSoundId = pool.load(clickFd, 1)
-                val deleteFd = context.assets.openFd("sounds/key_delete.wav")
-                deleteSoundId = pool.load(deleteFd, 1)
-                val returnFd = context.assets.openFd("sounds/key_return.wav")
-                returnSoundId = pool.load(returnFd, 1)
-            } catch (e2: Exception) {
-                Log.w(tag, "Failed to load audio from assets: ${e2.message}")
-            }
+        fun load(name: String): Int {
+            val id = context.resources.getIdentifier(name, "raw", context.packageName)
+            if (id == 0) return 0
+            return try { pool.load(context, id, 1) } catch (e: Exception) { Log.w(tag, "Could not load $name", e); 0 }
         }
+        standardSoundId = load("kbd_ios_click")
+        deleteSoundId = load("kbd_ios_delete")
+        returnSoundId = load("kbd_ios_return")
+        clickVariantIds = intArrayOf(load("kbd_ios_click2"), load("kbd_ios_click3")).filter { it != 0 }.toIntArray()
     }
 
     /**
-     * Plays authentic iOS keystroke sound with low-latency SoundPool, View, or AudioManager.
+     * Plays the iOS keystroke sound with the low-latency SoundPool: exactly one sound per key press.
      */
     fun playKeystrokeSound(type: SoundType, enabled: Boolean, volumePercent: Int, view: View? = null) {
         if (!enabled || volumePercent <= 0) return
 
-        val pool = soundPool
+        val pool = soundPool ?: return
         val volume = (volumePercent.coerceIn(1, 100) / 100f)
 
         val idx = when (type) { SoundType.STANDARD -> 0; SoundType.DELETE -> 1; SoundType.RETURN_SPACE -> 2 }
-        // The chosen pack once it has loaded, else the built-in iOS clicks.
+        // The chosen pack once it has loaded, else the iOS sounds.
         val packId = packIds[soundPack]?.get(idx)?.takeIf { it != 0 && it in loadedSoundIds }
         val soundId = packId ?: when (type) {
             SoundType.STANDARD -> {
-                // Rotate through the three typing recordings (Mengetik) for a natural feel.
+                // Rotate through the typing recordings, if more than one is present, for a natural feel.
                 val all = intArrayOf(standardSoundId) + clickVariantIds
                 val pick = all[clickRotation++ % all.size]
                 if (pick in loadedSoundIds) pick else standardSoundId
@@ -150,33 +146,8 @@ class AudioHapticFeedback(private val context: Context) {
             SoundType.DELETE -> deleteSoundId
             SoundType.RETURN_SPACE -> returnSoundId
         }
-
-        var played = false
-        if (pool != null && soundId != 0) {
-            try {
-                val streamId = pool.play(soundId, volume, volume, 1, 0, 1.0f)
-                if (streamId != 0) played = true
-            } catch (e: Exception) {
-                played = false
-            }
-        }
-
-        if (!played) {
-            // View sound effect fallback
-            try {
-                view?.playSoundEffect(SoundEffectConstants.CLICK)
-            } catch (ignored: Exception) {}
-
-            // AudioManager fallback
-            try {
-                val effect = when (type) {
-                    SoundType.STANDARD -> AudioManager.FX_KEYPRESS_STANDARD
-                    SoundType.DELETE -> AudioManager.FX_KEYPRESS_DELETE
-                    SoundType.RETURN_SPACE -> AudioManager.FX_KEYPRESS_RETURN
-                }
-                audioManager?.playSoundEffect(effect, volume)
-            } catch (ignored: Exception) {}
-        }
+        if (soundId == 0 || soundId !in loadedSoundIds) return
+        try { pool.play(soundId, volume, volume, 1, 0, 1.0f) } catch (e: Exception) { Log.w(tag, "Key sound failed", e) }
     }
 
     /**
