@@ -14,3 +14,9 @@ Cause of the stutter ("macet dulu baru jalan"):
 Motion curves, timings, bounce, dock spring: unchanged.
 Files: UnlockMotion.kt, HomeIcon.kt, HomeWidget.kt, HomePageParts.kt, HomeScreen.kt (app/src/main/java/com/hoisly/launcher/ui/home/)
 Not built here (no Android SDK / network): please run ./gradlew :app:assembleDebug.
+
+## Round 2
+5. Home half now runs on its own frame clock (UnlockMotion.playHome): one slow frame advances the animation by at most
+   34 ms, so a stall is a short hold instead of the animation jumping ahead ("macet dulu baru jalan").
+6. UnlockWallpaperLayer uses a soft pre-scaled copy of the wallpaper (UnlockLayers.kt) instead of a full-screen GPU blur on
+   every frame; the GPU blur stays only as a fallback.

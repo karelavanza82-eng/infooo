@@ -7,7 +7,12 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import android.graphics.Bitmap
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
@@ -35,6 +40,10 @@ internal fun UnlockWallpaperLayer(
 ) {
     if (wallpaper == null) return
     val density = LocalDensity.current
+    // A soft (low-resolution, smoothly enlarged) copy made once: blurring a full-screen bitmap on the GPU in every
+    // frame of the first 0.3 s was one of the heaviest parts of the unlock. If the copy cannot be made, the
+    // GPU blur below is the fallback.
+    val soft = remember(wallpaper) { runCatching { softCopy(wallpaper) }.getOrNull() }
     val effect = remember(density) {
         val px = with(density) { UnlockMotion.WALLPAPER_BLUR_DP.dp.toPx() }
         BlurEffect(px, px, TileMode.Clamp)
@@ -52,20 +61,33 @@ internal fun UnlockWallpaperLayer(
                 alpha = fx.wallpaperBlurAlpha
                 scaleX = fx.wallpaperScale
                 scaleY = fx.wallpaperScale
-                renderEffect = if (alpha > 0f) effect else null
+                renderEffect = if (soft == null && alpha > 0f) effect else null
+                compositingStrategy = CompositingStrategy.ModulateAlpha
                 clip = true
             }
             .drawBehind {
                 // Same mapping as BlurredHomeCopy: the preview bitmap is the display at 1/PREVIEW_DOWNSCALE.
                 drawImage(
-                    wallpaper,
+                    soft ?: wallpaper,
                     dstSize = IntSize(
                         wallpaper.width * WallpaperBlur.PREVIEW_DOWNSCALE,
                         wallpaper.height * WallpaperBlur.PREVIEW_DOWNSCALE,
                     ),
+                    filterQuality = FilterQuality.Medium,
                 )
             },
     )
+}
+
+/** Same size as [src], but soft like a blur: shrunk to 1/6 and enlarged again in smooth steps (done once). */
+private fun softCopy(src: ImageBitmap): ImageBitmap {
+    val w = src.width
+    val h = src.height
+    val base = src.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false) ?: error("copy failed")
+    val small = Bitmap.createScaledBitmap(base, (w / 6).coerceAtLeast(2), (h / 6).coerceAtLeast(2), true)
+    val mid = Bitmap.createScaledBitmap(small, (w / 3).coerceAtLeast(3), (h / 3).coerceAtLeast(3), true)
+    val out = Bitmap.createScaledBitmap(mid, w, h, true)
+    return out.asImageBitmap()
 }
 
 /**

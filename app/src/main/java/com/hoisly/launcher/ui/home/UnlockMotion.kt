@@ -6,6 +6,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.TileMode
@@ -232,8 +233,23 @@ object UnlockMotion {
 
     /** Plays the Home half on [progress]: a LINEAR 0 -> 1 over [HOME_TOTAL_S]; each element shapes its own motion from it. */
     suspend fun playHome(progress: Animatable<Float, AnimationVector1D>, speedPercent: Int) {
-        val ms = (HOME_TOTAL_S * 1000f * speedFactor(speedPercent)).roundToInt().coerceAtLeast(1)
+        val totalNs = HOME_TOTAL_S * 1_000_000_000f * speedFactor(speedPercent)
         progress.snapTo(0f)
-        progress.animateTo(1f, tween(ms, easing = LinearEasing))
+        // Own clock instead of tween(): a tween follows wall time, so when the first frames are slow (Home was
+        // just resumed, layers and blur are created) the animation JUMPS ahead and the start looks stuck, then
+        // sudden. Here each frame advances the animation by at most MAX_FRAME_NS, so a slow frame is a short
+        // hold and the motion continues from where it was. The very first frame only draws the start state.
+        var elapsed = 0f
+        var last = -1L
+        while (elapsed < totalNs) {
+            val now = withFrameNanos { it }
+            if (last >= 0L) elapsed += (now - last).coerceIn(0L, MAX_FRAME_NS).toFloat()
+            last = now
+            progress.snapTo((elapsed / totalNs).coerceIn(0f, 1f))
+        }
+        progress.snapTo(1f)
     }
+
+    /** Longest time one frame may advance the Home half (about two 60 Hz frames). */
+    private const val MAX_FRAME_NS = 34_000_000L
 }
