@@ -1,5 +1,9 @@
 package com.hoisly.launcher.controlcenter
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import android.os.SystemClock
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -74,8 +78,16 @@ internal fun MusicPageLarge(media: List<MediaItem>, host: ShadeService) {
     val enabled = item != null
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 22.u, vertical = 18.u)) {
         val artSize = minOf(maxHeight - 4.u, maxWidth * 0.43f).coerceAtLeast(120.u)
+        val zoomHost = LocalTileZoom.current
+        var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
         Row(
-            Modifier.fillMaxSize().glass(RoundedCornerShape(30.u), G.fill).padding(16.u),
+            Modifier.fillMaxSize().onGloballyPositioned { bounds = it.boundsInRoot() }
+                .glass(RoundedCornerShape(30.u), G.fill)
+                .combinedClickable(
+                    enabled = enabled, indication = null, interactionSource = remember { MutableInteractionSource() },
+                    onClick = {}, onLongClick = { item?.let { zoomHost?.openMedia(it, host, bounds) } },
+                )
+                .padding(16.u),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -119,7 +131,15 @@ private const val CONTENT_WIDTH = 291f
 fun TallMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
     val ctx = LocalContext.current
     val enabled = item != null
-    Box(modifier.glass(RoundedCornerShape(34.u), G.fill)) {
+    val zoomHost = LocalTileZoom.current
+    var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    Box(
+        modifier.onGloballyPositioned { bounds = it.boundsInRoot() }.glass(RoundedCornerShape(34.u), G.fill)
+            .combinedClickable(
+                enabled = enabled, indication = null, interactionSource = remember { MutableInteractionSource() },
+                onClick = {}, onLongClick = { item?.let { zoomHost?.openMedia(it, host, bounds) } },
+            ),
+    ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight().padding(16.u)) {
             // Artwork. Tanpa cover selalu tampil gambar watermark (not musik besar), jadi tidak pernah kosong.
             Box(
@@ -279,11 +299,16 @@ internal fun ConnectivityPageList(states: Map<String, TileUi>, tiles: TileReposi
 @Composable
 private fun ConnectivityRow(id: String, s: TileUi, tiles: TileRepository, host: ShadeService, modifier: Modifier) {
     val on = s.active && !s.stateless
+    val zoomHost = LocalTileZoom.current
+    var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     Row(
-        modifier.glass(RoundedCornerShape(29.u), G.fill)
+        modifier.onGloballyPositioned { bounds = it.boundsInRoot() }.glass(RoundedCornerShape(29.u), G.fill)
             .combinedClickable(
                 onClick = { tiles.byId(id)?.let { tiles.click(it, host) } },
-                onLongClick = { tiles.byId(id)?.longClick(host) },
+                onLongClick = {
+                    val spec = TileZoomSpec(s, { tiles.byId(id)?.let { tiles.click(it, host) } }, { tiles.byId(id)?.longClick(host) })
+                    if (zoomHost != null) zoomHost.open(spec, bounds) else tiles.byId(id)?.longClick(host)
+                },
             )
             .padding(horizontal = 6.u),
         verticalAlignment = Alignment.CenterVertically,

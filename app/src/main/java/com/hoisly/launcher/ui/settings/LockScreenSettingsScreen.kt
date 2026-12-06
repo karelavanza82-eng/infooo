@@ -148,8 +148,8 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
         item {
             SettingsCard {
                 SwitchRow(
-                    title = "Depth ikut swipe (tanpa memudar)",
-                    description = "Mati: gambar depth memudar saat layar kunci ditarik. Hidup: gambar depth ikut naik bersama swipe.",
+                    title = "Depth tetap di tempat (tanpa memudar)",
+                    description = "Mati: gambar depth memudar saat layar kunci ditarik. Hidup: gambar depth (wallpaper hasil remove) tetap di tempat dan tidak memudar; hanya jam, notifikasi, dan widget yang ikut naik.",
                     checked = prefs.depthMode == "follow",
                     onCheckedChange = { v -> LockScreenPreferences.update(context) { it.copy(depthMode = if (v) "follow" else "fade") } },
                 )

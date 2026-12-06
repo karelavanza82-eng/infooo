@@ -309,7 +309,7 @@ internal fun LockScreenVisualEditor(
                         EditorLabel("MODE DEPTH SAAT SWIPE")
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ChoiceBox("Memudar", prefs.depthMode != "follow", Modifier.weight(1f)) { LockScreenPreferences.update(context) { it.copy(depthMode = "fade") } }
-                            ChoiceBox("Ikut swipe", prefs.depthMode == "follow", Modifier.weight(1f)) { LockScreenPreferences.update(context) { it.copy(depthMode = "follow") } }
+                            ChoiceBox("Tetap di tempat", prefs.depthMode == "follow", Modifier.weight(1f)) { LockScreenPreferences.update(context) { it.copy(depthMode = "follow") } }
                         }
                         Text("Pilih PNG dengan latar transparan (objek hasil cutout dari wallpaper yang sama, proporsi sama). Layer ini tampil di depan jam dan langsung menghilang saat layar kunci di-swipe ke atas.",
                             color = Color.White.copy(alpha = .68f), fontSize = 12.sp)

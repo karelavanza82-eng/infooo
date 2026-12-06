@@ -189,6 +189,7 @@ object SubjectCutout {
                 // Fog / mist at the foot of the subject is often scored as background, which lets the clock
                 // show through it. Build the solid mask first, then close every gap so nothing is see-through.
                 val solid = BooleanArray(w * h) { mask.get(it) >= 0.35f }
+                SubjectSolidify.growFog(solid, pixels, w, h)
                 SubjectSolidify.close(solid, w, h)
                 for (i in 0 until w * h) {
                     val a = if (solid[i]) 255 else 0

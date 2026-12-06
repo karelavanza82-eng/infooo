@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
@@ -115,7 +116,9 @@ fun SubjectLayerForeground(layer: ImageBitmap, clipBounds: Rect, alpha: Float, o
                 val dstH = (layer.height * scale).roundToInt()
                 // From the very top of the screen down to the bottom of the clock, full width. The picture is drawn
                 // exactly as it is: fully solid, no fade, no softening.
-                val clipBottom = clipBounds.bottom.coerceIn(0f, size.height)
+                // A little below the clock's box: the bevel / shadow of the digits reaches past their layout bounds,
+                // and without this margin a thin line of the clock stays visible under the fog.
+                val clipBottom = (clipBounds.bottom + 10.dp.toPx()).coerceIn(0f, size.height)
                 clipRect(0f, 0f, size.width, clipBottom) {
                     drawImage(
                         layer,
@@ -176,6 +179,48 @@ object SubjectSolidify {
             if (y < h - 1) push(i + w)
         }
         for (i in 0 until w * h) if (!solid[i] && !reach[i]) solid[i] = true
+    }
+
+    /**
+     * Fog / cloud / mist hugging the subject is usually left out of the cut-out. Grows [solid] outwards from the subject
+     * through pale, low-saturation pixels of [pixels] (ARGB of the wallpaper), at most ~13% of the width, so the mist
+     * becomes part of the subject and the clock can no longer show through it.
+     */
+    fun growFog(solid: BooleanArray, pixels: IntArray, w: Int, h: Int) {
+        if (w <= 0 || h <= 0 || solid.size < w * h || pixels.size < w * h) return
+        val maxDist = (w * 0.13f).toInt().coerceAtLeast(4)
+        fun fog(c: Int): Boolean {
+            val r = (c shr 16) and 0xFF
+            val g = (c shr 8) and 0xFF
+            val b = c and 0xFF
+            val mx = maxOf(r, maxOf(g, b))
+            val mn = minOf(r, minOf(g, b))
+            if (mx < 155) return false
+            return (mx - mn).toFloat() / mx < 0.28f
+        }
+        val dist = IntArray(w * h) { if (solid[it]) 0 else -1 }
+        var queue = IntArray(w * h)
+        var head = 0
+        var tail = 0
+        for (i in 0 until w * h) if (solid[i]) queue[tail++] = i
+        while (head < tail) {
+            val i = queue[head++]
+            val d = dist[i]
+            if (d >= maxDist) continue
+            val x = i % w
+            val y = i / w
+            fun visit(j: Int) {
+                if (dist[j] == -1 && fog(pixels[j])) {
+                    dist[j] = d + 1
+                    solid[j] = true
+                    queue[tail++] = j
+                }
+            }
+            if (x > 0) visit(i - 1)
+            if (x < w - 1) visit(i + 1)
+            if (y > 0) visit(i - w)
+            if (y < h - 1) visit(i + w)
+        }
     }
 
     /** For a PNG picked by hand: every pixel that is even slightly visible becomes fully opaque. */

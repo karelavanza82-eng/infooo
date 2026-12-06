@@ -14,3 +14,11 @@
 - Controls.kt VerticalSlider: parameter onLongPress (tekan lama tanpa menggeser; geser tetap mengubah nilai, tap ikon tetap toggle).
 - ShadePanel.kt Sliders, Glass.kt IosMediaCard, MediaPlayer.kt MediaCard: tekan lama membuka zoom.
 - Belum ada: tombol Dark mode di zoom kecerahan (butuh izin khusus).
+
+# Patch: sisa garis jam di bawah kabut
+- LockScreenSubjectLayer.kt: layer depth sekarang menutup 10dp di bawah kotak jam (bevel/bayangan digit melewati batas kotak, itu garis tipis yang terlihat).
+- SubjectSolidify.growFog(): kabut/awan pucat di sekitar objek ikut jadi bagian objek (tumbuh dari objek lewat piksel pucat, maks ~13% lebar). Pasang ulang wallpaper agar depth dibuat ulang.
+
+# Patch: depth tetap di tempat + zoom halaman musik
+- LockScreenRoot.kt: mode "follow" sekarang = layer depth (wallpaper hasil remove) TIDAK ikut bergeser dan tidak memudar saat swipe; hanya jam, notifikasi, widget yang naik. Teks pengaturan diganti jadi "Depth tetap di tempat (tanpa memudar)". Nama pref tetap "follow" agar pengaturan lama aman.
+- MusicPageUi.kt: kartu musik halaman Music (portrait + landscape) dan baris konektivitas kini membuka zoom saat ditekan lama.
