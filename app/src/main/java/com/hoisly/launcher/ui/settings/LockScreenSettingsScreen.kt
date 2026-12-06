@@ -64,11 +64,10 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
             layerMessage = if (LockSubjectLayer.import(context, uri)) "PNG berhasil dipasang." else "Gagal membaca gambar itu."
         }
     }
-    // Wallpaper installed from Hoisly: Home + Lock get the same screen-sized picture, depth layer is made automatically.
+    // Wallpaper installed from Hoisly: Home + Lock get the same screen-sized picture.
     remember { LockWallpaperInstaller.init(context) }
     val installBusy by LockWallpaperInstaller.busy.collectAsState()
     val installMessage by LockWallpaperInstaller.message.collectAsState()
-    val autoDepth by LockWallpaperInstaller.autoDepth.collectAsState()
     val pickWallpaper = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) LockWallpaperInstaller.installAsync(context, uri)
     }
@@ -132,28 +131,12 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                     value = if (installBusy) "Memproses…" else null,
                     onClick = { if (!installBusy) pickWallpaper.launch("image/*") },
                 )
-                SwitchRow(
-                    title = "Depth effect otomatis",
-                    description = "Objek di wallpaper dipotong otomatis, jadi jam tampil di belakangnya. Tidak perlu membuat PNG sendiri.",
-                    checked = autoDepth,
-                    onCheckedChange = { LockWallpaperInstaller.setAutoDepth(context, it) },
-                )
             }
             SectionFooter(
                 "Wallpaper dipasang ke Home Screen dan Lock Screen sekaligus dengan ukuran yang sama persis, " +
-                    "dan depth effect lama otomatis dihapus." +
+                    "dan PNG depth lama otomatis dihapus." +
                     if (installMessage.isNotEmpty()) "\n\n$installMessage" else "",
             )
-        }
-        item {
-            SettingsCard {
-                SwitchRow(
-                    title = "Depth tetap di tempat (tanpa memudar)",
-                    description = "Mati: gambar depth memudar saat layar kunci ditarik. Hidup: gambar depth (wallpaper hasil remove) tetap di tempat dan tidak memudar; hanya jam, notifikasi, dan widget yang ikut naik.",
-                    checked = prefs.depthMode == "follow",
-                    onCheckedChange = { v -> LockScreenPreferences.update(context) { it.copy(depthMode = if (v) "follow" else "fade") } },
-                )
-            }
         }
         item {
             SettingsCard {

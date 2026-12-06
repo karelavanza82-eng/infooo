@@ -69,7 +69,7 @@ internal fun BoldClockWidget(entry: WidgetEntry) {
     val minuteKey = now / 60_000L
     val parts = remember(minuteKey) {
         val cal = Calendar.getInstance().apply { timeInMillis = now }
-        clockParts(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), is24Hour = false)
+        clockParts(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), is24Hour = true)
     }
     val dayKey = now / 3_600_000L
     val dateText = remember(dayKey) {

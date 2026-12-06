@@ -98,6 +98,9 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
 
     SettingsPage(title = stringResource(R.string.settings_title), onBack = null) {
         item { HeroCard(actions.isDefaultHome, onClick = actions::requestDefaultHome) }
+        // Donation card right under the hero, where everybody sees it.
+        item { Spacer(Modifier.height(12.dp)) }
+        item { CoffeeCard(indo) }
         if (unfinished > 0) {
             item { Spacer(Modifier.height(12.dp)) }
             item { FinishSetupBanner(unfinished) { navigate(SettingsRoute.FinishSetup) } }

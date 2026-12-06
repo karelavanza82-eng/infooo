@@ -6,7 +6,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -51,12 +55,21 @@ private fun SocialRow(label: String, url: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Image(
-            painter = painterResource(R.drawable.about_profile),
-            contentDescription = label,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(48.dp).clip(CircleShape),
-        )
+        // The app's own mark in the single Hoisly settings accent (only the art's alpha is used, then tinted).
+        val accent = SettingsStyle.Tile.Gray
+        Box(
+            Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(accent.copy(alpha = .12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_mono_art),
+                contentDescription = label,
+                contentScale = ContentScale.Fit,
+                colorFilter = ColorFilter.tint(accent),
+                // The art has wide empty margins: enlarge it so the mark fills the tile (the Box clips the rest).
+                modifier = Modifier.requiredSize(100.dp),
+            )
+        }
         Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
     }
 }

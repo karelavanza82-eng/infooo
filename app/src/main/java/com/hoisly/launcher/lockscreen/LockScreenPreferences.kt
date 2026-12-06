@@ -48,11 +48,9 @@ data class LockScreenPreferences(
     /** Date can be shown independently from the selected preset. */
     val showDate: Boolean = true,
     /** User-selected lock-screen clock format. */
-    val is24Hour: Boolean = false,
+    val is24Hour: Boolean = true,
     /** User-selected date presentation pattern. */
     val datePattern: String = "EEEE, d MMM",
-    /** Depth effect while swiping up: "fade" = the cut-out fades away, "follow" = it simply moves up with the swipe. */
-    val depthMode: String = "fade",
     /** The "hello" widget replaces the two app shortcuts at the bottom right. */
     val showHello: Boolean = false,
     /** Package of the first / second app shortcut. Empty = the default one (Spotify / TikTok). */
@@ -71,7 +69,6 @@ data class LockScreenPreferences(
         clockFont = clockFont.takeIf { it in setOf("original", "sf", "rothe", "disclaimer", "hy") } ?: "original",
         clockStyle = clockStyle.takeIf { it in setOf("preset", "glass", "minimal") } ?: "preset",
         notificationStyle = notificationStyle.takeIf { it in setOf("glass", "compact") } ?: "glass",
-        depthMode = depthMode.takeIf { it in setOf("fade", "follow") } ?: "fade",
         shortcutApp1 = shortcutApp1.take(200),
         shortcutApp2 = shortcutApp2.take(200),
         datePattern = datePattern.takeIf { it in setOf("EEEE, d MMM", "EEEE, d MMMM yyyy", "EEEE, d MMMM", "EEE, d MMM", "dd/MM/yyyy", "MMMM d, yyyy") } ?: "EEEE, d MMM",
@@ -98,9 +95,8 @@ data class LockScreenPreferences(
         private const val KEY_CLOCK_STYLE = "clock_style"
         private const val KEY_NOTIFICATION_STYLE = "notification_style"
         private const val KEY_SHOW_DATE = "show_date"
-        private const val KEY_24_HOUR = "clock_24_hour"
+        private const val KEY_24_HOUR = "clock_24_hour_v2"  // v2: old saved value was 12-hour by default; start fresh at 24-hour
         private const val KEY_DATE_PATTERN = "date_pattern_v1"
-        private const val KEY_DEPTH_MODE = "depth_mode"
         private const val KEY_SHOW_HELLO = "show_hello"
         private const val KEY_SHORTCUT_1 = "shortcut_app_1"
         private const val KEY_SHORTCUT_2 = "shortcut_app_2"
@@ -144,7 +140,6 @@ data class LockScreenPreferences(
                 showDate = p.getBoolean(KEY_SHOW_DATE, d.showDate),
                 is24Hour = p.getBoolean(KEY_24_HOUR, d.is24Hour),
                 datePattern = p.getString(KEY_DATE_PATTERN, d.datePattern) ?: d.datePattern,
-                depthMode = p.getString(KEY_DEPTH_MODE, d.depthMode) ?: d.depthMode,
                 showHello = p.getBoolean(KEY_SHOW_HELLO, d.showHello),
                 shortcutApp1 = p.getString(KEY_SHORTCUT_1, d.shortcutApp1) ?: d.shortcutApp1,
                 shortcutApp2 = p.getString(KEY_SHORTCUT_2, d.shortcutApp2) ?: d.shortcutApp2,
@@ -189,7 +184,6 @@ data class LockScreenPreferences(
                 .putBoolean(KEY_SHOW_DATE, n.showDate)
                 .putBoolean(KEY_24_HOUR, n.is24Hour)
                 .putString(KEY_DATE_PATTERN, n.datePattern)
-                .putString(KEY_DEPTH_MODE, n.depthMode)
                 .putBoolean(KEY_SHOW_HELLO, n.showHello)
                 .putString(KEY_SHORTCUT_1, n.shortcutApp1)
                 .putString(KEY_SHORTCUT_2, n.shortcutApp2)

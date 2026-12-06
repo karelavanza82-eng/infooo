@@ -465,13 +465,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val layer = subjectLayer
             if (layer != null && !clockBounds.isEmpty) {
                 val fadeDistance = with(LocalDensity.current) { 24.dp.toPx() }
-                val follow = prefs.depthMode == "follow"
                 SubjectLayerForeground(
                     layer,
                     clockBounds,
-                    // "fade": gone as soon as the sheet is pulled up. "follow" (now "stay"): the cut-out stays exactly where it
-                    // is, solid, while only the clock, notifications and widgets move up with the swipe behind it.
-                    alpha = (if (follow) 1f - exitProgress.value else minOf(1f - lift / fadeDistance, 1f - exitProgress.value)).coerceIn(0f, 1f),
+                    alpha = minOf(1f - lift / fadeDistance, 1f - exitProgress.value).coerceIn(0f, 1f),
                     offsetY = 0f,
                 )
             }

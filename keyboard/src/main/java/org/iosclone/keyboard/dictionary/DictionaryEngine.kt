@@ -215,6 +215,8 @@ class DictionaryEngine(private val context: Context) {
     fun sentenceDataReadyForTest(lang: LanguageLayout) = sentenceData.containsKey(lang)
 
     private fun load(language: LanguageLayout) {
+        // Big parse + allocations: keep it from competing with the UI thread (launcher and keyboard share one process).
+        runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }
         try {
             val user = HashMap<String, Long>()
             try {

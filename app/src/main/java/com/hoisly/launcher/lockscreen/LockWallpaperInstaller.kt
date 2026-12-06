@@ -6,17 +6,12 @@ import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.view.WindowManager
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
-import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.resume
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -27,35 +22,21 @@ import kotlin.math.roundToInt
  *
  *  1. the picked image is center-cropped to the screen's aspect ratio (nothing is stretched or scrolled),
  *  2. that bitmap becomes the system wallpaper (Home + Lock),
- *  3. the old depth layer is removed automatically, and
- *  4. when "Depth effect otomatis" is on, the subject is cut out of the SAME bitmap, so the cut-out lines up
- *     pixel for pixel with the wallpaper behind it.
+ *  3. the old depth layer is removed automatically (a transparent PNG can still be picked by hand).
  */
 object LockWallpaperInstaller {
     private const val FILE = "hoisly_lock_wallpaper"
-    private const val KEY_AUTO_DEPTH = "auto_depth"
     private const val MAX_SOURCE_SIDE = 4096
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val busy = MutableStateFlow(false)
     val message = MutableStateFlow("")
-    val autoDepth = MutableStateFlow(true)
     @Volatile private var initialized = false
 
     @Synchronized
     fun init(context: Context) {
-        if (initialized) return
-        autoDepth.value = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            .getBoolean(KEY_AUTO_DEPTH, true)
         initialized = true
-    }
-
-    fun setAutoDepth(context: Context, enabled: Boolean) {
-        init(context)
-        autoDepth.value = enabled
-        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            .edit().putBoolean(KEY_AUTO_DEPTH, enabled).apply()
     }
 
     /** Runs [install] in a process-wide scope, so leaving the settings screen does not cancel it. */
@@ -102,16 +83,7 @@ object LockWallpaperInstaller {
         LockSubjectLayer.remove(app)
         LockWallpaperCache.clear()
 
-        if (!autoDepth.value) return "Wallpaper terpasang di Home dan Lock Screen."
-
-        // 3. Cut the subject out of the very same bitmap.
-        val cutout = SubjectCutout.cutout(wallpaper)
-        if (cutout == null) {
-            return "Wallpaper terpasang. Depth effect otomatis gagal (butuh Google Play Services dan internet untuk mengunduh model sekali). " +
-                "Kamu masih bisa memilih PNG transparan secara manual."
-        }
-        val saved = LockSubjectLayer.save(app, cutout)
-        return if (saved) "Wallpaper dan depth effect terpasang." else "Wallpaper terpasang, tetapi depth effect gagal disimpan."
+        return "Wallpaper terpasang di Home dan Lock Screen."
     }
 
     private fun decode(context: Context, uri: Uri): Bitmap? = runCatching {
@@ -158,48 +130,3 @@ object LockWallpaperInstaller {
     }
 }
 
-/** Foreground cut-out through ML Kit subject segmentation (needs Google Play services). */
-object SubjectCutout {
-    /** A pixel is either subject (fully solid) or background (fully transparent): no soft edge. */
-    private const val THRESHOLD = 0.5f
-
-    suspend fun cutout(source: Bitmap): Bitmap? = withContext(Dispatchers.Main.immediate) {
-        val options = SubjectSegmenterOptions.Builder()
-            .enableForegroundConfidenceMask()
-            .enableForegroundBitmap()
-            .build()
-        val segmenter = SubjectSegmentation.getClient(options)
-        val result = suspendCancellableCoroutine<com.google.mlkit.vision.segmentation.subject.SubjectSegmentationResult?> { cont ->
-            segmenter.process(InputImage.fromBitmap(source, 0))
-                .addOnSuccessListener { if (cont.isActive) cont.resume(it) }
-                .addOnFailureListener { if (cont.isActive) cont.resume(null) }
-            cont.invokeOnCancellation { segmenter.close() }
-        }
-        segmenter.close()
-        if (result == null) return@withContext null
-        // Preferred: keep the wallpaper's own full-resolution pixels and only take the alpha from the confidence
-        // mask, cut hard so the subject is fully solid.
-        val mask = result.foregroundConfidenceMask
-        val w = source.width
-        val h = source.height
-        if (mask != null && mask.capacity() >= w * h) {
-            return@withContext runCatching {
-                val pixels = IntArray(w * h)
-                source.getPixels(pixels, 0, w, 0, 0, w, h)
-                // Fog / mist at the foot of the subject is often scored as background, which lets the clock
-                // show through it. Build the solid mask first, then close every gap so nothing is see-through.
-                val solid = BooleanArray(w * h) { mask.get(it) >= 0.35f }
-                SubjectSolidify.growFog(solid, pixels, w, h)
-                SubjectSolidify.close(solid, w, h)
-                for (i in 0 until w * h) {
-                    val a = if (solid[i]) 255 else 0
-                    pixels[i] = (pixels[i] and 0x00FFFFFF) or (a shl 24)
-                }
-                Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
-            }.getOrNull()
-        }
-        // Fallback: ML Kit's own foreground bitmap, scaled to the wallpaper's size.
-        val raw = result.foregroundBitmap ?: return@withContext null
-        if (raw.width == w && raw.height == h) raw else Bitmap.createScaledBitmap(raw, w, h, true)
-    }
-}

@@ -104,7 +104,6 @@ internal fun LockScreenVisualEditor(
     LockWallpaperInstaller.init(context)
     val installBusy by LockWallpaperInstaller.busy.collectAsState()
     val installMessage by LockWallpaperInstaller.message.collectAsState()
-    val autoDepth by LockWallpaperInstaller.autoDepth.collectAsState()
     val pickWallpaper = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) LockWallpaperInstaller.installAsync(context, uri)
     }
@@ -306,11 +305,6 @@ internal fun LockScreenVisualEditor(
                             ChoiceBox(if (hasLayer) "Ganti PNG" else "Pilih PNG", hasLayer, Modifier.weight(1f)) { pickLayer.launch("image/*") }
                             if (hasLayer) ChoiceBox("Hapus", false, Modifier.weight(1f)) { LockSubjectLayer.remove(context) }
                         }
-                        EditorLabel("MODE DEPTH SAAT SWIPE")
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ChoiceBox("Memudar", prefs.depthMode != "follow", Modifier.weight(1f)) { LockScreenPreferences.update(context) { it.copy(depthMode = "fade") } }
-                            ChoiceBox("Tetap di tempat", prefs.depthMode == "follow", Modifier.weight(1f)) { LockScreenPreferences.update(context) { it.copy(depthMode = "follow") } }
-                        }
                         Text("Pilih PNG dengan latar transparan (objek hasil cutout dari wallpaper yang sama, proporsi sama). Layer ini tampil di depan jam dan langsung menghilang saat layar kunci di-swipe ke atas.",
                             color = Color.White.copy(alpha = .68f), fontSize = 12.sp)
                     }
@@ -408,7 +402,6 @@ internal fun LockScreenVisualEditor(
                         Text("Wallpaper dipasang ke Home Screen dan Lock Screen sekaligus dengan ukuran yang sama persis.", color = Color.White.copy(alpha = .78f), fontSize = 13.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ChoiceBox(if (installBusy) "Memproses…" else "Pasang wallpaper", false, Modifier.weight(1f)) { if (!installBusy) pickWallpaper.launch("image/*") }
-                            ChoiceBox("Depth otomatis", autoDepth, Modifier.weight(1f)) { LockWallpaperInstaller.setAutoDepth(context, !autoDepth) }
                         }
                         if (installMessage.isNotEmpty()) Text(installMessage, color = Color.White.copy(alpha = .68f), fontSize = 12.sp)
                         Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
