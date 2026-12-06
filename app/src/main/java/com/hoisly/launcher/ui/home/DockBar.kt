@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -48,6 +49,8 @@ fun DockBar(
     height: Dp,
     modifier: Modifier = Modifier,
     background: Boolean = true,
+    /** Opacity of the glass only (not the icons); the unlock animation fades it in. Read in a layer block. */
+    glassAlpha: () -> Float = { 1f },
     onBounds: ((Rect) -> Unit)? = null,
     dropOrigin: (String) -> Offset? = { null },
     item: @Composable (HomeEntry, IconSlot) -> Unit,
@@ -59,9 +62,16 @@ fun DockBar(
             .fillMaxWidth()
             .padding(start = Tokens.DockSideMargin, end = Tokens.DockSideMargin, bottom = Tokens.DockBottomMargin)
             .height(height)
-            .then(if (background) Modifier.glass(ContinuousRoundedShape(Tokens.DockRadius)) else Modifier)
             .onGloballyPositioned { onBounds?.invoke(it.boundsInWindow()) },
     ) {
+        if (background) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = glassAlpha() }
+                    .glass(ContinuousRoundedShape(Tokens.DockRadius)),
+            )
+        }
         val iconSize = dockIconSize(maxWidth, slots, metrics)
         val contentHeight = iconSize + metrics.labelBlock
         val widthPx = with(density) { maxWidth.toPx() }

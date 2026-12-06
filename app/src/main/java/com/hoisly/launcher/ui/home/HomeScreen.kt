@@ -487,18 +487,35 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                             } else 0f
                         },
                         background = settings.dockBackground,
+                        glassAlpha = { if (unlockActive.value) UnlockMotion.dockGlassAlpha(unlockProgress.value) else 1f },
                         onBounds = { drag.dockBounds = it },
                         dropOrigin = drag::takeDropOrigin,
                     ) { entry, slot ->
+                        val dockIndex = dock.indexOf(entry)
                         HomeIcon(
                             entry = entry,
                             slot = slot,
                             editMode = editMode,
-                            jiggleSeed = 1000 + dock.indexOf(entry),
+                            jiggleSeed = 1000 + dockIndex,
                             callbacks = dockIcons,
                             hidden = entry.id == liftedId,
                             mergeTarget = drag.mergeArmed && drag.mergeCandidate == entry.id,
-                            // No unlockActive here: the dock bar itself plays the unlock motion (see above).
+                            // No unlockActive here: the dock bar itself rises (see above); each dock icon only adds its
+                            // own small entrance (scale, fade, rise) after the icon before it.
+                            modifier = Modifier.graphicsLayer {
+                                if (unlockActive.value) {
+                                    val fx = UnlockMotion.dockIconFx(unlockProgress.value, dockIndex, density)
+                                    alpha = fx.alpha
+                                    scaleX = fx.scale
+                                    scaleY = fx.scale
+                                    translationY = fx.translationY
+                                } else {
+                                    alpha = 1f
+                                    scaleX = 1f
+                                    scaleY = 1f
+                                    translationY = 0f
+                                }
+                            },
                         )
                     }
                 }

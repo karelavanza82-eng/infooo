@@ -164,7 +164,7 @@ fun HomeWidget(
                         val cy = originHolder.origin.y + size.height / 2f
                         val rw = rootView.width.toFloat()
                         val rh = rootView.height.toFloat()
-                        val fx = UnlockMotion.elementFx(unlockProgress(), cx, cy, rw, rh)
+                        val fx = UnlockMotion.elementFx(unlockProgress(), cx, cy, rw, rh, isWidget = true)
                         alpha = if (hidden) 0f else fx.alpha
                         scaleX = fx.scale
                         scaleY = fx.scale

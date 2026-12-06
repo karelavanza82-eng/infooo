@@ -74,7 +74,7 @@ object UnlockMotion {
     private const val LOCK_MS = 180
 
     /** Length of the Home half in seconds; the progress value runs 0..1 linearly over it. */
-    const val HOME_TOTAL_S = 1.15f
+    const val HOME_TOTAL_S = 1.25f
 
     private const val LOCK_WALLPAPER_ZOOM = 0.12f
     private const val LOCK_CONTENT_SHRINK = 0.08f
@@ -83,6 +83,18 @@ object UnlockMotion {
     private const val WALLPAPER_SETTLE_S = 0.45f
     private const val WALLPAPER_BLUR_FADE_S = 0.30f
     private const val ALPHA_RAMP_S = 0.06f
+
+    // Every element has its own start time (the reference shows no robotic "all at once"). Icons and widgets keep the
+    // measured landing order (lower rows land first) but start in a ripple from the screen centre; widgets start a
+    // little after the icons next to them; the dock starts slightly after the first icons, its glass fades in on its
+    // own and its icons enter one after another.
+    private const val CASCADE_DELAY_S = 0.05f
+    private const val WIDGET_DELAY_S = 0.045f
+    private const val DOCK_START_S = 0.03f
+    private const val DOCK_GLASS_FADE_S = 0.20f
+    private const val DOCK_ICON_STAGGER_S = 0.03f
+    private const val DOCK_ICON_S = 0.38f
+    private const val DOCK_ICON_RISE_DP = 10f
 
     // Zoom duration of an element = ELEMENT_MIN_S below the row at ELEMENT_FULL_Y, growing with the square of how
     // far above that row it sits (fits the measured landings: 0.30 s lowest rows ... 0.90 s top row).
@@ -181,9 +193,22 @@ object UnlockMotion {
      * [rootWidth]/[rootHeight] the window. The element is scaled about the screen centre: its own scale plus a
      * translation of (scale - 1) times its offset from that centre.
      */
-    fun elementFx(progress: Float, centerX: Float, centerY: Float, rootWidth: Float, rootHeight: Float): UnlockElementFx {
+    fun elementFx(
+        progress: Float,
+        centerX: Float,
+        centerY: Float,
+        rootWidth: Float,
+        rootHeight: Float,
+        isWidget: Boolean = false,
+    ): UnlockElementFx {
         if (rootWidth <= 0f || rootHeight <= 0f) return UnlockElementFx()
-        val sec = homeSeconds(progress)
+        // Own start time: 0 at the screen centre up to CASCADE_DELAY_S in the corners (a ripple from the centre),
+        // widgets a little later again.
+        val dx = (centerX - rootWidth / 2f) / (rootWidth / 2f)
+        val dy = (centerY - rootHeight / 2f) / (rootHeight / 2f)
+        val dist = (sqrt(dx * dx + dy * dy) / 1.4142135f).coerceIn(0f, 1f)
+        val delay = CASCADE_DELAY_S * dist + if (isWidget) WIDGET_DELAY_S else 0f
+        val sec = (homeSeconds(progress) - delay).coerceAtLeast(0f)
         val x = unit(sec / elementDuration(centerY / rootHeight))
         val scale = 1f + (HOME_START_SCALE - 1f) * bounce(x)
         return UnlockElementFx(
@@ -197,13 +222,32 @@ object UnlockMotion {
 
     /** The dock rises from below the screen: [DOCK_TRAVEL] of the window height at the start, a damped spring to 0. */
     fun dockOffsetPx(progress: Float, rootHeight: Float): Float {
-        val tau = homeSeconds(progress)
+        val tau = (homeSeconds(progress) - DOCK_START_S).coerceAtLeast(0f)
         val z = DOCK_ZETA
         val root = sqrt(1f - z * z)
         val wd = DOCK_OMEGA * root
         val decay = exp(-z * DOCK_OMEGA * tau)
         val x = decay * (cos(wd * tau) + (z / root) * sin(wd * tau))
         return DOCK_TRAVEL * rootHeight * x
+    }
+
+    /** The dock's glass fades in on its own (smoothly), separately from its icons. */
+    fun dockGlassAlpha(progress: Float): Float {
+        val t = unit((homeSeconds(progress) - DOCK_START_S) / DOCK_GLASS_FADE_S)
+        return t * t * (3f - 2f * t)
+    }
+
+    /** Dock icon [index]: it enters after the icon before it, scaling up a little, fading in and rising slightly. */
+    fun dockIconFx(progress: Float, index: Int, density: Float): UnlockElementFx {
+        val sec = homeSeconds(progress) - DOCK_START_S - index * DOCK_ICON_STAGGER_S
+        val t = unit(sec / DOCK_ICON_S)
+        val inv = 1f - t
+        val e = 1f - inv * inv * inv // cubic ease-out: natural deceleration
+        return UnlockElementFx(
+            scale = 0.82f + 0.18f * e,
+            translationY = (1f - e) * DOCK_ICON_RISE_DP * density,
+            alpha = unit(t / 0.5f),
+        )
     }
 
     /**

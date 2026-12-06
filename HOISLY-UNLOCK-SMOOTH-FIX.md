@@ -31,3 +31,10 @@ Not built here (no Android SDK / network): please run ./gradlew :app:assembleDeb
 
 ## Round 4
 9. After unlock Home now always goes to home page 1 (HomePages.firstHome), not to the "main page" from Settings.
+
+## Round 5 (choreography from the spec)
+10. Every icon and widget has its own start time (UnlockMotion.elementFx): a ripple from the screen centre (up to 50 ms),
+    widgets +45 ms. Landing order and durations still follow the reference (lower rows land first).
+11. Dock: starts 30 ms after the first icons; its glass fades in on its own (DockBar `glassAlpha`, separate layer from
+    the icons); each dock icon enters one after another (scale 0.82 -> 1, fade, small rise: UnlockMotion.dockIconFx).
+12. HOME_TOTAL_S 1.15 -> 1.25 s so the later starts still finish inside the animation.
