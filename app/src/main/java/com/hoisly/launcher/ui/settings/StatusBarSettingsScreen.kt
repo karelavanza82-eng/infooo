@@ -132,31 +132,33 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
                 SwitchRow("VPN", prefs.showVpn, { v -> save { it.copy(showVpn = v) } })
             }
         }
-        // ---- Clock: its own size, side margin and vertical position. Never shared with the icons on the right.
-        item { SectionHeader(stringResource(R.string.statusbar_section_clock)) }
+        // ---- Clock, normal mode: its own weight, size, side margin and vertical position.
+        item { SectionHeader("Jam · Mode normal") }
         item {
             SettingsCard {
-                Column(Modifier.padding(horizontal = SettingsStyle.RowPadding, vertical = 12.dp)) {
-                    RowTitle(stringResource(R.string.statusbar_clock_weight))
-                    Box(Modifier.height(8.dp))
-                    SegmentedControl(
-                        options = listOf(
-                            stringResource(R.string.statusbar_weight_regular),
-                            stringResource(R.string.statusbar_weight_medium),
-                            stringResource(R.string.statusbar_weight_semibold),
-                            stringResource(R.string.statusbar_weight_bold),
-                        ),
-                        selectedIndex = StatusBarPreferences.CLOCK_WEIGHTS.indexOf(prefs.clockWeight).coerceAtLeast(0),
-                        onSelect = { index -> save { it.copy(clockWeight = StatusBarPreferences.CLOCK_WEIGHTS[index]) } },
-                    )
-                }
+                ClockWeightRow(prefs.clockWeight) { w -> previewDuo = false; save { it.copy(clockWeight = w) } }
                 LayoutSliders(
                     scale = prefs.clockScale, padding = prefs.clockPadding, offset = prefs.clockVerticalOffset,
-                    onLive = { sc, pd, of -> draft = draft.copy(clockScale = sc, clockPadding = pd, clockVerticalOffset = of) },
+                    onLive = { sc, pd, of -> previewDuo = false; draft = draft.copy(clockScale = sc, clockPadding = pd, clockVerticalOffset = of) },
                     onSave = { sc, pd, of -> save { it.copy(clockScale = sc, clockPadding = pd, clockVerticalOffset = of) } },
                 )
             }
-            SectionFooter(stringResource(R.string.statusbar_clock_footer))
+            SectionFooter("Dipakai hanya saat Mode iOS Duo mati: jam di pojok kiri. Terpisah dari jam Mode iOS Duo dan dari ikon di kanan.")
+        }
+
+        // ---- Clock, iOS Duo mode.
+        item { SectionHeader("Jam · Mode iOS Duo") }
+        item {
+            SettingsCard {
+                ClockWeightRow(prefs.clockDuoWeight) { w -> previewDuo = true; save { it.copy(clockDuoWeight = w) } }
+                LayoutSliders(
+                    scale = prefs.clockDuoScale, padding = prefs.clockDuoPadding, offset = prefs.clockDuoVerticalOffset,
+                    paddingTitle = "Jarak ke ikon",
+                    onLive = { sc, pd, of -> previewDuo = true; draft = draft.copy(clockDuoScale = sc, clockDuoPadding = pd, clockDuoVerticalOffset = of) },
+                    onSave = { sc, pd, of -> save { it.copy(clockDuoScale = sc, clockDuoPadding = pd, clockDuoVerticalOffset = of) } },
+                )
+            }
+            SectionFooter("Dipakai hanya saat Mode iOS Duo aktif: jam berada di samping ikon. Jarak ke ikon mengatur seberapa jauh jam dari lingkaran baterai. Pratinjau di atas ikut Mode iOS Duo saat kamu menggeser.")
         }
 
         // ---- Right-hand icons, normal mode.
@@ -221,6 +223,25 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
     }
 }
 
+/** Weight picker of one clock set (regular / medium / semibold / bold). */
+@Composable
+private fun ClockWeightRow(weight: Int, onSelect: (Int) -> Unit) {
+    Column(Modifier.padding(horizontal = SettingsStyle.RowPadding, vertical = 12.dp)) {
+        RowTitle(stringResource(R.string.statusbar_clock_weight))
+        Box(Modifier.height(8.dp))
+        SegmentedControl(
+            options = listOf(
+                stringResource(R.string.statusbar_weight_regular),
+                stringResource(R.string.statusbar_weight_medium),
+                stringResource(R.string.statusbar_weight_semibold),
+                stringResource(R.string.statusbar_weight_bold),
+            ),
+            selectedIndex = StatusBarPreferences.CLOCK_WEIGHTS.indexOf(weight).coerceAtLeast(0),
+            onSelect = { index -> onSelect(StatusBarPreferences.CLOCK_WEIGHTS[index]) },
+        )
+    }
+}
+
 /** Size, side margin and vertical position of ONE layout set. Each set (clock / normal / duo) gets its own instance. */
 @Composable
 private fun LayoutSliders(
@@ -229,6 +250,7 @@ private fun LayoutSliders(
     offset: Float,
     onLive: (Float, Float, Float) -> Unit,
     onSave: (Float, Float, Float) -> Unit,
+    paddingTitle: String? = null,
 ) {
     var sc by remember(scale) { mutableFloatStateOf(scale) }
     var pd by remember(padding) { mutableFloatStateOf(padding) }
@@ -248,7 +270,7 @@ private fun LayoutSliders(
         valueRange = StatusBarPreferences.SCALE_RANGE,
     )
     SliderRow(
-        title = stringResource(R.string.statusbar_side_padding),
+        title = paddingTitle ?: stringResource(R.string.statusbar_side_padding),
         value = pd,
         valueText = "${pd.roundToInt()} dp",
         onValueChange = { pd = it; onLive(sc, pd, of) },

@@ -83,7 +83,7 @@ object LockSubjectLayer {
 
     suspend fun load(context: Context): ImageBitmap? = withContext(Dispatchers.IO) {
         val f = file(context)
-        if (!f.exists()) null else runCatching { BitmapFactory.decodeFile(f.path)?.asImageBitmap() }.getOrNull()
+        if (!f.exists()) null else runCatching { BitmapFactory.decodeFile(f.path)?.let { SubjectSolidify.hardenAlpha(it) }?.asImageBitmap() }.getOrNull()
     }
 }
 
@@ -131,4 +131,63 @@ fun SubjectLayerForeground(layer: ImageBitmap, clipBounds: Rect, alpha: Float, o
                 }
             },
     )
+}
+
+
+/** Makes a subject mask fully solid: no holes, no thin see-through gaps, nothing translucent under the subject. */
+object SubjectSolidify {
+    /** Edits [solid] in place (row-major, [w] x [h]). */
+    fun close(solid: BooleanArray, w: Int, h: Int) {
+        if (w <= 0 || h <= 0 || solid.size < w * h) return
+        // 1. Horizontal gaps (mist between rock faces) up to ~14% of the width.
+        val maxGap = (w * 0.14f).toInt().coerceAtLeast(4)
+        for (y in 0 until h) {
+            var last = -1
+            val row = y * w
+            for (x in 0 until w) {
+                if (solid[row + x]) {
+                    if (last >= 0 && x - last - 1 in 1..maxGap) for (k in last + 1 until x) solid[row + k] = true
+                    last = x
+                }
+            }
+        }
+        // 2. Everything under the subject's top edge is subject: a mountain does not get see-through toward its foot.
+        for (x in 0 until w) {
+            var seen = false
+            for (y in 0 until h) {
+                val i = y * w + x
+                if (solid[i]) seen = true else if (seen) solid[i] = true
+            }
+        }
+        // 3. Enclosed holes: flood the background from the borders, whatever is not reached becomes solid.
+        val reach = BooleanArray(w * h)
+        val stack = IntArray(w * h)
+        var sp = 0
+        fun push(i: Int) { if (!solid[i] && !reach[i]) { reach[i] = true; stack[sp++] = i } }
+        for (x in 0 until w) { push(x); push((h - 1) * w + x) }
+        for (y in 0 until h) { push(y * w); push(y * w + w - 1) }
+        while (sp > 0) {
+            val i = stack[--sp]
+            val x = i % w
+            val y = i / w
+            if (x > 0) push(i - 1)
+            if (x < w - 1) push(i + 1)
+            if (y > 0) push(i - w)
+            if (y < h - 1) push(i + w)
+        }
+        for (i in 0 until w * h) if (!solid[i] && !reach[i]) solid[i] = true
+    }
+
+    /** For a PNG picked by hand: every pixel that is even slightly visible becomes fully opaque. */
+    fun hardenAlpha(src: Bitmap): Bitmap {
+        val w = src.width
+        val h = src.height
+        val px = IntArray(w * h)
+        src.getPixels(px, 0, w, 0, 0, w, h)
+        for (i in px.indices) {
+            val a = px[i] ushr 24
+            px[i] = if (a >= 12) (px[i] and 0x00FFFFFF) or (0xFF shl 24) else 0
+        }
+        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+    }
 }

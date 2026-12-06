@@ -170,8 +170,11 @@ fun VerticalSlider(
     idleTint: Color = Color.Unspecified,
     heightU: Float = 148f,
     iconDp: Float = 24f,
+    /** Long press without moving (opens the zoom panel). Null keeps the plain slider. */
+    onLongPress: (() -> Unit)? = null,
 ) {
     val view = LocalView.current
+    val currentOnLong by rememberUpdatedState(onLongPress)
     val scope = rememberCoroutineScope()
     // The gesture handler below lives across recompositions; read the latest arguments through these.
     val currentValue by rememberUpdatedState(value)
@@ -203,6 +206,40 @@ fun VerticalSlider(
                     val h = size.height.toFloat()
                     var v = currentValue
                     var moved = 0f
+                    val longPress = currentOnLong
+                    if (longPress != null) {
+                        // Wait for either a release (tap), a real drag, or the long-press timeout.
+                        var outcome = 0 // 0 waiting, 1 released, 2 dragging
+                        var preDy = 0f
+                        val timedOut = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                            while (outcome == 0) {
+                                val ev = awaitPointerEvent()
+                                val ch = ev.changes.firstOrNull { it.id == down.id }
+                                if (ch == null || !ch.pressed) { outcome = 1 }
+                                else if ((ch.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                    preDy = ch.position.y - down.position.y
+                                    outcome = 2
+                                } else ch.consume()
+                            }
+                        } == null
+                        if (timedOut) {
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            longPress()
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                ch.consume()
+                                if (!ch.pressed) break
+                            }
+                            return@awaitEachGesture
+                        }
+                        if (outcome == 1) {
+                            if (down.position.y > h - (iconBox + iconBottom).toPx()) currentOnIcon()
+                            return@awaitEachGesture
+                        }
+                        v -= preDy / h
+                        moved += abs(preDy)
+                    }
                     val steps = currentSteps
                     var lastStep = if (steps > 0) (v * steps).roundToInt() else (v * 20).roundToInt()
                     dragValue = v

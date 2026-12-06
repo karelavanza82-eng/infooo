@@ -186,8 +186,12 @@ object SubjectCutout {
             return@withContext runCatching {
                 val pixels = IntArray(w * h)
                 source.getPixels(pixels, 0, w, 0, 0, w, h)
+                // Fog / mist at the foot of the subject is often scored as background, which lets the clock
+                // show through it. Build the solid mask first, then close every gap so nothing is see-through.
+                val solid = BooleanArray(w * h) { mask.get(it) >= 0.35f }
+                SubjectSolidify.close(solid, w, h)
                 for (i in 0 until w * h) {
-                    val a = if (mask.get(i) >= THRESHOLD) 255 else 0
+                    val a = if (solid[i]) 255 else 0
                     pixels[i] = (pixels[i] and 0x00FFFFFF) or (a shl 24)
                 }
                 Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)

@@ -74,8 +74,10 @@ class StatusBarView(context: Context) : View(context) {
     // use the normal set or the duo set. While the duo morph runs the two icon sets are blended with [duoBlend],
     // so toggling the mode glides between them instead of jumping.
     private var rightScale = 1f
+    /** Clock size in use right now: the normal clock set, the Duo clock set, or the blend of both while the morph runs. */
+    private var clockScaleNow = 1f
     /** dp for the clock side (clock, silent bell, DND moon). Follows ONLY the clock set. */
-    private fun cdp(v: Float) = v * density * prefs.clockScale
+    private fun cdp(v: Float) = v * density * clockScaleNow
     /** dp for the right-hand icons. Follows the normal set, the duo set, or the blend of both. */
     private fun rdp(v: Float) = v * density * rightScale
     private fun duoBlend(t: Float) = ease((t - Metrics.DUO_STAGE1_END) / (1f - Metrics.DUO_STAGE1_END))
@@ -155,8 +157,9 @@ class StatusBarView(context: Context) : View(context) {
             animateDuo(duoTarget)
         }
         syncRightScale()
+        clockScaleNow = if (duoT > 0.5f) value.clockDuoScale else value.clockScale
         clockPaint.textSize = cdp(Metrics.CLOCK_TEXT)
-        clockPaint.typeface = when (value.clockWeight) {
+        clockPaint.typeface = when (if (value.duoMode) value.clockDuoWeight else value.clockWeight) {
             400 -> Typeface.create("sans-serif", Typeface.NORMAL)
             500 -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
             600 -> Typeface.create("sans-serif", Typeface.BOLD)
@@ -257,7 +260,7 @@ class StatusBarView(context: Context) : View(context) {
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val h = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) {
             MeasureSpec.getSize(heightMeasureSpec)
-        } else (Metrics.FALLBACK_HEIGHT * density * prefs.clockScale).toInt()
+        } else (Metrics.FALLBACK_HEIGHT * density * max(prefs.clockScale, prefs.clockDuoScale)).toInt()
         setMeasuredDimension(getDefaultSize(0, widthMeasureSpec), h)
     }
 
@@ -268,7 +271,9 @@ class StatusBarView(context: Context) : View(context) {
         // Clock set and icon set never share a value. Only the icon set is blended (normal <-> duo) during the morph.
         val m = duoBlend(duoT)
         rightScale = lerp(prefs.scale, prefs.duoScale, m)
-        val clockCy = height / 2f + prefs.clockVerticalOffset * density
+        // The clock has two sets as well (normal / Duo), blended the same way while the morph runs.
+        clockScaleNow = lerp(prefs.clockScale, prefs.clockDuoScale, m)
+        val clockCy = height / 2f + lerp(prefs.clockVerticalOffset, prefs.clockDuoVerticalOffset, m) * density
         val clockPad = prefs.clockPadding * density
         val rightCy = height / 2f + lerp(prefs.verticalOffset, prefs.duoVerticalOffset, m) * density
         val rightPad = lerp(prefs.sidePadding, prefs.duoPadding, m) * density
@@ -276,7 +281,10 @@ class StatusBarView(context: Context) : View(context) {
         // Clock: leading edge in the normal mode; in Duo it is pulled to the right until it sits right beside the
         // ring group (the left edge stays empty). Size / padding / offset stay on the clock's own set.
         val clockW = clockBlockWidth()
-        val clockXDuo = duoGroupLeft - cdp(Metrics.CLOCK_DUO_GAP) - clockW
+        // In Duo the clock's "side margin" is its distance to the ring (22 keeps the original spacing).
+        val duoGap = (cdp(Metrics.CLOCK_DUO_GAP) + (prefs.clockDuoPadding - StatusBarPreferences.DEFAULT_SIDE_PADDING) * 0.5f * density)
+            .coerceAtLeast(0f)
+        val clockXDuo = duoGroupLeft - duoGap - clockW
         val clockX = lerp(clockPad, max(clockPad, clockXDuo), m)
         drawLeft(canvas, clockX, clockCy)
         scheduleFrames(frame)

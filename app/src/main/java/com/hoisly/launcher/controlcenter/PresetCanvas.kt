@@ -130,7 +130,7 @@ private fun TopButton(icon: ImageVector, description: String, x: Float, onClick:
 internal fun IosPill(ui: TileUi, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier) {
     val on = ui.active && !ui.stateless
     val text = if (on) G.ink else Color.White
-    GlassButton(modifier, RoundedCornerShape(26.u), if (on) G.white else G.fill, onClick, onLongClick) {
+    GlassButton(modifier, RoundedCornerShape(26.u), if (on) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
         Row(Modifier.fillMaxSize().padding(start = 14.u, end = 8.u), verticalAlignment = Alignment.CenterVertically) {
             Icon(tileIcon(ui), null, tint = if (on) tileAccent(ui.id) else Color.White, modifier = Modifier.size(28.u))
             Column(Modifier.weight(1f).padding(start = 10.u)) {
@@ -153,7 +153,7 @@ internal fun IosPill(ui: TileUi, onClick: () -> Unit, onLongClick: () -> Unit, m
 @Composable
 internal fun IosCircle(ui: TileUi, size: Dp, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier) {
     val on = ui.active && !ui.stateless
-    GlassButton(modifier.size(size), CircleShape, if (on) G.white else G.fill, onClick, onLongClick) {
+    GlassButton(modifier.size(size), CircleShape, if (on) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
         val bmp = ui.bitmap
         if (bmp != null) {
             Image(bmp, null, modifier = Modifier.size(size * 0.55f).clip(CircleShape))
@@ -179,15 +179,13 @@ internal fun ConnectivityButton(
     fallbackIcon: ImageVector = Icons.Rounded.Wifi,
 ) {
     val on = ui != null && ui.active && !ui.stateless
-    var detailOpen by remember(ui?.id) { mutableStateOf(false) }
-    GlassButton(modifier.size(size), CircleShape, if (on) G.white else offFill, onClick, onLongClick = { detailOpen = ui != null }) {
+    GlassButton(modifier.size(size), CircleShape, if (on) G.white else offFill, onClick, onLongClick = onLongClick, zoom = ui?.let { TileZoomSpec(it, onClick, onLongClick) }) {
         Icon(
             if (ui != null) tileIcon(ui) else fallbackIcon, null,
             tint = if (on && ui != null) tileAccent(ui.id) else Color.White,
             modifier = Modifier.size(iconSize),
         )
     }
-    if (detailOpen && ui != null) TileDetailDialog(ui, onClick, onLongClick) { detailOpen = false }
 }
 
 @Composable

@@ -43,6 +43,15 @@ data class StatusBarPreferences(
     val duoScale: Float = DEFAULT_SCALE,
     val duoPadding: Float = DEFAULT_SIDE_PADDING,
     val duoVerticalOffset: Float = 0f,
+    /**
+     * The clock's own set while "Mode iOS Duo" is on (size, distance from the ring, vertical position, weight).
+     * Fully independent from [clockScale] / [clockPadding] / [clockVerticalOffset] / [clockWeight], which are the clock in normal mode.
+     * In Duo the clock sits beside the ring, so [clockDuoPadding] is the distance to the ring (22 = the old spacing).
+     */
+    val clockDuoScale: Float = DEFAULT_SCALE,
+    val clockDuoPadding: Float = DEFAULT_SIDE_PADDING,
+    val clockDuoVerticalOffset: Float = 0f,
+    val clockDuoWeight: Int = DEFAULT_CLOCK_WEIGHT,
     /** 400 regular, 500 medium, 600 semibold, 700 bold. */
     val clockWeight: Int = DEFAULT_CLOCK_WEIGHT,
     /** Legacy theme values are retained only to read older preferences; the UI now uses one fixed icon family. */
@@ -66,6 +75,8 @@ data class StatusBarPreferences(
         SIDE_PADDING to sidePadding, VERTICAL_OFFSET to verticalOffset, CLOCK_WEIGHT to clockWeight,
         CLOCK_SCALE to clockScale, CLOCK_PADDING to clockPadding, CLOCK_VERTICAL to clockVerticalOffset,
         DUO_SCALE to duoScale, DUO_PADDING to duoPadding, DUO_VERTICAL to duoVerticalOffset,
+        CLOCK_DUO_SCALE to clockDuoScale, CLOCK_DUO_PADDING to clockDuoPadding, CLOCK_DUO_VERTICAL to clockDuoVerticalOffset,
+        CLOCK_DUO_WEIGHT to clockDuoWeight,
         BATTERY_THEME to batteryTheme, WIFI_THEME to wifiTheme, SIGNAL_THEME to signalTheme, CLOCK_THEME to clockTheme, AIRPLANE_THEME to airplaneTheme,
         SIGNAL_STYLE to signalStyle, WIFI_STYLE to wifiStyle, BATTERY_STYLE to batteryStyle, DUO_MODE to duoMode,
     )
@@ -111,6 +122,10 @@ data class StatusBarPreferences(
         private const val DUO_SCALE = "sb_duo_scale"
         private const val DUO_PADDING = "sb_duo_padding"
         private const val DUO_VERTICAL = "sb_duo_vertical"
+        private const val CLOCK_DUO_SCALE = "sb_clock_duo_scale"
+        private const val CLOCK_DUO_PADDING = "sb_clock_duo_padding"
+        private const val CLOCK_DUO_VERTICAL = "sb_clock_duo_vertical"
+        private const val CLOCK_DUO_WEIGHT = "sb_clock_duo_weight"
         /** 0 = original, 1 = iOS reference design. */
         val ICON_STYLES: List<Int> = listOf(0, 1)
         val ICON_THEMES: List<Int> = (0..4).toList()
@@ -126,6 +141,9 @@ data class StatusBarPreferences(
             val scale = number(SCALE, d.scale, SCALE_RANGE)
             val sidePadding = number(SIDE_PADDING, d.sidePadding, SIDE_PADDING_RANGE)
             val verticalOffset = number(VERTICAL_OFFSET, d.verticalOffset, VERTICAL_OFFSET_RANGE)
+            val clockScale = number(CLOCK_SCALE, scale, SCALE_RANGE)
+            val clockVertical = number(CLOCK_VERTICAL, verticalOffset, VERTICAL_OFFSET_RANGE)
+            val clockWeight = (values[CLOCK_WEIGHT] as? Int)?.takeIf { it in CLOCK_WEIGHTS } ?: d.clockWeight
             return StatusBarPreferences(
                 enabled = flag(ENABLED, false),
                 colorMode = (values[COLOR_MODE] as? String)
@@ -141,16 +159,21 @@ data class StatusBarPreferences(
                 showVpn = flag(SHOW_VPN, d.showVpn),
                 hideInLandscape = flag(HIDE_LANDSCAPE, d.hideInLandscape),
                 hideSystemIcons = flag(HIDE_SYSTEM, false),
-                clockScale = number(CLOCK_SCALE, scale, SCALE_RANGE),
+                clockScale = clockScale,
                 clockPadding = number(CLOCK_PADDING, sidePadding, SIDE_PADDING_RANGE),
-                clockVerticalOffset = number(CLOCK_VERTICAL, verticalOffset, VERTICAL_OFFSET_RANGE),
+                clockVerticalOffset = clockVertical,
                 scale = scale,
                 sidePadding = sidePadding,
                 verticalOffset = verticalOffset,
                 duoScale = number(DUO_SCALE, scale, SCALE_RANGE),
                 duoPadding = number(DUO_PADDING, sidePadding, SIDE_PADDING_RANGE),
                 duoVerticalOffset = number(DUO_VERTICAL, verticalOffset, VERTICAL_OFFSET_RANGE),
-                clockWeight = (values[CLOCK_WEIGHT] as? Int)?.takeIf { it in CLOCK_WEIGHTS } ?: d.clockWeight,
+                clockWeight = clockWeight,
+                // Upgrade: the Duo clock starts from what the clock already looked like, so nothing changes visually.
+                clockDuoScale = number(CLOCK_DUO_SCALE, clockScale, SCALE_RANGE),
+                clockDuoPadding = number(CLOCK_DUO_PADDING, d.clockDuoPadding, SIDE_PADDING_RANGE),
+                clockDuoVerticalOffset = number(CLOCK_DUO_VERTICAL, clockVertical, VERTICAL_OFFSET_RANGE),
+                clockDuoWeight = (values[CLOCK_DUO_WEIGHT] as? Int)?.takeIf { it in CLOCK_WEIGHTS } ?: clockWeight,
                 batteryTheme = (values[BATTERY_THEME] as? Int)?.takeIf { it in ICON_THEMES } ?: d.batteryTheme,
                 wifiTheme = (values[WIFI_THEME] as? Int)?.takeIf { it in ICON_THEMES } ?: d.wifiTheme,
                 signalTheme = (values[SIGNAL_THEME] as? Int)?.takeIf { it in ICON_THEMES } ?: d.signalTheme,

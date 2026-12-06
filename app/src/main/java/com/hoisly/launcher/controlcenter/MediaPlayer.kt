@@ -1,5 +1,8 @@
 package com.hoisly.launcher.controlcenter
 
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.combinedClickable
 import android.media.MediaRoute2Info
 import android.media.MediaRouter2
 import android.media.session.PlaybackState
@@ -121,13 +124,16 @@ fun MediaCard(item: MediaItem, host: ShadeService) {
     val buttonBg = item.accent?.let { lerp(it, Color.White, 0.55f) } ?: P.active
     val buttonFg = item.accent?.let { lerp(it, Color.Black, 0.7f) } ?: P.onActive
 
+    val zoomHost = LocalTileZoom.current
+    var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     Box(
         Modifier
+            .onGloballyPositioned { bounds = it.boundsInRoot() }
             .fillMaxWidth()
             .height(150.u)
             .clip(RoundedCornerShape(24.u))
             .background(P.card)
-            .clickable { host.sendPendingIntent(item.openIntent) },
+            .combinedClickable(onClick = { host.sendPendingIntent(item.openIntent) }, onLongClick = { zoomHost?.openMedia(item, host, bounds) }),
     ) {
         item.art?.let { art ->
             Image(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -245,7 +251,7 @@ private fun OutputChip(item: MediaItem, fg: Color, onClick: () -> Unit) {
  * rest is a faint straight line, and a short vertical bar marks the position. Drag or tap to seek.
  */
 @Composable
-private fun SeekBar(item: MediaItem, color: Color, modifier: Modifier, onSeek: (Long) -> Unit) {
+internal fun SeekBar(item: MediaItem, color: Color, modifier: Modifier, onSeek: (Long) -> Unit) {
     val canSeek = item.duration > 0 && item.has(PlaybackState.ACTION_SEEK_TO)
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(item.playing, item.positionTime) {

@@ -56,6 +56,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -162,8 +166,11 @@ fun GlassButton(
     fill: Color,
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
+    zoom: TileZoomSpec? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val zoomHost = LocalTileZoom.current
+    var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -174,9 +181,13 @@ fun GlassButton(
     val bg by animateColorAsState(fill, tween(200, easing = Op.ColorEasing), label = "glassFill")
     Box(
         modifier
+            .onGloballyPositioned { bounds = it.boundsInRoot() }
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .glass(shape, bg, com.hoisly.launcher.ui.glass.GlassProfile.Button)
-            .combinedClickable(source, indication = null, onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(
+                source, indication = null, onClick = onClick,
+                onLongClick = { if (zoom != null && zoomHost != null) zoomHost.open(zoom, bounds) else onLongClick() },
+            ),
         contentAlignment = Alignment.Center,
         content = content,
     )
@@ -188,68 +199,12 @@ fun GlassCircleTile(tile: TileUi, size: Dp, onClick: () -> Unit, onLongClick: ()
     val on = tile.active && !tile.stateless
     val factor = LocalTileSizes.current[tile.id] ?: 1f
     val actualSize = size * factor
-    var detailOpen by remember(tile.id) { mutableStateOf(false) }
-    GlassButton(Modifier.size(actualSize), CircleShape, if (on) G.white else G.fill, onClick, onLongClick = { detailOpen = true }) {
+    GlassButton(Modifier.size(actualSize), CircleShape, if (on) G.white else G.fill, onClick, onLongClick = onLongClick, zoom = TileZoomSpec(tile, onClick, onLongClick)) {
         val bmp = tile.bitmap
         if (bmp != null) {
             Image(bmp, null, modifier = Modifier.size(actualSize * 0.55f).clip(CircleShape))
         } else {
             Icon(tileIcon(tile), null, tint = if (on) tileAccent(tile.id) else Color.White, modifier = Modifier.size(actualSize * 0.46f))
-        }
-    }
-    if (detailOpen) TileDetailDialog(tile, onClick, onLongClick) { detailOpen = false }
-}
-
-/** Large, actionable long-press surface. The tile action remains owned by its existing Android implementation. */
-@Composable
-internal fun TileDetailDialog(tile: TileUi, onToggle: () -> Unit, onSystemDetails: () -> Unit, onDismiss: () -> Unit) {
-    val detail = when (tile.id) {
-        "wifi" -> "Lihat jaringan Wi-Fi dan kelola koneksi melalui panel Internet Android."
-        "bt" -> "Kelola Bluetooth dan perangkat yang dipasangkan melalui pengaturan Android."
-        "cell" -> "Periksa koneksi seluler dan pengaturan SIM. Pengubahan data seluler dapat dibatasi Android."
-        "airplane" -> "Mode pesawat mengatur radio nirkabel. Android dapat membatasi perubahan langsung."
-        "hotspot" -> "Buka pengaturan hotspot untuk mengelola nama jaringan dan keamanan."
-        "flashlight" -> "Nyalakan atau matikan lampu kilat kamera perangkat."
-        "dnd" -> "Atur Jangan Ganggu dan akses kebijakan notifikasi."
-        "location" -> "Kelola akses lokasi perangkat dan izin lokasi."
-        "rotlock", "rotation" -> "Kunci orientasi layar atau aktifkan rotasi otomatis."
-        "battery" -> "Kelola mode hemat daya dan penggunaan baterai."
-        "night" -> "Atur kenyamanan mata dan jadwal filter cahaya malam."
-        "silent" -> "Kelola mode dering, getar, dan senyap."
-        "screenrecord" -> "Mulai perekaman layar melalui dialog perekam sistem."
-        "screenshot" -> "Ambil tangkapan layar setelah panel ditutup."
-        "extradim" -> "Atur peredupan ekstra jika didukung oleh versi Android."
-        "datasaver" -> "Batasi penggunaan data latar belakang melalui Data Saver."
-        else -> if (tile.stateless) "Buka fitur atau aplikasi terkait." else "Kontrol ini terhubung ke implementasi Android Hoisly."
-    }
-    val actionLabel = when (tile.id) {
-        "wifi", "bt", "cell", "airplane", "hotspot" -> "Buka kontrol koneksi"
-        "flashlight" -> if (tile.active) "Matikan senter" else "Nyalakan senter"
-        "dnd" -> if (tile.active) "Matikan Jangan Ganggu" else "Aktifkan Jangan Ganggu"
-        "screenrecord" -> "Buka perekam layar"
-        "screenshot" -> "Ambil tangkapan layar"
-        else -> if (tile.stateless) "Buka" else if (tile.active) "Matikan" else "Aktifkan"
-    }
-    val status = if (tile.stateless) "Pintasan" else if (tile.active) "Aktif" else "Nonaktif"
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            Modifier.fillMaxWidth(0.88f)
-                .glass(RoundedCornerShape(32.dp), Color(0xE61B1B20), com.hoisly.launcher.ui.glass.GlassProfile.Panel)
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Icon(tileIcon(tile), null, tint = Color.White, modifier = Modifier.size(54.dp))
-            Text(tile.label, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
-            Text(status, color = Color.White.copy(alpha = 0.78f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Text(detail, color = Color.White.copy(alpha = 0.78f), fontSize = 14.sp, lineHeight = 20.sp)
-            Button(onClick = { onToggle(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                Text(actionLabel)
-            }
-            TextButton(onClick = { onSystemDetails(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                Text("Pengaturan lanjutan")
-            }
-            TextButton(onClick = onDismiss) { Text("Tutup") }
         }
     }
 }
@@ -344,7 +299,15 @@ private fun BatteryGlyph(s: StatusState) {
 fun IosMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
     val shape = RoundedCornerShape(LocalPanelRadius.current.u)
     val enabled = item != null
-    Box(modifier.glass(shape, G.fill)) {
+    val zoomHost = LocalTileZoom.current
+    var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    Box(
+        modifier.onGloballyPositioned { bounds = it.boundsInRoot() }.glass(shape, G.fill)
+            .combinedClickable(
+                enabled = item != null, indication = null, interactionSource = remember { MutableInteractionSource() },
+                onClick = {}, onLongClick = { item?.let { zoomHost?.openMedia(it, host, bounds) } },
+            ),
+    ) {
         Row(Modifier.fillMaxSize().padding(12.u)) {
             Box(
                 Modifier.size(114.u).glass(RoundedCornerShape(15.u), G.fillDeep, com.hoisly.launcher.ui.glass.GlassProfile.Tile),
@@ -396,7 +359,7 @@ fun IosMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
 }
 
 @Composable
-private fun TransportButton(icon: ImageVector, box: Dp, iconSize: Dp, enabled: Boolean, onClick: () -> Unit) {
+internal fun TransportButton(icon: ImageVector, box: Dp, iconSize: Dp, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(box).glass(CircleShape, G.fillDeep, com.hoisly.launcher.ui.glass.GlassProfile.Button).combinedClickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,

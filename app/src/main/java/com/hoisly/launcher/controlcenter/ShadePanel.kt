@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import androidx.compose.ui.layout.boundsInRoot
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
@@ -159,6 +160,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             else -> base
         }
     }
+    val tileZoom = remember { TileZoomState() }
     var page by remember { mutableIntStateOf(0) }
     val swipeZones = remember { SwipeZones() }
     val sidePager = rememberPagerState(initialPage = 1, pageCount = { 2 })
@@ -214,6 +216,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             ),
             LocalTileSizes provides tileSizes,
             LocalSwipeZones provides swipeZones,
+            LocalTileZoom provides tileZoom,
         ) {
             val pxPerU = with(LocalDensity.current) { 1.u.toPx() }
             // Darkness of the backdrop, set by the user (0 = clear .. 85% = dark). The glass on top
@@ -361,6 +364,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         }
                     }
                 }
+                // Long-press on any tile: it zooms into its own glass panel (above the pages, below nothing).
+                TileZoomOverlay(tileZoom)
+                LaunchedEffect(closed) { if (closed) tileZoom.close() }
             }
         }
     }
@@ -710,6 +716,9 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         vol = MediaVolume.read(ctx); muted = MediaVolume.isMuted(ctx)
     }
     val pill = RoundedCornerShape(50)
+    val zoomHost = LocalTileZoom.current
+    var bBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    var vBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     // trackColor is no longer passed: the Canvas no longer draws a solid background, so the
     // liquid-glass surface shows through the full pill. Only the fill overlay is drawn.
 
@@ -719,7 +728,8 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         icon = Icons.Rounded.WbSunny,
         iconTint = G.yellow,
         onIconClick = { auto = !auto; Brightness.setAuto(ctx, auto) },
-        modifier = brightnessModifier.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button),
+        modifier = brightnessModifier.onGloballyPositioned { bBounds = it.boundsInRoot() }.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button),
+        onLongPress = if (preview || zoomHost == null) null else ({ zoomHost.openBrightness(bBounds) }),
         fillColor = Color.White.copy(alpha = 0.55f), idleTint = Color.White.copy(alpha = 0.75f),
         heightU = 138f, iconDp = 28f,
     )
@@ -730,7 +740,8 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         iconTint = G.cyan,
         onIconClick = { MediaVolume.toggleMute(ctx); muted = MediaVolume.isMuted(ctx) },
         steps = MediaVolume.steps(ctx),
-        modifier = volumeModifier.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button),
+        modifier = volumeModifier.onGloballyPositioned { vBounds = it.boundsInRoot() }.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button),
+        onLongPress = if (preview || zoomHost == null) null else ({ zoomHost.openVolume(vBounds) }),
         fillColor = Color.White.copy(alpha = 0.55f), idleTint = Color.White.copy(alpha = 0.75f),
         heightU = 138f, iconDp = 30f,
     )

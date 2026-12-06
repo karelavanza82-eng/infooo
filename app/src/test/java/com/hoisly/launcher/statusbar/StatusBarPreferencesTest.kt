@@ -19,6 +19,7 @@ class StatusBarPreferencesTest {
             clockScale = 0.9f, clockPadding = 18f, clockVerticalOffset = 2f,
             scale = 1.2f, sidePadding = 30f, verticalOffset = -4f,
             duoScale = 1.35f, duoPadding = 12f, duoVerticalOffset = 5f, clockWeight = 700,
+            clockDuoScale = 1.25f, clockDuoPadding = 30f, clockDuoVerticalOffset = -3f, clockDuoWeight = 500,
             batteryTheme = 4, wifiTheme = 3, signalTheme = 1, clockTheme = 0, airplaneTheme = 4,
             signalStyle = 1, wifiStyle = 1, batteryStyle = 1, duoMode = true,
         )
@@ -63,5 +64,16 @@ class StatusBarPreferencesTest {
         assertEquals(0.8f, reloaded.clockScale)
         assertEquals(base.scale, reloaded.scale)
         assertEquals(1.4f, reloaded.duoScale)
+    }
+
+    @Test
+    fun duoClockSetIsIndependentAndStartsFromTheNormalClock() {
+        val upgraded = StatusBarPreferences.fromStored(mapOf("sb_clock_scale" to 1.1f, "sb_clock_vertical" to 2f, "sb_clock_weight" to 700))
+        assertEquals(1.1f, upgraded.clockDuoScale)
+        assertEquals(2f, upgraded.clockDuoVerticalOffset)
+        assertEquals(700, upgraded.clockDuoWeight)
+        assertEquals(StatusBarPreferences.DEFAULT_SIDE_PADDING, upgraded.clockDuoPadding)
+        val changed = upgraded.copy(clockDuoScale = 1.4f)
+        assertEquals(upgraded.clockScale, changed.clockScale)
     }
 }
