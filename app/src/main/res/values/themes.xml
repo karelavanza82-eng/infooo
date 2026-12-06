@@ -25,4 +25,9 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+    <!-- Lock screen: translucent so Home stays alive (paused, not stopped) underneath. When the lock screen closes Home
+         already has its window and first frame, instead of building them after the lock half ended. -->
+    <style name="Theme.Hoisly.Lock" parent="Theme.Hoisly">
+        <item name="android:windowIsTranslucent">true</item>
+    </style>
 </resources>

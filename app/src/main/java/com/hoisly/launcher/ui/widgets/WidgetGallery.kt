@@ -99,6 +99,14 @@ private val Featured = listOf(
 )
 
 /**
+ * Every widget, each as a live preview (not just a name with a generic icon): the featured ones first, then all the
+ * others. A kind with a Small size shows that, otherwise its first size.
+ */
+private val GalleryPreviews: List<Pair<WidgetKind, WidgetSize>> = Featured + WidgetKind.entries
+    .filter { kind -> Featured.none { it.first == kind } }
+    .map { kind -> kind to (if (WidgetSize.Small in kind.sizes) WidgetSize.Small else kind.sizes.first()) }
+
+/**
  * The "Add Widget" sheet: search, featured previews and the list of widgets; picking one
  * opens its sizes (swipe between them) with an "Add Widget" button.
  */
@@ -180,7 +188,7 @@ private fun GalleryHome(
 ) {
     val titles = WidgetKind.entries.associateWith { stringResource(it.titleRes) }
     val stackTitle = stringResource(R.string.stack_smart)
-    val matching = WidgetKind.entries.filter { query.isBlank() || titles.getValue(it).contains(query.trim(), ignoreCase = true) }
+    val previews = GalleryPreviews.filter { (kind, _) -> query.isBlank() || titles.getValue(kind).contains(query.trim(), ignoreCase = true) }
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         state = listState,
@@ -189,15 +197,12 @@ private fun GalleryHome(
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item(span = { GridItemSpan(2) }) { SearchField(query, onQueryChange) }
-        if (query.isBlank()) {
-            items(Featured, span = { (_, size) -> GridItemSpan(if (size == WidgetSize.Small) 1 else 2) }) { (kind, size) ->
-                FeaturedPreview(kind, size, onClick = { onPick(kind) })
-            }
+        items(previews, key = { it.first.name }, span = { (_, size) -> GridItemSpan(if (size == WidgetSize.Small) 1 else 2) }) { (kind, size) ->
+            FeaturedPreview(kind, size, onClick = { onPick(kind) })
         }
         if (query.isBlank() || stackTitle.contains(query.trim(), ignoreCase = true)) {
             item(span = { GridItemSpan(2) }) { SmartStackRow(onClick = { onPick(SmartStackPick) }) }
         }
-        items(matching, span = { GridItemSpan(2) }) { kind -> KindRow(kind, titles.getValue(kind), onClick = { onPick(kind) }) }
         // Then every app that offers widgets, as in iOS27L.
         val apps = appWidgets.filter { query.isBlank() || it.label.contains(query.trim(), ignoreCase = true) }
         items(apps, key = { it.packageName }, span = { GridItemSpan(2) }) { group -> AppWidgetsRow(group, onClick = { onPick(group) }) }
@@ -246,9 +251,6 @@ private fun FeaturedPreview(kind: WidgetKind, size: WidgetSize, onClick: () -> U
         Text(stringResource(variantTitleRes(kind, size)), color = Tokens.TextSecondary, fontSize = 11.sp)
     }
 }
-
-@Composable
-private fun KindRow(kind: WidgetKind, title: String, onClick: () -> Unit) = GalleryRow({ KindIcon(kind, 52.dp) }, title, onClick)
 
 /** The sizes of one widget, swiped like iOS, and the button that adds the shown one. */
 @Composable

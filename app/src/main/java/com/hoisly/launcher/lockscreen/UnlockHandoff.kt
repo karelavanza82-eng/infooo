@@ -1,6 +1,7 @@
 package com.hoisly.launcher.lockscreen
 
 import android.os.SystemClock
+import androidx.compose.runtime.mutableStateOf
 
 /** The lock screen's half of the unlock animation: how fast the user wants it played (see UnlockMotion). */
 data class UnlockExit(val speedPercent: Int)
@@ -16,12 +17,25 @@ object UnlockHandoff {
 
     @Volatile private var armedAt = NOT_ARMED
 
+    /**
+     * True from [arm] until Home's half has finished (or the hand-off was dropped). Home watches it to put its icons
+     * into the start state while the translucent lock screen is still on top, so nothing flashes at the hand-over.
+     */
+    val pending = mutableStateOf(false)
+
     fun arm() {
         armedAt = SystemClock.uptimeMillis()
+        pending.value = true
     }
 
     fun clear() {
         armedAt = NOT_ARMED
+        pending.value = false
+    }
+
+    /** Home is done with the hand-off (its half has played, or nobody picked it up). */
+    fun release() {
+        pending.value = false
     }
 
     /** True when a fresh hand-off exists. Each hand-off is returned once. */

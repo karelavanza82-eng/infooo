@@ -20,3 +20,14 @@ Not built here (no Android SDK / network): please run ./gradlew :app:assembleDeb
    34 ms, so a stall is a short hold instead of the animation jumping ahead ("macet dulu baru jalan").
 6. UnlockWallpaperLayer uses a soft pre-scaled copy of the wallpaper (UnlockLayers.kt) instead of a full-screen GPU blur on
    every frame; the GPU blur stays only as a fallback.
+
+## Round 3
+7. Gap after PIN (only wallpaper for ~0.25 s): Home had to rebuild its window after the lock activity closed. The lock
+   screen theme is now translucent (Theme.Hoisly.Lock, AndroidManifest.xml + themes.xml) so Home stays alive underneath,
+   and HomeScreen puts Home into the START state of its half as soon as the lock half begins (UnlockHandoff.pending).
+   The start state is: invisible icons over the same zoomed, softened wallpaper the lock screen ends on, so there is no flash.
+8. Widget gallery (WidgetGallery.kt): every widget is now a live preview (like Battery / Clock / Calendar), not a text row
+   with a generic grid icon.
+
+## Round 4
+9. After unlock Home now always goes to home page 1 (HomePages.firstHome), not to the "main page" from Settings.

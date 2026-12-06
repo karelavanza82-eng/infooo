@@ -64,6 +64,9 @@ import com.hoisly.launcher.ui.glass.LocalGlassSource
 import com.hoisly.launcher.ui.library.AppLibraryPage
 import com.hoisly.launcher.ui.theme.Motion
 import androidx.compose.runtime.snapshotFlow
+import com.hoisly.launcher.lockscreen.UnlockHandoff
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import com.hoisly.launcher.ui.theme.launcherHaptics
 import com.hoisly.launcher.ui.theme.Haptics
 
@@ -248,22 +251,51 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     val unlockProgressProvider = remember(unlockProgress) { { unlockProgress.value } }
     val unlockRootView = LocalView.current.rootView
     val speedPercent by rememberUpdatedState(settings.animationSpeedPercent)
+    // True from the first frame of playUnlock until its last: a second cue meanwhile is dropped.
+    val unlockRunning = remember { mutableStateOf(false) }
+    // iOS shows the main Home page the moment the phone unlocks: jump there instantly (no scroll animation)
+    // BEFORE anything moves, so a side page is never seen first. scrollToPage costs a frame even when it changes
+    // nothing, so it only runs when Home really is on another page.
+    val goToMainPage: suspend () -> Unit = {
+        val live = vm.settings.state.value
+        // After unlocking Home always shows home page 1 (the first desktop page, never Today, the App Library or
+        // the "main page" chosen in Settings), so the grid never jumps to another page.
+        val mainPage = HomePages(vm.state.value.pages.size, live.homeBehavior.showToday, live.appLibrary).firstHome
+        if (pager.currentPage != mainPage || pager.currentPageOffsetFraction != 0f) pager.scrollToPage(mainPage)
+    }
+    // The lock screen is translucent and Home is already alive underneath it. The moment the lock screen starts its
+    // half (UnlockHandoff.pending) Home is put into the START state of its half: invisible icons over the same
+    // softened, zoomed wallpaper the lock screen ends on. When the lock screen closes Home is therefore already drawn
+    // and nothing flashes: the long gap with only wallpaper (Home had to build its window again) is gone.
+    LaunchedEffect(Unit) {
+        snapshotFlow { UnlockHandoff.pending.value }.collectLatest { pending ->
+            if (!pending) return@collectLatest
+            if (!unlockRunning.value) {
+                goToMainPage()
+                unlockProgress.snapTo(0f)
+                unlockActive.value = true
+            }
+            // Nobody picked the hand-off up (the lock screen closed over another app): release the hold.
+            delay(3_000L)
+            if (!unlockRunning.value) {
+                unlockActive.value = false
+                UnlockHandoff.release()
+            }
+        }
+    }
     LaunchedEffect(vm) {
         suspend fun playUnlock() {
-            // One hand-off plays once: a cue that arrives while the spring is running is dropped.
-            if (unlockActive.value) return
-            // iOS shows the main Home page the moment the phone unlocks: jump there instantly (no scroll
-            // animation) BEFORE anything moves, so a side page is never seen first.
-            val live = vm.settings.state.value
-            val mainPage = HomePages(vm.state.value.pages.size, live.homeBehavior.showToday, live.appLibrary).main(live.homeBehavior.mainPage)
-            // Only scroll when Home is on another page: scrollToPage costs a frame even when it changes nothing,
-            // and that frame was a visible hold before the icons started to move.
-            if (pager.currentPage != mainPage || pager.currentPageOffsetFraction != 0f) pager.scrollToPage(mainPage)
-            unlockActive.value = true
+            if (unlockRunning.value) return
+            unlockRunning.value = true
             try {
+                goToMainPage()
+                unlockProgress.snapTo(0f)
+                unlockActive.value = true
                 UnlockMotion.playHome(unlockProgress, speedPercent)
             } finally {
                 unlockActive.value = false
+                unlockRunning.value = false
+                UnlockHandoff.release()
             }
         }
         // Home was not composed yet when the unlock happened (cold start): play the stored cue once.
