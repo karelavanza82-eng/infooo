@@ -57,6 +57,8 @@ data class AppTransition(
     val color: Color,
     /** Closing only: degrees (clockwise) the closing surface starts turned by, e.g. 90 for an app that was in landscape. */
     val turnDeg: Float = 0f,
+    /** Closing only: the last picture of the real app (kept in memory), shrunk into the island instead of a plain card. */
+    val snapshot: ImageBitmap? = null,
 )
 
 /** Average color of [icon], slightly darkened: the colour of the surface that grows from it. */
@@ -89,12 +91,12 @@ object SignatureMotion {
     const val OPEN_MS = 600
     const val CLOSE_MS = 600
     /** Closing into the Dynamic Island: a little shorter, it travels in a straight line and accelerates into the island. */
-    const val CLOSE_ISLAND_MS = 540
+    const val CLOSE_ISLAND_MS = 720
     /**
      * How long before the surface arrives (ms) the island is told to widen, so the widening is nearly at its widest
-     * when the card lands in it (the widening itself takes about 260 ms and eases out).
+     * when the card lands in it (the widening itself takes about 440 ms and eases out).
      */
-    const val ISLAND_PULSE_LEAD_MS = 190
+    const val ISLAND_PULSE_LEAD_MS = 360
     const val DEFAULT_SPEED_PERCENT = 30
 
     private fun speedFactor(percent: Int): Float = 1.35f - percent.coerceIn(0, 100) / 100f * 0.7f
@@ -181,7 +183,7 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
         if (transition != null) {
             if (islandClose && transition.phase == AppTransitionPhase.Closing) {
                 val target = SwallowFx.target(size, density).translate(-canvasOrigin.x, -canvasOrigin.y)
-                drawIslandSuck(transition.icon, transition.color, progress.value, target, transition.turnDeg)
+                drawIslandSuck(transition.icon, transition.color, progress.value, target, transition.turnDeg, transition.snapshot)
             } else drawHoislySignature(transition.bounds, transition.icon, transition.color, progress.value, canvasOrigin, if (transition.phase == AppTransitionPhase.Closing) transition.turnDeg else 0f)
         }
     }
@@ -277,46 +279,95 @@ fun DrawScope.drawHoislySignature(
 }
 
 /**
- * The closing surface sucked into the Dynamic Island. [progress] 1 = full screen, 0 = exactly the island [target].
- * The card shrinks in a straight line while its corners turn into the island's capsule, its colour fades to the
- * island's black and the app icon shows for a moment in the middle; right at the end it hands over to the real island.
+ * The closing app sucked into the Dynamic Island. [progress] 1 = full screen, 0 = exactly the island [target].
+ *
+ * Like the reference recording: the REAL app ([snapshot], e.g. TikTok) keeps its picture while it shrinks, slides a
+ * little to the right and turns a quarter turn (90 degrees) on its way up to the island, so it enters the pill
+ * sideways. Only in the last part does the picture sink into the island's black, and only the very last moment fades
+ * so the real island takes over without a pop. Without a picture (an app that blocks screenshots) the same motion is
+ * played by the old coloured card with the app icon in the middle.
+ *
+ * An app that was in landscape ([turnDeg] != 0) is already turned by that much: it swings upright instead.
  */
-fun DrawScope.drawIslandSuck(icon: ImageBitmap?, color: Color, progress: Float, target: Rect, turnDeg: Float = 0f) {
+fun DrawScope.drawIslandSuck(
+    icon: ImageBitmap?,
+    color: Color,
+    progress: Float,
+    target: Rect,
+    turnDeg: Float = 0f,
+    snapshot: ImageBitmap? = null,
+) {
     val p = progress.coerceIn(0f, 1f)
     val t = 1f - p
     val screenW = size.width
     val screenH = size.height
-    // Position leads a little, size follows (the card is pulled, then squeezed in).
-    val posT = smooth(t * 1.08f)
-    val sizeT = smooth(t)
-    val cx = lerp(screenW / 2f, target.center.x, posT)
-    val cy = lerp(screenH / 2f, target.center.y, posT)
-    // An app that was in landscape starts as the turned landscape card and swings upright while it is pulled in.
-    val turnT = smooth(p)
-    val turn = turnDeg * turnT
-    val swap = kotlin.math.abs(turnDeg) / 90f * turnT
-    val w = lerp(lerp(screenW, screenH, swap), target.width, sizeT)
-    val h = lerp(lerp(screenH, screenW, swap), target.height, Math.pow(sizeT.toDouble(), 0.92).toFloat())
-    val corner = lerp(Motion.APP_WINDOW_CORNER_DP * density, target.height / 2f, smooth(t / 0.9f)).coerceAtMost(minOf(w, h) / 2f)
-    val body = androidx.compose.ui.graphics.lerp(color, Color.Black, smooth((t - 0.45f) / 0.45f))
+    val landscape = kotlin.math.abs(turnDeg) > 45f
+
+    // Position: straight line to the island, plus a soft sideways swing to the right in the middle (zero at both ends).
+    val posT = smooth(t)
+    val swing = Math.pow(kotlin.math.sin(Math.PI * t.toDouble()), 1.3).toFloat() * screenW * ISLAND_SWING
+    val cx = lerp(screenW / 2f, target.center.x, posT) + swing
+    val cy = lerp(screenH / 2f, target.center.y, smooth(Math.pow(t.toDouble(), 1.12).toFloat()))
+
+    // Size is the card's own (unturned) width and height. Turned a quarter turn at the end, a portrait card
+    // of (island height x island width) is exactly the island pill.
+    val sizeT = smooth(Math.pow(t.toDouble(), 0.9).toFloat())
+    val w0 = if (landscape) screenH else screenW
+    val h0 = if (landscape) screenW else screenH
+    val w1 = if (landscape) target.width else target.height
+    val h1 = if (landscape) target.height else target.width
+    val w = lerp(w0, w1, sizeT)
+    val h = lerp(h0, h1, sizeT)
+    val turn = if (landscape) turnDeg * (1f - smooth(t / 0.9f)) else ISLAND_TURN_DEG * smooth((t - 0.10f) / 0.90f)
+
+    val half = minOf(w, h) / 2f
+    val corner = lerp(Motion.APP_WINDOW_CORNER_DP * density, half, smooth(t / 0.95f)).coerceAtMost(half)
+    // Everything fades into the island's black late, so the picture stays readable for most of the way.
+    val wash = smooth((t - 0.72f) / 0.24f)
     // Only the very last moment fades, so the real island takes over without a pop.
-    val alpha = 1f - smooth((t - 0.93f) / 0.07f)
+    val alpha = 1f - smooth((t - 0.94f) / 0.06f)
+    val left = cx - w / 2f
+    val top = cy - h / 2f
+
     rotate(turn, Offset(cx, cy)) {
-        drawRoundRect(body.copy(alpha = alpha), Offset(cx - w / 2f, cy - h / 2f), Size(w, h), CornerRadius(corner))
+        val shape = Path().apply { addRoundRect(RoundRect(Rect(left, top, left + w, top + h), CornerRadius(corner))) }
+        clipPath(shape) {
+            if (snapshot != null) {
+                drawImage(
+                    snapshot,
+                    dstOffset = androidx.compose.ui.unit.IntOffset(left.roundToInt(), top.roundToInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize(w.roundToInt().coerceAtLeast(1), h.roundToInt().coerceAtLeast(1)),
+                    alpha = alpha,
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
+                )
+                if (wash > 0f) drawRect(Color.Black.copy(alpha = wash * alpha), Offset(left, top), Size(w, h))
+            } else {
+                val body = androidx.compose.ui.graphics.lerp(color, Color.Black, smooth((t - 0.45f) / 0.45f))
+                drawRect(body.copy(alpha = alpha), Offset(left, top), Size(w, h))
+            }
+        }
     }
-    val iconAlpha = smooth((t - 0.06f) / 0.22f) * (1f - smooth((t - 0.50f) / 0.30f))
-    if (icon != null && iconAlpha > 0f) {
-        val side = minOf(w, h) * 0.30f
-        val il = cx - side / 2f
-        val ti = cy - side / 2f
-        val clip = Path().apply { addRoundRect(RoundRect(Rect(il, ti, il + side, ti + side), CornerRadius(side * 0.2237f))) }
-        clipPath(clip) {
-            drawImage(
-                icon,
-                dstOffset = androidx.compose.ui.unit.IntOffset(il.roundToInt(), ti.roundToInt()),
-                dstSize = androidx.compose.ui.unit.IntSize(side.roundToInt().coerceAtLeast(1), side.roundToInt().coerceAtLeast(1)),
-                alpha = iconAlpha * alpha,
-            )
+    // No picture: the app icon shows for a moment in the middle, as before.
+    if (snapshot == null) {
+        val iconAlpha = smooth((t - 0.06f) / 0.22f) * (1f - smooth((t - 0.50f) / 0.30f))
+        if (icon != null && iconAlpha > 0f) {
+            val side = minOf(w, h) * 0.30f
+            val il = cx - side / 2f
+            val ti = cy - side / 2f
+            val clip = Path().apply { addRoundRect(RoundRect(Rect(il, ti, il + side, ti + side), CornerRadius(side * 0.2237f))) }
+            clipPath(clip) {
+                drawImage(
+                    icon,
+                    dstOffset = androidx.compose.ui.unit.IntOffset(il.roundToInt(), ti.roundToInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize(side.roundToInt().coerceAtLeast(1), side.roundToInt().coerceAtLeast(1)),
+                    alpha = iconAlpha * alpha,
+                )
+            }
         }
     }
 }
+
+/** How far (fraction of the screen width) the closing app swings out to the right on its way to the island. */
+private const val ISLAND_SWING = 0.16f
+/** The quarter turn (clockwise) the closing app makes on its way into the island. */
+private const val ISLAND_TURN_DEG = 90f

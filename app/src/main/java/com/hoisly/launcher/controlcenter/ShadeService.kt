@@ -35,6 +35,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.graphics.asAndroidBitmap
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -117,6 +119,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         )
 
         ControlCenterPreferences.init(this)
+        startAppSnapshots()
         scope.launch { ShadeBackdrop.loadWallpaper(this@ShadeService) }
         addShadeWindow()
         addHandleWindow()
@@ -190,6 +193,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         controller.close()
     }
 
+    private val SNAPSHOT_INTERVAL_MS = 800L
+    private val SNAPSHOT_LONG_SIDE = 1100f
     private var frontPkg: String? = null
     private var openedAt = 0L
     /** Covers the dismiss loop in takeOverFromSystemShade, which runs for about 1.5 s. */
@@ -728,6 +733,42 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     private fun imePackage(): String? = try {
         Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
+    } catch (_: Throwable) { null }
+
+    /**
+     * Keeps a small, in-memory picture of the app in front (see [com.hoisly.launcher.ui.home.AppSnapshotStore]) so closing
+     * it into the Dynamic Island can shrink the real app. Runs only for the island close style, only while the screen
+     * is on and unlocked and another app (not Home, not the system UI) is in front. Android rate-limits screenshots,
+     * so it is a slow poll; apps that block screenshots just give no picture and the old coloured card is used.
+     */
+    private fun startAppSnapshots() {
+        scope.launch {
+            val power = getSystemService(android.os.PowerManager::class.java)
+            while (isActive) {
+                delay(SNAPSHOT_INTERVAL_MS)
+                val top = topPkg
+                if (!com.hoisly.launcher.ui.home.AppSnapshotStore.enabled) continue
+                if (top == null || top == packageName || top == "com.android.systemui") continue
+                if (power?.isInteractive != true || keyguard?.isKeyguardLocked == true) continue
+                if (controller.isOpen || switcherState.shown) continue
+                val shot = withTimeoutOrNull(600) { screenshotNow() } ?: continue
+                val small = withContext(kotlinx.coroutines.Dispatchers.Default) { downscaleSnapshot(shot) } ?: continue
+                com.hoisly.launcher.ui.home.AppSnapshotStore.put(small)
+            }
+        }
+    }
+
+    private fun downscaleSnapshot(shot: ImageBitmap): ImageBitmap? = try {
+        val hw = shot.asAndroidBitmap()
+        val long = maxOf(hw.width, hw.height)
+        val scale = (SNAPSHOT_LONG_SIDE / long.toFloat()).coerceAtMost(1f)
+        val soft = hw.copy(Bitmap.Config.ARGB_8888, false)
+        val out = if (soft != null && scale < 1f) {
+            Bitmap.createScaledBitmap(soft, (hw.width * scale).roundToInt().coerceAtLeast(1), (hw.height * scale).roundToInt().coerceAtLeast(1), true)
+        } else soft
+        if (out != null && out !== soft) soft?.recycle()
+        try { if (!hw.isRecycled) hw.recycle() } catch (_: Throwable) {}
+        out?.asImageBitmap()
     } catch (_: Throwable) { null }
 
     /** Screenshot of the display through the accessibility service, or null if Android refuses (it rate-limits). */

@@ -171,6 +171,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Starts the surface growing out of the icon at [bounds] (window pixels). */
     fun beginAppTransition(bounds: Rect, icon: ImageBitmap?) {
         com.hoisly.launcher.ui.home.AppOrientationHint.reset()
+        com.hoisly.launcher.ui.home.AppSnapshotStore.reset()
         appTransition.value = AppTransition(++appTransitionIds, AppTransitionPhase.Opening, bounds, icon, iconSurfaceColor(icon))
     }
 
@@ -199,6 +200,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             id = ++appTransitionIds,
             phase = AppTransitionPhase.Closing,
             turnDeg = com.hoisly.launcher.ui.home.AppOrientationHint.consume(),
+            snapshot = com.hoisly.launcher.ui.home.AppSnapshotStore.consume(),
         )
         return true
     }
@@ -243,6 +245,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val canArrange: Boolean get() = writer.canArrange
 
     init {
+        // The service only takes pictures of the front app while the island close style is chosen.
+        viewModelScope.launch {
+            settings.state.collect { com.hoisly.launcher.ui.home.AppSnapshotStore.enabled = it.appAnimationStyle == 1 }
+        }
         viewModelScope.launch {
             layoutRepository.load()?.let { saved ->
                 // Widget ids left over from an add that never finished (e.g. the app was killed).

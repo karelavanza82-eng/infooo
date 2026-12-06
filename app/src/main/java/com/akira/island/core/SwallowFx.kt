@@ -39,17 +39,26 @@ object SwallowFx {
         for (l in listeners) l.run()
     }
 
+    /** Widening time (ms): long enough that the island and the status bar content visibly glide apart. */
+    const val WIDEN_MS = 440
+    /**
+     * Settle back to the resting pill. 0.80 damping leaves only a faint, soft rebound (about 1.5% of the stretch,
+     * it was 3.8% at 0.72) and the low stiffness makes the whole settle slower and calmer.
+     */
+    const val SETTLE_DAMPING = 0.80f
+    const val SETTLE_STIFFNESS = 110f
+
     private val widenEasing = CubicBezierEasing(0.22f, 0f, 0.14f, 1f)
 
     fun pulse() { requests.tryEmit(Unit) }
 
     /**
-     * Soft and mostly sideways: a calm widening that eases in (it starts a little before the card arrives and is
-     * nearly at its widest when the card lands), then a slow, softly damped settle back to the resting pill.
+     * Soft and mostly sideways: a calm, longer widening that eases in (it starts before the card arrives and is
+     * nearly at its widest when the card lands), then a slow, very softly damped settle back to the resting pill.
      */
     suspend fun play() {
-        anim.animateTo(1f, tween(260, easing = widenEasing)) { publish(value) }
-        anim.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 190f)) { publish(value) }
+        anim.animateTo(1f, tween(WIDEN_MS, easing = widenEasing)) { publish(value) }
+        anim.animateTo(0f, spring(dampingRatio = SETTLE_DAMPING, stiffness = SETTLE_STIFFNESS)) { publish(value) }
         anim.snapTo(0f)
         publish(0f)
     }
