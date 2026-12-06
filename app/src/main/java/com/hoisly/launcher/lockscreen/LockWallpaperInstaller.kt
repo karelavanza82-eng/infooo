@@ -160,21 +160,43 @@ object LockWallpaperInstaller {
 
 /** Foreground cut-out through ML Kit subject segmentation (needs Google Play services). */
 object SubjectCutout {
+    /** Confidence below LOW is background, above HIGH is fully solid; in between a short soft edge. */
+    private const val LOW = 0.30f
+    private const val HIGH = 0.60f
+
     suspend fun cutout(source: Bitmap): Bitmap? = withContext(Dispatchers.Main.immediate) {
-        val options = SubjectSegmenterOptions.Builder().enableForegroundBitmap().build()
+        val options = SubjectSegmenterOptions.Builder()
+            .enableForegroundConfidenceMask()
+            .enableForegroundBitmap()
+            .build()
         val segmenter = SubjectSegmentation.getClient(options)
-        val raw = suspendCancellableCoroutine<Bitmap?> { cont ->
+        val result = suspendCancellableCoroutine<com.google.mlkit.vision.segmentation.subject.SubjectSegmentationResult?> { cont ->
             segmenter.process(InputImage.fromBitmap(source, 0))
-                .addOnSuccessListener { result -> if (cont.isActive) cont.resume(result.foregroundBitmap) }
+                .addOnSuccessListener { if (cont.isActive) cont.resume(it) }
                 .addOnFailureListener { if (cont.isActive) cont.resume(null) }
             cont.invokeOnCancellation { segmenter.close() }
         }
         segmenter.close()
-        // Keep the exact size of the wallpaper so the cut-out lines up with it.
-        when {
-            raw == null -> null
-            raw.width == source.width && raw.height == source.height -> raw
-            else -> Bitmap.createScaledBitmap(raw, source.width, source.height, true)
+        if (result == null) return@withContext null
+        // Preferred: keep the wallpaper's own full-resolution pixels and only take the alpha from the confidence
+        // mask, hardened so the subject is solid (the clock must not shine through it).
+        val mask = result.foregroundConfidenceMask
+        val w = source.width
+        val h = source.height
+        if (mask != null && mask.capacity() >= w * h) {
+            return@withContext runCatching {
+                val pixels = IntArray(w * h)
+                source.getPixels(pixels, 0, w, 0, 0, w, h)
+                for (i in 0 until w * h) {
+                    val t = ((mask.get(i) - LOW) / (HIGH - LOW)).coerceIn(0f, 1f)
+                    val a = (t * t * (3f - 2f * t) * 255f).roundToInt()
+                    pixels[i] = (pixels[i] and 0x00FFFFFF) or (a shl 24)
+                }
+                Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+            }.getOrNull()
         }
+        // Fallback: ML Kit's own foreground bitmap, scaled to the wallpaper's size.
+        val raw = result.foregroundBitmap ?: return@withContext null
+        if (raw.width == w && raw.height == h) raw else Bitmap.createScaledBitmap(raw, w, h, true)
     }
 }
