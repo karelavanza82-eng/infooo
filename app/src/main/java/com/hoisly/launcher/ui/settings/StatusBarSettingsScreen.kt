@@ -502,10 +502,10 @@ private fun StyleChoiceRow(kind: IconKind, title: String, selected: Int, onSelec
                         factory = { StatusBarView(it) },
                         update = { view ->
                             val pad = when (kind) { IconKind.Battery -> 34f; else -> 38f }
-                            view.state = PreviewState.copy(time = "", silent = false, doNotDisturb = false, charging = false, bluetooth = false, alarm = false, headphones = false, vpn = false, airplane = false, wifiConnected = true)
+                            view.state = PreviewState.copy(time = "", silent = false, doNotDisturb = false, charging = false, bluetooth = false, alarm = false, headphones = false, vpn = false, airplane = false, location = false, wifiConnected = true)
                             view.applyPrefs(
                                 StatusBarPreferences(
-                                    showSilent = false, showNetworkLabel = false, showBluetooth = false, showAlarm = false, showHeadphones = false, showVpn = false,
+                                    showSilent = false, showNetworkLabel = false, showBluetooth = false, showAlarm = false, showHeadphones = false, showVpn = false, showLocation = false,
                                     showSignal = kind == IconKind.Signal, showWifi = kind == IconKind.Wifi, showBattery = kind == IconKind.Battery,
                                     signalStyle = if (kind == IconKind.Signal) style else 0,
                                     wifiStyle = if (kind == IconKind.Wifi) style else 0,

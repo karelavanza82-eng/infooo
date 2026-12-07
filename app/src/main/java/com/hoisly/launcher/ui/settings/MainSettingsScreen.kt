@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
@@ -75,6 +76,8 @@ import com.hoisly.launcher.ui.glass.glass
 import com.hoisly.launcher.ui.onboarding.AppLogo
 import com.hoisly.launcher.ui.onboarding.finishSetupItems
 import com.hoisly.launcher.ui.onboarding.setupState
+import com.hoisly.launcher.ui.performance.PerformanceFx
+import com.hoisly.launcher.ui.performance.loopingFloat
 import com.hoisly.launcher.ui.theme.Tokens
 import kotlin.math.PI
 import kotlin.math.cos
@@ -134,6 +137,16 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
         item { SettingsMenuRow(Icons.Rounded.WbSunny, stringResource(R.string.widget_weather), pick(indo, "Sumber dan tampilan cuaca", "Weather source and appearance"), T.Cyan) { navigate(SettingsRoute.Weather) } }
 
         item { SimpleSettingsHeader(pick(indo, "Tampilan & Efek", "Appearance & Effects")) }
+        item {
+            PerformanceModeRow(
+                title = pick(indo, "Mode Performa", "Performance Mode"),
+                subtitle = pick(indo, "Lebih ringan dan mulus, semua fitur tetap aktif", "Lighter and smoother, every feature stays on"),
+                checked = settings.performanceMode,
+            ) { on ->
+                vm.settings.update { it.copy(performanceMode = on) }
+                if (on) PerformanceFx.play()
+            }
+        }
         item { SettingsMenuRow(Icons.Rounded.BlurOn, stringResource(R.string.row_glass), pick(indo, "Liquid Glass, Frosted Glass, dan blur", "Liquid Glass, Frosted Glass and blur"), T.Teal) { navigate(SettingsRoute.Glass) } }
         item { SettingsMenuRow(Icons.Rounded.Palette, stringResource(R.string.row_dynamic_color), pick(indo, "Warna antarmuka", "Interface colors"), T.Pink) { vm.settings.setDynamicColor(!settings.dynamicColor) } }
         item { SettingsMenuRow(Icons.Rounded.SignalCellularAlt, stringResource(R.string.statusbar_title), pick(indo, "Ikon dan tampilan status bar", "Status bar icons and appearance"), T.Blue) { navigate(SettingsRoute.StatusBar) } }
@@ -202,22 +215,41 @@ private fun SettingsMenuRow(
     }
 }
 
+/** Performance mode switch in the same glass tile as the menu rows. */
+@Composable
+private fun PerformanceModeRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    val tint = SettingsStyle.Tile.Green
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 9.dp)
+            .glass(shape, tint = Color.Black.copy(alpha = .19f), profile = GlassProfile.Tile)
+            .clip(shape)
+            .border(0.8.dp, Color.White.copy(alpha = .12f), shape)
+            .bouncyClick { onChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(tint.copy(alpha = .12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Speed, contentDescription = null, tint = tint, modifier = Modifier.size(23.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(subtitle, color = Color.White.copy(alpha = .68f), fontSize = 12.sp, maxLines = 2)
+        }
+        Spacer(Modifier.width(10.dp))
+        IosSwitch(checked, onChange)
+    }
+}
+
 /** Living header: a slowly drifting aurora gradient, floating light blobs and a breathing logo. */
 @Composable
 private fun HeroCard(isDefaultHome: Boolean, onClick: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "hero")
-    val flow by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(7000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "flow",
-    )
-    val breathe by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.07f,
-        animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "breathe",
-    )
+    val flow by loopingFloat(0f, 1f, 7000, "flow")
+    val breathe by loopingFloat(1f, 1.07f, 2400, "breathe")
     // Colourless: a slow white sheen drifts over the glass, the wallpaper stays the only colour.
     val colors = listOf(Color.White.copy(alpha = 0.20f), Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent)
     val shape = RoundedCornerShape(34.dp)
@@ -281,13 +313,7 @@ private fun HeroCard(isDefaultHome: Boolean, onClick: () -> Unit) {
 /** "Finish setting up" banner with a pulsing red badge: the onboarding steps the user skipped. */
 @Composable
 private fun FinishSetupBanner(count: Int, onClick: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "badge")
-    val pulse by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.22f,
-        animationSpec = infiniteRepeatable(tween(850, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "pulse",
-    )
+    val pulse by loopingFloat(1f, 1.22f, 850, "pulse")
     val shape = RoundedCornerShape(24.dp)
     Row(
         Modifier

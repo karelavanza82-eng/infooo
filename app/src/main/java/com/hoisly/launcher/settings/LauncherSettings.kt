@@ -82,6 +82,8 @@ class LauncherSettings private constructor(context: Context) {
             putFloat(KEY_GLASS_TINT, next.glassTint)
             putBoolean(KEY_GLASS_EDGE, next.glassEdge)
             putString(KEY_GLASS_MODE, next.glassMode.name)
+            putBoolean(KEY_PERFORMANCE_MODE, next.performanceMode)
+            com.hoisly.launcher.ui.theme.Motion.setPerformance(next.performanceMode)
             putFloat(KEY_GLASS_REFRACTION, next.glassRefraction)
             putBoolean(KEY_GLASS_TILT, next.glassTiltLight)
             putBoolean(KEY_HOME_BLUR, next.homeBlur)
@@ -288,6 +290,7 @@ class LauncherSettings private constructor(context: Context) {
         glassTint = prefs.getFloat(KEY_GLASS_TINT, Defaults.glassTint),
         glassEdge = prefs.getBoolean(KEY_GLASS_EDGE, Defaults.glassEdge),
         glassMode = GlassMode.fromStored(prefs.getString(KEY_GLASS_MODE, null), Defaults.glassMode),
+        performanceMode = prefs.getBoolean(KEY_PERFORMANCE_MODE, false).also { com.hoisly.launcher.ui.theme.Motion.setPerformance(it) },
         glassRefraction = prefs.getFloat(KEY_GLASS_REFRACTION, Defaults.glassRefraction),
         glassTiltLight = prefs.getBoolean(KEY_GLASS_TILT, Defaults.glassTiltLight),
         homeBlur = prefs.getBoolean(KEY_HOME_BLUR, Defaults.homeBlur),
@@ -411,6 +414,7 @@ class LauncherSettings private constructor(context: Context) {
         private const val KEY_GLASS_TINT = "glass_tint"
         private const val KEY_GLASS_EDGE = "glass_edge"
         private const val KEY_GLASS_MODE = "glass_mode"
+        private const val KEY_PERFORMANCE_MODE = "performance_mode"
         private const val KEY_GLASS_REFRACTION = "glass_refraction"
         private const val KEY_GLASS_TILT = "glass_tilt_light"
         private const val KEY_HOME_BLUR = "home_blur"
@@ -451,7 +455,7 @@ class LauncherSettings private constructor(context: Context) {
             KEY_BLUR, KEY_CUSTOM_TEXT, KEY_TEXT_SCALE, KEY_LABEL_SPACING,
             KEY_GRID_SIDE, KEY_GRID_TOP, KEY_GRID_BOTTOM, KEY_GRID_ALIGNMENT,
             KEY_TRANSITION, KEY_OPEN_ANIM, KEY_APP_ANIM_STYLE, KEY_RESUME_ANIM, KEY_ANIMATION_SPEED,
-            KEY_GLASS_TINT, KEY_GLASS_EDGE, KEY_GLASS_MODE, KEY_GLASS_REFRACTION, KEY_GLASS_TILT,
+            KEY_GLASS_TINT, KEY_GLASS_EDGE, KEY_GLASS_MODE, KEY_PERFORMANCE_MODE, KEY_GLASS_REFRACTION, KEY_GLASS_TILT,
             KEY_HOME_BLUR, KEY_HOME_BLUR_RADIUS, KEY_MENU_DIM,
             KEY_ICON_SCALE, KEY_ICON_CORNER, KEY_SHOW_LABELS, KEY_ICON_APPEARANCE,
             KEY_ICON_TINT_WALLPAPER, KEY_ICON_TINT_COLOR, KEY_ICON_TINT_SATURATION, KEY_TINT_CUSTOM_ICONS, KEY_ICON_EDGE,

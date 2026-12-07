@@ -97,11 +97,13 @@ class SettingsActivity : ComponentActivity(), SettingsActions {
                 LocalAccent provides AccentColors.resolve(settings.dynamicColor, iconLoader.wallpaperColor),
             ) {
                 // First launch: the setup, unless opened on a given screen (e.g. from a widget).
-                Crossfade(settings.onboardingDone || initialRoute != null, label = "onboarding") { setUp ->
-                    if (setUp) {
-                        SettingsApp(vm, actions = this, initialRoute = initialRoute)
-                    } else {
-                        OnboardingFlow(vm, actions = this, OnboardingMode.Full, onFinish = ::completeOnboarding)
+                com.hoisly.launcher.ui.performance.PerformanceShockwaveHost {
+                    Crossfade(settings.onboardingDone || initialRoute != null, label = "onboarding") { setUp ->
+                        if (setUp) {
+                            SettingsApp(vm, actions = this, initialRoute = initialRoute)
+                        } else {
+                            OnboardingFlow(vm, actions = this, OnboardingMode.Full, onFinish = ::completeOnboarding)
+                        }
                     }
                 }
             }

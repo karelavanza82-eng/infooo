@@ -83,6 +83,7 @@ import com.hoisly.launcher.ui.glass.GlassSource
 import com.hoisly.launcher.ui.glass.GlassStyle
 import com.hoisly.launcher.ui.glass.LocalGlassSource
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
+import com.hoisly.launcher.ui.glass.effectiveGlassMode
 import com.hoisly.launcher.ui.glass.resolveGlassMode
 import com.hoisly.launcher.ui.glass.isLiquidGlassReady
 import com.hoisly.launcher.ui.glass.glass
@@ -159,7 +160,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val islandClearance = (LOCK_TOP_SAFE_DP.dp - reportedTop).coerceAtLeast(0.dp)
     val context = LocalContext.current
     val launcherSettings by LauncherSettings.get(context).state.collectAsState()
-    val activeGlassMode = resolveGlassMode(launcherSettings.glassMode, Build.VERSION.SDK_INT, isLiquidGlassReady())
+    val activeGlassMode = resolveGlassMode(launcherSettings.effectiveGlassMode, Build.VERSION.SDK_INT, isLiquidGlassReady())
     val prefs by LockScreenPreferences.state.collectAsState()
     val mediaList by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()

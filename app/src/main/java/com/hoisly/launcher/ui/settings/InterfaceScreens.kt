@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.mutableStateOf
 import com.hoisly.launcher.ui.glass.GlassMode
+import com.hoisly.launcher.ui.glass.effectiveGlassMode
 import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.WallpaperBlur
 import com.hoisly.launcher.ui.glass.glassDiagnosticsText
@@ -93,7 +94,7 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
     var radius by remember(settings.homeBlurRadius) { mutableFloatStateOf(settings.homeBlurRadius) }
     // Android 12 has no runtime shaders: the choice isn't offered and glass stays Frosted.
     val liquidSupported = isLiquidGlassSupported(Build.VERSION.SDK_INT)
-    val liquid = liquidSupported && settings.glassMode == GlassMode.Liquid
+    val liquid = liquidSupported && settings.effectiveGlassMode == GlassMode.Liquid
 
     SettingsPage(
         title = stringResource(R.string.row_glass),
@@ -121,7 +122,13 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
         item { SectionHeader(stringResource(R.string.glass_section_panels)) }
         item {
             SettingsCard {
-                if (liquidSupported) {
+                if (liquidSupported && settings.performanceMode) {
+                    // Performance mode keeps glass Frosted; Liquid is back once the mode is off.
+                    SettingsRow(onClick = null) {
+                        RowTitle(stringResource(R.string.glass_style), Modifier.weight(1f))
+                        RowValue("Frosted · dikunci Mode Performa")
+                    }
+                } else if (liquidSupported) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         RowTitle(stringResource(R.string.glass_style))
                         Spacer(Modifier.height(10.dp))

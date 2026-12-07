@@ -12,6 +12,8 @@ import android.view.WindowManager
 import com.akira.island.core.IslandBus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -63,7 +65,20 @@ class StatusBarOverlay(
             },
             // A notification pill is open in the island: the bar slides out to both edges, and slides back when it closes.
             scope.launch {
-                IslandBus.notice.collect { n -> view?.setSlidAway(n != null) }
+                IslandBus.noticeWidening.collect { view?.setSlidAway(it) }
+            },
+            // Safety net: if the island window vanished mid-notice, the bar still returns.
+            scope.launch {
+                IslandBus.notice.collectLatest { n ->
+                    if (n == null) {
+                        delay(NOTICE_BAR_FAILSAFE_MS)
+                        IslandBus.noticeWidening.value = false
+                    }
+                }
+            },
+            // Performance mode switch-on: the bar steps aside while the shockwave crosses the screen.
+            scope.launch {
+                com.hoisly.launcher.ui.performance.PerformanceFx.statusBarHidden.collect { view?.setSlidAway(it) }
             },
             scope.launch {
                 StatusBarStore.landscapeGesture.collect { landscapeGestureActive = it; updateVisibility() }
@@ -214,3 +229,5 @@ class StatusBarOverlay(
         const val POLL_MS = 2500L
     }
 }
+
+private const val NOTICE_BAR_FAILSAFE_MS = 1200L

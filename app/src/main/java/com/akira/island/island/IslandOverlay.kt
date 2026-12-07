@@ -158,7 +158,7 @@ fun IslandOverlay(
     val saved by SettingsRepo.state.collectAsState()
     val powerSave by IslandBus.powerSave.collectAsState()
     // В энергосбережении Android с «Экономией заряда» остров обходится без живых эффектов
-    val s = remember(saved, powerSave) { saved.forPowerSave(powerSave) }
+    val sBase = remember(saved, powerSave) { saved.forPowerSave(powerSave) }
     val media by IslandBus.media.collectAsState()
     val lyrics by IslandBus.lyrics.collectAsState()
     val progress by IslandBus.progress.collectAsState()
@@ -169,6 +169,11 @@ fun IslandOverlay(
     val timer by IslandBus.timer.collectAsState()
     val stopwatch by IslandBus.stopwatch.collectAsState()
     val notice by IslandBus.notice.collectAsState()
+    // A notification opens in one smooth move with no overshoot or jelly squash, so its text is never flattened.
+    val noticeShowing = notice != null
+    val s = remember(sBase, noticeShowing) {
+        if (noticeShowing) sBase.copy(elasticity = com.akira.island.data.Elasticity.NONE) else sBase
+    }
     val battery by IslandBus.battery.collectAsState()
     val foreground by IslandBus.foregroundPackage.collectAsState()
     val expanded by IslandBus.expanded.collectAsState()
@@ -672,7 +677,13 @@ internal fun IslandBody(
     }
     Box(
         Modifier
-            .onGloballyPositioned { onBounds(it.boundsInWindow()); if (!preview) com.akira.island.core.SwallowFx.bounds = it.boundsInWindow() }
+            .onGloballyPositioned {
+                onBounds(it.boundsInWindow())
+                if (!preview) {
+                    com.akira.island.core.SwallowFx.bounds = it.boundsInWindow()
+                    com.akira.island.core.NoticeWidth.onWidth(it.size.width.toFloat(), IslandBus.notice.value != null)
+                }
+            }
             .graphicsLayer {
                 // Пасхалка: остров подпрыгивает в такт песни; оплата прошла — на миг подрастает
                 val bump = if (preview) 1f else Egg.bump() * PayFx.pop.floatValue

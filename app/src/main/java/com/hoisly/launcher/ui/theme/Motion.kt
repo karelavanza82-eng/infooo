@@ -6,6 +6,9 @@ import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 
 /**
@@ -20,6 +23,17 @@ object Motion {
 
     /** 0% is deliberately slow (2.5x duration); 50% is default; 100% is fast (0.35x). */
     fun setSpeedPercent(value: Int) { speedPercent = value.coerceIn(0, 100) }
+
+    // Snapshot state so composables that read it recompose when Performance mode is toggled.
+    private var performance: Boolean by mutableStateOf(false)
+
+    /** True while Performance mode is on: springs settle without overshoot and decorative loops stop. */
+    val isPerformance: Boolean get() = performance
+
+    fun setPerformance(value: Boolean) { performance = value }
+
+    /** Springs that overshoot are critically damped in Performance mode: less work, no wobble. */
+    private fun damp(ratio: Float): Float = if (performance) 1f else ratio
 
     private val durationMultiplier: Float
         get() = 2.5f - (speedPercent / 100f * 2.15f)
@@ -82,28 +96,28 @@ object Motion {
     val IosEasing: Easing = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f)
 
     /** A surface growing out of its source and back: folders, App Library categories, returning home. */
-    fun <T> expand(): SpringSpec<T> = spring(EXPAND_DAMPING, EXPAND_STIFFNESS * stiffnessMultiplier)
+    fun <T> expand(): SpringSpec<T> = spring(damp(EXPAND_DAMPING), EXPAND_STIFFNESS * stiffnessMultiplier)
 
     /** The long-press menu and a dragged item lifting off: quicker than [expand], with a hint of overshoot. */
-    fun <T> pop(): SpringSpec<T> = spring(POP_DAMPING, POP_STIFFNESS * stiffnessMultiplier)
+    fun <T> pop(): SpringSpec<T> = spring(damp(POP_DAMPING), POP_STIFFNESS * stiffnessMultiplier)
 
     /** Bottom sheets sliding in and out: the widget gallery, the stack editor. */
     fun <T> sheet(): SpringSpec<T> = spring(SHEET_DAMPING, SHEET_STIFFNESS * stiffnessMultiplier)
 
     /** Content moving to a new place: grid slots, the drop marker, the edit-mode inset. */
-    fun <T> settle(): SpringSpec<T> = spring(SETTLE_DAMPING, SETTLE_STIFFNESS * stiffnessMultiplier)
+    fun <T> settle(): SpringSpec<T> = spring(damp(SETTLE_DAMPING), SETTLE_STIFFNESS * stiffnessMultiplier)
 
     /** Toggles and segment highlights. */
-    fun <T> control(): SpringSpec<T> = spring(CONTROL_DAMPING, CONTROL_STIFFNESS * stiffnessMultiplier)
+    fun <T> control(): SpringSpec<T> = spring(damp(CONTROL_DAMPING), CONTROL_STIFFNESS * stiffnessMultiplier)
 
     /** Playful feedback that overshoots: a folder or stack inviting a drop. */
-    fun <T> bouncy(): SpringSpec<T> = spring(BOUNCY_DAMPING, BOUNCY_STIFFNESS * stiffnessMultiplier)
+    fun <T> bouncy(): SpringSpec<T> = spring(damp(BOUNCY_DAMPING), BOUNCY_STIFFNESS * stiffnessMultiplier)
 
     /** Press-down scale of buttons: no overshoot. */
     fun <T> press(): SpringSpec<T> = spring(stiffness = PRESS_STIFFNESS * stiffnessMultiplier)
 
     /** Liquid glass under a finger: springy, it overshoots and wobbles back like a gel. */
-    fun <T> gel(): SpringSpec<T> = spring(GEL_DAMPING, GEL_STIFFNESS * stiffnessMultiplier)
+    fun <T> gel(): SpringSpec<T> = spring(damp(GEL_DAMPING), GEL_STIFFNESS * stiffnessMultiplier)
 
     /** Scrims, the home blur and fades of overlays, so dimming keeps pace with blurring. */
     fun <T> fade(): SpringSpec<T> = spring(stiffness = FADE_STIFFNESS * stiffnessMultiplier)

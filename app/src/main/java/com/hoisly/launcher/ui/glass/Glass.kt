@@ -43,7 +43,10 @@ val LocalGlassStyle = compositionLocalOf { GlassStyle() }
 
 /** The glass look chosen in these settings; [tintAlpha] overrides the brightness while a slider is dragged. */
 fun SettingsState.glassStyle(tintAlpha: Float = glassTint, refraction: Float = glassRefraction): GlassStyle =
-    GlassStyle(tintAlpha, glassEdge, glassMode, refraction)
+    GlassStyle(tintAlpha, glassEdge, effectiveGlassMode, refraction)
+
+/** Glass is always Frosted in Performance mode, whatever [SettingsState.glassMode] holds. */
+val SettingsState.effectiveGlassMode: GlassMode get() = if (performanceMode) GlassMode.Frosted else glassMode
 
 /** Direction of the light on Liquid glass; the default one never moves (light from the top). */
 val LocalGlassLight = staticCompositionLocalOf { GlassLight() }

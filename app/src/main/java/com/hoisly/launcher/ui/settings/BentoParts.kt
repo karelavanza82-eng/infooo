@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import com.hoisly.launcher.ui.performance.loopingFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -104,13 +105,7 @@ internal fun Modifier.bouncyClick(onClick: () -> Unit): Modifier {
 
 @Composable
 private fun IconChip(icon: ImageVector, pulse: Boolean, size: Dp = 52.dp) {
-    val transition = rememberInfiniteTransition(label = "chip")
-    val beat by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.14f,
-        animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "chipBeat",
-    )
+    val beat by loopingFloat(1f, 1.14f, 1100, "chipBeat")
     Box(
         Modifier
             .size(size)

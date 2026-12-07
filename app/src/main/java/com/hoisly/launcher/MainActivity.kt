@@ -68,6 +68,7 @@ import com.hoisly.launcher.ui.glass.LocalGlassSource
 import com.hoisly.launcher.ui.glass.glassStyle
 import com.hoisly.launcher.ui.glass.WallpaperBlur
 import com.hoisly.launcher.ui.glass.isLiquidGlassReady
+import com.hoisly.launcher.ui.glass.effectiveGlassMode
 import com.hoisly.launcher.ui.glass.resolveGlassMode
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.home.AppTransitionPhase
@@ -177,7 +178,9 @@ class MainActivity : ComponentActivity(), LauncherActions {
                 LocalGlassLight provides glassLight,
                 LocalAccent provides AccentColors.resolve(settings.dynamicColor, iconLoader.wallpaperColor),
             ) {
-                HomeScreen(vm, actions = this@MainActivity)
+                com.hoisly.launcher.ui.performance.PerformanceShockwaveHost {
+                    HomeScreen(vm, actions = this@MainActivity)
+                }
             }
         }
         WallpaperManager.getInstance(this)
@@ -194,7 +197,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 try {
                     combine(vm.settings.state, vm.glass) { settings, source ->
-                        val mode = resolveGlassMode(settings.glassMode, Build.VERSION.SDK_INT, isLiquidGlassReady())
+                        val mode = resolveGlassMode(settings.effectiveGlassMode, Build.VERSION.SDK_INT, isLiquidGlassReady())
                         Triple(mode, settings.glassTiltLight, settings.blurEffect && source != null)
                     }.distinctUntilChanged().collect { (mode, tilt, hasGlass) ->
                         tiltSensor.update(mode, tilt, visible = hasGlass)

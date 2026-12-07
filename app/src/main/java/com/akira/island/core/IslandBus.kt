@@ -49,6 +49,8 @@ object IslandBus {
     val timer = MutableStateFlow<TimerState?>(null)
     val stopwatch = MutableStateFlow<StopwatchState?>(null)
     val notice = MutableStateFlow<Notice?>(null)
+    /** The island is wider than before the current notice (and stays true until it has shrunk back): the status bar's cue to step aside. */
+    val noticeWidening = MutableStateFlow(false)
     /** User expanded the compact notification to read it inside the island. */
     val messageDetail = MutableStateFlow(false)
     /** «История уведомлений»: показанные сообщения, которые ещё ждут в острове */

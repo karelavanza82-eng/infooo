@@ -117,6 +117,7 @@ import com.hoisly.launcher.ui.glass.WallpaperBlur
 import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.GlassStyle
 import com.hoisly.launcher.ui.glass.GlassSource
+import com.hoisly.launcher.ui.glass.effectiveGlassMode
 import com.hoisly.launcher.ui.glass.resolveGlassMode
 import com.hoisly.launcher.ui.glass.isLiquidGlassReady
 import com.hoisly.launcher.settings.LauncherSettings
@@ -138,7 +139,7 @@ private const val CONTENT_W = 291f
 fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeService, blurEnabled: Boolean) {
     val ctx = LocalContext.current
     val launcherSettings by LauncherSettings.get(ctx).state.collectAsState()
-    val requestedGlassMode = launcherSettings.glassMode
+    val requestedGlassMode = launcherSettings.effectiveGlassMode
     val activeGlassMode = resolveGlassMode(requestedGlassMode, Build.VERSION.SDK_INT, isLiquidGlassReady())
     val config = LocalConfiguration.current
     val palette = remember(config.uiMode, config.hashCode()) { ShadePalette.from(ctx) }

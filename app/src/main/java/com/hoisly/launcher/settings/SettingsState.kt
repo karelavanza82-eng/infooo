@@ -71,6 +71,11 @@ data class SettingsState(
     val glassEdge: Boolean = true,
     /** Frosted or Liquid glass; Liquid needs Android 13+ and falls back to Frosted elsewhere. */
     val glassMode: GlassMode = DEFAULT_GLASS_MODE,
+    /**
+     * Performance mode: every feature stays on, but the costly effects (Liquid glass, tilt light,
+     * bouncy springs, endless decorative loops) are switched off and glass is always Frosted.
+     */
+    val performanceMode: Boolean = false,
     /** How strongly the rim of Liquid glass bends the wallpaper, 0..1. */
     val glassRefraction: Float = DEFAULT_GLASS_REFRACTION,
     /** The highlight of Liquid glass follows the tilt of the phone. */
