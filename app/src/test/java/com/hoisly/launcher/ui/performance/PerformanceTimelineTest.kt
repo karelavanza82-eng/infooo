@@ -106,16 +106,19 @@ class PerformanceTimelineTest {
     }
 
     @Test
-    fun bigIslandIsWiderAndTallerAndRoundestAtTheBottom() {
+    fun bigIslandIsAnEggNotAFlatPill() {
         val out = FloatArray(5)
         PerformanceTimeline.blobBox(400f, 30f, 680f, 100f, 0f, out)
         assertEquals(400f, out[0], 0.01f)
         assertEquals(100f, out[3], 0.01f)
         assertEquals(35f, out[4], 0.01f)
         PerformanceTimeline.blobBox(400f, 30f, 680f, 100f, 1f, out)
-        assertTrue(out[2] - out[0] > 280f * 1.3f)
-        assertTrue(out[3] - out[1] > 70f * 2f)
-        assertTrue(out[4] > 35f)
+        val w = out[2] - out[0]
+        val h = out[3] - out[1]
+        assertTrue(w > 280f * 1.25f)
+        assertTrue(h > 70f * 3f)
+        assertTrue("shape is not roundish", h / w > 0.7f && h / w < 0.95f)
+        assertEquals(h / 2f, out[4], 0.01f)
         assertEquals(540f, (out[0] + out[2]) / 2f, 0.01f)
     }
 }

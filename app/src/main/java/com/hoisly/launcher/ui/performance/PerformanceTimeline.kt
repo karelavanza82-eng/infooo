@@ -111,30 +111,35 @@ object PerformanceTimeline {
         Phase.Wave -> 1f - smooth((((ms - WAVE_START) / WAVE_MS.toFloat()) - 0.25f) / 0.6f)
     }
 
-    /** Width / height gain of the island at its biggest, relative to the resting pill. */
-    const val BLOB_WIDTH_GAIN = 0.40f
-    const val BLOB_HEIGHT_GAIN = 1.25f
+    /** The big island is this much wider than the resting pill, and this much as tall as it is wide (nearly a circle). */
+    const val BLOB_WIDTH_GAIN = 0.30f
+    const val BLOB_HEIGHT_PER_WIDTH = 0.82f
 
-    /** Bottom corner radius of the big shape as a share of its height: nearly a half-ellipse, like the reference. */
-    private const val BLOB_BOTTOM_CORNER = 0.62f
+    /**
+     * Where, as a share of the big island's height, the black ends and the glass begins: the rainbow flare
+     * sits on this line. The island overlay (black / flare / rim) and the home screen shader (the lens that
+     * magnifies what is behind the glass) both use it.
+     */
+    const val GLASS_LINE = 0.60f
 
     /**
      * Bounds of the big island shape for a resting pill (px) and a shape progress [k] (0..1), written to
-     * [out] as left, top, right, bottom, bottom corner radius. The island overlay draws it and the home
-     * screen shader builds its liquid-glass lens around exactly the same box, so the two always agree.
+     * [out] as left, top, right, bottom, corner radius. The corner radius is always half the height: a pill
+     * at rest, a fully rounded egg at the end. The island overlay draws it and the home screen shader builds
+     * its glass lens inside exactly the same box, so the two always agree.
      */
     fun blobBox(restL: Float, restT: Float, restR: Float, restB: Float, k: Float, out: FloatArray) {
         val w0 = restR - restL
         val h0 = restB - restT
         val w = w0 * (1f + BLOB_WIDTH_GAIN * k)
-        val h = h0 * (1f + BLOB_HEIGHT_GAIN * k)
+        val hFull = w0 * (1f + BLOB_WIDTH_GAIN) * BLOB_HEIGHT_PER_WIDTH
+        val h = h0 + (hFull - h0).coerceAtLeast(0f) * k
         val cx = (restL + restR) / 2f
-        val full = minOf(h * BLOB_BOTTOM_CORNER, w / 2f)
         out[0] = cx - w / 2f
         out[1] = restT
         out[2] = cx + w / 2f
         out[3] = restT + h
-        out[4] = h0 / 2f + (full - h0 / 2f) * k
+        out[4] = h / 2f
     }
 
     private fun smooth(x: Float): Float {

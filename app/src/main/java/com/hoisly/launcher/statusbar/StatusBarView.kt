@@ -86,18 +86,17 @@ class StatusBarView(context: Context) : View(context) {
     }
 
     /**
-     * The bar fades while it slides and, in Performance mode, is pulled into the island and thrown back
+     * The bar fades while it slides and, in Performance mode, is pulled up off the screen and comes back
      * with the rest of the screen. View-level alpha and scale keep [onDraw] untouched and cost one layer.
      */
     private fun applyBarTransform() {
         val slideFade = 1f - ease(((hideT - 0.05f) / 0.75f).coerceIn(0f, 1f))
         val pull = PerformanceTimeline.statusBarPull(PerformanceFx.elapsedMs)
-        val pullScale = 1f - 0.94f * pull
-        pivotX = width / 2f
-        pivotY = height / 2f
-        scaleX = pullScale
-        scaleY = pullScale
-        alpha = slideFade * (1f - 0.9f * pull)
+        // Performance mode: the bar is sucked straight up and off the top of the screen (not into the island).
+        scaleX = 1f
+        scaleY = 1f
+        translationY = -pull * (height + 28f * density)
+        alpha = slideFade * (1f - 0.85f * pull)
     }
 
     // Left group in Duo: where it starts and how far the island pushes it. Filled in onDraw before drawRight.
