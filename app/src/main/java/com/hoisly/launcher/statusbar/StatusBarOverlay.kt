@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import com.akira.island.core.IslandBus
+import com.hoisly.launcher.lockscreen.LockScreenPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -78,6 +79,9 @@ class StatusBarOverlay(
             },
             scope.launch {
                 StatusBarStore.landscapeGesture.collect { landscapeGestureActive = it; updateVisibility() }
+            },
+            scope.launch {
+                LockScreenPreferences.aodActiveState.collect { updateVisibility() }
             },
         )
     }
@@ -193,9 +197,10 @@ class StatusBarOverlay(
         val show = screenOnState &&
             (!shadeOpenState || keyguardState || (landscape && landscapeGestureActive)) &&
             (!landscape || !prefs.hideInLandscape || landscapeGestureActive)
-        val target = if (show) View.VISIBLE else View.INVISIBLE
+        val aod = LockScreenPreferences.aodActive
+        val target = if (show && !aod) View.VISIBLE else View.INVISIBLE
         if (v.visibility != target) v.visibility = target
-        SystemIconHider.apply(service, hide = prefs.hideSystemIcons || (landscape && prefs.hideInLandscape))
+        SystemIconHider.apply(service, hide = aod || prefs.hideSystemIcons || (landscape && prefs.hideInLandscape))
     }
 
     private fun sampleNow() {

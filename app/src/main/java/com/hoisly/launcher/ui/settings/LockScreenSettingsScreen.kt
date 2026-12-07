@@ -105,14 +105,14 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
             SettingsCard {
                 SwitchRow(
                     title = "Aktifkan AOD",
-                    description = "Ketuk layar 2 kali pada Lockscreen Hiosly untuk masuk atau keluar dari AOD. Saat aktif, hanya widget jam yang terlihat.",
+                    description = "Ketuk layar 2 kali pada Lockscreen Hiosly untuk masuk atau keluar dari AOD. Saat aktif, hanya hari, tanggal, bulan, dan jam yang terlihat.",
                     checked = prefs.aodEnabled,
                     onCheckedChange = { enabled ->
                         LockScreenPreferences.update(context) { it.copy(aodEnabled = enabled) }
                     },
                 )
             }
-            SectionFooter("AOD menampilkan jam Hiosly saja dengan latar hitam total. Fitur ini dapat digunakan pada layar IPS maupun OLED.")
+            SectionFooter("AOD menampilkan hari, tanggal, bulan, dan jam Hiosly saja dengan latar hitam total. Fitur ini dapat digunakan pada layar IPS maupun OLED.")
         }
         item {
             SettingsCard {

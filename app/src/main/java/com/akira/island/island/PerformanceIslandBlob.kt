@@ -50,7 +50,7 @@ private fun rainbowAt(u: Float): Color {
 }
 
 /**
- * Switch-on of Performance mode, first part. The island swells into a fully rounded egg, like the reference:
+ * Switch-on of Performance mode, first part. The island widens into a compact iPhone-style capsule:
  *  - the upper part stays pure black,
  *  - a rainbow flare (a horizontal lens of cyan / blue / violet / red / orange light) lies on [PerformanceTimeline.GLASS_LINE],
  *  - under the flare the island is glass: nothing is painted there except a faint tint and the bright rim, so the
@@ -77,10 +77,12 @@ internal fun PerformanceIslandBlob(body: () -> Rect) {
         val bottom = box[3]
         val w = right - left
         val h = bottom - top
-        // ONE oval: the real pill is hidden by the overlay while this draws, so the oval is the only island shape.
-        val ov = PerformanceTimeline.oval(ms)
-        val rx = h / 2f + (w / 2f - h / 2f) * ov
-        val shape = Path().apply { addRoundRect(RoundRect(left, top, right, bottom, CornerRadius(rx, h / 2f))) }
+        // Keep a true stadium/capsule contour at every frame. Never interpolate the corner radius
+        // toward w/2: that turns the island into the oversized egg visible in the old build.
+        val radius = h / 2f
+        val shape = Path().apply {
+            addRoundRect(RoundRect(left, top, right, bottom, CornerRadius(radius, radius)))
+        }
         val pillFrac = (h0 / h).coerceIn(0f, 1f)
         val glow = PerformanceTimeline.glow(ms)
         val lens = PerformanceTimeline.lens(ms)
@@ -153,10 +155,10 @@ private fun DrawScope.drawFlare(left: Float, right: Float, y: Float, h: Float, m
         pos to rainbowAt(pos * 0.9f + phase).copy(alpha = (env * glow * inside).coerceIn(0f, 1f))
     }
     val colored = Brush.horizontalGradient(colorStops = stops, startX = x0, endX = x1)
-    val thick = h * 0.026f * breathe
+    val thick = h * 0.034f * breathe
     // The streak is an arch: its middle is higher than its ends (like a lens seen from below).
-    val rise = h * 0.045f
-    val endY = y + h * 0.030f
+    val rise = h * 0.115f
+    val endY = y + h * 0.018f
     // 1) faint mirrored glow under the line: the light bouncing on the glass bowl
     run {
         val t = thick * 2.2f
@@ -172,14 +174,14 @@ private fun DrawScope.drawFlare(left: Float, right: Float, y: Float, h: Float, m
     // constant width along the same arch, so the ends keep their thickness all the way to the rim.
     val arch = Path().apply {
         moveTo(x0, endY)
-        quadraticTo(cx, endY - 2f * rise, x1, endY)
+        quadraticTo(cx + w * 0.025f * sin(ms / 900f), endY - 2.15f * rise, x1, endY)
     }
     for ((scale, alpha) in listOf(3.4f to 0.18f, 1.9f to 0.40f, 1.0f to 1f)) {
         val t = thick * scale
         val lens = Path().apply {
             moveTo(x0, endY)
-            quadraticTo(cx, endY - rise - t, x1, endY)
-            quadraticTo(cx, endY - rise + t, x0, endY)
+            quadraticTo(cx + w * 0.025f * sin(ms / 900f), endY - rise - t, x1, endY)
+            quadraticTo(cx + w * 0.025f * sin(ms / 900f), endY - rise + t, x0, endY)
             close()
         }
         drawPath(lens, colored, alpha = alpha, blendMode = BlendMode.Plus)

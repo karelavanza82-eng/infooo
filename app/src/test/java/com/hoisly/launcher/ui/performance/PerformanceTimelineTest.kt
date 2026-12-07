@@ -115,9 +115,9 @@ class PerformanceTimelineTest {
         PerformanceTimeline.blobBox(400f, 30f, 680f, 100f, 1f, out)
         val w = out[2] - out[0]
         val h = out[3] - out[1]
-        assertTrue(w > 280f * 1.75f)
-        assertTrue(h > 70f * 3f)
-        assertTrue("shape is not the broad reference lens", h / w > 0.50f && h / w < 0.70f)
+        assertTrue("capsule should widen without becoming oversized", w > 280f * 1.45f && w < 280f * 1.60f)
+        assertTrue("glass bowl should stay shallow", h > 70f * 2.8f && h < 70f * 3.2f)
+        assertTrue("shape should remain a broad horizontal capsule", h / w in 0.45f..0.55f)
         assertEquals(h / 2f, out[4], 0.01f)
         assertEquals(540f, (out[0] + out[2]) / 2f, 0.01f)
     }
@@ -143,9 +143,9 @@ class PerformanceTimelineTest {
     }
 
     @Test
-    fun ovalGrowsWithTheBlobAndNeverExceedsOne() {
+    fun performanceIslandNeverMorphsIntoAnOval() {
         assertEquals(0f, PerformanceTimeline.oval(0), 0f)
-        assertTrue(PerformanceTimeline.oval(MORPH_MS - 1) in 0.5f..1f)
+        assertEquals(0f, PerformanceTimeline.oval(MORPH_MS - 1), 0f)
         assertEquals(0f, PerformanceTimeline.oval(TOTAL_MS), 0f)
     }
 }

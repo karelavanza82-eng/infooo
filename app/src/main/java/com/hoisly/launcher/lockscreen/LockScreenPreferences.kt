@@ -115,6 +115,15 @@ data class LockScreenPreferences(
         /** True while the Hoisly lock screen is on screen. */
         @Volatile var visible = false
 
+        /** True only while the minimal AOD surface is visible; consumed by the status-bar overlay. */
+        @Volatile var aodActive = false
+        val aodActiveState = MutableStateFlow(false)
+
+        fun setAodActive(active: Boolean) {
+            aodActive = active
+            aodActiveState.value = active
+        }
+
         /** True from the moment the lock screen was shown until the device is unlocked or the screen turns off. */
         @Volatile var sessionActive = false
 

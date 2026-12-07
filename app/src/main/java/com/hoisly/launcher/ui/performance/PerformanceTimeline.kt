@@ -89,8 +89,8 @@ object PerformanceTimeline {
         else -> 0f
     }
 
-    /** How far the big island shape has turned from a stadium into a full oval (0..1), used by overlay and shader alike. */
-    fun oval(ms: Long): Float = blob(ms)
+    /** Legacy shader parameter retained for compatibility: the reference island stays capsule-shaped. */
+    fun oval(ms: Long): Float = 0f
 
     /** Progress 0..1 of the water ring that travels down the screen while it comes back, or -1 outside the wave. */
     fun ring(ms: Long): Float =
@@ -139,9 +139,9 @@ object PerformanceTimeline {
         Phase.Wave -> 1f - smooth((((ms - WAVE_START) / WAVE_MS.toFloat()) - 0.25f) / 0.6f)
     }
 
-    /** Performance-only reference geometry: a broad horizontal lens, not a near-circle bubble. */
-    const val BLOB_WIDTH_GAIN = 0.85f
-    const val BLOB_HEIGHT_PER_WIDTH = 0.58f
+    /** Performance-only reference geometry: a compact horizontal capsule with a shallow glass bowl. */
+    const val BLOB_WIDTH_GAIN = 0.50f
+    const val BLOB_HEIGHT_PER_WIDTH = 0.50f
 
     /**
      * Where, as a share of the big island's height, the black ends and the glass begins: the rainbow flare
@@ -151,10 +151,9 @@ object PerformanceTimeline {
     const val GLASS_LINE = 0.60f
 
     /**
-     * Bounds of the big island shape for a resting pill (px) and a shape progress [k] (0..1), written to
-     * [out] as left, top, right, bottom, corner radius. The corner radius is always half the height: a pill
-     * at rest, a fully rounded egg at the end. The island overlay draws it and the home screen shader builds
-     * its glass lens inside exactly the same box, so the two always agree.
+     * Bounds of the performance island for a resting pill (px) and progress [k] (0..1).
+     * It grows into a wider, shallow capsule; it never turns into an oval/egg. Overlay and shader
+     * use the same bounds so the glass lens remains aligned with the visible island.
      */
     fun blobBox(restL: Float, restT: Float, restR: Float, restB: Float, k: Float, out: FloatArray) {
         val w0 = restR - restL

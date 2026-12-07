@@ -41,6 +41,8 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -186,6 +188,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     LaunchedEffect(prefs.aodEnabled) {
         if (!prefs.aodEnabled) aodActive = false
     }
+    DisposableEffect(Unit) {
+        onDispose { LockScreenPreferences.setAodActive(false) }
+    }
     var showPinGate by remember { mutableStateOf(false) }
     // PIN OFF skips only the app-level PIN gate; it does not disable or replace Android Keyguard.
     // The existing lock-screen exit and Home hand-off still run through the normal unlock action.
@@ -225,6 +230,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val dateText = remember(currentTime.toLocalDate(), prefs.datePattern) {
         val locale = Locale.getDefault()
         SimpleDateFormat(prefs.datePattern, locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
+    }
+    val aodDateText = remember(currentTime.toLocalDate()) {
+        val locale = Locale.getDefault()
+        SimpleDateFormat("EEEE, d MMMM", locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
     }
     val presetDate = remember(currentTime.toLocalDate()) { SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date()) }
     val dayName = remember(currentTime.toLocalDate()) {
@@ -311,9 +320,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 animationSpec = tween(durationMillis = 220),
                 label = "hoisly-aod-transition",
             ) { showingAod ->
+                SideEffect { LockScreenPreferences.setAodActive(showingAod) }
                 if (showingAod) {
                     AodClockOnly(
                         clockText = clock.text,
+                        dateText = aodDateText,
                         prefs = prefs,
                         screenHeight = maxHeight,
                         topClearance = islandClearance,
