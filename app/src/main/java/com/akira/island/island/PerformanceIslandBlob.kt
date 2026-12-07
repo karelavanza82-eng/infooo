@@ -133,16 +133,21 @@ internal fun PerformanceIslandBlob(body: () -> Rect) {
 private fun DrawScope.drawFlare(left: Float, right: Float, y: Float, h: Float, ms: Long, glow: Float) {
     val w = right - left
     val cx = (left + right) / 2f
-    // Narrower than the island (about 60% of it), like the reference.
-    val x0 = cx - w * 0.31f
-    val x1 = cx + w * 0.31f
+    // Full width: the streak runs from rim to rim. It starts a little OUTSIDE the island; the island clip cuts it
+    // exactly at the edge, so the colours touch the rim on both sides (like the reference photo).
+    val over = w * 0.06f
+    val x0 = left - over
+    val x1 = right + over
     val phase = ms / 3200f
     val breathe = 0.92f + 0.08f * sin(ms / 420f)
-    val n = 16
+    val n = 32
     val stops = Array(n + 1) { i ->
         val pos = i / n.toFloat()
-        val env = Math.pow(sin(PI.toFloat() * pos).coerceAtLeast(0f).toDouble(), 0.85).toFloat()
-        pos to rainbowAt(pos * 0.9f + phase).copy(alpha = (env * glow).coerceIn(0f, 1f))
+        // Opaque along the whole streak; it only fades in the overshoot outside the island.
+        val edge = (over / (x1 - x0)).coerceAtLeast(0.001f)
+        val inside = (minOf(pos, 1f - pos) / edge).coerceIn(0f, 1f)
+        val env = 0.78f + 0.22f * sin(PI.toFloat() * pos)
+        pos to rainbowAt(pos * 0.9f + phase).copy(alpha = (env * glow * inside).coerceIn(0f, 1f))
     }
     val colored = Brush.horizontalGradient(colorStops = stops, startX = x0, endX = x1)
     val thick = h * 0.026f * breathe
@@ -153,14 +158,19 @@ private fun DrawScope.drawFlare(left: Float, right: Float, y: Float, h: Float, m
     run {
         val t = thick * 2.2f
         val refl = Path().apply {
-            moveTo(x0 + w * 0.06f, endY + h * 0.035f)
-            quadraticTo(cx, endY + h * 0.035f + rise * 0.55f - t, x1 - w * 0.06f, endY + h * 0.035f)
-            quadraticTo(cx, endY + h * 0.035f + rise * 0.55f + t, x0 + w * 0.06f, endY + h * 0.035f)
+            moveTo(x0, endY + h * 0.035f)
+            quadraticTo(cx, endY + h * 0.035f + rise * 0.55f - t, x1, endY + h * 0.035f)
+            quadraticTo(cx, endY + h * 0.035f + rise * 0.55f + t, x0, endY + h * 0.035f)
             close()
         }
         drawPath(refl, colored, alpha = 0.16f, blendMode = BlendMode.Plus)
     }
-    // 2) soft bloom, tighter glow and the coloured body
+    // 2) soft bloom, tighter glow and the coloured body. Each is a lens (thick in the middle) PLUS a stroke of
+    // constant width along the same arch, so the ends keep their thickness all the way to the rim.
+    val arch = Path().apply {
+        moveTo(x0, endY)
+        quadraticTo(cx, endY - 2f * rise, x1, endY)
+    }
     for ((scale, alpha) in listOf(3.4f to 0.18f, 1.9f to 0.40f, 1.0f to 1f)) {
         val t = thick * scale
         val lens = Path().apply {
@@ -170,6 +180,7 @@ private fun DrawScope.drawFlare(left: Float, right: Float, y: Float, h: Float, m
             close()
         }
         drawPath(lens, colored, alpha = alpha, blendMode = BlendMode.Plus)
+        drawPath(arch, colored, alpha = alpha, style = Stroke(width = t * 1.1f), blendMode = BlendMode.Plus)
     }
     // 3) white-hot core, shorter than the body
     val core = Brush.horizontalGradient(

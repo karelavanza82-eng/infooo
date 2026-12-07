@@ -318,6 +318,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             if (fx != null) { scaleX = fx.wallpaperScale; scaleY = fx.wallpaperScale }
                         },
                         contentScale = ContentScale.Crop,
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                     )
                     if (soft != null) Image(
                         soft, null,
@@ -326,6 +327,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             if (fx != null) { scaleX = fx.wallpaperScale; scaleY = fx.wallpaperScale; alpha = fx.wallpaperSoftAlpha } else alpha = 0f
                         },
                         contentScale = ContentScale.Crop,
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                     )
                 }
             }

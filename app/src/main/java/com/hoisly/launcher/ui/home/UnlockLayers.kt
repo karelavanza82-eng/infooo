@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -54,6 +55,14 @@ internal fun UnlockWallpaperLayer(
         }
     }
     val soft = softState.value
+    // The preview bitmap is only 1/PREVIEW_DOWNSCALE of the screen: stretching it up made the wallpaper look like
+    // 144p right after the PIN. The opaque sharp layer therefore uses the full-resolution wallpaper (loaded once on
+    // a worker); the low-res preview is only the stand-in until it is ready.
+    val context = LocalContext.current
+    val fullState = produceState<ImageBitmap?>(initialValue = null, key1 = wallpaper) {
+        value = WallpaperBlur.loadFull(context)
+    }
+    val full = fullState.value
     val effect = remember(density) {
         val px = with(density) { UnlockMotion.WALLPAPER_BLUR_DP.dp.toPx() }
         BlurEffect(px, px, TileMode.Clamp)
@@ -73,7 +82,10 @@ internal fun UnlockWallpaperLayer(
                 compositingStrategy = CompositingStrategy.ModulateAlpha
                 clip = true
             }
-            .drawBehind { drawImage(wallpaper, dstSize = sharpDst, filterQuality = FilterQuality.Medium) },
+            .drawBehind {
+                if (full != null) drawImage(full, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High)
+                else drawImage(wallpaper, dstSize = sharpDst, filterQuality = FilterQuality.High)
+            },
     )
     Spacer(
         modifier
@@ -94,30 +106,67 @@ internal fun UnlockWallpaperLayer(
             }
             .drawBehind {
                 // Same mapping as BlurredHomeCopy: the preview bitmap is the display at 1/PREVIEW_DOWNSCALE.
-                drawImage(soft ?: wallpaper, dstSize = sharpDst, filterQuality = FilterQuality.Medium)
+                // High quality = smooth bilinear enlargement of an already blurred copy: no blocks, no steps.
+                drawImage(soft ?: wallpaper, dstSize = sharpDst, filterQuality = FilterQuality.High)
             },
     )
 }
 
-/** Same size as [src], but soft like a blur: shrunk to 1/6 and enlarged again in smooth steps (done once). */
+/**
+ * A real, smooth blur of [src] made once on a worker: shrunk to half, then three box-blur passes (an approximation
+ * of a gaussian). The result is a SMALL bitmap; the caller draws it with a destination size, so the GPU enlarges
+ * it smoothly. The old version shrank to 1/6 and 1/3 and enlarged in steps, which gave the blocky 144p look.
+ */
 internal fun softCopy(src: ImageBitmap): ImageBitmap {
-    val w = src.width
-    val h = src.height
     val base = src.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false) ?: error("copy failed")
     var small: Bitmap? = null
-    var mid: Bitmap? = null
     try {
-        val smallBitmap = Bitmap.createScaledBitmap(base, (w / 6).coerceAtLeast(2), (h / 6).coerceAtLeast(2), true)
-        small = smallBitmap
-        val midBitmap = Bitmap.createScaledBitmap(smallBitmap, (w / 3).coerceAtLeast(3), (h / 3).coerceAtLeast(3), true)
-        mid = midBitmap
-        val out = Bitmap.createScaledBitmap(midBitmap, w, h, true)
+        val w = (base.width / 2).coerceAtLeast(2)
+        val h = (base.height / 2).coerceAtLeast(2)
+        val scaled = Bitmap.createScaledBitmap(base, w, h, true)
+        small = scaled
+        val out = scaled.copy(Bitmap.Config.ARGB_8888, true) ?: error("copy failed")
+        val px = IntArray(w * h)
+        val tmp = IntArray(w * h)
+        out.getPixels(px, 0, w, 0, 0, w, h)
+        repeat(3) {
+            boxBlurLine(px, tmp, w, h, SOFT_RADIUS, horizontal = true)
+            boxBlurLine(tmp, px, w, h, SOFT_RADIUS, horizontal = false)
+        }
+        out.setPixels(px, 0, w, 0, 0, w, h)
         return out.asImageBitmap()
     } finally {
-        // These are private intermediate copies, never the source or the returned output.
-        if (small !== base && small?.isRecycled == false) small?.recycle()
-        if (mid !== base && mid !== small && mid?.isRecycled == false) mid?.recycle()
+        if (small != null && small !== base && !small.isRecycled) small.recycle()
         if (!base.isRecycled) base.recycle()
+    }
+}
+
+/** Blur radius in pixels of the half-size preview (about 12 dp on screen). */
+private const val SOFT_RADIUS = 5
+
+private fun boxBlurLine(input: IntArray, output: IntArray, w: Int, h: Int, r: Int, horizontal: Boolean) {
+    val lines = if (horizontal) h else w
+    val len = if (horizontal) w else h
+    val div = 2 * r + 1
+    for (line in 0 until lines) {
+        fun at(i: Int): Int {
+            val c = i.coerceIn(0, len - 1)
+            return if (horizontal) line * w + c else c * w + line
+        }
+        var sa = 0; var sr = 0; var sg = 0; var sb = 0
+        for (i in -r..r) {
+            val p = input[at(i)]
+            sa += p ushr 24; sr += (p shr 16) and 0xFF; sg += (p shr 8) and 0xFF; sb += p and 0xFF
+        }
+        for (i in 0 until len) {
+            output[at(i)] = ((sa / div) shl 24) or ((sr / div) shl 16) or ((sg / div) shl 8) or (sb / div)
+            val add = input[at(i + r + 1)]
+            val sub = input[at(i - r)]
+            sa += (add ushr 24) - (sub ushr 24)
+            sr += ((add shr 16) and 0xFF) - ((sub shr 16) and 0xFF)
+            sg += ((add shr 8) and 0xFF) - ((sub shr 8) and 0xFF)
+            sb += (add and 0xFF) - (sub and 0xFF)
+        }
     }
 }
 

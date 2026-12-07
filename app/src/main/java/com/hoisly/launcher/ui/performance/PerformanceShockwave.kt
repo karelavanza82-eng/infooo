@@ -137,19 +137,25 @@ half4 main(float2 p0) {
         src -= dir * (x * exp(-x * x) * push);
     }
 
-    // sampling: soft blur where the area is being sucked, averaged over the rows a squeezed pixel covers
+    // sampling: a real soft blur where the area is being sucked. Many samples with gaussian weights and a
+    // per-pixel rotation: the squeezed rows melt into a smooth haze instead of showing separate ghost copies
+    // (the old 16 samples left repeated, shadowy copies of text and icons).
     float br = blur * wv;
-    float ry = min(br + 0.5 * span, 120.0);
+    float ry = min(br + 0.5 * span, 140.0);
     half4 c;
     if (br > 0.6 || span > 1.5) {
+        float rot = 6.2831853 * fract(52.9829189 * fract(dot(p0, float2(0.06711056, 0.00583715))));
         half4 acc = half4(0.0);
-        for (int i = 0; i < 16; i++) {
+        float wsum = 0.0;
+        for (int i = 0; i < 40; i++) {
             float fi = float(i);
-            float ang = fi * 2.39996;
-            float rr = sqrt((fi + 0.5) / 16.0);
-            acc += fetch(src + float2(cos(ang) * rr * br, sin(ang) * rr * ry));
+            float ang = fi * 2.39996 + rot;
+            float rr = sqrt((fi + 0.5) / 40.0);
+            float wgt2 = exp(-2.2 * rr * rr);
+            acc += fetch(src + float2(cos(ang) * rr * br * 1.4, sin(ang) * rr * ry)) * wgt2;
+            wsum += wgt2;
         }
-        c = acc * (1.0 / 16.0);
+        c = acc * (1.0 / wsum);
     } else {
         c = fetch(src);
     }
@@ -280,7 +286,7 @@ private fun agslEffect(
     shader.setFloatUniform("r0", FULL_REACH * height)
     shader.setFloatUniform("r1", END_REACH * height)
     shader.setFloatUniform("pull", pull)
-    shader.setFloatUniform("blur", 14f * density * e)
+    shader.setFloatUniform("blur", 20f * density * e)
     shader.setFloatUniform("bloom", flash)
     shader.setFloatUniform("bloomR", height * (0.14f + 0.34f * flash))
     shader.setFloatUniform("dim", 0.18f * e)
