@@ -27,6 +27,21 @@ object PerformanceFx {
 
     val running: Boolean get() = clock.longValue >= 0L
 
+    /**
+     * The resting island pill in screen pixels, published by the island overlay while the effect draws so
+     * the home screen shader can build the liquid-glass lens and the suction around the real island.
+     */
+    @Volatile var restLeft = 0f
+    @Volatile var restTop = 0f
+    @Volatile var restRight = 0f
+    @Volatile var restBottom = 0f
+
+    val hasRest: Boolean get() = restRight - restLeft > 1f && restBottom - restTop > 1f
+
+    fun publishRest(left: Float, top: Float, right: Float, bottom: Float) {
+        restLeft = left; restTop = top; restRight = right; restBottom = bottom
+    }
+
     /** Starts the effect from the beginning (a running one is restarted). Safe to call from any thread. */
     fun play() {
         if (Looper.myLooper() == Looper.getMainLooper()) start() else main.post { start() }

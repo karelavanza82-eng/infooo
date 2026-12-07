@@ -84,11 +84,38 @@ class PerformanceTimelineTest {
     }
 
     @Test
-    fun statusBarIsPulledInLastAndComesBackFirst() {
+    fun statusBarLeavesWithTheSuckAndComesBackAfterTheWave() {
         val mid = MORPH_MS + SUCK_MS / 2
-        assertTrue(PerformanceTimeline.statusBarPull(mid) < PerformanceTimeline.pull(mid))
-        val early = MORPH_MS + SUCK_MS + 250
-        assertTrue(PerformanceTimeline.statusBarPull(early) < PerformanceTimeline.pull(early))
+        assertTrue(PerformanceTimeline.statusBarPull(mid) > PerformanceTimeline.pull(mid))
+        val early = MORPH_MS + SUCK_MS + 150
+        assertEquals(1f, PerformanceTimeline.statusBarPull(early), 0.001f)
         assertEquals(0f, PerformanceTimeline.statusBarPull(TOTAL_MS - 1), 0.001f)
+    }
+
+    @Test
+    fun flashPeaksWhenTheAreaIsASpeckAndIsGoneEarlyInTheWave() {
+        assertEquals(0f, PerformanceTimeline.flash(MORPH_MS - 1), 0f)
+        assertEquals(1f, PerformanceTimeline.flash(MORPH_MS + SUCK_MS), 0.01f)
+        assertEquals(0f, PerformanceTimeline.flash(MORPH_MS + SUCK_MS + (PerformanceTimeline.WAVE_MS * 6) / 10), 0f)
+    }
+
+    @Test
+    fun hazeStartsBeforeTheAreaCollapses() {
+        val half = MORPH_MS + SUCK_MS / 2
+        assertTrue(PerformanceTimeline.intensity(half) > 3f * PerformanceTimeline.pull(half))
+    }
+
+    @Test
+    fun bigIslandIsWiderAndTallerAndRoundestAtTheBottom() {
+        val out = FloatArray(5)
+        PerformanceTimeline.blobBox(400f, 30f, 680f, 100f, 0f, out)
+        assertEquals(400f, out[0], 0.01f)
+        assertEquals(100f, out[3], 0.01f)
+        assertEquals(35f, out[4], 0.01f)
+        PerformanceTimeline.blobBox(400f, 30f, 680f, 100f, 1f, out)
+        assertTrue(out[2] - out[0] > 280f * 1.3f)
+        assertTrue(out[3] - out[1] > 70f * 2f)
+        assertTrue(out[4] > 35f)
+        assertEquals(540f, (out[0] + out[2]) / 2f, 0.01f)
     }
 }

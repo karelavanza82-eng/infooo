@@ -6,15 +6,15 @@ package com.hoisly.launcher.ui.performance
  * clock ([PerformanceFx.elapsedMs]) and derives its own frame from here, so the three never drift apart.
  *
  *  1. Morph  - the island turns into the big rounded shape with the light along its bottom edge.
- *  2. Suck   - the whole screen (icons, widgets, status bar) is pulled up into the island.
- *  3. Wave   - the screen is thrown back out of the island as a wave travelling down.
+ *  2. Suck   - the top of the screen (status bar, widgets, first icon row) is pulled into the island with a white bloom.
+ *  3. Wave   - the screen is thrown back out of the island as a water shockwave travelling down.
  */
 object PerformanceTimeline {
     enum class Phase { Idle, Morph, Suck, Wave }
 
     const val MORPH_MS = 2600L
-    const val SUCK_MS = 1300L
-    const val WAVE_MS = 1300L
+    const val SUCK_MS = 1500L
+    const val WAVE_MS = 1100L
     const val TOTAL_MS = MORPH_MS + SUCK_MS + WAVE_MS
 
     /** The island reaches its big shape this quickly. */
@@ -28,6 +28,7 @@ object PerformanceTimeline {
 
     private const val SUCK_START = MORPH_MS
     private const val WAVE_START = MORPH_MS + SUCK_MS
+    private const val SHRINK_START = MORPH_MS + (SUCK_MS * 55L) / 100L
 
     fun phase(ms: Long): Phase = when {
         ms < 0L || ms >= TOTAL_MS -> Phase.Idle
@@ -40,7 +41,7 @@ object PerformanceTimeline {
     fun blob(ms: Long): Float {
         if (ms < 0L || ms >= TOTAL_MS) return 0f
         val grow = easeOutCubic(ms / BLOB_IN_MS.toFloat())
-        val shrink = 1f - easeInOutCubic((ms - WAVE_START) / BLOB_OUT_MS.toFloat())
+        val shrink = 1f - easeInOutCubic((ms - SHRINK_START) / BLOB_OUT_MS.toFloat())
         return minOf(grow, shrink).coerceIn(0f, 1f)
     }
 
@@ -53,33 +54,87 @@ object PerformanceTimeline {
     }
 
     /**
-     * How far the screen is pulled into the island: 0 = untouched, 1 = a speck at the island.
-     * Rises during the suck, is held for an instant, and is released fast (a hard throw) at the start of the wave.
+     * How far the top of the screen is pulled into the island: 0 = untouched, 1 = a speck at the island.
+     * Rises slowly at first (only haze and blur are visible) and then collapses fast at the end of the
+     * suck, is held for an instant, and is released at once when the wave starts.
      */
     fun pull(ms: Long): Float = when (phase(ms)) {
         Phase.Idle, Phase.Morph -> 0f
-        Phase.Suck -> easeInOutCubic((ms - SUCK_START) / SUCK_MS.toFloat())
+        Phase.Suck -> {
+            val u = ((ms - SUCK_START) / SUCK_MS.toFloat()).coerceIn(0f, 1f)
+            u * u * u
+        }
         Phase.Wave -> 1f - easeOutQuart((ms - WAVE_START) / WAVE_MS.toFloat())
     }
 
-    /** Progress 0..1 of the ring that travels down the screen while it comes back, or -1 outside the wave. */
+    /** Progress 0..1 of the water ring that travels down the screen while it comes back, or -1 outside the wave. */
     fun ring(ms: Long): Float =
-        if (phase(ms) == Phase.Wave) easeOutCubic((ms - WAVE_START) / WAVE_MS.toFloat()) else -1f
+        if (phase(ms) == Phase.Wave) easeOutQuad((ms - WAVE_START) / WAVE_MS.toFloat()) else -1f
 
-    /** Strength of the blur / dimming / bloom: follows the pull, so the screen is clear at both ends. */
-    fun intensity(ms: Long): Float {
-        val p = pull(ms)
-        return p * p * (3f - 2f * p)
+    /**
+     * Strength of the blur and dimming of the pulled area. Unlike [pull] it grows from the very start of
+     * the suck (the reference first goes hazy and only then collapses) and fades during the first part of the wave.
+     */
+    fun intensity(ms: Long): Float = when (phase(ms)) {
+        Phase.Idle, Phase.Morph -> 0f
+        Phase.Suck -> smooth((ms - SUCK_START) / SUCK_MS.toFloat())
+        Phase.Wave -> 1f - smooth(((ms - WAVE_START) / WAVE_MS.toFloat()) * 1.8f)
     }
 
     /**
-     * The status bar sits right at the island, so it is the last thing pulled in and the first thing
-     * to come back: its own pull is delayed on the way in and early on the way out.
+     * The white bloom around the island: it swells while the area is sucked in, peaks (a flash) when the
+     * screen is a speck and is gone again shortly after the wave has started.
+     */
+    fun flash(ms: Long): Float = when (phase(ms)) {
+        Phase.Idle, Phase.Morph -> 0f
+        Phase.Suck -> {
+            val u = ((ms - SUCK_START) / SUCK_MS.toFloat()).coerceIn(0f, 1f)
+            smooth(u * 1.1f) * 0.55f + u * u * u * 0.45f
+        }
+        Phase.Wave -> {
+            val k = 1f - ((ms - WAVE_START) / WAVE_MS.toFloat()) / 0.42f
+            val c = k.coerceIn(0f, 1f)
+            c * c
+        }
+    }
+
+    /** Strength of the liquid-glass lens under the big island shape: it exists as long as the shape does. */
+    fun lens(ms: Long): Float = blob(ms)
+
+    /**
+     * The status bar leaves with the sucked area (a little ahead of it) and, like in the reference, is the
+     * last thing to reappear: it comes back only after the wave has passed the top of the screen.
      */
     fun statusBarPull(ms: Long): Float = when (phase(ms)) {
         Phase.Idle, Phase.Morph -> 0f
-        Phase.Suck -> easeInOutCubic(((ms - SUCK_START) / SUCK_MS.toFloat() - 0.12f) / 0.88f)
-        Phase.Wave -> 1f - easeOutCubic(((ms - WAVE_START) / WAVE_MS.toFloat()) * 2.2f)
+        Phase.Suck -> smooth(((ms - SUCK_START) / SUCK_MS.toFloat()) * 1.25f)
+        Phase.Wave -> 1f - smooth((((ms - WAVE_START) / WAVE_MS.toFloat()) - 0.25f) / 0.6f)
+    }
+
+    /** Width / height gain of the island at its biggest, relative to the resting pill. */
+    const val BLOB_WIDTH_GAIN = 0.40f
+    const val BLOB_HEIGHT_GAIN = 1.25f
+
+    /** Bottom corner radius of the big shape as a share of its height: nearly a half-ellipse, like the reference. */
+    private const val BLOB_BOTTOM_CORNER = 0.62f
+
+    /**
+     * Bounds of the big island shape for a resting pill (px) and a shape progress [k] (0..1), written to
+     * [out] as left, top, right, bottom, bottom corner radius. The island overlay draws it and the home
+     * screen shader builds its liquid-glass lens around exactly the same box, so the two always agree.
+     */
+    fun blobBox(restL: Float, restT: Float, restR: Float, restB: Float, k: Float, out: FloatArray) {
+        val w0 = restR - restL
+        val h0 = restB - restT
+        val w = w0 * (1f + BLOB_WIDTH_GAIN * k)
+        val h = h0 * (1f + BLOB_HEIGHT_GAIN * k)
+        val cx = (restL + restR) / 2f
+        val full = minOf(h * BLOB_BOTTOM_CORNER, w / 2f)
+        out[0] = cx - w / 2f
+        out[1] = restT
+        out[2] = cx + w / 2f
+        out[3] = restT + h
+        out[4] = h0 / 2f + (full - h0 / 2f) * k
     }
 
     private fun smooth(x: Float): Float {
@@ -90,6 +145,11 @@ object PerformanceTimeline {
     private fun easeOutCubic(x: Float): Float {
         val c = 1f - x.coerceIn(0f, 1f)
         return 1f - c * c * c
+    }
+
+    private fun easeOutQuad(x: Float): Float {
+        val c = 1f - x.coerceIn(0f, 1f)
+        return 1f - c * c
     }
 
     private fun easeOutQuart(x: Float): Float {

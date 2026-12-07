@@ -19,65 +19,167 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.hypot
 
-/** Distance of the island (the source of the suction and of the wave) from the top edge, dp. */
+/** Fallback position of the island (px from the top edge, dp) when the island overlay has not published its own. */
 private const val SOURCE_TOP_DP = 30f
 
-/** How much later the far side of the screen follows the near side, both when sucked in and when thrown back. */
-private const val STAGGER = 0.55f
+/** Where the suction is at full strength and where it has faded out, as a share of the screen height (see the AGSL). */
+private const val FULL_REACH = 0.28f
+private const val END_REACH = 0.44f
 
 /**
- * AGSL of the effect. [pull] 0..1 shrinks the screen towards the island; the pull of a pixel is delayed
- * by its distance, so the far icons trail behind on the way in and the near ones come back first, which
- * reads as a wave travelling away from the island. The pull always grows with the distance, so the
- * mapping never folds over itself. While the screen comes back a ring crest also shoves the content outwards.
+ * AGSL of the effect, three independent parts that all work on "where does this pixel take its colour from":
+ *
+ *  1. Liquid glass: a lens band under the big island shape that bends, disperses and highlights what is behind it.
+ *  2. Suction: only the top of the screen is pulled into the island (status bar, widgets, the first icon row,
+ *     a little of the second). A pixel at distance d shows the content that was at distance rho, where
+ *     d = rho * (1 - a * w(rho)) and w falls from 1 to 0 with the distance. That mapping is monotonic, so it
+ *     never folds over itself; it is inverted by bisection. The same weight blurs and dims only that area,
+ *     and a white bloom swells around the island.
+ *  3. Water shockwave: while the screen comes back, a damped ring travels down from the island. Inside it the
+ *     content is shoved sideways, split into colour fringes and lit on the crest, so the icons visibly change
+ *     shape when the wave passes over them.
  */
 private const val PULL_AGSL: String = """
 uniform shader content;
 uniform float2 size;
 uniform float2 center;
-uniform float maxDist;
+uniform float r0;
+uniform float r1;
 uniform float pull;
-uniform float lag;
-uniform float radius;     // px, where the returning wave crest is; <= 0 when there is none
-uniform float ringWidth;  // px
-uniform float push;       // px, how far content is shoved at the crest
-uniform float glow;       // 0..1
-uniform float dim;        // 0..1
+uniform float blur;
+uniform float bloom;
+uniform float bloomR;
+uniform float dim;
+uniform float radius;
+uniform float ringWidth;
+uniform float push;
+uniform float4 blobBox;
+uniform float blobRad;
+uniform float lens;
+uniform float lensBand;
 
-half4 main(float2 p) {
+float wgt(float rho, float k) {
+    return 1.0 - smoothstep(r0, r1, rho * k);
+}
+
+half4 fetch(float2 q) {
+    if (q.x < 0.0 || q.y < 0.0 || q.x > size.x || q.y > size.y) return half4(0.0);
+    return content.eval(q);
+}
+
+half4 main(float2 p0) {
+    float2 p = p0;
+    float2 dispVec = float2(0.0);
+    float light = 0.0;
+    float shade = 0.0;
+
+    // 1. liquid glass under the big island shape
+    if (lens > 0.001) {
+        float2 bc = (blobBox.xy + blobBox.zw) * 0.5;
+        float2 hs = (blobBox.zw - blobBox.xy) * 0.5;
+        float2 pp = p - bc;
+        float2 qd = abs(pp) - (hs - float2(blobRad));
+        float2 qm = max(qd, float2(0.0));
+        float sd = length(qm) + min(max(qd.x, qd.y), 0.0) - blobRad;
+        if (sd > 0.0 && sd < lensBand && p.y > bc.y) {
+            float2 n;
+            if (length(qm) > 0.0001) {
+                n = normalize(qm) * sign(pp);
+            } else if (qd.x > qd.y) {
+                n = float2(sign(pp.x), 0.0);
+            } else {
+                n = float2(0.0, sign(pp.y));
+            }
+            float t = sd / lensBand;
+            float prof = (1.0 - t) * (1.0 - t);
+            p = p - n * (lens * 0.70 * lensBand * prof);
+            dispVec = n * (lens * 0.10 * lensBand * prof);
+            float rim = smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.10, 0.45, t));
+            light += lens * (0.30 * rim + 0.07 * (1.0 - t));
+        }
+    }
+
+    // 2. suction of the top of the screen
     float2 d = p - center;
     float dist = max(length(d), 0.001);
     float2 dir = d / dist;
-    float dn = clamp(dist / maxDist, 0.0, 1.0);
-    float u = clamp(pull * (1.0 + lag) - lag * (1.0 - dn), 0.0, 1.0);
-    u = u * u * (3.0 - 2.0 * u);
-    float s = 1.0 - 0.94 * u;
-    float x = (dist - radius) / ringWidth;
-    float env = radius > 0.0 ? exp(-x * x * 0.8) : 0.0;
-    float wave = sin(x * 3.14159) * env;
-    float2 q = center + d / s - dir * wave * push;
-    half4 c = half4(0.0);
-    if (q.x >= 0.0 && q.y >= 0.0 && q.x <= size.x && q.y <= size.y) {
-        c = content.eval(q);
+    float kdir = length(float2(dir.x * 0.5, dir.y));
+    float a = 0.95 * pull;
+    float rho = dist;
+    if (a > 0.001 && dist * kdir < r1) {
+        float lo = dist;
+        float hi = min(dist / (1.0 - a), r1 / kdir);
+        for (int i = 0; i < 14; i++) {
+            float m = 0.5 * (lo + hi);
+            float f = m * (1.0 - a * wgt(m, kdir));
+            if (f < dist) { lo = m; } else { hi = m; }
+        }
+        rho = 0.5 * (lo + hi);
     }
-    c = c * (1.0 - 0.5 * u);
-    float spot = clamp(1.0 - dist / (size.y * 0.6), 0.0, 1.0);
-    float light = glow * (spot * spot * 0.85 + env * 0.22);
-    c.rgb = c.rgb * (1.0 - dim) + half3(light);
-    c.a = clamp(c.a + light * (1.0 - c.a), 0.0, 1.0);
+    float2 src = center + dir * rho;
+    float wv = wgt(dist, kdir);
+
+    // 3. water shockwave on the way back
+    if (radius > 0.0) {
+        float x = (dist - radius) / ringWidth;
+        float env = exp(-x * x * 0.30);
+        float wave = sin(x * 5.2) * env;
+        src = src - dir * (wave * push);
+        dispVec += dir * (wave * push * 0.16);
+        light += 0.26 * max(wave, 0.0) * max(wave, 0.0) + 0.10 * env * max(wave, 0.0);
+        shade += 0.16 * max(-wave, 0.0);
+    }
+
+    // sampling: blur where the area is being sucked, colour fringes where glass or water bends the picture
+    float br = blur * wv;
+    half4 c;
+    if (br > 0.6) {
+        float h = br * 0.7071;
+        float b2 = br * 0.5;
+        c = fetch(src);
+        c += fetch(src + float2(br, 0.0));
+        c += fetch(src + float2(-br, 0.0));
+        c += fetch(src + float2(0.0, br));
+        c += fetch(src + float2(0.0, -br));
+        c += fetch(src + float2(h, h));
+        c += fetch(src + float2(-h, h));
+        c += fetch(src + float2(h, -h));
+        c += fetch(src + float2(-h, -h));
+        c += fetch(src + float2(b2, 0.0));
+        c += fetch(src + float2(-b2, 0.0));
+        c += fetch(src + float2(0.0, b2));
+        c += fetch(src + float2(0.0, -b2));
+        c = c * (1.0 / 13.0);
+    } else if (length(dispVec) > 0.3) {
+        half4 g = fetch(src);
+        half4 r = fetch(src + dispVec);
+        half4 b = fetch(src - dispVec);
+        c = half4(r.r, g.g, b.b, g.a);
+    } else {
+        c = fetch(src);
+    }
+
+    // white bloom around the island and dimming of the pulled area
+    float spot = clamp(1.0 - dist / bloomR, 0.0, 1.0);
+    light += bloom * (spot * spot * 0.95 + 0.10 * wv);
+    float la = clamp(light, 0.0, 1.0);
+    c.rgb = c.rgb * (1.0 - clamp(dim * wv + shade, 0.0, 1.0)) + half3(la);
+    c.a = clamp(c.a + la * (1.0 - c.a), 0.0, 1.0);
+    c.rgb = min(c.rgb, half3(c.a));
     return c;
 }
 """
 
 /**
- * Wraps a whole screen. When Performance mode is switched on ([PerformanceFx.play]) everything on the
- * screen is pulled up into the island and then thrown back down as a wave; the rest of the time the
- * wrapper adds nothing but one idle [Box]. The first part of the effect (the island changing shape) is
- * drawn by the island overlay and leaves this screen untouched.
+ * Wraps a whole screen. When Performance mode is switched on ([PerformanceFx.play]) the top of the screen is
+ * pulled up into the island and thrown back down as a water shockwave, and the big island gets a liquid-glass
+ * lens under it; the rest of the time the wrapper adds nothing but one idle [Box]. The island changing shape
+ * and its rainbow are drawn by the island overlay and leave this screen untouched.
  */
 @Composable
 fun PerformanceShockwaveHost(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val shader = remember { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) newPullShader() else null }
+    val box = remember { FloatArray(5) }
 
     Box(
         modifier
@@ -85,10 +187,11 @@ fun PerformanceShockwaveHost(modifier: Modifier = Modifier, content: @Composable
             .graphicsLayer {
                 val ms = PerformanceFx.elapsedMs
                 val pull = PerformanceTimeline.pull(ms)
-                val active = pull > 0.001f
+                val lens = PerformanceTimeline.lens(ms)
+                val active = pull > 0.001f || lens > 0.001f
                 val e = PerformanceTimeline.intensity(ms)
-                // Without runtime shaders (Android 12) the whole screen shrinks into the island instead.
-                val fallback = shader == null && active
+                // Without runtime shaders (Android 12) the pulled screen shrinks into the island instead.
+                val fallback = shader == null && pull > 0.001f
                 scaleX = if (fallback) 1f - 0.94f * pull else 1f
                 scaleY = scaleX
                 alpha = if (fallback) 1f - 0.6f * pull else 1f
@@ -96,22 +199,21 @@ fun PerformanceShockwaveHost(modifier: Modifier = Modifier, content: @Composable
                 renderEffect = when {
                     !active -> null
                     shader == null -> blurOnly(e, density)
-                    else -> pullEffect(shader, ms, pull, e, size.width, size.height, density)
+                    else -> pullEffect(shader, box, ms, pull, e, lens, size.width, size.height, density)
                 }
             }
             .drawWithContent {
                 drawContent()
                 val ms = PerformanceFx.elapsedMs
-                val e = PerformanceTimeline.intensity(ms)
-                if (shader == null && e > 0f) {
+                val flash = PerformanceTimeline.flash(ms)
+                if (shader == null && flash > 0f) {
                     drawRect(
                         Brush.radialGradient(
-                            listOf(Color.White.copy(alpha = 0.5f * e), Color.Transparent),
+                            listOf(Color.White.copy(alpha = 0.5f * flash), Color.Transparent),
                             center = Offset(size.width / 2f, SOURCE_TOP_DP * density),
-                            radius = size.height * 0.6f,
+                            radius = size.height * 0.35f,
                         ),
                     )
-                    drawRect(Color.Black.copy(alpha = 0.18f * e))
                 }
             },
     ) {
@@ -128,45 +230,68 @@ private fun blurOnly(e: Float, density: Float): androidx.compose.ui.graphics.Ren
     return RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP).asComposeRenderEffect()
 }
 
-/** One frame of the effect: blur that swells and fades, with the pull / wave shader on top (Android 13+). */
+/** One frame of the effect: the shader does the lens, the suction with its blur / bloom and the shockwave in one pass. */
 private fun pullEffect(
     shader: Any?,
+    box: FloatArray,
     ms: Long,
     pull: Float,
     e: Float,
+    lens: Float,
     width: Float,
     height: Float,
     density: Float,
 ): androidx.compose.ui.graphics.RenderEffect {
-    val blurPx = 22f * density * e
-    val blur = if (blurPx >= 1f) RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP) else null
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return (blur ?: RenderEffect.createOffsetEffect(0f, 0f)).asComposeRenderEffect()
-    return agslEffect(shader as RuntimeShader, blur, ms, pull, e, width, height, density).asComposeRenderEffect()
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return RenderEffect.createOffsetEffect(0f, 0f).asComposeRenderEffect()
+    return agslEffect(shader as RuntimeShader, box, ms, pull, e, lens, width, height, density).asComposeRenderEffect()
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun agslEffect(
     shader: RuntimeShader,
-    blur: RenderEffect?,
+    box: FloatArray,
     ms: Long,
     pull: Float,
     e: Float,
+    lens: Float,
     width: Float,
     height: Float,
     density: Float,
 ): RenderEffect {
+    // The real island if the overlay has published it, otherwise a pill of a typical size at the top centre.
+    val restL: Float
+    val restT: Float
+    val restR: Float
+    val restB: Float
+    if (PerformanceFx.hasRest) {
+        restL = PerformanceFx.restLeft; restT = PerformanceFx.restTop
+        restR = PerformanceFx.restRight; restB = PerformanceFx.restBottom
+    } else {
+        restL = width / 2f - 62f * density; restR = width / 2f + 62f * density
+        restT = 11f * density; restB = restT + 36f * density
+    }
+    PerformanceTimeline.blobBox(restL, restT, restR, restB, PerformanceTimeline.blob(ms), box)
+    val sourceX = (restL + restR) / 2f
+    val sourceY = (restT + restB) / 2f
+
     val reach = hypot(width / 2f, height) + height * 0.25f
     val ring = PerformanceTimeline.ring(ms)
+    val flash = PerformanceTimeline.flash(ms)
     shader.setFloatUniform("size", width, height)
-    shader.setFloatUniform("center", width / 2f, SOURCE_TOP_DP * density)
-    shader.setFloatUniform("maxDist", hypot(width / 2f, height))
+    shader.setFloatUniform("center", sourceX, sourceY)
+    shader.setFloatUniform("r0", FULL_REACH * height)
+    shader.setFloatUniform("r1", END_REACH * height)
     shader.setFloatUniform("pull", pull)
-    shader.setFloatUniform("lag", STAGGER)
+    shader.setFloatUniform("blur", 20f * density * e)
+    shader.setFloatUniform("bloom", flash)
+    shader.setFloatUniform("bloomR", height * (0.20f + 0.14f * flash))
+    shader.setFloatUniform("dim", 0.22f * e)
     shader.setFloatUniform("radius", if (ring < 0f) -1f else reach * ring * 1.05f)
-    shader.setFloatUniform("ringWidth", height * 0.16f)
-    shader.setFloatUniform("push", if (ring < 0f) 0f else 34f * density * (1f - ring))
-    shader.setFloatUniform("glow", 0.8f * e)
-    shader.setFloatUniform("dim", 0.18f * e)
-    val warp = RenderEffect.createRuntimeShaderEffect(shader, "content")
-    return if (blur != null) RenderEffect.createChainEffect(warp, blur) else warp
+    shader.setFloatUniform("ringWidth", height * 0.12f)
+    shader.setFloatUniform("push", if (ring < 0f) 0f else 26f * density * (1f - 0.55f * ring))
+    shader.setFloatUniform("blobBox", box[0], box[1], box[2], box[3])
+    shader.setFloatUniform("blobRad", box[4])
+    shader.setFloatUniform("lens", lens)
+    shader.setFloatUniform("lensBand", 18f * density)
+    return RenderEffect.createRuntimeShaderEffect(shader, "content")
 }
