@@ -337,7 +337,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                 }
             },
     ) {
-        ParallaxWallpaper(parallaxWallpaper, enabled = settings.homeBehavior.wallpaperParallax)
+        ParallaxWallpaper(parallaxWallpaper, enabled = settings.homeBehavior.wallpaperParallax && !settings.performanceMode)
         // UI Lab: darken the wallpaper behind the icons (icons and glass keep their own look).
         if (settings.wallpaperDim > 0f) {
             Box(

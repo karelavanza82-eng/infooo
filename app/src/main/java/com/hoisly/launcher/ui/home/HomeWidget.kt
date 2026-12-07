@@ -172,7 +172,7 @@ fun HomeWidget(
                         translationY = fx.translationY
                         val blurPx = with(density) { fx.blurDp.dp.toPx() }
                         val offscreen = UnlockMotion.isOffscreen(fx, cx, cy, size.width, size.height, rw, rh, blurPx * 2f)
-                        renderEffect = if (blurPx > 0.5f && !offscreen) UnlockMotion.blurEffect(blurPx, decal = false) else null
+                        renderEffect = if (blurPx > 0.5f && !offscreen && !com.hoisly.launcher.ui.theme.Motion.isPerformance) UnlockMotion.blurEffect(blurPx, decal = false) else null
                     } else {
                         alpha = if (hidden) 0f else 1f
                         translationX = 0f
