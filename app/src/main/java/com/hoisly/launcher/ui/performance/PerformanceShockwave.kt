@@ -78,7 +78,7 @@ float invertPull(float dist, float a) {
     if (abs(a) > 0.001 && dist < r1) {
         float lo = a > 0.0 ? dist : dist / (1.0 - a);
         float hi = a > 0.0 ? min(dist / (1.0 - a), r1) : dist;
-        for (int i = 0; i < 14; i++) {
+        for (int i = 0; i < 11; i++) {
             float m = 0.5 * (lo + hi);
             float f = m * (1.0 - a * wgt(m));
             if (f < dist) { lo = m; } else { hi = m; }
@@ -86,6 +86,15 @@ float invertPull(float dist, float a) {
         rho = 0.5 * (lo + hi);
     }
     return rho;
+}
+
+// d rho / d dist of the pull map, in closed form: replaces a second bisection per pixel (half the work).
+float pullSpan(float rho, float a) {
+    if (abs(a) < 0.001 || rho >= r1) return 1.0;
+    float t = clamp((rho - r0) / (r1 - r0), 0.0, 1.0);
+    float dw = -6.0 * t * (1.0 - t) / (r1 - r0);
+    float fp = 1.0 - a * wgt(rho) - a * rho * dw;
+    return max(1.0 / max(fp, 0.04), 1.0);
 }
 
 half4 fetch(float2 q) {
@@ -121,7 +130,7 @@ half4 main(float2 p0) {
     float dist = max(p.y - yc, 0.001);
     float a = pull >= 0.0 ? 0.80 * pull : 0.90 * pull;
     float rho = invertPull(dist, a);
-    float span = max(invertPull(dist + 1.0, a) - rho, 1.0);
+    float span = pullSpan(rho, a);
     float2 src = float2(p.x, yc + rho);
     float wv = wgt(dist);
 
@@ -144,16 +153,17 @@ half4 main(float2 p0) {
     float ry = min(br + 0.5 * span, 140.0);
     half4 c;
     if (br > 0.6 || span > 1.5) {
-        float rot = 6.2831853 * fract(52.9829189 * fract(dot(p0, float2(0.06711056, 0.00583715))));
+        // 20 taps (was 40), stratified along the squeeze with a per-pixel jitter: a smooth haze, no ghost copies,
+        // and half the texture reads per frame.
+        float n = fract(52.9829189 * fract(dot(p0, float2(0.06711056, 0.00583715))));
         half4 acc = half4(0.0);
         float wsum = 0.0;
-        for (int i = 0; i < 40; i++) {
-            float fi = float(i);
-            float ang = fi * 2.39996 + rot;
-            float rr = sqrt((fi + 0.5) / 40.0);
-            float wgt2 = exp(-2.2 * rr * rr);
-            acc += fetch(src + float2(cos(ang) * rr * br * 1.4, sin(ang) * rr * ry)) * wgt2;
-            wsum += wgt2;
+        for (int i = 0; i < 20; i++) {
+            float u = (float(i) + n) / 20.0 * 2.0 - 1.0;
+            float w2 = exp(-2.0 * u * u);
+            float xo = sin(float(i) * 2.39996 + n * 6.2831853) * br * 0.9 * (1.0 - 0.3 * abs(u));
+            acc += fetch(src + float2(xo, u * ry)) * w2;
+            wsum += w2;
         }
         c = acc * (1.0 / wsum);
     } else {
@@ -165,9 +175,12 @@ half4 main(float2 p0) {
     float spot = clamp(1.0 - length(bd), 0.0, 1.0);
     light += bloom * (spot * spot * 1.10 + 0.20 * wv);
     // a little RGB in the haze: soft cyan / magenta / orange around the white core, never separate strips
-    float ang = atan(bd.y, bd.x) / 6.2831853;
-    float3 chroma = 0.5 + 0.5 * cos(6.2831853 * (ang + float3(0.0, 0.33, 0.67)));
-    float3 fringe = chroma * (0.20 * bloom * spot * (1.0 - spot) * 4.0);
+    float3 fringe = float3(0.0);
+    if (bloom > 0.01 && spot > 0.0) {
+        float ang = atan(bd.y, bd.x) / 6.2831853;
+        float3 chroma = 0.5 + 0.5 * cos(6.2831853 * (ang + float3(0.0, 0.33, 0.67)));
+        fringe = chroma * (0.20 * bloom * spot * (1.0 - spot) * 4.0);
+    }
     float la = clamp(light, 0.0, 1.0);
     c.rgb = c.rgb * (1.0 - clamp(dim * wv, 0.0, 1.0)) + half3(la) + half3(fringe);
     c.a = clamp(c.a + (la + max(fringe.r, max(fringe.g, fringe.b))) * (1.0 - c.a), 0.0, 1.0);
@@ -186,6 +199,11 @@ half4 main(float2 p0) {
 fun PerformanceShockwaveHost(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val shader = remember { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) newPullShader() else null }
     val box = remember { FloatArray(5) }
+    // While the effect runs, ask the system for the highest refresh rate of the display (120 Hz where it exists).
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.LaunchedEffect(view) {
+        androidx.compose.runtime.snapshotFlow { PerformanceFx.running }.collect { PerformanceFrameRate.request(view, it) }
+    }
 
     Box(
         modifier
