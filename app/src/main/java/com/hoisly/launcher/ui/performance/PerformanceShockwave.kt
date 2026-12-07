@@ -25,8 +25,9 @@ private const val SOURCE_TOP_DP = 30f
  * Where the suction is at full strength and where it has faded out, as a share of the screen height,
  * measured from a line just above the top edge (see [GATHER_LINE]).
  */
-private const val FULL_REACH = 0.26f
-private const val END_REACH = 0.62f
+// Limited to the widget area: the suction fades out before the first row of app icons (the icons and dock stay still).
+private const val FULL_REACH = 0.12f
+private const val END_REACH = 0.285f
 
 /** The sucked content gathers on this line, a little above the top edge of the screen, so it leaves upwards. */
 private const val GATHER_LINE = -0.03f

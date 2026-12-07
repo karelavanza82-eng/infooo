@@ -19,10 +19,10 @@ class PerformanceTimelineTest {
     }
 
     @Test
-    fun morphLastsTwoToThreeSecondsAndSuckAndWaveOneToTwo() {
-        assertTrue(MORPH_MS in 2000..3000)
-        assertTrue(SUCK_MS in 1000..2000)
-        assertTrue(PerformanceTimeline.WAVE_MS in 1000..2000)
+    fun morphIsQuickAndSuckAndWaveAreShort() {
+        assertTrue(MORPH_MS in 1000..2000)
+        assertTrue(SUCK_MS in 600..1200)
+        assertTrue(PerformanceTimeline.WAVE_MS in 800..1400)
     }
 
     @Test
@@ -79,7 +79,7 @@ class PerformanceTimelineTest {
     @Test
     fun lightFadesOutBeforeTheSuckStarts() {
         assertEquals(0f, PerformanceTimeline.glow(0), 0f)
-        assertEquals(1f, PerformanceTimeline.glow(1500), 0f)
+        assertEquals(1f, PerformanceTimeline.glow(900), 0f)
         assertEquals(0f, PerformanceTimeline.glow(MORPH_MS), 0f)
     }
 

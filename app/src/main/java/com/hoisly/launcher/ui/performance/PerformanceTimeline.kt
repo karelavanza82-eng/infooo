@@ -13,19 +13,19 @@ package com.hoisly.launcher.ui.performance
 object PerformanceTimeline {
     enum class Phase { Idle, Morph, Suck, Wave }
 
-    const val MORPH_MS = 2600L
-    const val SUCK_MS = 1500L
-    const val WAVE_MS = 1800L
+    const val MORPH_MS = 1700L
+    const val SUCK_MS = 900L
+    const val WAVE_MS = 1100L
     const val TOTAL_MS = MORPH_MS + SUCK_MS + WAVE_MS
 
     /** The island reaches its big shape this quickly. */
-    private const val BLOB_IN_MS = 480L
+    private const val BLOB_IN_MS = 320L
 
     /** The island shrinks back to its normal pill this long after the suck ended. */
-    private const val BLOB_OUT_MS = 520L
+    private const val BLOB_OUT_MS = 340L
 
-    private const val GLOW_IN_MS = 420L
-    private const val GLOW_OUT_MS = 380L
+    private const val GLOW_IN_MS = 300L
+    private const val GLOW_OUT_MS = 280L
 
     private const val SUCK_START = MORPH_MS
     private const val WAVE_START = MORPH_MS + SUCK_MS
