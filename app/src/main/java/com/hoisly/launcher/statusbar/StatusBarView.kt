@@ -21,11 +21,14 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.view.animation.OvershootInterpolator
+import android.view.animation.PathInterpolator
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.PathParser
 import com.hoisly.launcher.R
+import com.hoisly.launcher.ui.performance.PerformanceFx
+import com.hoisly.launcher.ui.performance.PerformanceTimeline
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -34,6 +37,12 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+/** Bar leaving for an island notification: quick start, long soft landing, no overshoot. */
+private val SLIDE_OUT = PathInterpolator(0.32f, 0.72f, 0f, 1f)
+
+/** Bar coming back: starts gently once the island has shrunk and glides in. */
+private val SLIDE_IN = PathInterpolator(0.25f, 0.8f, 0.25f, 1f)
 
 /**
  * Custom status bar with one consistent compact icon family, live system indicators,
@@ -60,18 +69,35 @@ class StatusBarView(context: Context) : View(context) {
     private var hideT = 0f
     private var hideAnimator: ValueAnimator? = null
 
-    /** Slides the whole content out to both edges (island notification) and back. */
+    /** Slides the whole content out to both edges (island notification) and back, fading as it goes. */
     fun setSlidAway(away: Boolean) {
         val target = if (away) 1f else 0f
         if (abs(target - hideT) < 0.001f && hideAnimator == null) return
         hideAnimator?.cancel()
-        if (!isAttachedToWindow) { hideT = target; invalidate(); return }
+        if (!isAttachedToWindow) { hideT = target; applyBarTransform(); invalidate(); return }
         hideAnimator = ValueAnimator.ofFloat(hideT, target).apply {
-            duration = if (away) 320L else 420L
-            interpolator = android.view.animation.PathInterpolator(0.22f, 0f, 0.14f, 1f)
-            addUpdateListener { hideT = it.animatedValue as Float; invalidate() }
+            // Long, critically damped glide (no overshoot): it leaves with the island's widening and
+            // returns a little slower so the bar settles in calmly after the island has shrunk.
+            duration = if (away) 520L else 640L
+            interpolator = if (away) SLIDE_OUT else SLIDE_IN
+            addUpdateListener { hideT = it.animatedValue as Float; applyBarTransform(); invalidate() }
             start()
         }
+    }
+
+    /**
+     * The bar fades while it slides and, in Performance mode, is pulled into the island and thrown back
+     * with the rest of the screen. View-level alpha and scale keep [onDraw] untouched and cost one layer.
+     */
+    private fun applyBarTransform() {
+        val slideFade = 1f - ease(((hideT - 0.05f) / 0.75f).coerceIn(0f, 1f))
+        val pull = PerformanceTimeline.statusBarPull(PerformanceFx.elapsedMs)
+        val pullScale = 1f - 0.94f * pull
+        pivotX = width / 2f
+        pivotY = height / 2f
+        scaleX = pullScale
+        scaleY = pullScale
+        alpha = slideFade * (1f - 0.9f * pull)
     }
 
     // Left group in Duo: where it starts and how far the island pushes it. Filled in onDraw before drawRight.
@@ -228,13 +254,18 @@ class StatusBarView(context: Context) : View(context) {
     /** Redraws the bar while the Dynamic Island widens (an app was swallowed): the content steps aside with it. */
     private val swallowRedraw = Runnable { postInvalidateOnAnimation() }
 
+    /** Performance mode switch-on: the bar is pulled into the island and comes back with the wave. */
+    private val performanceRedraw = Runnable { applyBarTransform() }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         com.akira.island.core.SwallowFx.listeners.add(swallowRedraw)
+        PerformanceFx.listeners.add(performanceRedraw)
     }
 
     override fun onDetachedFromWindow() {
         com.akira.island.core.SwallowFx.listeners.remove(swallowRedraw)
+        PerformanceFx.listeners.remove(performanceRedraw)
         colorAnimator?.cancel()
         duoAnimator?.cancel()
         hideAnimator?.cancel()
@@ -325,7 +356,7 @@ class StatusBarView(context: Context) : View(context) {
         pushLeftPx = minOf(push, (clockPad - 2f * density).coerceAtLeast(0f))
         leftStartPx = clockPad
         // Slide-away while an island notification is shown (hideT 0..1), each side to its own edge.
-        val hv = ease(hideT)
+        val hv = hideT
         val slide = width * 0.5f + 24f * density
         shiftL = -hv * slide
         shiftR = hv * slide

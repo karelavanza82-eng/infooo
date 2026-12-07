@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Wallpaper
@@ -45,6 +46,7 @@ import com.hoisly.launcher.R
 import com.hoisly.launcher.data.AppInfo
 import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.glass
+import com.hoisly.launcher.ui.settings.IosSwitch
 import com.hoisly.launcher.ui.shape.ContinuousRoundedShape
 import com.hoisly.launcher.ui.shape.shapeBorder
 import com.hoisly.launcher.ui.theme.Tokens
@@ -61,6 +63,8 @@ fun EditTopBar(
     onWallpapers: () -> Unit,
     onManageWidgets: () -> Unit,
     onRemoveEmptyPages: () -> Unit,
+    performanceMode: Boolean,
+    onPerformanceMode: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -84,6 +88,9 @@ fun EditTopBar(
                         onWallpapers = { menuOpen = false; onWallpapers() },
                         onManageWidgets = { menuOpen = false; onManageWidgets() },
                         onRemoveEmptyPages = { menuOpen = false; onRemoveEmptyPages() },
+                        performanceMode = performanceMode,
+                        // The menu closes so the switch-on effect plays on a clear screen.
+                        onPerformanceMode = { on -> menuOpen = false; onPerformanceMode(on) },
                     )
                 }
             }
@@ -114,11 +121,19 @@ private fun GlassPill(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun EditMenu(onAddWidget: () -> Unit, onCustomize: () -> Unit, onWallpapers: () -> Unit, onManageWidgets: () -> Unit, onRemoveEmptyPages: () -> Unit) {
+private fun EditMenu(
+    onAddWidget: () -> Unit,
+    onCustomize: () -> Unit,
+    onWallpapers: () -> Unit,
+    onManageWidgets: () -> Unit,
+    onRemoveEmptyPages: () -> Unit,
+    performanceMode: Boolean,
+    onPerformanceMode: (Boolean) -> Unit,
+) {
     val shape = ContinuousRoundedShape(Tokens.MenuRadius)
     Column(
         Modifier
-            .width(220.dp)
+            .width(260.dp)
             .clip(shape)
             .background(Tokens.MenuBackground)
             .shapeBorder(1.dp, Tokens.MenuStroke, shape)
@@ -129,6 +144,25 @@ private fun EditMenu(onAddWidget: () -> Unit, onCustomize: () -> Unit, onWallpap
         EditMenuRow(Icons.Rounded.Wallpaper, stringResource(R.string.edit_wallpapers), onWallpapers)
         EditMenuRow(Icons.Rounded.DeleteSweep, stringResource(R.string.edit_manage_widgets), onManageWidgets)
         EditMenuRow(Icons.Rounded.DeleteSweep, stringResource(R.string.edit_remove_empty_pages), onRemoveEmptyPages)
+        EditMenuSwitchRow(Icons.Rounded.Speed, stringResource(R.string.edit_performance_mode), performanceMode, onPerformanceMode)
+    }
+}
+
+/** A menu row with an on/off switch at the end; tapping anywhere on the row flips it. */
+@Composable
+private fun EditMenuSwitchRow(icon: ImageVector, text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(Tokens.MenuItemHeight)
+            .clickable { onChange(!checked) }
+            .padding(start = 16.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = Tokens.TextPrimary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(text, color = Tokens.TextPrimary, fontSize = 16.sp, maxLines = 1, modifier = Modifier.weight(1f))
+        IosSwitch(checked, onChange)
     }
 }
 

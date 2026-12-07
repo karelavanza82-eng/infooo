@@ -524,6 +524,7 @@
     <string name="manage_widgets_empty">No widgets are currently placed on your home screen.</string>
     <string name="manage_widget_remove">Remove widget</string>
     <string name="edit_remove_empty_pages">Remove Empty Pages</string>
+    <string name="edit_performance_mode">Performance Mode</string>
     <string name="bold_clock_customize">Customize Bold Clock</string>
     <string name="bold_clock_preview_hint">Preview · pinch with two fingers to resize</string>
     <string name="bold_clock_appearance">Appearance</string>

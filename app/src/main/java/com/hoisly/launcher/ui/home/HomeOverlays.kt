@@ -37,6 +37,8 @@ import com.hoisly.launcher.ui.menu.WidgetMenuActions
 import com.hoisly.launcher.ui.search.SearchCallbacks
 import com.hoisly.launcher.ui.search.SearchOverlay
 import com.hoisly.launcher.ui.widgets.WidgetGallery
+import com.hoisly.launcher.settings.LocalSettingsState
+import com.hoisly.launcher.ui.performance.PerformanceFx
 import com.hoisly.launcher.ui.theme.Motion
 
 /**
@@ -86,6 +88,11 @@ internal fun HomeOverlays(
             onWallpapers = actions::openWallpaperPicker,
             onManageWidgets = vm::openWidgetManager,
             onRemoveEmptyPages = vm::removeEmptyPages,
+            performanceMode = LocalSettingsState.current.performanceMode,
+            onPerformanceMode = { on ->
+                vm.settings.update { it.copy(performanceMode = on) }
+                if (on) PerformanceFx.play()
+            },
         )
     }
 

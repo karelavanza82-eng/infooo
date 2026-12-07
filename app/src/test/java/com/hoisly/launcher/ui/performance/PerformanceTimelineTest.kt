@@ -1,0 +1,94 @@
+package com.hoisly.launcher.ui.performance
+
+import com.hoisly.launcher.ui.performance.PerformanceTimeline.Phase
+import com.hoisly.launcher.ui.performance.PerformanceTimeline.MORPH_MS
+import com.hoisly.launcher.ui.performance.PerformanceTimeline.SUCK_MS
+import com.hoisly.launcher.ui.performance.PerformanceTimeline.TOTAL_MS
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PerformanceTimelineTest {
+    @Test
+    fun phasesFollowEachOtherAndStopAtTheEnd() {
+        assertEquals(Phase.Idle, PerformanceTimeline.phase(-1))
+        assertEquals(Phase.Morph, PerformanceTimeline.phase(0))
+        assertEquals(Phase.Suck, PerformanceTimeline.phase(MORPH_MS))
+        assertEquals(Phase.Wave, PerformanceTimeline.phase(MORPH_MS + SUCK_MS))
+        assertEquals(Phase.Idle, PerformanceTimeline.phase(TOTAL_MS))
+    }
+
+    @Test
+    fun morphLastsTwoToThreeSecondsAndSuckAndWaveOneToTwo() {
+        assertTrue(MORPH_MS in 2000..3000)
+        assertTrue(SUCK_MS in 1000..2000)
+        assertTrue(PerformanceTimeline.WAVE_MS in 1000..2000)
+    }
+
+    @Test
+    fun islandKeepsItsShapeDuringTheMorphAndNeverOvershoots() {
+        assertEquals(0f, PerformanceTimeline.blob(0), 0f)
+        assertEquals(1f, PerformanceTimeline.blob(MORPH_MS - 1), 0f)
+        var last = 0f
+        for (ms in 0L..600L step 16L) {
+            val v = PerformanceTimeline.blob(ms)
+            assertTrue("blob is not monotonic at $ms", v >= last)
+            assertTrue(v <= 1f)
+            last = v
+        }
+        assertEquals(0f, PerformanceTimeline.blob(TOTAL_MS - 1), 0.001f)
+    }
+
+    @Test
+    fun screenIsUntouchedWhileTheIslandMorphsAndAtTheEnd() {
+        assertEquals(0f, PerformanceTimeline.pull(0), 0f)
+        assertEquals(0f, PerformanceTimeline.pull(MORPH_MS - 1), 0f)
+        assertEquals(0f, PerformanceTimeline.pull(TOTAL_MS - 1), 0.001f)
+        assertEquals(0f, PerformanceTimeline.pull(TOTAL_MS), 0f)
+    }
+
+    @Test
+    fun screenIsFullyPulledInBetweenTheSuckAndTheWave() {
+        assertEquals(1f, PerformanceTimeline.pull(MORPH_MS + SUCK_MS - 1), 0.01f)
+        assertEquals(1f, PerformanceTimeline.pull(MORPH_MS + SUCK_MS), 0.001f)
+    }
+
+    @Test
+    fun pullOnlyRisesDuringTheSuckAndOnlyFallsDuringTheWave() {
+        var last = 0f
+        for (ms in MORPH_MS until MORPH_MS + SUCK_MS step 10L) {
+            val v = PerformanceTimeline.pull(ms)
+            assertTrue("pull fell during the suck at $ms", v >= last)
+            last = v
+        }
+        for (ms in MORPH_MS + SUCK_MS until TOTAL_MS step 10L) {
+            val v = PerformanceTimeline.pull(ms)
+            assertTrue("pull rose during the wave at $ms", v <= last)
+            last = v
+        }
+    }
+
+    @Test
+    fun ringTravelsOnlyDuringTheWave() {
+        assertEquals(-1f, PerformanceTimeline.ring(MORPH_MS + SUCK_MS - 1), 0f)
+        assertEquals(0f, PerformanceTimeline.ring(MORPH_MS + SUCK_MS), 0.001f)
+        assertTrue(PerformanceTimeline.ring(TOTAL_MS - 1) > 0.99f)
+        assertEquals(-1f, PerformanceTimeline.ring(TOTAL_MS), 0f)
+    }
+
+    @Test
+    fun lightFadesOutBeforeTheSuckStarts() {
+        assertEquals(0f, PerformanceTimeline.glow(0), 0f)
+        assertEquals(1f, PerformanceTimeline.glow(1500), 0f)
+        assertEquals(0f, PerformanceTimeline.glow(MORPH_MS), 0f)
+    }
+
+    @Test
+    fun statusBarIsPulledInLastAndComesBackFirst() {
+        val mid = MORPH_MS + SUCK_MS / 2
+        assertTrue(PerformanceTimeline.statusBarPull(mid) < PerformanceTimeline.pull(mid))
+        val early = MORPH_MS + SUCK_MS + 250
+        assertTrue(PerformanceTimeline.statusBarPull(early) < PerformanceTimeline.pull(early))
+        assertEquals(0f, PerformanceTimeline.statusBarPull(TOTAL_MS - 1), 0.001f)
+    }
+}

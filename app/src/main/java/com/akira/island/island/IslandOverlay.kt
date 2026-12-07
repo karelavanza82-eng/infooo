@@ -432,6 +432,8 @@ fun IslandOverlay(
         }
         com.akira.island.face.FaceUnlockLayer(s, allowed = !calibrating && !shadeOpen &&
             !showExpanded && !eggOn)
+        // Performance mode switch-on: the island turns into the big shape, above everything else it draws.
+        PerformanceIslandBlob { body.value }
     }
 }
 
@@ -633,12 +635,7 @@ internal fun IslandBody(
         for (x in floatArrayOf(-8f, 7f, -5f, 3.5f, -2f, 0f)) shake.animateTo(x, tween(60))
     }
 
-    // A notification pops up: the island stretches sideways and settles, exactly like when an app is swallowed on close.
-    val messageId = (primary as? Act.NoticeA)?.n?.takeIf { it.style == NoticeStyle.MESSAGE }?.id
-    LaunchedEffect(messageId) {
-        if (messageId == null || preview || s.reduceEffects) return@LaunchedEffect
-        com.akira.island.core.SwallowFx.pulse()
-    }
+    // A notification opens by changing size only: no stretch or squash pulse, so its text keeps its proportions.
 
     val swallowReduce by rememberUpdatedState(s.reduceEffects)
     if (!preview) LaunchedEffect(Unit) {

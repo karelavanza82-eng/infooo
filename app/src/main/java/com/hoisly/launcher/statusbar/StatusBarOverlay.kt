@@ -76,10 +76,6 @@ class StatusBarOverlay(
                     }
                 }
             },
-            // Performance mode switch-on: the bar steps aside while the shockwave crosses the screen.
-            scope.launch {
-                com.hoisly.launcher.ui.performance.PerformanceFx.statusBarHidden.collect { view?.setSlidAway(it) }
-            },
             scope.launch {
                 StatusBarStore.landscapeGesture.collect { landscapeGestureActive = it; updateVisibility() }
             },
