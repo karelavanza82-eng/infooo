@@ -83,7 +83,7 @@ class LauncherSettings private constructor(context: Context) {
             putBoolean(KEY_GLASS_EDGE, next.glassEdge)
             putString(KEY_GLASS_MODE, next.glassMode.name)
             putBoolean(KEY_PERFORMANCE_MODE, next.performanceMode)
-            com.hoisly.launcher.ui.theme.Motion.setPerformance(next.performanceMode)
+            com.hoisly.launcher.ui.theme.Motion.applyPerformance(next.performanceMode)
             putFloat(KEY_GLASS_REFRACTION, next.glassRefraction)
             putBoolean(KEY_GLASS_TILT, next.glassTiltLight)
             putBoolean(KEY_HOME_BLUR, next.homeBlur)
@@ -290,7 +290,7 @@ class LauncherSettings private constructor(context: Context) {
         glassTint = prefs.getFloat(KEY_GLASS_TINT, Defaults.glassTint),
         glassEdge = prefs.getBoolean(KEY_GLASS_EDGE, Defaults.glassEdge),
         glassMode = GlassMode.fromStored(prefs.getString(KEY_GLASS_MODE, null), Defaults.glassMode),
-        performanceMode = prefs.getBoolean(KEY_PERFORMANCE_MODE, false).also { com.hoisly.launcher.ui.theme.Motion.setPerformance(it) },
+        performanceMode = prefs.getBoolean(KEY_PERFORMANCE_MODE, false).also { com.hoisly.launcher.ui.theme.Motion.applyPerformance(it) },
         glassRefraction = prefs.getFloat(KEY_GLASS_REFRACTION, Defaults.glassRefraction),
         glassTiltLight = prefs.getBoolean(KEY_GLASS_TILT, Defaults.glassTiltLight),
         homeBlur = prefs.getBoolean(KEY_HOME_BLUR, Defaults.homeBlur),

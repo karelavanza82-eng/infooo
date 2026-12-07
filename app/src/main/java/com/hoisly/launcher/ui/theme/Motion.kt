@@ -30,7 +30,7 @@ object Motion {
     /** True while Performance mode is on: springs settle without overshoot and decorative loops stop. */
     val isPerformance: Boolean get() = performance
 
-    fun setPerformance(value: Boolean) { performance = value }
+    fun applyPerformance(value: Boolean) { performance = value }
 
     /** Springs that overshoot are critically damped in Performance mode: less work, no wobble. */
     private fun damp(ratio: Float): Float = if (performance) 1f else ratio
