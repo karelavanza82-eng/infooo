@@ -20,20 +20,27 @@ import androidx.compose.ui.graphics.lerp
 import com.hoisly.launcher.ui.performance.PerformanceFx
 import com.hoisly.launcher.ui.performance.PerformanceTimeline
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** A taller island than this is an expanded card, not the resting pill. */
 private const val MAX_REST_HEIGHT_DP = 64f
 
-/** The light of the flare, cycled from one side to the other: cyan, blue, violet, magenta, red, orange, white-yellow. */
+/**
+ * The light of the flare, as in the reference: a thin streak that is mostly blue and cyan in the middle with a
+ * white-hot core, then violet, and red / orange at the ends. It drifts sideways with time.
+ */
 private val Rainbow = listOf(
+    Color(0xFFFF3B2F),
+    Color(0xFFFF8A2B),
+    Color(0xFFFFE9C8),
     Color(0xFF19E6FF),
     Color(0xFF2F6BFF),
     Color(0xFFB65CFF),
-    Color(0xFFFF3DA5),
-    Color(0xFFFF4D2E),
-    Color(0xFFFFB347),
-    Color(0xFFFFF1B8),
+    Color(0xFFFF3B6E),
 )
 
 private fun rainbowAt(u: Float): Color {
@@ -68,10 +75,13 @@ internal fun PerformanceIslandBlob(body: () -> Rect) {
         val top = box[1]
         val right = box[2]
         val bottom = box[3]
-        val r = box[4]
         val w = right - left
         val h = bottom - top
-        val shape = Path().apply { addRoundRect(RoundRect(left, top, right, bottom, CornerRadius(r, r))) }
+        // ONE oval: the real pill is hidden by the overlay while this draws, so the oval is the only island shape.
+        val ov = PerformanceTimeline.oval(ms)
+        val rx = h / 2f + (w / 2f - h / 2f) * ov
+        val shape = Path().apply { addRoundRect(RoundRect(left, top, right, bottom, CornerRadius(rx, h / 2f))) }
+        val pillFrac = (h0 / h).coerceIn(0f, 1f)
         val glow = PerformanceTimeline.glow(ms)
         val lens = PerformanceTimeline.lens(ms)
         val line = top + h * PerformanceTimeline.GLASS_LINE
@@ -80,19 +90,22 @@ internal fun PerformanceIslandBlob(body: () -> Rect) {
             // Black above the flare, fading out into the glass below it (the pill at rest is solid black).
             val clear = lens * lens * (3f - 2f * lens)
             val black = Color.Black
+            // The glass may only start BELOW the pill: the pill is solid black, so it never shows through the glass.
+            val fadeStart = max(PerformanceTimeline.GLASS_LINE - 0.07f, pillFrac + 0.02f).coerceAtMost(0.90f)
+            val fadeEnd = max(PerformanceTimeline.GLASS_LINE + 0.06f, fadeStart + 0.08f).coerceAtMost(0.98f)
             drawRect(
                 Brush.verticalGradient(
                     colorStops = arrayOf(
                         0f to black,
-                        (PerformanceTimeline.GLASS_LINE - 0.07f) to black,
-                        (PerformanceTimeline.GLASS_LINE + 0.06f) to black.copy(alpha = 1f - clear),
+                        fadeStart to black,
+                        fadeEnd to black.copy(alpha = 1f - clear),
                         1f to black.copy(alpha = 1f - clear),
                     ),
                     startY = top,
                     endY = bottom,
                 ),
-                topLeft = Offset(left, top),
-                size = androidx.compose.ui.geometry.Size(w, h),
+                topLeft = Offset(left - 16f * density, top),
+                size = androidx.compose.ui.geometry.Size(w + 32f * density, h),
             )
             if (glow > 0.001f) drawFlare(left, right, line, h, ms, glow)
             if (lens > 0.001f) {
@@ -100,11 +113,11 @@ internal fun PerformanceIslandBlob(body: () -> Rect) {
                 drawRect(
                     Brush.verticalGradient(
                         listOf(Color.Transparent, Color.White.copy(alpha = 0.06f * lens)),
-                        startY = line,
+                        startY = max(line, top + h0),
                         endY = bottom,
                     ),
-                    topLeft = Offset(left, line),
-                    size = androidx.compose.ui.geometry.Size(w, bottom - line),
+                    topLeft = Offset(left, max(line, top + h0)),
+                    size = androidx.compose.ui.geometry.Size(w, bottom - max(line, top + h0)),
                 )
             }
         }
@@ -120,37 +133,54 @@ internal fun PerformanceIslandBlob(body: () -> Rect) {
 private fun DrawScope.drawFlare(left: Float, right: Float, y: Float, h: Float, ms: Long, glow: Float) {
     val w = right - left
     val cx = (left + right) / 2f
-    val x0 = cx - w * 0.40f
-    val x1 = cx + w * 0.40f
-    val phase = ms / 2400f
-    val breathe = 0.88f + 0.12f * sin(ms / 380f)
-    val n = 14
+    // Narrower than the island (about 60% of it), like the reference.
+    val x0 = cx - w * 0.31f
+    val x1 = cx + w * 0.31f
+    val phase = ms / 3200f
+    val breathe = 0.92f + 0.08f * sin(ms / 420f)
+    val n = 16
     val stops = Array(n + 1) { i ->
         val pos = i / n.toFloat()
-        val env = Math.pow(sin(PI.toFloat() * pos).coerceAtLeast(0f).toDouble(), 0.7).toFloat()
-        pos to rainbowAt(pos * 1.1f + phase).copy(alpha = (env * glow).coerceIn(0f, 1f))
+        val env = Math.pow(sin(PI.toFloat() * pos).coerceAtLeast(0f).toDouble(), 0.85).toFloat()
+        pos to rainbowAt(pos * 0.9f + phase).copy(alpha = (env * glow).coerceIn(0f, 1f))
     }
     val colored = Brush.horizontalGradient(colorStops = stops, startX = x0, endX = x1)
-    val thick = h * 0.05f * breathe
-    for ((scale, alpha) in listOf(3.0f to 0.22f, 1.8f to 0.45f, 1.0f to 1f)) {
+    val thick = h * 0.026f * breathe
+    // The streak is an arch: its middle is higher than its ends (like a lens seen from below).
+    val rise = h * 0.045f
+    val endY = y + h * 0.030f
+    // 1) faint mirrored glow under the line: the light bouncing on the glass bowl
+    run {
+        val t = thick * 2.2f
+        val refl = Path().apply {
+            moveTo(x0 + w * 0.06f, endY + h * 0.035f)
+            quadraticTo(cx, endY + h * 0.035f + rise * 0.55f - t, x1 - w * 0.06f, endY + h * 0.035f)
+            quadraticTo(cx, endY + h * 0.035f + rise * 0.55f + t, x0 + w * 0.06f, endY + h * 0.035f)
+            close()
+        }
+        drawPath(refl, colored, alpha = 0.16f, blendMode = BlendMode.Plus)
+    }
+    // 2) soft bloom, tighter glow and the coloured body
+    for ((scale, alpha) in listOf(3.4f to 0.18f, 1.9f to 0.40f, 1.0f to 1f)) {
         val t = thick * scale
         val lens = Path().apply {
-            moveTo(x0, y + h * 0.045f)
-            quadraticTo(cx, y - h * 0.025f - 2f * t, x1, y + h * 0.045f)
-            quadraticTo(cx, y - h * 0.025f + 2f * t, x0, y + h * 0.045f)
+            moveTo(x0, endY)
+            quadraticTo(cx, endY - rise - t, x1, endY)
+            quadraticTo(cx, endY - rise + t, x0, endY)
             close()
         }
         drawPath(lens, colored, alpha = alpha, blendMode = BlendMode.Plus)
     }
+    // 3) white-hot core, shorter than the body
     val core = Brush.horizontalGradient(
-        listOf(Color.Transparent, Color.White.copy(alpha = 0.9f * glow), Color.Transparent),
-        startX = cx - w * 0.22f,
-        endX = cx + w * 0.22f,
+        listOf(Color.Transparent, Color.White.copy(alpha = 0.85f * glow), Color.Transparent),
+        startX = cx - w * 0.16f,
+        endX = cx + w * 0.16f,
     )
     val coreLens = Path().apply {
-        moveTo(cx - w * 0.22f, y + h * 0.02f)
-        quadraticTo(cx, y - h * 0.025f - thick * 0.5f, cx + w * 0.22f, y + h * 0.02f)
-        quadraticTo(cx, y - h * 0.025f + thick * 0.5f, cx - w * 0.22f, y + h * 0.02f)
+        moveTo(cx - w * 0.16f, endY - rise * 0.55f)
+        quadraticTo(cx, endY - rise - thick * 0.45f, cx + w * 0.16f, endY - rise * 0.55f)
+        quadraticTo(cx, endY - rise + thick * 0.45f, cx - w * 0.16f, endY - rise * 0.55f)
         close()
     }
     drawPath(coreLens, core, blendMode = BlendMode.Plus)

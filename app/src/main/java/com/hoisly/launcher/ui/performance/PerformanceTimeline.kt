@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.performance
 
+
 /**
  * Pure timing of the Performance mode switch-on effect, as a function of the milliseconds since it
  * started. Everything that takes part (the island, the home screen, the status bar) reads the same
@@ -14,7 +15,7 @@ object PerformanceTimeline {
 
     const val MORPH_MS = 2600L
     const val SUCK_MS = 1500L
-    const val WAVE_MS = 1100L
+    const val WAVE_MS = 1800L
     const val TOTAL_MS = MORPH_MS + SUCK_MS + WAVE_MS
 
     /** The island reaches its big shape this quickly. */
@@ -67,9 +68,36 @@ object PerformanceTimeline {
         Phase.Wave -> 1f - easeOutQuart((ms - WAVE_START) / WAVE_MS.toFloat())
     }
 
+    /** Decay and throw of the impact. See [snap]: exactly one bounce, no second swing. */
+    private const val SPRING_DECAY = 7f
+    private const val SPRING_THROW = 5f
+
+    /**
+     * Signed displacement the home screen shader uses: +1 = fully sucked up, 0 = rest, a little below 0 = the
+     * single bounce of the release. During the suck it is [pull]. During the wave it is a critically damped curve
+     * with a kick, (1 - THROW * t) * e^(-DECAY * t): it starts at 1, passes rest ONCE (at t = 1 / THROW), dips about
+     * 6% below it and then only creeps back up to 0, never crossing again. So the screen bounces one time, not more.
+     * The last quarter is eased to exactly 0 so the settle ends softly.
+     */
+    fun snap(ms: Long): Float = when (phase(ms)) {
+        Phase.Suck -> pull(ms)
+        Phase.Wave -> {
+            val t = ((ms - WAVE_START) / WAVE_MS.toFloat()).coerceIn(0f, 1f)
+            val tail = 1f - smooth((t - 0.75f) / 0.25f)
+            (1f - SPRING_THROW * t) * kotlin.math.exp(-SPRING_DECAY * t) * tail
+        }
+        else -> 0f
+    }
+
+    /** How far the big island shape has turned from a stadium into a full oval (0..1), used by overlay and shader alike. */
+    fun oval(ms: Long): Float = 0.85f * blob(ms)
+
     /** Progress 0..1 of the water ring that travels down the screen while it comes back, or -1 outside the wave. */
     fun ring(ms: Long): Float =
-        if (phase(ms) == Phase.Wave) easeOutQuad((ms - WAVE_START) / WAVE_MS.toFloat()) else -1f
+        if (phase(ms) == Phase.Wave) {
+            val u = (ms - WAVE_START) / WAVE_MS.toFloat()
+            0.6f * easeOutQuad(u) + 0.4f * smooth(u)
+        } else -1f
 
     /**
      * Strength of the blur and dimming of the pulled area. Unlike [pull] it grows from the very start of

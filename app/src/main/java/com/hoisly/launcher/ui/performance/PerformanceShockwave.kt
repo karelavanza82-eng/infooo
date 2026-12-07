@@ -25,8 +25,8 @@ private const val SOURCE_TOP_DP = 30f
  * Where the suction is at full strength and where it has faded out, as a share of the screen height,
  * measured from a line just above the top edge (see [GATHER_LINE]).
  */
-private const val FULL_REACH = 0.30f
-private const val END_REACH = 0.50f
+private const val FULL_REACH = 0.26f
+private const val END_REACH = 0.62f
 
 /** The sucked content gathers on this line, a little above the top edge of the screen, so it leaves upwards. */
 private const val GATHER_LINE = -0.03f
@@ -65,16 +65,19 @@ uniform float4 blobBox;
 uniform float blobRad;
 uniform float lens;
 uniform float glassY;
+uniform float ell;
 
 float wgt(float rho) {
     return 1.0 - smoothstep(r0, r1, rho);
 }
 
 float invertPull(float dist, float a) {
+    // a > 0: the area is sucked up (squeezed). a < 0: it is thrown down past rest (stretched). Both maps are
+    // monotonic, so rows never cross and a pixel never shows two places at once (no duplicated icons).
     float rho = dist;
-    if (a > 0.001 && dist < r1) {
-        float lo = dist;
-        float hi = min(dist / (1.0 - a), r1);
+    if (abs(a) > 0.001 && dist < r1) {
+        float lo = a > 0.0 ? dist : dist / (1.0 - a);
+        float hi = a > 0.0 ? min(dist / (1.0 - a), r1) : dist;
         for (int i = 0; i < 14; i++) {
             float m = 0.5 * (lo + hi);
             float f = m * (1.0 - a * wgt(m));
@@ -101,6 +104,8 @@ half4 main(float2 p0) {
         float2 pp = p - bc;
         float2 qd = abs(pp) - (hs - float2(blobRad));
         float sd = length(max(qd, float2(0.0))) + min(max(qd.x, qd.y), 0.0) - blobRad;
+        float sdE = (length(pp / hs) - 1.0) * min(hs.x, hs.y);
+        sd = mix(sd, sdE, ell);
         float hh = hs.y * 2.0;
         if (sd < 0.0 && p.y > glassY - 0.07 * hh) {
             float g = smoothstep(glassY - 0.07 * hh, glassY + 0.06 * hh, p.y) * lens;
@@ -114,24 +119,27 @@ half4 main(float2 p0) {
 
     // 2. suction of the top of the screen, straight up
     float dist = max(p.y - yc, 0.001);
-    float a = 0.88 * pull;
+    float a = pull >= 0.0 ? 0.80 * pull : 0.90 * pull;
     float rho = invertPull(dist, a);
     float span = max(invertPull(dist + 1.0, a) - rho, 1.0);
     float2 src = float2(p.x, yc + rho);
     float wv = wgt(dist);
 
-    // 3. water shockwave on the way back: rows are only shifted up / down
+    // 3. the wave on the way back is TRANSPARENT: nothing is drawn, no line, no light. A single smooth lens-like
+    //    band travels away from the island; what is inside it is magnified a little (icons swell gradually as the
+    //    band passes and settle back). src moves by push * x * exp(-x^2): one lobe, no oscillation, and its slope
+    //    stays far below 1, so the picture never folds over itself.
     if (radius > 0.0) {
         float2 dd = p - ringCenter;
-        float rd = length(float2(dd.x * 0.35, dd.y));
+        float rd = length(dd);
         float x = (rd - radius) / ringWidth;
-        float env = exp(-x * x * 0.30);
-        src.y = src.y - sin(x * 5.2) * env * push;
+        float2 dir = dd / max(rd, 1.0);
+        src -= dir * (x * exp(-x * x) * push);
     }
 
     // sampling: soft blur where the area is being sucked, averaged over the rows a squeezed pixel covers
     float br = blur * wv;
-    float ry = min(br + 0.5 * span, 260.0);
+    float ry = min(br + 0.5 * span, 120.0);
     half4 c;
     if (br > 0.6 || span > 1.5) {
         half4 acc = half4(0.0);
@@ -149,10 +157,14 @@ half4 main(float2 p0) {
     // white bloom at the top of the screen and dimming of the pulled area
     float2 bd = float2((p0.x - size.x * 0.5) / (size.x * 0.75), p0.y / bloomR);
     float spot = clamp(1.0 - length(bd), 0.0, 1.0);
-    light += bloom * (spot * spot * 0.95 + 0.10 * wv);
+    light += bloom * (spot * spot * 1.10 + 0.20 * wv);
+    // a little RGB in the haze: soft cyan / magenta / orange around the white core, never separate strips
+    float ang = atan(bd.y, bd.x) / 6.2831853;
+    float3 chroma = 0.5 + 0.5 * cos(6.2831853 * (ang + float3(0.0, 0.33, 0.67)));
+    float3 fringe = chroma * (0.20 * bloom * spot * (1.0 - spot) * 4.0);
     float la = clamp(light, 0.0, 1.0);
-    c.rgb = c.rgb * (1.0 - clamp(dim * wv, 0.0, 1.0)) + half3(la);
-    c.a = clamp(c.a + la * (1.0 - c.a), 0.0, 1.0);
+    c.rgb = c.rgb * (1.0 - clamp(dim * wv, 0.0, 1.0)) + half3(la) + half3(fringe);
+    c.a = clamp(c.a + (la + max(fringe.r, max(fringe.g, fringe.b))) * (1.0 - c.a), 0.0, 1.0);
     c.rgb = min(c.rgb, half3(c.a));
     return c;
 }
@@ -174,9 +186,9 @@ fun PerformanceShockwaveHost(modifier: Modifier = Modifier, content: @Composable
             .fillMaxSize()
             .graphicsLayer {
                 val ms = PerformanceFx.elapsedMs
-                val pull = PerformanceTimeline.pull(ms)
+                val pull = PerformanceTimeline.snap(ms)
                 val lens = PerformanceTimeline.lens(ms)
-                val active = pull > 0.001f || lens > 0.001f
+                val active = kotlin.math.abs(pull) > 0.001f || lens > 0.001f || PerformanceTimeline.ring(ms) >= 0f
                 val e = PerformanceTimeline.intensity(ms)
                 // Without runtime shaders (Android 12) the pulled screen slides up and fades instead.
                 val fallback = shader == null && pull > 0.001f
@@ -262,7 +274,7 @@ private fun agslEffect(
 
     val ring = PerformanceTimeline.ring(ms)
     val flash = PerformanceTimeline.flash(ms)
-    val ringWidth = height * 0.11f
+    val ringWidth = height * 0.22f
     shader.setFloatUniform("size", width, height)
     shader.setFloatUniform("yc", GATHER_LINE * height)
     shader.setFloatUniform("r0", FULL_REACH * height)
@@ -270,13 +282,16 @@ private fun agslEffect(
     shader.setFloatUniform("pull", pull)
     shader.setFloatUniform("blur", 14f * density * e)
     shader.setFloatUniform("bloom", flash)
-    shader.setFloatUniform("bloomR", height * (0.12f + 0.16f * flash))
+    shader.setFloatUniform("bloomR", height * (0.14f + 0.34f * flash))
     shader.setFloatUniform("dim", 0.18f * e)
     shader.setFloatUniform("radius", if (ring < 0f) -1f else height * 1.15f * ring)
-    shader.setFloatUniform("ringCenter", sourceX, 0f)
+    shader.setFloatUniform("ringCenter", sourceX, (restT + restB) / 2f)
     shader.setFloatUniform("ringWidth", ringWidth)
     // 0.12 of the band width keeps the displacement far below the point where rows would cross each other.
-    shader.setFloatUniform("push", if (ring < 0f) 0f else 0.12f * ringWidth * (1f - 0.5f * ring))
+    // 0.22 of the band width: icons swell by about 28% at the crest and the mapping stays monotonic (no folding).
+    val fade = 1f - ring * ring * (3f - 2f * ring)
+    shader.setFloatUniform("push", if (ring < 0f) 0f else 0.22f * ringWidth * fade)
+    shader.setFloatUniform("ell", PerformanceTimeline.oval(ms))
     shader.setFloatUniform("blobBox", box[0], box[1], box[2], box[3])
     shader.setFloatUniform("blobRad", box[4])
     shader.setFloatUniform("lens", lens)

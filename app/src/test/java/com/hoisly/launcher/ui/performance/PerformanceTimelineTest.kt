@@ -121,4 +121,31 @@ class PerformanceTimelineTest {
         assertEquals(h / 2f, out[4], 0.01f)
         assertEquals(540f, (out[0] + out[2]) / 2f, 0.01f)
     }
+
+    @Test
+    fun impactBouncesExactlyOnceAndSettlesAtRest() {
+        assertEquals(1f, PerformanceTimeline.snap(MORPH_MS + SUCK_MS), 0.001f)
+        assertEquals(0f, PerformanceTimeline.snap(TOTAL_MS - 1), 0.003f)
+        var min = 1f
+        var crossings = 0
+        var side = 1
+        for (ms in MORPH_MS + SUCK_MS until TOTAL_MS step 4L) {
+            val v = PerformanceTimeline.snap(ms)
+            min = minOf(min, v)
+            // Only count real swings (more than 1% of the pull): the last tiny ripples of the settle are invisible.
+            val now = if (v > 0.01f) 1 else if (v < -0.01f) -1 else side
+            if (now != side) crossings++
+            side = now
+        }
+        assertTrue("overshoot is too big: $min", min > -0.15f)
+        assertTrue("no overshoot at all: $min", min < -0.03f)
+        assertEquals("it must pass rest exactly once", 1, crossings)
+    }
+
+    @Test
+    fun ovalGrowsWithTheBlobAndNeverExceedsOne() {
+        assertEquals(0f, PerformanceTimeline.oval(0), 0f)
+        assertTrue(PerformanceTimeline.oval(MORPH_MS - 1) in 0.5f..1f)
+        assertEquals(0f, PerformanceTimeline.oval(TOTAL_MS), 0f)
+    }
 }

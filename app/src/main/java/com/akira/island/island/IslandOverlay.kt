@@ -53,6 +53,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import com.hoisly.launcher.ui.performance.PerformanceFx
+import com.hoisly.launcher.ui.performance.PerformanceTimeline
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -415,7 +417,15 @@ fun IslandOverlay(
             exit = if (s.reduceEffects) fadeOut() else scaleOut(islandSpec(s), targetScale = 0.3f, transformOrigin = top) + fadeOut(tween(160)),
         ) {
             CompositionLocalProvider(LocalActivities provides acts.filterNot { it.transient }) {
-                IslandRow(slot, s, primary, showExpanded, lyrics, battery, bubbleVisible, lastSecondary[0], calibrating, onBody, onBubble, onBackdropShape, onBackdropSampler)
+                // Performance mode: while the big oval is drawn it IS the island, so the real pill is hidden (never two shapes).
+                Box(Modifier.graphicsLayer {
+                    val r = body.value
+                    val oval = PerformanceTimeline.blob(PerformanceFx.elapsedMs) > 0.001f &&
+                        r.width > 1f && r.height > 1f && r.height <= 64f * density
+                    alpha = if (oval) 0f else 1f
+                }) {
+                    IslandRow(slot, s, primary, showExpanded, lyrics, battery, bubbleVisible, lastSecondary[0], calibrating, onBody, onBubble, onBackdropShape, onBackdropSampler)
+                }
             }
         }
         if (timedHidden) CameraWakeTarget(s, onBounds = { r ->
