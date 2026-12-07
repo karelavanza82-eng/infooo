@@ -64,6 +64,7 @@ fun GlassClock(
     modifier: Modifier = Modifier,
     fontRes: Int = R.font.hoisly_lock_clock,
     tint: Color = Color.White,
+    aod: Boolean = false,
 ) {
     val context = LocalContext.current
     val typeface = remember(fontRes) {
@@ -111,13 +112,24 @@ fun GlassClock(
                         pad, 2.2.dp.toPx(), liquid, b,
                     ).asImageBitmap()
                     onDrawWithContent {
-                        // The shared renderer, clipped to the digits: clear (Liquid) or blurred (Frosted) wallpaper.
-                        clipPath(clip) { this@onDrawWithContent.drawContent() }
+                        // AOD uses a solid white digit fill; the original relief bitmap remains on top,
+                        // preserving the clock typeface's crisp raised outline without sampling wallpaper.
+                        if (aod) {
+                            clipPath(clip) { drawRect(Color.White) }
+                        } else {
+                            clipPath(clip) { this@onDrawWithContent.drawContent() }
+                        }
                         drawImage(relief, topLeft = Offset(-pad.toFloat(), -pad.toFloat()))
                     }
                 }
                 // The numerals themselves are the glass: no rectangular plate is drawn around them.
-                .glass(RoundedCornerShape(1.dp), tint = tint.copy(alpha = if (liquid) lerp(0.20f, 0.46f, b) else lerp(0.24f, 0.50f, b))),
+                .then(
+                    if (aod) Modifier
+                    else Modifier.glass(
+                        RoundedCornerShape(1.dp),
+                        tint = tint.copy(alpha = if (liquid) lerp(0.20f, 0.46f, b) else lerp(0.24f, 0.50f, b)),
+                    ),
+                ),
         )
     }
 }

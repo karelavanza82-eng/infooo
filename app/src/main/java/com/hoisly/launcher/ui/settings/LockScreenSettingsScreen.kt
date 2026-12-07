@@ -103,6 +103,19 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
         }
         item {
             SettingsCard {
+                SwitchRow(
+                    title = "Aktifkan AOD",
+                    description = "Ketuk layar 2 kali pada Lockscreen Hiosly untuk masuk atau keluar dari AOD. Saat aktif, hanya widget jam yang terlihat.",
+                    checked = prefs.aodEnabled,
+                    onCheckedChange = { enabled ->
+                        LockScreenPreferences.update(context) { it.copy(aodEnabled = enabled) }
+                    },
+                )
+            }
+            SectionFooter("AOD menampilkan jam Hiosly saja dengan latar hitam total. Fitur ini dapat digunakan pada layar IPS maupun OLED.")
+        }
+        item {
+            SettingsCard {
                 NavRow(Icons.Rounded.PlayArrow, "Preview Lock Screen", onClick = {
                     val intent = Intent(context, LockScreenActivity::class.java)
                         .putExtra(LockScreenActivity.EXTRA_PREVIEW, true)

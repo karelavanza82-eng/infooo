@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
  */
 data class LockScreenPreferences(
     val enabled: Boolean = false,
+    /** Show the clock-only always-on display after a double tap on the Hoisly lock screen. */
+    val aodEnabled: Boolean = false,
     /** Legacy field retained for migration only; Lock Screen always follows the Home/System wallpaper. */
     val wallpaperUri: String = "",
     /** 0 = almost fully transparent glass clock, 1 = bright solid white clock. */
@@ -77,6 +79,7 @@ data class LockScreenPreferences(
     companion object {
         private const val FILE = "hoisly_lockscreen"
         private const val KEY_ENABLED = "enabled"
+        private const val KEY_AOD_ENABLED = "aod_enabled_v1"
         private const val KEY_WALLPAPER = "v2_wallpaper_uri"
         private const val KEY_BRIGHTNESS = "v3_clock_brightness"
         private const val KEY_CLOCK_OFFSET = "v4_clock_offset_y"
@@ -122,6 +125,7 @@ data class LockScreenPreferences(
             val d = LockScreenPreferences()
             mutable.value = LockScreenPreferences(
                 enabled = p.getBoolean(KEY_ENABLED, d.enabled),
+                aodEnabled = p.getBoolean(KEY_AOD_ENABLED, d.aodEnabled),
                 wallpaperUri = "",
                 clockBrightness = p.getFloat(KEY_BRIGHTNESS, d.clockBrightness),
                 clockOffsetY = p.getFloat(KEY_CLOCK_OFFSET, d.clockOffsetY),
@@ -166,6 +170,7 @@ data class LockScreenPreferences(
         private fun write(context: Context, n: LockScreenPreferences) {
             context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
                 .putBoolean(KEY_ENABLED, n.enabled)
+                .putBoolean(KEY_AOD_ENABLED, n.aodEnabled)
                 .remove(KEY_WALLPAPER)
                 .putFloat(KEY_BRIGHTNESS, n.clockBrightness)
                 .putFloat(KEY_CLOCK_OFFSET, n.clockOffsetY)

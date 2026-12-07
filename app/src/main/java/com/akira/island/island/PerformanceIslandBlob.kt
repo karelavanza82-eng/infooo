@@ -121,7 +121,10 @@ internal fun PerformanceIslandBlob(body: () -> Rect) {
                 )
             }
         }
-        if (lens > 0.001f) drawRim(shape, (left + right) / 2f, (top + bottom) / 2f, lens)
+        if (lens > 0.001f) {
+            clipPath(shape) { drawGlassReflections(left, top, right, bottom, ms, lens) }
+            drawRim(shape, (left + right) / 2f, (top + bottom) / 2f, lens)
+        }
     }
 }
 
@@ -195,6 +198,88 @@ private fun DrawScope.drawFlare(left: Float, right: Float, y: Float, h: Float, m
         close()
     }
     drawPath(coreLens, core, blendMode = BlendMode.Plus)
+}
+
+/**
+ * Specular reflections inside the lower lens. The reference has a broad soft oval on the
+ * lower-left and a narrow curved highlight following the right/bottom glass wall. They move
+ * only a few pixels over time, giving the performance-only morph a live optical surface.
+ */
+private fun DrawScope.drawGlassReflections(
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+    ms: Long,
+    lens: Float,
+) {
+    val w = right - left
+    val h = bottom - top
+    val drift = sin(ms / 1450f) * w * 0.012f
+    val patchLeft = left + w * 0.12f + drift
+    val patchTop = top + h * 0.67f
+    val patchRight = left + w * 0.49f + drift
+    val patchBottom = top + h * 0.91f
+    drawOval(
+        Brush.radialGradient(
+            colorStops = arrayOf(
+                0f to Color.White.copy(alpha = 0.42f * lens),
+                0.52f to Color.White.copy(alpha = 0.22f * lens),
+                1f to Color.White.copy(alpha = 0.015f * lens),
+            ),
+            center = Offset((patchLeft + patchRight) / 2f, (patchTop + patchBottom) / 2f),
+            radius = (patchRight - patchLeft) * 0.62f,
+        ),
+        topLeft = Offset(patchLeft, patchTop),
+        size = androidx.compose.ui.geometry.Size(patchRight - patchLeft, patchBottom - patchTop),
+    )
+    val patchEdge = Path().apply {
+        moveTo(patchLeft + w * 0.035f, patchTop + h * 0.105f)
+        quadraticTo(
+            (patchLeft + patchRight) / 2f, patchTop - h * 0.015f,
+            patchRight - w * 0.025f, patchTop + h * 0.115f,
+        )
+        quadraticTo(
+            (patchLeft + patchRight) / 2f, patchBottom + h * 0.035f,
+            patchLeft + w * 0.035f, patchTop + h * 0.105f,
+        )
+    }
+    drawPath(
+        patchEdge,
+        Brush.horizontalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.10f * lens),
+                Color.White.copy(alpha = 0.72f * lens),
+                Color.White.copy(alpha = 0.18f * lens),
+            ),
+            startX = patchLeft,
+            endX = patchRight,
+        ),
+        style = Stroke(width = 1.15f * density),
+    )
+
+    // A slim, curved specular line on the opposite wall of the glass bowl.
+    val rightWall = Path().apply {
+        moveTo(left + w * 0.79f, top + h * 0.69f)
+        cubicTo(
+            left + w * 0.93f, top + h * 0.70f,
+            left + w * 0.97f, top + h * 0.82f,
+            left + w * 0.91f, top + h * 0.94f,
+        )
+    }
+    drawPath(
+        rightWall,
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.06f * lens),
+                Color.White.copy(alpha = 0.66f * lens),
+                Color.White.copy(alpha = 0.12f * lens),
+            ),
+            startY = top + h * 0.68f,
+            endY = bottom,
+        ),
+        style = Stroke(width = 1.35f * density),
+    )
 }
 
 /** The thick glass edge of the island: a faint all-round line and a bright, wider one that gathers along the lower half. */

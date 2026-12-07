@@ -90,7 +90,7 @@ object PerformanceTimeline {
     }
 
     /** How far the big island shape has turned from a stadium into a full oval (0..1), used by overlay and shader alike. */
-    fun oval(ms: Long): Float = 0.85f * blob(ms)
+    fun oval(ms: Long): Float = blob(ms)
 
     /** Progress 0..1 of the water ring that travels down the screen while it comes back, or -1 outside the wave. */
     fun ring(ms: Long): Float =
@@ -139,9 +139,9 @@ object PerformanceTimeline {
         Phase.Wave -> 1f - smooth((((ms - WAVE_START) / WAVE_MS.toFloat()) - 0.25f) / 0.6f)
     }
 
-    /** The big island is this much wider than the resting pill, and this much as tall as it is wide (nearly a circle). */
-    const val BLOB_WIDTH_GAIN = 0.30f
-    const val BLOB_HEIGHT_PER_WIDTH = 0.82f
+    /** Performance-only reference geometry: a broad horizontal lens, not a near-circle bubble. */
+    const val BLOB_WIDTH_GAIN = 0.85f
+    const val BLOB_HEIGHT_PER_WIDTH = 0.58f
 
     /**
      * Where, as a share of the big island's height, the black ends and the glass begins: the rainbow flare

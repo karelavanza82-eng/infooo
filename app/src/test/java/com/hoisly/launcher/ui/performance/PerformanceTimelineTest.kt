@@ -106,7 +106,7 @@ class PerformanceTimelineTest {
     }
 
     @Test
-    fun bigIslandIsAnEggNotAFlatPill() {
+    fun performanceIslandMatchesTheBroadHorizontalLensGeometry() {
         val out = FloatArray(5)
         PerformanceTimeline.blobBox(400f, 30f, 680f, 100f, 0f, out)
         assertEquals(400f, out[0], 0.01f)
@@ -115,9 +115,9 @@ class PerformanceTimelineTest {
         PerformanceTimeline.blobBox(400f, 30f, 680f, 100f, 1f, out)
         val w = out[2] - out[0]
         val h = out[3] - out[1]
-        assertTrue(w > 280f * 1.25f)
+        assertTrue(w > 280f * 1.75f)
         assertTrue(h > 70f * 3f)
-        assertTrue("shape is not roundish", h / w > 0.7f && h / w < 0.95f)
+        assertTrue("shape is not the broad reference lens", h / w > 0.50f && h / w < 0.70f)
         assertEquals(h / 2f, out[4], 0.01f)
         assertEquals(540f, (out[0] + out[2]) / 2f, 0.01f)
     }

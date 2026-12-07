@@ -13,6 +13,8 @@ class LockScreenPreferencesTest {
         val d = LockScreenPreferences()
         assertEquals(DEFAULT_CLOCK_BRIGHTNESS, d.clockBrightness, 0f)
         assertEquals("", d.wallpaperUri)
+        assertEquals(false, d.aodEnabled)
+        assertEquals(true, d.copy(aodEnabled = true).normalized().aodEnabled)
     }
 
     @Test fun clockDimensionsAreClamped() {

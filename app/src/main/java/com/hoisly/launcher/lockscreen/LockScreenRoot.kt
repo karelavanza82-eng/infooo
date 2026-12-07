@@ -2,13 +2,17 @@ package com.hoisly.launcher.lockscreen
 
 import com.hoisly.launcher.R
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -178,6 +182,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val scope = rememberCoroutineScope()
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
+    var aodActive by remember { mutableStateOf(false) }
+    LaunchedEffect(prefs.aodEnabled) {
+        if (!prefs.aodEnabled) aodActive = false
+    }
     var showPinGate by remember { mutableStateOf(false) }
     // PIN OFF skips only the app-level PIN gate; it does not disable or replace Android Keyguard.
     // The existing lock-screen exit and Home hand-off still run through the normal unlock action.
@@ -262,6 +270,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     ) {
         BoxWithConstraints(
             Modifier.fillMaxSize().background(Color.Black)
+                .combinedClickable(
+                    enabled = prefs.aodEnabled,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                    onDoubleClick = {
+                        if (prefs.aodEnabled && !showPinGate) aodActive = !aodActive
+                    },
+                )
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
                         onDragEnd = {
@@ -289,6 +306,19 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     onDismiss = { showPinGate = false; actions.openApp(emptyList()) },
                 )
             } else {
+            Crossfade(
+                targetState = aodActive,
+                animationSpec = tween(durationMillis = 220),
+                label = "hoisly-aod-transition",
+            ) { showingAod ->
+                if (showingAod) {
+                    AodClockOnly(
+                        clockText = clock.text,
+                        prefs = prefs,
+                        screenHeight = maxHeight,
+                        topClearance = islandClearance,
+                    )
+                } else {
             val screenHeight = maxHeight
             val current = wallpaper
             // The whole lock screen is a "sheet": it slides up with the finger and its bottom edge is a
@@ -502,6 +532,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     alpha = minOf(1f - lift / fadeDistance, 1f - exitProgress.value).coerceIn(0f, 1f),
                     offsetY = 0f,
                 )
+            }
+                }
             }
             }
         }
