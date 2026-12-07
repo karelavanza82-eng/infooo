@@ -117,6 +117,7 @@ data class LockScreenPreferences(
 
         /** True only while the minimal AOD surface is visible; consumed by the status-bar overlay. */
         @Volatile var aodActive = false
+            private set
         val aodActiveState = MutableStateFlow(false)
 
         fun setAodActive(active: Boolean) {
