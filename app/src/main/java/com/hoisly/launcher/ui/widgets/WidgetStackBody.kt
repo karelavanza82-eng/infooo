@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.hoisly.launcher.data.AppWidgetEntry
 import com.hoisly.launcher.data.PageWidgetEntry
 import com.hoisly.launcher.data.WidgetEntry
+import com.hoisly.launcher.data.WidgetKind
 import com.hoisly.launcher.data.WidgetStackEntry
 import com.hoisly.launcher.ui.shape.ContinuousRoundedShape
 import kotlinx.coroutines.delay
@@ -122,17 +123,25 @@ fun WidgetStackBody(
             val item = entry.items.getOrNull(index) ?: (if (state.wrapping) entry.items.firstOrNull() else null) ?: continue
             val live = index == state.settled
             key(item.id) {
+                val photoPage = item is WidgetEntry && item.kind == WidgetKind.Photo
                 val slide = Modifier
                     .fillMaxSize()
                     .offset { IntOffset(0, ((index - state.position) * state.pageHeight).roundToInt()) }
-                    // Stacking: the widget leaving upwards sinks back a little and dims while the next one
-                    // slides over it. Read in the layer, so it costs no recomposition.
+                    // Photo cards stay at full opacity and scale while moving. Fading/scaling a
+                    // large cropped bitmap against two neighbouring pages caused visible tearing
+                    // and transient double-images during quick Smart Stack swipes.
                     .graphicsLayer {
-                        val behind = (state.position - index).coerceIn(0f, 1f)
-                        val scale = 1f - STACK_SINK * behind
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = 1f - STACK_FADE * behind
+                        if (photoPage) {
+                            scaleX = 1f
+                            scaleY = 1f
+                            alpha = 1f
+                        } else {
+                            val behind = (state.position - index).coerceIn(0f, 1f)
+                            val scale = 1f - STACK_SINK * behind
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 1f - STACK_FADE * behind
+                        }
                     }
                 when {
                     !live -> PageWidgetBody(item, slide, live = false)

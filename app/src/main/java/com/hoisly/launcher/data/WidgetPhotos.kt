@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
+import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -15,6 +16,12 @@ private const val PHOTO_MAX_SIDE = 1080
 
 /** Images chosen for photo widgets, one file per widget in the app's private storage. */
 object WidgetPhotos {
+    // Keep decoded photos in memory while Smart Stack pages move in/out of composition.
+    // This prevents a blank/placeholder frame and repeated disk decoding during fast swipes.
+    private val bitmapCache = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+
     fun file(context: Context, widgetId: String): File =
         File(context.filesDir, "widgets/${widgetId.replace(Regex("[^A-Za-z0-9._-]"), "_")}.jpg")
 
@@ -32,15 +39,20 @@ object WidgetPhotos {
             }
             val target = file(context, widgetId)
             target.parentFile?.mkdirs()
-            target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-        }.isSuccess
+            val saved = target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            if (saved) bitmapCache.put(widgetId, bitmap)
+            saved
+        }.getOrDefault(false)
     }
 
     suspend fun load(context: Context, widgetId: String): Bitmap? = withContext(Dispatchers.IO) {
-        file(context, widgetId).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+        bitmapCache.get(widgetId) ?: file(context, widgetId).takeIf { it.exists() }?.let { image ->
+            BitmapFactory.decodeFile(image.path)?.also { bitmapCache.put(widgetId, it) }
+        }
     }
 
     fun delete(context: Context, widgetId: String) {
+        bitmapCache.remove(widgetId)
         file(context, widgetId).delete()
     }
 }

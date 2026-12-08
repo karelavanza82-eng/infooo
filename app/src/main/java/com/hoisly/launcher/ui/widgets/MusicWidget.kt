@@ -191,8 +191,9 @@ internal fun MusicWidget() {
                     .padding(start = 6.dp)
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF1A2257))
-                    .border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape),
+                    // Translucent glass control: let the widget material and wallpaper show through.
+                    .background(Color.White.copy(alpha = 0.13f))
+                    .border(1.dp, Color.White.copy(alpha = 0.62f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

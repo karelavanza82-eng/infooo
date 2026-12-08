@@ -184,7 +184,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val scope = rememberCoroutineScope()
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
-    var showNewLockEditor by remember { mutableStateOf(false) }
     var aodActive by remember { mutableStateOf(false) }
     LaunchedEffect(prefs.aodEnabled) {
         if (!prefs.aodEnabled) aodActive = false
@@ -227,7 +226,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     }
     LaunchedEffect(notifications.size) { if (notifications.size <= 1) expanded = false }
 
-    val clock = remember(currentTime.hour, currentTime.minute, prefs.is24Hour) { clockParts(currentTime.hour, currentTime.minute, is24Hour = prefs.is24Hour) }
+    val clock = remember(currentTime.hour, currentTime.minute, prefs.is24Hour) { clockParts(currentTime.hour, currentTime.minute, is24Hour = true) }
     val dateText = remember(currentTime.toLocalDate(), prefs.datePattern) {
         val locale = Locale.getDefault()
         SimpleDateFormat(prefs.datePattern, locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
@@ -285,8 +284,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {},
-                    // Open the new independent editor; do not route into the legacy customizer.
-                    onLongClick = { showNewLockEditor = true },
+                    // Long-press no longer opens any lock-screen customization UI.
+                    onLongClick = {},
                     onDoubleClick = {
                         if (prefs.aodEnabled && !showPinGate) aodActive = !aodActive
                     },
@@ -476,8 +475,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         )
                     } else {
                         GlassClock(
-                            (if (prefs.clockVertical) clock.text.replace(":", "\n") else clock.text), prefs.clockBrightness,
-                            Modifier.fillMaxWidth(prefs.clockWidthFraction).height(screenHeight * prefs.clockHeightFraction * (if (expanded) (0.24f / 0.36f) else 1f))
+                            clock.text, prefs.clockBrightness,
+                            Modifier.fillMaxWidth(DEFAULT_CLOCK_WIDTH_FRACTION).height(screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION * (if (expanded) (0.24f / 0.36f) else 1f))
                                 .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
                             fontRes = when (prefs.clockFont) {
                                 "sf" -> R.font.lock_sf_ui
@@ -553,6 +552,5 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             }
         }
     }
-    if (showNewLockEditor) LockScreenQuickEditor(onDismiss = { showNewLockEditor = false })
 }
 
