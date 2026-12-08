@@ -124,7 +124,7 @@ class LockActions(
  * type name, glass music widget, stacked scrolling notifications on blurred wallpaper, fingerprint
  * ring (removed), flashlight / "● N Notification" / camera and the home bar.
  *
- * The lock-screen appearance is fixed; customization controls are intentionally unavailable.
+ * Hold the lock screen to open the customise studio (clock, date, shortcuts and widgets, notifications).
  */
 @Composable
 fun HoislyLockScreen(
@@ -192,6 +192,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         onDispose { LockScreenPreferences.setAodActive(false) }
     }
     var showPinGate by remember { mutableStateOf(false) }
+    var showEditor by remember { mutableStateOf(false) }
     // PIN OFF skips only the app-level PIN gate; it does not disable or replace Android Keyguard.
     // The existing lock-screen exit and Home hand-off still run through the normal unlock action.
     val requestUnlock = {
@@ -277,13 +278,24 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         LocalGlassSource provides lockGlassSource,
         LocalGlassStyle provides lockGlassStyle,
     ) {
+        if (showEditor) {
+            LockScreenVisualEditor(
+                prefs = prefs,
+                onWallpaper = {},
+                onDismiss = { showEditor = false },
+                onToggleTorch = actions.toggleTorch,
+                onCamera = actions.openCamera,
+            )
+        }
         BoxWithConstraints(
             Modifier.fillMaxSize().background(Color.Black)
                 .combinedClickable(
-                    enabled = prefs.aodEnabled,
+                    enabled = true,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {},
+                    // Hold the lock screen to customise it (like iOS): clock, date, shortcuts / widgets, notifications.
+                    onLongClick = { if (!showPinGate && !exiting && !aodActive) showEditor = true },
                     onDoubleClick = {
                         if (prefs.aodEnabled && !showPinGate) aodActive = !aodActive
                     },
@@ -517,6 +529,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         showHello = prefs.showHello,
                         shortcutApp1 = prefs.shortcutApp1,
                         shortcutApp2 = prefs.shortcutApp2,
+                        showBattery = prefs.showWidgets,
                     )
                 } else {
                     PresetBottomControls(

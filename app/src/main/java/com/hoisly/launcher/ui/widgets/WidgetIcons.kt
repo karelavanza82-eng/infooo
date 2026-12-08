@@ -8,7 +8,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.FormatQuote
-import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.NearMe
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Photo
 import androidx.compose.material3.Icon
@@ -46,7 +47,8 @@ fun KindIcon(kind: WidgetKind, size: Dp) {
         WidgetKind.Suggestions -> GlyphTile(Icons.Rounded.Apps, size, Color.White, Color(0xFF0A84FF))
         WidgetKind.Music -> GlyphTile(Icons.Rounded.MusicNote, size, Color(0xFF111A4A), Color.White)
         WidgetKind.Quote -> GlyphTile(Icons.Rounded.FormatQuote, size, Color(0xFF6A1B9A), Color.White)
-        WidgetKind.ColorDay -> GlyphTile(Icons.Rounded.Palette, size, Color(0xFFFF6F00), Color.White)
+        WidgetKind.SunProgress -> GlyphTile(Icons.Rounded.WbSunny, size, Color(0xFF3D5A80), Color(0xFFFFD60A))
+        WidgetKind.Prayer -> GlyphTile(Icons.Rounded.NearMe, size, Color(0xFF2E6B50), Color.White)
         else -> GlyphTile(Icons.Rounded.Apps, size, Color(0xFF455A64), Color.White)
     }
 }

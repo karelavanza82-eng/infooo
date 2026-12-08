@@ -46,7 +46,26 @@ enum class IconBadge { None, Shown, Hidden }
  * one app's change recomposes that icon alone. Null in [LocalBadges] while badges are off.
  */
 @Stable
-class BadgeSource(val counts: State<Map<String, Long>>, val style: BadgeStyle)
+class BadgeSource(val counts: State<Map<String, Long>>, val style: BadgeStyle, val palette: BadgePalette? = null)
+
+/**
+ * Colours of a badge that follows the system (wallpaper) colour: a light, vivid box and a number in
+ * the same hue that is always much darker than the box. `null` palette = the classic red badge.
+ */
+@androidx.compose.runtime.Immutable
+data class BadgePalette(val box: Int, val text: Int)
+
+/** Palette for the "system colour" badge from the wallpaper's main colour (ARGB); grey wallpapers give a neutral badge. */
+fun systemBadgePalette(wallpaperColor: Int?): BadgePalette {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(wallpaperColor ?: 0xFF8E8E93.toInt(), hsv)
+    val chromatic = hsv[1] > 0.12f
+    val boxSat = if (chromatic) hsv[1].coerceIn(0.45f, 0.85f) else 0f
+    val textSat = if (chromatic) (hsv[1] + 0.15f).coerceIn(0.6f, 1f) else 0f
+    val box = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], boxSat, 0.93f))
+    val text = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], textSat, 0.20f))
+    return BadgePalette(box, text)
+}
 
 val LocalBadges = staticCompositionLocalOf<BadgeSource?> { null }
 
@@ -79,7 +98,7 @@ fun groupBadgeModifier(apps: List<AppInfo>, name: String, badge: IconBadge): Mod
     val badges = LocalBadges.current.takeIf { badge != IconBadge.None } ?: return Modifier
     val keys = remember(apps) { apps.map { it.badgeKey } }
     val count = if (badge == IconBadge.Shown) badgeCount(badges, keys) else 0
-    val drawn = Modifier.notificationBadge(count, badges.style == BadgeStyle.Dot)
+    val drawn = Modifier.notificationBadge(count, badges.style == BadgeStyle.Dot, badges.palette)
     if (count == 0L) return drawn
     val description = pluralStringResource(R.plurals.icon_badge_description, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), name, count)
     return drawn.semantics { contentDescription = description }
@@ -91,11 +110,11 @@ fun groupBadgeModifier(apps: List<AppInfo>, name: String, badge: IconBadge): Mod
  * buffer, nothing added to the cached icon bitmap. Appears and disappears with a short scale
  * animation (system animator duration scale applies); costs nothing before the first count.
  */
-fun Modifier.notificationBadge(count: Long, dot: Boolean): Modifier = this then BadgeElement(count, dot)
+fun Modifier.notificationBadge(count: Long, dot: Boolean, palette: BadgePalette? = null): Modifier = this then BadgeElement(count, dot, palette)
 
-private data class BadgeElement(val count: Long, val dot: Boolean) : ModifierNodeElement<BadgeNode>() {
-    override fun create(): BadgeNode = BadgeNode(count, dot)
-    override fun update(node: BadgeNode): Unit = node.update(count, dot)
+private data class BadgeElement(val count: Long, val dot: Boolean, val palette: BadgePalette?) : ModifierNodeElement<BadgeNode>() {
+    override fun create(): BadgeNode = BadgeNode(count, dot, palette)
+    override fun update(node: BadgeNode): Unit = node.update(count, dot, palette)
     override fun InspectorInfo.inspectableProperties() {
         name = "notificationBadge"
         properties["count"] = count
@@ -103,17 +122,18 @@ private data class BadgeElement(val count: Long, val dot: Boolean) : ModifierNod
     }
 }
 
-private class BadgeNode(private var count: Long, private var dot: Boolean) : Modifier.Node(), DrawModifierNode {
+private class BadgeNode(private var count: Long, private var dot: Boolean, private var palette: BadgePalette?) : Modifier.Node(), DrawModifierNode {
     /** Last count above zero, still drawn while the badge shrinks away. */
     private var shown = count
     /** Created with the first count; a badge already there when the icon appears doesn't animate. */
     private var scale: Animatable<Float, AnimationVector1D>? = if (count > 0) Animatable(1f) else null
 
-    fun update(count: Long, dot: Boolean) {
+    fun update(count: Long, dot: Boolean, palette: BadgePalette?) {
         if (count > 0) shown = count
-        val changed = this.count != count || this.dot != dot
+        val changed = this.count != count || this.dot != dot || this.palette != palette
         this.count = count
         this.dot = dot
+        this.palette = palette
         val target = if (count > 0) 1f else 0f
         val current = scale ?: if (count > 0) Animatable(0f).also { scale = it } else null
         if (current != null && current.targetValue != target) {
@@ -129,7 +149,11 @@ private class BadgeNode(private var count: Long, private var dot: Boolean) : Mod
         val icon = size.minDimension
         val height = icon * if (dot) Tokens.BadgeDotRatio else Tokens.BadgeSizeRatio
         val text = if (dot) null else badgeText(shown)
-        val paint = BadgePaint.apply { textSize = height * Tokens.BadgeTextRatio }
+        val colors = palette
+        val paint = BadgePaint.apply {
+            textSize = height * Tokens.BadgeTextRatio
+            color = colors?.text ?: Tokens.BadgeText.toArgb()
+        }
         val textWidth = text?.let(paint::measureText) ?: 0f
         val width = if (text == null || text.length == 1) height else maxOf(height, textWidth + height * Tokens.BadgePaddingRatio * 2)
         // The badge pokes out past the corner by the same share of the icon on both axes.
@@ -139,7 +163,7 @@ private class BadgeNode(private var count: Long, private var dot: Boolean) : Mod
         val center = Offset(left + width / 2, top + height / 2)
         scale(progress, pivot = center) {
             val radius = CornerRadius(height / 2)
-            drawRoundRect(Tokens.BadgeColor, Offset(left, top), Size(width, height), radius)
+            drawRoundRect(if (colors != null) androidx.compose.ui.graphics.Color(colors.box) else Tokens.BadgeColor, Offset(left, top), Size(width, height), radius)
             val stroke = icon * Tokens.BadgeStrokeRatio
             drawRoundRect(Tokens.BadgeStroke, Offset(left, top), Size(width, height), radius, style = Stroke(stroke))
             if (text != null) {

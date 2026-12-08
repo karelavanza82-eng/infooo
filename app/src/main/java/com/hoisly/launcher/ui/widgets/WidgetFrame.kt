@@ -39,8 +39,6 @@ import com.hoisly.launcher.data.AppInfo
 import com.hoisly.launcher.data.CalendarEvent
 import com.hoisly.launcher.data.WeatherCondition
 import com.hoisly.launcher.data.WeatherState
-import com.hoisly.launcher.data.HIOSLY_1
-import com.hoisly.launcher.data.HIOSLY_2
 import com.hoisly.launcher.data.WidgetEntry
 import com.hoisly.launcher.data.WidgetKind
 import com.hoisly.launcher.data.WidgetSize
@@ -90,17 +88,19 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
     val currentGlass = LocalGlassStyle.current
     val wallpaperTint = rememberWallpaperTint()
     val widgetGlass = when (entry.visualStyle) {
-        WidgetVisualStyle.LiquidGlass -> currentGlass.copy(
+        WidgetVisualStyle.LiquidGlass, WidgetVisualStyle.LiquidDark, WidgetVisualStyle.LiquidLight -> currentGlass.copy(
             mode = GlassMode.Liquid,
             tintAlpha = 0.018f,
             fallback = Color.White.copy(alpha = 0.035f),
         )
         // Auto is the classic Hiosly FROSTED blur (never the Liquid lens - that is what "Liquid Glass" is for).
-        WidgetVisualStyle.Auto -> currentGlass.copy(mode = GlassMode.Frosted)
+        WidgetVisualStyle.Auto, WidgetVisualStyle.FrostedDark, WidgetVisualStyle.FrostedLight -> currentGlass.copy(mode = GlassMode.Frosted)
         else -> currentGlass
     }
     val foreground = when {
-        entry.visualStyle == WidgetVisualStyle.Light -> Color(0xFF17181C)
+        entry.visualStyle == WidgetVisualStyle.Light ||
+            entry.visualStyle == WidgetVisualStyle.FrostedLight ||
+            entry.visualStyle == WidgetVisualStyle.LiquidLight -> Color(0xFF17181C)
         // Auto: very light wallpapers get dark text, everything else white.
         entry.visualStyle == WidgetVisualStyle.Auto && wallpaperTint.luminance() > 0.72f -> Color(0xFF17181C)
         else -> Color.White
@@ -130,24 +130,17 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
 @Composable
 private fun WidgetContent(entry: WidgetEntry) {
     when (entry.kind) {
-        WidgetKind.Clock -> when {
-            entry.variant == HIOSLY_2 -> TimeProgressWidget(entry.size)
-            entry.size == WidgetSize.Small -> AnalogClockWidget()
-            else -> WorldClockWidget()
-        }
+        WidgetKind.Clock -> if (entry.size == WidgetSize.Small) AnalogClockWidget() else WorldClockWidget()
         WidgetKind.BoldClock -> BoldClockWidget(entry)
-        WidgetKind.Calendar -> when {
-            entry.variant == HIOSLY_2 -> CountdownWidget(entry.size)
-            entry.size == WidgetSize.Small -> MonthWidget()
-            else -> UpNextWidget()
-        }
-        WidgetKind.Weather -> if (entry.variant == HIOSLY_2) MinimalWeatherWidget(entry.size) else WeatherWidget(entry.size)
+        WidgetKind.Calendar -> if (entry.size == WidgetSize.Small) MonthWidget() else UpNextWidget()
+        WidgetKind.Weather -> WeatherWidget(entry.size)
         WidgetKind.Photo -> PhotoWidget(entry)
         WidgetKind.Battery -> BatteryWidget()
         WidgetKind.Suggestions -> SuggestionsWidget(entry.size)
         WidgetKind.Music -> MusicWidget()
-        WidgetKind.Quote -> QuoteWidget(entry.size)
-        WidgetKind.ColorDay -> ColorDayWidget(entry.size)
+        WidgetKind.Quote -> QuoteWidget(entry.size, entry.quoteText, entry.quoteAuthor)
+        WidgetKind.SunProgress -> SunProgressWidget(entry.size)
+        WidgetKind.Prayer -> PrayerWidget(entry.size)
     }
 }
 
@@ -156,18 +149,24 @@ private fun Modifier.widgetBackground(entry: WidgetEntry, shape: ContinuousRound
     entry.kind == WidgetKind.BoldClock -> this
     else -> when (entry.visualStyle) {
     WidgetVisualStyle.LiquidGlass -> glass(shape, tint = Color.White.copy(alpha = 0.018f))
+    // Dark / light versions of the two glass materials: same glass, a dark or a light veil on top.
+    WidgetVisualStyle.LiquidDark -> glass(shape, tint = Color(0xFF0B0D12).copy(alpha = 0.34f))
+    WidgetVisualStyle.LiquidLight -> glass(shape, tint = Color.White.copy(alpha = 0.40f))
+    WidgetVisualStyle.FrostedDark -> glass(shape, tint = Color(0xFF101216).copy(alpha = 0.55f))
+    WidgetVisualStyle.FrostedLight -> glass(shape, tint = Color.White.copy(alpha = 0.55f))
     // Blurred glass whose tint is the wallpaper's main colour.
     WidgetVisualStyle.Auto -> glass(shape, tint = LocalWidgetTint.current.copy(alpha = 0.34f))
     WidgetVisualStyle.Light -> background(Color(0xFFF4F5F8), shape).shapeBorder(1.dp, Color.White.copy(alpha = 0.9f), shape)
     WidgetVisualStyle.Dark -> when (entry.kind) {
         WidgetKind.Suggestions -> glass(shape, tint = Color.White.copy(alpha = 0.06f))
-        WidgetKind.Weather -> if (entry.variant == HIOSLY_2) {
-            background(Brush.verticalGradient(listOf(Color(0xFF202020), Color(0xFF000000))), shape).shapeBorder(1.dp, WidgetStroke, shape)
-        } else {
+        WidgetKind.Weather -> {
             val forecast = LocalWidgetEnvironment.current.weather.forecast
             background(weatherBrush(forecast?.condition, forecast?.isDay ?: false), shape)
                 .shapeBorder(1.dp, WidgetStroke, shape)
         }
+        // Sky that follows day / night at the weather place, and a deep green card for the prayer times.
+        WidgetKind.SunProgress -> background(sunSkyBrush(), shape).shapeBorder(1.dp, WidgetStroke, shape)
+        WidgetKind.Prayer -> background(prayerBrush(), shape).shapeBorder(1.dp, PrayerStroke, shape)
         else -> background(Tokens.WidgetBackground, shape).shapeBorder(1.dp, WidgetStroke, shape)
     }
     }
@@ -218,7 +217,8 @@ val WidgetKind.titleRes: Int
         WidgetKind.Suggestions -> R.string.widget_suggestions
         WidgetKind.Music -> R.string.widget_music
         WidgetKind.Quote -> R.string.widget_quote
-        WidgetKind.ColorDay -> R.string.widget_colorday
+        WidgetKind.SunProgress -> R.string.widget_sun
+        WidgetKind.Prayer -> R.string.widget_prayer
     }
 
 val WidgetKind.descriptionRes: Int
@@ -232,24 +232,17 @@ val WidgetKind.descriptionRes: Int
         WidgetKind.Suggestions -> R.string.widget_suggestions_description
         WidgetKind.Music -> R.string.widget_music_description
         WidgetKind.Quote -> R.string.widget_quote_description
-        WidgetKind.ColorDay -> R.string.widget_colorday_description
+        WidgetKind.SunProgress -> R.string.widget_sun_description
+        WidgetKind.Prayer -> R.string.widget_prayer_description
     }
 
-/** Name of one size variant, e.g. "World Clock" or "Hourly Outlook". [variant] 2 = the Hiosly 2 design of the kind. */
-fun variantTitleRes(kind: WidgetKind, size: WidgetSize, variant: Int = HIOSLY_1): Int = when {
-    variant == HIOSLY_2 && kind == WidgetKind.Clock -> R.string.widget_variant2_clock
-    variant == HIOSLY_2 && kind == WidgetKind.Calendar -> R.string.widget_variant2_calendar
-    variant == HIOSLY_2 && kind == WidgetKind.Weather -> R.string.widget_variant2_weather
-    else -> variantTitleRes1(kind, size)
-}
+/** Name of one size variant, e.g. "World Clock" or "Hourly Outlook". [variant] is kept for old call sites (one design left). */
+@Suppress("UNUSED_PARAMETER")
+fun variantTitleRes(kind: WidgetKind, size: WidgetSize, variant: Int = 1): Int = variantTitleRes1(kind, size)
 
-/** Description of a kind; the Hiosly 2 design of a kind has its own. */
-fun descriptionResFor(kind: WidgetKind, variant: Int = HIOSLY_1): Int = when {
-    variant == HIOSLY_2 && kind == WidgetKind.Clock -> R.string.widget_variant2_clock_description
-    variant == HIOSLY_2 && kind == WidgetKind.Calendar -> R.string.widget_variant2_calendar_description
-    variant == HIOSLY_2 && kind == WidgetKind.Weather -> R.string.widget_variant2_weather_description
-    else -> kind.descriptionRes
-}
+/** Description of a kind. */
+@Suppress("UNUSED_PARAMETER")
+fun descriptionResFor(kind: WidgetKind, variant: Int = 1): Int = kind.descriptionRes
 
 private fun variantTitleRes1(kind: WidgetKind, size: WidgetSize): Int = when (kind) {
     WidgetKind.Clock -> if (size == WidgetSize.Small) R.string.widget_variant_clock else R.string.widget_variant_world_clock
@@ -269,7 +262,8 @@ private fun variantTitleRes1(kind: WidgetKind, size: WidgetSize): Int = when (ki
     WidgetKind.Suggestions -> R.string.widget_variant_app_suggestion
     WidgetKind.Music -> R.string.widget_variant_music
     WidgetKind.Quote -> R.string.widget_variant_quote
-    WidgetKind.ColorDay -> R.string.widget_variant_colorday
+    WidgetKind.SunProgress -> R.string.widget_variant_sun
+    WidgetKind.Prayer -> R.string.widget_variant_prayer
 }
 
 // endregion

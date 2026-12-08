@@ -49,6 +49,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -72,6 +77,8 @@ internal fun LockScreenVisualEditor(
     onDismiss: () -> Unit,
     onToggleTorch: () -> Unit,
     onCamera: () -> Unit,
+    /** Open straight on the widget picker (used by the settings search). */
+    startOnWidgets: Boolean = false,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -108,7 +115,7 @@ internal fun LockScreenVisualEditor(
         if (uri != null) LockWallpaperInstaller.installAsync(context, uri)
     }
     // Never reset a user's saved clock choices when opening the editor.
-    var page by remember { mutableStateOf(StudioPage.CLOCK) }
+    var page by remember { mutableStateOf(if (startOnWidgets) StudioPage.WIDGETS else StudioPage.CLOCK) }
     var shortcutTab by remember { mutableStateOf("Kontrol") }
     var datePattern by remember { mutableStateOf(prefs.datePattern) }
     var customDateOrder by remember { mutableStateOf(listOf("Hari", "Tanggal", "Bulan", "Tahun")) }
@@ -215,6 +222,21 @@ internal fun LockScreenVisualEditor(
                     }
                     }
                 }
+                Spacer(Modifier.height(10.dp))
+                // The same widget slot as the real lock screen (bottom right): tap the logos to change the widget.
+                Row(
+                    Modifier.clip(RoundedCornerShape(24.dp))
+                        .background(Color.Black.copy(alpha = .18f))
+                        .border(1.dp, Color.White.copy(alpha = if (page == StudioPage.WIDGETS) .85f else .35f), RoundedCornerShape(24.dp))
+                        .clickable { page = StudioPage.WIDGETS }
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (prefs.showHello) LockHelloWidget(height = 38.dp)
+                    else ShortcutLogos(prefs.shortcutApp1, prefs.shortcutApp2, 32.dp)
+                }
+                Text("KETUK LOGO UNTUK GANTI WIDGET", color = Color.White.copy(alpha = .6f), fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp, modifier = Modifier.padding(top = 4.dp))
                 Spacer(Modifier.height(12.dp))
                 Text(
                     if (page == StudioPage.HOME) "PILIH BAGIAN LAYAR KUNCI UNTUK DIATUR" else "KETUK JAM UNTUK KEMBALI KE PENGATURAN JAM",
@@ -370,17 +392,38 @@ internal fun LockScreenVisualEditor(
                         }
                     }
                     StudioPage.WIDGETS -> {
-                        EditorLabel("WIDGET YANG TERSEDIA")
-                        SwitchCustomizerRow("Baterai perangkat", prefs.showWidgets) { v ->
-                            LockScreenPreferences.update(context) { it.copy(showWidgets = v) }
+                        // Opened by tapping the logos under the clock: pick the widget right here, with a picture of each.
+                        EditorLabel("WIDGET DI KANAN BAWAH")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            WidgetPickCard("Hello", prefs.showHello, Modifier.weight(1f), onClick = {
+                                LockScreenPreferences.update(context) { it.copy(showHello = true) }
+                            }) { LockHelloWidget(height = 34.dp) }
+                            WidgetPickCard("Spotify & TikTok", !prefs.showHello, Modifier.weight(1f), onClick = {
+                                LockScreenPreferences.update(context) { it.copy(showHello = false) }
+                            }) { ShortcutLogos(prefs.shortcutApp1, prefs.shortcutApp2, 30.dp) }
                         }
-                        SwitchCustomizerRow("Widget hello", prefs.showHello) { v ->
-                            LockScreenPreferences.update(context) { it.copy(showHello = v) }
+                        if (!prefs.showHello) {
+                            Text("Ketuk untuk mengganti aplikasi pintasan:", color = Color.White.copy(alpha = .75f), fontSize = 12.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ChoiceBox(if (prefs.shortcutApp1.isBlank()) "Kiri: Spotify" else "Kiri: " + (loadShortcutLabel(context, prefs.shortcutApp1) ?: "?"), false, Modifier.weight(1f)) { pickingShortcut = 1 }
+                                ChoiceBox(if (prefs.shortcutApp2.isBlank()) "Kanan: TikTok" else "Kanan: " + (loadShortcutLabel(context, prefs.shortcutApp2) ?: "?"), false, Modifier.weight(1f)) { pickingShortcut = 2 }
+                            }
                         }
-                        SwitchCustomizerRow("Pemutar musik", prefs.showMusic) { v ->
-                            LockScreenPreferences.update(context) { it.copy(showMusic = v) }
+                        EditorLabel("WIDGET TAMBAHAN")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            WidgetPickCard("Baterai", prefs.showWidgets, Modifier.weight(1f), onClick = {
+                                LockScreenPreferences.update(context) { it.copy(showWidgets = !prefs.showWidgets) }
+                            }) { BatteryPreview() }
+                            WidgetPickCard("Pemutar musik", prefs.showMusic, Modifier.weight(1f), onClick = {
+                                LockScreenPreferences.update(context) { it.copy(showMusic = !prefs.showMusic) }
+                            }) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(30.dp))
+                                    Icon(Icons.Rounded.FastForward, null, tint = Color.White, modifier = Modifier.size(26.dp))
+                                }
+                            }
                         }
-                        Text("Widget ditampilkan jika data perangkat tersedia. Musik memakai sesi media aktif; tidak ada data cuaca atau musik contoh yang dibuat-buat.",
+                        Text("Widget ditampilkan jika data perangkat tersedia. Musik memakai sesi media aktif.",
                             color = Color.White.copy(alpha = .68f), fontSize = 12.sp)
                     }
                     StudioPage.NOTIFICATIONS -> {
@@ -415,6 +458,44 @@ internal fun LockScreenVisualEditor(
     }
 }
 
+
+@Composable
+private fun ShortcutLogos(app1: String, app2: String, height: androidx.compose.ui.unit.Dp) {
+    val context = LocalContext.current
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        listOf(app1 to R.drawable.lock_ic_spotify, app2 to R.drawable.lock_ic_tiktok).forEach { (pkg, res) ->
+            val icon = remember(pkg) { if (pkg.isBlank()) null else loadShortcutIcon(context, pkg) }
+            if (icon != null) Image(icon, null, Modifier.size(height).clip(CircleShape))
+            else Image(painterResource(res), null, Modifier.height(height), contentScale = ContentScale.Fit)
+        }
+    }
+}
+
+/** A widget choice with a picture of the widget, not only its name. */
+@Composable
+private fun WidgetPickCard(title: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit, preview: @Composable () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = if (selected) .20f else .08f))
+            .then(if (selected) Modifier.border(1.5.dp, Color.White, RoundedCornerShape(16.dp)) else Modifier)
+            .clickable(onClick = onClick).padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) { preview() }
+        Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun BatteryPreview() {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(32.dp, 15.dp).border(1.5.dp, Color.White, RoundedCornerShape(4.dp)).padding(2.dp)) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(.8f).clip(RoundedCornerShape(2.dp)).background(Color.White))
+        }
+        Text("80%", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
 
 @Composable
 private fun StudioDestination(title: String, description: String, glyph: String, onClick: () -> Unit) {

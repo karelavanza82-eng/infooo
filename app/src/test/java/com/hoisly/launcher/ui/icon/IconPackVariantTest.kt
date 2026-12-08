@@ -30,6 +30,12 @@ class IconPackVariantTest {
     }
 
     @Test
+    fun hoisly2FrostedIsABundledVariantOfItsOwn() {
+        assertEquals(IosIconPack.Variant.Frosted, IosIconPack.Variant.fromId("hoisly:ios-frosted"))
+        assertTrue(IosIconPack.Variant.entries.size >= 2)
+    }
+
+    @Test
     fun iconScaleReachesThreeHundredPercent() {
         assertEquals(3f, SettingsState.MAX_ICON_SCALE)
         assertEquals(3f, SettingsState(iconScale = 9f).sanitized().iconScale)

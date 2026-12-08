@@ -199,8 +199,10 @@ class IconLoader(
                 ?: when {
                     external -> mapping?.let { loadThirdPartyIcon(it, pack!!, app, spec, sizePx) }
                         ?: own(app.info.getIcon(density), spec)
+                    // Every app changes: those without pack art are redrawn from their own icon as the same single-colour
+                    // glyph. No edge highlight here, or it would count as part of the glyph and spoil its size.
                     variant != null -> IosIconPack.load(resources, app.packageName, sizePx, variant)
-                        ?: IosIconPack.whiten(own(app.info.getIcon(density), spec.copy(style = IconStyle.Plain)))
+                        ?: IosIconPack.whiten(own(app.info.getIcon(density), spec.copy(style = IconStyle.Plain, edge = false)), variant)
                     else -> IosIconPack.load(resources, app.packageName, sizePx) ?: own(app.info.getIcon(density), spec)
                 }
             if (!mappingFailed && liveSuffixes.any(key::contains)) cache.put(key, icon)

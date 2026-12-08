@@ -74,7 +74,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hoisly.launcher.ui.theme.LocalAccent
 import com.hoisly.launcher.data.HIOSLY_1
-import com.hoisly.launcher.data.HIOSLY_2
 import com.hoisly.launcher.data.WidgetEntry
 import com.hoisly.launcher.data.WidgetKind
 import com.hoisly.launcher.data.WidgetSize
@@ -251,25 +250,19 @@ private fun FeaturedPreview(kind: WidgetKind, size: WidgetSize, onClick: () -> U
         Spacer(Modifier.height(8.dp))
         Text(stringResource(kind.titleRes), color = Tokens.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Text(
-            stringResource(variantTitleRes(kind, size)) + if (kind.hasHiosly2) " · Hiosly 1 / 2" else "",
+            stringResource(variantTitleRes(kind, size)),
             color = Tokens.TextSecondary, fontSize = 11.sp, maxLines = 1,
         )
     }
 }
 
-/**
- * The sizes of one widget, swiped like iOS, and the button that adds the shown one. A kind with two designs shows
- * "Hiosly 1" (the built-in one) and "Hiosly 2" (the new one) above the Light / Dark / Liquid Glass / Auto choice;
- * the style choice works the same for both.
- */
+/** The sizes of one widget, swiped like iOS, with the Light / Dark / Liquid Glass / Auto choice and the button that adds the shown one. */
 @Composable
 private fun KindDetail(kind: WidgetKind, onAdd: (WidgetSize, WidgetVisualStyle, Int) -> Unit, onBack: () -> Unit, onClose: () -> Unit) {
-    var variant by remember(kind) { mutableStateOf(HIOSLY_1) }
-    val sizes = kind.sizesFor(variant)
+    val variant = HIOSLY_1
+    val sizes = kind.sizes
     val pager = rememberPagerState { sizes.size }
     var visualStyle by remember(kind) { mutableStateOf(WidgetVisualStyle.Dark) }
-    // Another design can have fewer sizes: start again from its first one.
-    LaunchedEffect(variant) { pager.scrollToPage(0) }
     val size = sizes[pager.currentPage.coerceIn(0, sizes.lastIndex)]
     GalleryDetail(
         icon = { KindIcon(kind, 40.dp) },
@@ -279,10 +272,7 @@ private fun KindDetail(kind: WidgetKind, onAdd: (WidgetSize, WidgetVisualStyle, 
         pager = pager,
         onAdd = { onAdd(size, visualStyle, variant) },
         stylePicker = {
-            Column {
-                if (kind.hasHiosly2) WidgetVariantPicker(variant) { variant = it }
-                WidgetStylePicker(visualStyle) { visualStyle = it }
-            }
+            WidgetStylePicker(visualStyle) { visualStyle = it }
         },
         onBack = onBack,
         onClose = onClose,
@@ -405,44 +395,36 @@ internal fun GalleryRow(icon: @Composable () -> Unit, title: String, onClick: ()
 
 private fun previewEntry(kind: WidgetKind, size: WidgetSize, style: WidgetVisualStyle = WidgetVisualStyle.Dark, variant: Int = HIOSLY_1) = WidgetEntry("preview-${kind.name}-${size.name}-${style.name}-$variant", kind, size, photo = null, visualStyle = style, variant = variant)
 
-/** "Hiosly 1" (the built-in widget) and "Hiosly 2" (the new design), shown above the style choice. */
-@Composable
-private fun WidgetVariantPicker(selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(HIOSLY_1 to "Hiosly 1", HIOSLY_2 to "Hiosly 2").forEach { (value, label) ->
-            val active = selected == value
-            Box(
-                Modifier.weight(1f).height(38.dp).clip(CircleShape)
-                    .background(if (active) LocalAccent.current.primary else Color.White.copy(alpha = 0.08f))
-                    .clickable { onSelect(value) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    color = if (active) LocalAccent.current.onPrimary else Tokens.TextPrimary,
-                    fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-    }
-}
-
 @Composable
 private fun WidgetStylePicker(selected: WidgetVisualStyle, onSelect: (WidgetVisualStyle) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        WidgetVisualStyle.entries.forEach { style ->
-            val active = selected == style
-            Box(
-                Modifier.weight(1f).height(38.dp).clip(CircleShape)
-                    .background(if (active) LocalAccent.current.primary else Color.White.copy(alpha = 0.08f))
-                    .clickable { onSelect(style) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    when (style) { WidgetVisualStyle.Light -> "Light"; WidgetVisualStyle.Dark -> "Dark"; WidgetVisualStyle.LiquidGlass -> "Liquid Glass"; WidgetVisualStyle.Auto -> "Otomatis" },
-                    color = if (active) LocalAccent.current.onPrimary else Tokens.TextPrimary,
-                    fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                )
+    // Eight looks in two rows: the flat Light / Dark / Auto, then Frosted and Liquid glass in dark and light.
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        WidgetVisualStyle.entries.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { style ->
+                    val active = selected == style
+                    Box(
+                        Modifier.weight(1f).height(38.dp).clip(CircleShape)
+                            .background(if (active) LocalAccent.current.primary else Color.White.copy(alpha = 0.08f))
+                            .clickable { onSelect(style) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            when (style) {
+                                WidgetVisualStyle.Light -> "Light"
+                                WidgetVisualStyle.Dark -> "Dark"
+                                WidgetVisualStyle.LiquidGlass -> "Liquid"
+                                WidgetVisualStyle.Auto -> "Otomatis"
+                                WidgetVisualStyle.FrostedDark -> "Frosted Gelap"
+                                WidgetVisualStyle.FrostedLight -> "Frosted Terang"
+                                WidgetVisualStyle.LiquidDark -> "Liquid Gelap"
+                                WidgetVisualStyle.LiquidLight -> "Liquid Terang"
+                            },
+                            color = if (active) LocalAccent.current.onPrimary else Tokens.TextPrimary,
+                            fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        )
+                    }
+                }
             }
         }
     }

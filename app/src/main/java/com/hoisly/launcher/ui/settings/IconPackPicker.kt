@@ -199,6 +199,18 @@ internal fun IconPackPicker(
                             onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onSelect(white.id) },
                         )
                     }
+                    item {
+                        val frosted = IosIconPack.Variant.Frosted
+                        PackCard(
+                            pack = frosted.id,
+                            title = frosted.title,
+                            subtitle = frosted.subtitle,
+                            badge = null,
+                            apps = apps,
+                            selected = IosIconPack.Variant.fromId(selected) == frosted,
+                            onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onSelect(frosted.id) },
+                        )
+                    }
                     item { SectionLabel("TERPASANG DI HP") }
                     if (packs.isEmpty()) {
                         item {
@@ -361,7 +373,10 @@ private fun PreviewIcon(app: AppInfo, pack: String?, order: Int) {
             pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 300f))
         }
     }
-    val white = IosIconPack.Variant.fromId(pack) == IosIconPack.Variant.White
+    val variant = IosIconPack.Variant.fromId(pack)
+    val white = variant == IosIconPack.Variant.White
+    val frosted = variant == IosIconPack.Variant.Frosted
+    val wallpaperTint = loader.wallpaperColor?.let { Color(it).copy(alpha = 0.42f) } ?: Color.White.copy(alpha = 0.22f)
     val corner = LocalSettingsState.current.iconCorner
     Spacer(
         Modifier
@@ -373,7 +388,13 @@ private fun PreviewIcon(app: AppInfo, pack: String?, order: Int) {
                 alpha = pop.value.coerceIn(0f, 1f)
             }
             // The white pack's tile is see-through liquid glass; other packs draw their own art.
-            .then(if (white) Modifier.glass(IconShape(corner), profile = GlassProfile.Tile) else Modifier)
+            .then(
+                when {
+                    white -> Modifier.glass(IconShape(corner), profile = GlassProfile.Tile)
+                    frosted -> Modifier.glass(IconShape(corner), tint = wallpaperTint, profile = GlassProfile.Tile)
+                    else -> Modifier
+                },
+            )
             .drawBehind {
                 val bitmap = image ?: return@drawBehind
                 drawImage(bitmap, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))

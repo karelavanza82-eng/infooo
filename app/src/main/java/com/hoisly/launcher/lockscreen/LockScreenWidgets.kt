@@ -318,13 +318,14 @@ fun LockBottomControls(
     showHello: Boolean = false,
     shortcutApp1: String = "",
     shortcutApp2: String = "",
+    showBattery: Boolean = true,
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 22.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom,
         ) {
-            LockBatteryStrip(batteryLevel, charging)
+            if (showBattery) LockBatteryStrip(batteryLevel, charging) else Spacer(Modifier)
             if (showHello) LockHelloWidget(Modifier.padding(end = 4.dp, bottom = 2.dp))
             else LockAppShortcuts(onOpenApp, app1 = shortcutApp1, app2 = shortcutApp2)
         }

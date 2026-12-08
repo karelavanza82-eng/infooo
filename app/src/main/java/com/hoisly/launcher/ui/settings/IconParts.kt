@@ -74,11 +74,21 @@ fun IconAppearanceRows(selected: IconAppearance, onSelect: (IconAppearance) -> U
  * uses: allowed or not, and reconnecting a granted listener the system didn't bind.
  */
 @Composable
-fun BadgeRows(selected: BadgeStyle, grants: IslandGrants, actions: SettingsActions, onSelect: (BadgeStyle) -> Unit) {
+fun BadgeRows(
+    selected: BadgeStyle,
+    grants: IslandGrants,
+    actions: SettingsActions,
+    color: com.hoisly.launcher.settings.BadgeColor = com.hoisly.launcher.settings.BadgeColor.Red,
+    onColor: (com.hoisly.launcher.settings.BadgeColor) -> Unit = {},
+    onSelect: (BadgeStyle) -> Unit,
+) {
     BadgeStyle.entries.forEach { style ->
         CheckRow(stringResource(style.labelRes), selected == style, onClick = { onSelect(style) })
     }
     if (selected == BadgeStyle.Off) return
+    // Colour of the badge box: classic red, or the system colour of the wallpaper (the number is darker than the box).
+    CheckRow("Warna badge: Merah", color == com.hoisly.launcher.settings.BadgeColor.Red, onClick = { onColor(com.hoisly.launcher.settings.BadgeColor.Red) })
+    CheckRow("Warna badge: Sistem (ikut wallpaper)", color == com.hoisly.launcher.settings.BadgeColor.System, onClick = { onColor(com.hoisly.launcher.settings.BadgeColor.System) })
     NavRow(Icons.Rounded.Notifications, stringResource(R.string.badges_access), actions::requestIslandMusicAccess,
         value = stringResource(if (grants.notifications) R.string.island_allowed else R.string.island_allow), tileColor = SettingsStyle.Tile.Red)
     if (grants.notifications && !grants.connected) {

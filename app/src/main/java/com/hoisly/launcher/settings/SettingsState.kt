@@ -40,6 +40,15 @@ enum class BadgeStyle {
     }
 }
 
+/** Colour of the notification badge: classic red, or the system colour taken from the wallpaper (number darker than the box). */
+enum class BadgeColor {
+    Red, System;
+
+    companion object {
+        fun fromStored(name: String?): BadgeColor = entries.firstOrNull { it.name == name } ?: Red
+    }
+}
+
 /** Every user-configurable option of the launcher. Defaults match a fresh install. */
 data class SettingsState(
     /** Frosted glass (blurred wallpaper) on the dock, pills and menus. Off = flat tint. */
@@ -116,6 +125,8 @@ data class SettingsState(
     val iconEdge: Boolean = true,
     /** Off until the user picks a style; counts need notification access, checked at runtime. */
     val badges: BadgeStyle = BadgeStyle.Number,
+    /** Red (default) or the wallpaper's system colour. */
+    val badgeColor: BadgeColor = BadgeColor.Red,
 
     val showDock: Boolean = true,
     /** Favorite apps the dock holds, one of [DOCK_CAPACITY_OPTIONS]. */

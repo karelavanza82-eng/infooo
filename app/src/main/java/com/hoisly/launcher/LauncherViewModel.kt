@@ -158,6 +158,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** App whose "−" badge was tapped: shows the remove dialog. */
     val removeRequest: MutableStateFlow<AppInfo?> = MutableStateFlow(null)
 
+    /** Id of the Quote widget whose text is being edited (shows the editor), or `null`. */
+    val quoteEdit: MutableStateFlow<String?> = MutableStateFlow(null)
+
     /** The icon-to-screen surface of an app opening or closing, or `null`. */
     val appTransition: MutableStateFlow<AppTransition?> = MutableStateFlow(null)
     private var appTransitionIds: Long = 0
@@ -490,12 +493,26 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Saves the text of a Quote widget; null / blank text goes back to the daily quote. A text change moves nothing, so a locked layout allows it. */
+    fun setWidgetQuote(id: String, text: String?, author: String?) {
+        quoteEdit.value = null
+        val cleanText = text?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanAuthor = author?.trim()?.takeIf { it.isNotEmpty() && cleanText != null }
+        viewModelScope.launch {
+            writer.sync { current ->
+                val widget = current.findWidget(id) as? WidgetItem ?: return@sync current
+                current.updateWidget(widget.copy(quoteText = cleanText, quoteAuthor = cleanAuthor), dockCapacity)
+            }
+        }
+    }
+
     /** Refreshes the data of the widgets that are placed: weather (if stale) and calendar events. */
     fun refreshWidgets() {
         val kinds = layout.value?.allWidgets()?.map { it.kind }?.toSet().orEmpty()
         calendarAllowed.value = CalendarEvents.hasPermission(getApplication())
         viewModelScope.launch {
-            if (WidgetKind.Weather in kinds) weather.refreshIfStale()
+            // The sun and prayer widgets use the weather place (their times are computed offline), so they keep it fresh too.
+            if (WidgetKind.Weather in kinds || WidgetKind.SunProgress in kinds || WidgetKind.Prayer in kinds) weather.refreshIfStale()
         }
         viewModelScope.launch {
             calendarEvents.value = if (WidgetKind.Calendar in kinds) CalendarEvents.upcoming(getApplication()) else emptyList()

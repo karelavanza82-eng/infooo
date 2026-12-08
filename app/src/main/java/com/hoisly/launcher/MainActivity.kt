@@ -150,8 +150,13 @@ class MainActivity : ComponentActivity(), LauncherActions {
             val editMode by vm.editMode.collectAsStateWithLifecycle()
             // Not read here: each icon reads its own count from it (see BadgeSource).
             val badgeCounts = NotificationBadgeFeed.counts.collectAsStateWithLifecycle()
-            val badges = remember(badgeCounts, settings.badges) {
-                settings.badges.takeIf { it != BadgeStyle.Off }?.let { BadgeSource(badgeCounts, it) }
+            // Snapshot state: the system-colour badge follows the wallpaper when it changes.
+            val badgeWallpaper = iconLoader.wallpaperColor
+            val badges = remember(badgeCounts, settings.badges, settings.badgeColor, badgeWallpaper) {
+                settings.badges.takeIf { it != BadgeStyle.Off }?.let {
+                    val palette = if (settings.badgeColor == com.hoisly.launcher.settings.BadgeColor.System) com.hoisly.launcher.ui.icon.systemBadgePalette(badgeWallpaper) else null
+                    BadgeSource(badgeCounts, it, palette)
+                }
             }
             // Like iOS27L, the status bar makes room for the Edit/Done bar in edit mode.
             LaunchedEffect(editMode, settings.hideNavigationBar) {

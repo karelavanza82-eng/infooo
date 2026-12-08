@@ -29,6 +29,7 @@ import com.hoisly.launcher.data.WidgetKind
 import com.hoisly.launcher.data.WidgetSize
 import com.hoisly.launcher.data.WidgetVisualStyle
 import com.hoisly.launcher.data.PageWidgetEntry
+import com.hoisly.launcher.data.WidgetEntry
 import com.hoisly.launcher.ui.library.CategoryChooser
 import com.hoisly.launcher.ui.library.CategoryOverlay
 import com.hoisly.launcher.ui.library.LibraryCallbacks
@@ -66,6 +67,7 @@ internal fun HomeOverlays(
     val editMode by vm.editMode.collectAsStateWithLifecycle()
     val openFolder by vm.openFolder.collectAsStateWithLifecycle()
     val removeRequest by vm.removeRequest.collectAsStateWithLifecycle()
+    val quoteEdit by vm.quoteEdit.collectAsStateWithLifecycle()
     val search by vm.search.collectAsStateWithLifecycle()
     val openGroupId by vm.library.openGroup.collectAsStateWithLifecycle()
     val chooserApp by vm.library.choosingCategory.collectAsStateWithLifecycle()
@@ -165,6 +167,15 @@ internal fun HomeOverlays(
     StackEditor(
         stack = editingStack?.let(state::findStack),
         actions = remember(vm) { stackEditorActions(vm) },
+    )
+
+    QuoteEditDialog(
+        entry = quoteEdit?.let { id ->
+            (state.pages.flatten() + state.today).filterIsInstance<PageWidgetEntry>().flattenForManagement()
+                .filterIsInstance<WidgetEntry>().firstOrNull { it.id == id }
+        },
+        onSave = { text, author -> quoteEdit?.let { id -> vm.setWidgetQuote(id, text, author) } },
+        onDismiss = { vm.quoteEdit.value = null },
     )
 
     removeRequest?.let { app ->

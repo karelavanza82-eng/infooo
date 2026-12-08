@@ -158,13 +158,18 @@ object IosIconPack {
      * `iconPackPackage`; the old iOS Light / Dark / Liquid ids still resolve to it.
      */
     enum class Variant(val id: String, val title: String, val subtitle: String) {
-        White("hoisly:ios-white", "Hoisly White Glass", "Satu warna putih, latar transparan mengikuti wallpaper");
+        White("hoisly:ios-white", "Hoisly White Glass", "Satu warna putih, latar transparan mengikuti wallpaper"),
+        Frosted("hoisly:ios-frosted", "Hoisly 2 · Frosted", "Satu warna putih, kaca frosted berwarna sesuai wallpaper, semua ikon berubah");
+
+        /** Both bundled looks draw a single-colour glyph; only the tile under it differs. */
+        val monochrome: Boolean get() = true
 
         companion object {
             private val legacy = setOf("hoisly:ios-light", "hoisly:ios-dark", "hoisly:ios-liquid")
             fun fromId(id: String?): Variant? = when {
                 id == null -> null
                 id == White.id || id in legacy -> White
+                id == Frosted.id -> Frosted
                 else -> null
             }
         }
@@ -185,9 +190,11 @@ object IosIconPack {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         Canvas(out).drawBitmap(source, null, RectF(left, top, left + w, top + h), paint)
         source.recycle()
-        if (variant == Variant.White) {
-            toWhite(out)
-            if (id == R.drawable.ios26_com_apple_mobilecal) drawCalendarDate(out)
+        if (variant != null) {
+            val calendar = id == R.drawable.ios26_com_apple_mobilecal
+            val fullArt = toWhite(out, flat = variant == Variant.Frosted)
+            if (!calendar) normalizeGlyph(out, if (fullArt) FULL_ART_FRACTION else GLYPH_FRACTION)
+            if (calendar) drawCalendarDate(out)
         }
         return out.asImageBitmap()
     }
@@ -195,10 +202,51 @@ object IosIconPack {
     // region Variants
 
     /** Turns an already rendered, mutable icon into the single-white look (see [toWhite]). */
-    fun whiten(image: ImageBitmap): ImageBitmap {
+    fun whiten(image: ImageBitmap, variant: Variant = Variant.White): ImageBitmap {
         val bitmap = image.asAndroidBitmap()
-        if (bitmap.isMutable) toWhite(bitmap)
+        if (bitmap.isMutable) {
+            val fullArt = toWhite(bitmap, flat = variant == Variant.Frosted)
+            normalizeGlyph(bitmap, if (fullArt) FULL_ART_FRACTION else GLYPH_FRACTION)
+        }
         return image
+    }
+
+    /** Share of the tile a glyph's longest side fills, so a thin phone and a wide logo look equally big. */
+    private const val GLYPH_FRACTION = 0.56f
+    /** Full-art icons (Maps, photos) have no separate glyph: they get a bit more room. */
+    private const val FULL_ART_FRACTION = 0.64f
+
+    /**
+     * Makes every glyph the same optical size: the visible part (alpha above a threshold) is cropped,
+     * scaled so its longest side is [fraction] of the tile and centred. Fixes "some icons big, some
+     * small": the artwork and Android adaptive icons all leave different margins around the glyph.
+     */
+    private fun normalizeGlyph(bitmap: Bitmap, fraction: Float) {
+        val w = bitmap.width; val h = bitmap.height
+        if (w < 8 || h < 8) return
+        val px = IntArray(w * h)
+        bitmap.getPixels(px, 0, w, 0, 0, w, h)
+        var minX = w; var minY = h; var maxX = -1; var maxY = -1
+        for (y in 0 until h) for (x in 0 until w) {
+            if ((px[y * w + x] ushr 24) < 40) continue
+            if (x < minX) minX = x
+            if (x > maxX) maxX = x
+            if (y < minY) minY = y
+            if (y > maxY) maxY = y
+        }
+        if (maxX < minX || maxY < minY) return
+        val gw = maxX - minX + 1
+        val gh = maxY - minY + 1
+        val scale = (w * fraction) / maxOf(gw, gh)
+        val dw = gw * scale
+        val dh = gh * scale
+        val left = (w - dw) / 2f
+        val top = (h - dh) / 2f
+        val crop = Bitmap.createBitmap(bitmap, minX, minY, gw, gh)
+        bitmap.eraseColor(0)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        Canvas(bitmap).drawBitmap(crop, null, RectF(left, top, left + dw, top + dh), paint)
+        crop.recycle()
     }
 
     /**
@@ -213,9 +261,9 @@ object IosIconPack {
      * envelope flap, calculator keys) so it reads as carved glass instead of a flat blob.
      * Full-art icons (almost every pixel differs from a plain plate, e.g. Maps) use luminance.
      */
-    private fun toWhite(bitmap: Bitmap) {
+    private fun toWhite(bitmap: Bitmap, flat: Boolean = false): Boolean {
         val w = bitmap.width; val h = bitmap.height
-        if (w < 8 || h < 8) return
+        if (w < 8 || h < 8) return false
         val n = w * h
         val px = IntArray(n)
         bitmap.getPixels(px, 0, w, 0, 0, w, h)
@@ -243,7 +291,7 @@ object IosIconPack {
             val d = minOf(minOf(x - rowFirst[y], rowLast[y] - x), minOf(y - colFirst[x], colLast[x] - y))
             inlier[i] = d >= 2 && d <= reach
         }
-        if (opaque < 30) return
+        if (opaque < 30) return false
 
         val xn = FloatArray(w) { it / (w - 1f) * 2f - 1f }
         val yn = FloatArray(h) { it / (h - 1f) * 2f - 1f }
@@ -307,13 +355,19 @@ object IosIconPack {
         for (i in 0 until n) {
             val g = glyph[i]
             val out = if (g <= 0f) 0f else {
-                val local = weighted[i] / (weights[i] + 1e-4f)
-                val detail = (0.88f + (lum[i] - local) * 2.2f).coerceIn(0.55f, 1f)
-                (g * detail * 1.1f).coerceIn(0f, 1f)
+                if (flat) {
+                    // One colour only: no light/dark detail left in the glyph, just a clean white shape.
+                    ((g - 0.12f) / 0.55f).coerceIn(0f, 1f)
+                } else {
+                    val local = weighted[i] / (weights[i] + 1e-4f)
+                    val detail = (0.88f + (lum[i] - local) * 2.2f).coerceIn(0.55f, 1f)
+                    (g * detail * 1.1f).coerceIn(0f, 1f)
+                }
             }
             px[i] = ((out * 255f + 0.5f).toInt().coerceIn(0, 255) shl 24) or 0x00FFFFFF
         }
         bitmap.setPixels(px, 0, w, 0, 0, w, h)
+        return fullArt
     }
 
     private const val SURFACE_TERMS = 6

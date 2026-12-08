@@ -86,14 +86,22 @@ fun AppIconImage(
     val label = if (count > 0) pluralStringResource(R.plurals.icon_badge_description, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), app.label, count) else app.label
     // The White Glass pack draws icons as a see-through tile with a single white glyph: the
     // glass shader of the home screen is drawn under the bitmap, so the wallpaper refracts through.
-    val liquid = loader.packVariant == IosIconPack.Variant.White
+    val packVariant = loader.packVariant
+    val liquid = packVariant == IosIconPack.Variant.White
+    // Hoisly 2: frosted (blurred) tile tinted with the wallpaper's colour, the glyph stays one white colour.
+    val frosted = packVariant == IosIconPack.Variant.Frosted
+    val frostTint = loader.wallpaperColor?.let { Color(it).copy(alpha = FROSTED_TILE_TINT) } ?: Color.White.copy(alpha = 0.22f)
     val glassStyle = LocalGlassStyle.current
     val iconCorner = LocalSettingsState.current.iconCorner
     // Icon tiles keep the refraction of the lens low: at full strength the rim bends busy wallpapers (trees,
     // patterns) into wavy streaks that look like a rendering glitch. A small value gives the clean, smooth
     // iOS glass tile with a thin bright rim.
     CompositionLocalProvider(
-        LocalGlassStyle provides if (liquid) glassStyle.copy(mode = GlassMode.Liquid, refraction = minOf(glassStyle.refraction, ICON_TILE_REFRACTION)) else glassStyle,
+        LocalGlassStyle provides when {
+            liquid -> glassStyle.copy(mode = GlassMode.Liquid, refraction = minOf(glassStyle.refraction, ICON_TILE_REFRACTION))
+            frosted -> glassStyle.copy(mode = GlassMode.Frosted, edge = true)
+            else -> glassStyle
+        },
     ) {
     Spacer(
         modifier
@@ -102,8 +110,14 @@ fun AppIconImage(
                 contentDescription = label
                 role = Role.Image
             }
-            .then(if (liquid) Modifier.glass(IconShape(iconCorner), profile = GlassProfile.Tile) else Modifier)
-            .then(if (badges != null) Modifier.notificationBadge(count, badges.style == BadgeStyle.Dot) else Modifier)
+            .then(
+                when {
+                    liquid -> Modifier.glass(IconShape(iconCorner), profile = GlassProfile.Tile)
+                    frosted -> Modifier.glass(IconShape(iconCorner), tint = frostTint, profile = GlassProfile.Tile)
+                    else -> Modifier
+                },
+            )
+            .then(if (badges != null) Modifier.notificationBadge(count, badges.style == BadgeStyle.Dot, badges.palette) else Modifier)
             // The bitmap is read in the draw phase: loading it only redraws, never recomposes.
             .drawBehind {
                 val image = slot.bitmap ?: return@drawBehind
@@ -122,6 +136,9 @@ fun AppIconImage(
 private class IconSlot(var key: String?, bitmap: ImageBitmap?) {
     var bitmap: ImageBitmap? by mutableStateOf(bitmap)
 }
+
+/** Alpha of the wallpaper colour laid over the blurred wallpaper on a Hoisly 2 (Frosted) tile. */
+private const val FROSTED_TILE_TINT = 0.42f
 
 /** Upper limit of the lens refraction on White Glass icon tiles (0..1). */
 private const val ICON_TILE_REFRACTION = 0.3f

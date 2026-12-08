@@ -81,6 +81,10 @@ internal fun widgetCallbacks(
             WidgetKind.Battery -> actions.openBatterySettings()
             WidgetKind.Music -> MediaWidgetBridge.onTap(position.x, position.y)
             WidgetKind.Suggestions -> suggestionAt(entry, environment.suggestions, position)?.let { actions.launch(it, bounds) }
+            // Tap a quote to write your own text.
+            WidgetKind.Quote -> vm.quoteEdit.value = entry.id
+            // These two use the weather place: without one, a tap opens the place settings.
+            WidgetKind.SunProgress, WidgetKind.Prayer -> if (environment.weather.place == null) actions.openWeatherSettings()
             else -> Unit
         }
     }

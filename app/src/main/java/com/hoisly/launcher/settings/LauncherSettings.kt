@@ -108,6 +108,7 @@ class LauncherSettings private constructor(context: Context) {
             putBoolean(KEY_TINT_CUSTOM_ICONS, next.tintCustomIcons)
             putBoolean(KEY_ICON_EDGE, next.iconEdge)
             putString(KEY_BADGES, next.badges.name)
+            putString(KEY_BADGE_COLOR, next.badgeColor.name)
             putBoolean(KEY_SHOW_DOCK, next.showDock)
             putInt(KEY_DOCK_SLOTS, next.dockSlots)
             putBoolean(KEY_DOCK_BACKGROUND, next.dockBackground)
@@ -320,6 +321,7 @@ class LauncherSettings private constructor(context: Context) {
         tintCustomIcons = prefs.getBoolean(KEY_TINT_CUSTOM_ICONS, Defaults.tintCustomIcons),
         iconEdge = prefs.getBoolean(KEY_ICON_EDGE, Defaults.iconEdge),
         badges = BadgeStyle.fromStored(prefs.getString(KEY_BADGES, null)),
+        badgeColor = BadgeColor.fromStored(prefs.getString(KEY_BADGE_COLOR, null)),
         showDock = prefs.getBoolean(KEY_SHOW_DOCK, Defaults.showDock),
         dockSlots = prefs.getInt(KEY_DOCK_SLOTS, Defaults.dockSlots),
         dockBackground = prefs.getBoolean(KEY_DOCK_BACKGROUND, Defaults.dockBackground),
@@ -441,6 +443,7 @@ class LauncherSettings private constructor(context: Context) {
         private const val KEY_TINT_CUSTOM_ICONS = "tint_custom_icons"
         private const val KEY_ICON_EDGE = "icon_edge"
         private const val KEY_BADGES = "notification_badges"
+        private const val KEY_BADGE_COLOR = "notification_badge_color"
         private const val KEY_SHOW_DOCK = "show_dock"
         private const val KEY_DOCK_SLOTS = "dock_slots"
         private const val KEY_DOCK_BACKGROUND = "dock_background"
@@ -469,7 +472,7 @@ class LauncherSettings private constructor(context: Context) {
             KEY_HOME_BLUR, KEY_HOME_BLUR_RADIUS, KEY_MENU_DIM,
             KEY_ICON_SCALE, KEY_ICON_CORNER, KEY_SHOW_LABELS, KEY_ICON_APPEARANCE,
             KEY_ICON_TINT_WALLPAPER, KEY_ICON_TINT_COLOR, KEY_ICON_TINT_SATURATION, KEY_TINT_CUSTOM_ICONS, KEY_ICON_EDGE,
-            KEY_BADGES, KEY_SHOW_DOCK, KEY_DOCK_SLOTS, KEY_DOCK_BACKGROUND, KEY_SHOW_PILL, KEY_DYNAMIC_COLOR,
+            KEY_BADGES, KEY_BADGE_COLOR, KEY_SHOW_DOCK, KEY_DOCK_SLOTS, KEY_DOCK_BACKGROUND, KEY_SHOW_PILL, KEY_DYNAMIC_COLOR,
             KEY_WALLPAPER_DIM, KEY_SETTINGS_TEXT_SCALE, KEY_SETTINGS_DIM,
         )
 

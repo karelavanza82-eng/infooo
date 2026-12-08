@@ -123,8 +123,8 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
                     )
                 }
             } else {
-                results.forEach { e ->
-                    item(key = "search_" + e.title) { SettingsMenuRow(e.icon, e.title, e.subtitle, e.tint, e.onClick) }
+                results.forEachIndexed { index, e ->
+                    item(key = "search_$index") { SettingsMenuRow(e.icon, e.title, e.subtitle, e.tint, e.onClick) }
                 }
             }
             return@SettingsPage
@@ -432,6 +432,37 @@ private fun settingsSearchEntries(
             "tentang about versi pengembang kredit update pembaruan") { navigate(SettingsRoute.About) },
         entry(Icons.Rounded.Gavel, stringResource(R.string.row_license), "GPL-3.0+", T.Orange,
             "lisensi license gpl") { navigate(SettingsRoute.License) },
+        // ---- Deep entries: typing the name of a setting lands on the screen (or dialog) that holds it. ----
+        entry(Icons.Rounded.Apps, "Icon pack", pick(indo, "Pilih icon pack: Hoisly White, Hoisly 2 Frosted, atau pack terpasang", "Pick an icon pack: Hoisly White, Hoisly 2 Frosted or an installed pack"), T.Orange,
+            "icon pack iconpack ikon paket tema liquid glass frosted hoisly 2 putih ios pasang ganti") {
+            SettingsDeepLink.request(SettingsDeepLink.ICON_PACK); navigate(SettingsRoute.Icons)
+        },
+        entry(Icons.Rounded.BlurOn, "Hoisly 2 (Frosted)", pick(indo, "Icon pack frosted satu warna, ikut warna wallpaper", "Frosted one-colour icon pack that follows the wallpaper"), T.Teal,
+            "hoisly 2 frosted icon pack ikon kaca buram satu warna wallpaper") {
+            SettingsDeepLink.request(SettingsDeepLink.ICON_PACK); navigate(SettingsRoute.Icons)
+        },
+        entry(Icons.Rounded.Apps, pick(indo, "Badge notifikasi & warnanya", "Notification badges & colour"), pick(indo, "Angka/titik di ikon: merah atau warna sistem wallpaper", "Count/dot on icons: red or wallpaper system colour"), T.Red,
+            "badge notifikasi lencana angka titik merah warna sistem wallpaper kotak") { navigate(SettingsRoute.Icons) },
+        entry(Icons.Rounded.Apps, pick(indo, "Ukuran ikon", "Icon size"), pick(indo, "Besar kecil ikon, tinggi baris, label", "Icon size, rows and labels"), T.Orange,
+            "ukuran ikon besar kecil simetris label teks 300 persen sudut") { navigate(SettingsRoute.Icons) },
+        entry(Icons.Rounded.Lock, pick(indo, "Widget Layar Kunci", "Lock screen widgets"), pick(indo, "Ganti widget hello, pintasan Spotify/TikTok, baterai, musik", "Hello widget, Spotify/TikTok shortcuts, battery, music"), T.Indigo,
+            "widget layar kunci lockscreen hello spotify tiktok pintasan logo baterai musik ganti") {
+            SettingsDeepLink.request(SettingsDeepLink.LOCK_WIDGETS); navigate(SettingsRoute.LockScreen)
+        },
+        entry(Icons.Rounded.Lock, pick(indo, "Studio Layar Kunci", "Lock screen studio"), pick(indo, "Jam, font, warna, tanggal, notifikasi layar kunci", "Clock, font, colour, date, lock screen notifications"), T.Indigo,
+            "studio layar kunci jam font warna tanggal edit tahan notifikasi kustom customize") {
+            SettingsDeepLink.request(SettingsDeepLink.LOCK_STUDIO); navigate(SettingsRoute.LockScreen)
+        },
+        entry(Icons.Rounded.Lock, "PIN & AOD", pick(indo, "PIN layar kunci dan Always-On Display", "Lock screen PIN and Always-On Display"), T.Indigo,
+            "pin kunci aod always on display layar hitam keamanan") { navigate(SettingsRoute.LockScreen) },
+        entry(Icons.Rounded.Dock, pick(indo, "Gaya widget (Frosted / Liquid, gelap & terang)", "Widget style (Frosted / Liquid, dark & light)"), pick(indo, "Tahan layar utama, Edit, tambah widget, lalu pilih gaya", "Hold the home screen, Edit, add a widget, then pick a style"), T.Purple,
+            "widget gaya style frosted liquid glass gelap terang dark light otomatis tambah") { navigate(SettingsRoute.HomeScreen) },
+        entry(Icons.Rounded.BlurOn, pick(indo, "Mode Performa", "Performance mode"), pick(indo, "Lebih ringan: frosted otomatis, animasi berat dimatikan", "Lighter: automatic frosted, heavy animations off"), T.Teal,
+            "mode performa performance ringan frosted lag cepat hemat") { navigate(SettingsRoute.Glass) },
+        entry(Icons.Rounded.BlurOn, "Liquid Glass / Frosted", pick(indo, "Pilih jenis kaca, refraksi, dan tint", "Pick glass type, refraction and tint"), T.Teal,
+            "liquid glass frosted refraksi tint kecerahan kaca miring tilt") { navigate(SettingsRoute.Glass) },
+        entry(Icons.Rounded.SignalCellularAlt, pick(indo, "Status bar iOS Duo", "iOS Duo status bar"), pick(indo, "Petir saat cas, headset, persentase baterai", "Charging bolt, headset, battery percentage"), T.Blue,
+            "status bar duo ios petir cas headset airpods persentase baterai wifi sinyal") { navigate(SettingsRoute.StatusBar) },
         entry(Icons.Rounded.Science, "UI Lab", pick(indo, "Pengaturan eksperimen antarmuka", "Experimental interface settings"), T.Cyan,
             "lab eksperimen dim wallpaper teks ukuran") { navigate(SettingsRoute.Lab) },
     )

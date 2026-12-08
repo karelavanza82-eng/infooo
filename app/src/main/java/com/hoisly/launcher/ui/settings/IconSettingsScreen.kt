@@ -19,6 +19,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,9 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
     val grants by IslandAccess.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showIconPackPicker by remember { mutableStateOf(false) }
+    // Settings search ("icon pack"): land straight on the picker.
+    val deepLink = SettingsDeepLink.pending
+    LaunchedEffect(deepLink) { if (SettingsDeepLink.consume(SettingsDeepLink.ICON_PACK)) showIconPackPicker = true }
     // Local values while dragging; persisted when the finger is lifted.
     var scale by remember(settings.iconScale) { mutableFloatStateOf(settings.iconScale) }
     var corner by remember(settings.iconCorner) { mutableFloatStateOf(settings.iconCorner) }
@@ -143,7 +147,11 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
         item { SectionHeader(stringResource(R.string.badges_section)) }
         item {
             SettingsCard {
-                BadgeRows(settings.badges, grants, actions) { style -> vm.settings.update { it.copy(badges = style) } }
+                BadgeRows(
+                    settings.badges, grants, actions,
+                    color = settings.badgeColor,
+                    onColor = { c -> vm.settings.update { it.copy(badgeColor = c) } },
+                ) { style -> vm.settings.update { it.copy(badges = style) } }
             }
         }
         item { SectionHeader(stringResource(R.string.icons_section_appearance)) }

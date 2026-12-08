@@ -12,40 +12,39 @@ enum class WidgetSize(val span: Span) {
 
 /** Visual version selected independently for each placed widget. */
 /** [Auto]: blurred glass tinted with the wallpaper's main colour (follows it when the wallpaper changes). */
-enum class WidgetVisualStyle { Light, Dark, LiquidGlass, Auto }
+enum class WidgetVisualStyle {
+    Light, Dark, LiquidGlass, Auto,
+    /** Frosted (blurred) glass, dark and light. */
+    FrostedDark, FrostedLight,
+    /** Liquid (lens) glass, dark and light. */
+    LiquidDark, LiquidLight,
+}
 
-/**
- * Built-in widgets, each available in a few [sizes] (the order of the gallery pages).
- *
- * [hasHiosly2]: the kind also has a second design ("Hiosly 2", ported from the Scriptable widgets) that the gallery
- * offers next to the built-in one ("Hiosly 1"); [sizesHiosly2] are the sizes that second design comes in.
- */
-enum class WidgetKind(
-    val sizes: List<WidgetSize>,
-    val hasHiosly2: Boolean = false,
-    val sizesHiosly2: List<WidgetSize> = sizes,
-) {
-    Clock(listOf(WidgetSize.Small, WidgetSize.Medium), hasHiosly2 = true),
+/** Built-in widgets, each available in a few [sizes] (the order of the gallery pages). */
+enum class WidgetKind(val sizes: List<WidgetSize>) {
+    Clock(listOf(WidgetSize.Small, WidgetSize.Medium)),
     BoldClock(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
-    Calendar(listOf(WidgetSize.Small, WidgetSize.Medium), hasHiosly2 = true),
-    Weather(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large), hasHiosly2 = true, sizesHiosly2 = listOf(WidgetSize.Small, WidgetSize.Medium)),
+    Calendar(listOf(WidgetSize.Small, WidgetSize.Medium)),
+    Weather(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
     Photo(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
     Battery(listOf(WidgetSize.Small)),
     Suggestions(listOf(WidgetSize.Small, WidgetSize.Medium)),
     /** Now Playing: the song of the active media session with a play/pause button. */
     Music(listOf(WidgetSize.Small)),
-    /** A short quote that changes every day (ported from the Scriptable "Quote" widget, offline). */
-    Quote(listOf(WidgetSize.Small, WidgetSize.Medium)),
-    /** The colour of today's weekday and tomorrow's (ported from the Scriptable "HinduClrWear" widget, offline). */
-    ColorDay(listOf(WidgetSize.Small, WidgetSize.Medium));
+    /** A short quote that changes every day; tap it to write your own text (offline). */
+    Quote(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
+    /** Live countdown to sunrise / sunset with the sun's path of today (offline, from the weather place). */
+    SunProgress(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
+    /** Today's prayer times with a live countdown to the next one (offline, from the weather place). */
+    Prayer(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large));
 
-    /** Sizes of the given design: 1 = Hiosly 1 (built-in), 2 = Hiosly 2. */
-    fun sizesFor(variant: Int): List<WidgetSize> = if (variant == 2 && hasHiosly2) sizesHiosly2 else sizes
+    /** Sizes of the design (kept per widget in the layout as [WidgetItem.variant]; there is one design left). */
+    @Suppress("UNUSED_PARAMETER")
+    fun sizesFor(variant: Int): List<WidgetSize> = sizes
 }
 
-/** Design number a placed widget uses: 1 = Hiosly 1 (built-in), 2 = Hiosly 2 (new). */
+/** Design number a placed widget uses. Hiosly 2 designs were removed; the field stays so old layouts still load. */
 const val HIOSLY_1 = 1
-const val HIOSLY_2 = 2
 
 /** Anything that lives on home pages and the Today page but never in the dock or folders. */
 sealed interface PageWidget : HomeItem {
@@ -64,8 +63,12 @@ data class WidgetItem(
     val size: WidgetSize,
     val photo: Long? = null,
     val visualStyle: WidgetVisualStyle = WidgetVisualStyle.Dark,
-    /** [HIOSLY_1] or [HIOSLY_2]; only kinds with [WidgetKind.hasHiosly2] use the second one. */
+    /** Always [HIOSLY_1] now; kept so layouts saved by older builds still load. */
     val variant: Int = HIOSLY_1,
+    /** Own text of a [WidgetKind.Quote] widget; null = the daily quote. */
+    val quoteText: String? = null,
+    /** Author line of a [WidgetKind.Quote] widget with its own text. */
+    val quoteAuthor: String? = null,
 ) : PageWidget {
     override val span: Span get() = size.span
 }

@@ -74,6 +74,8 @@ private fun itemToJson(item: HomeItem): JSONObject = when (item) {
         .put("visualStyle", item.visualStyle.name)
         .put("variant", item.variant)
         .apply { item.photo?.let { put("photo", it) } }
+        .apply { item.quoteText?.let { put("quoteText", it) } }
+        .apply { item.quoteAuthor?.let { put("quoteAuthor", it) } }
     is AppWidgetItem -> JSONObject()
         .put("appwidget", item.id)
         .put("widgetId", item.appWidgetId)
@@ -111,8 +113,10 @@ private fun JSONArray.toItems(): List<HomeItem> = List(length()) { i ->
             WidgetItem(
                 obj.getString("widget"), kind, size, obj.optLong("photo").takeIf { obj.has("photo") },
                 WidgetVisualStyle.entries.firstOrNull { it.name == obj.optString("visualStyle") } ?: WidgetVisualStyle.Dark,
-                // Old layouts have no "variant": they keep the built-in design. A Hiosly 2 size the kind lacks falls back to its first.
-                obj.optInt("variant", HIOSLY_1).takeIf { it == HIOSLY_2 && kind.hasHiosly2 } ?: HIOSLY_1,
+                // Hiosly 2 designs are gone: every widget uses the single design. Quote widgets keep their own text.
+                HIOSLY_1,
+                obj.optString("quoteText").takeIf { obj.has("quoteText") && it.isNotBlank() },
+                obj.optString("quoteAuthor").takeIf { obj.has("quoteAuthor") && it.isNotBlank() },
             ).let { w -> if (w.size in kind.sizesFor(w.variant)) w else w.copy(size = kind.sizesFor(w.variant).first()) }
         }
         obj.has("appwidget") -> AppWidgetItem(

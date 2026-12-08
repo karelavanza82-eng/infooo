@@ -54,6 +54,24 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     LockScreenPreferences.init(context)
     val prefs by LockScreenPreferences.state.collectAsState()
     val status by LockScreenPreferences.lastLaunch.collectAsState()
+    // Studio (clock, date, shortcuts / widgets, notifications): also reachable from the settings search.
+    var showStudio by remember { mutableStateOf(false) }
+    var studioOnWidgets by remember { mutableStateOf(false) }
+    val deepLink = SettingsDeepLink.pending
+    androidx.compose.runtime.LaunchedEffect(deepLink) {
+        if (SettingsDeepLink.consume(SettingsDeepLink.LOCK_WIDGETS)) { studioOnWidgets = true; showStudio = true }
+        else if (SettingsDeepLink.consume(SettingsDeepLink.LOCK_STUDIO)) { studioOnWidgets = false; showStudio = true }
+    }
+    if (showStudio) {
+        com.hoisly.launcher.lockscreen.LockScreenVisualEditor(
+            prefs = prefs,
+            onWallpaper = {},
+            onDismiss = { showStudio = false },
+            onToggleTorch = {},
+            onCamera = {},
+            startOnWidgets = studioOnWidgets,
+        )
+    }
     // Depth effect (manual): the user picks a transparent PNG (the wallpaper's subject, cut out) that is drawn in front of the clock.
     val layerScope = rememberCoroutineScope()
     val layerVersion by LockSubjectLayer.version.collectAsState()
@@ -116,6 +134,7 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
         }
         item {
             SettingsCard {
+                NavRow(Icons.Rounded.Lock, "Studio Layar Kunci: jam, widget, pintasan", onClick = { studioOnWidgets = false; showStudio = true })
                 NavRow(Icons.Rounded.PlayArrow, "Preview Lock Screen", onClick = {
                     val intent = Intent(context, LockScreenActivity::class.java)
                         .putExtra(LockScreenActivity.EXTRA_PREVIEW, true)
