@@ -143,6 +143,11 @@ fun FolderOverlay(
                     .padding(Tokens.FolderScreenMargin),
                 contentAlignment = Alignment.Center,
             ) {
+                // Capture BoxWithConstraints dimensions before entering ColumnScope.
+                // maxWidth/maxHeight are BoxWithConstraintsScope members and are not
+                // available implicitly inside the nested Column content lambda.
+                val availableWidth = maxWidth
+                val availableHeight = maxHeight
                 var panelBounds by remember { mutableStateOf(Rect.Zero) }
                 // Size while the corner handle is dragged; saved once on release, so no setting is written per frame.
                 var live by remember { mutableStateOf<Pair<Float, Float>?>(null) }
@@ -209,9 +214,9 @@ fun FolderOverlay(
                         }
                         if (isOpen) {
                             val minW = Tokens.FolderPanelMinWidth.value
-                            val maxW = minOf(Tokens.FolderPanelMaxWidth.value, maxWidth.value)
+                            val maxW = minOf(Tokens.FolderPanelMaxWidth.value, availableWidth.value)
                             val minH = Tokens.FolderPanelMinHeight.value
-                            val maxH = minOf(Tokens.FolderPanelMaxHeight.value, maxHeight.value - 96f)
+                            val maxH = minOf(Tokens.FolderPanelMaxHeight.value, availableHeight.value - 96f)
                             FolderResizeHandle(
                                 progress = progress,
                                 radius = appearance.radius.dp,
