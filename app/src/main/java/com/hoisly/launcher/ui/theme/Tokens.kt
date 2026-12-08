@@ -35,10 +35,10 @@ object Tokens {
     val FolderPanelWidth = 340.dp
     val FolderPanelHeight = 356.dp
     val FolderPanelRadius = 40.dp
-    val FolderPanelMinWidth = 280.dp
-    val FolderPanelMaxWidth = 400.dp
-    val FolderPanelMinHeight = 280.dp
-    val FolderPanelMaxHeight = 460.dp
+    val FolderPanelMinWidth = 240.dp
+    val FolderPanelMaxWidth = 520.dp
+    val FolderPanelMinHeight = 240.dp
+    val FolderPanelMaxHeight = 640.dp
     val FolderPanelMaxRadius = 64.dp
     const val FolderMinTitleScale = 0.75f
     const val FolderMaxTitleScale = 1.25f

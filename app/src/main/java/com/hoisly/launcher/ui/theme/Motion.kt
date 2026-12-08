@@ -98,6 +98,13 @@ object Motion {
     /** A surface growing out of its source and back: folders, App Library categories, returning home. */
     fun <T> expand(): SpringSpec<T> = spring(damp(EXPAND_DAMPING), EXPAND_STIFFNESS * stiffnessMultiplier)
 
+    /**
+     * A folder opening: a livelier spring than [expand] with a soft overshoot, so the panel "pops" out of its
+     * tile and settles. Springs run on the render thread from graphicsLayer lambdas, so it stays at the
+     * display's full frame rate; Performance mode makes it critically damped (no overshoot).
+     */
+    fun <T> folderOpen(): SpringSpec<T> = spring(damp(0.72f), 330f * stiffnessMultiplier)
+
     /** The long-press menu and a dragged item lifting off: quicker than [expand], with a hint of overshoot. */
     fun <T> pop(): SpringSpec<T> = spring(damp(POP_DAMPING), POP_STIFFNESS * stiffnessMultiplier)
 

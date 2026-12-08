@@ -2,6 +2,7 @@ package com.hoisly.launcher.ui.home
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,6 +40,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
@@ -75,6 +78,8 @@ fun FolderOverlay(
     iconCallbacks: HomeIconCallbacks,
     onClose: () -> Unit,
     onRename: (id: String, name: String) -> Unit,
+    /** The panel was resized with the corner handle: new width and height in dp. */
+    onResize: (width: Float, height: Float) -> Unit = { _, _ -> },
 ) {
     val appearance = LocalSettingsState.current.folders
     val panelShape = remember(appearance.radius) { ContinuousRoundedShape(appearance.radius.dp) }
@@ -83,7 +88,8 @@ fun FolderOverlay(
     SideEffect { if (current != null) last = current }
     val progress = animateFloatAsState(
         targetValue = if (current != null) 1f else 0f,
-        animationSpec = Motion.expand(),
+        // Opening is springy with a soft overshoot; closing is a plain, quicker spring that never goes negative.
+        animationSpec = if (current != null) Motion.folderOpen() else Motion.expand(),
         label = "folder",
     )
     val hidden by remember { derivedStateOf { progress.value == 0f } }
@@ -138,11 +144,15 @@ fun FolderOverlay(
                 contentAlignment = Alignment.Center,
             ) {
                 var panelBounds by remember { mutableStateOf(Rect.Zero) }
+                // Size while the corner handle is dragged; saved once on release, so no setting is written per frame.
+                var live by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+                val panelWidth = (live?.first ?: appearance.width)
+                val panelHeight = (live?.second ?: appearance.height)
                 SideEffect {
                     if (isOpen && panelBounds.width > 0f && panelBounds.height > 0f) drag.folderPanel = panelBounds
                 }
                 Column(
-                    Modifier.width(min(appearance.width.dp, maxWidth)).heightIn(max = maxHeight),
+                    Modifier.width(min(panelWidth.dp, maxWidth)).heightIn(max = maxHeight),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (appearance.showTitle || editMode) {
@@ -167,7 +177,7 @@ fun FolderOverlay(
                         Modifier
                             .weight(1f, fill = false)
                             .fillMaxWidth()
-                            .height(appearance.height.dp)
+                            .height(panelHeight.dp)
                             .onGloballyPositioned {
                                 panelBounds = it.boundsInWindow()
                             },
@@ -177,13 +187,16 @@ fun FolderOverlay(
                                 Modifier
                                     .matchParentSize()
                                     .graphicsLayer {
-                                        val p = progress.value.coerceIn(0f, 1f)
+                                        // Not clamped: the opening spring may overshoot a little, which is the "pop".
+                                        val raw = progress.value.coerceAtLeast(0f)
+                                        val p = raw.coerceIn(0f, 1f)
                                         val icon = shown.iconBounds
-                                        scaleX = lerp(icon.width / panelBounds.width.coerceAtLeast(1f), 1f, p)
-                                        scaleY = lerp(icon.height / panelBounds.height.coerceAtLeast(1f), 1f, p)
-                                        translationX = (icon.center.x - panelBounds.center.x) * (1f - p)
-                                        translationY = (icon.center.y - panelBounds.center.y) * (1f - p)
-                                        alpha = p
+                                        scaleX = lerp(icon.width / panelBounds.width.coerceAtLeast(1f), 1f, raw)
+                                        scaleY = lerp(icon.height / panelBounds.height.coerceAtLeast(1f), 1f, raw)
+                                        translationX = (icon.center.x - panelBounds.center.x) * (1f - raw)
+                                        translationY = (icon.center.y - panelBounds.center.y) * (1f - raw)
+                                        // Fully visible after the first third of the motion, instead of fading all the way.
+                                        alpha = (p * 3f).coerceIn(0f, 1f)
                                         shape = panelShape
                                         clip = true
                                     }
@@ -193,6 +206,24 @@ fun FolderOverlay(
                             ) {
                                 FolderContents(entry, isOpen, editMode, panelBounds, progress, drag, iconCallbacks)
                             }
+                        }
+                        if (isOpen) {
+                            val minW = Tokens.FolderPanelMinWidth.value
+                            val maxW = minOf(Tokens.FolderPanelMaxWidth.value, maxWidth.value)
+                            val minH = Tokens.FolderPanelMinHeight.value
+                            val maxH = minOf(Tokens.FolderPanelMaxHeight.value, maxHeight.value - 96f)
+                            FolderResizeHandle(
+                                progress = progress,
+                                radius = appearance.radius.dp,
+                                modifier = Modifier.align(Alignment.BottomEnd),
+                                // The panel is centred, so both edges move: the corner follows the finger at twice the delta.
+                                onDrag = { dxDp, dyDp ->
+                                    val w = ((live?.first ?: panelWidth) + dxDp * 2f).coerceIn(minW, maxOf(minW, maxW))
+                                    val h = ((live?.second ?: panelHeight) + dyDp * 2f).coerceIn(minH, maxOf(minH, maxH))
+                                    live = w to h
+                                },
+                                onEnd = { live?.let { (w, h) -> onResize(w, h) }; live = null },
+                            )
                         }
                     }
                 }
@@ -240,3 +271,65 @@ internal fun folderTitleStyle(scale: Float): TextStyle = TextStyle(
     fontWeight = FontWeight.Normal,
     textAlign = TextAlign.Center,
 )
+
+/**
+ * The thick curved line in the bottom corner of an open folder: drag it with a finger to make the
+ * folder bigger or smaller, right on the spot, without opening any settings. Reports dp deltas.
+ */
+@Composable
+private fun FolderResizeHandle(
+    progress: androidx.compose.runtime.State<Float>,
+    radius: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
+    onDrag: (dxDp: Float, dyDp: Float) -> Unit,
+    onEnd: () -> Unit,
+) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    // The pointer input below lives across recompositions: always call the newest callbacks.
+    val currentOnDrag by rememberUpdatedState(onDrag)
+    val currentOnEnd by rememberUpdatedState(onEnd)
+    var pressed by remember { mutableStateOf(false) }
+    val grow = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = Motion.control(),
+        label = "folderHandle",
+    )
+    Box(
+        modifier
+            .width(56.dp)
+            .height(56.dp)
+            .graphicsLayer {
+                alpha = folderDetailAlpha(progress.value)
+                val s = 1f + 0.18f * grow.value
+                scaleX = s; scaleY = s
+                transformOrigin = TransformOrigin(1f, 1f)
+            }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { pressed = true; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) },
+                    onDragEnd = { pressed = false; currentOnEnd() },
+                    onDragCancel = { pressed = false; currentOnEnd() },
+                ) { change, drag ->
+                    change.consume()
+                    currentOnDrag(drag.x / density.density, drag.y / density.density)
+                }
+            }
+            .drawBehind {
+                // A quarter of the panel's own corner, drawn as a thick round-capped line hugging it.
+                val stroke = 5.dp.toPx()
+                val inset = 12.dp.toPx() + stroke / 2
+                val r = (radius.toPx() - inset).coerceIn(10.dp.toPx(), size.width - inset)
+                val arc = size.width - inset
+                drawArc(
+                    color = Color.White.copy(alpha = 0.78f + 0.2f * grow.value),
+                    startAngle = 0f,
+                    sweepAngle = 90f,
+                    useCenter = false,
+                    topLeft = Offset(arc - 2 * r, arc - 2 * r),
+                    size = androidx.compose.ui.geometry.Size(2 * r, 2 * r),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                )
+            },
+    )
+}

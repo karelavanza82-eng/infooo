@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -90,9 +91,11 @@ private fun PrayerLine(row: PrayerRow, highlighted: Boolean, accent: Color, font
 }
 
 @Composable
-private fun PrayerList(rows: List<PrayerRow>, nextIndex: Int, accent: Color, fontSize: Int, formatter: DateTimeFormatter, modifier: Modifier) {
+private fun PrayerList(rows: List<PrayerRow>, nextIndex: Int, passedCount: Int, accent: Color, fontSize: Int, formatter: DateTimeFormatter, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.SpaceEvenly) {
-        rows.forEachIndexed { i, row -> PrayerLine(row, i == nextIndex, accent, fontSize, formatter) }
+        rows.forEachIndexed { i, row ->
+            PrayerLine(row, i == nextIndex, accent, fontSize, formatter, Modifier.graphicsLayer { alpha = if (i < passedCount) 0.5f else 1f })
+        }
     }
 }
 
@@ -113,10 +116,16 @@ internal fun PrayerWidget(size: WidgetSize) {
     val formatter = rememberClockFormatter()
     // Mint on the green card; a darker green when the widget is light.
     val accent = if (fg.luminance() > 0.5f) Color(0xFFA9F0CF) else Color(0xFF1B6B4A)
-    val rows = rowsOf(solar.today)
-    val todayNext = rows.indexOfFirst { it.time != null && it.time > now }
-    // After Isya the next prayer is tomorrow's Imsak.
-    val next: PrayerRow? = if (todayNext >= 0) rows[todayNext] else rowsOf(solar.tomorrow).firstOrNull { it.time != null }
+    val todayRows = rowsOf(solar.today)
+    val todayNext = todayRows.indexOfFirst { it.time != null && it.time > now }
+    // After Isya the list switches to tomorrow's times, with the first one (Imsak) as the coming prayer,
+    // like prayer apps do; before that the passed ones are dimmed and the coming one is highlighted.
+    val tomorrowRows = rowsOf(solar.tomorrow)
+    val afterIsya = todayNext < 0
+    val rows = if (afterIsya) tomorrowRows else todayRows
+    val nextIndex = if (afterIsya) tomorrowRows.indexOfFirst { it.time != null } else todayNext
+    val next: PrayerRow? = rows.getOrNull(nextIndex)
+    val passedCount = if (afterIsya) 0 else todayNext
     val remaining = next?.time?.let { it - now }
     val countdownText = remaining?.let(::countdown) ?: "--:--:--"
     val divider: @Composable () -> Unit = {
@@ -126,10 +135,13 @@ internal fun PrayerWidget(size: WidgetSize) {
     when (size) {
         // The reference widget: location, a thin line and the six times, the coming one highlighted.
         WidgetSize.Small -> Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
-            LocationHeader(solar.placeName, 15)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { LocationHeader(solar.placeName, 15) }
+                Text(countdownText, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
             Spacer(Modifier.height(7.dp))
             divider()
-            PrayerList(rows, todayNext, accent, 13, formatter, Modifier.weight(1f))
+            PrayerList(rows, nextIndex, passedCount, accent, 13, formatter, Modifier.weight(1f))
         }
         WidgetSize.Medium -> Row(Modifier.fillMaxSize().padding(16.dp)) {
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
@@ -142,7 +154,7 @@ internal fun PrayerWidget(size: WidgetSize) {
                 Text(countdownText, color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
             Spacer(Modifier.width(16.dp))
-            PrayerList(rows, todayNext, accent, 14, formatter, Modifier.width(150.dp).fillMaxHeight())
+            PrayerList(rows, nextIndex, passedCount, accent, 14, formatter, Modifier.width(150.dp).fillMaxHeight())
         }
         WidgetSize.Large -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
             LocationHeader(solar.placeName, 18)
@@ -156,7 +168,7 @@ internal fun PrayerWidget(size: WidgetSize) {
             }
             Text(countdownText, color = fg, fontSize = 40.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Spacer(Modifier.height(12.dp))
-            PrayerList(rows, todayNext, accent, 18, formatter, Modifier.weight(1f))
+            PrayerList(rows, nextIndex, passedCount, accent, 18, formatter, Modifier.weight(1f))
         }
     }
 }

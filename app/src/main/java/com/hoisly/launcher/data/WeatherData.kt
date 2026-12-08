@@ -56,6 +56,28 @@ data class Forecast(
     }
 }
 
+/**
+ * The forecast as it is right now: the fetched "current" values are only true at [Forecast.fetchedAt], so
+ * later the temperature, condition and day/night come from the hourly forecast of the place (the temperature
+ * is interpolated between the two hours around now), and the widget never shows an old hour.
+ */
+fun Forecast.atNow(nowMillis: Long = System.currentTimeMillis()): Forecast {
+    if (nowMillis - fetchedAt < 5 * 60_000L || hourly.size < 2) return this
+    val now = LocalDateTime.ofEpochSecond(nowMillis / 1000, 0, ZoneOffset.ofTotalSeconds(utcOffsetSeconds))
+    val index = hourly.indexOfLast { !it.time.isAfter(now) }
+    if (index < 0 || index >= hourly.lastIndex) return this
+    val a = hourly[index]
+    val b = hourly[index + 1]
+    val span = java.time.Duration.between(a.time, b.time).seconds.coerceAtLeast(1)
+    val fraction = (java.time.Duration.between(a.time, now).seconds.toDouble() / span).coerceIn(0.0, 1.0)
+    val nearest = if (fraction < 0.5) a else b
+    return copy(
+        temperature = a.temperature + (b.temperature - a.temperature) * fraction,
+        condition = nearest.condition,
+        isDay = nearest.isDay,
+    )
+}
+
 /** A place the weather is shown for. [current] = follows the device location. */
 data class WeatherPlace(val name: String, val latitude: Double, val longitude: Double, val current: Boolean = false)
 

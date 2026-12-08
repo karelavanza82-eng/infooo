@@ -195,7 +195,7 @@ class WeatherRepository private constructor(context: Context) {
         private const val KEY_FORECAST = "forecast_json"
         private const val KEY_FETCHED_AT = "fetched_at"
         private const val KEY_FAHRENHEIT = "fahrenheit"
-        private const val MAX_AGE_MS = 30 * 60 * 1000L
+        private const val MAX_AGE_MS = 10 * 60 * 1000L
         private const val NETWORK_TIMEOUT_MS = 15_000
         private const val LOCATION_TIMEOUT_MS = 10_000L
 

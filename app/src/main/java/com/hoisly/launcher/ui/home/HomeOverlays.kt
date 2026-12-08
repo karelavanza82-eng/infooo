@@ -67,6 +67,7 @@ internal fun HomeOverlays(
     val editMode by vm.editMode.collectAsStateWithLifecycle()
     val openFolder by vm.openFolder.collectAsStateWithLifecycle()
     val removeRequest by vm.removeRequest.collectAsStateWithLifecycle()
+    val iconPackEdit by vm.iconPackEdit.collectAsStateWithLifecycle()
     val quoteEdit by vm.quoteEdit.collectAsStateWithLifecycle()
     val search by vm.search.collectAsStateWithLifecycle()
     val openGroupId by vm.library.openGroup.collectAsStateWithLifecycle()
@@ -107,6 +108,7 @@ internal fun HomeOverlays(
         iconCallbacks = folderIcons,
         onClose = vm::closeFolder,
         onRename = vm::renameFolder,
+        onResize = { w, h -> vm.settings.update { it.copy(folders = it.folders.copy(width = w, height = h).sanitized()) } },
     )
 
     // Looked up by id each time: a rename shows at once; a group that was deleted or lost its
@@ -155,7 +157,17 @@ internal fun HomeOverlays(
         library = remember(vm) { libraryMenuActions(vm) },
         widgetActions = widgetMenu,
         actions = actions,
+        onEditIconPack = { vm.iconPackEdit.value = it },
     )
+
+    iconPackEdit?.let { app ->
+        val customIcons = com.hoisly.launcher.settings.LocalSettingsState.current.customIcons
+        com.hoisly.launcher.ui.settings.AppIconPackEditor(
+            app = app,
+            onReset = if (app.key in customIcons) ({ vm.settings.resetCustomIcon(app.key) }) else null,
+            onDismiss = { vm.iconPackEdit.value = null },
+        )
+    }
 
     CategoryChooser(
         app = chooserApp,

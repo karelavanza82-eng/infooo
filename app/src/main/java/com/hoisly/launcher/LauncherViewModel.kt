@@ -158,6 +158,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** App whose "−" badge was tapped: shows the remove dialog. */
     val removeRequest: MutableStateFlow<AppInfo?> = MutableStateFlow(null)
 
+    /** App whose "Edit icon pack" screen is open (long-press menu), or null. */
+    val iconPackEdit: MutableStateFlow<AppInfo?> = MutableStateFlow(null)
+
     /** Id of the Quote widget whose text is being edited (shows the editor), or `null`. */
     val quoteEdit: MutableStateFlow<String?> = MutableStateFlow(null)
 
@@ -502,6 +505,17 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             writer.sync { current ->
                 val widget = current.findWidget(id) as? WidgetItem ?: return@sync current
                 current.updateWidget(widget.copy(quoteText = cleanText, quoteAuthor = cleanAuthor), dockCapacity)
+            }
+        }
+    }
+
+    init {
+        // Weather, sun and prayer widgets stay current while the launcher is open: every 10 minutes a stale
+        // forecast is fetched again (refreshWidgets does nothing when no such widget is placed).
+        viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(10 * 60_000L)
+                refreshWidgets()
             }
         }
     }

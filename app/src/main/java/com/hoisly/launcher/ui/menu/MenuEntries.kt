@@ -74,6 +74,7 @@ internal fun buildEntries(
     onAddToHome: (AppInfo) -> Unit,
     library: LibraryMenuActions,
     actions: LauncherActions,
+    onEditIconPack: (AppInfo) -> Unit = {},
 ): List<MenuItem> {
     val entry = target.entry
     val folder = entry as? FolderEntry
@@ -136,7 +137,16 @@ internal fun buildEntries(
             )
         }
     }
-    return if (app != null) menuItems + MenuItem(
+    if (app == null) return menuItems
+    // "Edit icon pack": pick one of the icon packs installed on the phone, then an icon from it, for this app only.
+    val editIconPack = MenuItem(
+        label = "Edit icon pack",
+        icon = MenuIcon.Vector(Icons.Outlined.Image),
+        onClick = { onDismiss(); onEditIconPack(app) },
+    )
+    val removeAt = menuItems.indexOfFirst { it.destructive }.let { if (it < 0) menuItems.size else it }
+    val withEdit = menuItems.toMutableList().apply { add(removeAt, editIconPack) }
+    return withEdit + MenuItem(
         label = "Open in bubble",
         icon = MenuIcon.Vector(Icons.Outlined.Layers),
         onClick = {
@@ -145,7 +155,7 @@ internal fun buildEntries(
             val activity = context as? Activity
             if (activity != null) AppBubbles.openOrSetup(activity, app, fallback) else fallback()
         },
-    ) else menuItems
+    )
 }
 
 @Composable

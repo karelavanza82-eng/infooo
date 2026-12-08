@@ -52,6 +52,10 @@ class StackPagerState(
     /** The shown hosted widget's view, for asking whether a list inside it can scroll. */
     var liveView: HoislyWidgetHostView? = null
 
+    /** True while an automatic advance runs past the last widget: the first one slides in from below. */
+    var wrapping: Boolean by mutableStateOf(false)
+        private set
+
     private var settleJob: Job? = null
     private var fadeJob: Job? = null
 
@@ -71,6 +75,7 @@ class StackPagerState(
     fun dragStart() {
         settleJob?.cancel()
         fadeJob?.cancel()
+        wrapping = false
         scrolling = true
         liveView?.let { view -> if (AppWidgetSnapshots.get(view.appWidgetId) == null) AppWidgetSnapshots.capture(view.appWidgetId, view) }
         scope.launch { indicator.animateTo(1f, tween(INDICATOR_IN_MS)) }
@@ -115,7 +120,38 @@ class StackPagerState(
         }
     }
 
+    /**
+     * Moves on to the next widget by itself (the stack's timer), with a slower, softer slide than a swipe.
+     * After the last widget it continues with the first one. Ignored while a finger is on the stack.
+     */
+    fun autoAdvance() {
+        if (scrolling || count < 2) return
+        val virtualTarget = settled + 1
+        wrapping = virtualTarget >= count
+        fadeJob?.cancel()
+        scrolling = true
+        scope.launch { indicator.animateTo(1f, tween(INDICATOR_IN_MS)) }
+        settleJob?.cancel()
+        settleJob = scope.launch {
+            animate(position, virtualTarget.toFloat(), 0f, spring(dampingRatio = 0.88f, stiffness = AUTO_STIFFNESS)) { value, _ ->
+                position = value
+            }
+            val target = virtualTarget % count
+            // The widget shown after the wrap looks the same as the one that slid in: no visible jump.
+            settled = target
+            position = target.toFloat()
+            wrapping = false
+            scrolling = false
+            onSettled(target)
+            fadeJob = launch {
+                delay(INDICATOR_HOLD_MS)
+                indicator.animateTo(0f, tween(INDICATOR_OUT_MS))
+            }
+        }
+    }
+
     private companion object {
+        const val AUTO_STIFFNESS = 140f
         /** Movement past the first/last widget, as a fraction of the finger's. */
         const val RUBBER_BAND = 0.3f
         const val MAX_OVERSCROLL = 0.25f

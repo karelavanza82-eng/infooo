@@ -38,6 +38,7 @@ import com.hoisly.launcher.R
 import com.hoisly.launcher.data.AppInfo
 import com.hoisly.launcher.data.CalendarEvent
 import com.hoisly.launcher.data.WeatherCondition
+import com.hoisly.launcher.data.atNow
 import com.hoisly.launcher.data.WeatherState
 import com.hoisly.launcher.data.WidgetEntry
 import com.hoisly.launcher.data.WidgetKind
@@ -160,7 +161,8 @@ private fun Modifier.widgetBackground(entry: WidgetEntry, shape: ContinuousRound
     WidgetVisualStyle.Dark -> when (entry.kind) {
         WidgetKind.Suggestions -> glass(shape, tint = Color.White.copy(alpha = 0.06f))
         WidgetKind.Weather -> {
-            val forecast = LocalWidgetEnvironment.current.weather.forecast
+            val nowMillis by rememberNow(60_000)
+            val forecast = LocalWidgetEnvironment.current.weather.forecast?.atNow(nowMillis)
             background(weatherBrush(forecast?.condition, forecast?.isDay ?: false), shape)
                 .shapeBorder(1.dp, WidgetStroke, shape)
         }

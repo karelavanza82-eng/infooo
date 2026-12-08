@@ -129,7 +129,7 @@ private fun describePack(context: Context, pkg: String): InstalledPack? = runCat
  * (The old picker opened a package context for every installed app on the main thread, which
  * is why tapping "icon pack" froze for seconds.)
  */
-private fun scanIconPacks(context: Context): Flow<InstalledPack> = flow {
+internal fun scanIconPacks(context: Context): Flow<InstalledPack> = flow {
     val pm = context.packageManager
     val seen = HashSet<String>()
     seen += context.packageName

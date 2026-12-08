@@ -45,6 +45,7 @@ import com.hoisly.launcher.data.Forecast
 import com.hoisly.launcher.data.WeatherCondition
 import com.hoisly.launcher.data.WeatherState
 import com.hoisly.launcher.data.WidgetSize
+import com.hoisly.launcher.data.atNow
 import com.hoisly.launcher.data.displayTemperature
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as JavaTextStyle
@@ -56,7 +57,9 @@ private val Divider = Color.White.copy(alpha = 0.18f)
 @Composable
 internal fun WeatherWidget(size: WidgetSize) {
     val weather = LocalWidgetEnvironment.current.weather
-    val forecast = weather.forecast
+    // Re-evaluated every minute, so the temperature and the sky follow the real time of day.
+    val now by rememberNow(60_000)
+    val forecast = weather.forecast?.atNow(now)
     if (weather.place == null || forecast == null) {
         WeatherPlaceholder(weather.place == null)
         return

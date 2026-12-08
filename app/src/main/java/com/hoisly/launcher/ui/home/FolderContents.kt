@@ -131,12 +131,16 @@ internal fun FolderContents(
                         jiggleSeed = page * FOLDER_PAGE_SIZE + index,
                         callbacks = guarded,
                         modifier = Modifier.graphicsLayer {
-                            val p = progress.value.coerceIn(0f, 1f)
+                            // Each icon starts a little after the one before it (a quick ripple from the top
+                            // left), so the folder unfolds instead of everything zooming at once.
+                            val delay = (index * 0.035f).coerceAtMost(0.28f)
+                            val raw = ((progress.value - delay) / (1f - delay)).coerceAtLeast(0f)
+                            val p = raw.coerceIn(0f, 1f)
                             transformOrigin = TransformOrigin(0.5f, 0f)
-                            translationX = lerp(startX, 0f, p)
-                            translationY = lerp(startY, 0f, p)
-                            scaleX = lerp(startScaleX, 1f, p)
-                            scaleY = lerp(startScaleY, 1f, p)
+                            translationX = lerp(startX, 0f, raw)
+                            translationY = lerp(startY, 0f, raw)
+                            scaleX = lerp(startScaleX, 1f, raw)
+                            scaleY = lerp(startScaleY, 1f, raw)
                             // Only the first page is represented by the closed folder's tile.
                             alpha = if (page == 0) 1f else folderDetailAlpha(p)
                         },

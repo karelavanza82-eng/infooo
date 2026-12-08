@@ -213,6 +213,64 @@ class IconLoader(
     /** Number of icons the installed [pack] maps, 0 if it can't be read. */
     suspend fun packIconCount(pack: String): Int = withContext(Dispatchers.IO) { packMapping(pack)?.byComponent?.size ?: 0 }
 
+    /**
+     * Every distinct drawable name the installed [pack] declares in its appfilter.xml, sorted, for the
+     * per-app "Edit icon pack" screen. Empty when the pack can't be read.
+     */
+    suspend fun packDrawableNames(pack: String): List<String> = withContext(Dispatchers.IO) {
+        val mapping = packMapping(pack) ?: return@withContext emptyList()
+        (mapping.byComponent.values + mapping.byPackage.values).toSortedSet().toList()
+    }
+
+    /** The drawable [pack] maps to [app] itself, if any: shown first in the picker as "suggested". */
+    suspend fun packSuggestionFor(pack: String, app: AppInfo): String? = withContext(Dispatchers.IO) {
+        val mapping = packMapping(pack) ?: return@withContext null
+        val component = app.component.flattenToString()
+        val shortClass = app.component.className.removePrefix(app.packageName)
+        mapping.byComponent[component]
+            ?: mapping.byComponent["${app.packageName}/${app.component.className}"]
+            ?: mapping.byComponent["${app.packageName}/$shortClass"]
+            ?: mapping.byPackage[app.packageName]
+    }
+
+    /** One drawable of an installed [pack] drawn at [sizePx] (the picker grid), or null if it can't be read. */
+    suspend fun loadPackDrawable(pack: String, drawableName: String, sizePx: Int): ImageBitmap? = withContext(Dispatchers.IO) {
+        runCatching {
+            val packContext = appContext.createPackageContext(pack, Context.CONTEXT_IGNORE_SECURITY)
+            val id = packContext.resources.getIdentifier(drawableName, "drawable", pack)
+                .takeIf { it != 0 } ?: packContext.resources.getIdentifier(drawableName, "mipmap", pack)
+            if (id == 0) return@runCatching null
+            val drawable = packContext.resources.getDrawable(id, packContext.theme)
+            val bitmap = createBitmap(sizePx, sizePx)
+            drawable.setBounds(0, 0, sizePx, sizePx)
+            drawable.draw(Canvas(bitmap))
+            bitmap.asImageBitmap()
+        }.getOrNull()
+    }
+
+    /**
+     * Makes [drawableName] of the installed [pack] the icon of this one [app]: the drawable is stored
+     * as the app's custom icon, so it shows everywhere at once (home, dock, folders, search, library).
+     */
+    suspend fun applyPackDrawable(app: AppInfo, pack: String, drawableName: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val packContext = appContext.createPackageContext(pack, Context.CONTEXT_IGNORE_SECURITY)
+            val id = packContext.resources.getIdentifier(drawableName, "drawable", pack)
+                .takeIf { it != 0 } ?: packContext.resources.getIdentifier(drawableName, "mipmap", pack)
+            if (id == 0) return@runCatching false
+            val drawable = packContext.resources.getDrawable(id, packContext.theme)
+            val size = 256
+            val bitmap = createBitmap(size, size)
+            drawable.setBounds(0, 0, size, size)
+            drawable.draw(Canvas(bitmap))
+            val file = settings.customIconFile(app.key)
+            file.parentFile?.mkdirs()
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            settings.markCustomIconChanged(app.key)
+            true
+        }.getOrDefault(false)
+    }
+
     private class PackMapping(val byComponent: Map<String, String>, val byPackage: Map<String, String>)
 
     /** The pack's appfilter.xml, parsed once and shared by every icon being loaded; `null` if unreadable. */

@@ -119,6 +119,7 @@ fun ContextMenuOverlay(
     library: LibraryMenuActions,
     widgetActions: WidgetMenuActions,
     actions: LauncherActions,
+    onEditIconPack: (AppInfo) -> Unit = {},
 ) {
     // Keep showing the last target while the close animation runs.
     val lastTarget = remember { mutableStateOf<MenuTarget?>(null) }
@@ -138,7 +139,7 @@ fun ContextMenuOverlay(
     val entries = if (widget != null) {
         widgetEntries(widget, settings.hiddenMenuActions, settings.layoutLocked, onEditHome, widgetActions)
     } else {
-        buildEntries(current, settings, dockIsFull, onDismiss, onToggleDock, onHide, onEditHome, onRenameFolder, onAddToHome, library, actions)
+        buildEntries(current, settings, dockIsFull, onDismiss, onToggleDock, onHide, onEditHome, onRenameFolder, onAddToHome, library, actions, onEditIconPack)
     }
 
     BoxWithConstraints(

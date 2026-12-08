@@ -170,9 +170,12 @@ private fun SolarPlaceholder() {
     }
 }
 
-private fun hoursMinutes(millis: Long, locale: Locale = Locale.ROOT): String {
+/** Time left as "10j 02m" ("10h 02m" outside Indonesian), so it can't be read as a clock time. */
+private fun hoursMinutes(millis: Long, locale: Locale = Locale.getDefault()): String {
     val minutes = ceil(millis.coerceAtLeast(0L) / 60_000.0).toLong()
-    return String.format(locale, "%d.%02d", minutes / 60, minutes % 60)
+    val hourUnit = if (locale.language == "in" || locale.language == "id") "j" else "h"
+    return if (minutes >= 60) String.format(Locale.ROOT, "%d%s %02dm", minutes / 60, hourUnit, minutes % 60)
+    else String.format(Locale.ROOT, "%dm", minutes)
 }
 
 private fun daylight(millis: Long): String {
@@ -201,7 +204,7 @@ internal fun SunProgressWidget(size: WidgetSize) {
         else -> solar.tomorrow.sunrise?.let { false to it }
     }
     val label = stringResource(if (next?.first == true) R.string.sun_sunset else R.string.sun_sunrise)
-    val countdown = next?.let { hoursMinutes(it.second - now) } ?: "--.--"
+    val countdown = next?.let { hoursMinutes(it.second - now) } ?: "--"
     val footer = next?.let { stringResource(if (it.first) R.string.sun_sunset_label else R.string.sun_sunrise_label) + " : " + formatClock(it.second, clock) } ?: ""
     val dayLength = if (sunrise != null && sunset != null) sunset - sunrise else null
 
@@ -217,7 +220,7 @@ internal fun SunProgressWidget(size: WidgetSize) {
         WidgetSize.Small -> Column(Modifier.fillMaxSize()) {
             Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp)) {
                 header()
-                Text(countdown, color = fg, fontSize = 44.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 50.sp)
+                Text(countdown, color = fg, fontSize = 36.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 42.sp)
             }
             SunCurve(today, now, solar.dayStart, Modifier.weight(1f).fillMaxWidth())
             Text(footer, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 16.dp, end = 12.dp, bottom = 12.dp))
@@ -226,7 +229,7 @@ internal fun SunProgressWidget(size: WidgetSize) {
             Column(Modifier.width(150.dp).fillMaxHeight().padding(start = 16.dp, top = 14.dp, bottom = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     header()
-                    Text(countdown, color = fg, fontSize = 48.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 54.sp)
+                    Text(countdown, color = fg, fontSize = 40.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 46.sp)
                 }
                 Text(footer, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -241,7 +244,7 @@ internal fun SunProgressWidget(size: WidgetSize) {
         WidgetSize.Large -> Column(Modifier.fillMaxSize()) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp)) {
                 header()
-                Text(countdown, color = fg, fontSize = 72.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 80.sp)
+                Text(countdown, color = fg, fontSize = 60.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 68.sp)
                 Text(solar.placeName, color = fg.copy(alpha = 0.7f), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             SunCurve(today, now, solar.dayStart, Modifier.weight(1f).fillMaxWidth())

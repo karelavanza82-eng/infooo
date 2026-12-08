@@ -15,6 +15,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -37,6 +39,11 @@ private val StackRadius = 22.dp
 
 /** How long the shown hosted widget rests before its snapshot (used while swiping) is refreshed. */
 private const val SNAPSHOT_DELAY_MS = 800L
+
+/** Time between automatic changes of a stack: about a minute and a half. */
+private const val STACK_AUTO_MS = 90_000L
+private const val STACK_SINK = 0.08f
+private const val STACK_FADE = 0.45f
 
 /**
  * A Smart Stack on a page: the shown widget, live, and while swiping its neighbors, drawn
@@ -81,6 +88,21 @@ fun WidgetStackBody(
     }
     if (shown !is AppWidgetEntry) SideEffect { state.liveView = null }
 
+    // Automatic change: every STACK_AUTO_MS the stack moves on by itself, only while the home screen is
+    // visible and nobody is editing, swiping or pressing it. A swipe restarts the wait.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val autoOn = interactive && entry.items.size > 1
+    LaunchedEffect(autoOn, state.settled, entry.items.size) {
+        if (!autoOn) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            // autoAdvance ignores a stack that is being swiped; once it moves, `settled` changes and this restarts.
+            while (true) {
+                delay(STACK_AUTO_MS)
+                state.autoAdvance()
+            }
+        }
+    }
+
     val origin = remember { floatArrayOf(0f, 0f) }
     Box(
         modifier
@@ -90,14 +112,28 @@ fun WidgetStackBody(
             .clip(ContinuousRoundedShape(StackRadius))
             .stackSwipe(state, enabled = interactive && entry.items.size > 1),
     ) {
-        val window = if (state.scrolling) (state.settled - 1)..(state.settled + 1) else state.settled..state.settled
+        val window = when {
+            state.wrapping -> state.settled..(state.settled + 1)
+            state.scrolling -> (state.settled - 1)..(state.settled + 1)
+            else -> state.settled..state.settled
+        }
         for (index in window) {
-            val item = entry.items.getOrNull(index) ?: continue
+            // While wrapping, the slot after the last widget shows the first one.
+            val item = entry.items.getOrNull(index) ?: (if (state.wrapping) entry.items.firstOrNull() else null) ?: continue
             val live = index == state.settled
             key(item.id) {
                 val slide = Modifier
                     .fillMaxSize()
                     .offset { IntOffset(0, ((index - state.position) * state.pageHeight).roundToInt()) }
+                    // Stacking: the widget leaving upwards sinks back a little and dims while the next one
+                    // slides over it. Read in the layer, so it costs no recomposition.
+                    .graphicsLayer {
+                        val behind = (state.position - index).coerceIn(0f, 1f)
+                        val scale = 1f - STACK_SINK * behind
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = 1f - STACK_FADE * behind
+                    }
                 when {
                     !live -> PageWidgetBody(item, slide, live = false)
                     item is AppWidgetEntry -> HostedWidget(
