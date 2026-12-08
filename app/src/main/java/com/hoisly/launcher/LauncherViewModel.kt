@@ -247,7 +247,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // The service only takes pictures of the front app while the island close style is chosen.
         viewModelScope.launch {
-            settings.state.collect { com.hoisly.launcher.ui.home.AppSnapshotStore.enabled = it.appAnimationStyle == 1 }
+            settings.state.collect { com.hoisly.launcher.ui.home.AppSnapshotStore.enabled = it.closeAnimationStyle != 0 }
         }
         viewModelScope.launch {
             layoutRepository.load()?.let { saved ->

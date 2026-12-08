@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -132,17 +133,18 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
     val outJob = remember { arrayOfNulls<Job>(1) }
     // The canvas is not necessarily at window (0,0); icon bounds are window pixels.
     var canvasOrigin by remember { mutableStateOf(Offset.Zero) }
-    // Which closing look the current transition uses (read while drawing, set when its closing starts).
-    var islandClose by remember { mutableStateOf(false) }
+    // Styles are fixed when a transition appears, so its first frame already draws the right look.
+    val openStyle = remember(transition?.id) { vm.settings.state.value.openAnimationStyle }
+    val closeStyle = remember(transition?.id) { vm.settings.state.value.closeAnimationStyle }
 
     LaunchedEffect(transition?.id, transition?.phase) {
         val t = transition ?: return@LaunchedEffect
         val speed = vm.settings.state.value.animationSpeedPercent
-        val duration = SignatureMotion.durationMs(SignatureMotion.OPEN_MS, speed)
-        val closeDuration = SignatureMotion.durationMs(SignatureMotion.CLOSE_MS, speed)
+        val style = vm.settings.state.value.openAnimationStyle
+        val cStyle = vm.settings.state.value.closeAnimationStyle
+        val duration = SignatureMotion.durationMs(AppMotion.openBaseMs(style), speed)
         when (t.phase) {
             AppTransitionPhase.Opening -> {
-                islandClose = false
                 val out = vm.appTransitionOut.value
                 if (out != null) {
                     // Hand the half-grown surface of the cancelled app over to the outgoing layer.
@@ -154,21 +156,30 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                     }
                 }
                 progress.snapTo(0f)
-                progress.animateTo(1f, tween(duration, easing = SignatureMotion.openEasing))
+                progress.animateTo(
+                    1f,
+                    tween(duration, easing = if (AppMotion.openLookId(style) == 0) SignatureMotion.openEasing else LinearEasing),
+                )
                 // The card now covers the screen completely: only now may the app window appear.
                 vm.appSurfaceNearFull.value = t.id
             }
             AppTransitionPhase.Closing -> {
-                if (vm.settings.state.value.appAnimationStyle == 1) {
-                    islandClose = true
-                    val ms = SignatureMotion.durationMs(SignatureMotion.CLOSE_ISLAND_MS, speed)
-                    coroutineScope {
-                        launch { delay((ms - SignatureMotion.ISLAND_PULSE_LEAD_MS).coerceAtLeast(0).toLong()); SwallowFx.pulse() }
-                        progress.animateTo(0f, tween(ms, easing = SignatureMotion.islandCloseEasing))
+                val ms = SignatureMotion.durationMs(AppMotion.closeBaseMs(cStyle), speed)
+                when {
+                    cStyle == 0 -> progress.animateTo(0f, tween(ms, easing = SignatureMotion.closeEasing))
+                    AppMotion.isIslandClose(cStyle) -> {
+                        val arrive = if (cStyle == 1) 1f else AppMotion.islandArrival(cStyle)
+                        val lead = if (cStyle == 1) SignatureMotion.ISLAND_PULSE_LEAD_MS.toLong() else 0L
+                        val pulseAt = if (cStyle == 1) (ms - lead) else (ms * arrive - 120f).roundToInt().toLong()
+                        coroutineScope {
+                            launch { delay(pulseAt.coerceAtLeast(0L)); SwallowFx.pulse() }
+                            progress.animateTo(
+                                0f,
+                                tween(ms, easing = if (cStyle == 1) SignatureMotion.islandCloseEasing else LinearEasing),
+                            )
+                        }
                     }
-                } else {
-                    islandClose = false
-                    progress.animateTo(0f, tween(closeDuration, easing = SignatureMotion.closeEasing))
+                    else -> progress.animateTo(0f, tween(ms, easing = LinearEasing))
                 }
                 vm.endAppTransition(t.id)
             }
@@ -181,10 +192,12 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
     Canvas(Modifier.fillMaxSize().onGloballyPositioned { canvasOrigin = it.positionInWindow() }) {
         if (out != null) drawHoislySignature(out.bounds, out.icon, out.color, outProgress.value, canvasOrigin, 0f)
         if (transition != null) {
-            if (islandClose && transition.phase == AppTransitionPhase.Closing) {
-                val target = SwallowFx.target(size, density).translate(-canvasOrigin.x, -canvasOrigin.y)
-                drawIslandSuck(transition.icon, transition.color, progress.value, target, transition.turnDeg, transition.snapshot)
-            } else drawHoislySignature(transition.bounds, transition.icon, transition.color, progress.value, canvasOrigin, if (transition.phase == AppTransitionPhase.Closing) transition.turnDeg else 0f)
+            if (transition.phase == AppTransitionPhase.Closing) {
+                val island = if (AppMotion.isIslandClose(closeStyle)) {
+                    SwallowFx.target(size, density).translate(-canvasOrigin.x, -canvasOrigin.y)
+                } else Rect.Zero
+                drawAppClose(closeStyle, transition.bounds, transition.icon, transition.color, progress.value, canvasOrigin, transition.turnDeg, transition.snapshot, island)
+            } else drawAppOpen(openStyle, transition.bounds, transition.icon, transition.color, progress.value, canvasOrigin)
         }
     }
 }

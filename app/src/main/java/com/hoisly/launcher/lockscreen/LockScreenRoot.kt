@@ -317,7 +317,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             } else {
             Crossfade(
                 targetState = aodActive,
-                animationSpec = tween(durationMillis = 220),
+                animationSpec = tween(durationMillis = 120),
                 label = "hoisly-aod-transition",
             ) { showingAod ->
                 SideEffect { LockScreenPreferences.setAodActive(showingAod) }

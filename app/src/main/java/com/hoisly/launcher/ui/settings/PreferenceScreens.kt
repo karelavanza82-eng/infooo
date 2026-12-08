@@ -245,19 +245,20 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     checked = settings.openCloseAnimation,
                     onCheckedChange = vm.settings::setOpenCloseAnimation,
                 )
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Text("Gaya animasi app", color = Color.White, fontSize = 16.sp)
-                    Text(
-                        "Buka app selalu sama. Pilih bagaimana app ditutup: kembali ke ikon, atau disedot Dynamic Island.",
-                        color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp,
-                        modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
-                    )
-                    SegmentedControl(
-                        options = listOf("Hoisly Signature", "Dynamic Island"),
-                        selectedIndex = settings.appAnimationStyle,
-                        onSelect = vm.settings::setAppAnimationStyle,
-                    )
-                }
+                AnimationStylePicker(
+                    title = "Animasi buka app",
+                    description = "Pilih gaya saat app dibuka. Bebas dipadukan dengan gaya tutup di bawah.",
+                    options = com.hoisly.launcher.ui.home.AppMotion.openNames,
+                    selectedIndex = settings.openAnimationStyle,
+                    onSelect = vm.settings::setOpenAnimationStyle,
+                )
+                AnimationStylePicker(
+                    title = "Animasi tutup app",
+                    description = "Pilih gaya saat app ditutup: kembali ke ikon, atau masuk ke Dynamic Island.",
+                    options = com.hoisly.launcher.ui.home.AppMotion.closeNames,
+                    selectedIndex = settings.closeAnimationStyle,
+                    onSelect = vm.settings::setCloseAnimationStyle,
+                )
                 var speedDraft by remember(settings.animationSpeedPercent) {
                     mutableFloatStateOf(settings.animationSpeedPercent.toFloat())
                 }
@@ -286,7 +287,7 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 modifier = Modifier.padding(bottom = 8.dp),
             )
             Text(
-                text = "Preview: HOISLY SIGNATURE",
+                text = "Preview: ${com.hoisly.launcher.ui.home.AppMotion.openNames[settings.openAnimationStyle.coerceIn(0, 4)]} → ${com.hoisly.launcher.ui.home.AppMotion.closeNames[settings.closeAnimationStyle.coerceIn(0, 7)]}",
                 fontSize = 14.sp,
                 color = Color(0xFF8BC1FF),
                 modifier = Modifier.padding(bottom = 10.dp),
@@ -331,22 +332,28 @@ private fun AppAnimationStylePreview(
         }
     }
     var previewClosing by remember { mutableStateOf(false) }
-    LaunchedEffect(prefs.animationSpeedPercent, prefs.appAnimationStyle) {
+    LaunchedEffect(prefs.animationSpeedPercent, prefs.openAnimationStyle, prefs.closeAnimationStyle) {
         val sig = com.hoisly.launcher.ui.home.SignatureMotion
-        val openMs = sig.durationMs(sig.OPEN_MS, prefs.animationSpeedPercent)
-        val closeMs = sig.durationMs(sig.CLOSE_MS, prefs.animationSpeedPercent)
+        val motion = com.hoisly.launcher.ui.home.AppMotion
+        val o = prefs.openAnimationStyle
+        val c = prefs.closeAnimationStyle
+        val openMs = sig.durationMs(motion.openBaseMs(o), prefs.animationSpeedPercent)
+        val closeMs = sig.durationMs(motion.closeBaseMs(c), prefs.animationSpeedPercent)
+        val openEase: androidx.compose.animation.core.Easing =
+            if (motion.openLookId(o) == 0) sig.openEasing else androidx.compose.animation.core.LinearEasing
+        val closeEase: androidx.compose.animation.core.Easing = when (c) {
+            0 -> sig.closeEasing
+            1 -> sig.islandCloseEasing
+            else -> androidx.compose.animation.core.LinearEasing
+        }
         while (true) {
             progress.snapTo(0f)
             delay(350)
-            progress.animateTo(1f, tween(openMs, easing = sig.openEasing))
+            progress.animateTo(1f, tween(openMs, easing = openEase))
             delay(420)
-            if (prefs.appAnimationStyle == 1) {
-                previewClosing = true
-                progress.animateTo(0f, tween(sig.durationMs(sig.CLOSE_ISLAND_MS, prefs.animationSpeedPercent), easing = sig.islandCloseEasing))
-                previewClosing = false
-            } else {
-                progress.animateTo(0f, tween(closeMs, easing = sig.closeEasing))
-            }
+            previewClosing = true
+            progress.animateTo(0f, tween(closeMs, easing = closeEase))
+            previewClosing = false
             delay(550)
         }
     }
@@ -374,15 +381,19 @@ private fun AppAnimationStylePreview(
                 val iconLeft = iconCenterX - iconW / 2f
                 val iconTop = iconCenterY - iconH / 2f
                 val bounds = Rect(iconLeft, iconTop, iconLeft + iconW, iconTop + iconH)
-                if (prefs.appAnimationStyle == 1) {
-                    // A small island at the top centre, like the real one.
-                    val pw = size.width * 0.30f
-                    val ph = size.width * 0.085f
-                    val target = Rect(size.width / 2f - pw / 2f, size.height * 0.02f, size.width / 2f + pw / 2f, size.height * 0.02f + ph)
-                    if (previewClosing) drawIslandSuck(null, previewColor, progress.value, target)
-                    else drawHoislySignature(bounds, null, previewColor, progress.value)
+                val motion = com.hoisly.launcher.ui.home.AppMotion
+                // A small island at the top centre, like the real one.
+                val pw = size.width * 0.30f
+                val ph = size.width * 0.085f
+                val target = Rect(size.width / 2f - pw / 2f, size.height * 0.02f, size.width / 2f + pw / 2f, size.height * 0.02f + ph)
+                if (previewClosing) {
+                    com.hoisly.launcher.ui.home.drawAppClose(prefs.closeAnimationStyle, bounds, null, previewColor, progress.value, Offset.Zero, 0f, null, target)
+                } else {
+                    com.hoisly.launcher.ui.home.drawAppOpen(prefs.openAnimationStyle, bounds, null, previewColor, progress.value)
+                }
+                if (motion.isIslandClose(prefs.closeAnimationStyle)) {
                     drawRoundRect(Color.Black, Offset(target.left, target.top), Size(target.width, target.height), CornerRadius(ph / 2f))
-                } else drawHoislySignature(bounds, null, previewColor, progress.value)
+                }
             }
             if (progress.value > 0.78f) {
                 Box(

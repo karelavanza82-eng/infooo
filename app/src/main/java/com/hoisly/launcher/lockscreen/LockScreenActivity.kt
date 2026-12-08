@@ -105,7 +105,8 @@ class LockScreenActivity : ComponentActivity() {
     private fun configureOverKeyguard() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
-            setTurnScreenOn(true)
+            // Started early while the screen is off (see ScreenStateController.prelaunch): do not wake it ourselves.
+            setTurnScreenOn(ScreenStateController.snapshot(this).interactive)
         } else {
             @Suppress("DEPRECATION")
             window.addFlags(

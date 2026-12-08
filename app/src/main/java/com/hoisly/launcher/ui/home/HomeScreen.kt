@@ -30,6 +30,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -316,6 +317,18 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         Motion.fade(),
         label = "blur",
     )
+    // Flagship styles also drive the home blur from the surface progress (blurred while the app is up, clearing as it closes).
+    val openStyleNow = rememberUpdatedState(settings.openAnimationStyle)
+    val closeStyleNow = rememberUpdatedState(settings.closeAnimationStyle)
+    val phaseNow = rememberUpdatedState(appTransition?.phase)
+    val homeBlurOn = rememberUpdatedState(settings.homeBlur)
+    val blurShown = remember(blur, appProgress) {
+        derivedStateOf {
+            val id = if (phaseNow.value == AppTransitionPhase.Closing) AppMotion.closeLookId(closeStyleNow.value) else AppMotion.openLookId(openStyleNow.value)
+            val styled = if (id != 0 && homeBlurOn.value) AppMotion.homeBlur(id, appProgress.value) else 0f
+            maxOf(blur.value, styled)
+        }
+    }
     val homeLayer = rememberGraphicsLayer()
     // Edit mode hides the status bar and shows the Edit/Done bar: the grid moves down a bit.
     val editInsetSpring by animateDpAsState(if (editMode) 44.dp else 0.dp, Motion.settle(), label = "editInset")
@@ -359,7 +372,8 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                         // wrapper just stays put and visible; it no longer scales/blurs the whole grid as one block.
                         alpha = 1f
                     } else {
-                        val scale = (1.15f - 0.15f * p) * (1f - Motion.APP_HOME_SHRINK * appProgress.value)
+                        val lookId = if (transition?.phase == AppTransitionPhase.Closing) AppMotion.closeLookId(closeStyleNow.value) else AppMotion.openLookId(openStyleNow.value)
+                        val scale = (1.15f - 0.15f * p) * (1f - AppMotion.homeShrink(lookId) * appProgress.value)
                         scaleX = scale
                         scaleY = scale
                         alpha = p.coerceIn(0f, 1f)
@@ -369,7 +383,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .recordHomeContent(homeLayer, blur, hasWallpaper = homeWallpaper != null)
+                    .recordHomeContent(homeLayer, blurShown, hasWallpaper = homeWallpaper != null)
                     .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility),
             ) {
                 HorizontalPager(
@@ -520,7 +534,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                     }
                 }
             }
-            BlurredHomeCopy(homeLayer, homeWallpaper, blur, settings.homeBlurRadius.dp, Modifier.matchParentSize())
+            BlurredHomeCopy(homeLayer, homeWallpaper, blurShown, settings.homeBlurRadius.dp, Modifier.matchParentSize())
         }
 
         HomeOverlays(

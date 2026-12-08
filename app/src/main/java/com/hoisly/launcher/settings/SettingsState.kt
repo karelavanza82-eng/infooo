@@ -58,8 +58,10 @@ data class SettingsState(
     val pageTransition: PageTransition = PageTransition.Default,
     /** Scale animation when an app is launched from its icon. */
     val openCloseAnimation: Boolean = true,
-    /** How an app closes: 0 = Hoisly Signature (back into its icon), 1 = swallowed by the Dynamic Island. Opening is always the same. */
-    val appAnimationStyle: Int = 0,
+    /** How an app opens: 0 = Hoisly Signature, 1..4 = flagship styles. Mixes freely with [closeAnimationStyle]. */
+    val openAnimationStyle: Int = 0,
+    /** How an app closes: 0 = Signature, 1 = Dynamic Island, 2..5 = flagship styles, 6..7 = new island styles. */
+    val closeAnimationStyle: Int = 0,
     /** Icons zoom into place when returning to the home screen from an app. */
     val resumeAnimation: Boolean = true,
     /** Global animation speed preference, 0 = slowest and 100 = fastest. */
@@ -219,7 +221,8 @@ data class SettingsState(
     fun sanitized(): SettingsState = copy(
         textScale = textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE),
         animationSpeedPercent = animationSpeedPercent.coerceIn(0, 100),
-        appAnimationStyle = appAnimationStyle.coerceIn(0, 1),
+        openAnimationStyle = openAnimationStyle.coerceIn(0, OPEN_STYLE_MAX),
+        closeAnimationStyle = closeAnimationStyle.coerceIn(0, CLOSE_STYLE_MAX),
         labelSpacing = if (labelSpacing.isNaN()) 6f else labelSpacing.coerceIn(MIN_LABEL_SPACING, MAX_LABEL_SPACING),
         gridMargins = gridMargins.sanitized(),
         homeStyle = homeStyle.sanitized(),
@@ -242,6 +245,8 @@ data class SettingsState(
     )
 
     companion object {
+        const val OPEN_STYLE_MAX = 4
+        const val CLOSE_STYLE_MAX = 7
         const val MIN_TEXT_SCALE = 0.7f
         const val MAX_TEXT_SCALE = 1.3f
         const val MIN_LABEL_SPACING = 0f

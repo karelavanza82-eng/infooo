@@ -117,6 +117,18 @@ object ScreenStateController {
         return snapshot(app).interactive
     }
 
+    /**
+     * Starts the lock screen while the screen is still off. The Activity does not ask to turn the screen on in
+     * that case (see LockScreenActivity), it only waits above the keyguard for the next wake-up.
+     */
+    private fun prelaunch(app: Context) {
+        LockScreenPreferences.init(app)
+        if (!LockScreenPreferences.state.value.enabled) return
+        if (LockScreenPreferences.visible) return
+        if (snapshot(app).interactive) return
+        launch(app)
+    }
+
     private fun handle(app: Context, action: String?) {
         when (action) {
             Intent.ACTION_SCREEN_ON -> {
@@ -128,6 +140,9 @@ object ScreenStateController {
                 // Decode the wallpaper now so the first frame after SCREEN_ON is not a black window.
                 LockWallpaperCache.preload(app)
                 listeners.forEach { it.onScreenOff() }
+                // Get the Hoisly lock screen ready behind the dark screen: when the phone wakes, it is already there
+                // instead of being started after SCREEN_ON (no flash of Android's own lock screen first).
+                prelaunch(app)
             }
             Intent.ACTION_USER_PRESENT -> {
                 cancelRecheck()
