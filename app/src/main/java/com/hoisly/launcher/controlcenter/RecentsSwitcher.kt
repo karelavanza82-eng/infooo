@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -190,12 +191,9 @@ private fun SwitcherContent(
         val centerY = h * 0.47f
         val headerPx = with(density) { 40.dp.toPx() }
 
-        fun sizeOf(task: RecentTask): Pair<Float, Float> {
-            val bmp = task.snapshot ?: return refW to refH
-            val aspect = bmp.width.toFloat() / bmp.height.toFloat()
-            val cw = min(refW, refH * aspect)
-            return cw to cw / aspect
-        }
+        // Every card has exactly the same size, whatever the app was doing (a game or video in landscape included).
+        // A snapshot taken in the other orientation is turned a quarter turn to fill the card (see below).
+        fun sizeOf(@Suppress("UNUSED_PARAMETER") task: RecentTask): Pair<Float, Float> = refW to refH
 
         // Progress of each card's entrance (staggered), and the whole-window alpha when only fading out.
         fun entry(i: Int): Float {
@@ -393,6 +391,9 @@ private fun SwitcherContent(
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                // Only the card in front shows its name; the others keep just their icon, so the
+                                // names never pile up while swiping. The name fades in as a card reaches the front.
+                                modifier = Modifier.graphicsLayer { alpha = (1f - abs(dFor(index)) * 1.8f).coerceIn(0f, 1f) },
                             )
                         }
                         Spacer(Modifier.height(8.dp))
@@ -407,13 +408,26 @@ private fun SwitcherContent(
                         ) {
                             val shot = task.snapshot
                             if (shot != null) {
-                                Image(
-                                    bitmap = shot,
-                                    contentDescription = task.label,
-                                    contentScale = ContentScale.Crop,
-                                    alignment = Alignment.TopCenter,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
+                                // Landscape snapshot in a portrait card (or the reverse): turn it, don't squash or resize the card.
+                                val sideways = (shot.width > shot.height) != (cw > ch)
+                                if (sideways) {
+                                    Image(
+                                        bitmap = shot,
+                                        contentDescription = task.label,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .requiredSize(chDp, cwDp)
+                                            .graphicsLayer { rotationZ = 90f },
+                                    )
+                                } else {
+                                    Image(
+                                        bitmap = shot,
+                                        contentDescription = task.label,
+                                        contentScale = ContentScale.Crop,
+                                        alignment = Alignment.TopCenter,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
                             } else {
                                 task.icon?.let {
                                     Image(

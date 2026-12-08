@@ -27,7 +27,7 @@ import com.hoisly.launcher.settings.LauncherSettings
 
 /**
  * Hoisly's lock-screen surface: a dedicated, single-instance Activity shown above Android's keyguard
- * with `showWhenLocked` / `turnScreenOn`. It is started by [ScreenStateController] when the screen turns on
+ * with `showWhenLocked` (never `turnScreenOn`). It is started by [ScreenStateController] when the user turns the screen on
  * while the keyguard is locked.
  *
  * This is NOT the system keyguard and does not replace it. Security stays with Android: the Activity never
@@ -101,17 +101,19 @@ class LockScreenActivity : ComponentActivity() {
 
     private fun deviceLocked(): Boolean = ScreenStateController.snapshot(this).keyguardLocked
 
-    /** Shows above the keyguard and wakes the screen (API 27+), with window flags below that. */
+    /**
+     * Shows above the keyguard. It NEVER turns the screen on: the phone only wakes when the user presses the
+     * power button (or the system itself wakes it for a call / alarm). Hoisly must not light the screen.
+     */
     private fun configureOverKeyguard() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
-            // Started early while the screen is off (see ScreenStateController.prelaunch): do not wake it ourselves.
-            setTurnScreenOn(ScreenStateController.snapshot(this).interactive)
+            setTurnScreenOn(false)
         } else {
             @Suppress("DEPRECATION")
-            window.addFlags(
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
-            )
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+            @Suppress("DEPRECATION")
+            window.clearFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
     }
 

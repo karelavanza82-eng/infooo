@@ -62,7 +62,7 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                     PrefSlider("Transparansi strip Control Center", value.handleAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(handleAlpha = v) } }
                     SwitchRow(
                         title = "Posisi bebas",
-                        description = "Taruh strip di mana saja. Tahan strip setengah detik sampai bergetar, lalu geser ke tempat yang kamu mau. Atau pakai slider di bawah.",
+                        description = "Taruh strip di mana saja. Tahan strip setengah detik sampai bergetar, lalu geser ke tempat yang kamu mau. Atau pakai slider di bawah (Posisi tegak 100% = mepet bezel bawah).",
                         checked = value.handleFree,
                         onCheckedChange = { v -> save { it.copy(handleFree = v) } },
                     )
@@ -101,7 +101,7 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                     }
                     SwitchRow(
                         title = "Posisi bebas",
-                        description = "Taruh strip Recent Apps di mana saja. Tahan strip setengah detik lalu geser, atau pakai slider.",
+                        description = "Taruh strip Recent Apps di mana saja. Tahan strip setengah detik lalu geser, atau pakai slider (Posisi tegak 100% = mepet bezel bawah).",
                         checked = value.recentsFree,
                         onCheckedChange = { v -> save { it.copy(recentsFree = v) } },
                     )

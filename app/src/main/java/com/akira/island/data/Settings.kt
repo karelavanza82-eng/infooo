@@ -215,7 +215,7 @@ data class IslandSettings(
     /** «Поставь таймер» от помощника и виджетов можно отдать острову */
     val timerFromAssistant: Boolean = true,
     /** Звонит таймер, будильник или входящий вызов — остров включает экран и не даёт ему погаснуть */
-    val wakeForAlerts: Boolean = true,
+    val wakeForAlerts: Boolean = false,
     /** Особые песни остров встречает эффектами в такт музыке */
     val easterEggs: Boolean = true,
 

@@ -249,14 +249,14 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 )
                 AnimationStylePicker(
                     title = "Animasi buka app",
-                    description = "Pilih gaya saat app dibuka. Bebas dipadukan dengan gaya tutup di bawah.",
+                    description = "Pilih gaya saat app dibuka: Hiosly Signature atau Flagship Glide.",
                     options = com.hoisly.launcher.ui.home.AppMotion.openNames,
                     selectedIndex = settings.openAnimationStyle,
                     onSelect = vm.settings::setOpenAnimationStyle,
                 )
                 AnimationStylePicker(
                     title = "Animasi tutup app",
-                    description = "Pilih gaya saat app ditutup: kembali ke ikon, atau masuk ke Dynamic Island.",
+                    description = "Pilih gaya saat app ditutup: Hiosly Signature, Dynamic Island, atau Flagship Glide.",
                     options = com.hoisly.launcher.ui.home.AppMotion.closeNames,
                     selectedIndex = settings.closeAnimationStyle,
                     onSelect = vm.settings::setCloseAnimationStyle,
@@ -289,7 +289,7 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 modifier = Modifier.padding(bottom = 8.dp),
             )
             Text(
-                text = "Preview: ${com.hoisly.launcher.ui.home.AppMotion.openNames[settings.openAnimationStyle.coerceIn(0, 4)]} → ${com.hoisly.launcher.ui.home.AppMotion.closeNames[settings.closeAnimationStyle.coerceIn(0, 7)]}",
+                text = "Preview: ${com.hoisly.launcher.ui.home.AppMotion.openNames[settings.openAnimationStyle.coerceIn(0, com.hoisly.launcher.ui.home.AppMotion.OPEN_STYLE_MAX)]} → ${com.hoisly.launcher.ui.home.AppMotion.closeNames[settings.closeAnimationStyle.coerceIn(0, com.hoisly.launcher.ui.home.AppMotion.CLOSE_STYLE_MAX)]}",
                 fontSize = 14.sp,
                 color = Color(0xFF8BC1FF),
                 modifier = Modifier.padding(bottom = 10.dp),

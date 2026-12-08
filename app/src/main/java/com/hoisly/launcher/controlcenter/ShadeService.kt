@@ -347,12 +347,36 @@ open class ShadeService : AccessibilityService(), TileHost {
         }
     }
 
-    /** Puts an overlay window so that its centre is at (fx, fy) of the screen, kept fully on screen. */
+    /** Full physical screen in pixels (system bars included), so a strip can reach the very edge of the bezel. */
+    private fun realScreen(): android.graphics.Point {
+        val pt = android.graphics.Point()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val b = wm.maximumWindowMetrics.bounds
+            pt.set(b.width(), b.height())
+        } else {
+            @Suppress("DEPRECATION")
+            wm.defaultDisplay.getRealSize(pt)
+        }
+        if (pt.x <= 0 || pt.y <= 0) pt.set(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
+        return pt
+    }
+
+    /**
+     * Lowest window top for a strip window: the thin line sits in the middle of the window, so the window may hang
+     * past the bottom of the screen until the line itself is 1 dp from the physical edge (flush with the bezel).
+     */
+    private fun maxStripTop(p: WindowManager.LayoutParams, screenH: Int): Int {
+        val d = resources.displayMetrics.density
+        val pillHalf = (2.5f * d).roundToInt().coerceAtLeast(2) / 2f
+        return (screenH - pillHalf - 1f * d - p.height / 2f).roundToInt().coerceAtLeast(0)
+    }
+
+    /** Puts an overlay window so that its line is centred at (fx, fy) of the screen; fy = 1 is flush with the bottom bezel. */
     private fun placeFree(p: WindowManager.LayoutParams, fx: Float, fy: Float) {
-        val dm = resources.displayMetrics
+        val scr = realScreen()
         p.gravity = Gravity.TOP or Gravity.START
-        p.x = (fx * dm.widthPixels - p.width / 2f).roundToInt().coerceIn(0, (dm.widthPixels - p.width).coerceAtLeast(0))
-        p.y = (fy * dm.heightPixels - p.height / 2f).roundToInt().coerceIn(0, (dm.heightPixels - p.height).coerceAtLeast(0))
+        p.x = (fx * scr.x - p.width / 2f).roundToInt().coerceIn(0, (scr.x - p.width).coerceAtLeast(0))
+        p.y = (fy * scr.y - p.height / 2f).roundToInt().coerceIn(0, maxStripTop(p, scr.y))
     }
 
     /**
@@ -393,10 +417,10 @@ open class ShadeService : AccessibilityService(), TileHost {
                 return false
             }
             val p = params()
-            val dm = resources.displayMetrics
+            val scr = realScreen()
             p.gravity = Gravity.TOP or Gravity.START
-            p.x = (e.rawX - p.width / 2f).roundToInt().coerceIn(0, (dm.widthPixels - p.width).coerceAtLeast(0))
-            p.y = (e.rawY - p.height / 2f).roundToInt().coerceIn(0, (dm.heightPixels - p.height).coerceAtLeast(0))
+            p.x = (e.rawX - p.width / 2f).roundToInt().coerceIn(0, (scr.x - p.width).coerceAtLeast(0))
+            p.y = (e.rawY - p.height / 2f).roundToInt().coerceIn(0, maxStripTop(p, scr.y))
             try { wm.updateViewLayout(view, p) } catch (_: Exception) {}
             return true
         }
@@ -408,8 +432,8 @@ open class ShadeService : AccessibilityService(), TileHost {
             active = false
             cue.animate().scaleY(1f).setDuration(120).start()
             if (!canceled) {
-                val dm = resources.displayMetrics
-                onDrop((e.rawX / dm.widthPixels).coerceIn(0f, 1f), (e.rawY / dm.heightPixels).coerceIn(0f, 1f))
+                val scr = realScreen()
+                onDrop((e.rawX / scr.x).coerceIn(0f, 1f), (e.rawY / scr.y).coerceIn(0f, 1f))
             }
             updateHandle()
             return true

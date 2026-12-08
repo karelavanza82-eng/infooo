@@ -58,7 +58,7 @@ data class SettingsState(
     val pageTransition: PageTransition = PageTransition.Default,
     /** Scale animation when an app is launched from its icon. */
     val openCloseAnimation: Boolean = true,
-    /** How an app opens: 0 = Hoisly Signature, 1..4 = flagship styles. Mixes freely with [closeAnimationStyle]. */
+    /** How an app opens: 0 = Hoisly Signature, 1 = Flagship Glide. Mixes freely with [closeAnimationStyle]. */
     val openAnimationStyle: Int = 0,
     /** How an app closes: 0 = Signature, 1 = Dynamic Island, 2..5 = flagship styles, 6..7 = new island styles. */
     val closeAnimationStyle: Int = 0,
@@ -245,8 +245,8 @@ data class SettingsState(
     )
 
     companion object {
-        const val OPEN_STYLE_MAX = 4
-        const val CLOSE_STYLE_MAX = 7
+        const val OPEN_STYLE_MAX = 1
+        const val CLOSE_STYLE_MAX = 2
         const val MIN_TEXT_SCALE = 0.7f
         const val MAX_TEXT_SCALE = 1.3f
         const val MIN_LABEL_SPACING = 0f

@@ -51,8 +51,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-        <!-- Hoisly lock screen: one instance in its own task, shown above Android's keyguard (showWhenLocked/turnScreenOn). Authentication stays with Android. -->
-        <activity android:name=".lockscreen.LockScreenActivity" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|fontScale|keyboard|keyboardHidden|navigation|uiMode|layoutDirection|locale" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTask" android:taskAffinity="com.hoisly.launcher.lockscreen" android:screenOrientation="portrait" android:showWhenLocked="true" android:turnScreenOn="true" android:resizeableActivity="false" android:theme="@style/Theme.Hoisly.Lock" tools:ignore="DiscouragedApi,LockedOrientationActivity,NonResizeableActivity" />
+        <!-- Hoisly lock screen: one instance in its own task, shown above Android's keyguard (showWhenLocked only; it never turns the screen on, only the user does). Authentication stays with Android. -->
+        <activity android:name=".lockscreen.LockScreenActivity" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|fontScale|keyboard|keyboardHidden|navigation|uiMode|layoutDirection|locale" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTask" android:taskAffinity="com.hoisly.launcher.lockscreen" android:screenOrientation="portrait" android:showWhenLocked="true" android:turnScreenOn="false" android:resizeableActivity="false" android:theme="@style/Theme.Hoisly.Lock" tools:ignore="DiscouragedApi,LockedOrientationActivity,NonResizeableActivity" />
         <activity android:name=".SettingsActivity" android:configChanges="locale|layoutDirection" android:exported="true" android:screenOrientation="portrait" android:theme="@style/Theme.Hoisly.Settings" tools:ignore="DiscouragedApi,LockedOrientationActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

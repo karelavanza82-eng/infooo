@@ -9,6 +9,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +31,8 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Dock
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Folder
@@ -52,6 +56,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,11 +66,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,8 +106,30 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
     val indo = locale.language == "in" || locale.language == "id"
     val unfinished = finishSetupItems(actions.setupState()).size
     val T = SettingsStyle.Tile
+    var query by remember { mutableStateOf("") }
+    val entries = settingsSearchEntries(indo, context, navigate, T)
+    val results = filterSettingsEntries(entries, query)
 
     SettingsPage(title = stringResource(R.string.settings_title), onBack = null) {
+        // Search: type a word and jump straight to the setting, no more scrolling through every menu.
+        item { SettingsSearchField(query, indo, onChange = { query = it }) }
+        if (query.isNotBlank()) {
+            if (results.isEmpty()) {
+                item {
+                    Text(
+                        pick(indo, "Tidak ada pengaturan yang cocok dengan \"${query.trim()}\"", "No settings match \"${query.trim()}\""),
+                        color = Color.White.copy(alpha = .7f), fontSize = 14.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 18.dp),
+                    )
+                }
+            } else {
+                results.forEach { e ->
+                    item(key = "search_" + e.title) { SettingsMenuRow(e.icon, e.title, e.subtitle, e.tint, e.onClick) }
+                }
+            }
+            return@SettingsPage
+        }
+        item { Spacer(Modifier.height(12.dp)) }
         item { HeroCard(actions.isDefaultHome, onClick = actions::requestDefaultHome) }
         // Donation card right under the hero, where everybody sees it.
         item { Spacer(Modifier.height(12.dp)) }
@@ -314,3 +345,129 @@ val PageTransition.labelRes: Int
         PageTransition.ZoomIn -> R.string.effect_zoom_in
         PageTransition.Alpha -> R.string.effect_alpha
     }
+
+
+/** One searchable settings destination. [keywords] are extra words (both languages) that also find it. */
+private class SettingsSearchEntry(
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val title: String,
+    val subtitle: String,
+    val tint: Color,
+    val keywords: String,
+    val onClick: () -> Unit,
+)
+
+private fun filterSettingsEntries(entries: List<SettingsSearchEntry>, query: String): List<SettingsSearchEntry> {
+    val tokens = query.lowercase().split(' ', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+    if (tokens.isEmpty()) return emptyList()
+    return entries
+        .filter { e ->
+            val hay = "${e.title} ${e.subtitle} ${e.keywords}".lowercase()
+            tokens.all { hay.contains(it) }
+        }
+        // Title hits first, then the rest in menu order.
+        .sortedBy { e -> if (tokens.all { e.title.lowercase().contains(it) }) 0 else 1 }
+}
+
+@Composable
+private fun settingsSearchEntries(
+    indo: Boolean,
+    context: android.content.Context,
+    navigate: (SettingsRoute) -> Unit,
+    T: SettingsStyle.Tile,
+): List<SettingsSearchEntry> {
+    fun entry(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, tint: Color, keywords: String, onClick: () -> Unit) =
+        SettingsSearchEntry(icon, title, subtitle, tint, keywords, onClick)
+    val activity = { cls: String -> context.startActivity(Intent().setClassName(context, cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    return listOf(
+        entry(Icons.Rounded.ViewCarousel, "Dynamic Island", pick(indo, "Aktivitas langsung dan kapsul", "Live activities and capsule"), T.Purple,
+            "island pulau kapsul notifikasi musik timer live activity hiosly") { activity("com.akira.island.ui.MainActivity") },
+        entry(Icons.Rounded.Tune, pick(indo, "Pusat Kontrol", "Control Center"), pick(indo, "Panel kontrol, media, dan notifikasi", "Controls, media and notifications"), T.Cyan,
+            "control center panel kontrol tile kecerahan volume media shade") { activity("com.hoisly.launcher.controlcenter.ControlCenterSetupActivity") },
+        entry(Icons.Rounded.GridView, pick(indo, "Tata letak Pusat Kontrol", "Control Center layout"), pick(indo, "Atur susunan tombol", "Arrange control tiles"), T.Cyan,
+            "layout susunan tombol tile preset") { activity("com.hoisly.launcher.controlcenter.CcLayoutPickerActivity") },
+        entry(Icons.Rounded.Tune, pick(indo, "Strip & Recent Apps", "Strips & Recent Apps"), pick(indo, "Atur strip Control Center dan aplikasi terbaru", "Configure Control Center and Recent Apps strips"), T.Teal,
+            "strip garis posisi bebas panjang transparansi bezel bawah recent aplikasi terbaru rencet tekan") { navigate(SettingsRoute.ControlCenter) },
+        entry(Icons.Rounded.Lock, "Lock Screen", pick(indo, "Wallpaper, jam, widget, dan PIN", "Wallpaper, clock, widgets and PIN"), T.Indigo,
+            "lockscreen layar kunci jam wallpaper widget pin aod always on display notifikasi senter") { navigate(SettingsRoute.LockScreen) },
+        entry(Icons.Rounded.Keyboard, "Keyboard", pick(indo, "Pengaturan Hoisly Keyboard", "Hoisly Keyboard settings"), T.Blue,
+            "keyboard papan ketik tema emoji getar suara") { activity("org.iosclone.keyboard.settings.SettingsActivity") },
+        entry(Icons.Rounded.Backup, stringResource(R.string.backup_title), pick(indo, "Simpan dan pulihkan pengaturan", "Save and restore settings"), T.Green,
+            "backup cadangan pulihkan restore ekspor impor kode tampilan look code") { navigate(SettingsRoute.Backup) },
+        entry(Icons.Rounded.Dock, stringResource(R.string.row_home_screen), pick(indo, "Dock, halaman, dan tampilan layar utama", "Dock, pages and home screen appearance"), T.Purple,
+            "home layar utama dock halaman page setup simpan setup widget badge label") { navigate(SettingsRoute.HomeScreen) },
+        entry(Icons.Rounded.GridView, stringResource(R.string.row_grid), pick(indo, "Jumlah kolom dan baris", "Columns and rows"), T.Indigo,
+            "grid kolom baris ukuran susunan") { navigate(SettingsRoute.Grid) },
+        entry(Icons.Rounded.Apps, stringResource(R.string.row_icons), pick(indo, "Ikon aplikasi dan ukuran", "App icons and sizing"), T.Orange,
+            "ikon icon ukuran bentuk icon pack gaya") { navigate(SettingsRoute.Icons) },
+        entry(Icons.Rounded.Folder, stringResource(R.string.area_folders), pick(indo, "Tampilan dan perilaku folder", "Folder appearance and behavior"), T.Indigo,
+            "folder map tampilan") { navigate(SettingsRoute.Folders) },
+        entry(Icons.Rounded.ViewModule, stringResource(R.string.library_title), pick(indo, "Atur App Library", "Configure App Library"), T.Blue,
+            "app library perpustakaan aplikasi kategori") { navigate(SettingsRoute.AppLibrary) },
+        entry(Icons.Rounded.WbSunny, stringResource(R.string.widget_weather), pick(indo, "Sumber dan tampilan cuaca", "Weather source and appearance"), T.Cyan,
+            "cuaca weather suhu lokasi") { navigate(SettingsRoute.Weather) },
+        entry(Icons.Rounded.BlurOn, stringResource(R.string.row_glass), pick(indo, "Liquid Glass, Frosted Glass, dan blur", "Liquid Glass, Frosted Glass and blur"), T.Teal,
+            "glass kaca blur liquid frosted transparan") { navigate(SettingsRoute.Glass) },
+        entry(Icons.Rounded.SignalCellularAlt, stringResource(R.string.statusbar_title), pick(indo, "Ikon dan tampilan status bar", "Status bar icons and appearance"), T.Blue,
+            "status bar baterai sinyal wifi jam ikon sembunyikan") { navigate(SettingsRoute.StatusBar) },
+        entry(Icons.Rounded.Animation, stringResource(R.string.row_animations), pick(indo, "Animasi buka aplikasi dan layar", "App and screen animations"), T.Yellow,
+            "animasi buka tutup app signature flagship dynamic island kecepatan unlock speed") { navigate(SettingsRoute.Animations) },
+        entry(Icons.Rounded.ViewCarousel, stringResource(R.string.row_transition), pick(indo, "Transisi pindah halaman", "Page transition"), T.Red,
+            "transisi halaman geser efek page") { navigate(SettingsRoute.Transition) },
+        entry(Icons.Rounded.Settings, stringResource(R.string.row_general), pick(indo, "Preferensi umum Hoisly", "General Hoisly preferences"), T.Gray,
+            "umum general preferensi launcher default") { navigate(SettingsRoute.General) },
+        entry(Icons.Rounded.Apps, stringResource(R.string.gestures_home), pick(indo, "Gestur dan tindakan layar utama", "Home gestures and actions"), T.Green,
+            "gestur gesture geser ketuk dua kali pencarian search swipe") { navigate(SettingsRoute.HomeBehavior) },
+        entry(Icons.AutoMirrored.Rounded.ViewList, stringResource(R.string.row_context_menu), pick(indo, "Atur menu saat ikon ditekan lama", "Configure long-press menus"), T.Gray,
+            "menu tekan lama long press konteks") { navigate(SettingsRoute.ContextMenu) },
+        entry(Icons.Rounded.VisibilityOff, stringResource(R.string.row_hidden_apps), pick(indo, "Kelola aplikasi tersembunyi", "Manage hidden apps"), T.Gray,
+            "sembunyikan hidden aplikasi tersembunyi") { navigate(SettingsRoute.HiddenApps) },
+        entry(Icons.Rounded.Category, stringResource(R.string.row_change_icon), pick(indo, "Ubah ikon aplikasi", "Change app icons"), T.Blue,
+            "ubah ganti ikon custom icon") { navigate(SettingsRoute.AppIcons) },
+        entry(Icons.Rounded.DriveFileRenameOutline, stringResource(R.string.row_change_name), pick(indo, "Ubah nama aplikasi", "Change app names"), T.Green,
+            "ubah ganti nama label rename") { navigate(SettingsRoute.AppNames) },
+        entry(Icons.Rounded.Translate, stringResource(R.string.row_language), pick(indo, "Bahasa aplikasi", "App language"), T.Teal,
+            "bahasa language terjemahan indonesia english") { navigate(SettingsRoute.Language) },
+        entry(Icons.Rounded.Info, stringResource(R.string.row_about), pick(indo, "Pengembang, versi, dan kredit", "Developer, version and credits"), T.Purple,
+            "tentang about versi pengembang kredit update pembaruan") { navigate(SettingsRoute.About) },
+        entry(Icons.Rounded.Gavel, stringResource(R.string.row_license), "GPL-3.0+", T.Orange,
+            "lisensi license gpl") { navigate(SettingsRoute.License) },
+        entry(Icons.Rounded.Science, "UI Lab", pick(indo, "Pengaturan eksperimen antarmuka", "Experimental interface settings"), T.Cyan,
+            "lab eksperimen dim wallpaper teks ukuran") { navigate(SettingsRoute.Lab) },
+    )
+}
+
+@Composable
+private fun SettingsSearchField(query: String, indo: Boolean, onChange: (String) -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 9.dp)
+            .glass(shape, tint = Color.Black.copy(alpha = .19f), profile = GlassProfile.Tile)
+            .clip(shape)
+            .border(0.8.dp, Color.White.copy(alpha = .16f), shape)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Search, contentDescription = null, tint = Color.White.copy(alpha = .7f), modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (query.isEmpty()) {
+                Text(pick(indo, "Cari pengaturan…", "Search settings…"), color = Color.White.copy(alpha = .5f), fontSize = 16.sp, maxLines = 1)
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                cursorBrush = SolidColor(Color.White),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (query.isNotEmpty()) {
+            Icon(
+                Icons.Rounded.Close, contentDescription = pick(indo, "Hapus", "Clear"), tint = Color.White.copy(alpha = .7f),
+                modifier = Modifier.size(22.dp).clip(CircleShape).clickable { onChange("") },
+            )
+        }
+    }
+}

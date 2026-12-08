@@ -168,17 +168,13 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                 when {
                     cStyle == 0 -> progress.animateTo(0f, tween(ms, easing = SignatureMotion.closeEasing))
                     AppMotion.isIslandClose(cStyle) -> {
-                        val arrive = if (cStyle == 1) 1f else AppMotion.islandArrival(cStyle)
-                        val lead = if (cStyle == 1) SignatureMotion.ISLAND_PULSE_LEAD_MS.toLong() else 0L
-                        val pulseAt = if (cStyle == 1) (ms - lead) else (ms * arrive - 120f).roundToInt().toLong()
+                        val pulseAt = ms - SignatureMotion.ISLAND_PULSE_LEAD_MS.toLong()
                         coroutineScope {
                             launch { delay(pulseAt.coerceAtLeast(0L)); SwallowFx.pulse() }
-                            progress.animateTo(
-                                0f,
-                                tween(ms, easing = if (cStyle == 1) SignatureMotion.islandCloseEasing else LinearEasing),
-                            )
+                            progress.animateTo(0f, tween(ms, easing = SignatureMotion.islandCloseEasing))
                         }
                     }
+                    // Flagship Glide: linear time, the shape lives in the monotone curves.
                     else -> progress.animateTo(0f, tween(ms, easing = LinearEasing))
                 }
                 vm.endAppTransition(t.id)

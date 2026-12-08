@@ -291,8 +291,9 @@ class LauncherSettings private constructor(context: Context) {
             ?.let { name -> PageTransition.entries.firstOrNull { it.name == name } }
             ?: PageTransition.Default,
         openCloseAnimation = prefs.getBoolean(KEY_OPEN_ANIM, true),
-        openAnimationStyle = prefs.getInt(KEY_OPEN_ANIM_STYLE, 0).coerceIn(0, SettingsState.OPEN_STYLE_MAX),
-        closeAnimationStyle = prefs.getInt(KEY_CLOSE_ANIM_STYLE, 0).coerceIn(0, SettingsState.CLOSE_STYLE_MAX),
+        // Styles that were removed (Glass Zoom, Spring Pop, Cinematic, Island Liquid / Bloom) fall back to Hoisly Signature.
+        openAnimationStyle = prefs.getInt(KEY_OPEN_ANIM_STYLE, 0).let { if (it in 0..SettingsState.OPEN_STYLE_MAX) it else 0 },
+        closeAnimationStyle = prefs.getInt(KEY_CLOSE_ANIM_STYLE, 0).let { if (it in 0..SettingsState.CLOSE_STYLE_MAX) it else 0 },
         resumeAnimation = prefs.getBoolean(KEY_RESUME_ANIM, true),
         animationSpeedPercent = prefs.getInt(KEY_ANIMATION_SPEED, 30).coerceIn(0, 100).also { com.hoisly.launcher.ui.theme.Motion.setSpeedPercent(it) },
         glassTint = prefs.getFloat(KEY_GLASS_TINT, Defaults.glassTint),
