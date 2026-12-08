@@ -51,6 +51,8 @@ data class LockScreenPreferences(
     val showDate: Boolean = true,
     /** User-selected lock-screen clock format. */
     val is24Hour: Boolean = true,
+    /** Render the lock-screen clock as two stacked hour/minute lines. */
+    val clockVertical: Boolean = false,
     /** User-selected date presentation pattern. */
     val datePattern: String = "EEEE, d MMM",
     /** The "hello" widget replaces the two app shortcuts at the bottom right. */
@@ -98,7 +100,8 @@ data class LockScreenPreferences(
         private const val KEY_CLOCK_STYLE = "clock_style"
         private const val KEY_NOTIFICATION_STYLE = "notification_style"
         private const val KEY_SHOW_DATE = "show_date"
-        private const val KEY_24_HOUR = "clock_24_hour_v2"  // v2: old saved value was 12-hour by default; start fresh at 24-hour
+        private const val KEY_24_HOUR = "clock_24_hour_v2"
+        private const val KEY_CLOCK_VERTICAL = "clock_vertical_v1"  // v2: old saved value was 12-hour by default; start fresh at 24-hour
         private const val KEY_DATE_PATTERN = "date_pattern_v1"
         private const val KEY_SHOW_HELLO = "show_hello"
         private const val KEY_SHORTCUT_1 = "shortcut_app_1"
@@ -153,6 +156,7 @@ data class LockScreenPreferences(
                 notificationStyle = p.getString(KEY_NOTIFICATION_STYLE, d.notificationStyle) ?: d.notificationStyle,
                 showDate = p.getBoolean(KEY_SHOW_DATE, d.showDate),
                 is24Hour = p.getBoolean(KEY_24_HOUR, d.is24Hour),
+                clockVertical = p.getBoolean(KEY_CLOCK_VERTICAL, d.clockVertical),
                 datePattern = p.getString(KEY_DATE_PATTERN, d.datePattern) ?: d.datePattern,
                 showHello = p.getBoolean(KEY_SHOW_HELLO, d.showHello),
                 shortcutApp1 = p.getString(KEY_SHORTCUT_1, d.shortcutApp1) ?: d.shortcutApp1,
@@ -198,6 +202,7 @@ data class LockScreenPreferences(
                 .putString(KEY_NOTIFICATION_STYLE, n.notificationStyle)
                 .putBoolean(KEY_SHOW_DATE, n.showDate)
                 .putBoolean(KEY_24_HOUR, n.is24Hour)
+                .putBoolean(KEY_CLOCK_VERTICAL, n.clockVertical)
                 .putString(KEY_DATE_PATTERN, n.datePattern)
                 .putBoolean(KEY_SHOW_HELLO, n.showHello)
                 .putString(KEY_SHORTCUT_1, n.shortcutApp1)

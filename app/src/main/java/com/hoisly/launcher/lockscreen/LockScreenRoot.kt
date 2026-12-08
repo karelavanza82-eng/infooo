@@ -184,6 +184,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val scope = rememberCoroutineScope()
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
+    var showNewLockEditor by remember { mutableStateOf(false) }
     var aodActive by remember { mutableStateOf(false) }
     LaunchedEffect(prefs.aodEnabled) {
         if (!prefs.aodEnabled) aodActive = false
@@ -284,8 +285,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {},
-                    // Long-press customization is intentionally disabled. Keep click and double-tap AOD behavior.
-                    onLongClick = null,
+                    // Open the new independent editor; do not route into the legacy customizer.
+                    onLongClick = { showNewLockEditor = true },
                     onDoubleClick = {
                         if (prefs.aodEnabled && !showPinGate) aodActive = !aodActive
                     },
@@ -475,7 +476,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         )
                     } else {
                         GlassClock(
-                            clock.text, prefs.clockBrightness,
+                            (if (prefs.clockVertical) clock.text.replace(":", "\n") else clock.text), prefs.clockBrightness,
                             Modifier.fillMaxWidth(prefs.clockWidthFraction).height(screenHeight * prefs.clockHeightFraction * (if (expanded) (0.24f / 0.36f) else 1f))
                                 .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
                             fontRes = when (prefs.clockFont) {
@@ -552,5 +553,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             }
         }
     }
+    if (showNewLockEditor) LockScreenQuickEditor(onDismiss = { showNewLockEditor = false })
 }
 
