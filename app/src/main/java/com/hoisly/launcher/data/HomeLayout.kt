@@ -29,6 +29,8 @@ data class WidgetEntry(
     /** Version of the chosen photo ([WidgetKind.Photo]), null when none. */
     val photo: Long?,
     val visualStyle: WidgetVisualStyle = WidgetVisualStyle.Dark,
+    /** [HIOSLY_1] or [HIOSLY_2], see [WidgetItem.variant]. */
+    val variant: Int = HIOSLY_1,
 ) : PageWidgetEntry {
     override val span: Span get() = size.span
 }
@@ -123,7 +125,7 @@ fun buildHomeLayout(layout: LayoutData, apps: List<AppInfo>, prefs: SettingsStat
 }
 
 private fun PageWidget.toEntry(): PageWidgetEntry = when (this) {
-    is WidgetItem -> WidgetEntry(id, kind, size, photo, visualStyle)
+    is WidgetItem -> WidgetEntry(id, kind, size, photo, visualStyle, variant)
     is AppWidgetItem -> AppWidgetEntry(id, appWidgetId, provider, span)
     is WidgetStack -> WidgetStackEntry(id, size, items.map { it.toEntry() }, current)
 }

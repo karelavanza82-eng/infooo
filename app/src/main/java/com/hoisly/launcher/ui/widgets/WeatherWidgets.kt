@@ -182,7 +182,7 @@ private fun HighLow(forecast: Forecast, fahrenheit: Boolean, size: TextUnit) {
 }
 
 @Composable
-private fun WeatherPlaceholder(noPlace: Boolean) {
+internal fun WeatherPlaceholder(noPlace: Boolean) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center) {
         WeatherGlyph(WeatherCondition.PartlyCloudy, isDay = true, size = 28.dp)
         Spacer(Modifier.height(8.dp))

@@ -72,6 +72,7 @@ private fun itemToJson(item: HomeItem): JSONObject = when (item) {
         .put("kind", item.kind.name)
         .put("size", item.size.name)
         .put("visualStyle", item.visualStyle.name)
+        .put("variant", item.variant)
         .apply { item.photo?.let { put("photo", it) } }
     is AppWidgetItem -> JSONObject()
         .put("appwidget", item.id)
@@ -107,7 +108,12 @@ private fun JSONArray.toItems(): List<HomeItem> = List(length()) { i ->
             // Unknown kinds/sizes (from a newer version) are skipped instead of failing the whole layout.
             val kind = WidgetKind.entries.firstOrNull { it.name == obj.optString("kind") } ?: return@List null
             val size = WidgetSize.entries.firstOrNull { it.name == obj.optString("size") } ?: kind.sizes.first()
-            WidgetItem(obj.getString("widget"), kind, size, obj.optLong("photo").takeIf { obj.has("photo") }, WidgetVisualStyle.entries.firstOrNull { it.name == obj.optString("visualStyle") } ?: WidgetVisualStyle.Dark)
+            WidgetItem(
+                obj.getString("widget"), kind, size, obj.optLong("photo").takeIf { obj.has("photo") },
+                WidgetVisualStyle.entries.firstOrNull { it.name == obj.optString("visualStyle") } ?: WidgetVisualStyle.Dark,
+                // Old layouts have no "variant": they keep the built-in design. A Hiosly 2 size the kind lacks falls back to its first.
+                obj.optInt("variant", HIOSLY_1).takeIf { it == HIOSLY_2 && kind.hasHiosly2 } ?: HIOSLY_1,
+            ).let { w -> if (w.size in kind.sizesFor(w.variant)) w else w.copy(size = kind.sizesFor(w.variant).first()) }
         }
         obj.has("appwidget") -> AppWidgetItem(
             obj.getString("appwidget"),

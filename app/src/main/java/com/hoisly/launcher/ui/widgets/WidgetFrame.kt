@@ -39,6 +39,8 @@ import com.hoisly.launcher.data.AppInfo
 import com.hoisly.launcher.data.CalendarEvent
 import com.hoisly.launcher.data.WeatherCondition
 import com.hoisly.launcher.data.WeatherState
+import com.hoisly.launcher.data.HIOSLY_1
+import com.hoisly.launcher.data.HIOSLY_2
 import com.hoisly.launcher.data.WidgetEntry
 import com.hoisly.launcher.data.WidgetKind
 import com.hoisly.launcher.data.WidgetSize
@@ -128,15 +130,24 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
 @Composable
 private fun WidgetContent(entry: WidgetEntry) {
     when (entry.kind) {
-        WidgetKind.Clock -> if (entry.size == WidgetSize.Small) AnalogClockWidget() else WorldClockWidget()
+        WidgetKind.Clock -> when {
+            entry.variant == HIOSLY_2 -> TimeProgressWidget(entry.size)
+            entry.size == WidgetSize.Small -> AnalogClockWidget()
+            else -> WorldClockWidget()
+        }
         WidgetKind.BoldClock -> BoldClockWidget(entry)
-        WidgetKind.Calendar -> if (entry.size == WidgetSize.Small) MonthWidget() else UpNextWidget()
-        WidgetKind.Weather -> WeatherWidget(entry.size)
+        WidgetKind.Calendar -> when {
+            entry.variant == HIOSLY_2 -> CountdownWidget(entry.size)
+            entry.size == WidgetSize.Small -> MonthWidget()
+            else -> UpNextWidget()
+        }
+        WidgetKind.Weather -> if (entry.variant == HIOSLY_2) MinimalWeatherWidget(entry.size) else WeatherWidget(entry.size)
         WidgetKind.Photo -> PhotoWidget(entry)
         WidgetKind.Battery -> BatteryWidget()
         WidgetKind.Suggestions -> SuggestionsWidget(entry.size)
         WidgetKind.Music -> MusicWidget()
-        else -> ExtraWidget(entry.kind, entry.size)
+        WidgetKind.Quote -> QuoteWidget(entry.size)
+        WidgetKind.ColorDay -> ColorDayWidget(entry.size)
     }
 }
 
@@ -150,7 +161,9 @@ private fun Modifier.widgetBackground(entry: WidgetEntry, shape: ContinuousRound
     WidgetVisualStyle.Light -> background(Color(0xFFF4F5F8), shape).shapeBorder(1.dp, Color.White.copy(alpha = 0.9f), shape)
     WidgetVisualStyle.Dark -> when (entry.kind) {
         WidgetKind.Suggestions -> glass(shape, tint = Color.White.copy(alpha = 0.06f))
-        WidgetKind.Weather -> {
+        WidgetKind.Weather -> if (entry.variant == HIOSLY_2) {
+            background(Brush.verticalGradient(listOf(Color(0xFF202020), Color(0xFF000000))), shape).shapeBorder(1.dp, WidgetStroke, shape)
+        } else {
             val forecast = LocalWidgetEnvironment.current.weather.forecast
             background(weatherBrush(forecast?.condition, forecast?.isDay ?: false), shape)
                 .shapeBorder(1.dp, WidgetStroke, shape)
@@ -204,6 +217,8 @@ val WidgetKind.titleRes: Int
         WidgetKind.Battery -> R.string.widget_battery
         WidgetKind.Suggestions -> R.string.widget_suggestions
         WidgetKind.Music -> R.string.widget_music
+        WidgetKind.Quote -> R.string.widget_quote
+        WidgetKind.ColorDay -> R.string.widget_colorday
     }
 
 val WidgetKind.descriptionRes: Int
@@ -216,10 +231,27 @@ val WidgetKind.descriptionRes: Int
         WidgetKind.Battery -> R.string.widget_battery_description
         WidgetKind.Suggestions -> R.string.widget_suggestions_description
         WidgetKind.Music -> R.string.widget_music_description
+        WidgetKind.Quote -> R.string.widget_quote_description
+        WidgetKind.ColorDay -> R.string.widget_colorday_description
     }
 
-/** Name of one size variant, e.g. "World Clock" or "Hourly Outlook". */
-fun variantTitleRes(kind: WidgetKind, size: WidgetSize): Int = when (kind) {
+/** Name of one size variant, e.g. "World Clock" or "Hourly Outlook". [variant] 2 = the Hiosly 2 design of the kind. */
+fun variantTitleRes(kind: WidgetKind, size: WidgetSize, variant: Int = HIOSLY_1): Int = when {
+    variant == HIOSLY_2 && kind == WidgetKind.Clock -> R.string.widget_variant2_clock
+    variant == HIOSLY_2 && kind == WidgetKind.Calendar -> R.string.widget_variant2_calendar
+    variant == HIOSLY_2 && kind == WidgetKind.Weather -> R.string.widget_variant2_weather
+    else -> variantTitleRes1(kind, size)
+}
+
+/** Description of a kind; the Hiosly 2 design of a kind has its own. */
+fun descriptionResFor(kind: WidgetKind, variant: Int = HIOSLY_1): Int = when {
+    variant == HIOSLY_2 && kind == WidgetKind.Clock -> R.string.widget_variant2_clock_description
+    variant == HIOSLY_2 && kind == WidgetKind.Calendar -> R.string.widget_variant2_calendar_description
+    variant == HIOSLY_2 && kind == WidgetKind.Weather -> R.string.widget_variant2_weather_description
+    else -> kind.descriptionRes
+}
+
+private fun variantTitleRes1(kind: WidgetKind, size: WidgetSize): Int = when (kind) {
     WidgetKind.Clock -> if (size == WidgetSize.Small) R.string.widget_variant_clock else R.string.widget_variant_world_clock
     WidgetKind.BoldClock -> R.string.widget_variant_bold_clock
     WidgetKind.Calendar -> if (size == WidgetSize.Small) R.string.widget_variant_month else R.string.widget_variant_up_next
@@ -236,6 +268,8 @@ fun variantTitleRes(kind: WidgetKind, size: WidgetSize): Int = when (kind) {
     WidgetKind.Battery -> R.string.widget_variant_status
     WidgetKind.Suggestions -> R.string.widget_variant_app_suggestion
     WidgetKind.Music -> R.string.widget_variant_music
+    WidgetKind.Quote -> R.string.widget_variant_quote
+    WidgetKind.ColorDay -> R.string.widget_variant_colorday
 }
 
 // endregion

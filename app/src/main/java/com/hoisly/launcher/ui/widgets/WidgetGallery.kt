@@ -73,6 +73,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hoisly.launcher.ui.theme.LocalAccent
+import com.hoisly.launcher.data.HIOSLY_1
+import com.hoisly.launcher.data.HIOSLY_2
 import com.hoisly.launcher.data.WidgetEntry
 import com.hoisly.launcher.data.WidgetKind
 import com.hoisly.launcher.data.WidgetSize
@@ -114,7 +116,7 @@ private val GalleryPreviews: List<Pair<WidgetKind, WidgetSize>> = Featured + Wid
 fun WidgetGallery(
     visible: Boolean,
     appWidgets: List<WidgetProviderGroup>,
-    onAdd: (WidgetKind, WidgetSize, WidgetVisualStyle) -> Unit,
+    onAdd: (WidgetKind, WidgetSize, WidgetVisualStyle, Int) -> Unit,
     onAddApp: (AppWidgetProviderInfo) -> Unit,
     onAddStack: (WidgetSize) -> Unit,
     onClose: () -> Unit,
@@ -160,7 +162,7 @@ fun WidgetGallery(
                 label = "gallery",
             ) { selection ->
                 when (selection) {
-                    is WidgetKind -> KindDetail(selection, onAdd = { size, style -> selected = null; onAdd(selection, size, style) }, onBack = { selected = null }, onClose = onClose)
+                    is WidgetKind -> KindDetail(selection, onAdd = { size, style, variant -> selected = null; onAdd(selection, size, style, variant) }, onBack = { selected = null }, onClose = onClose)
                     is WidgetProviderGroup -> AppWidgetsDetail(selection, onAdd = { info -> selected = null; onAddApp(info) }, onBack = { selected = null }, onClose = onClose)
                     SmartStackPick -> SmartStackDetail(onAdd = { size -> selected = null; onAddStack(size) }, onBack = { selected = null }, onClose = onClose)
                     else -> GalleryHome(appWidgets, listState, query, onQueryChange = { query = it }, onPick = { selected = it })
@@ -248,29 +250,46 @@ private fun FeaturedPreview(kind: WidgetKind, size: WidgetSize, onClick: () -> U
         WidgetBody(previewEntry(kind, size), Modifier.size(width, height))
         Spacer(Modifier.height(8.dp))
         Text(stringResource(kind.titleRes), color = Tokens.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Text(stringResource(variantTitleRes(kind, size)), color = Tokens.TextSecondary, fontSize = 11.sp)
+        Text(
+            stringResource(variantTitleRes(kind, size)) + if (kind.hasHiosly2) " · Hiosly 1 / 2" else "",
+            color = Tokens.TextSecondary, fontSize = 11.sp, maxLines = 1,
+        )
     }
 }
 
-/** The sizes of one widget, swiped like iOS, and the button that adds the shown one. */
+/**
+ * The sizes of one widget, swiped like iOS, and the button that adds the shown one. A kind with two designs shows
+ * "Hiosly 1" (the built-in one) and "Hiosly 2" (the new one) above the Light / Dark / Liquid Glass / Auto choice;
+ * the style choice works the same for both.
+ */
 @Composable
-private fun KindDetail(kind: WidgetKind, onAdd: (WidgetSize, WidgetVisualStyle) -> Unit, onBack: () -> Unit, onClose: () -> Unit) {
-    val pager = rememberPagerState { kind.sizes.size }
+private fun KindDetail(kind: WidgetKind, onAdd: (WidgetSize, WidgetVisualStyle, Int) -> Unit, onBack: () -> Unit, onClose: () -> Unit) {
+    var variant by remember(kind) { mutableStateOf(HIOSLY_1) }
+    val sizes = kind.sizesFor(variant)
+    val pager = rememberPagerState { sizes.size }
     var visualStyle by remember(kind) { mutableStateOf(WidgetVisualStyle.Dark) }
-    val size = kind.sizes[pager.currentPage]
+    // Another design can have fewer sizes: start again from its first one.
+    LaunchedEffect(variant) { pager.scrollToPage(0) }
+    val size = sizes[pager.currentPage.coerceIn(0, sizes.lastIndex)]
     GalleryDetail(
         icon = { KindIcon(kind, 40.dp) },
         name = stringResource(kind.titleRes),
-        title = stringResource(variantTitleRes(kind, size)),
-        description = stringResource(kind.descriptionRes),
+        title = stringResource(variantTitleRes(kind, size, variant)),
+        description = stringResource(descriptionResFor(kind, variant)),
         pager = pager,
-        onAdd = { onAdd(size, visualStyle) },
-        stylePicker = { WidgetStylePicker(visualStyle) { visualStyle = it } },
+        onAdd = { onAdd(size, visualStyle, variant) },
+        stylePicker = {
+            Column {
+                if (kind.hasHiosly2) WidgetVariantPicker(variant) { variant = it }
+                WidgetStylePicker(visualStyle) { visualStyle = it }
+            }
+        },
         onBack = onBack,
         onClose = onClose,
     ) { page ->
-        val design = kind.sizes[page].designSize
-        WidgetBody(previewEntry(kind, kind.sizes[page], visualStyle), Modifier.size(design.width * 0.95f, design.height * 0.95f))
+        val shown = sizes[page.coerceIn(0, sizes.lastIndex)]
+        val design = shown.designSize
+        WidgetBody(previewEntry(kind, shown, visualStyle, variant), Modifier.size(design.width * 0.95f, design.height * 0.95f))
     }
 }
 
@@ -384,7 +403,29 @@ internal fun GalleryRow(icon: @Composable () -> Unit, title: String, onClick: ()
     }
 }
 
-private fun previewEntry(kind: WidgetKind, size: WidgetSize, style: WidgetVisualStyle = WidgetVisualStyle.Dark) = WidgetEntry("preview-${kind.name}-${size.name}-${style.name}", kind, size, photo = null, visualStyle = style)
+private fun previewEntry(kind: WidgetKind, size: WidgetSize, style: WidgetVisualStyle = WidgetVisualStyle.Dark, variant: Int = HIOSLY_1) = WidgetEntry("preview-${kind.name}-${size.name}-${style.name}-$variant", kind, size, photo = null, visualStyle = style, variant = variant)
+
+/** "Hiosly 1" (the built-in widget) and "Hiosly 2" (the new design), shown above the style choice. */
+@Composable
+private fun WidgetVariantPicker(selected: Int, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(HIOSLY_1 to "Hiosly 1", HIOSLY_2 to "Hiosly 2").forEach { (value, label) ->
+            val active = selected == value
+            Box(
+                Modifier.weight(1f).height(38.dp).clip(CircleShape)
+                    .background(if (active) LocalAccent.current.primary else Color.White.copy(alpha = 0.08f))
+                    .clickable { onSelect(value) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    color = if (active) LocalAccent.current.onPrimary else Tokens.TextPrimary,
+                    fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun WidgetStylePicker(selected: WidgetVisualStyle, onSelect: (WidgetVisualStyle) -> Unit) {

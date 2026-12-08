@@ -108,7 +108,7 @@ internal fun widgetMenuActions(vm: LauncherViewModel, actions: LauncherActions):
     }
 
     override fun sizes(widget: PageWidgetEntry): List<Span> = when (widget) {
-        is WidgetEntry -> widget.kind.sizes.map { it.span }
+        is WidgetEntry -> widget.kind.sizesFor(widget.variant).map { it.span }
         is AppWidgetEntry -> vm.appWidgets.info(widget.appWidgetId)?.let { vm.appWidgets.spans(it, vm.state.value.grid) } ?: listOf(widget.span)
         // Every size one of its widgets takes; the others are shown but unavailable.
         is WidgetStackEntry -> widget.items.flatMap(::sizes).filter { span -> WidgetSize.entries.any { it.span == span } }.distinct()

@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Photo
 import androidx.compose.material3.Icon
@@ -43,6 +45,8 @@ fun KindIcon(kind: WidgetKind, size: Dp) {
         WidgetKind.Battery -> GlyphTile(Icons.Rounded.Bolt, size, Color(0xFF30D158), Color.White)
         WidgetKind.Suggestions -> GlyphTile(Icons.Rounded.Apps, size, Color.White, Color(0xFF0A84FF))
         WidgetKind.Music -> GlyphTile(Icons.Rounded.MusicNote, size, Color(0xFF111A4A), Color.White)
+        WidgetKind.Quote -> GlyphTile(Icons.Rounded.FormatQuote, size, Color(0xFF6A1B9A), Color.White)
+        WidgetKind.ColorDay -> GlyphTile(Icons.Rounded.Palette, size, Color(0xFFFF6F00), Color.White)
         else -> GlyphTile(Icons.Rounded.Apps, size, Color(0xFF455A64), Color.White)
     }
 }

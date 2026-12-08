@@ -548,7 +548,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
             libraryCallbacks = libraryCallbacks,
             searchCallbacks = searchCallbacks,
             widgetMenu = widgetMenu,
-            onAddWidget = { kind, size, visualStyle -> vm.addWidget(kind, size, visualStyle, widgetTarget()) },
+            onAddWidget = { kind, size, visualStyle, variant -> vm.addWidget(kind, size, visualStyle, widgetTarget(), variant) },
             onAddAppWidget = { info -> actions.addAppWidget(info, widgetTarget()) },
             onAddStack = { size -> vm.addSmartStack(size, widgetTarget()) },
         )

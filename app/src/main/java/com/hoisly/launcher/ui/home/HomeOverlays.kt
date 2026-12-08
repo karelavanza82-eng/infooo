@@ -58,7 +58,7 @@ internal fun HomeOverlays(
     libraryCallbacks: LibraryCallbacks,
     searchCallbacks: SearchCallbacks,
     widgetMenu: WidgetMenuActions,
-    onAddWidget: (WidgetKind, WidgetSize, WidgetVisualStyle) -> Unit,
+    onAddWidget: (WidgetKind, WidgetSize, WidgetVisualStyle, Int) -> Unit,
     onAddAppWidget: (AppWidgetProviderInfo) -> Unit,
     onAddStack: (WidgetSize) -> Unit,
 ) {

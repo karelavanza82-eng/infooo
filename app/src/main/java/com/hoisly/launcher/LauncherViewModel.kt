@@ -415,9 +415,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Adds a widget at the top of a home page or at the end of the Today page. */
-    fun addWidget(kind: WidgetKind, size: WidgetSize, visualStyle: WidgetVisualStyle, target: WidgetTarget) {
+    fun addWidget(kind: WidgetKind, size: WidgetSize, visualStyle: WidgetVisualStyle, target: WidgetTarget, variant: Int = 1) {
         closeWidgetGallery()
-        val widget = WidgetItem("widget-${System.currentTimeMillis()}", kind, size, visualStyle = visualStyle)
+        val widget = WidgetItem("widget-${System.currentTimeMillis()}", kind, size, visualStyle = visualStyle, variant = variant)
         writer.arrange { it.addWidget(widget, target, dockCapacity) }
         refreshWidgets()
     }
@@ -439,7 +439,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         closeMenu()
         writer.arrange { current ->
             val resized = when (val widget = current.findWidget(id)) {
-                is WidgetItem -> widget.kind.sizes.firstOrNull { it.span == span }?.let { widget.copy(size = it) }
+                is WidgetItem -> widget.kind.sizesFor(widget.variant).firstOrNull { it.span == span }?.let { widget.copy(size = it) }
                 is AppWidgetItem -> widget.copy(span = span)
                 is WidgetStack -> WidgetSize.entries.firstOrNull { it.span == span }?.let { widget.resizedTo(it, ::supportsSize) }
                 null -> null
@@ -450,7 +450,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Whether [widget] can take [size] (a built-in size, or one the hosted widget allows). */
     fun supportsSize(widget: PageWidget, size: WidgetSize): Boolean = when (widget) {
-        is WidgetItem -> size in widget.kind.sizes
+        is WidgetItem -> size in widget.kind.sizesFor(widget.variant)
         is AppWidgetItem -> appWidgets.info(widget.appWidgetId)?.let { appWidgets.spans(it, state.value.grid) }?.contains(size.span) == true
         is WidgetStack -> widget.items.all { supportsSize(it, size) }
     }
