@@ -352,13 +352,19 @@ fun LockBottomControls(
 internal fun RoundGlassButton(icon: Int, lit: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(52.dp)
-            .wallpaperGlass(CircleShape, tint = if (lit) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.11f), border = Color.White.copy(alpha = 0.11f))
+            // Keep the shortcut disc dark/translucent so the white camera/flashlight glyphs
+            // remain clearly visible even on a pale wallpaper.
+            .wallpaperGlass(
+                CircleShape,
+                tint = Color.Black.copy(alpha = if (lit) 0.48f else 0.34f),
+                border = Color.White.copy(alpha = 0.24f),
+            )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Image(
             painterResource(icon), null, Modifier.requiredSize(70.dp), // preset: icon bitmap 1.4× the circle, clipped by it
-            colorFilter = if (lit) androidx.compose.ui.graphics.ColorFilter.tint(Color.Black) else null,
+            colorFilter = if (lit) androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFFFFD76A)) else null,
         )
     }
 }

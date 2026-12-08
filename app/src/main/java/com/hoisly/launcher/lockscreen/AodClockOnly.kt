@@ -43,7 +43,7 @@ internal fun AodClockOnly(
         else -> R.font.hoisly_lock_date
     }
     val clockHeight = if (prefs.clockStyle == "minimal") 124.dp
-        else screenHeight * prefs.clockHeightFraction
+        else screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION
 
     Box(
         Modifier.fillMaxSize().background(Color.Black),
@@ -69,7 +69,7 @@ internal fun AodClockOnly(
                 GlassClock(
                     text = clockText,
                     brightness = 1f,
-                    modifier = Modifier.fillMaxWidth(prefs.clockWidthFraction).height(clockHeight),
+                    modifier = Modifier.fillMaxWidth(DEFAULT_CLOCK_WIDTH_FRACTION).height(clockHeight),
                     fontRes = clockFont,
                     tint = Color.White,
                     aod = true,
