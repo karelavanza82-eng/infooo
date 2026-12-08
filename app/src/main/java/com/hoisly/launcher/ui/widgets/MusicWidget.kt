@@ -30,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -136,9 +135,6 @@ private fun rememberPlayerIcon(packageName: String?): ImageBitmap? {
     return icon
 }
 
-private val CardTop = Color(0xFF111A4A)
-private val CardBottom = Color(0xFF070B22)
-
 /**
  * Small "Now Playing" widget, like the Spotify widget of iOS: album art top-left, the player's
  * logo top-right, the song in bold and its artist under it, and a round play/pause button.
@@ -149,7 +145,8 @@ internal fun MusicWidget() {
     val music = rememberMusicState()
     val playing = music.playing
     val player = rememberPlayerIcon(playing?.packageName)
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(CardTop, CardBottom)))) {
+    // Let WidgetBody paint the selected Light/Dark/Frosted/Liquid Glass material behind this content.
+    Box(Modifier.fillMaxSize()) {
         val art = playing?.artwork
         Box(
             Modifier
