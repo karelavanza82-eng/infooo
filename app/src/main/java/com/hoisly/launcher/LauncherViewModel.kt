@@ -96,6 +96,8 @@ data class OpenFolder(
     val iconBounds: Rect,
     /** Opened via "Rename": focus the title field right away. */
     val renaming: Boolean = false,
+    /** Opened from the folder context menu specifically to resize its panel. */
+    val editingSize: Boolean = false,
 )
 
 /** Holds the home screen state and survives configuration changes. */
@@ -340,11 +342,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         menu.value = null
     }
 
-    fun openFolder(id: String, bounds: Rect, renaming: Boolean = false) {
+    fun openFolder(id: String, bounds: Rect, renaming: Boolean = false, editingSize: Boolean = false) {
         closeMenu()
         val rename = renaming && canArrange
         if (rename) editMode.value = true
-        openFolder.value = OpenFolder(id, bounds, rename)
+        openFolder.value = OpenFolder(id, bounds, rename, editingSize && canArrange)
     }
 
     fun closeFolder() {

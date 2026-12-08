@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -43,6 +44,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -83,6 +85,8 @@ internal fun LockScreenVisualEditor(
     val context = LocalContext.current
     val view = LocalView.current
     val screenHeightDp = LocalConfiguration.current.screenHeightDp.toFloat()
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp.toFloat()
+    val density = LocalDensity.current.density
     SideEffect {
         val window = (view.parent as? DialogWindowProvider)?.window
         if (window != null) {
@@ -214,10 +218,45 @@ internal fun LockScreenVisualEditor(
                             tint = lockClockTint(prefs.clockTint),
                         )
                         if (page == StudioPage.CLOCK) {
-                            Column(Modifier.align(Alignment.BottomCenter).offset(y = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(Modifier.width(42.dp).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = .95f)))
-                                Text("TARIK UNTUK MEMANJANGKAN JAM", color = Color.White.copy(alpha = .72f), fontSize = 8.sp, letterSpacing = .7.sp)
-                            }
+                            // External corner handle: drag diagonally to change clock width and height.
+                            // This deliberately replaces the old percentage/slider-style affordance.
+                            Box(
+                                Modifier.align(Alignment.BottomEnd)
+                                    .offset(x = 22.dp, y = 22.dp)
+                                    .size(52.dp)
+                                    .drawBehind {
+                                        val stroke = 5.dp.toPx()
+                                        val inset = 12.dp.toPx() + stroke / 2f
+                                        val radius = 27.dp.toPx()
+                                        drawArc(
+                                            color = Color.White.copy(alpha = .96f),
+                                            startAngle = 0f,
+                                            sweepAngle = 90f,
+                                            useCenter = false,
+                                            topLeft = Offset(size.width - inset - 2f * radius, size.height - inset - 2f * radius),
+                                            size = androidx.compose.ui.geometry.Size(2f * radius, 2f * radius),
+                                            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                                width = stroke,
+                                                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                            ),
+                                        )
+                                    }
+                                    .pointerInput(width, height) {
+                                        detectDragGestures { change, drag ->
+                                            change.consume()
+                                            val w = (width + drag.x / (screenWidthDp * density).coerceAtLeast(1f)).coerceIn(.45f, 1f)
+                                            val h = (height + drag.y / (screenHeightDp * .40f * density).coerceAtLeast(1f)).coerceIn(.18f, .75f)
+                                            width = w
+                                            height = h
+                                            LockScreenPreferences.update(context) {
+                                                it.copy(clockWidthFraction = w, clockHeightFraction = h)
+                                            }
+                                        }
+                                    },
+                            )
+                            Text("TARIK GARIS UNTUK UBAH UKURAN", color = Color.White.copy(alpha = .72f),
+                                fontSize = 8.sp, letterSpacing = .7.sp,
+                                modifier = Modifier.align(Alignment.BottomCenter).offset(y = 22.dp))
                         }
                     }
                     }

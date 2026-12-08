@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -74,6 +75,7 @@ fun FolderOverlay(
     open: OpenFolder?,
     folder: FolderEntry?,
     editMode: Boolean,
+    startResizeMode: Boolean = false,
     drag: DragController,
     iconCallbacks: HomeIconCallbacks,
     onClose: () -> Unit,
@@ -151,6 +153,8 @@ fun FolderOverlay(
                 var panelBounds by remember { mutableStateOf(Rect.Zero) }
                 // Size while the corner handle is dragged; saved once on release, so no setting is written per frame.
                 var live by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+                var resizeMode by remember(entry.id) { mutableStateOf(startResizeMode) }
+                LaunchedEffect(startResizeMode, entry.id) { resizeMode = startResizeMode }
                 val panelWidth = (live?.first ?: appearance.width)
                 val panelHeight = (live?.second ?: appearance.height)
                 SideEffect {
@@ -212,7 +216,7 @@ fun FolderOverlay(
                                 FolderContents(entry, isOpen, editMode, panelBounds, progress, drag, iconCallbacks)
                             }
                         }
-                        if (isOpen) {
+                        if (isOpen && resizeMode) {
                             val minW = Tokens.FolderPanelMinWidth.value
                             val maxW = minOf(Tokens.FolderPanelMaxWidth.value, availableWidth.value)
                             val minH = Tokens.FolderPanelMinHeight.value
@@ -220,7 +224,7 @@ fun FolderOverlay(
                             FolderResizeHandle(
                                 progress = progress,
                                 radius = appearance.radius.dp,
-                                modifier = Modifier.align(Alignment.BottomEnd),
+                                modifier = Modifier.align(Alignment.BottomEnd).offset(x = 24.dp, y = 24.dp),
                                 // The panel is centred, so both edges move: the corner follows the finger at twice the delta.
                                 onDrag = { dxDp, dyDp ->
                                     val w = ((live?.first ?: panelWidth) + dxDp * 2f).coerceIn(minW, maxOf(minW, maxW))

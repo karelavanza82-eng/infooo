@@ -71,6 +71,7 @@ internal fun buildEntries(
     onHide: (AppInfo) -> Unit,
     onEditHome: () -> Unit,
     onRenameFolder: (FolderEntry, Rect) -> Unit,
+    onEditFolderSize: (FolderEntry, Rect) -> Unit,
     onAddToHome: (AppInfo) -> Unit,
     library: LibraryMenuActions,
     actions: LauncherActions,
@@ -136,6 +137,13 @@ internal fun buildEntries(
                 },
             )
         }
+    }
+    if (folder != null) {
+        return if (settings.layoutLocked) menuItems else menuItems + MenuItem(
+            label = "Edit Size / Edit Ukuran",
+            icon = MenuIcon.Vector(Icons.Outlined.Edit),
+            onClick = { onEditFolderSize(folder, target.iconBounds) },
+        )
     }
     if (app == null) return menuItems
     // "Edit icon pack": pick one of the icon packs installed on the phone, then an icon from it, for this app only.
