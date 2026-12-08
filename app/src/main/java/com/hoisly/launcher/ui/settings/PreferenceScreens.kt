@@ -57,6 +57,8 @@ import com.hoisly.launcher.settings.SettingsState
 import com.hoisly.launcher.ui.home.pageTransition
 import com.hoisly.launcher.ui.home.HomePreview
 import com.hoisly.launcher.ui.home.drawHoislySignature
+import com.hoisly.launcher.ui.home.drawAppClose
+import com.hoisly.launcher.ui.home.drawAppOpen
 import com.hoisly.launcher.ui.home.drawIslandSuck
 import com.hoisly.launcher.ui.icon.AppIconImage
 import com.hoisly.launcher.ui.icon.IconLabel
@@ -387,9 +389,9 @@ private fun AppAnimationStylePreview(
                 val ph = size.width * 0.085f
                 val target = Rect(size.width / 2f - pw / 2f, size.height * 0.02f, size.width / 2f + pw / 2f, size.height * 0.02f + ph)
                 if (previewClosing) {
-                    com.hoisly.launcher.ui.home.drawAppClose(prefs.closeAnimationStyle, bounds, null, previewColor, progress.value, Offset.Zero, 0f, null, target)
+                    drawAppClose(prefs.closeAnimationStyle, bounds, null, previewColor, progress.value, Offset.Zero, 0f, null, target)
                 } else {
-                    com.hoisly.launcher.ui.home.drawAppOpen(prefs.openAnimationStyle, bounds, null, previewColor, progress.value)
+                    drawAppOpen(prefs.openAnimationStyle, bounds, null, previewColor, progress.value)
                 }
                 if (motion.isIslandClose(prefs.closeAnimationStyle)) {
                     drawRoundRect(Color.Black, Offset(target.left, target.top), Size(target.width, target.height), CornerRadius(ph / 2f))
