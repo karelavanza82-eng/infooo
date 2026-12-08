@@ -25,19 +25,6 @@ enum class WidgetKind(val sizes: List<WidgetSize>) {
     Suggestions(listOf(WidgetSize.Small, WidgetSize.Medium)),
     /** Now Playing: the song of the active media session with a play/pause button. */
     Music(listOf(WidgetSize.Small)),
-    WorldClock(listOf(WidgetSize.Small, WidgetSize.Medium)),
-    Reminders(listOf(WidgetSize.Small, WidgetSize.Medium)),
-    BatteryPro(listOf(WidgetSize.Small, WidgetSize.Medium)),
-    ScreenTime(listOf(WidgetSize.Small, WidgetSize.Medium)),
-    WeatherForecast(listOf(WidgetSize.Medium, WidgetSize.Large)),
-    AlbumArt(listOf(WidgetSize.Small, WidgetSize.Medium)),
-    ActivityRings(listOf(WidgetSize.Small, WidgetSize.Medium)),
-    StepCounter(listOf(WidgetSize.Small, WidgetSize.Medium)),
-    Countdown(listOf(WidgetSize.Small, WidgetSize.Medium)),
-    QuickNotes(listOf(WidgetSize.Small, WidgetSize.Medium)),
-    Calculator(listOf(WidgetSize.Small, WidgetSize.Medium)),
-    ChargingStatus(listOf(WidgetSize.Small)),
-    DailyQuote(listOf(WidgetSize.Small, WidgetSize.Medium)),
 }
 
 /** Anything that lives on home pages and the Today page but never in the dock or folders. */

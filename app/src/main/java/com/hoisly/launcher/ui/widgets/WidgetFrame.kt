@@ -204,19 +204,6 @@ val WidgetKind.titleRes: Int
         WidgetKind.Battery -> R.string.widget_battery
         WidgetKind.Suggestions -> R.string.widget_suggestions
         WidgetKind.Music -> R.string.widget_music
-        WidgetKind.WorldClock -> R.string.widget_worldclock
-        WidgetKind.Reminders -> R.string.widget_reminders
-        WidgetKind.BatteryPro -> R.string.widget_batterypro
-        WidgetKind.ScreenTime -> R.string.widget_screentime
-        WidgetKind.WeatherForecast -> R.string.widget_weatherforecast
-        WidgetKind.AlbumArt -> R.string.widget_albumart
-        WidgetKind.ActivityRings -> R.string.widget_activityrings
-        WidgetKind.StepCounter -> R.string.widget_stepcounter
-        WidgetKind.Countdown -> R.string.widget_countdown
-        WidgetKind.QuickNotes -> R.string.widget_quicknotes
-        WidgetKind.Calculator -> R.string.widget_calculator
-        WidgetKind.ChargingStatus -> R.string.widget_chargingstatus
-        WidgetKind.DailyQuote -> R.string.widget_dailyquote
     }
 
 val WidgetKind.descriptionRes: Int
@@ -229,19 +216,6 @@ val WidgetKind.descriptionRes: Int
         WidgetKind.Battery -> R.string.widget_battery_description
         WidgetKind.Suggestions -> R.string.widget_suggestions_description
         WidgetKind.Music -> R.string.widget_music_description
-        WidgetKind.WorldClock -> R.string.widget_worldclock_description
-        WidgetKind.Reminders -> R.string.widget_reminders_description
-        WidgetKind.BatteryPro -> R.string.widget_batterypro_description
-        WidgetKind.ScreenTime -> R.string.widget_screentime_description
-        WidgetKind.WeatherForecast -> R.string.widget_weatherforecast_description
-        WidgetKind.AlbumArt -> R.string.widget_albumart_description
-        WidgetKind.ActivityRings -> R.string.widget_activityrings_description
-        WidgetKind.StepCounter -> R.string.widget_stepcounter_description
-        WidgetKind.Countdown -> R.string.widget_countdown_description
-        WidgetKind.QuickNotes -> R.string.widget_quicknotes_description
-        WidgetKind.Calculator -> R.string.widget_calculator_description
-        WidgetKind.ChargingStatus -> R.string.widget_chargingstatus_description
-        WidgetKind.DailyQuote -> R.string.widget_dailyquote_description
     }
 
 /** Name of one size variant, e.g. "World Clock" or "Hourly Outlook". */
@@ -262,19 +236,6 @@ fun variantTitleRes(kind: WidgetKind, size: WidgetSize): Int = when (kind) {
     WidgetKind.Battery -> R.string.widget_variant_status
     WidgetKind.Suggestions -> R.string.widget_variant_app_suggestion
     WidgetKind.Music -> R.string.widget_variant_music
-    WidgetKind.WorldClock -> R.string.widget_variant_worldclock
-    WidgetKind.Reminders -> R.string.widget_variant_reminders
-    WidgetKind.BatteryPro -> R.string.widget_variant_batterypro
-    WidgetKind.ScreenTime -> R.string.widget_variant_screentime
-    WidgetKind.WeatherForecast -> R.string.widget_variant_weatherforecast
-    WidgetKind.AlbumArt -> R.string.widget_variant_albumart
-    WidgetKind.ActivityRings -> R.string.widget_variant_activityrings
-    WidgetKind.StepCounter -> R.string.widget_variant_stepcounter
-    WidgetKind.Countdown -> R.string.widget_variant_countdown
-    WidgetKind.QuickNotes -> R.string.widget_variant_quicknotes
-    WidgetKind.Calculator -> R.string.widget_variant_calculator
-    WidgetKind.ChargingStatus -> R.string.widget_variant_chargingstatus
-    WidgetKind.DailyQuote -> R.string.widget_variant_dailyquote
 }
 
 // endregion

@@ -49,19 +49,6 @@ fun ExtraWidget(kind: WidgetKind, size: WidgetSize) {
     val value: String
     val detail: String
     when (kind) {
-        WidgetKind.WorldClock -> { title = "WORLD CLOCK"; value = now.format(DateTimeFormatter.ofPattern("HH:mm")); detail = now.format(DateTimeFormatter.ofPattern("EEE, d MMM")) }
-        WidgetKind.Reminders -> { title = "REMINDERS"; value = "No reminder data"; detail = "Add reminders in your calendar app" }
-        WidgetKind.BatteryPro -> { title = "BATTERY"; value = battery?.let { "$it%" } ?: "—"; detail = "Phone battery level" }
-        WidgetKind.ScreenTime -> { title = "SCREEN TIME"; value = "Permission needed"; detail = "Usage access is not enabled" }
-        WidgetKind.WeatherForecast -> { title = "FORECAST"; value = "Open Weather"; detail = "Choose a location in Weather settings" }
-        WidgetKind.AlbumArt -> { title = "ALBUM ART"; value = "No active media"; detail = "Play music to show its artwork" }
-        WidgetKind.ActivityRings -> { title = "ACTIVITY"; value = "No activity data"; detail = "Connect a supported activity source" }
-        WidgetKind.StepCounter -> { title = "STEPS"; value = "Sensor data unavailable"; detail = "No step total is assumed" }
-        WidgetKind.Countdown -> { title = "COUNTDOWN"; value = "Set a target date"; detail = "Countdown setup is not configured" }
-        WidgetKind.QuickNotes -> { title = "QUICK NOTES"; value = "No saved note"; detail = "Create a note in your notes app" }
-        WidgetKind.Calculator -> { title = "CALCULATOR"; value = "Open Calculator"; detail = "Use your installed calculator app" }
-        WidgetKind.ChargingStatus -> { title = "CHARGING"; value = battery?.let { "$it%" } ?: "—"; detail = "Battery status from Android" }
-        WidgetKind.DailyQuote -> { title = "DAILY NOTE"; value = "Make today count."; detail = now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")) }
         else -> { title = "WIDGET"; value = "—"; detail = "" }
     }
     val compact = size == WidgetSize.Small
