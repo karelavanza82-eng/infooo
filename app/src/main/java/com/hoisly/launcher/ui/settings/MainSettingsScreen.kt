@@ -445,14 +445,6 @@ private fun settingsSearchEntries(
             "badge notifikasi lencana angka titik merah warna sistem wallpaper kotak") { navigate(SettingsRoute.Icons) },
         entry(Icons.Rounded.Apps, pick(indo, "Ukuran ikon", "Icon size"), pick(indo, "Besar kecil ikon, tinggi baris, label", "Icon size, rows and labels"), T.Orange,
             "ukuran ikon besar kecil simetris label teks 300 persen sudut") { navigate(SettingsRoute.Icons) },
-        entry(Icons.Rounded.Lock, pick(indo, "Widget Layar Kunci", "Lock screen widgets"), pick(indo, "Ganti widget hello, pintasan Spotify/TikTok, baterai, musik", "Hello widget, Spotify/TikTok shortcuts, battery, music"), T.Indigo,
-            "widget layar kunci lockscreen hello spotify tiktok pintasan logo baterai musik ganti") {
-            SettingsDeepLink.request(SettingsDeepLink.LOCK_WIDGETS); navigate(SettingsRoute.LockScreen)
-        },
-        entry(Icons.Rounded.Lock, pick(indo, "Studio Layar Kunci", "Lock screen studio"), pick(indo, "Jam, font, warna, tanggal, notifikasi layar kunci", "Clock, font, colour, date, lock screen notifications"), T.Indigo,
-            "studio layar kunci jam font warna tanggal edit tahan notifikasi kustom customize") {
-            SettingsDeepLink.request(SettingsDeepLink.LOCK_STUDIO); navigate(SettingsRoute.LockScreen)
-        },
         entry(Icons.Rounded.Lock, "PIN & AOD", pick(indo, "PIN layar kunci dan Always-On Display", "Lock screen PIN and Always-On Display"), T.Indigo,
             "pin kunci aod always on display layar hitam keamanan") { navigate(SettingsRoute.LockScreen) },
         entry(Icons.Rounded.Dock, pick(indo, "Gaya widget (Frosted / Liquid, gelap & terang)", "Widget style (Frosted / Liquid, dark & light)"), pick(indo, "Tahan layar utama, Edit, tambah widget, lalu pilih gaya", "Hold the home screen, Edit, add a widget, then pick a style"), T.Purple,

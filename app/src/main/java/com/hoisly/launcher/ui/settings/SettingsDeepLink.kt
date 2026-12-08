@@ -10,8 +10,6 @@ import androidx.compose.runtime.setValue
  */
 object SettingsDeepLink {
     const val ICON_PACK = "icon_pack"
-    const val LOCK_WIDGETS = "lock_widgets"
-    const val LOCK_STUDIO = "lock_studio"
 
     var pending: String? by mutableStateOf(null)
         private set

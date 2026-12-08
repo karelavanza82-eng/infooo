@@ -192,7 +192,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         onDispose { LockScreenPreferences.setAodActive(false) }
     }
     var showPinGate by remember { mutableStateOf(false) }
-    var showEditor by remember { mutableStateOf(false) }
     // PIN OFF skips only the app-level PIN gate; it does not disable or replace Android Keyguard.
     // The existing lock-screen exit and Home hand-off still run through the normal unlock action.
     val requestUnlock = {
@@ -278,15 +277,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         LocalGlassSource provides lockGlassSource,
         LocalGlassStyle provides lockGlassStyle,
     ) {
-        if (showEditor) {
-            LockScreenVisualEditor(
-                prefs = prefs,
-                onWallpaper = {},
-                onDismiss = { showEditor = false },
-                onToggleTorch = actions.toggleTorch,
-                onCamera = actions.openCamera,
-            )
-        }
         BoxWithConstraints(
             Modifier.fillMaxSize().background(Color.Black)
                 .combinedClickable(
@@ -294,8 +284,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {},
-                    // Hold the lock screen to customise it (like iOS): clock, date, shortcuts / widgets, notifications.
-                    onLongClick = { if (!showPinGate && !exiting && !aodActive) showEditor = true },
+                    // Long-press customization is intentionally disabled. Keep click and double-tap AOD behavior.
+                    onLongClick = null,
                     onDoubleClick = {
                         if (prefs.aodEnabled && !showPinGate) aodActive = !aodActive
                     },
