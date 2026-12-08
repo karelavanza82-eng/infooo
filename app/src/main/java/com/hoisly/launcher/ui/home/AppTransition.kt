@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -158,7 +157,7 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                 progress.snapTo(0f)
                 progress.animateTo(
                     1f,
-                    tween(duration, easing = if (AppMotion.openLookId(style) == 0) SignatureMotion.openEasing else LinearEasing),
+                    tween(duration, easing = AppMotion.openEase(style)),
                 )
                 // The card now covers the screen completely: only now may the app window appear.
                 vm.appSurfaceNearFull.value = t.id
@@ -174,8 +173,8 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                             progress.animateTo(0f, tween(ms, easing = SignatureMotion.islandCloseEasing))
                         }
                     }
-                    // Flagship Glide: linear time, the shape lives in the monotone curves.
-                    else -> progress.animateTo(0f, tween(ms, easing = LinearEasing))
+                    // Flagship Glide: the exact reverse of its opening path, with its own fitted easing.
+                    else -> progress.animateTo(0f, tween(ms, easing = AppMotion.flagshipCloseEasing))
                 }
                 vm.endAppTransition(t.id)
             }

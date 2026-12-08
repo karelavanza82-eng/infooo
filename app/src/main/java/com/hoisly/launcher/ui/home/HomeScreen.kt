@@ -326,7 +326,8 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         derivedStateOf {
             val id = if (phaseNow.value == AppTransitionPhase.Closing) AppMotion.closeLookId(closeStyleNow.value) else AppMotion.openLookId(openStyleNow.value)
             val styled = if (id != 0 && homeBlurOn.value) AppMotion.homeBlur(id, appProgress.value) else 0f
-            maxOf(blur.value, styled)
+            // While a flagship surface runs, the blur follows its progress exactly (the separate fade would lag it).
+            if (id != 0 && phaseNow.value != null) styled else maxOf(blur.value, styled)
         }
     }
     val homeLayer = rememberGraphicsLayer()

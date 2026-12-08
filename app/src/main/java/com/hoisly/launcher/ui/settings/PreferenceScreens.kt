@@ -341,13 +341,8 @@ private fun AppAnimationStylePreview(
         val c = prefs.closeAnimationStyle
         val openMs = sig.durationMs(motion.openBaseMs(o), prefs.animationSpeedPercent)
         val closeMs = sig.durationMs(motion.closeBaseMs(c), prefs.animationSpeedPercent)
-        val openEase: androidx.compose.animation.core.Easing =
-            if (motion.openLookId(o) == 0) sig.openEasing else androidx.compose.animation.core.LinearEasing
-        val closeEase: androidx.compose.animation.core.Easing = when (c) {
-            0 -> sig.closeEasing
-            1 -> sig.islandCloseEasing
-            else -> androidx.compose.animation.core.LinearEasing
-        }
+        val openEase: androidx.compose.animation.core.Easing = motion.openEase(o)
+        val closeEase: androidx.compose.animation.core.Easing = motion.closeEase(c)
         while (true) {
             progress.snapTo(0f)
             delay(350)
