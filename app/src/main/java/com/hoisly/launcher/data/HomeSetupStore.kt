@@ -1,0 +1,132 @@
+package com.hoisly.launcher.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import java.io.FileOutputStream
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+
+/** Local, private snapshots of Home Screen arrangements. No export/import file is shown to users. */
+class HomeSetupStore(context: Context) {
+    private val appContext = context.applicationContext
+    private val directory = File(context.filesDir, "home_setups").apply { mkdirs() }
+
+    /** Widget photos and custom app icons live here; a preset keeps its own copy of both. */
+    private fun assetDir(id: String) = File(directory, "$id.assets")
+    private val livePhotos get() = File(appContext.filesDir, "widgets")
+    private val liveIcons get() = File(appContext.filesDir, "icons")
+
+    private fun copyFlat(from: File, to: File) {
+        to.deleteRecursively()
+        val files = from.listFiles { f -> f.isFile }.orEmpty()
+        if (files.isEmpty()) return
+        to.mkdirs()
+        files.forEach { it.copyTo(File(to, it.name), overwrite = true) }
+    }
+
+    data class Setup(
+        val id: String, val name: String, val layout: LayoutData, val savedAt: Long,
+        val previewPath: String? = null, val previewVersion: Int = 0,
+        /** Launcher settings of the preset (icon pack, glass, animations...). Null for presets saved before this existed. */
+        val settings: Map<String, Any>? = null,
+    ) {
+        val isFull: Boolean get() = settings != null
+    }
+
+    @Synchronized
+    fun all(legacyGrid: GridSpec): List<Setup> = directory.listFiles { file -> file.extension == "setup" }
+        .orEmpty().mapNotNull { file ->
+            runCatching {
+                val json = JSONObject(file.readText())
+                val layout = layoutFromJson(json.getString("layout"), legacyGrid) ?: return@runCatching null
+                Setup(json.getString("id"), json.getString("name"), layout, json.optLong("savedAt"), File(directory, "${json.getString("id")}.jpg").takeIf { it.isFile }?.absolutePath, json.optInt("previewVersion", 0),
+                    json.optString("settingsBackup").takeIf { it.isNotEmpty() }?.let { BackupCodec.decode(it)?.settings })
+            }.getOrNull()
+        }.sortedByDescending { it.savedAt }
+
+    @Synchronized
+    fun save(name: String, layout: LayoutData, legacyGrid: GridSpec, preview: Bitmap? = null, settings: Map<String, Any?>? = null): List<Setup> {
+        val clean = name.trim().take(40)
+        require(clean.isNotEmpty()) { "Setup name cannot be empty" }
+        val existing = all(legacyGrid).firstOrNull { it.name.equals(clean, ignoreCase = true) }
+        val id = existing?.id ?: UUID.randomUUID().toString()
+        val file = File(directory, "$id.setup")
+        val temp = File(directory, "$id.tmp")
+        if (preview != null) {
+            val imageTemp = File(directory, "$id.jpg.tmp")
+            val imageFile = File(directory, "$id.jpg")
+            FileOutputStream(imageTemp).use { out ->
+                check(preview.compress(Bitmap.CompressFormat.JPEG, 88, out)) { "Unable to encode setup preview" }
+            }
+            if (imageFile.exists()) imageFile.delete()
+            check(imageTemp.renameTo(imageFile)) { "Unable to save setup preview" }
+        }
+        temp.writeText(JSONObject()
+            .put("id", id)
+            .put("name", clean)
+            .put("savedAt", System.currentTimeMillis())
+            .put("previewVersion", if (preview != null) CURRENT_PREVIEW_VERSION else 0)
+            .put("layout", layout.toJson())
+            .apply { if (settings != null) put("settingsBackup", BackupCodec.encode(settings, null, System.currentTimeMillis())) }
+            .toString())
+        // Full preset: keep this preset's own copy of every widget photo and custom icon.
+        if (settings != null) {
+            copyFlat(livePhotos, File(assetDir(id), "widgets"))
+            copyFlat(liveIcons, File(assetDir(id), "icons"))
+        }
+        check(temp.renameTo(file)) { "Unable to save Home Screen setup" }
+        return all(legacyGrid)
+    }
+
+
+    /** Rebuilds a thumbnail for an older saved setup without changing its saved layout or date. */
+    @Synchronized
+    fun updatePreview(id: String, preview: Bitmap) {
+        val setupFile = File(directory, "$id.setup")
+        if (!setupFile.isFile) return
+        val imageTemp = File(directory, "$id.jpg.tmp")
+        val imageFile = File(directory, "$id.jpg")
+        FileOutputStream(imageTemp).use { out ->
+            check(preview.compress(Bitmap.CompressFormat.JPEG, 88, out)) { "Unable to encode setup preview" }
+        }
+        if (imageFile.exists()) check(imageFile.delete()) { "Unable to replace setup preview" }
+        check(imageTemp.renameTo(imageFile)) { "Unable to save setup preview" }
+        val json = JSONObject(setupFile.readText()).put("previewVersion", CURRENT_PREVIEW_VERSION)
+        val temp = File(directory, "$id.setup.tmp")
+        temp.writeText(json.toString())
+        check(temp.renameTo(setupFile)) { "Unable to update setup metadata" }
+    }
+
+    companion object {
+        private const val CURRENT_PREVIEW_VERSION = 1
+    }
+
+    /**
+     * Puts the preset's widget photos and custom icons back in place (replacing the current ones) so that the
+     * layout and settings applied right after find their pictures. Call before applying layout and settings.
+     */
+    @Synchronized
+    fun restoreAssets(id: String) {
+        val root = assetDir(id)
+        if (!root.isDirectory) return
+        fun restore(from: File, to: File) {
+            // The preset replaces everything: pictures that are not part of it must not leak into it.
+            to.listFiles { f -> f.isFile }.orEmpty().forEach { it.delete() }
+            val files = from.listFiles { f -> f.isFile }.orEmpty()
+            if (files.isEmpty()) return
+            to.mkdirs()
+            files.forEach { it.copyTo(File(to, it.name), overwrite = true) }
+        }
+        restore(File(root, "widgets"), livePhotos)
+        restore(File(root, "icons"), liveIcons)
+    }
+
+    @Synchronized
+    fun delete(id: String, legacyGrid: GridSpec): List<Setup> {
+        assetDir(id).deleteRecursively()
+        File(directory, "$id.setup").delete()
+        File(directory, "$id.jpg").delete()
+        return all(legacyGrid)
+    }
+}
