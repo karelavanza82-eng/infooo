@@ -103,7 +103,13 @@ internal fun HomeOverlays(
             onWallpapers = actions::openWallpaperPicker,
             onManageWidgets = vm::openWidgetManager,
             onRemoveEmptyPages = vm::removeEmptyPages,
-            onSavePreset = { savePresetOpen = true },
+            // Saving happens on the Preset Hoisly page, which shows the real Home as the photo of the preset.
+            onSavePreset = {
+                toastContext.startActivity(
+                    android.content.Intent(toastContext, com.hoisly.launcher.SettingsActivity::class.java)
+                        .putExtra(com.hoisly.launcher.SettingsActivity.EXTRA_ROUTE, com.hoisly.launcher.SettingsActivity.ROUTE_PRESETS),
+                )
+            },
             performanceMode = LocalSettingsState.current.performanceMode,
             onPerformanceMode = { on ->
                 vm.settings.update { it.copy(performanceMode = on) }

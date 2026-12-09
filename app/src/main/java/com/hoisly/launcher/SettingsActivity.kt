@@ -85,6 +85,7 @@ class SettingsActivity : ComponentActivity(), SettingsActions {
         val initialRoute = when (intent.getStringExtra(EXTRA_ROUTE)) {
             ROUTE_WEATHER -> SettingsRoute.Weather
             ROUTE_KEYBOARD -> SettingsRoute.Keyboard
+            ROUTE_PRESETS -> SettingsRoute.HomeSetups
             else -> null
         }
 
@@ -201,5 +202,6 @@ class SettingsActivity : ComponentActivity(), SettingsActions {
         const val EXTRA_ROUTE: String = "com.hoisly.launcher.extra.ROUTE"
         const val ROUTE_WEATHER: String = "weather"
         const val ROUTE_KEYBOARD: String = "keyboard"
+        const val ROUTE_PRESETS: String = "presets"
     }
 }

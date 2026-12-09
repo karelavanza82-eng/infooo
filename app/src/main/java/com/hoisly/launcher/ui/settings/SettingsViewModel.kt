@@ -150,24 +150,31 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun saveHomeSetup(name: String) {
+    /**
+     * Saves the current Home as a preset. [screenshot] is the real Home (icons, widgets, dock, in the current icon pack
+     * and glass) captured from the live preview on screen, without the wallpaper: the wallpaper is never part of a preset.
+     */
+    fun saveHomeSetup(name: String, screenshot: android.graphics.Bitmap?) {
         val current = layout.value ?: run { homeSetupMessage.value = "Home Screen belum siap dimuat."; return }
         val cleanName = name.trim()
-        if (cleanName.isEmpty()) { homeSetupMessage.value = "Masukkan nama setup terlebih dahulu."; return }
+        if (cleanName.isEmpty()) { homeSetupMessage.value = "Masukkan nama preset terlebih dahulu."; return }
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 val resolved = current.syncedWith(repository.snapshot.value, settings.state.value)
-                val preview = HomeSetupPreviewRenderer.render(getApplication(), resolved, repository.apps.value)
-                try { homeSetupStore.save(cleanName, resolved, layoutStore.legacyGrid(), preview, settings.exportValues()) }
-                finally { preview.recycle() }
+                // Old-style thumbnail only as a fallback when no screenshot could be captured.
+                val fallback = if (screenshot == null) HomeSetupPreviewRenderer.render(getApplication(), resolved, repository.apps.value) else null
+                try { homeSetupStore.save(cleanName, resolved, layoutStore.legacyGrid(), fallback, settings.exportValues(), screenshot) }
+                finally { fallback?.recycle(); screenshot?.recycle() }
             }.onSuccess {
                 homeSetups.value = it
-                homeSetupMessage.value = "Setup \"$cleanName\" berhasil disimpan (layout, icon pack, foto widget, dan pengaturan)."
+                homeSetupMessage.value = "Preset \"$cleanName\" tersimpan."
             }.onFailure { error ->
-                homeSetupMessage.value = "Gagal menyimpan setup: ${error.message ?: "kesalahan tidak diketahui"}"
+                homeSetupMessage.value = "Gagal menyimpan preset: ${error.message ?: "kesalahan tidak diketahui"}"
             }
         }
     }
+
+    fun clearHomeSetupMessage() { homeSetupMessage.value = null }
 
     fun applyHomeSetup(id: String) {
         val setup = homeSetups.value.firstOrNull { it.id == id } ?: run { homeSetupMessage.value = "Setup tidak ditemukan."; return }
@@ -185,7 +192,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             }.isSuccess
             homeSetupMessage.value = when {
                 !ok -> "Gagal menerapkan \"${setup.name}\"."
-                setup.isFull -> "Preset \"${setup.name}\" diterapkan total. Kembali ke Home Screen."
+                setup.isFull -> "Preset \"${setup.name}\" diterapkan. Wallpaper tidak berubah."
                 else -> "Setup lama \"${setup.name}\" hanya berisi layout, jadi hanya layout yang diterapkan. Simpan ulang sebagai preset baru supaya icon pack dan foto widget ikut."
             }
         }

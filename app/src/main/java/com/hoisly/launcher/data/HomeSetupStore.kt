@@ -28,6 +28,8 @@ class HomeSetupStore(context: Context) {
     data class Setup(
         val id: String, val name: String, val layout: LayoutData, val savedAt: Long,
         val previewPath: String? = null, val previewVersion: Int = 0,
+        /** Transparent screenshot of the real Home (icons, widgets, dock) without the wallpaper; drawn over the CURRENT wallpaper. */
+        val overlayPath: String? = null,
         /** Launcher settings of the preset (icon pack, glass, animations...). Null for presets saved before this existed. */
         val settings: Map<String, Any>? = null,
     ) {
@@ -41,12 +43,13 @@ class HomeSetupStore(context: Context) {
                 val json = JSONObject(file.readText())
                 val layout = layoutFromJson(json.getString("layout"), legacyGrid) ?: return@runCatching null
                 Setup(json.getString("id"), json.getString("name"), layout, json.optLong("savedAt"), File(directory, "${json.getString("id")}.jpg").takeIf { it.isFile }?.absolutePath, json.optInt("previewVersion", 0),
+                    File(directory, "${json.getString("id")}.png").takeIf { it.isFile }?.absolutePath,
                     json.optString("settingsBackup").takeIf { it.isNotEmpty() }?.let { BackupCodec.decode(it)?.settings })
             }.getOrNull()
         }.sortedByDescending { it.savedAt }
 
     @Synchronized
-    fun save(name: String, layout: LayoutData, legacyGrid: GridSpec, preview: Bitmap? = null, settings: Map<String, Any?>? = null): List<Setup> {
+    fun save(name: String, layout: LayoutData, legacyGrid: GridSpec, preview: Bitmap? = null, settings: Map<String, Any?>? = null, overlay: Bitmap? = null): List<Setup> {
         val clean = name.trim().take(40)
         require(clean.isNotEmpty()) { "Setup name cannot be empty" }
         val existing = all(legacyGrid).firstOrNull { it.name.equals(clean, ignoreCase = true) }
@@ -62,11 +65,21 @@ class HomeSetupStore(context: Context) {
             if (imageFile.exists()) imageFile.delete()
             check(imageTemp.renameTo(imageFile)) { "Unable to save setup preview" }
         }
+        if (overlay != null) {
+            val overlayTemp = File(directory, "$id.png.tmp")
+            val overlayFile = File(directory, "$id.png")
+            FileOutputStream(overlayTemp).use { out ->
+                check(overlay.compress(Bitmap.CompressFormat.PNG, 100, out)) { "Unable to encode setup screenshot" }
+            }
+            if (overlayFile.exists()) overlayFile.delete()
+            check(overlayTemp.renameTo(overlayFile)) { "Unable to save setup screenshot" }
+        }
         temp.writeText(JSONObject()
             .put("id", id)
             .put("name", clean)
             .put("savedAt", System.currentTimeMillis())
             .put("previewVersion", if (preview != null) CURRENT_PREVIEW_VERSION else 0)
+            .put("hasScreenshot", overlay != null)
             .put("layout", layout.toJson())
             .apply { if (settings != null) put("settingsBackup", BackupCodec.encode(settings, null, System.currentTimeMillis())) }
             .toString())
@@ -127,6 +140,7 @@ class HomeSetupStore(context: Context) {
         assetDir(id).deleteRecursively()
         File(directory, "$id.setup").delete()
         File(directory, "$id.jpg").delete()
+        File(directory, "$id.png").delete()
         return all(legacyGrid)
     }
 }
