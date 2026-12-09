@@ -180,13 +180,13 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString() ?: return
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != "com.android.systemui" && pkg != imePackage()) {
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != "com.android.systemui" && !isForeignImePackage(pkg)) {
             if (!(pkg == packageName && switcherState.shown)) topPkg = pkg
             // The user went to another app / Home while the switcher was up: get out of the way.
             if (::switcherRoot.isInitialized && switcherState.shown && pkg != packageName) hideSwitcher(launched = true)
         }
         if (::ncState.isInitialized && ncState.visible && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            pkg != packageName && pkg != "com.android.systemui" && pkg != imePackage() &&
+            pkg != packageName && pkg != "com.android.systemui" && !isForeignImePackage(pkg) &&
             pkg != ncFrontPkg && android.os.SystemClock.uptimeMillis() - ncOpenedAt > 1200L
         ) {
             // A different app came to the front (home gesture, an app opened some other way): put the sheet away.
@@ -784,6 +784,13 @@ open class ShadeService : AccessibilityService(), TileHost {
         }
         return image ?: wallpaperCache
     }
+
+    /**
+     * True for the package of ANOTHER keyboard app. When Hoisly's own keyboard is the selected one, the keyboard package is
+     * this app's package, and Home's window events must still count as "Home is in front" (otherwise the closing wallpaper
+     * backdrop of the Notification Center is switched off and the icons show through at once).
+     */
+    private fun isForeignImePackage(pkg: String): Boolean = pkg != packageName && pkg == imePackage()
 
     private fun imePackage(): String? = try {
         Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
