@@ -1,4 +1,4 @@
-# HOISLY patch - Notification Center: depth effect manual + fix glitch swipe-up + scroll notif (versi tetap 2.2.1)
+# HOISLY patch - Notification Center: depth effect manual + fix glitch swipe-up + scroll notif + wallpaper tutup (versi tetap 2.2.1)
 
 Status: ditulis & ditinjau manual, BELUM dikompilasi / dites di HP (tidak ada Kotlin/Gradle di lingkungan penulisan).
 Build lewat GitHub Actions lalu tes. versionName tetap 2.2.1 (20105). Semua angka tuning gestur (pullGain, threshold, fling,
@@ -30,6 +30,13 @@ Penyebab: gestur tutup meng-consume swipe ke atas di Initial pass, LazyColumn ti
   Gestur tutup ambil alih kalau daftar sudah mentok / tidak bisa scroll / sentuhan di luar daftar.
 - `LockFeed` diberi `listState` dari `NotificationCenterContent`.
 - Tumpukan "N more notifications" (collapsed) memang tidak bisa di-scroll: ketuk dulu supaya terbuka.
+
+## D. Saat ditutup (swipe up): wallpaper panel dihilangkan, pakai wallpaper di belakang
+- Kalau "Wallpaper tetap saat menutup" (backdrop) aktif dan panel ada di atas Home, wallpaper Notification Center sudah digambar
+  DI BELAKANG panel. Jadi begitu panel mulai menutup, wallpaper milik panel langsung dimatikan (tanpa fade); yang naik hanya
+  isinya (jam, notif, kontrol) di atas wallpaper belakang. Tidak ada lagi ujung bawah melengkung dari wallpaper panel.
+- Di atas aplikasi lain (tidak ada backdrop) perilaku lama tetap: wallpaper ikut naik seperti tirai.
+- Kalau backdrop dimatikan di pengaturan, perilaku lama juga tetap.
 
 ## File
 BARU  lockscreen/NotificationCenterSubject.kt, test/.../NotificationCenterSubjectTest.kt, HOISLY-NOTIFICATION-CENTER-DEPTH-AND-SWIPE-FIX.md

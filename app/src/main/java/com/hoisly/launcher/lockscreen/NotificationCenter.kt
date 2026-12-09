@@ -13,6 +13,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.State
 import androidx.compose.runtime.snapshotFlow
@@ -591,11 +592,20 @@ private fun NotificationCenterSheet(
         snapshotFlow { state.fraction >= 0.995f }.first { it }
         latched.value = true
     }
-    val wallpaperOn = if (closeKeepsWallpaper) latched.value else arrived
+    // When the closing backdrop is on (over Home), the Notification Center wallpaper is already drawn BEHIND the sheet, so
+    // the sheet drops its own wallpaper the moment it starts to close: only the content slides up, over that backdrop.
+    // (Over other apps there is no backdrop, so the sheet keeps its wallpaper as a curtain, as before.)
+    val backdropBehind = state.backdropEnabled
+    val wallpaperOn = if (closeKeepsWallpaper && !backdropBehind) latched.value else arrived
     val revealTarget = if (!seeThrough || wallpaperOn) 1f else 0f
     val reveal = animateFloatAsState(
         targetValue = revealTarget,
-        animationSpec = if (revealTarget > 0.5f) tween(durationMillis = 280) else tween(durationMillis = 110),
+        animationSpec = when {
+            revealTarget > 0.5f -> tween(durationMillis = 280)
+            // Identical picture right behind: switch it off at once, no edge of the sheet's wallpaper left to see.
+            backdropBehind -> snap()
+            else -> tween(durationMillis = 110)
+        },
         label = "ncWallpaperReveal",
     )
     // The glass samples the wallpaper; while the wallpaper is not shown it must not either (flat translucent glass

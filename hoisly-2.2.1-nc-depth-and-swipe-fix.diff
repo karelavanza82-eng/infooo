@@ -1,6 +1,14 @@
 --- a/app/src/main/java/com/hoisly/launcher/lockscreen/NotificationCenter.kt
 +++ b/app/src/main/java/com/hoisly/launcher/lockscreen/NotificationCenter.kt
-@@ -41,6 +41,8 @@
+@@ -13,6 +13,7 @@
+ import androidx.compose.animation.core.Spring
+ import androidx.compose.animation.core.animate
+ import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.animation.core.snap
+ import androidx.compose.animation.core.tween
+ import androidx.compose.runtime.State
+ import androidx.compose.runtime.snapshotFlow
+@@ -41,6 +42,8 @@
  import androidx.compose.foundation.layout.statusBars
  import androidx.compose.foundation.layout.systemBars
  import androidx.compose.foundation.layout.windowInsetsPadding
@@ -9,7 +17,7 @@
  import androidx.compose.foundation.rememberScrollState
  import androidx.compose.foundation.shape.RoundedCornerShape
  import androidx.compose.foundation.verticalScroll
-@@ -62,6 +64,7 @@
+@@ -62,6 +65,7 @@
  import androidx.compose.runtime.setValue
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
@@ -17,7 +25,7 @@
  import androidx.compose.ui.geometry.Rect
  import androidx.compose.ui.graphics.Brush
  import androidx.compose.ui.graphics.Color
-@@ -73,6 +76,7 @@
+@@ -73,6 +77,7 @@
  import androidx.compose.ui.input.pointer.pointerInput
  import androidx.compose.ui.input.pointer.util.VelocityTracker
  import androidx.compose.ui.layout.ContentScale
@@ -25,7 +33,7 @@
  import androidx.compose.ui.layout.boundsInRoot
  import androidx.compose.ui.layout.layout
  import androidx.compose.ui.layout.onGloballyPositioned
-@@ -206,13 +210,17 @@
+@@ -206,13 +211,17 @@
          if ((wasOpen || pulledFar) && springOnClose) onCloseStart()
      }
  
@@ -46,7 +54,7 @@
              fraction = 1f
              if (backdropAlpha > 0f) clearBackdrop()
              return
-@@ -332,9 +340,12 @@
+@@ -332,9 +341,12 @@
   * cannot swallow the swipe; taps are left alone. Works the same whether the sheet was pulled with the finger held or
   * after the finger was lifted.
   */
@@ -60,7 +68,7 @@
          val tracker = VelocityTracker()
          tracker.addPosition(down.uptimeMillis, down.position)
          val slop = viewConfiguration.touchSlop
-@@ -374,12 +385,33 @@
+@@ -374,12 +386,33 @@
              if (claimed) {
                  change.consume()
                  val gain = state.tuning.pullGain * CLOSE_GAIN_BOOST
@@ -95,7 +103,28 @@
  /** While closing, the sheet moves this much faster than the finger so a short swipe is enough. */
  private const val CLOSE_GAIN_BOOST = 1.5f
  /** A flick faster than this (dp/s) closes the sheet no matter how short. */
-@@ -569,34 +601,43 @@
+@@ -559,44 +592,62 @@
+         snapshotFlow { state.fraction >= 0.995f }.first { it }
+         latched.value = true
+     }
+-    val wallpaperOn = if (closeKeepsWallpaper) latched.value else arrived
++    // When the closing backdrop is on (over Home), the Notification Center wallpaper is already drawn BEHIND the sheet, so
++    // the sheet drops its own wallpaper the moment it starts to close: only the content slides up, over that backdrop.
++    // (Over other apps there is no backdrop, so the sheet keeps its wallpaper as a curtain, as before.)
++    val backdropBehind = state.backdropEnabled
++    val wallpaperOn = if (closeKeepsWallpaper && !backdropBehind) latched.value else arrived
+     val revealTarget = if (!seeThrough || wallpaperOn) 1f else 0f
+     val reveal = animateFloatAsState(
+         targetValue = revealTarget,
+-        animationSpec = if (revealTarget > 0.5f) tween(durationMillis = 280) else tween(durationMillis = 110),
++        animationSpec = when {
++            revealTarget > 0.5f -> tween(durationMillis = 280)
++            // Identical picture right behind: switch it off at once, no edge of the sheet's wallpaper left to see.
++            backdropBehind -> snap()
++            else -> tween(durationMillis = 110)
++        },
+         label = "ncWallpaperReveal",
+     )
      // The glass samples the wallpaper; while the wallpaper is not shown it must not either (flat translucent glass
      // instead), otherwise wallpaper pieces would show inside the panels.
      val glassReveal by remember(reveal) { derivedStateOf { reveal.value > 0.02f } }
@@ -164,7 +193,7 @@
          }
      }
  }
-@@ -614,6 +655,7 @@
+@@ -614,6 +665,7 @@
      onCamera: () -> Unit,
      onOpenApp: (List<String>) -> Boolean,
      onClose: () -> Unit,
@@ -172,7 +201,7 @@
  ) {
      val reportedTop = maxOf(
          WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
-@@ -628,12 +670,16 @@
+@@ -628,12 +680,16 @@
      val mediaList by MediaRepo.items.collectAsState()
      val notifications by NotifListener.items.collectAsState()
      var clockBounds by remember { mutableStateOf(Rect.Zero) }
@@ -190,7 +219,7 @@
      LaunchedEffect(Unit) {
          while (true) {
              currentTime = LocalDateTime.now()
-@@ -733,7 +779,8 @@
+@@ -733,7 +789,8 @@
                  expanded = expanded,
                  notificationStyle = prefs.notificationStyle,
                  onExpandedChange = { expanded = it },
