@@ -12,6 +12,11 @@ import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.State
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,11 +27,13 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -34,7 +41,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
@@ -91,6 +100,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -113,12 +124,32 @@ import kotlin.math.abs
 
 // ------------------------------------------------------------------------------------------ state
 
-/** How far the sheet is pulled: 0 = away, 1 = fully open. Animated by springs, driven by the finger while dragging. */
+/** Lets the pull sheet (Home host or the all-apps overlay) tell Home to play its spring-in. */
+object NotificationCenterBridge {
+    /** Emitted when the sheet starts to close: Home plays the Home half of the unlock motion (no page jump). */
+    val homeSpring: MutableSharedFlow<Unit> = MutableSharedFlow(extraBufferCapacity = 1)
+}
+
+/**
+ * How far the sheet is pulled: 0 = away, 1 = fully open. Animated by springs, driven by the finger while dragging.
+ * [tuning] is the pull feel (sensitivity) and can change at any time; [onCloseStart] fires once when a sheet that
+ * was (mostly) open starts to close.
+ */
 @Stable
-class NotificationCenterState(private val scope: CoroutineScope) {
+class NotificationCenterState(
+    private val scope: CoroutineScope,
+    private val onCloseStart: () -> Unit = {},
+) {
     var fraction by mutableFloatStateOf(0f)
         private set
     private var job: Job? = null
+    private var closeSignalled = false
+    /** The sheet reached fully open since it was last completely away (only then closing makes Home spring in). */
+    private var wasFullyOpen = false
+
+    @Volatile var tuning: NcTuning = NcTuning()
+    /** Whether the Home spring-in should play when closing (a setting). */
+    @Volatile var springOnClose: Boolean = true
 
     /** True from the first pixel of the pull until the sheet is completely away again. */
     val visible: Boolean get() = fraction > 0f
@@ -126,32 +157,41 @@ class NotificationCenterState(private val scope: CoroutineScope) {
     fun dragTo(value: Float) {
         job?.cancel()
         fraction = value.coerceIn(0f, 1f)
+        if (fraction >= 0.995f) wasFullyOpen = true
+        if (fraction <= 0f) { wasFullyOpen = false; closeSignalled = false }
+        if (fraction >= 0.5f) closeSignalled = false
     }
 
     /** [velocity] is in fractions per second (positive = opening). */
     fun settle(open: Boolean, velocity: Float = 0f) {
         job?.cancel()
+        if (!open && wasFullyOpen && !closeSignalled) {
+            closeSignalled = true
+            if (springOnClose) onCloseStart()
+        }
+        if (open) closeSignalled = false
+        val stiffness = tuning.stiffness
         job = scope.launch {
             animate(
                 initialValue = fraction,
                 targetValue = if (open) 1f else 0f,
                 initialVelocity = velocity,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 380f),
-            ) { value, _ -> fraction = value.coerceIn(0f, 1f) }
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = stiffness),
+            ) { value, _ ->
+                fraction = value.coerceIn(0f, 1f)
+                if (fraction >= 0.995f) wasFullyOpen = true
+            }
             fraction = if (open) 1f else 0f
+            if (open) wasFullyOpen = true else { wasFullyOpen = false; closeSignalled = false }
         }
     }
 
     fun close() = settle(open = false)
 }
 
-/** The sheet follows the finger a little faster than 1:1 so its bottom edge catches up with the fingertip. */
-private const val PULL_GAIN = 1.2f
-private const val FLING_PX_PER_SEC = 900f
-
-private fun shouldStayOpen(fraction: Float, velocityY: Float, threshold: Float): Boolean = when {
-    velocityY > FLING_PX_PER_SEC -> true
-    velocityY < -FLING_PX_PER_SEC -> false
+internal fun shouldStayOpen(fraction: Float, velocityY: Float, threshold: Float, flingPxPerSec: Float): Boolean = when {
+    velocityY > flingPxPerSec -> true
+    velocityY < -flingPxPerSec -> false
     else -> fraction > threshold
 }
 
@@ -175,7 +215,9 @@ internal fun Modifier.notificationCenterPull(
         val bottom = top + zoneHeightDp().dp.toPx()
         if (down.position.y < top || down.position.y > bottom) return@awaitEachGesture
         val screenHeight = size.height.toFloat().coerceAtLeast(1f)
-        val slop = viewConfiguration.touchSlop
+        val tune = state.tuning
+        val slop = viewConfiguration.touchSlop * tune.startSlopFactor
+        val fling = tune.flingThresholdDp.dp.toPx()
         val tracker = VelocityTracker()
         tracker.addPosition(down.uptimeMillis, down.position)
         var claimed = false
@@ -189,8 +231,8 @@ internal fun Modifier.notificationCenterPull(
                 if (claimed) {
                     val v = tracker.calculateVelocity().y
                     state.settle(
-                        open = shouldStayOpen(state.fraction, v, threshold = 0.30f),
-                        velocity = v * PULL_GAIN / screenHeight,
+                        open = shouldStayOpen(state.fraction, v, tune.openThreshold, fling),
+                        velocity = v * tune.pullGain / screenHeight,
                     )
                 }
                 break
@@ -201,7 +243,7 @@ internal fun Modifier.notificationCenterPull(
             }
             if (claimed) {
                 change.consume()
-                state.dragTo(travel.y * PULL_GAIN / screenHeight)
+                state.dragTo(travel.y * tune.pullGain / screenHeight)
             }
         }
     }
@@ -217,13 +259,14 @@ private fun Modifier.notificationCenterClose(state: NotificationCenterState): Mo
         onVerticalDrag = { change, dy ->
             tracker.addPosition(change.uptimeMillis, change.position)
             travel += dy
-            state.dragTo(start + travel * PULL_GAIN / size.height.toFloat().coerceAtLeast(1f))
+            state.dragTo(start + travel * state.tuning.pullGain / size.height.toFloat().coerceAtLeast(1f))
         },
         onDragEnd = {
+            val tune = state.tuning
             val v = tracker.calculateVelocity().y
             state.settle(
-                open = shouldStayOpen(state.fraction, v, threshold = 0.78f),
-                velocity = v * PULL_GAIN / size.height.toFloat().coerceAtLeast(1f),
+                open = shouldStayOpen(state.fraction, v, tune.closeKeepOpenAbove, tune.flingThresholdDp.dp.toPx()),
+                velocity = v * tune.pullGain / size.height.toFloat().coerceAtLeast(1f),
             )
         },
         onDragCancel = { state.settle(open = state.fraction > 0.6f) },
@@ -237,12 +280,26 @@ private fun Modifier.notificationCenterClose(state: NotificationCenterState): Mo
  * sheet itself is composed only while it is pulled down.
  */
 @Composable
-fun NotificationCenterHost(state: NotificationCenterState, enabled: Boolean) {
+fun NotificationCenterHost(
+    state: NotificationCenterState,
+    enabled: Boolean,
+    /** False in the all-apps overlay: it is not an Activity, so it has no back dispatcher (the window handles Back). */
+    handleBack: Boolean = true,
+    /** True in the all-apps overlay: keeps the bottom controls off the system gesture bar. */
+    overlayMode: Boolean = false,
+) {
     if (!enabled) {
         LaunchedEffect(Unit) { state.dragTo(0f) }
         return
     }
     val context = LocalContext.current
+    remember { NotificationCenterPreferences.init(context) }
+    val ncPrefs by NotificationCenterPreferences.state.collectAsState()
+    // The pull feel (sensitivity) is read live by the gesture code through the state object.
+    SideEffect {
+        state.tuning = ncPrefs.tuning()
+        state.springOnClose = ncPrefs.homeSpring
+    }
     val launcherSettings by LauncherSettings.get(context).state.collectAsState()
     val activeGlassMode = resolveGlassMode(launcherSettings.effectiveGlassMode, Build.VERSION.SDK_INT, isLiquidGlassReady())
     val wallpaper by rememberLockWallpaper("")
@@ -290,7 +347,7 @@ fun NotificationCenterHost(state: NotificationCenterState, enabled: Boolean) {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    BackHandler(enabled = visible) { state.close() }
+    if (handleBack) BackHandler(enabled = visible) { state.close() }
 
     if (visible) {
         val torch = rememberTorch(context)
@@ -299,6 +356,9 @@ fun NotificationCenterHost(state: NotificationCenterState, enabled: Boolean) {
             wallpaper = wallpaper,
             glassSource = glassSource,
             glassStyle = glassStyle,
+            seeThrough = ncPrefs.seeThroughPull,
+            closeKeepsWallpaper = ncPrefs.closeKeepsWallpaper,
+            overlayMode = overlayMode,
             torchOn = torch.on,
             onTorch = torch.toggle,
             onCamera = { openCamera(context); state.dragTo(0f) },
@@ -336,6 +396,9 @@ private fun NotificationCenterSheet(
     wallpaper: ImageBitmap?,
     glassSource: GlassSource?,
     glassStyle: GlassStyle,
+    seeThrough: Boolean,
+    closeKeepsWallpaper: Boolean,
+    overlayMode: Boolean,
     torchOn: Boolean,
     onTorch: () -> Unit,
     onCamera: () -> Unit,
@@ -343,6 +406,28 @@ private fun NotificationCenterSheet(
     onClose: () -> Unit,
 ) {
     val base = LocalDensity.current
+    // See-through while pulling: nothing of the lock wallpaper is drawn (Home shows through the whole sheet, only the
+    // content - notifications, widgets, controls - slides down). The wallpaper fades in only once the sheet has
+    // arrived at the bottom, and fades out fast as soon as the finger takes it back up.
+    val arrived by remember(state) { derivedStateOf { state.fraction >= 0.995f } }
+    // Once the sheet has fully arrived its wallpaper STAYS while it is put away again (it slides up with the sheet,
+    // like a curtain) instead of going see-through the moment the finger moves up. A new pull starts see-through again,
+    // because the sheet leaves the composition when it is gone.
+    val latched = remember { mutableStateOf(false) }
+    LaunchedEffect(state) {
+        snapshotFlow { state.fraction >= 0.995f }.first { it }
+        latched.value = true
+    }
+    val wallpaperOn = if (closeKeepsWallpaper) latched.value else arrived
+    val revealTarget = if (!seeThrough || wallpaperOn) 1f else 0f
+    val reveal = animateFloatAsState(
+        targetValue = revealTarget,
+        animationSpec = if (revealTarget > 0.5f) tween(durationMillis = 280) else tween(durationMillis = 110),
+        label = "ncWallpaperReveal",
+    )
+    // The glass samples the wallpaper; while the wallpaper is not shown it must not either (flat translucent glass
+    // instead), otherwise wallpaper pieces would show inside the panels.
+    val glassReveal by remember(reveal) { derivedStateOf { reveal.value > 0.02f } }
     BoxWithConstraints(
         Modifier.fillMaxSize()
             .graphicsLayer {
@@ -353,18 +438,24 @@ private fun NotificationCenterSheet(
                 shape = liftedSheetShape(radius)
                 clip = true
             }
-            .background(Color.Black)
+            // No solid background: the sheet itself is transparent, Home stays visible through it while pulling.
             // Takes every touch while visible, so nothing on Home underneath reacts.
             .notificationCenterClose(state),
     ) {
-        val scale = minOf(maxWidth.value / NC_REF_WIDTH_DP, maxHeight.value / NC_REF_HEIGHT_DP).coerceIn(NC_MIN_SCALE, NC_MAX_SCALE)
+        val landscape = maxWidth > maxHeight
+        // Landscape uses the same reference sizes turned on their side.
+        val scale = if (landscape) {
+            minOf(maxWidth.value / NC_REF_HEIGHT_DP, maxHeight.value / NC_REF_WIDTH_DP).coerceIn(NC_MIN_SCALE, NC_MAX_SCALE)
+        } else {
+            minOf(maxWidth.value / NC_REF_WIDTH_DP, maxHeight.value / NC_REF_HEIGHT_DP).coerceIn(NC_MIN_SCALE, NC_MAX_SCALE)
+        }
         val scaled = Density(base.density * scale, fontScale = base.fontScale.coerceIn(0.85f, 1.15f))
         CompositionLocalProvider(
             LocalDensity provides scaled,
-            LocalGlassSource provides glassSource,
+            LocalGlassSource provides (if (glassReveal) glassSource else null),
             LocalGlassStyle provides glassStyle,
         ) {
-            NotificationCenterContent(state, wallpaper, torchOn, onTorch, onCamera, onOpenApp, onClose)
+            NotificationCenterContent(state, wallpaper, reveal, overlayMode, landscape, torchOn, onTorch, onCamera, onOpenApp, onClose)
         }
     }
 }
@@ -374,6 +465,9 @@ private fun NotificationCenterSheet(
 private fun NotificationCenterContent(
     state: NotificationCenterState,
     wallpaper: ImageBitmap?,
+    reveal: State<Float>,
+    overlayMode: Boolean,
+    landscape: Boolean,
     torchOn: Boolean,
     onTorch: () -> Unit,
     onCamera: () -> Unit,
@@ -386,7 +480,10 @@ private fun NotificationCenterContent(
     )
     val islandClearance = (NC_TOP_SAFE_DP.dp - reportedTop).coerceAtLeast(0.dp)
     val context = LocalContext.current
-    val prefs by LockScreenPreferences.state.collectAsState()
+    // The Notification Center has its own look settings (separate from the Lock Screen): lay them over the lock prefs.
+    val lockPrefs by LockScreenPreferences.state.collectAsState()
+    val ncLook by NotificationCenterPreferences.state.collectAsState()
+    val prefs = remember(lockPrefs, ncLook) { ncLook.applyTo(lockPrefs) }
     val mediaList by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
     var clockBounds by remember { mutableStateOf(Rect.Zero) }
@@ -421,23 +518,25 @@ private fun NotificationCenterContent(
         val screenHeight = maxHeight
         if (wallpaper != null) {
             Image(
-                wallpaper, null, Modifier.fillMaxSize(),
+                wallpaper, null, Modifier.fillMaxSize().graphicsLayer { alpha = reveal.value },
                 contentScale = ContentScale.Crop,
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
             )
         }
         Box(
-            Modifier.fillMaxSize().background(
+            Modifier.fillMaxSize().graphicsLayer { alpha = reveal.value }.background(
                 Brush.verticalGradient(
                     0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
                 ),
             ),
         )
-        Column(
-            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.height(8.dp + islandClearance + prefs.clockOffsetY.dp))
+        // The header (lock icon, date, clock / preset) and the lower part (feed + controls) are written once and placed
+        // either one above the other (portrait) or side by side (landscape).
+        val clockModifier = Modifier.onGloballyPositioned { c ->
+            if (state.fraction >= 0.995f) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r }
+        }
+        val header: @Composable () -> Unit = {
+            Spacer(Modifier.height((if (landscape) 4.dp else 8.dp) + islandClearance + prefs.clockOffsetY.dp))
             if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                 Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.height(6.dp))
@@ -449,22 +548,23 @@ private fun NotificationCenterContent(
                     GlassClock(
                         clock.text,
                         prefs.clockBrightness,
-                        Modifier.fillMaxWidth().height(124.dp).padding(vertical = 8.dp)
-                            .onGloballyPositioned { c -> if (state.fraction >= 0.995f) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
+                        Modifier.fillMaxWidth().height(if (landscape) 96.dp else 124.dp).padding(vertical = 8.dp).then(clockModifier),
                         fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock),
                         tint = lockClockTint(prefs.clockTint),
                     )
                 } else {
+                    val clockHeight = if (landscape) 150.dp
+                    else screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION * (if (expanded) (0.24f / 0.36f) else 1f)
                     GlassClock(
                         clock.text, prefs.clockBrightness,
-                        Modifier.fillMaxWidth(DEFAULT_CLOCK_WIDTH_FRACTION)
-                            .height(screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION * (if (expanded) (0.24f / 0.36f) else 1f))
-                            .onGloballyPositioned { c -> if (state.fraction >= 0.995f) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
+                        Modifier.fillMaxWidth(if (landscape) 0.9f else DEFAULT_CLOCK_WIDTH_FRACTION)
+                            .height(clockHeight)
+                            .then(clockModifier),
                         fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock),
                         tint = lockClockTint(prefs.clockTint),
                     )
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(if (landscape) 4.dp else 14.dp))
             } else {
                 PresetHeader(preset, presetDate, onClose, prefs)
                 Spacer(Modifier.height(6.dp))
@@ -474,13 +574,15 @@ private fun NotificationCenterContent(
                     prefs,
                 )
             }
+        }
+        val lower: @Composable (Modifier) -> Unit = { feedModifier ->
             LockFeed(
                 media = if (prefs.showMusic) media else null,
                 notifications = if (prefs.showNotifications) notifications else emptyList(),
                 expanded = expanded,
                 notificationStyle = prefs.notificationStyle,
                 onExpandedChange = { expanded = it },
-                modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                modifier = feedModifier.padding(horizontal = 12.dp),
             )
             if (preset == LockPreset.IOS_GLASS) {
                 LockBottomControls(
@@ -507,6 +609,30 @@ private fun NotificationCenterContent(
                     onCamera = onCamera,
                     onNotifications = { if (notifications.size > 1) expanded = !expanded },
                 )
+            }
+        }
+        // Over another app the window may get no system-bar insets: keep the controls off the gesture bar.
+        val overlayBottom = if (overlayMode) 14.dp else 0.dp
+        if (landscape) {
+            Row(
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(bottom = overlayBottom),
+            ) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) { header() }
+                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(Modifier.height(islandClearance + 6.dp))
+                    lower(Modifier.weight(1f))
+                }
+            }
+        } else {
+            Column(
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(bottom = overlayBottom),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                header()
+                lower(Modifier.weight(1f))
             }
         }
         val layer = subjectLayer

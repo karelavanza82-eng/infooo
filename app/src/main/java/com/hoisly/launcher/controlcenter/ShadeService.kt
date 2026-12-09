@@ -22,7 +22,15 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
+import com.hoisly.launcher.lockscreen.LockScreenPreferences
+import com.hoisly.launcher.lockscreen.NotificationCenterBridge
+import com.hoisly.launcher.lockscreen.NotificationCenterHost
+import com.hoisly.launcher.lockscreen.NotificationCenterPreferences
+import com.hoisly.launcher.lockscreen.NotificationCenterState
+import com.hoisly.launcher.lockscreen.shouldStayOpen
 import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -92,7 +100,7 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            if (i.action == Intent.ACTION_SCREEN_OFF) { hideSwitcher(); controller.closeNow(); statusBarRevealed = false; com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false) }
+            if (i.action == Intent.ACTION_SCREEN_OFF) { hideSwitcher(); controller.closeNow(); if (::ncState.isInitialized) ncState.dragTo(0f); statusBarRevealed = false; com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false) }
             // The Hoisly lock screen is driven by ScreenStateController (its own single receiver).
             updateHandle()
         }
@@ -125,6 +133,9 @@ open class ShadeService : AccessibilityService(), TileHost {
         addHandleWindow()
         addRecentsWindow()
         addSwitcherWindow()
+        // Notification Center over every app: added last so its strip and sheet sit above the other overlays.
+        NotificationCenterPreferences.init(this)
+        addNotificationCenterWindows()
         scope.launch { blurredWallpaper() } // warm the cache so the first open is instant
         scope.launch { ControlCenterPreferences.state.collect { prefs ->
             if (!prefs.controlCenterEnabled && ::controller.isInitialized) controller.closeNow()
@@ -132,6 +143,15 @@ open class ShadeService : AccessibilityService(), TileHost {
             updateHandle()
             if (::shadeRoot.isInitialized) applyBlur(controller.expansion.value)
         } }
+
+        scope.launch { NotificationCenterPreferences.state.collect { applyNcStripGeometry(); updateNcStrip() } }
+        scope.launch { LockScreenPreferences.state.collect { updateNcStrip() } }
+        scope.launch {
+            snapshotFlow { ncState.visible }.collect { visible ->
+                setNcShown(visible)
+                updateHandle()
+            }
+        }
 
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -164,6 +184,13 @@ open class ShadeService : AccessibilityService(), TileHost {
             if (!(pkg == packageName && switcherState.shown)) topPkg = pkg
             // The user went to another app / Home while the switcher was up: get out of the way.
             if (::switcherRoot.isInitialized && switcherState.shown && pkg != packageName) hideSwitcher(launched = true)
+        }
+        if (::ncState.isInitialized && ncState.visible && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            pkg != packageName && pkg != "com.android.systemui" && pkg != imePackage() &&
+            pkg != ncFrontPkg && android.os.SystemClock.uptimeMillis() - ncOpenedAt > 1200L
+        ) {
+            // A different app came to the front (home gesture, an app opened some other way): put the sheet away.
+            ncState.dragTo(0f)
         }
         if (pkg == "com.android.systemui" && controller.isOpen && android.os.SystemClock.uptimeMillis() > allowSystemUiUntil &&
             event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
@@ -239,6 +266,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         try { wm.removeView(handle) } catch (_: Exception) {}
         try { wm.removeView(recents) } catch (_: Exception) {}
         try { wm.removeView(switcherRoot) } catch (_: Exception) {}
+        try { wm.removeView(ncStrip) } catch (_: Exception) {}
+        try { wm.removeView(ncRoot) } catch (_: Exception) {}
         try { wm.removeView(shadeRoot) } catch (_: Exception) {}
         owner.destroy()
         scope.cancel()
@@ -596,7 +625,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (!::handle.isInitialized || !::controller.isInitialized) return
         val prefs = ControlCenterPreferences.state.value
         val show = prefs.controlCenterEnabled && prefs.handleEnabled && !stripsDisabledInLandscape() &&
-            !keyguard.isKeyguardLocked && !controller.isOpen && controller.expansion.value < 0.01f
+            !keyguard.isKeyguardLocked && !controller.isOpen && controller.expansion.value < 0.01f && !ncVisible()
         // Landscape + status bar hidden at rest: the strip stays invisible until the first swipe reveals the bar.
         handlePill.alpha = if (landscapeGated() && !statusBarRevealed) 0f else ControlCenterPreferences.state.value.handleAlpha
         val vis = if (show) View.VISIBLE else View.GONE
@@ -615,6 +644,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             }
         }
         updateRecents()
+        updateNcStrip()
     }
 
     // region recents strip
@@ -934,7 +964,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (!::recents.isInitialized || !::controller.isInitialized) return
         val prefs = ControlCenterPreferences.state.value
         val show = prefs.recentsEnabled && !stripsDisabledInLandscape() && !keyguard.isKeyguardLocked &&
-            !controller.isOpen && controller.expansion.value < 0.01f
+            !controller.isOpen && controller.expansion.value < 0.01f && !ncVisible()
         recentsPill.alpha = if (landscapeGated() && !statusBarRevealed) 0f else prefs.recentsAlpha
         val vis = if (show) View.VISIBLE else View.GONE
         if (recents.visibility != vis) recents.visibility = vis
@@ -951,6 +981,198 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     // endregion
+
+    // endregion
+
+    // region notification center over every app
+
+    private lateinit var ncState: NotificationCenterState
+    private lateinit var ncRoot: FrameLayout
+    private lateinit var ncParams: WindowManager.LayoutParams
+    private lateinit var ncStrip: View
+    private lateinit var ncStripParams: WindowManager.LayoutParams
+    private var ncOpenedAt = 0L
+    private var ncFrontPkg: String? = null
+    /** True from the moment the strip claims a downward swipe until the finger lifts (the strip must not vanish meanwhile). */
+    private var ncGestureActive = false
+
+    private fun ncVisible(): Boolean = ::ncState.isInitialized && ncState.visible
+
+    private fun addNotificationCenterWindows() {
+        ncState = NotificationCenterState(
+            scope,
+            // Closing over Home: its icons spring back in (Home plays it). Over other apps there is nothing of ours to animate.
+            onCloseStart = { if (topPkg == packageName) NotificationCenterBridge.homeSpring.tryEmit(Unit) },
+        )
+        ncRoot = object : FrameLayout(this) {
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+                    if (event.action == KeyEvent.ACTION_UP) ncState.close()
+                    return true
+                }
+                return super.dispatchKeyEvent(event)
+            }
+        }
+        owner.attach(ncRoot)
+        val compose = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindowOrReleasedFromPool)
+            setContent {
+                val nc by NotificationCenterPreferences.state.collectAsState()
+                val lock by LockScreenPreferences.state.collectAsState()
+                NotificationCenterHost(
+                    state = ncState,
+                    enabled = lock.ncEnabled && nc.globalEnabled,
+                    handleBack = false, // not an Activity: the window's own key handler above closes it
+                    overlayMode = true,
+                )
+            }
+        }
+        ncRoot.addView(compose, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        ncRoot.visibility = View.GONE
+        ncParams = baseParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+        ).apply { title = "OpNotificationCenter" }
+        wm.addView(ncRoot, ncParams)
+        addNcStripWindow()
+    }
+
+    private fun setNcShown(shown: Boolean) {
+        if (!::ncRoot.isInitialized) return
+        if (shown) {
+            ncOpenedAt = android.os.SystemClock.uptimeMillis()
+            ncFrontPkg = topPkg
+        }
+        val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        ncParams.flags = if (shown) ncParams.flags and f.inv() else ncParams.flags or f
+        ncParams.preferredRefreshRate = if (shown) maxRefreshRate else 0f
+        ncRoot.visibility = if (shown) View.VISIBLE else View.GONE
+        setFrameRateVote(ncRoot, if (shown) maxRefreshRate else View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT)
+        try { wm.updateViewLayout(ncRoot, ncParams) } catch (_: Exception) {}
+        updateNcStrip()
+    }
+
+    /**
+     * An invisible strip along the very top edge. A swipe DOWN that starts on it pulls the Notification Center over
+     * whatever app is in front (TikTok, a game, ...). Sensitivity comes from the Notification Center settings.
+     * Taps and other swipes on the strip do nothing (a window cannot pass touches through), so it is kept thin.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun addNcStripWindow() {
+        ncStrip = View(this)
+        val slopBase = ViewConfiguration.get(this).scaledTouchSlop
+        var downX = 0f
+        var downY = 0f
+        var claimed = false
+        var ignored = false
+        var tracker: VelocityTracker? = null
+
+        fun finish(e: MotionEvent, canceled: Boolean) {
+            val t = tracker
+            if (claimed) {
+                val tune = ncState.tuning
+                val screenH = realScreen().y.toFloat().coerceAtLeast(1f)
+                var v = 0f
+                if (t != null) { t.computeCurrentVelocity(1000); v = t.yVelocity }
+                if (canceled) {
+                    ncState.settle(open = ncState.fraction > 0.5f)
+                } else {
+                    ncState.settle(
+                        open = shouldStayOpen(ncState.fraction, v, tune.openThreshold, tune.flingThresholdDp * resources.displayMetrics.density),
+                        velocity = v * tune.pullGain / screenH,
+                    )
+                }
+            }
+            t?.recycle()
+            tracker = null
+            claimed = false
+            ncGestureActive = false
+            updateNcStrip()
+        }
+
+        ncStrip.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX; downY = e.rawY
+                    claimed = false; ignored = false
+                    tracker?.recycle()
+                    tracker = VelocityTracker.obtain().also { it.addMovement(e) }
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    tracker?.addMovement(e)
+                    if (!ignored) {
+                        val dx = e.rawX - downX
+                        val dy = e.rawY - downY
+                        val tune = ncState.tuning
+                        val slop = slopBase * tune.startSlopFactor
+                        if (!claimed && (abs(dx) > slop || abs(dy) > slop)) {
+                            if (dy > 0f && abs(dy) > abs(dx)) {
+                                claimed = true
+                                ncGestureActive = true
+                                ncFrontPkg = topPkg
+                            } else ignored = true
+                        }
+                        if (claimed) ncState.dragTo(dy * tune.pullGain / realScreen().y.toFloat().coerceAtLeast(1f))
+                    }
+                }
+                MotionEvent.ACTION_UP -> finish(e, canceled = false)
+                MotionEvent.ACTION_CANCEL -> finish(e, canceled = true)
+            }
+            true
+        }
+        ncStripParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, (NotificationCenterPreferences.state.value.globalStripHeightDp * resources.displayMetrics.density).roundToInt(),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP
+            title = "OpNotificationCenterStrip"
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
+        ncStrip.visibility = View.GONE
+        wm.addView(ncStrip, ncStripParams)
+        applyNcStripGeometry()
+        updateNcStrip()
+    }
+
+    private fun applyNcStripGeometry() {
+        if (!::ncStripParams.isInitialized || !::ncStrip.isInitialized) return
+        val nc = NotificationCenterPreferences.state.value
+        val h = (nc.globalStripHeightDp * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+        ncStrip.setBackgroundColor(if (nc.globalShowStrip) 0x40FF3B30 else 0)
+        if (ncStripParams.height != h) {
+            ncStripParams.height = h
+            try { wm.updateViewLayout(ncStrip, ncStripParams) } catch (_: Exception) {}
+        }
+    }
+
+    private fun ncStripAllowed(): Boolean {
+        val nc = NotificationCenterPreferences.state.value
+        if (!LockScreenPreferences.state.value.ncEnabled || !nc.globalEnabled) return false
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (landscape && !nc.globalLandscape) return false
+        if (keyguard.isKeyguardLocked) return false
+        if (controller.isOpen || controller.expansion.value >= 0.01f) return false
+        if (switcherState.shown) return false
+        return true
+    }
+
+    private fun updateNcStrip() {
+        if (!::ncStrip.isInitialized || !::ncState.isInitialized || !::controller.isInitialized) return
+        val allowed = ncStripAllowed()
+        val vis = if (allowed || ncGestureActive) View.VISIBLE else View.GONE
+        if (ncStrip.visibility != vis) ncStrip.visibility = vis
+        // While the sheet is open the strip must not eat touches meant for it (except mid-gesture, when it holds the finger).
+        val touchable = allowed && (!ncState.visible || ncGestureActive)
+        val flag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        val newFlags = if (touchable || ncGestureActive) ncStripParams.flags and flag.inv() else ncStripParams.flags or flag
+        if (newFlags != ncStripParams.flags && ncStrip.isAttachedToWindow) {
+            ncStripParams.flags = newFlags
+            try { wm.updateViewLayout(ncStrip, ncStripParams) } catch (_: Exception) {}
+        }
+    }
 
     // endregion
 

@@ -68,11 +68,13 @@ import androidx.compose.runtime.snapshotFlow
 import com.hoisly.launcher.lockscreen.UnlockHandoff
 import com.hoisly.launcher.lockscreen.LockScreenPreferences
 import com.hoisly.launcher.lockscreen.NotificationCenterGuide
+import com.hoisly.launcher.lockscreen.NotificationCenterBridge
 import com.hoisly.launcher.lockscreen.NotificationCenterHost
 import com.hoisly.launcher.lockscreen.NotificationCenterState
 import com.hoisly.launcher.lockscreen.notificationCenterPull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import com.hoisly.launcher.ui.theme.launcherHaptics
 import com.hoisly.launcher.ui.theme.Haptics
 
@@ -290,11 +292,11 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         }
     }
     LaunchedEffect(vm) {
-        suspend fun playUnlock() {
+        suspend fun playUnlock(jumpToMainPage: Boolean = true) {
             if (unlockRunning.value) return
             unlockRunning.value = true
             try {
-                goToMainPage()
+                if (jumpToMainPage) goToMainPage()
                 unlockProgress.snapTo(0f)
                 unlockActive.value = true
                 UnlockMotion.playHome(unlockProgress, speedPercent)
@@ -308,6 +310,11 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         if (vm.pendingUnlock) {
             vm.pendingUnlock = false
             playUnlock()
+        }
+        // The Notification Center starts to close (over Home): icons and widgets spring back in like after the PIN,
+        // but Home stays on the page it was on.
+        launch {
+            NotificationCenterBridge.homeSpring.collect { playUnlock(jumpToMainPage = false) }
         }
         vm.unlockedHome.collect {
             vm.pendingUnlock = false
@@ -345,7 +352,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     // Notification Center: a swipe down that starts in a zone near the top pulls down a copy of the lock screen (no PIN).
     remember { LockScreenPreferences.init(context) }
     val lockPrefs by LockScreenPreferences.state.collectAsStateWithLifecycle()
-    val ncState = remember(scope) { NotificationCenterState(scope) }
+    val ncState = remember(scope) { NotificationCenterState(scope, onCloseStart = { NotificationCenterBridge.homeSpring.tryEmit(Unit) }) }
     val ncAllowed by rememberUpdatedState(
         lockPrefs.ncEnabled && !vm.globalGestureBlocked(drag) && appTransition == null &&
             !unlockActive.value && !unlockRunning.value && (libraryPage < 0 || pager.currentPage != libraryPage),

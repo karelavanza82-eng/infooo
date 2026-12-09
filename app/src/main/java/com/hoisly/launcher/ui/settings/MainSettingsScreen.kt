@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Close
@@ -152,6 +153,7 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
         } }
         item { SettingsMenuRow(Icons.Rounded.Tune, pick(indo, "Strip & Recent Apps", "Strips & Recent Apps"), pick(indo, "Atur strip Control Center dan aplikasi terbaru", "Configure Control Center and Recent Apps strips"), T.Teal) { navigate(SettingsRoute.ControlCenter) } }
         item { SettingsMenuRow(Icons.Rounded.Lock, "Lock Screen", pick(indo, "Wallpaper, jam, widget, dan PIN", "Wallpaper, clock, widgets and PIN"), T.Indigo) { navigate(SettingsRoute.LockScreen) } }
+        item { SettingsMenuRow(Icons.Rounded.Notifications, "Notification Center", pick(indo, "Panel notifikasi tarik ke bawah, terpisah dari Lock Screen", "Pull-down notification panel, separate from Lock Screen"), T.Indigo) { navigate(SettingsRoute.NotificationCenter) } }
         item { SettingsMenuRow(Icons.Rounded.Keyboard, pick(indo, "Keyboard", "Keyboard"), pick(indo, "Pengaturan Hoisly Keyboard", "Hoisly Keyboard settings"), T.Blue) { navigate(SettingsRoute.Keyboard) } }
         item { KeyboardThemeCard(indo); Spacer(Modifier.height(9.dp)) }
         item { SettingsMenuRow(Icons.Rounded.Backup, stringResource(R.string.backup_title), pick(indo, "Simpan dan pulihkan pengaturan", "Save and restore settings"), T.Green) { navigate(SettingsRoute.Backup) } }
@@ -389,7 +391,9 @@ private fun settingsSearchEntries(
         entry(Icons.Rounded.Tune, pick(indo, "Strip & Recent Apps", "Strips & Recent Apps"), pick(indo, "Atur strip Control Center dan aplikasi terbaru", "Configure Control Center and Recent Apps strips"), T.Teal,
             "strip garis posisi bebas panjang transparansi bezel bawah recent aplikasi terbaru rencet tekan") { navigate(SettingsRoute.ControlCenter) },
         entry(Icons.Rounded.Lock, "Lock Screen", pick(indo, "Wallpaper, jam, widget, dan PIN", "Wallpaper, clock, widgets and PIN"), T.Indigo,
-            "lockscreen layar kunci jam wallpaper widget pin aod always on display notifikasi senter") { navigate(SettingsRoute.LockScreen) },
+            "lockscreen layar kunci jam wallpaper widget pin aod always on display senter") { navigate(SettingsRoute.LockScreen) },
+        entry(Icons.Rounded.Notifications, "Notification Center", pick(indo, "Panel notifikasi tarik ke bawah, terpisah dari Lock Screen", "Pull-down notification panel, separate from Lock Screen"), T.Indigo,
+            "notification center notifikasi panel tirai geser tarik bawah tembus transparan") { navigate(SettingsRoute.NotificationCenter) },
         entry(Icons.Rounded.Keyboard, "Keyboard", pick(indo, "Pengaturan Hoisly Keyboard", "Hoisly Keyboard settings"), T.Blue,
             "keyboard papan ketik tema emoji getar suara") { navigate(SettingsRoute.Keyboard) },
         entry(Icons.Rounded.Backup, stringResource(R.string.backup_title), pick(indo, "Simpan dan pulihkan pengaturan", "Save and restore settings"), T.Green,

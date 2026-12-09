@@ -54,7 +54,7 @@ import com.hoisly.launcher.R
 
 /**
  * "Traktir kopi" card at the top of Settings: a short invitation, the QRIS code exactly as supplied
- * (res/drawable-nodpi/qris_traktir.jpg, never redrawn or re-encoded) and a thin frame around the code only.
+ * (res/drawable-nodpi/qris_traktir.png, never redrawn or re-encoded) and a thin frame around the code only.
  *
  * The frame never touches the code: outline -> gap -> white quiet zone -> the untouched image. The image is not
  * clipped or tinted, so every module (and the finder squares in the corners) stays intact and scannable.
@@ -136,7 +136,7 @@ fun CoffeeCard(indo: Boolean, modifier: Modifier = Modifier) {
                         contentDescription = "QRIS",
                         contentScale = ContentScale.Fit,
                         filterQuality = FilterQuality.High,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(948f / 956f),
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                     )
                 }
             }
