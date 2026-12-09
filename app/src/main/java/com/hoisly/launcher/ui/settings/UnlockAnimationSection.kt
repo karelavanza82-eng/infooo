@@ -86,14 +86,14 @@ private fun UnlockAnimationPreview(
     var showHome by remember { mutableStateOf(false) }
     val blurScale = PREVIEW_WIDTH_DP / REFERENCE_WIDTH_DP
 
-    LaunchedEffect(prefs.animationSpeedPercent) {
+    LaunchedEffect(prefs.unlockSpringPercent) {
         while (true) {
             showHome = false
             lockProgress.snapTo(0f)
             delay(900)
-            UnlockMotion.playLock(lockProgress, prefs.animationSpeedPercent)
+            UnlockMotion.playLock(lockProgress, prefs.unlockSpringPercent)
             showHome = true
-            UnlockMotion.playHome(homeProgress, prefs.animationSpeedPercent)
+            UnlockMotion.playHome(homeProgress, prefs.unlockSpringPercent)
             delay(1100)
         }
     }

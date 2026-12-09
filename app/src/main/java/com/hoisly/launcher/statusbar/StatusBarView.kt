@@ -1277,7 +1277,7 @@ class StatusBarView(context: Context) : View(context) {
         // orange activity dot
         const val DOT_R = 2.5f
 
-        const val COLOR_ANIM_MS = 180L
+        const val COLOR_ANIM_MS = 110L
 
         // signal dots (row stage) and the iOS dotted-column signal
         const val SIG_DOT = 6.5f

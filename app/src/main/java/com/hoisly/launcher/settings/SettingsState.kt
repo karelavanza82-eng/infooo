@@ -75,6 +75,13 @@ data class SettingsState(
     val resumeAnimation: Boolean = true,
     /** Global animation speed preference, 0 = slowest and 100 = fastest. */
     val animationSpeedPercent: Int = 30,
+    /**
+     * Speed of the icon spring after the PIN / unlock. Separate from [animationSpeedPercent] and from
+     * [notificationSpringPercent]. 20 % (default) plays like 0 % of the app animation speed; lower is slower.
+     */
+    val unlockSpringPercent: Int = DEFAULT_SPRING_PERCENT,
+    /** Speed of the icon spring after the Notification Center closes. Same scale as [unlockSpringPercent]. */
+    val notificationSpringPercent: Int = DEFAULT_SPRING_PERCENT,
 
     /** Opacity of the white tint laid over glass surfaces, see [MAX_GLASS_TINT]. */
     val glassTint: Float = DEFAULT_GLASS_TINT,
@@ -232,6 +239,8 @@ data class SettingsState(
     fun sanitized(): SettingsState = copy(
         textScale = textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE),
         animationSpeedPercent = animationSpeedPercent.coerceIn(0, 100),
+        unlockSpringPercent = unlockSpringPercent.coerceIn(0, 100),
+        notificationSpringPercent = notificationSpringPercent.coerceIn(0, 100),
         openAnimationStyle = openAnimationStyle.coerceIn(0, OPEN_STYLE_MAX),
         closeAnimationStyle = closeAnimationStyle.coerceIn(0, CLOSE_STYLE_MAX),
         labelSpacing = if (labelSpacing.isNaN()) 6f else labelSpacing.coerceIn(MIN_LABEL_SPACING, MAX_LABEL_SPACING),
@@ -257,6 +266,8 @@ data class SettingsState(
 
     companion object {
         const val OPEN_STYLE_MAX = 1
+        /** Default of both spring sliders; it plays like 0 % of the app animation speed (see UnlockMotion.springFactor). */
+        const val DEFAULT_SPRING_PERCENT = 20
         const val CLOSE_STYLE_MAX = 2
         const val MIN_TEXT_SCALE = 0.7f
         const val MAX_TEXT_SCALE = 1.3f

@@ -84,6 +84,8 @@ class LauncherSettings private constructor(context: Context) {
             putInt(KEY_CLOSE_ANIM_STYLE, next.closeAnimationStyle)
             putBoolean(KEY_RESUME_ANIM, next.resumeAnimation)
             putInt(KEY_ANIMATION_SPEED, next.animationSpeedPercent)
+            putInt(KEY_UNLOCK_SPRING, next.unlockSpringPercent)
+            putInt(KEY_NOTIFICATION_SPRING, next.notificationSpringPercent)
             com.hoisly.launcher.ui.theme.Motion.setSpeedPercent(next.animationSpeedPercent)
             putFloat(KEY_GLASS_TINT, next.glassTint)
             putBoolean(KEY_GLASS_EDGE, next.glassEdge)
@@ -224,6 +226,8 @@ class LauncherSettings private constructor(context: Context) {
     fun setCloseAnimationStyle(value: Int): Unit = update { it.copy(closeAnimationStyle = value.coerceIn(0, SettingsState.CLOSE_STYLE_MAX)) }
     fun setResumeAnimation(value: Boolean): Unit = update { it.copy(resumeAnimation = value) }
     fun setAnimationSpeedPercent(value: Int): Unit = update { it.copy(animationSpeedPercent = value.coerceIn(0, 100)) }
+    fun setUnlockSpringPercent(value: Int): Unit = update { it.copy(unlockSpringPercent = value.coerceIn(0, 100)) }
+    fun setNotificationSpringPercent(value: Int): Unit = update { it.copy(notificationSpringPercent = value.coerceIn(0, 100)) }
     fun setPageTransition(value: PageTransition): Unit = update { it.copy(pageTransition = value) }
     fun setTextScale(value: Float): Unit = update { it.copy(textScale = value) }
     fun setLayoutLocked(value: Boolean): Unit = update { it.copy(layoutLocked = value) }
@@ -297,6 +301,8 @@ class LauncherSettings private constructor(context: Context) {
         closeAnimationStyle = prefs.getInt(KEY_CLOSE_ANIM_STYLE, 0).let { if (it in 0..SettingsState.CLOSE_STYLE_MAX) it else 0 },
         resumeAnimation = prefs.getBoolean(KEY_RESUME_ANIM, true),
         animationSpeedPercent = prefs.getInt(KEY_ANIMATION_SPEED, 30).coerceIn(0, 100).also { com.hoisly.launcher.ui.theme.Motion.setSpeedPercent(it) },
+        unlockSpringPercent = prefs.getInt(KEY_UNLOCK_SPRING, SettingsState.DEFAULT_SPRING_PERCENT).coerceIn(0, 100),
+        notificationSpringPercent = prefs.getInt(KEY_NOTIFICATION_SPRING, SettingsState.DEFAULT_SPRING_PERCENT).coerceIn(0, 100),
         glassTint = prefs.getFloat(KEY_GLASS_TINT, Defaults.glassTint),
         glassEdge = prefs.getBoolean(KEY_GLASS_EDGE, Defaults.glassEdge),
         glassMode = GlassMode.fromStored(prefs.getString(KEY_GLASS_MODE, null), Defaults.glassMode),
@@ -442,6 +448,8 @@ class LauncherSettings private constructor(context: Context) {
         private const val KEY_CLOSE_ANIM_STYLE = "app_close_animation_style"
         private const val KEY_RESUME_ANIM = "resume_animation"
         private const val KEY_ANIMATION_SPEED = "animation_speed_percent"
+        private const val KEY_UNLOCK_SPRING = "unlock_spring_percent"
+        private const val KEY_NOTIFICATION_SPRING = "notification_spring_percent"
         /** Retired picker (HIOSLY 1-3): the key is only ever removed, see [migrateAppAnimationStyle]. */
         private const val LEGACY_KEY_APP_ANIMATION_STYLE = "app_animation_style"
         /** Retired picker (Bloom / Frost / Blur): only ever removed, see [migrateUnlockAnimationStyle]. */
@@ -493,7 +501,7 @@ class LauncherSettings private constructor(context: Context) {
         private val LOOK_KEYS: Set<String> = setOf(
             KEY_BLUR, KEY_CUSTOM_TEXT, KEY_TEXT_SCALE, KEY_LABEL_SPACING,
             KEY_GRID_SIDE, KEY_GRID_TOP, KEY_GRID_BOTTOM, KEY_GRID_ALIGNMENT,
-            KEY_TRANSITION, KEY_OPEN_ANIM, KEY_OPEN_ANIM_STYLE, KEY_CLOSE_ANIM_STYLE, KEY_RESUME_ANIM, KEY_ANIMATION_SPEED,
+            KEY_TRANSITION, KEY_OPEN_ANIM, KEY_OPEN_ANIM_STYLE, KEY_CLOSE_ANIM_STYLE, KEY_RESUME_ANIM, KEY_ANIMATION_SPEED, KEY_UNLOCK_SPRING, KEY_NOTIFICATION_SPRING,
             KEY_GLASS_TINT, KEY_GLASS_EDGE, KEY_GLASS_MODE, KEY_PERFORMANCE_MODE, KEY_GLASS_REFRACTION, KEY_GLASS_TILT,
             KEY_HOME_BLUR, KEY_HOME_BLUR_RADIUS, KEY_MENU_DIM,
             KEY_ICON_SCALE, KEY_ICON_CORNER, KEY_SHOW_LABELS, KEY_ICON_APPEARANCE,

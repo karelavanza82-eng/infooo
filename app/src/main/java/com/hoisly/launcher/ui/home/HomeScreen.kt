@@ -258,7 +258,8 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     // made it stutter.
     val unlockProgressProvider = remember(unlockProgress) { { unlockProgress.value } }
     val unlockRootView = LocalView.current.rootView
-    val speedPercent by rememberUpdatedState(settings.animationSpeedPercent)
+    val unlockSpringPercent by rememberUpdatedState(settings.unlockSpringPercent)
+    val notificationSpringPercent by rememberUpdatedState(settings.notificationSpringPercent)
     // True from the first frame of playUnlock until its last: a second cue meanwhile is dropped.
     val unlockRunning = remember { mutableStateOf(false) }
     // iOS shows the main Home page the moment the phone unlocks: jump there instantly (no scroll animation)
@@ -292,14 +293,14 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         }
     }
     LaunchedEffect(vm) {
-        suspend fun playUnlock(jumpToMainPage: Boolean = true) {
+        suspend fun playUnlock(jumpToMainPage: Boolean = true, springPercent: Int = unlockSpringPercent) {
             if (unlockRunning.value) return
             unlockRunning.value = true
             try {
                 if (jumpToMainPage) goToMainPage()
                 unlockProgress.snapTo(0f)
                 unlockActive.value = true
-                UnlockMotion.playHome(unlockProgress, speedPercent)
+                UnlockMotion.playHome(unlockProgress, springPercent)
             } finally {
                 unlockActive.value = false
                 unlockRunning.value = false
@@ -315,7 +316,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         // but Home stays on the page it was on.
         launch {
             // collectLatest: a new close while the previous spring still plays RESTARTS it (it used to be dropped = "sometimes no spring").
-            NotificationCenterBridge.homeSpring.collectLatest { playUnlock(jumpToMainPage = false) }
+            NotificationCenterBridge.homeSpring.collectLatest { playUnlock(jumpToMainPage = false, springPercent = notificationSpringPercent) }
         }
         vm.unlockedHome.collect {
             vm.pendingUnlock = false

@@ -78,7 +78,7 @@ class LockScreenActivity : ComponentActivity() {
         pendingApp?.let { app -> pendingApp = null; runCatching { startActivity(app) } }
         val settings = LauncherSettings.get(this).state.value
         UnlockHandoff.arm()
-        unlockExit = UnlockExit(settings.animationSpeedPercent)
+        unlockExit = UnlockExit(settings.unlockSpringPercent)
         // Never leave the lock screen up if the animation cannot run (screen turned off, window not drawn).
         handler.postDelayed(closeRunnable, EXIT_SAFETY_MS)
     }

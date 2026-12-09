@@ -96,7 +96,7 @@ class StatusBarOverlay(
 
     /** Window or content changed in some app: re-measure the background soon. */
     fun onAccessibilityEvent() {
-        if (view != null && prefs.colorMode == StatusBarColorMode.Auto) sampleNow()
+        if (view != null && prefs.colorMode == StatusBarColorMode.Auto) sampleBurst()
         updateVisibility()
     }
 
@@ -146,7 +146,7 @@ class StatusBarOverlay(
         when (next.colorMode) {
             StatusBarColorMode.Black -> setBlack(true)
             StatusBarColorMode.White -> setBlack(false)
-            StatusBarColorMode.Auto -> sampleNow()
+            StatusBarColorMode.Auto -> sampleBurst()
         }
         updateVisibility()
     }
@@ -181,6 +181,7 @@ class StatusBarOverlay(
 
     private fun detach() {
         handler.removeCallbacks(poll)
+        burstRun.values.forEach { handler.removeCallbacks(it) }
         monitor?.stop()
         monitor = null
         view?.let { runCatching { wm.removeView(it) } }
@@ -202,6 +203,18 @@ class StatusBarOverlay(
         if (v.visibility != target) v.visibility = target
         SystemIconHider.apply(service, hide = aod || prefs.hideSystemIcons || (landscape && prefs.hideInLandscape))
     }
+
+    /**
+     * A window change starts an animation (app opening, page sliding in), so the first frame is often still the OLD
+     * page. Measure right away AND a few more times while the new page settles; the last one wins.
+     */
+    private fun sampleBurst() {
+        burstRun.values.forEach { handler.removeCallbacks(it) }
+        sampleNow()
+        burstRun.forEach { (d, r) -> handler.postDelayed(r, d) }
+    }
+
+    private val burstRun: Map<Long, Runnable> = BURST_DELAYS_MS.associateWith { Runnable { sampleNow() } }
 
     private fun sampleNow() {
         if (prefs.colorMode != StatusBarColorMode.Auto || view == null || !IslandBus.screenOn.value) return
@@ -227,7 +240,9 @@ class StatusBarOverlay(
 
     private companion object {
         /** Safety net for backgrounds that change without an accessibility event (scrolling, video). */
-        const val POLL_MS = 2500L
+        const val POLL_MS = 1000L
+        /** Follow-up measurements after a window change, while its opening animation finishes. */
+        val BURST_DELAYS_MS = longArrayOf(200L, 450L, 800L, 1300L).toList()
     }
 }
 

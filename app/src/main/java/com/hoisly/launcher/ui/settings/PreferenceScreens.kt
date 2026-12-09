@@ -273,6 +273,32 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     onValueChangeCancelled = { speedDraft = settings.animationSpeedPercent.toFloat() },
                     valueRange = 0f..100f,
                 )
+                // Spring after the PIN and spring after the Notification Center: each has its own slider, separate
+                // from the app animation speed above. 20 % (default) plays like 0 % of that slider; lower = slower.
+                var unlockSpringDraft by remember(settings.unlockSpringPercent) {
+                    mutableFloatStateOf(settings.unlockSpringPercent.toFloat())
+                }
+                SliderRow(
+                    title = "Spring setelah buka PIN",
+                    value = unlockSpringDraft,
+                    valueText = "${unlockSpringDraft.toInt()}%",
+                    onValueChange = { unlockSpringDraft = it },
+                    onValueChangeFinished = { vm.settings.setUnlockSpringPercent(unlockSpringDraft.toInt()) },
+                    onValueChangeCancelled = { unlockSpringDraft = settings.unlockSpringPercent.toFloat() },
+                    valueRange = 0f..100f,
+                )
+                var notificationSpringDraft by remember(settings.notificationSpringPercent) {
+                    mutableFloatStateOf(settings.notificationSpringPercent.toFloat())
+                }
+                SliderRow(
+                    title = "Spring setelah Notification Center",
+                    value = notificationSpringDraft,
+                    valueText = "${notificationSpringDraft.toInt()}%",
+                    onValueChange = { notificationSpringDraft = it },
+                    onValueChangeFinished = { vm.settings.setNotificationSpringPercent(notificationSpringDraft.toInt()) },
+                    onValueChangeCancelled = { notificationSpringDraft = settings.notificationSpringPercent.toFloat() },
+                    valueRange = 0f..100f,
+                )
             }
         }
         item {

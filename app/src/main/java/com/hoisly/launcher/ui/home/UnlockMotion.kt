@@ -75,6 +75,23 @@ object UnlockMotion {
     /** The default speed (30 %) plays the reference 1:1, 100 % plays it twice as fast. */
     fun speedFactor(percent: Int): Float = (1.3f - percent.coerceIn(0, 100) / 100f).coerceIn(0.5f, 1.5f)
 
+    /**
+     * Duration factor of the spring sliders (unlock after PIN, Notification Center). Their own scale, separate from
+     * [speedFactor]: the default 20 % plays like 0 % of the app animation speed (1.3x as long), anything LOWER is
+     * slower still (down to 2x as long at 0 %), anything higher is faster (0.5x at 100 %).
+     */
+    fun springFactor(percent: Int): Float {
+        val p = percent.coerceIn(0, 100)
+        val d = SPRING_DEFAULT_PERCENT
+        return if (p <= d) SPRING_BASE_FACTOR + (d - p) / d.toFloat() * (SPRING_SLOWEST_FACTOR - SPRING_BASE_FACTOR)
+        else SPRING_BASE_FACTOR - (p - d) / (100f - d) * (SPRING_BASE_FACTOR - SPRING_FASTEST_FACTOR)
+    }
+
+    private const val SPRING_DEFAULT_PERCENT = 20
+    private const val SPRING_BASE_FACTOR = 1.3f
+    private const val SPRING_SLOWEST_FACTOR = 2.0f
+    private const val SPRING_FASTEST_FACTOR = 0.5f
+
     private const val LOCK_MS = 220
 
     /** Length of the Home half in seconds; the progress value runs 0..1 linearly over it. */
@@ -280,15 +297,15 @@ object UnlockMotion {
     }
 
     /** Plays the lock half on [progress]; 0 -> 1. */
-    suspend fun playLock(progress: Animatable<Float, AnimationVector1D>, speedPercent: Int) {
-        val ms = (LOCK_MS * speedFactor(speedPercent)).roundToInt().coerceAtLeast(1)
+    suspend fun playLock(progress: Animatable<Float, AnimationVector1D>, springPercent: Int) {
+        val ms = (LOCK_MS * springFactor(springPercent)).roundToInt().coerceAtLeast(1)
         progress.snapTo(0f)
         progress.animateTo(1f, tween(ms, easing = LockEase))
     }
 
     /** Plays the Home half on [progress]: a LINEAR 0 -> 1 over [HOME_TOTAL_S]; each element shapes its own motion from it. */
-    suspend fun playHome(progress: Animatable<Float, AnimationVector1D>, speedPercent: Int) {
-        val totalNs = HOME_TOTAL_S * 1_000_000_000f * speedFactor(speedPercent)
+    suspend fun playHome(progress: Animatable<Float, AnimationVector1D>, springPercent: Int) {
+        val totalNs = HOME_TOTAL_S * 1_000_000_000f * springFactor(springPercent)
         progress.snapTo(0f)
         // Own clock instead of tween(): a tween follows wall time, so when the first frames are slow (Home was
         // just resumed, layers and blur are created) the animation JUMPS ahead and the start looks stuck, then

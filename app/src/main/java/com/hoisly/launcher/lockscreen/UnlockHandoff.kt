@@ -4,7 +4,7 @@ import android.os.SystemClock
 import androidx.compose.runtime.mutableStateOf
 
 /** The lock screen's half of the unlock animation: how fast the user wants it played (see UnlockMotion). */
-data class UnlockExit(val speedPercent: Int)
+data class UnlockExit(val speedPercent: Int)  // = the unlock SPRING percent
 
 /**
  * The lock screen and Home are two Activities, so the animation is played in two halves. When the lock

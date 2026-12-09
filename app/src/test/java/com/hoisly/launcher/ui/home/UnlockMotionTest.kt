@@ -72,4 +72,14 @@ class UnlockMotionTest {
         assertTrue("dock should overshoot above its rest position", minOffset < 0f)
         assertTrue("overshoot stays small", minOffset > -0.03f * h)
     }
+
+    @Test
+    fun springDefaultPlaysLikeZeroPercentOfAppSpeedAndLowerIsSlower() {
+        // default 20 % == 0 % of the app animation speed
+        assertEquals(UnlockMotion.speedFactor(0), UnlockMotion.springFactor(20), 1e-4f)
+        assertTrue(UnlockMotion.springFactor(0) > UnlockMotion.springFactor(20))
+        assertTrue(UnlockMotion.springFactor(10) > UnlockMotion.springFactor(20))
+        assertTrue(UnlockMotion.springFactor(60) < UnlockMotion.springFactor(20))
+        assertEquals(0.5f, UnlockMotion.springFactor(100), 1e-4f)
+    }
 }
