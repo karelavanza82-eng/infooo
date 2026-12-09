@@ -1002,7 +1002,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         ncState = NotificationCenterState(
             scope,
             // Closing over Home: its icons spring back in (Home plays it). Over other apps there is nothing of ours to animate.
-            onCloseStart = { if (ncFrontPkg == packageName) NotificationCenterBridge.homeSpring.tryEmit(Unit) },
+            // Always signal: if Home is not the app in front its spring is simply not seen, but it never gets skipped by a wrong guess.
+            onCloseStart = { NotificationCenterBridge.homeSpring.tryEmit(Unit) },
         )
         ncRoot = object : FrameLayout(this) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {

@@ -154,7 +154,7 @@ class NotificationCenterState(
     private var backdropJob: Job? = null
     /** The sheet reached fully open since it was last completely away (only then closing shows the backdrop / spring). */
     private var wasFullyOpen = false
-    /** Furthest the sheet got since it was last completely away. A pull of at least half the screen counts as "opened" for the spring. */
+    /** Furthest the sheet got since it was last completely away. Any real pull (15% of the screen or more) counts as "opened" for the spring. */
     private var peak = 0f
 
     @Volatile var tuning: NcTuning = NcTuning()
@@ -193,7 +193,7 @@ class NotificationCenterState(
 
     /** The sheet is completely away. [wasOpen] = it had been fully open before (a real close, not an aborted pull). */
     private fun finishClose(wasOpen: Boolean) {
-        val pulledFar = peak >= 0.5f
+        val pulledFar = peak >= 0.15f
         peak = 0f
         wasFullyOpen = false
         if (wasOpen && backdropEnabled) {

@@ -7,6 +7,8 @@ import android.net.Uri
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -126,5 +128,5 @@ fun rememberNotificationCenterWallpaper(version: Long): State<ImageBitmap?> {
     val custom = produceState<ImageBitmap?>(initialValue = null, version) {
         value = if (version > 0L) NotificationCenterWallpaper.load(context, version) else null
     }
-    return androidx.compose.runtime.rememberUpdatedState(if (version > 0L) (custom.value ?: system) else system)
+    return rememberUpdatedState(if (version > 0L) (custom.value ?: system) else system)
 }

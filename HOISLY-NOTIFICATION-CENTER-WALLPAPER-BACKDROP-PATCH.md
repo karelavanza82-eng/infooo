@@ -43,3 +43,8 @@ UBAH  lockscreen/NotificationCenter.kt, lockscreen/NotificationCenterPreferences
 - Spring tidak lagi bergantung cara membuka / apakah jari masih menempel: setiap tarikan >= 50% layar (atau yang sempat terbuka
   penuh) memicu spring saat panel selesai menutup. Di semua-aplikasi, kondisi "Home di depan" memakai app yang di depan SAAT
   tarikan dimulai (bukan topPkg yang bisa tercemar jendela overlay sendiri).
+
+## Spring selalu berefek
+- Home: `homeSpring.collectLatest` (sebelumnya `collect` + guard `unlockRunning` membuang sinyal kalau spring sebelumnya masih jalan).
+- ShadeService: sinyal spring selalu dikirim (tidak lagi bergantung tebakan `ncFrontPkg == packageName`).
+- Syarat tarikan turun jadi >= 15% layar (sebelumnya 50%).

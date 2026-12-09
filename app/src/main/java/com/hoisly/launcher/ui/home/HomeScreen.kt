@@ -314,7 +314,8 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         // The Notification Center starts to close (over Home): icons and widgets spring back in like after the PIN,
         // but Home stays on the page it was on.
         launch {
-            NotificationCenterBridge.homeSpring.collect { playUnlock(jumpToMainPage = false) }
+            // collectLatest: a new close while the previous spring still plays RESTARTS it (it used to be dropped = "sometimes no spring").
+            NotificationCenterBridge.homeSpring.collectLatest { playUnlock(jumpToMainPage = false) }
         }
         vm.unlockedHome.collect {
             vm.pendingUnlock = false
