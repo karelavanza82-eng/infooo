@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -17,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -40,7 +42,8 @@ fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismis
     val configured = remember { HoislyPinSecurity.isConfigured(context) }
     var firstPin by remember { mutableStateOf("") }
     var entered by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf(if (configured) "Enter password" else "Create Hoisly PIN") }
+    var title by remember { mutableStateOf(if (configured) "Enter Passcode" else "Create Passcode") }
+    var subtitle by remember { mutableStateOf(if (configured) "Enter your passcode to unlock" else "Choose a passcode to protect Hoisly") }
     var confirm by remember { mutableStateOf(false) }
     var failed by remember { mutableIntStateOf(0) }
     val shake = remember { Animatable(0f) }
@@ -71,7 +74,7 @@ fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismis
 
     fun reject(text: String) {
         entered = ""
-        message = text
+        subtitle = text
         failed++
         scope.launch {
             shake.snapTo(0f)
@@ -100,19 +103,21 @@ fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismis
                     firstPin = entered
                     entered = ""
                     confirm = true
-                    message = "Confirm your PIN"
+                    title = "Confirm Passcode"
+                    subtitle = "Enter your passcode again"
                 } else if (entered == firstPin) {
                     HoislyPinSecurity.setPin(context, entered)
                     completeAuthentication()
                 } else {
                     firstPin = ""
                     confirm = false
-                    reject("PINs don't match. Try again")
+                    title = "Create Passcode"
+                    reject("Passcodes don't match. Try again")
                 }
             } else if (HoislyPinSecurity.verify(context, entered)) {
                 completeAuthentication()
             } else {
-                reject("Incorrect password. Please try again.")
+                reject("Incorrect passcode. Please try again.")
             }
         }
     }
@@ -138,9 +143,9 @@ fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismis
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = .48f),
-                    .48f to Color.Black.copy(alpha = .28f),
-                    1f to Color.Black.copy(alpha = .62f),
+                    0f to Color.Black.copy(alpha = .34f),
+                    .48f to Color.Black.copy(alpha = .14f),
+                    1f to Color.Black.copy(alpha = .44f),
                 )
             )
         )
@@ -157,73 +162,72 @@ fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismis
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(12.dp))
-            Text(message, color = Color.White.copy(alpha = .96f), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(28.dp))
+            Text(title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            Text(subtitle, color = Color.White.copy(alpha = .82f), fontSize = 16.sp, fontWeight = FontWeight.Normal)
+            Spacer(Modifier.height(30.dp))
 
             Row(
                 Modifier.graphicsLayer {
                     translationX = (shake.value * 10f * if (failed % 2 == 0) 1f else -1f).dp.toPx()
                 },
-                horizontalArrangement = Arrangement.spacedBy(13.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // iOS style: an empty ring that fills white with each digit.
                 repeat(4) { index ->
                     val filled = index < entered.length
                     Box(
-                        Modifier.size(10.dp)
+                        Modifier.size(15.dp)
                             .graphicsLayer {
                                 val reveal = dotReveal[index].value
                                 alpha = reveal
                                 scaleX = reveal * dotPop[index].value
                                 scaleY = reveal * dotPop[index].value
                             }
-                            .wallpaperGlass(CircleShape, tint = if (filled) Color.White.copy(alpha = .42f) else Color.Black.copy(alpha = .24f), border = Color.White.copy(alpha = .24f)),
+                            .clip(CircleShape)
+                            .background(if (filled) Color.White else Color.Transparent)
+                            .border(1.5.dp, Color.White.copy(alpha = if (filled) 1f else .85f), CircleShape),
                     )
                 }
             }
 
-            Spacer(Modifier.height(34.dp))
-            val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫")
-            keys.chunked(3).forEach { row ->
+            Spacer(Modifier.height(48.dp))
+            val letters = mapOf(
+                "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL",
+                "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ",
+            )
+            // No Cancel / Delete: the last row is just the centred 0.
+            listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("0")).forEach { row ->
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    horizontalArrangement = Arrangement.spacedBy(26.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     row.forEach { key ->
-                        when (key) {
-                            "" -> Spacer(Modifier.size(82.dp))
-                            "⌫" -> Box(
-                                Modifier.size(82.dp).clickable(enabled = !authenticationStarted) {
-                                    entered = entered.dropLast(1)
-                                    message = if (configured) "Enter password" else if (confirm) "Confirm your PIN" else "Create Hoisly PIN"
-                                },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("⌫", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Light)
-                            }
-                            else -> {
-                                val interaction = remember { MutableInteractionSource() }
-                                val pressed by interaction.collectIsPressedAsState()
-                                val keyScale by animateFloatAsState(
-                                    if (pressed) 0.91f else 1f,
-                                    spring(dampingRatio = 0.58f, stiffness = 520f),
-                                    label = "pin-key-$key",
-                                )
-                                Box(
-                                    Modifier.size(82.dp).scale(keyScale)
-                                        .wallpaperGlass(CircleShape, tint = Color.Black.copy(alpha = if (pressed) .12f else .25f), border = Color.White.copy(alpha = .30f))
-                                        .clickable(interactionSource = interaction, indication = null, enabled = !authenticationStarted) { press(key) },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(key, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Light)
+                        val interaction = remember { MutableInteractionSource() }
+                        val pressed by interaction.collectIsPressedAsState()
+                        val keyScale by animateFloatAsState(
+                            if (pressed) 0.92f else 1f,
+                            spring(dampingRatio = 0.58f, stiffness = 520f),
+                            label = "pin-key-$key",
+                        )
+                        Box(
+                            Modifier.size(82.dp).scale(keyScale)
+                                .wallpaperGlass(CircleShape, tint = Color.White.copy(alpha = if (pressed) .36f else .20f), border = Color.White.copy(alpha = .38f))
+                                .clickable(interactionSource = interaction, indication = null, enabled = !authenticationStarted) { press(key) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(key, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Normal, lineHeight = 38.sp)
+                                letters[key]?.let {
+                                    Text(it, color = Color.White.copy(alpha = .85f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, lineHeight = 10.sp)
                                 }
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
             }
             Spacer(Modifier.height(24.dp))
         }

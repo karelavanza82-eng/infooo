@@ -158,11 +158,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             runCatching {
                 val resolved = current.syncedWith(repository.snapshot.value, settings.state.value)
                 val preview = HomeSetupPreviewRenderer.render(getApplication(), resolved, repository.apps.value)
-                try { homeSetupStore.save(cleanName, resolved, layoutStore.legacyGrid(), preview) }
+                try { homeSetupStore.save(cleanName, resolved, layoutStore.legacyGrid(), preview, settings.exportValues()) }
                 finally { preview.recycle() }
             }.onSuccess {
                 homeSetups.value = it
-                homeSetupMessage.value = "Setup \"$cleanName\" berhasil disimpan dengan gambar Home Screen."
+                homeSetupMessage.value = "Setup \"$cleanName\" berhasil disimpan (layout, icon pack, foto widget, dan pengaturan)."
             }.onFailure { error ->
                 homeSetupMessage.value = "Gagal menyimpan setup: ${error.message ?: "kesalahan tidak diketahui"}"
             }
@@ -171,8 +171,24 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applyHomeSetup(id: String) {
         val setup = homeSetups.value.firstOrNull { it.id == id } ?: run { homeSetupMessage.value = "Setup tidak ditemukan."; return }
-        layoutRepository.update(setup.layout)
-        homeSetupMessage.value = "Setup \"${setup.name}\" diterapkan. Kembali ke Home Screen untuk melihat susunannya."
+        viewModelScope.launch {
+            val ok = runCatching {
+                if (setup.isFull) {
+                    // 1) pictures first, so the layout and icons find them the moment they appear
+                    withContext(Dispatchers.IO) { homeSetupStore.restoreAssets(setup.id) }
+                    com.hoisly.launcher.data.WidgetPhotos.clearCache()
+                    // 2) settings (icon pack, glass, animations, dock...)
+                    check(settings.applyPreset(setup.settings.orEmpty())) { "settings" }
+                }
+                // 3) last, the layout, so the final state on screen is the preset's
+                layoutRepository.update(setup.layout)
+            }.isSuccess
+            homeSetupMessage.value = when {
+                !ok -> "Gagal menerapkan \"${setup.name}\"."
+                setup.isFull -> "Preset \"${setup.name}\" diterapkan total. Kembali ke Home Screen."
+                else -> "Setup lama \"${setup.name}\" hanya berisi layout, jadi hanya layout yang diterapkan. Simpan ulang sebagai preset baru supaya icon pack dan foto widget ikut."
+            }
+        }
     }
 
     fun deleteHomeSetup(id: String) {

@@ -49,8 +49,8 @@ import kotlin.math.abs
  *  - The tapped icon pops to about 1.4x as the card takes over (and settles back from 1.4x to 1x at the very end
  *    of closing); the card is a dark surface in the app's colour (or the app's last picture when closing).
  *  - Home: blurs quickly (done by g = 0.4), does not shrink (the recording even shows a +2 % zoom).
- *  - Pacing: open ~340 ms, close ~320 ms at the default speed. Open starts fast and lands softly; close leaves
- *    fast and settles into the icon. Both are cubic Beziers fitted to the frame positions of the recording.
+ *  - Pacing: open ~640 ms, close ~580 ms at the default speed, one even slow pace from start to finish (position,
+ *    width and height all advance in step; the time easing is nearly linear). No slow start followed by a rush.
  *
  * Stability: the motion is closed-form maths of g (no tables, no per-frame allocation of paths or curves, no
  * overshoot anywhere, no rounding of pictures to whole pixels), and all easing is done by the animation, so the
@@ -72,8 +72,8 @@ object AppMotion {
     /** Close style that flies into the Dynamic Island. */
     fun isIslandClose(style: Int): Boolean = style == 1
 
-    const val FLAGSHIP_OPEN_MS = 340
-    const val FLAGSHIP_CLOSE_MS = 320
+    const val FLAGSHIP_OPEN_MS = 640
+    const val FLAGSHIP_CLOSE_MS = 580
     /** Negative = the home screen grows a little (+2 %) while the app is up, as in the recording. */
     private const val FLAGSHIP_HOME_SHRINK = -0.02f
 
@@ -84,11 +84,14 @@ object AppMotion {
         else -> FLAGSHIP_CLOSE_MS
     }
 
-    /** Time easing of the Flagship open: quick start (about linear), soft landing. Fitted to the recording. */
-    val flagshipOpenEasing: Easing = CubicBezierEasing(0.40f, 0.53f, 0.90f, 1f)
+    /**
+     * Time easing of the Flagship open: one even, slow pace from the tap until the app is up. Nearly linear (only
+     * the very first and last frames are softened), so it never starts slow and then rushes.
+     */
+    val flagshipOpenEasing: Easing = CubicBezierEasing(0.30f, 0.15f, 0.70f, 0.85f)
 
-    /** Time easing of the Flagship close: leaves fast, settles softly into the icon. Fitted to the recording. */
-    val flagshipCloseEasing: Easing = CubicBezierEasing(0.17f, 0.55f, 0.88f, 1f)
+    /** Time easing of the Flagship close: the same even pace as the open, played backwards into the icon. */
+    val flagshipCloseEasing: Easing = CubicBezierEasing(0.30f, 0.15f, 0.70f, 0.85f)
 
     fun openEase(style: Int): Easing = if (openLookId(style) == 0) SignatureMotion.openEasing else flagshipOpenEasing
     fun closeEase(style: Int): Easing = when (style) {
@@ -102,7 +105,7 @@ object AppMotion {
 
     /** 0..1 blur of the home screen for the flagship look, driven by the surface progress (1 = app up). */
     fun homeBlur(lookId: Int, progress: Float): Float =
-        if (lookId == 1) smoothStep(progress / 0.40f) else 0f
+        if (lookId == 1) smoothStep(progress / 0.85f) else 0f
 
     // ---- Flagship geometry (pure functions of g, unit-tested) -----------------------------------------------
 
@@ -110,27 +113,16 @@ object AppMotion {
     internal const val FLAGSHIP_KEY_INSET = 0.122f
 
     /**
-     * How far the window centre has travelled from the icon to the screen centre, 0..1. Slower than the size at
-     * first, then it catches up; zero slope at g = 1 so it lands without a push. Monotone on 0..1.
+     * How far the window centre has travelled from the icon to the screen centre, 0..1. Exactly proportional to g,
+     * so position and size advance at the same even pace (no slow start followed by a catch-up burst).
      */
-    internal fun flagshipMove(g: Float): Float {
-        val x = g.coerceIn(0f, 1f)
-        return x * (0.414f + x * (2.172f - 1.586f * x))
-    }
+    internal fun flagshipMove(g: Float): Float = g.coerceIn(0f, 1f)
 
     /** Height of the window as a fraction of the screen height (linear in g, so the height leads the width). */
     internal fun flagshipHeightFrac(g: Float, h0Frac: Float): Float = lerp(h0Frac, 1f, g.coerceIn(0f, 1f))
 
-    /**
-     * Mid-height width of the window as a fraction of the screen width. Starts at the icon's width, takes the
-     * measured path (about 0.23 + 0.66 g) once the card has taken over, and lands on exactly 1.
-     */
-    internal fun flagshipWidthFrac(g: Float, w0Frac: Float): Float {
-        val x = g.coerceIn(0f, 1f)
-        val x2 = x * x
-        val model = 0.229f + 0.66f * x + 0.111f * x2 * x2
-        return lerp(w0Frac, model, smoothStep(x / 0.12f))
-    }
+    /** Mid-height width of the window as a fraction of the screen width: a straight line from the icon's width to 1. */
+    internal fun flagshipWidthFrac(g: Float, w0Frac: Float): Float = lerp(w0Frac, 1f, g.coerceIn(0f, 1f))
 
     /** Perspective strength 0..1: in over the first 20 % of g, relaxed to a plain rectangle over the last 25 %. */
     internal fun flagshipKeystone(g: Float): Float {

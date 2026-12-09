@@ -81,7 +81,7 @@ fun CoffeeCard(indo: Boolean, modifier: Modifier = Modifier) {
                 ) { Icon(Icons.Rounded.Coffee, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp)) }
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    if (indo) "Traktir kopi buat mimin" else "Buy the admin a coffee",
+                    if (indo) "Bantu Mimin Punya PC Impian!" else "Help the Admin Get a Dream PC!",
                     color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
@@ -97,11 +97,27 @@ fun CoffeeCard(indo: Boolean, modifier: Modifier = Modifier) {
             ) {
               Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Spacer(Modifier.height(10.dp))
-            Text(
-                if (indo) "Suka sama Hiosly? Scan barcode di bawah pakai e-wallet atau m-banking apa saja, seikhlasnya ya."
-                else "Enjoying Hiosly? Scan the code below with any e-wallet or banking app, any amount helps.",
-                color = Color.White.copy(alpha = .72f), fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
+            val body = if (indo) listOf(
+                "Di balik launcher ini ada mimin yang terus berusaha memberikan pengalaman terbaik buat kalian.",
+                "Sampai sekarang mimin masih berjuang tanpa PC sendiri. Buat build, testing, dan semua keperluan pengembangan, mimin masih harus pergi ke warnet.",
+                "Impian mimin sederhana: punya PC sendiri supaya pengembangan launcher ini lebih lancar, maksimal, dan nggak bergantung sama warnet lagi.",
+                "Kalau kalian terbantu dan suka sama launcher ini, kalian bisa ikut mewujudkan impian itu lewat donasi seikhlasnya. Scan QRIS di bawah pakai e-wallet atau m-banking apa saja. Sekecil apa pun dukungan kalian sangat berarti buat mimin! ❤️",
+                "Terima kasih sudah jadi bagian dari perjalanan ini. Semoga berkat dukungan kalian, launcher ini terus berkembang dan makin keren ke depannya!",
+            ) else listOf(
+                "Behind this launcher is an admin who keeps working to give you the best experience possible.",
+                "Right now the admin still has no PC of their own. Building, testing and everything else development needs means a trip to an internet cafe.",
+                "The dream is a simple one: a PC of their own, so the launcher can be developed more smoothly and fully, without depending on the cafe.",
+                "If this launcher has helped you or you enjoy it, you can help make that dream real with a donation of any size. Scan the QRIS below with any e-wallet or banking app. Even the smallest support means a lot! ❤️",
+                "Thank you for being part of this journey. With your support, this launcher can keep growing and get even better!",
             )
+            body.forEachIndexed { i, para ->
+                if (i > 0) Spacer(Modifier.height(10.dp))
+                Text(
+                    para,
+                    color = Color.White.copy(alpha = .72f), fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Spacer(Modifier.height(16.dp))
             // Thin outline, only around the code.
             Box(

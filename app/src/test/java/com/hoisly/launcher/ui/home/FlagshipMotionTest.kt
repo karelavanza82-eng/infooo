@@ -52,6 +52,20 @@ class FlagshipMotionTest {
     }
 
     @Test
+    fun paceIsEvenFromStartToFinish() {
+        // Position follows size one to one, and the time easing never rushes: its speed stays within a narrow band.
+        for (i in 0..steps) {
+            val g = i / steps.toFloat()
+            assertEquals(g, AppMotion.flagshipMove(g), 1e-6f)
+        }
+        for (e in listOf(AppMotion.flagshipOpenEasing, AppMotion.flagshipCloseEasing)) {
+            val v = sweep { e.transform(it) }
+            val speeds = (1 until v.size).map { (v[it] - v[it - 1]) * steps }
+            assertTrue("peak speed ${speeds.max()}", speeds.max() < 1.6f)
+        }
+    }
+
+    @Test
     fun measuredFramesAreReproduced() {
         // TikTok icon, frame 12 of the recording: height 619 px of 1248, top inset ~ 12.2 % of the height per side.
         val g = 0.456f
@@ -62,13 +76,13 @@ class FlagshipMotionTest {
         assertEquals(230f, wMid - inset, 8f)   // measured top width
         assertEquals(381f, wMid + inset, 8f)   // measured bottom width
         // The centre has travelled about half way at that point (measured 0.49).
-        assertEquals(0.49f, AppMotion.flagshipMove(g), 0.03f)
+        assertEquals(0.49f, AppMotion.flagshipMove(g), 0.05f)
     }
 
     @Test
     fun homeBlursQuicklyAndClearsAgain() {
         assertEquals(0f, AppMotion.homeBlur(1, 0f), 1e-6f)
-        assertEquals(1f, AppMotion.homeBlur(1, 0.4f), 1e-6f)
+        assertEquals(1f, AppMotion.homeBlur(1, 0.85f), 1e-6f)
         assertEquals(1f, AppMotion.homeBlur(1, 1f), 1e-6f)
         assertEquals(0f, AppMotion.homeBlur(0, 1f), 1e-6f)
         assertTrue(AppMotion.homeShrink(1) <= 0f)

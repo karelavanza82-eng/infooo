@@ -398,6 +398,32 @@ class LauncherSettings private constructor(context: Context) {
         return written
     }
 
+    /**
+     * Applies the settings of a saved preset on top of the current ones (icon pack, glass, animations, dock, folders,
+     * island...). Unlike [importValues] nothing is cleared and no restart is needed; the onboarding flag stays as it is.
+     */
+    fun applyPreset(values: Map<String, Any>): Boolean {
+        val written = prefs.edit().apply {
+            values.forEach { (key, value) ->
+                if (key == KEY_ONBOARDING_DONE) return@forEach
+                when (value) {
+                    is Boolean -> putBoolean(key, value)
+                    is Int -> putInt(key, value)
+                    is Long -> putLong(key, value)
+                    is Float -> putFloat(key, value)
+                    is String -> putString(key, value)
+                    is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
+                }
+            }
+        }.commit()
+        if (written) {
+            _state.value = read()
+            // Re-save through the normal path so side effects (animation speed, performance mode) are applied too.
+            update { it }
+        }
+        return written
+    }
+
     companion object {
         private const val KEY_BLUR = "blur_effect"
         private const val KEY_CUSTOM_TEXT = "custom_text_size"

@@ -51,6 +51,9 @@ object WidgetPhotos {
         }
     }
 
+    /** Forget every decoded photo (after a preset replaced the photo files on disk). */
+    fun clearCache() = bitmapCache.evictAll()
+
     fun delete(context: Context, widgetId: String) {
         bitmapCache.remove(widgetId)
         file(context, widgetId).delete()
