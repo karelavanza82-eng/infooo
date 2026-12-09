@@ -570,6 +570,27 @@ private const val NC_MAX_SCALE = 1.35f
 /** Same free space at the top as the lock screen keeps for the Dynamic Island overlay. */
 private const val NC_TOP_SAFE_DP = 54f
 
+/** The part of the screen the sheet has reached: from the top down to [bottomPx], bottom corners rounded by [radiusPx]. */
+private fun revealedAreaShape(bottomPx: Float, radiusPx: Float): androidx.compose.ui.graphics.Shape = object : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: Density,
+    ): androidx.compose.ui.graphics.Outline {
+        val b = bottomPx.coerceIn(0f, size.height)
+        val r = radiusPx.coerceIn(0f, minOf(size.width, b) / 2f)
+        return androidx.compose.ui.graphics.Outline.Rounded(
+            androidx.compose.ui.geometry.RoundRect(
+                left = 0f, top = 0f, right = size.width, bottom = b,
+                topLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius.Zero,
+                topRightCornerRadius = androidx.compose.ui.geometry.CornerRadius.Zero,
+                bottomRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+                bottomLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+            ),
+        )
+    }
+}
+
 @Composable
 private fun NotificationCenterSheet(
     state: NotificationCenterState,
@@ -627,6 +648,33 @@ private fun NotificationCenterSheet(
             .onGloballyPositioned { feedGuard.container = it }
             .notificationCenterClose(state, feedGuard),
     ) {
+        // The area the sheet has already passed is COVERED by the wallpaper from the very first pixel of the pull: Home (icons,
+        // widgets) must never show through it. The picture stays fixed on the screen and is only clipped by the sheet's
+        // moving bottom edge, so the glass plate and the glass elements sample exactly what is shown. It is drawn UNDER the
+        // plate, otherwise it would hide the plate's concave rim.
+        if (wallpaper != null) {
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    val f = state.fraction
+                    val radius = ((1f - f) * 6f).coerceIn(0f, 1f) * 44.dp.toPx()
+                    shape = revealedAreaShape(f * size.height, radius)
+                    clip = true
+                },
+            ) {
+                Image(
+                    wallpaper, null, Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
+                        ),
+                    ),
+                )
+            }
+        }
         // Glass plate under the moving sheet, the same trick as the lock screen's swipe up: it is drawn by the shared
         // Liquid / Frosted renderer with maximum refraction, so the bottom edge of the sheet is a thick CONCAVE lens that
         // bends what is behind it, with the glass highlight and the soft shadow outside. It exists only while the sheet is
@@ -754,20 +802,7 @@ private fun NotificationCenterContent(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val screenHeight = maxHeight
-        if (wallpaper != null) {
-            Image(
-                wallpaper, null, Modifier.fillMaxSize().graphicsLayer { alpha = reveal.value },
-                contentScale = ContentScale.Crop,
-                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-            )
-        }
-        Box(
-            Modifier.fillMaxSize().graphicsLayer { alpha = reveal.value }.background(
-                Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
-                ),
-            ),
-        )
+        // The wallpaper and its dark gradient are drawn by NotificationCenterSheet, under the glass plate (see there).
         // The header (lock icon, date, clock / preset) and the lower part (feed + controls) are written once and placed
         // either one above the other (portrait) or side by side (landscape).
         val clockModifier = Modifier.onGloballyPositioned { c ->
