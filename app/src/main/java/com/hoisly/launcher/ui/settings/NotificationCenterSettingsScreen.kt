@@ -50,13 +50,11 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
 
     val scope = rememberCoroutineScope()
     var subjectMessage by remember { mutableStateOf("") }
-    // Photo OR video (a video loops silently; its first frame is the still picture used by the glass).
-    val pickWallpaper = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    val pickWallpaper = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
-            Toast.makeText(context, "Memproses wallpaper…", Toast.LENGTH_SHORT).show()
             val stamp = NotificationCenterWallpaper.save(context, uri)
-            if (stamp == null) Toast.makeText(context, "Gagal membaca foto/video itu", Toast.LENGTH_SHORT).show()
+            if (stamp == null) Toast.makeText(context, "Gagal membaca gambar itu", Toast.LENGTH_SHORT).show()
             else {
                 // A new picture: the old cut-out no longer lines up with it.
                 NotificationCenterSubject.remove(context)
@@ -111,9 +109,9 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
         item {
             SettingsCard {
                 NavRow(
-                    Icons.Rounded.Settings, "Wallpaper Notification Center (foto / video)",
-                    value = if (nc.wallpaperVersion > 0L) (if (NotificationCenterWallpaper.isVideo(context)) "Video sendiri" else "Foto sendiri") else "Sama dengan Home",
-                    onClick = { pickWallpaper.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+                    Icons.Rounded.Settings, "Wallpaper Notification Center",
+                    value = if (nc.wallpaperVersion > 0L) "Wallpaper sendiri" else "Sama dengan Home",
+                    onClick = { pickWallpaper.launch("image/*") },
                 )
                 if (nc.wallpaperVersion > 0L) {
                     NavRow(Icons.Rounded.Refresh, "Pakai wallpaper Home lagi", onClick = {

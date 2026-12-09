@@ -48,9 +48,7 @@ object LockWallpaperCache {
         // There is deliberately no Lock Screen wallpaper source. Always read the Home/System
         // wallpaper (FLAG_SYSTEM) so Lock Screen glass reveals the same single wallpaper.
         val app = context.applicationContext
-        // Video live wallpaper active: the system cannot hand out a still of it, so use the stored first frame.
-        val poster = if (VideoWallpaperStore.liveWallpaperActive(app)) VideoWallpaperStore.loadHomePoster(app, LOCK_WALLPAPER_DOWNSCALE) else null
-        val image = poster ?: withContext(Dispatchers.IO) { WallpaperBlur.loadPreview(app, LOCK_WALLPAPER_DOWNSCALE) }
+        val image = withContext(Dispatchers.IO) { WallpaperBlur.loadPreview(app, LOCK_WALLPAPER_DOWNSCALE) }
         if (image != null) {
             cached = image
             cachedUri = ""

@@ -37,29 +37,21 @@ object NotificationCenterWallpaper {
     suspend fun save(context: Context, uri: Uri): Long? = withContext(Dispatchers.IO) {
         val app = context.applicationContext
         runCatching {
-            // A video: keep the clip (played by VideoWallpaperLayer) and use its first frame as the still picture.
-            val isVideo = VideoWallpaperStore.isVideo(app, uri)
-            val source = (if (isVideo) VideoWallpaperStore.importVideo(app, uri, VideoWallpaperStore.Slot.NOTIFICATION_CENTER) else decode(app, uri))
-                ?: return@runCatching null
-            if (!isVideo) VideoWallpaperStore.remove(app, VideoWallpaperStore.Slot.NOTIFICATION_CENTER)
+            val source = decode(app, uri) ?: return@runCatching null
             val cropped = cropToScreen(app, source)
             if (cropped !== source) source.recycle()
             file(app).outputStream().use { cropped.compress(Bitmap.CompressFormat.JPEG, 92, it) }
             cache = null
-            if (isVideo) VideoWallpaperStore.version(VideoWallpaperStore.Slot.NOTIFICATION_CENTER).value = System.currentTimeMillis()
             System.currentTimeMillis().coerceAtLeast(1L)
         }.getOrNull()
     }
 
     fun remove(context: Context) {
         runCatching { file(context).delete() }
-        VideoWallpaperStore.remove(context, VideoWallpaperStore.Slot.NOTIFICATION_CENTER)
         cache = null
     }
 
     fun exists(context: Context): Boolean = file(context).exists()
-
-    fun isVideo(context: Context): Boolean = VideoWallpaperStore.exists(context, VideoWallpaperStore.Slot.NOTIFICATION_CENTER)
 
     /** The stored picture at the size the glass shader expects (screen / [LOCK_WALLPAPER_DOWNSCALE]), or null. */
     suspend fun load(context: Context, version: Long): ImageBitmap? = withContext(Dispatchers.IO) {

@@ -50,7 +50,7 @@ object LockWallpaperInstaller {
         val app = context.applicationContext
         init(app)
         busy.value = true
-        message.value = "Memproses wallpaper (video bisa agak lama)…"
+        message.value = "Memproses wallpaper…"
         try {
             val result = withContext(Dispatchers.IO) { process(app, uri) }
             message.value = result
@@ -62,26 +62,9 @@ object LockWallpaperInstaller {
     }
 
     private suspend fun process(app: Context, uri: Uri): String {
-        val isVideo = VideoWallpaperStore.isVideo(app, uri)
-        val source = (if (isVideo) VideoWallpaperStore.importVideo(app, uri, VideoWallpaperStore.Slot.HOME) else decode(app, uri))
-            ?: return if (isVideo) "Gagal membaca video itu." else "Gagal membaca gambar itu."
+        val source = decode(app, uri) ?: return "Gagal membaca gambar itu."
         val wallpaper = cropToScreen(app, source)
         if (wallpaper !== source) source.recycle()
-
-        if (isVideo) {
-            VideoWallpaperStore.savePoster(app, VideoWallpaperStore.Slot.HOME, wallpaper)
-            LockSubjectLayer.remove(app)
-            LockWallpaperCache.clear()
-            // Already our live wallpaper: the service reloads the new clip by itself.
-            if (VideoWallpaperStore.liveWallpaperActive(app)) return "Video wallpaper diganti di Home dan Lock Screen."
-            // Still frame first, so nothing looks wrong if the live wallpaper is not confirmed.
-            runCatching { WallpaperManager.getInstance(app).setBitmap(wallpaper, null, true, WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK) }
-            val opened = openLiveWallpaperChooser(app)
-            return if (opened) "Video siap. Di layar yang terbuka, ketuk \"Setel wallpaper\" lalu pilih Home dan Lock Screen."
-            else "Video tersimpan, tapi layar pemilih live wallpaper tidak bisa dibuka. Pilih \"Hoisly Video Wallpaper\" lewat pengaturan wallpaper HP."
-        }
-        // A photo replaces any earlier video (setBitmap also ends the live wallpaper).
-        VideoWallpaperStore.remove(app, VideoWallpaperStore.Slot.HOME)
 
         // 1. Wallpaper for Home + Lock. Some ROMs refuse FLAG_LOCK; then Home only (Hoisly's lock screen
         //    reads the Home wallpaper anyway).
@@ -102,17 +85,6 @@ object LockWallpaperInstaller {
 
         return "Wallpaper terpasang di Home dan Lock Screen."
     }
-
-    private fun openLiveWallpaperChooser(app: Context): Boolean = runCatching {
-        val i = android.content.Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
-            .putExtra(
-                WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-                android.content.ComponentName(app, HoislyVideoWallpaperService::class.java),
-            )
-            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        app.startActivity(i)
-        true
-    }.getOrDefault(false)
 
     private fun decode(context: Context, uri: Uri): Bitmap? = runCatching {
         val src = ImageDecoder.createSource(context.contentResolver, uri)

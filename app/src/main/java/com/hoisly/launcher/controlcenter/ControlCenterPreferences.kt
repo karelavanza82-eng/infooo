@@ -16,8 +16,6 @@ data class ControlCenterPreferences(
     val handleAlpha: Float = DEFAULT_HANDLE_ALPHA,
     /** Length of the strip in dp. */
     val handleLength: Float = DEFAULT_HANDLE_LENGTH,
-    /** Thickness of the Control Center strip in dp. */
-    val handleThickness: Float = DEFAULT_STRIP_THICKNESS,
     /** Fixed look, no longer configurable. */
     val backgroundDim: Float = DEFAULT_DIM,
     val backgroundMode: Int = 1,
@@ -37,8 +35,6 @@ data class ControlCenterPreferences(
     val recentsAlpha: Float = DEFAULT_RECENTS_ALPHA,
     /** Length of the Recents strip in dp. */
     val recentsLength: Float = DEFAULT_RECENTS_LENGTH,
-    /** Thickness of the Recents strip in dp. */
-    val recentsThickness: Float = DEFAULT_STRIP_THICKNESS,
     /** Where the Recents strip sits under the status bar: [RECENTS_LEFT] or [RECENTS_CENTER]. */
     val recentsPosition: Int = RECENTS_LEFT,
     /** Opens the iOS-style stacked app switcher instead of the phone's own Recents (needs Shizuku). */
@@ -67,9 +63,6 @@ data class ControlCenterPreferences(
         const val MAX_HANDLE_LENGTH = 200f
         const val DEFAULT_RECENTS_ALPHA = 0.35f
         const val DEFAULT_RECENTS_LENGTH = 92f
-        const val DEFAULT_STRIP_THICKNESS = 2.5f
-        const val MIN_STRIP_THICKNESS = 1.5f
-        const val MAX_STRIP_THICKNESS = 12f
         const val RECENTS_LEFT = 0
         const val RECENTS_CENTER = 1
         private const val FILE = "hoisly_control_center"
@@ -87,8 +80,6 @@ data class ControlCenterPreferences(
                 offsetY = p.getFloat("offset_y", 0f).coerceIn(-48f, 48f),
                 handleAlpha = p.getFloat("handle_alpha", DEFAULT_HANDLE_ALPHA).coerceIn(0f, 1f),
                 handleLength = p.getFloat("handle_length", DEFAULT_HANDLE_LENGTH).coerceIn(MIN_HANDLE_LENGTH, MAX_HANDLE_LENGTH),
-                handleThickness = p.getFloat("handle_thickness", DEFAULT_STRIP_THICKNESS).coerceIn(MIN_STRIP_THICKNESS, MAX_STRIP_THICKNESS),
-                recentsThickness = p.getFloat("recents_thickness", DEFAULT_STRIP_THICKNESS).coerceIn(MIN_STRIP_THICKNESS, MAX_STRIP_THICKNESS),
                 layout = CcLayout.fromStored(p.getString("layout", null)),
                 recentsEnabled = p.getBoolean("recents_enabled", true),
                 recentsAlpha = p.getFloat("recents_alpha", DEFAULT_RECENTS_ALPHA).coerceIn(0f, 1f),
@@ -123,8 +114,6 @@ data class ControlCenterPreferences(
                     offsetY = it.offsetY.coerceIn(-48f, 48f),
                     handleAlpha = it.handleAlpha.coerceIn(0f, 1f),
                     handleLength = it.handleLength.coerceIn(MIN_HANDLE_LENGTH, MAX_HANDLE_LENGTH),
-                    handleThickness = it.handleThickness.coerceIn(MIN_STRIP_THICKNESS, MAX_STRIP_THICKNESS),
-                    recentsThickness = it.recentsThickness.coerceIn(MIN_STRIP_THICKNESS, MAX_STRIP_THICKNESS),
                     recentsAlpha = it.recentsAlpha.coerceIn(0f, 1f),
                     recentsLength = it.recentsLength.coerceIn(MIN_HANDLE_LENGTH, MAX_HANDLE_LENGTH),
                     recentsPosition = it.recentsPosition.coerceIn(RECENTS_LEFT, RECENTS_CENTER),
@@ -144,8 +133,6 @@ data class ControlCenterPreferences(
                 .putFloat("offset_y", next.offsetY)
                 .putFloat("handle_alpha", next.handleAlpha)
                 .putFloat("handle_length", next.handleLength)
-                .putFloat("handle_thickness", next.handleThickness)
-                .putFloat("recents_thickness", next.recentsThickness)
                 .putString("layout", next.layout.name)
                 .putBoolean("recents_enabled", next.recentsEnabled)
                 .putFloat("recents_alpha", next.recentsAlpha)

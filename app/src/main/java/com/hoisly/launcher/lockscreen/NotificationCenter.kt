@@ -528,10 +528,6 @@ fun NotificationCenterHost(
 /** Full-screen wallpaper of the Notification Center, drawn BEHIND the sheet while it closes (see [NotificationCenterState.backdropAlpha]). */
 @Composable
 private fun NotificationCenterBackdrop(state: NotificationCenterState, wallpaper: ImageBitmap?) {
-    val ncVersion by NotificationCenterPreferences.state.collectAsState()
-    val video = rememberNotificationCenterVideo(ncVersion.wallpaperVersion)
-    // Only play while the backdrop is actually on screen (no second player while the sheet is closed).
-    val playing by remember { derivedStateOf { state.backdropAlpha > 0.01f } }
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = state.backdropAlpha }) {
         if (wallpaper != null) {
             Image(
@@ -539,7 +535,6 @@ private fun NotificationCenterBackdrop(state: NotificationCenterState, wallpaper
                 contentScale = ContentScale.Crop,
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
             )
-            if (video != null && playing) VideoWallpaperLayer(video, Modifier.fillMaxSize())
         } else {
             Box(Modifier.fillMaxSize().background(Color.Black))
         }
@@ -658,9 +653,6 @@ private fun NotificationCenterSheet(
         // moving bottom edge, so the glass plate and the glass elements sample exactly what is shown. It is drawn UNDER the
         // plate, otherwise it would hide the plate's concave rim.
         if (wallpaper != null) {
-            val ncVideoPrefs by NotificationCenterPreferences.state.collectAsState()
-            val sheetVideo = rememberNotificationCenterVideo(ncVideoPrefs.wallpaperVersion)
-            val sheetPlaying by remember { derivedStateOf { state.fraction > 0.01f } }
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
                     val f = state.fraction
@@ -674,7 +666,6 @@ private fun NotificationCenterSheet(
                     contentScale = ContentScale.Crop,
                     filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                 )
-                if (sheetVideo != null && sheetPlaying) VideoWallpaperLayer(sheetVideo, Modifier.fillMaxSize())
                 Box(
                     Modifier.fillMaxSize().background(
                         Brush.verticalGradient(
