@@ -6,7 +6,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import com.hoisly.launcher.lockscreen.LockSubjectLayer
+import com.hoisly.launcher.lockscreen.NotificationCenterSubject
 import com.hoisly.launcher.lockscreen.NotificationCenterWallpaper
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
@@ -45,14 +49,32 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
         NotificationCenterPreferences.update(context, change)
 
     val scope = rememberCoroutineScope()
+    var subjectMessage by remember { mutableStateOf("") }
     val pickWallpaper = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             val stamp = NotificationCenterWallpaper.save(context, uri)
             if (stamp == null) Toast.makeText(context, "Gagal membaca gambar itu", Toast.LENGTH_SHORT).show()
             else {
+                // A new picture: the old cut-out no longer lines up with it.
+                NotificationCenterSubject.remove(context)
+                subjectMessage = ""
                 edit { it.copy(wallpaperVersion = stamp) }
                 Toast.makeText(context, "Wallpaper Notification Center dipasang", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    // Depth effect (manual): a transparent PNG of the wallpaper's subject that the user cut out themselves.
+    val subjectVersion by NotificationCenterSubject.version.collectAsState()
+    val hasSubject = remember(subjectVersion) { NotificationCenterSubject.exists(context) }
+    val pickSubject = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            subjectMessage = when (NotificationCenterSubject.import(context, uri)) {
+                NotificationCenterSubject.ImportResult.OK -> "PNG berhasil dipasang."
+                NotificationCenterSubject.ImportResult.UNREADABLE -> "Gagal membaca gambar itu."
+                NotificationCenterSubject.ImportResult.NO_TRANSPARENCY ->
+                    "Gambar itu tidak punya latar transparan. Pilih PNG hasil cutout (objek saja, latar sudah dihapus)."
             }
         }
     }
@@ -94,6 +116,8 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
                 if (nc.wallpaperVersion > 0L) {
                     NavRow(Icons.Rounded.Refresh, "Pakai wallpaper Home lagi", onClick = {
                         NotificationCenterWallpaper.remove(context)
+                        NotificationCenterSubject.remove(context)
+                        subjectMessage = ""
                         edit { it.copy(wallpaperVersion = 0L) }
                     })
                 }
@@ -105,6 +129,34 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
                 )
             }
             SectionFooter("Wallpaper ini hanya untuk Notification Center. Wallpaper Home dan Lock Screen tidak berubah. Gambar dipotong otomatis mengikuti rasio layar.")
+        }
+        item {
+            SettingsCard {
+                NavRow(
+                    Icons.Rounded.Image,
+                    if (hasSubject) "Ganti PNG transparan" else "Pilih PNG transparan",
+                    value = when {
+                        hasSubject -> "Terpasang"
+                        nc.wallpaperVersion == 0L && LockSubjectLayer.exists(context) -> "Ikut Lock Screen"
+                        else -> "Belum ada"
+                    },
+                    onClick = { pickSubject.launch("image/*") },
+                )
+                if (hasSubject) {
+                    NavRow(Icons.Rounded.Delete, "Hapus PNG transparan", onClick = {
+                        NotificationCenterSubject.remove(context)
+                        subjectMessage = "PNG dihapus."
+                    })
+                }
+            }
+            SectionFooter(
+                "Depth effect (jam di belakang objek), manual: Hoisly tidak menghapus background sendiri. Hapus background " +
+                    "gambar wallpaper Notification Center di aplikasi lain, simpan sebagai PNG transparan dengan proporsi gambar yang " +
+                    "sama seperti wallpaper, lalu pilih di sini. PNG tampil di depan jam saat panel terbuka penuh dan langsung " +
+                    "hilang begitu panel ditarik ke atas. Memasang wallpaper Notification Center baru menghapus PNG lama. " +
+                    "Tanpa wallpaper sendiri, Notification Center memakai PNG depth Lock Screen." +
+                    if (subjectMessage.isNotEmpty()) "\n\n$subjectMessage" else "",
+            )
         }
         item {
             SettingsCard {

@@ -246,6 +246,7 @@ data class NotificationCenterPreferences(
         /** Back to the default Notification Center look (does not touch the Lock Screen). */
         fun reset(context: Context) {
             NotificationCenterWallpaper.remove(context)
+            NotificationCenterSubject.remove(context)
             update(context) { NotificationCenterPreferences() }
         }
 

@@ -41,6 +41,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -62,6 +64,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -73,6 +76,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -206,13 +210,17 @@ class NotificationCenterState(
         if ((wasOpen || pulledFar) && springOnClose) onCloseStart()
     }
 
-    /** Finger-driven position (0..1). Reaching 0 by the finger is a normal close. */
-    fun dragTo(value: Float) {
+    /**
+     * Finger-driven position (0..1). Reaching 0 by the finger is a normal close.
+     * [sticky] = false skips the "fully open" dead zone. The close swipe uses that: it only starts after a deliberate
+     * move, so the dead zone there would only make the sheet jump ~3% the moment it is left.
+     */
+    fun dragTo(value: Float, sticky: Boolean = true) {
         job?.cancel()
         val wasOpen = wasFullyOpen
         // "Sticky" fully-open: once the sheet is completely open, finger tremor of a few pixels (a finger resting on
         // the screen) must not make it jitter. Only a deliberate move beyond [OPEN_STICK] lets it leave the top.
-        if (wasOpen && fraction >= 0.995f && value >= 1f - OPEN_STICK) {
+        if (sticky && wasOpen && fraction >= 0.995f && value >= 1f - OPEN_STICK) {
             fraction = 1f
             if (backdropAlpha > 0f) clearBackdrop()
             return
@@ -332,9 +340,12 @@ internal fun Modifier.notificationCenterPull(
  * cannot swallow the swipe; taps are left alone. Works the same whether the sheet was pulled with the finger held or
  * after the finger was lifted.
  */
-private fun Modifier.notificationCenterClose(state: NotificationCenterState): Modifier = pointerInput(state) {
+private fun Modifier.notificationCenterClose(state: NotificationCenterState, feed: NcFeedGuard): Modifier = pointerInput(state) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        // A touch on the notification list while the list can still scroll up is the LIST's gesture (scrolling the
+        // notifications). Closing only takes over where the list has nothing left to scroll (or outside the list).
+        if (feed.listOwnsTouch(down.position)) return@awaitEachGesture
         val tracker = VelocityTracker()
         tracker.addPosition(down.uptimeMillis, down.position)
         val slop = viewConfiguration.touchSlop
@@ -374,9 +385,30 @@ private fun Modifier.notificationCenterClose(state: NotificationCenterState): Mo
             if (claimed) {
                 change.consume()
                 val gain = state.tuning.pullGain * CLOSE_GAIN_BOOST
-                state.dragTo(startFraction + (change.position.y - startY) * gain / screenHeight)
+                state.dragTo(startFraction + (change.position.y - startY) * gain / screenHeight, sticky = false)
             }
         }
+    }
+}
+
+/**
+ * Tells the close swipe where the notification list is and whether it can still scroll up. Filled in by
+ * [NotificationCenterSheet] (container) and [NotificationCenterContent] (list); only read inside the gesture.
+ */
+@Stable
+internal class NcFeedGuard {
+    var container: LayoutCoordinates? = null
+    var feed: LayoutCoordinates? = null
+    var listState: LazyListState? = null
+
+    /** [position] is in the container's (stable, never translated) coordinates. */
+    fun listOwnsTouch(position: Offset): Boolean {
+        val state = listState ?: return false
+        if (!state.canScrollForward) return false
+        val c = container ?: return false
+        val f = feed ?: return false
+        if (!c.isAttached || !f.isAttached) return false
+        return c.localBoundingBoxOf(f, clipBounds = false).contains(position)
     }
 }
 
@@ -569,34 +601,43 @@ private fun NotificationCenterSheet(
     // The glass samples the wallpaper; while the wallpaper is not shown it must not either (flat translucent glass
     // instead), otherwise wallpaper pieces would show inside the panels.
     val glassReveal by remember(reveal) { derivedStateOf { reveal.value > 0.02f } }
-    BoxWithConstraints(
+    val feedGuard = remember { NcFeedGuard() }
+    // The close swipe is attached OUTSIDE the translated layer on purpose. Inside it, pointer positions are measured in the
+    // sheet's own (moving) space: the sheet moves -> the finger seems to move -> the sheet moves again... With the 1.8x close
+    // gain that loop overshoots (jump, wobble, snap back open). Out here positions are screen-stable, like the Home pull.
+    // Takes every touch while visible, so nothing on Home underneath reacts.
+    Box(
         Modifier.fillMaxSize()
-            .graphicsLayer {
-                val f = state.fraction
-                // The sheet hangs from the top edge and slides down; its bottom corners round while it is not fully open.
-                translationY = -(1f - f) * size.height
-                val radius = ((1f - f) * 6f).coerceIn(0f, 1f) * 44.dp.toPx()
-                shape = liftedSheetShape(radius)
-                clip = true
-            }
-            // No solid background: the sheet itself is transparent, Home stays visible through it while pulling.
-            // Takes every touch while visible, so nothing on Home underneath reacts.
-            .notificationCenterClose(state),
+            .onGloballyPositioned { feedGuard.container = it }
+            .notificationCenterClose(state, feedGuard),
     ) {
-        val landscape = maxWidth > maxHeight
-        // Landscape uses the same reference sizes turned on their side.
-        val scale = if (landscape) {
-            minOf(maxWidth.value / NC_REF_HEIGHT_DP, maxHeight.value / NC_REF_WIDTH_DP).coerceIn(NC_MIN_SCALE, NC_MAX_SCALE)
-        } else {
-            minOf(maxWidth.value / NC_REF_WIDTH_DP, maxHeight.value / NC_REF_HEIGHT_DP).coerceIn(NC_MIN_SCALE, NC_MAX_SCALE)
-        }
-        val scaled = Density(base.density * scale, fontScale = base.fontScale.coerceIn(0.85f, 1.15f))
-        CompositionLocalProvider(
-            LocalDensity provides scaled,
-            LocalGlassSource provides (if (glassReveal) glassSource else null),
-            LocalGlassStyle provides glassStyle,
+        // No solid background: the sheet itself is transparent, Home stays visible through it while pulling.
+        BoxWithConstraints(
+            Modifier.fillMaxSize()
+                .graphicsLayer {
+                    val f = state.fraction
+                    // The sheet hangs from the top edge and slides down; its bottom corners round while it is not fully open.
+                    translationY = -(1f - f) * size.height
+                    val radius = ((1f - f) * 6f).coerceIn(0f, 1f) * 44.dp.toPx()
+                    shape = liftedSheetShape(radius)
+                    clip = true
+                },
         ) {
-            NotificationCenterContent(state, wallpaper, reveal, overlayMode, landscape, torchOn, onTorch, onCamera, onOpenApp, onClose)
+            val landscape = maxWidth > maxHeight
+            // Landscape uses the same reference sizes turned on their side.
+            val scale = if (landscape) {
+                minOf(maxWidth.value / NC_REF_HEIGHT_DP, maxHeight.value / NC_REF_WIDTH_DP).coerceIn(NC_MIN_SCALE, NC_MAX_SCALE)
+            } else {
+                minOf(maxWidth.value / NC_REF_WIDTH_DP, maxHeight.value / NC_REF_HEIGHT_DP).coerceIn(NC_MIN_SCALE, NC_MAX_SCALE)
+            }
+            val scaled = Density(base.density * scale, fontScale = base.fontScale.coerceIn(0.85f, 1.15f))
+            CompositionLocalProvider(
+                LocalDensity provides scaled,
+                LocalGlassSource provides (if (glassReveal) glassSource else null),
+                LocalGlassStyle provides glassStyle,
+            ) {
+                NotificationCenterContent(state, wallpaper, reveal, overlayMode, landscape, torchOn, onTorch, onCamera, onOpenApp, onClose, feedGuard)
+            }
         }
     }
 }
@@ -614,6 +655,7 @@ private fun NotificationCenterContent(
     onCamera: () -> Unit,
     onOpenApp: (List<String>) -> Boolean,
     onClose: () -> Unit,
+    feedGuard: NcFeedGuard,
 ) {
     val reportedTop = maxOf(
         WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
@@ -628,12 +670,16 @@ private fun NotificationCenterContent(
     val mediaList by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
     var clockBounds by remember { mutableStateOf(Rect.Zero) }
-    val subjectLayer by rememberSubjectLayer()
+    // Depth effect: the Notification Center's own PNG (picked by hand), see NotificationCenterSubject.
+    val subjectLayer by rememberNotificationCenterSubject(ownWallpaper = ncLook.wallpaperVersion > 0L)
     val battery = rememberBattery(context)
     val preset = LockPreset.from(prefs.preset)
     val weather = rememberLockWeather()
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
+    // Hoisted so the close swipe can tell whether the notification list still has something to scroll.
+    val feedListState = rememberLazyListState()
+    SideEffect { feedGuard.listState = feedListState }
     LaunchedEffect(Unit) {
         while (true) {
             currentTime = LocalDateTime.now()
@@ -733,7 +779,8 @@ private fun NotificationCenterContent(
                 expanded = expanded,
                 notificationStyle = prefs.notificationStyle,
                 onExpandedChange = { expanded = it },
-                modifier = feedModifier.padding(horizontal = 12.dp),
+                modifier = feedModifier.onGloballyPositioned { feedGuard.feed = it }.padding(horizontal = 12.dp),
+                listState = feedListState,
             )
             if (preset == LockPreset.IOS_GLASS) {
                 LockBottomControls(
