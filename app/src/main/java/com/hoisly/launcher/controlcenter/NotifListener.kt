@@ -59,6 +59,22 @@ class NotifListener : NotificationListenerService() {
 
     private val iconCache = HashMap<String, ImageBitmap?>()
 
+    // rebuild() decodes every icon/picture of every notification. It used to run on the main thread for each post,
+    // removal and ranking update, which froze the launcher ("Hoisly is not responding", blank screens) with many
+    // notifications. Now: one background thread, and bursts of callbacks are merged into one rebuild.
+    private val worker = android.os.HandlerThread("hoisly-notif").apply { start() }
+    private val workerHandler = android.os.Handler(worker.looper)
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val rebuildTask = Runnable {
+        try { doRebuild() } catch (e: Throwable) { android.util.Log.w("NotifListener", "rebuild failed", e) }
+    }
+
+    override fun onDestroy() {
+        workerHandler.removeCallbacksAndMessages(null)
+        worker.quitSafely()
+        super.onDestroy()
+    }
+
     override fun onListenerConnected() {
         instance = this
         rebuild()
@@ -91,8 +107,15 @@ class NotifListener : NotificationListenerService() {
     fun refresh() = rebuild()
 
     private fun rebuild() {
+        workerHandler.removeCallbacks(rebuildTask)
+        workerHandler.postDelayed(rebuildTask, 80L)
+    }
+
+    /** Runs on the worker thread. Only the final publish (MediaRepo + state) is posted back to the main thread. */
+    private fun doRebuild() {
         if (Demo.enabled(this)) {
-            _items.value = Demo.notifications(this)
+            val demo = Demo.notifications(this)
+            mainHandler.post { _items.value = demo }
             return
         }
         val active = try { activeNotifications } catch (_: Exception) { null } ?: return
@@ -110,7 +133,6 @@ class NotifListener : NotificationListenerService() {
                 MediaRepo.Source(sbn.key, it, sbn.notification.contentIntent, sbn.notification.actions?.toList().orEmpty(), icon)
             }
         }
-        MediaRepo.update(this, media)
         val mediaKeys = media.map { it.key }.toSet()
         val sorted = ranked.filter { it.key !in mediaKeys }
 
@@ -142,7 +164,11 @@ class NotifListener : NotificationListenerService() {
                 time = kids.maxOf { it.time },
             )
         }
-        _items.value = out
+        // MediaController callbacks need a Looper and MediaRepo is not thread-safe: update it on the main thread.
+        mainHandler.post {
+            MediaRepo.update(this, media)
+            _items.value = out
+        }
     }
 
     private fun toItem(sbn: StatusBarNotification): NotifItem? {

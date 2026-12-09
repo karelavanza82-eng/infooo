@@ -20,10 +20,17 @@ class IslandApp : Application() {
         Lang.init(this)
         // The keyboard builds its dictionary engine (SQLite + corpus files) in IME onCreate on the MAIN thread. Doing it
         // here, on a background thread shortly after start, means switching to the Hoisly keyboard no longer freezes.
-        Thread({
+        // Parsing the ~16 MB dictionary files floods the heap. Right after an update/cold start that competed with the
+        // launcher (blank screens, ANR, wallpaper bitmap failing to load). So: only when the Hoisly keyboard is actually
+        // enabled (otherwise it loads lazily when the IME starts), and only after the launcher has settled.
+        val kbEnabled = runCatching {
+            android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ENABLED_INPUT_METHODS)
+                ?.contains(packageName) == true
+        }.getOrDefault(false)
+        if (kbEnabled) Thread({
             runCatching {
-                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-                Thread.sleep(4_000)
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_LOWEST)
+                Thread.sleep(20_000)
                 org.iosclone.keyboard.dictionary.DictionaryEngine.shared(this)
             }
         }, "kb-warmup").start()
