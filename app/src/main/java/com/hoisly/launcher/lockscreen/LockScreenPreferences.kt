@@ -60,6 +60,14 @@ data class LockScreenPreferences(
     /** Package of the first / second app shortcut. Empty = the default one (Spotify / TikTok). */
     val shortcutApp1: String = "",
     val shortcutApp2: String = "",
+    /** Notification Center: swiping down in a zone near the top of Home pulls down a copy of the lock screen (no PIN). */
+    val ncEnabled: Boolean = true,
+    /** Distance (dp) from the top edge of the screen to the top of the swipe zone. */
+    val ncZoneTopDp: Float = DEFAULT_NC_ZONE_TOP_DP,
+    /** Height (dp) of the swipe zone. */
+    val ncZoneHeightDp: Float = DEFAULT_NC_ZONE_HEIGHT_DP,
+    /** Draw a faint guide over the swipe zone on Home while the user is adjusting it. */
+    val ncShowGuide: Boolean = false,
 ) {
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
@@ -75,6 +83,8 @@ data class LockScreenPreferences(
         notificationStyle = notificationStyle.takeIf { it in setOf("glass", "compact") } ?: "glass",
         shortcutApp1 = shortcutApp1.take(200),
         shortcutApp2 = shortcutApp2.take(200),
+        ncZoneTopDp = ncZoneTopDp.coerceIn(MIN_NC_ZONE_TOP_DP, MAX_NC_ZONE_TOP_DP),
+        ncZoneHeightDp = ncZoneHeightDp.coerceIn(MIN_NC_ZONE_HEIGHT_DP, MAX_NC_ZONE_HEIGHT_DP),
         datePattern = datePattern.takeIf { it in setOf("EEEE, d MMM", "EEEE, d MMMM yyyy", "EEEE, d MMMM", "EEE, d MMM", "dd/MM/yyyy", "MMMM d, yyyy") } ?: "EEEE, d MMM",
     )
 
@@ -106,6 +116,10 @@ data class LockScreenPreferences(
         private const val KEY_SHOW_HELLO = "show_hello"
         private const val KEY_SHORTCUT_1 = "shortcut_app_1"
         private const val KEY_SHORTCUT_2 = "shortcut_app_2"
+        private const val KEY_NC_ENABLED = "nc_enabled_v1"
+        private const val KEY_NC_ZONE_TOP = "nc_zone_top_dp_v1"
+        private const val KEY_NC_ZONE_HEIGHT = "nc_zone_height_dp_v1"
+        private const val KEY_NC_GUIDE = "nc_show_guide_v1"
         private const val LEGACY_KEY_PIN_HASH = "hoisly_pin_hash"
 
         private val mutable = MutableStateFlow(LockScreenPreferences())
@@ -161,6 +175,10 @@ data class LockScreenPreferences(
                 showHello = p.getBoolean(KEY_SHOW_HELLO, d.showHello),
                 shortcutApp1 = p.getString(KEY_SHORTCUT_1, d.shortcutApp1) ?: d.shortcutApp1,
                 shortcutApp2 = p.getString(KEY_SHORTCUT_2, d.shortcutApp2) ?: d.shortcutApp2,
+                ncEnabled = p.getBoolean(KEY_NC_ENABLED, d.ncEnabled),
+                ncZoneTopDp = p.getFloat(KEY_NC_ZONE_TOP, d.ncZoneTopDp),
+                ncZoneHeightDp = p.getFloat(KEY_NC_ZONE_HEIGHT, d.ncZoneHeightDp),
+                ncShowGuide = p.getBoolean(KEY_NC_GUIDE, d.ncShowGuide),
             ).normalized()
             // The Hoisly-only PIN was removed: drop any stored hash.
             if (p.contains(LEGACY_KEY_PIN_HASH) || p.contains(LEGACY_KEY_SHIZUKU_LOCK)) {
@@ -179,7 +197,13 @@ data class LockScreenPreferences(
         }
 
         /** Back to the default look (system wallpaper, default clock brightness); keeps the on/off switch. */
-        fun reset(context: Context) = update(context) { LockScreenPreferences(enabled = it.enabled) }
+        fun reset(context: Context) = update(context) {
+            LockScreenPreferences(
+                enabled = it.enabled,
+                ncEnabled = it.ncEnabled, ncZoneTopDp = it.ncZoneTopDp,
+                ncZoneHeightDp = it.ncZoneHeightDp, ncShowGuide = it.ncShowGuide,
+            )
+        }
 
         private fun write(context: Context, n: LockScreenPreferences) {
             context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
@@ -207,6 +231,10 @@ data class LockScreenPreferences(
                 .putBoolean(KEY_SHOW_HELLO, n.showHello)
                 .putString(KEY_SHORTCUT_1, n.shortcutApp1)
                 .putString(KEY_SHORTCUT_2, n.shortcutApp2)
+                .putBoolean(KEY_NC_ENABLED, n.ncEnabled)
+                .putFloat(KEY_NC_ZONE_TOP, n.ncZoneTopDp)
+                .putFloat(KEY_NC_ZONE_HEIGHT, n.ncZoneHeightDp)
+                .putBoolean(KEY_NC_GUIDE, n.ncShowGuide)
                 .apply()
         }
     }
@@ -232,3 +260,11 @@ const val MAX_CLOCK_HEIGHT_FRACTION = 0.55f
 const val DEFAULT_CLOCK_HEIGHT_FRACTION = 0.36f
 const val DEFAULT_CLOCK_TINT = "white"
 val CLOCK_TINTS = setOf("white", "black", "ice", "mint", "blue", "violet", "amber", "pink", "rose", "rainbow")
+
+/** Notification Center swipe zone on Home (dp from the top edge). The default sits just under the status bar. */
+const val MIN_NC_ZONE_TOP_DP = 24f
+const val MAX_NC_ZONE_TOP_DP = 320f
+const val DEFAULT_NC_ZONE_TOP_DP = 36f
+const val MIN_NC_ZONE_HEIGHT_DP = 40f
+const val MAX_NC_ZONE_HEIGHT_DP = 260f
+const val DEFAULT_NC_ZONE_HEIGHT_DP = 76f

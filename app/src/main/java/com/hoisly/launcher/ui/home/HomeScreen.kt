@@ -66,6 +66,11 @@ import com.hoisly.launcher.ui.library.AppLibraryPage
 import com.hoisly.launcher.ui.theme.Motion
 import androidx.compose.runtime.snapshotFlow
 import com.hoisly.launcher.lockscreen.UnlockHandoff
+import com.hoisly.launcher.lockscreen.LockScreenPreferences
+import com.hoisly.launcher.lockscreen.NotificationCenterGuide
+import com.hoisly.launcher.lockscreen.NotificationCenterHost
+import com.hoisly.launcher.lockscreen.NotificationCenterState
+import com.hoisly.launcher.lockscreen.notificationCenterPull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import com.hoisly.launcher.ui.theme.launcherHaptics
@@ -337,6 +342,17 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     val editInset = editInsetSpring.coerceAtLeast(0.dp)
     val liftedId = menu?.entry?.id
 
+    // Notification Center: a swipe down that starts in a zone near the top pulls down a copy of the lock screen (no PIN).
+    remember { LockScreenPreferences.init(context) }
+    val lockPrefs by LockScreenPreferences.state.collectAsStateWithLifecycle()
+    val ncState = remember(scope) { NotificationCenterState(scope) }
+    val ncAllowed by rememberUpdatedState(
+        lockPrefs.ncEnabled && !vm.globalGestureBlocked(drag) && appTransition == null &&
+            !unlockActive.value && !unlockRunning.value && (libraryPage < 0 || pager.currentPage != libraryPage),
+    )
+    val ncZoneTop by rememberUpdatedState(lockPrefs.ncZoneTopDp)
+    val ncZoneHeight by rememberUpdatedState(lockPrefs.ncZoneHeightDp)
+
     CompositionLocalProvider(
         LocalWidgetEnvironment provides widgetEnvironment,
         LocalLaunchSourceBounds provides launchSource,
@@ -349,7 +365,13 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                 awaitPointerEventScope {
                     while (true) drag.onPointerEvent(awaitPointerEvent(PointerEventPass.Initial))
                 }
-            },
+            }
+            .notificationCenterPull(
+                state = ncState,
+                zoneTopDp = { ncZoneTop },
+                zoneHeightDp = { ncZoneHeight },
+                allowed = { ncAllowed },
+            ),
     ) {
         ParallaxWallpaper(parallaxWallpaper, enabled = settings.homeBehavior.wallpaperParallax && !settings.performanceMode)
         // UI Lab: darken the wallpaper behind the icons (icons and glass keep their own look).
@@ -557,6 +579,9 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         AppTransitionOverlay(vm, appProgress)
 
         DraggedIcon(drag)
+
+        if (lockPrefs.ncEnabled && lockPrefs.ncShowGuide) NotificationCenterGuide(lockPrefs.ncZoneTopDp, lockPrefs.ncZoneHeightDp)
+        NotificationCenterHost(ncState, enabled = lockPrefs.ncEnabled)
 
         // UI Lab: live frame-rate readout.
         if (settings.showFps) FpsMeter()

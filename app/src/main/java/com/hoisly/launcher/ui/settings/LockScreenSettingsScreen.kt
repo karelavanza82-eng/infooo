@@ -33,6 +33,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.hoisly.launcher.lockscreen.LockScreenPreferences
+import com.hoisly.launcher.lockscreen.MAX_NC_ZONE_HEIGHT_DP
+import com.hoisly.launcher.lockscreen.MAX_NC_ZONE_TOP_DP
+import com.hoisly.launcher.lockscreen.MIN_NC_ZONE_HEIGHT_DP
+import com.hoisly.launcher.lockscreen.MIN_NC_ZONE_TOP_DP
 import com.hoisly.launcher.lockscreen.LockSubjectLayer
 import com.hoisly.launcher.lockscreen.LockWallpaperInstaller
 import com.hoisly.launcher.lockscreen.ShortcutAppPickerDialog
@@ -117,6 +121,41 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                 )
             }
             SectionFooter("AOD menampilkan hari, tanggal, bulan, dan jam Hiosly saja dengan latar hitam total. Fitur ini dapat digunakan pada layar IPS maupun OLED.")
+        }
+        item {
+            SettingsCard {
+                SwitchRow(
+                    title = "Notification Center",
+                    description = "Di Home, geser ke bawah dari area di dekat atas layar untuk menarik tampilan seperti Lock Screen Hoisly (tanpa PIN). Geser ke atas atau tombol Back untuk menutup.",
+                    checked = prefs.ncEnabled,
+                    onCheckedChange = { v -> LockScreenPreferences.update(context) { it.copy(ncEnabled = v) } },
+                )
+                if (prefs.ncEnabled) {
+                    SliderRow(
+                        title = "Posisi area geser (dari atas)",
+                        value = prefs.ncZoneTopDp,
+                        valueText = "${prefs.ncZoneTopDp.toInt()} dp",
+                        onValueChange = { v -> LockScreenPreferences.update(context) { it.copy(ncZoneTopDp = v) } },
+                        onValueChangeFinished = {},
+                        valueRange = MIN_NC_ZONE_TOP_DP..MAX_NC_ZONE_TOP_DP,
+                    )
+                    SliderRow(
+                        title = "Tinggi area geser",
+                        value = prefs.ncZoneHeightDp,
+                        valueText = "${prefs.ncZoneHeightDp.toInt()} dp",
+                        onValueChange = { v -> LockScreenPreferences.update(context) { it.copy(ncZoneHeightDp = v) } },
+                        onValueChangeFinished = {},
+                        valueRange = MIN_NC_ZONE_HEIGHT_DP..MAX_NC_ZONE_HEIGHT_DP,
+                    )
+                    SwitchRow(
+                        title = "Tampilkan garis bantu area",
+                        description = "Kotak merah tipis di Home supaya kamu bisa melihat dan mengatur posisinya. Matikan kalau sudah pas.",
+                        checked = prefs.ncShowGuide,
+                        onCheckedChange = { v -> LockScreenPreferences.update(context) { it.copy(ncShowGuide = v) } },
+                    )
+                }
+            }
+            SectionFooter("Tampilannya mengikuti Lock Screen dan mode glass global (Frosted atau Liquid Glass). Geser ke bawah di luar area ini tetap membuka Search seperti biasa.")
         }
         item {
             SettingsCard {

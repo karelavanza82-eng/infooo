@@ -1,0 +1,582 @@
+package com.hoisly.launcher.lockscreen
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.hoisly.launcher.R
+import com.hoisly.launcher.controlcenter.MediaRepo
+import com.hoisly.launcher.controlcenter.NotifListener
+import com.hoisly.launcher.settings.LauncherSettings
+import com.hoisly.launcher.ui.glass.GlassMode
+import com.hoisly.launcher.ui.glass.GlassSource
+import com.hoisly.launcher.ui.glass.GlassStyle
+import com.hoisly.launcher.ui.glass.LocalGlassSource
+import com.hoisly.launcher.ui.glass.LocalGlassStyle
+import com.hoisly.launcher.ui.glass.effectiveGlassMode
+import com.hoisly.launcher.ui.glass.isLiquidGlassReady
+import com.hoisly.launcher.ui.glass.resolveGlassMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.time.LocalDateTime
+import java.util.Date
+import java.util.Locale
+import kotlin.math.abs
+
+/*
+ * Notification Center (HOISLY 2.2.1)
+ *
+ * On Home, a downward swipe that starts inside a small zone near the top of the screen pulls down a COPY of the
+ * Hoisly lock screen (same clock, widgets, music, stacked notifications, shortcuts, flashlight / camera, glass
+ * look). The difference with the real lock screen: there is no PIN and no unlock, the device is already unlocked.
+ * Swipe up (or Back) puts it away again.
+ *
+ * Glass follows the global setting exactly like the lock screen (Frosted -> frosted, Liquid Glass -> liquid).
+ * The zone (distance from the top and height) is adjustable in Settings > Lock Screen > Notification Center.
+ */
+
+// ------------------------------------------------------------------------------------------ state
+
+/** How far the sheet is pulled: 0 = away, 1 = fully open. Animated by springs, driven by the finger while dragging. */
+@Stable
+class NotificationCenterState(private val scope: CoroutineScope) {
+    var fraction by mutableFloatStateOf(0f)
+        private set
+    private var job: Job? = null
+
+    /** True from the first pixel of the pull until the sheet is completely away again. */
+    val visible: Boolean get() = fraction > 0f
+
+    fun dragTo(value: Float) {
+        job?.cancel()
+        fraction = value.coerceIn(0f, 1f)
+    }
+
+    /** [velocity] is in fractions per second (positive = opening). */
+    fun settle(open: Boolean, velocity: Float = 0f) {
+        job?.cancel()
+        job = scope.launch {
+            animate(
+                initialValue = fraction,
+                targetValue = if (open) 1f else 0f,
+                initialVelocity = velocity,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 380f),
+            ) { value, _ -> fraction = value.coerceIn(0f, 1f) }
+            fraction = if (open) 1f else 0f
+        }
+    }
+
+    fun close() = settle(open = false)
+}
+
+/** The sheet follows the finger a little faster than 1:1 so its bottom edge catches up with the fingertip. */
+private const val PULL_GAIN = 1.2f
+private const val FLING_PX_PER_SEC = 900f
+
+private fun shouldStayOpen(fraction: Float, velocityY: Float, threshold: Float): Boolean = when {
+    velocityY > FLING_PX_PER_SEC -> true
+    velocityY < -FLING_PX_PER_SEC -> false
+    else -> fraction > threshold
+}
+
+// ------------------------------------------------------------------------------------------ gestures
+
+/**
+ * Watches (never blocks) every touch on Home. A touch that starts inside the zone and moves DOWN claims the
+ * gesture and pulls the sheet. Horizontal or upward movement is left alone, so the pager, icon drags, long
+ * presses and the normal "swipe down = Search" outside the zone keep working exactly as before.
+ */
+internal fun Modifier.notificationCenterPull(
+    state: NotificationCenterState,
+    zoneTopDp: () -> Float,
+    zoneHeightDp: () -> Float,
+    allowed: () -> Boolean,
+): Modifier = pointerInput(state) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (!allowed() || state.visible) return@awaitEachGesture
+        val top = zoneTopDp().dp.toPx()
+        val bottom = top + zoneHeightDp().dp.toPx()
+        if (down.position.y < top || down.position.y > bottom) return@awaitEachGesture
+        val screenHeight = size.height.toFloat().coerceAtLeast(1f)
+        val slop = viewConfiguration.touchSlop
+        val tracker = VelocityTracker()
+        tracker.addPosition(down.uptimeMillis, down.position)
+        var claimed = false
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if (!claimed && (event.changes.size > 1 || change.isConsumed)) break
+            if (claimed && !allowed()) { state.settle(open = false); break }
+            tracker.addPosition(change.uptimeMillis, change.position)
+            if (!change.pressed) {
+                if (claimed) {
+                    val v = tracker.calculateVelocity().y
+                    state.settle(
+                        open = shouldStayOpen(state.fraction, v, threshold = 0.30f),
+                        velocity = v * PULL_GAIN / screenHeight,
+                    )
+                }
+                break
+            }
+            val travel = change.position - down.position
+            if (!claimed && (abs(travel.x) > slop || abs(travel.y) > slop)) {
+                if (travel.y > 0f && abs(travel.y) > abs(travel.x)) claimed = true else break
+            }
+            if (claimed) {
+                change.consume()
+                state.dragTo(travel.y * PULL_GAIN / screenHeight)
+            }
+        }
+    }
+}
+
+/** Swipe up anywhere on the open sheet (outside the scrolling notification list) puts it away. */
+private fun Modifier.notificationCenterClose(state: NotificationCenterState): Modifier = pointerInput(state) {
+    val tracker = VelocityTracker()
+    var start = 1f
+    var travel = 0f
+    detectVerticalDragGestures(
+        onDragStart = { start = state.fraction; travel = 0f; tracker.resetTracking() },
+        onVerticalDrag = { change, dy ->
+            tracker.addPosition(change.uptimeMillis, change.position)
+            travel += dy
+            state.dragTo(start + travel * PULL_GAIN / size.height.toFloat().coerceAtLeast(1f))
+        },
+        onDragEnd = {
+            val v = tracker.calculateVelocity().y
+            state.settle(
+                open = shouldStayOpen(state.fraction, v, threshold = 0.78f),
+                velocity = v * PULL_GAIN / size.height.toFloat().coerceAtLeast(1f),
+            )
+        },
+        onDragCancel = { state.settle(open = state.fraction > 0.6f) },
+    )
+}
+
+// ------------------------------------------------------------------------------------------ host
+
+/**
+ * Always composed on Home while the feature is on (cheap: it only prepares the wallpaper / glass inputs); the
+ * sheet itself is composed only while it is pulled down.
+ */
+@Composable
+fun NotificationCenterHost(state: NotificationCenterState, enabled: Boolean) {
+    if (!enabled) {
+        LaunchedEffect(Unit) { state.dragTo(0f) }
+        return
+    }
+    val context = LocalContext.current
+    val launcherSettings by LauncherSettings.get(context).state.collectAsState()
+    val activeGlassMode = resolveGlassMode(launcherSettings.effectiveGlassMode, Build.VERSION.SDK_INT, isLiquidGlassReady())
+    val wallpaper by rememberLockWallpaper("")
+    val backdrop = remember { LockBackdropState() }
+    // Same rule as the lock screen: only Frosted builds a blurred backdrop, Liquid samples the sharp wallpaper.
+    LaunchedEffect(wallpaper, launcherSettings.blurEffect, activeGlassMode) {
+        val source = wallpaper
+        backdrop.blurred = if (source == null || activeGlassMode != GlassMode.Frosted || !launcherSettings.blurEffect) {
+            null
+        } else {
+            withContext(Dispatchers.Default) { blurForGlass(source) }
+        }
+    }
+    val glassSource = remember(wallpaper, backdrop.blurred, activeGlassMode, launcherSettings.blurEffect) {
+        val sharp = wallpaper
+        if (sharp == null) null else {
+            val sampled = if (activeGlassMode == GlassMode.Frosted && launcherSettings.blurEffect) backdrop.blurred ?: sharp else sharp
+            val body = runCatching {
+                if (sampled.width == sharp.width && sampled.height == sharp.height) sampled
+                else Bitmap.createScaledBitmap(sampled.asAndroidBitmap(), sharp.width, sharp.height, true).asImageBitmap()
+            }.getOrNull()
+            if (body == null) null else GlassSource(
+                image = sampled,
+                downscale = ((sharp.width * LOCK_WALLPAPER_DOWNSCALE) / sampled.width).coerceAtLeast(1),
+                sharp = sharp,
+                sharpDownscale = LOCK_WALLPAPER_DOWNSCALE,
+                body = body,
+            )
+        }
+    }
+    val glassStyle = GlassStyle(
+        tintAlpha = launcherSettings.glassTint,
+        edge = launcherSettings.glassEdge,
+        mode = activeGlassMode,
+        refraction = launcherSettings.glassRefraction,
+        fallback = Color.White.copy(alpha = 0.14f),
+    )
+
+    val visible by remember(state) { derivedStateOf { state.visible } }
+
+    // An app opened from a notification / shortcut (or the screen turned off): the sheet is simply gone.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, state) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) state.dragTo(0f) }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    BackHandler(enabled = visible) { state.close() }
+
+    if (visible) {
+        val torch = rememberTorch(context)
+        NotificationCenterSheet(
+            state = state,
+            wallpaper = wallpaper,
+            glassSource = glassSource,
+            glassStyle = glassStyle,
+            torchOn = torch.on,
+            onTorch = torch.toggle,
+            onCamera = { openCamera(context); state.dragTo(0f) },
+            onOpenApp = { packages -> openShortcutApp(context, packages) },
+            onClose = { state.close() },
+        )
+    }
+}
+
+/** Faint outline of the swipe zone, only while the user is adjusting it in Settings. Never takes touches. */
+@Composable
+fun NotificationCenterGuide(topDp: Float, heightDp: Float) {
+    Box(
+        Modifier.fillMaxWidth().padding(top = topDp.dp).height(heightDp.dp).padding(horizontal = 10.dp)
+            .background(Color.Red.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
+            .border(1.5.dp, Color.Red.copy(alpha = 0.7f), RoundedCornerShape(18.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Area geser Notification Center", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+    }
+}
+
+// ------------------------------------------------------------------------------------------ sheet
+
+private const val NC_REF_WIDTH_DP = 390f
+private const val NC_REF_HEIGHT_DP = 844f
+private const val NC_MIN_SCALE = 0.72f
+private const val NC_MAX_SCALE = 1.35f
+/** Same free space at the top as the lock screen keeps for the Dynamic Island overlay. */
+private const val NC_TOP_SAFE_DP = 54f
+
+@Composable
+private fun NotificationCenterSheet(
+    state: NotificationCenterState,
+    wallpaper: ImageBitmap?,
+    glassSource: GlassSource?,
+    glassStyle: GlassStyle,
+    torchOn: Boolean,
+    onTorch: () -> Unit,
+    onCamera: () -> Unit,
+    onOpenApp: (List<String>) -> Boolean,
+    onClose: () -> Unit,
+) {
+    val base = LocalDensity.current
+    BoxWithConstraints(
+        Modifier.fillMaxSize()
+            .graphicsLayer {
+                val f = state.fraction
+                // The sheet hangs from the top edge and slides down; its bottom corners round while it is not fully open.
+                translationY = -(1f - f) * size.height
+                val radius = ((1f - f) * 14f).coerceIn(0f, 1f) * 44.dp.toPx()
+                shape = liftedSheetShape(radius)
+                clip = true
+            }
+            .background(Color.Black)
+            // Takes every touch while visible, so nothing on Home underneath reacts.
+            .notificationCenterClose(state),
+    ) {
+        val scale = minOf(maxWidth.value / NC_REF_WIDTH_DP, maxHeight.value / NC_REF_HEIGHT_DP).coerceIn(NC_MIN_SCALE, NC_MAX_SCALE)
+        val scaled = Density(base.density * scale, fontScale = base.fontScale.coerceIn(0.85f, 1.15f))
+        CompositionLocalProvider(
+            LocalDensity provides scaled,
+            LocalGlassSource provides glassSource,
+            LocalGlassStyle provides glassStyle,
+        ) {
+            NotificationCenterContent(state, wallpaper, torchOn, onTorch, onCamera, onOpenApp, onClose)
+        }
+    }
+}
+
+/** A copy of the lock screen's content (see LockScreenRoot), minus PIN, unlock, AOD and the unlock animation. */
+@Composable
+private fun NotificationCenterContent(
+    state: NotificationCenterState,
+    wallpaper: ImageBitmap?,
+    torchOn: Boolean,
+    onTorch: () -> Unit,
+    onCamera: () -> Unit,
+    onOpenApp: (List<String>) -> Boolean,
+    onClose: () -> Unit,
+) {
+    val reportedTop = maxOf(
+        WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+        WindowInsets.displayCutout.asPaddingValues().calculateTopPadding(),
+    )
+    val islandClearance = (NC_TOP_SAFE_DP.dp - reportedTop).coerceAtLeast(0.dp)
+    val context = LocalContext.current
+    val prefs by LockScreenPreferences.state.collectAsState()
+    val mediaList by MediaRepo.items.collectAsState()
+    val notifications by NotifListener.items.collectAsState()
+    var clockBounds by remember { mutableStateOf(Rect.Zero) }
+    val subjectLayer by rememberSubjectLayer()
+    val battery = rememberBattery(context)
+    val preset = LockPreset.from(prefs.preset)
+    val weather = rememberLockWeather()
+    var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
+    var expanded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            currentTime = LocalDateTime.now()
+            delay(1_000L)
+        }
+    }
+    LaunchedEffect(notifications.size) { if (notifications.size <= 1) expanded = false }
+
+    val clock = remember(currentTime.hour, currentTime.minute, prefs.is24Hour) { clockParts(currentTime.hour, currentTime.minute, is24Hour = true) }
+    val dateText = remember(currentTime.toLocalDate(), prefs.datePattern) {
+        val locale = Locale.getDefault()
+        SimpleDateFormat(prefs.datePattern, locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
+    }
+    val presetDate = remember(currentTime.toLocalDate()) { SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date()) }
+    val dayName = remember(currentTime.toLocalDate()) {
+        SimpleDateFormat("EEEE", Locale.getDefault()).format(Date()).replaceFirstChar { it.titlecase(Locale.getDefault()) }
+    }
+    val media = mediaList.firstOrNull { it.playing } ?: mediaList.firstOrNull()
+    // The depth-effect PNG only shows while the sheet is completely open (it must not follow the pull).
+    val subjectAlpha by remember(state) { derivedStateOf { if (state.fraction >= 0.995f) 1f else 0f } }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val screenHeight = maxHeight
+        if (wallpaper != null) {
+            Image(
+                wallpaper, null, Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+            )
+        }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
+                ),
+            ),
+        )
+        Column(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(8.dp + islandClearance + prefs.clockOffsetY.dp))
+            if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
+                Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.height(6.dp))
+                if (prefs.showDate) {
+                    LockDate(dateText, fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_date))
+                    Spacer(Modifier.height(4.dp))
+                }
+                if (prefs.clockStyle == "minimal") {
+                    GlassClock(
+                        clock.text,
+                        prefs.clockBrightness,
+                        Modifier.fillMaxWidth().height(124.dp).padding(vertical = 8.dp)
+                            .onGloballyPositioned { c -> if (state.fraction >= 0.995f) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
+                        fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock),
+                        tint = lockClockTint(prefs.clockTint),
+                    )
+                } else {
+                    GlassClock(
+                        clock.text, prefs.clockBrightness,
+                        Modifier.fillMaxWidth(DEFAULT_CLOCK_WIDTH_FRACTION)
+                            .height(screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION * (if (expanded) (0.24f / 0.36f) else 1f))
+                            .onGloballyPositioned { c -> if (state.fraction >= 0.995f) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
+                        fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock),
+                        tint = lockClockTint(prefs.clockTint),
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+            } else {
+                PresetHeader(preset, presetDate, onClose, prefs)
+                Spacer(Modifier.height(6.dp))
+                PresetBody(
+                    preset,
+                    PresetData(clock, battery.first, battery.second, weather, dayName, remember { deviceTypeName(context) }),
+                    prefs,
+                )
+            }
+            LockFeed(
+                media = if (prefs.showMusic) media else null,
+                notifications = if (prefs.showNotifications) notifications else emptyList(),
+                expanded = expanded,
+                notificationStyle = prefs.notificationStyle,
+                onExpandedChange = { expanded = it },
+                modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+            )
+            if (preset == LockPreset.IOS_GLASS) {
+                LockBottomControls(
+                    notificationCount = notifications.size,
+                    torchOn = torchOn,
+                    batteryLevel = battery.first,
+                    charging = battery.second,
+                    onTorch = onTorch,
+                    onCamera = onCamera,
+                    onNotifications = { if (notifications.size > 1) expanded = !expanded },
+                    onOpenApp = { packages -> if (onOpenApp(packages)) onClose() },
+                    showHello = prefs.showHello,
+                    shortcutApp1 = prefs.shortcutApp1,
+                    shortcutApp2 = prefs.shortcutApp2,
+                    showBattery = prefs.showWidgets,
+                )
+            } else {
+                PresetBottomControls(
+                    preset = preset,
+                    notificationCount = notifications.size,
+                    owner = prefs.ownerName.ifBlank { remember { deviceTypeName(context) } },
+                    torchOn = torchOn,
+                    onTorch = onTorch,
+                    onCamera = onCamera,
+                    onNotifications = { if (notifications.size > 1) expanded = !expanded },
+                )
+            }
+        }
+        val layer = subjectLayer
+        if (layer != null && !clockBounds.isEmpty) {
+            SubjectLayerForeground(layer, clockBounds, alpha = subjectAlpha, offsetY = 0f)
+        }
+    }
+}
+
+private fun ncFontRes(id: String, fallback: Int): Int = when (id) {
+    "sf" -> R.font.lock_sf_ui
+    "rothe" -> R.font.lock_rothefight
+    "disclaimer" -> R.font.lock_disclaimer
+    "hy" -> R.font.lock_hywenhei
+    else -> fallback
+}
+
+// ------------------------------------------------------------------------------------------ actions
+
+private class TorchControl(val on: Boolean, val toggle: () -> Unit)
+
+/** Flashlight state + toggle for the sheet's flashlight button. Stays as it is when the sheet is put away. */
+@Composable
+private fun rememberTorch(context: Context): TorchControl {
+    var on by remember { mutableStateOf(false) }
+    val manager = remember { context.getSystemService(CameraManager::class.java) }
+    val torchId = remember {
+        runCatching {
+            manager.cameraIdList.firstOrNull { id ->
+                manager.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+        }.getOrNull()
+    }
+    DisposableEffect(manager) {
+        val callback = object : CameraManager.TorchCallback() {
+            override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+                if (cameraId == torchId || torchId == null) on = enabled
+            }
+
+            override fun onTorchModeUnavailable(cameraId: String) {
+                if (cameraId == torchId) on = false
+            }
+        }
+        runCatching { manager.registerTorchCallback(callback, Handler(Looper.getMainLooper())) }
+        onDispose { runCatching { manager.unregisterTorchCallback(callback) } }
+    }
+    return TorchControl(on) {
+        val id = torchId
+        if (id == null) android.widget.Toast.makeText(context, "HP ini tidak punya senter", android.widget.Toast.LENGTH_SHORT).show()
+        else runCatching { manager.setTorchMode(id, !on) }
+            .onFailure { android.widget.Toast.makeText(context, "Senter sedang dipakai", android.widget.Toast.LENGTH_SHORT).show() }
+    }
+}
+
+private fun openCamera(context: Context) {
+    val attempts = listOf(
+        Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
+        Intent(MediaStore.ACTION_IMAGE_CAPTURE),
+    )
+    val started = attempts.any { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
+    if (!started) android.widget.Toast.makeText(context, "Aplikasi kamera tidak ditemukan", android.widget.Toast.LENGTH_SHORT).show()
+}
+
+/** The device is already unlocked, so a shortcut just opens the first installed app of [packages]. */
+private fun openShortcutApp(context: Context, packages: List<String>): Boolean {
+    if (packages.isEmpty()) return false
+    val intent = packages.firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
+    if (intent == null) {
+        android.widget.Toast.makeText(context, "Aplikasi belum terpasang", android.widget.Toast.LENGTH_SHORT).show()
+        return false
+    }
+    return runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+}
