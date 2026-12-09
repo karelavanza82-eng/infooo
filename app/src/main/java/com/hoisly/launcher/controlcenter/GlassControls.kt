@@ -46,7 +46,8 @@ internal fun GlassSlider(
     val trackHeight = 16.dp
     val thumb = 28.dp
     BoxWithConstraints(modifier.fillMaxWidth().height(thumb + 8.dp)) {
-        val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
+        val totalWidth = maxWidth
+        val widthPx = with(LocalDensity.current) { totalWidth.toPx() }
         val thumbPx = with(LocalDensity.current) { thumb.toPx() }
         fun valueAt(x: Float): Float {
             val usable = (widthPx - thumbPx).coerceAtLeast(1f)
@@ -63,7 +64,7 @@ internal fun GlassSlider(
                     .glass(CircleShape, tint = Color.White.copy(alpha = 0.07f), profile = GlassProfile.Tile),
             )
             // filled part
-            val fillWidth: Dp = thumb / 2 + (maxWidth - thumb) * fraction
+            val fillWidth: Dp = thumb / 2 + (totalWidth - thumb) * fraction
             Box(
                 Modifier.align(androidx.compose.ui.Alignment.CenterStart).width(fillWidth).height(trackHeight)
                     .glass(CircleShape, tint = Color.White.copy(alpha = 0.30f), profile = GlassProfile.Tile),
