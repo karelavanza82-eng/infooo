@@ -75,19 +75,21 @@ internal object MediaWidgetBridge {
     }
 
     /** A tap at [x], [y] (0..1 over the widget): the play button toggles playback, anywhere else opens the player. */
-    fun onTap(x: Float, y: Float) {
+    fun onTap(x: Float, y: Float, wide: Boolean = false) {
         val context = appContext ?: return
         val current = mutable.value
         val playing = current.playing
         when {
             !current.access -> context.startQuietly(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             playing == null -> Unit
-            x > PLAY_ZONE && y > PLAY_ZONE -> playing.playPause()
+            wide && x > WIDE_PLAY_ZONE && y < 0.62f -> playing.playPause()
+            !wide && x > PLAY_ZONE && y > PLAY_ZONE -> playing.playPause()
             else -> playing.openPlayer(context)
         }
     }
 
     private const val PLAY_ZONE = 0.58f
+    private const val WIDE_PLAY_ZONE = 0.80f
 }
 
 @Composable

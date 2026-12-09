@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
  * The lettering is drawn here as plain Bézier curves (no font file), so it scales cleanly and can be animated.
  */
 @Composable
-fun LockHelloWidget(modifier: Modifier = Modifier, color: Color = Color.White, height: Dp = 54.dp) {
+fun LockHelloWidget(modifier: Modifier = Modifier, color: Color = Color.White, height: Dp = 58.dp) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) { progress.animateTo(1f, tween(1100, delayMillis = 150, easing = LinearOutSlowInEasing)) }
     val width = height * (HELLO_W / HELLO_H)
@@ -42,11 +42,11 @@ fun LockHelloWidget(modifier: Modifier = Modifier, color: Color = Color.White, h
         val drawn = Path()
         measure.getSegment(0f, measure.length * progress.value, drawn, true)
         drawPath(
-            drawn, color = color.copy(alpha = 0.96f),
-            style = Stroke(width = 3.3f * k, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            drawn, color = color,
+            style = Stroke(width = 8.2f * k, cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
         // keep Offset import used for the start dot while nothing is drawn yet
-        if (progress.value <= 0f) drawCircle(color, radius = 1.6f * k, center = Offset(HELLO_SEGMENTS.first()[0] * k, HELLO_SEGMENTS.first()[1] * k))
+        if (progress.value <= 0f) drawCircle(color, radius = 4.1f * k, center = Offset(HELLO_SEGMENTS.first()[0] * k, HELLO_SEGMENTS.first()[1] * k))
     }
 }
 

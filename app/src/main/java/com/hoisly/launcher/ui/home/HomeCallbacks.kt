@@ -79,7 +79,7 @@ internal fun widgetCallbacks(
             WidgetKind.Weather -> actions.openWeatherSettings()
             WidgetKind.Photo -> if (entry.photo == null) actions.pickWidgetPhoto(entry.id) else actions.openWidgetPhoto(entry.id)
             WidgetKind.Battery -> actions.openBatterySettings()
-            WidgetKind.Music -> MediaWidgetBridge.onTap(position.x, position.y)
+            WidgetKind.Music -> MediaWidgetBridge.onTap(position.x, position.y, wide = entry.size != WidgetSize.Small)
             WidgetKind.Suggestions -> suggestionAt(entry, environment.suggestions, position)?.let { actions.launch(it, bounds) }
             // Tap a quote to write your own text.
             WidgetKind.Quote -> vm.quoteEdit.value = entry.id

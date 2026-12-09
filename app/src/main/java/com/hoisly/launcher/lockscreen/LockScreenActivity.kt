@@ -149,6 +149,7 @@ class LockScreenActivity : ComponentActivity() {
         // Once Android has really unlocked the device, this surface is no longer needed.
         ScreenStateController.addListener(screenListener)
         if (intent?.getBooleanExtra(EXTRA_EDIT, false) == true) settingsSignal = 1
+        pinSetup = pinSetupOf(intent)
         setContent {
             HoislyLockScreen(
                 actions = LockActions(
@@ -161,9 +162,17 @@ class LockScreenActivity : ComponentActivity() {
                 settingsSignal = settingsSignal,
                 exit = unlockExit,
                 onExitDone = { closeNow() },
+                pinSetup = pinSetup,
+                // Back to Settings once the PIN was created, changed, removed or the pad was dismissed.
+                onPinSetupDone = { pinSetup = null; finishAndRemoveTask() },
             )
         }
     }
+
+    private var pinSetup by mutableStateOf<PinSetupAction?>(null)
+
+    private fun pinSetupOf(intent: Intent?): PinSetupAction? =
+        intent?.getStringExtra(EXTRA_PIN_SETUP)?.let { name -> PinSetupAction.entries.firstOrNull { it.name == name } }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -171,6 +180,7 @@ class LockScreenActivity : ComponentActivity() {
         // A system start (screen on) is not a preview; Settings sets the flag explicitly.
         preview = isPreviewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_EDIT, false)) settingsSignal += 1
+        pinSetupOf(intent)?.let { pinSetup = it }
     }
 
     override fun onResume() {
@@ -275,7 +285,8 @@ class LockScreenActivity : ComponentActivity() {
     }
 
     private fun isPreviewIntent(intent: Intent?): Boolean =
-        intent?.getBooleanExtra(EXTRA_PREVIEW, false) == true || intent?.getBooleanExtra(EXTRA_EDIT, false) == true
+        intent?.getBooleanExtra(EXTRA_PREVIEW, false) == true || intent?.getBooleanExtra(EXTRA_EDIT, false) == true ||
+            intent?.hasExtra(EXTRA_PIN_SETUP) == true
 
     companion object {
         /** Set by Settings: show the lock screen even though the device is unlocked. */
@@ -283,6 +294,9 @@ class LockScreenActivity : ComponentActivity() {
 
         /** Starts the lock screen with its small settings sheet (wallpaper + clock brightness) open. */
         const val EXTRA_EDIT = "com.hoisly.launcher.lockscreen.EXTRA_EDIT"
+
+        /** Set by Settings: open the passcode pad to create / change / remove the PIN (value = [PinSetupAction] name). */
+        const val EXTRA_PIN_SETUP = "com.hoisly.launcher.lockscreen.EXTRA_PIN_SETUP"
 
         /** Longest the lock screen waits for its half of the unlock animation before closing anyway. */
         private const val EXIT_SAFETY_MS = 1_200L

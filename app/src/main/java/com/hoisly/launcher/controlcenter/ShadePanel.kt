@@ -453,28 +453,20 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
         Text("Gaya latar", color = label, fontSize = 13.us)
         Row(horizontalArrangement = Arrangement.spacedBy(8.u)) {
             listOf("Jernih" to 0, "Glass" to 1, "Solid" to 2).forEach { (name, index) ->
-                Text(name, color = if (value.backgroundMode == index) Color.White else muted,
-                    modifier = Modifier.clip(RoundedCornerShape(50))
-                        .background(if (value.backgroundMode == index) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.07f))
-                        .clickable { update { it.copy(backgroundMode = index) } }
-                        .padding(horizontal = 12.u, vertical = 8.u), fontSize = 12.us)
+                GlassChip(name, value.backgroundMode == index, 12f, { update { it.copy(backgroundMode = index) } }, Modifier.swipeExempt())
             }
         }
         Text("Blur · ${(value.blurIntensity * 100).toInt()}%", color = label, fontSize = 13.us)
-        Slider(value.blurIntensity, { v -> update { it.copy(blurIntensity = v) } }, Modifier.swipeExempt(), valueRange = 0f..1f)
+        GlassSlider(value.blurIntensity, { v -> update { it.copy(blurIntensity = v) } }, 0f..1f, Modifier.swipeExempt())
         Text("Transparansi panel · ${((1f - value.panelOpacity) * 100).toInt()}%", color = label, fontSize = 13.us)
-        Slider(value.panelOpacity, { v -> update { it.copy(panelOpacity = v) } }, Modifier.swipeExempt(), valueRange = 0.45f..1f)
+        GlassSlider(value.panelOpacity, { v -> update { it.copy(panelOpacity = v) } }, 0.45f..1f, Modifier.swipeExempt())
         Text("Gelapkan latar · ${(value.backgroundDim * 100).toInt()}%", color = label, fontSize = 13.us)
-        Slider(value.backgroundDim, { v -> update { it.copy(backgroundDim = v) } }, Modifier.swipeExempt(), valueRange = 0f..ControlCenterPreferences.MAX_DIM)
+        GlassSlider(value.backgroundDim, { v -> update { it.copy(backgroundDim = v) } }, 0f..ControlCenterPreferences.MAX_DIM, Modifier.swipeExempt())
 
         Text("Warna indikator", color = label, fontSize = 13.us)
         Row(horizontalArrangement = Arrangement.spacedBy(8.u)) {
             listOf("Auto", "Biru", "Hijau", "Oranye").forEachIndexed { index, name ->
-                Text(name, color = if (value.indicatorColor == index) Color.White else muted,
-                    modifier = Modifier.clip(RoundedCornerShape(50))
-                        .background(if (value.indicatorColor == index) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.07f))
-                        .clickable { update { it.copy(indicatorColor = index) } }
-                        .padding(horizontal = 9.u, vertical = 7.u), fontSize = 11.us)
+                GlassChip(name, value.indicatorColor == index, 11f, { update { it.copy(indicatorColor = index) } }, Modifier.swipeExempt())
             }
         }
 
@@ -489,15 +481,15 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
         if (advanced) {
             Text("Ukuran dan posisi", color = label, fontSize = 13.us, fontWeight = FontWeight.SemiBold)
             Text("Ukuran panel · ${(value.scale * 100).toInt()}%", color = label, fontSize = 12.us)
-            Slider(value.scale, { v -> update { it.copy(scale = v) } }, Modifier.swipeExempt(), valueRange = 0.75f..1.2f)
+            GlassSlider(value.scale, { v -> update { it.copy(scale = v) } }, 0.75f..1.2f, Modifier.swipeExempt())
             Text("Geser horizontal · ${value.offsetX.toInt()} dp", color = label, fontSize = 12.us)
-            Slider(value.offsetX, { v -> update { it.copy(offsetX = v) } }, Modifier.swipeExempt(), valueRange = -48f..48f)
+            GlassSlider(value.offsetX, { v -> update { it.copy(offsetX = v) } }, -48f..48f, Modifier.swipeExempt())
             Text("Geser vertikal · ${value.offsetY.toInt()} dp", color = label, fontSize = 12.us)
-            Slider(value.offsetY, { v -> update { it.copy(offsetY = v) } }, Modifier.swipeExempt(), valueRange = -48f..48f)
+            GlassSlider(value.offsetY, { v -> update { it.copy(offsetY = v) } }, -48f..48f, Modifier.swipeExempt())
             Text("Bulat sudut · ${value.panelCornerRadius.toInt()} dp", color = label, fontSize = 12.us)
-            Slider(value.panelCornerRadius, { v -> update { it.copy(panelCornerRadius = v) } }, Modifier.swipeExempt(), valueRange = 16f..48f)
+            GlassSlider(value.panelCornerRadius, { v -> update { it.copy(panelCornerRadius = v) } }, 16f..48f, Modifier.swipeExempt())
             Text("Panjang strip pembuka · ${value.handleLength.toInt()} dp", color = label, fontSize = 12.us)
-            Slider(value.handleLength, { v -> update { it.copy(handleLength = v) } }, Modifier.swipeExempt(), valueRange = ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH)
+            GlassSlider(value.handleLength, { v -> update { it.copy(handleLength = v) } }, ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH, Modifier.swipeExempt())
             Text("Reset pengaturan", color = Color.White, fontSize = 12.us,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.12f))
                     .clickable { ControlCenterPreferences.reset(context) }.padding(horizontal = 14.u, vertical = 8.u))

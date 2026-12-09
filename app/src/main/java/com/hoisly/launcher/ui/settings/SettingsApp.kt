@@ -36,7 +36,7 @@ enum class SettingsRoute {
     HiddenApps, AppIcons, AppNames, License, About, Weather, FinishSetup, Language,
     HomeIcons, DockIcons, FolderIcons, Folders,
     AppLibrary, LibraryPinned, LibraryCategories, LibraryCategory, Island,
-    Backup, StatusBar, HideStatusBar, Lab, LockScreen, ControlCenter, HomeSetups,
+    Backup, StatusBar, HideStatusBar, Lab, LockScreen, ControlCenter, HomeSetups, Keyboard,
 }
 
 /** Size settings page of each icon area. */
@@ -119,6 +119,7 @@ fun SettingsApp(vm: SettingsViewModel, actions: SettingsActions, initialRoute: S
             SettingsRoute.LockScreen -> LockScreenSettingsScreen(back)
             SettingsRoute.ControlCenter -> com.hoisly.launcher.controlcenter.ControlCenterAppearanceSettingsScreen(back)
             SettingsRoute.HomeSetups -> HomeSetupsScreen(vm, back)
+            SettingsRoute.Keyboard -> KeyboardSettingsScreen(back)
         }
     }
     }

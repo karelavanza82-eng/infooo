@@ -115,7 +115,15 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .then(if (entry.kind == WidgetKind.BoldClock) Modifier else Modifier.widgetBackground(entry, shape).clip(shape)),
+                    .then(
+                        when {
+                            entry.kind == WidgetKind.BoldClock -> Modifier
+                            // A photo card covers its whole area: a live glass shader behind it only adds tearing
+                            // while a Smart Stack slides, so it gets a plain clip.
+                            entry.kind == WidgetKind.Photo && entry.photo != null -> Modifier.clip(shape)
+                            else -> Modifier.widgetBackground(entry, shape).clip(shape)
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -138,7 +146,7 @@ private fun WidgetContent(entry: WidgetEntry) {
         WidgetKind.Photo -> PhotoWidget(entry)
         WidgetKind.Battery -> BatteryWidget()
         WidgetKind.Suggestions -> SuggestionsWidget(entry.size)
-        WidgetKind.Music -> MusicWidget()
+        WidgetKind.Music -> if (entry.size == WidgetSize.Small) MusicWidget() else MusicLyricsWidget()
         WidgetKind.Quote -> QuoteWidget(entry.size, entry.quoteText, entry.quoteAuthor)
         WidgetKind.SunProgress -> SunProgressWidget(entry.size)
         WidgetKind.Prayer -> PrayerWidget(entry.size)

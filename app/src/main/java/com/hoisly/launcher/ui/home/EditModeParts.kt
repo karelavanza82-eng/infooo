@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Widgets
@@ -63,6 +64,7 @@ fun EditTopBar(
     onWallpapers: () -> Unit,
     onManageWidgets: () -> Unit,
     onRemoveEmptyPages: () -> Unit,
+    onSavePreset: () -> Unit,
     performanceMode: Boolean,
     onPerformanceMode: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -88,6 +90,7 @@ fun EditTopBar(
                         onWallpapers = { menuOpen = false; onWallpapers() },
                         onManageWidgets = { menuOpen = false; onManageWidgets() },
                         onRemoveEmptyPages = { menuOpen = false; onRemoveEmptyPages() },
+                        onSavePreset = { menuOpen = false; onSavePreset() },
                         performanceMode = performanceMode,
                         // The menu closes so the switch-on effect plays on a clear screen.
                         onPerformanceMode = { on -> menuOpen = false; onPerformanceMode(on) },
@@ -127,6 +130,7 @@ private fun EditMenu(
     onWallpapers: () -> Unit,
     onManageWidgets: () -> Unit,
     onRemoveEmptyPages: () -> Unit,
+    onSavePreset: () -> Unit,
     performanceMode: Boolean,
     onPerformanceMode: (Boolean) -> Unit,
 ) {
@@ -144,6 +148,7 @@ private fun EditMenu(
         EditMenuRow(Icons.Rounded.Wallpaper, stringResource(R.string.edit_wallpapers), onWallpapers)
         EditMenuRow(Icons.Rounded.DeleteSweep, stringResource(R.string.edit_manage_widgets), onManageWidgets)
         EditMenuRow(Icons.Rounded.DeleteSweep, stringResource(R.string.edit_remove_empty_pages), onRemoveEmptyPages)
+        EditMenuRow(Icons.Rounded.Save, "Simpan preset", onSavePreset)
         EditMenuSwitchRow(Icons.Rounded.Speed, stringResource(R.string.edit_performance_mode), performanceMode, onPerformanceMode)
     }
 }
@@ -235,5 +240,43 @@ private fun DialogPill(text: String, color: Color, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = color, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+
+/** Asks for a preset name; shown from the Edit menu ("Simpan preset"). */
+@Composable
+fun SavePresetDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    val shape = ContinuousRoundedShape(28.dp)
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.width(320.dp).clip(shape).background(Color(0xF02C2C2E))
+                .shapeBorder(1.dp, Color.White.copy(alpha = 0.12f), shape).padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("Simpan preset", color = Tokens.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            Text("Home Screen, widget, foto widget, ikon, dan pengaturan disimpan sekaligus.", color = Tokens.TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(14.dp))
+            androidx.compose.foundation.text.BasicTextField(
+                value = name,
+                onValueChange = { name = it.take(40) },
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Tokens.TextPrimary, fontSize = 16.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                modifier = Modifier.fillMaxWidth().height(48.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.10f)).padding(horizontal = 18.dp),
+                decorationBox = { inner ->
+                    Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.CenterStart) {
+                        if (name.isEmpty()) Text("Nama preset", color = Tokens.TextSecondary, fontSize = 16.sp)
+                        inner()
+                    }
+                },
+            )
+            Spacer(Modifier.height(14.dp))
+            DialogPill("Simpan", if (name.isBlank()) Tokens.TextSecondary else Tokens.TextPrimary) { if (name.isNotBlank()) onSave(name) }
+            Spacer(Modifier.height(10.dp))
+            DialogPill(stringResource(R.string.action_cancel), Tokens.TextPrimary, onDismiss)
+        }
     }
 }

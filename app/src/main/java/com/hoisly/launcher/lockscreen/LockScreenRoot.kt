@@ -135,6 +135,9 @@ fun HoislyLockScreen(
     exit: UnlockExit? = null,
     /** Called once the lock half of the animation has finished; the Activity closes then. */
     onExitDone: () -> Unit = {},
+    /** Settings opened the lock screen straight on the passcode pad to create / change / remove the PIN. */
+    pinSetup: PinSetupAction? = null,
+    onPinSetupDone: () -> Unit = {},
 ) {
     val base = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
@@ -144,7 +147,7 @@ fun HoislyLockScreen(
         val scale = minOf(maxWidth.value / REF_WIDTH_DP, maxHeight.value / REF_HEIGHT_DP).coerceIn(MIN_SCALE, MAX_SCALE)
         val scaled = Density(base.density * scale, fontScale = base.fontScale.coerceIn(0.85f, 1.15f))
         CompositionLocalProvider(LocalDensity provides scaled) {
-            LockScreenContent(actions, torchOn, settingsSignal, exit, onExitDone)
+            LockScreenContent(actions, torchOn, settingsSignal, exit, onExitDone, pinSetup, onPinSetupDone)
         }
     }
 }
@@ -157,7 +160,7 @@ private const val MAX_SCALE = 1.35f
 private const val LOCK_TOP_SAFE_DP = 54f
 
 @Composable
-private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSignal: Int, exit: UnlockExit?, onExitDone: () -> Unit) {
+private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSignal: Int, exit: UnlockExit?, onExitDone: () -> Unit, pinSetup: PinSetupAction? = null, onPinSetupDone: () -> Unit = {}) {
     // Read here, before the content column consumes the insets (inside it they would read as 0).
     val reportedTop = maxOf(
         WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
@@ -191,7 +194,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     DisposableEffect(Unit) {
         onDispose { LockScreenPreferences.setAodActive(false) }
     }
-    var showPinGate by remember { mutableStateOf(false) }
+    var showPinGate by remember { mutableStateOf(pinSetup != null) }
+    LaunchedEffect(pinSetup) { if (pinSetup != null) showPinGate = true }
     // PIN OFF skips only the app-level PIN gate; it does not disable or replace Android Keyguard.
     // The existing lock-screen exit and Home hand-off still run through the normal unlock action.
     val requestUnlock = {
@@ -313,8 +317,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     // Keep the PIN canvas crisp; glass controls may sample their own backdrop,
                     // but the full-screen wallpaper must not inherit the notification blur.
                     wallpaper = wallpaper,
-                    onAuthenticated = { showPinGate = false; actions.unlock() },
-                    onDismiss = { showPinGate = false; actions.openApp(emptyList()) },
+                    onAuthenticated = { showPinGate = false; if (pinSetup != null) onPinSetupDone() else actions.unlock() },
+                    onDismiss = { showPinGate = false; if (pinSetup != null) onPinSetupDone() else actions.openApp(emptyList()) },
+                    setup = pinSetup,
                 )
             } else {
             Crossfade(

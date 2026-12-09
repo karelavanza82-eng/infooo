@@ -40,6 +40,16 @@ import org.iosclone.keyboard.emoji.EmojiTextView
 class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The keyboard settings live in Hoisly's own settings (same glass, no accent colour): open them there.
+        val forwarded = runCatching {
+            startActivity(
+                android.content.Intent()
+                    .setClassName(this, "com.hoisly.launcher.SettingsActivity")
+                    .putExtra("com.hoisly.launcher.extra.ROUTE", "keyboard"),
+            )
+        }.isSuccess
+        if (forwarded) { finish(); return }
+        // Standalone fallback (the keyboard installed without the launcher).
         setContent { MaterialTheme { EmojiSettings() } }
     }
 }

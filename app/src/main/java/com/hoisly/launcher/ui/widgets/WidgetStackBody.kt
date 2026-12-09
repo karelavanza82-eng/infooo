@@ -104,6 +104,13 @@ fun WidgetStackBody(
         }
     }
 
+    // Decode every photo of the stack up front so neighbours are ready before the first swipe frame.
+    val photoContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(entry.items.map { it.id }) {
+        entry.items.filterIsInstance<WidgetEntry>().filter { it.kind == WidgetKind.Photo && it.photo != null }
+            .forEach { com.hoisly.launcher.data.WidgetPhotos.load(photoContext, it.id) }
+    }
+
     val origin = remember { floatArrayOf(0f, 0f) }
     Box(
         modifier
@@ -132,6 +139,8 @@ fun WidgetStackBody(
                     // and transient double-images during quick Smart Stack swipes.
                     .graphicsLayer {
                         if (photoPage) {
+                            // Own offscreen layer: the photo moves as one flat texture, never re-blended per frame.
+                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                             scaleX = 1f
                             scaleY = 1f
                             alpha = 1f

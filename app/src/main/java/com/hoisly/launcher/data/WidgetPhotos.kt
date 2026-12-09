@@ -45,6 +45,9 @@ object WidgetPhotos {
         }.getOrDefault(false)
     }
 
+    /** The decoded photo if it is already in memory (no disk, no suspension): lets a card draw it on its first frame. */
+    fun cached(widgetId: String): Bitmap? = bitmapCache.get(widgetId)
+
     suspend fun load(context: Context, widgetId: String): Bitmap? = withContext(Dispatchers.IO) {
         bitmapCache.get(widgetId) ?: file(context, widgetId).takeIf { it.exists() }?.let { image ->
             BitmapFactory.decodeFile(image.path)?.also { bitmapCache.put(widgetId, it) }

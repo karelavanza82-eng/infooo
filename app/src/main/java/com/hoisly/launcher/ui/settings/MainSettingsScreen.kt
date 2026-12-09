@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.ViewModule
@@ -151,11 +152,10 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
         } }
         item { SettingsMenuRow(Icons.Rounded.Tune, pick(indo, "Strip & Recent Apps", "Strips & Recent Apps"), pick(indo, "Atur strip Control Center dan aplikasi terbaru", "Configure Control Center and Recent Apps strips"), T.Teal) { navigate(SettingsRoute.ControlCenter) } }
         item { SettingsMenuRow(Icons.Rounded.Lock, "Lock Screen", pick(indo, "Wallpaper, jam, widget, dan PIN", "Wallpaper, clock, widgets and PIN"), T.Indigo) { navigate(SettingsRoute.LockScreen) } }
-        item { SettingsMenuRow(Icons.Rounded.Keyboard, pick(indo, "Keyboard", "Keyboard"), pick(indo, "Pengaturan Hoisly Keyboard", "Hoisly Keyboard settings"), T.Blue) {
-            context.startActivity(Intent().setClassName(context, "org.iosclone.keyboard.settings.SettingsActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } }
+        item { SettingsMenuRow(Icons.Rounded.Keyboard, pick(indo, "Keyboard", "Keyboard"), pick(indo, "Pengaturan Hoisly Keyboard", "Hoisly Keyboard settings"), T.Blue) { navigate(SettingsRoute.Keyboard) } }
         item { KeyboardThemeCard(indo); Spacer(Modifier.height(9.dp)) }
         item { SettingsMenuRow(Icons.Rounded.Backup, stringResource(R.string.backup_title), pick(indo, "Simpan dan pulihkan pengaturan", "Save and restore settings"), T.Green) { navigate(SettingsRoute.Backup) } }
+        item { SettingsMenuRow(Icons.Rounded.Save, "Preset Hoisly", pick(indo, "Simpan dan terapkan tampilan lengkap sekali tap", "Save and apply a full look in one tap"), T.Orange) { navigate(SettingsRoute.HomeSetups) } }
 
         item { SimpleSettingsHeader(pick(indo, "Layar Utama", "Home Screen")) }
         item { SettingsMenuRow(Icons.Rounded.Dock, stringResource(R.string.row_home_screen), pick(indo, "Dock, halaman, dan tampilan layar utama", "Dock, pages and home screen appearance"), T.Purple) { navigate(SettingsRoute.HomeScreen) } }
@@ -391,9 +391,11 @@ private fun settingsSearchEntries(
         entry(Icons.Rounded.Lock, "Lock Screen", pick(indo, "Wallpaper, jam, widget, dan PIN", "Wallpaper, clock, widgets and PIN"), T.Indigo,
             "lockscreen layar kunci jam wallpaper widget pin aod always on display notifikasi senter") { navigate(SettingsRoute.LockScreen) },
         entry(Icons.Rounded.Keyboard, "Keyboard", pick(indo, "Pengaturan Hoisly Keyboard", "Hoisly Keyboard settings"), T.Blue,
-            "keyboard papan ketik tema emoji getar suara") { activity("org.iosclone.keyboard.settings.SettingsActivity") },
+            "keyboard papan ketik tema emoji getar suara") { navigate(SettingsRoute.Keyboard) },
         entry(Icons.Rounded.Backup, stringResource(R.string.backup_title), pick(indo, "Simpan dan pulihkan pengaturan", "Save and restore settings"), T.Green,
             "backup cadangan pulihkan restore ekspor impor kode tampilan look code") { navigate(SettingsRoute.Backup) },
+        entry(Icons.Rounded.Save, "Preset Hoisly", pick(indo, "Simpan dan terapkan tampilan lengkap sekali tap", "Save and apply a full look in one tap"), T.Orange,
+            "preset setup simpan terapkan tampilan layout icon pack foto widget tema look") { navigate(SettingsRoute.HomeSetups) },
         entry(Icons.Rounded.Dock, stringResource(R.string.row_home_screen), pick(indo, "Dock, halaman, dan tampilan layar utama", "Dock, pages and home screen appearance"), T.Purple,
             "home layar utama dock halaman page setup simpan setup widget badge label") { navigate(SettingsRoute.HomeScreen) },
         entry(Icons.Rounded.GridView, stringResource(R.string.row_grid), pick(indo, "Jumlah kolom dan baris", "Columns and rows"), T.Indigo,

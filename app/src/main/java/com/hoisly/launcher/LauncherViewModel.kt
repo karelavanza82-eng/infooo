@@ -305,6 +305,31 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     // region Edit mode, menus, folders
 
+    private val homeSetupStore = com.hoisly.launcher.data.HomeSetupStore(app)
+
+    /** Result text of the last "Simpan preset" from the Home Screen edit menu (shown as a toast). */
+    val presetMessage = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    /** Saves the whole current Home Screen (layout, widgets, photos, icons, settings) as a named preset. */
+    fun saveHomePreset(name: String) {
+        val clean = name.trim()
+        val current = layout.value
+        if (clean.isEmpty()) { presetMessage.value = "Masukkan nama preset dulu."; return }
+        if (current == null) { presetMessage.value = "Home Screen belum siap dimuat."; return }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val resolved = current.syncedWith(repository.snapshot.value, settings.state.value)
+                val preview = com.hoisly.launcher.data.HomeSetupPreviewRenderer.render(getApplication(), resolved, repository.apps.value)
+                try { homeSetupStore.save(clean, resolved, store.legacyGrid(), preview, settings.exportValues()) }
+                finally { preview.recycle() }
+            }.onSuccess {
+                presetMessage.value = "Preset \"$clean\" tersimpan."
+            }.onFailure { e ->
+                presetMessage.value = "Gagal menyimpan preset: ${e.message ?: "kesalahan tidak diketahui"}"
+            }
+        }
+    }
+
     /** iOS "jiggle mode"; false (and nothing happens) while the layout is locked. */
     fun enterEditMode(): Boolean {
         closeMenu()

@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,6 +77,17 @@ internal fun HomeOverlays(
     val widgetManager by vm.widgetManager.collectAsStateWithLifecycle()
     val editingStack by vm.stacks.editing.collectAsStateWithLifecycle()
 
+    var savePresetOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val presetMessage by vm.presetMessage.collectAsStateWithLifecycle()
+    val toastContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(presetMessage) {
+        presetMessage?.let { android.widget.Toast.makeText(toastContext, it, android.widget.Toast.LENGTH_LONG).show(); vm.presetMessage.value = null }
+    }
+    if (savePresetOpen) SavePresetDialog(
+        onSave = { n -> savePresetOpen = false; vm.saveHomePreset(n) },
+        onDismiss = { savePresetOpen = false },
+    )
+
     AnimatedVisibility(
         visible = editMode,
         enter = fadeIn(Motion.fade()),
@@ -91,6 +103,7 @@ internal fun HomeOverlays(
             onWallpapers = actions::openWallpaperPicker,
             onManageWidgets = vm::openWidgetManager,
             onRemoveEmptyPages = vm::removeEmptyPages,
+            onSavePreset = { savePresetOpen = true },
             performanceMode = LocalSettingsState.current.performanceMode,
             onPerformanceMode = { on ->
                 vm.settings.update { it.copy(performanceMode = on) }

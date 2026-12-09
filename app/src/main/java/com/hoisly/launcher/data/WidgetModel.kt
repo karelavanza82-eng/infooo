@@ -30,7 +30,7 @@ enum class WidgetKind(val sizes: List<WidgetSize>) {
     Battery(listOf(WidgetSize.Small)),
     Suggestions(listOf(WidgetSize.Small, WidgetSize.Medium)),
     /** Now Playing: the song of the active media session with a play/pause button. */
-    Music(listOf(WidgetSize.Small)),
+    Music(listOf(WidgetSize.Small, WidgetSize.Medium)),
     /** A short quote that changes every day; tap it to write your own text (offline). */
     Quote(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
     /** Live countdown to sunrise / sunset with the sun's path of today (offline, from the weather place). */

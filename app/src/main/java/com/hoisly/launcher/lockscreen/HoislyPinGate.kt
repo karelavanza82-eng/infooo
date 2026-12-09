@@ -32,18 +32,43 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
+/** What Settings asks the lock screen's passcode pad to do. */
+enum class PinSetupAction { Create, Change, Reset }
+
 /**
  * Hoisly PIN gate styled with the launcher's shared Liquid Glass renderer.
  * This is an app-level gate only; it is not a replacement for Android Keyguard.
  */
 @Composable
-fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismiss: () -> Unit) {
+fun HoislyPinGate(
+    wallpaper: ImageBitmap?,
+    onAuthenticated: () -> Unit,
+    onDismiss: () -> Unit,
+    /** Set when Settings sends the user here to create, change or remove the PIN; null for a normal unlock. */
+    setup: PinSetupAction? = null,
+) {
     val context = LocalContext.current
     val configured = remember { HoislyPinSecurity.isConfigured(context) }
+    // In setup mode an existing PIN is asked first (change / reset); creating a new one starts at "Create".
+    val needsOld = setup != null && configured
+    var verifiedOld by remember { mutableStateOf(!needsOld) }
     var firstPin by remember { mutableStateOf("") }
     var entered by remember { mutableStateOf("") }
-    var title by remember { mutableStateOf(if (configured) "Enter Passcode" else "Create Passcode") }
-    var subtitle by remember { mutableStateOf(if (configured) "Enter your passcode to unlock" else "Choose a passcode to protect Hoisly") }
+    var title by remember {
+        mutableStateOf(when {
+            setup != null && needsOld -> "Enter Old Passcode"
+            setup != null || !configured -> "Create Passcode"
+            else -> "Enter Passcode"
+        })
+    }
+    var subtitle by remember {
+        mutableStateOf(when {
+            setup == PinSetupAction.Reset -> "Enter your current passcode to remove it"
+            setup != null && needsOld -> "Enter your current passcode first"
+            setup != null || !configured -> "Choose a passcode to protect Hoisly"
+            else -> "Enter your passcode to unlock"
+        })
+    }
     var confirm by remember { mutableStateOf(false) }
     var failed by remember { mutableIntStateOf(0) }
     val shake = remember { Animatable(0f) }
@@ -98,7 +123,20 @@ fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismis
         if (authenticationStarted || entered.length >= 4) return
         entered += digit
         if (entered.length == 4) {
-            if (!configured) {
+            if (setup != null && !verifiedOld) {
+                if (HoislyPinSecurity.verify(context, entered)) {
+                    if (setup == PinSetupAction.Reset) {
+                        HoislyPinSecurity.clear(context)
+                        HoislyPinSecurity.setEnabled(context, false)
+                        completeAuthentication()
+                    } else {
+                        verifiedOld = true
+                        entered = ""
+                        title = "Create Passcode"
+                        subtitle = "Enter your new passcode"
+                    }
+                } else reject("Incorrect passcode. Please try again.")
+            } else if (setup != null || !configured) {
                 if (!confirm) {
                     firstPin = entered
                     entered = ""
@@ -107,6 +145,7 @@ fun HoislyPinGate(wallpaper: ImageBitmap?, onAuthenticated: () -> Unit, onDismis
                     subtitle = "Enter your passcode again"
                 } else if (entered == firstPin) {
                     HoislyPinSecurity.setPin(context, entered)
+                    if (setup != null) HoislyPinSecurity.setEnabled(context, true)
                     completeAuthentication()
                 } else {
                     firstPin = ""

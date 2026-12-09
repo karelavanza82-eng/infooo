@@ -127,8 +127,13 @@ private const val LOW_BATTERY = 20
 @Composable
 internal fun PhotoWidget(entry: WidgetEntry) {
     val context = LocalContext.current
-    val image: ImageBitmap? by produceState<ImageBitmap?>(null, entry.id, entry.photo) {
-        value = if (entry.photo == null) null else WidgetPhotos.load(context, entry.id)?.asImageBitmap()
+    // Starts from the in-memory copy so a card that just slid into a Smart Stack draws the photo on its very first
+    // frame instead of flashing the placeholder (that flash looked like glitching while swiping).
+    val image: ImageBitmap? by produceState<ImageBitmap?>(
+        if (entry.photo == null) null else WidgetPhotos.cached(entry.id)?.asImageBitmap(), entry.id, entry.photo,
+    ) {
+        val loaded = if (entry.photo == null) null else WidgetPhotos.load(context, entry.id)?.asImageBitmap()
+        if (loaded != null || entry.photo == null) value = loaded
     }
     val photo = image
     if (photo != null) {

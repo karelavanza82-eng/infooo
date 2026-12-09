@@ -82,7 +82,11 @@ class SettingsActivity : ComponentActivity(), SettingsActions {
 
         val iconSizePx = (Tokens.IconSize.value * resources.displayMetrics.density).roundToInt()
         val iconLoader = IconLoader(this, iconSizePx, vm.settings)
-        val initialRoute = SettingsRoute.Weather.takeIf { intent.getStringExtra(EXTRA_ROUTE) == ROUTE_WEATHER }
+        val initialRoute = when (intent.getStringExtra(EXTRA_ROUTE)) {
+            ROUTE_WEATHER -> SettingsRoute.Weather
+            ROUTE_KEYBOARD -> SettingsRoute.Keyboard
+            else -> null
+        }
 
         setContent {
             val settings by vm.settings.state.collectAsStateWithLifecycle()
@@ -196,5 +200,6 @@ class SettingsActivity : ComponentActivity(), SettingsActions {
         /** Opens settings on a given screen, e.g. from a widget. */
         const val EXTRA_ROUTE: String = "com.hoisly.launcher.extra.ROUTE"
         const val ROUTE_WEATHER: String = "weather"
+        const val ROUTE_KEYBOARD: String = "keyboard"
     }
 }
