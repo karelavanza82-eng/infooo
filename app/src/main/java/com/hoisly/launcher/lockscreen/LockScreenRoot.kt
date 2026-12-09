@@ -368,6 +368,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         contentScale = ContentScale.Crop,
                         filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                     )
+                    // Home/Lock video wallpaper (same clip as the live wallpaper behind Home).
+                    val homeVideo = rememberHomeVideo()
+                    if (homeVideo != null) VideoWallpaperLayer(
+                        homeVideo,
+                        Modifier.fillMaxSize().graphicsLayer {
+                            val fx = exitFx.value
+                            if (fx != null) { scaleX = fx.wallpaperScale; scaleY = fx.wallpaperScale }
+                        },
+                    )
                     if (soft != null) Image(
                         soft, null,
                         Modifier.fillMaxSize().graphicsLayer {

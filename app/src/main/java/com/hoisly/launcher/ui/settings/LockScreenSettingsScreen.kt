@@ -68,7 +68,7 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     remember { LockWallpaperInstaller.init(context) }
     val installBusy by LockWallpaperInstaller.busy.collectAsState()
     val installMessage by LockWallpaperInstaller.message.collectAsState()
-    val pickWallpaper = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val pickWallpaper = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) LockWallpaperInstaller.installAsync(context, uri)
     }
     var pickingShortcut by remember { mutableStateOf(0) }
@@ -144,14 +144,15 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
             SettingsCard {
                 NavRow(
                     Icons.Rounded.Image,
-                    "Pasang wallpaper",
+                    "Pasang wallpaper (foto / video)",
                     value = if (installBusy) "Memproses…" else null,
-                    onClick = { if (!installBusy) pickWallpaper.launch("image/*") },
+                    onClick = { if (!installBusy) pickWallpaper.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
                 )
             }
             SectionFooter(
-                "Wallpaper dipasang ke Home Screen dan Lock Screen sekaligus dengan ukuran yang sama persis, " +
-                    "dan PNG depth lama otomatis dihapus." +
+                "Foto atau video dipasang ke Home Screen dan Lock Screen sekaligus. Foto dipotong pas layar. " +
+                    "Video diputar berulang tanpa suara lewat live wallpaper Hoisly: setelah memilih video, ketuk \"Setel wallpaper\" di layar yang muncul. " +
+                    "PNG depth lama otomatis dihapus." +
                     if (installMessage.isNotEmpty()) "\n\n$installMessage" else "",
             )
         }

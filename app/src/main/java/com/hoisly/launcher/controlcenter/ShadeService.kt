@@ -396,7 +396,9 @@ open class ShadeService : AccessibilityService(), TileHost {
      */
     private fun maxStripTop(p: WindowManager.LayoutParams, screenH: Int): Int {
         val d = resources.displayMetrics.density
-        val pillHalf = (2.5f * d).roundToInt().coerceAtLeast(2) / 2f
+        val prefsNow = ControlCenterPreferences.state.value
+        val thick = if (::recentsParams.isInitialized && p === recentsParams) prefsNow.recentsThickness else prefsNow.handleThickness
+        val pillHalf = (thick * d).roundToInt().coerceAtLeast(2) / 2f
         return (screenH - pillHalf - 1f * d - p.height / 2f).roundToInt().coerceAtLeast(0)
     }
 
@@ -485,7 +487,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                 setColor(android.graphics.Color.WHITE)
             }
         }
-        handle.addView(handlePill, FrameLayout.LayoutParams((ControlCenterPreferences.state.value.handleLength * d).roundToInt(), (2.5f * d).roundToInt().coerceAtLeast(2), Gravity.CENTER))
+        handle.addView(handlePill, FrameLayout.LayoutParams((ControlCenterPreferences.state.value.handleLength * d).roundToInt(), (ControlCenterPreferences.state.value.handleThickness * d).roundToInt().coerceAtLeast(2), Gravity.CENTER))
         handle.contentDescription = "Buka Control Center"
         handle.setOnClickListener { onHandleTap() } // also serves TalkBack / accessibility clicks
         val slop = ViewConfiguration.get(this).scaledTouchSlop
@@ -608,7 +610,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         val length = ControlCenterPreferences.state.value.handleLength
         handleParams.width = ((length + 24f) * d).roundToInt()
         if (::handlePill.isInitialized) {
-            (handlePill.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (length * d).roundToInt(); handlePill.layoutParams = it }
+            (handlePill.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (length * d).roundToInt(); it.height = (ControlCenterPreferences.state.value.handleThickness * d).roundToInt().coerceAtLeast(2); handlePill.layoutParams = it }
         }
         handleParams.y = (statusBarHeight() - 14 * d).roundToInt().coerceAtLeast(0)
         val free = ControlCenterPreferences.state.value
@@ -667,7 +669,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                 setColor(android.graphics.Color.WHITE)
             }
         }
-        recents.addView(recentsPill, FrameLayout.LayoutParams((prefs.recentsLength * d).roundToInt(), (2.5f * d).roundToInt().coerceAtLeast(2), Gravity.CENTER))
+        recents.addView(recentsPill, FrameLayout.LayoutParams((prefs.recentsLength * d).roundToInt(), (prefs.recentsThickness * d).roundToInt().coerceAtLeast(2), Gravity.CENTER))
         recents.contentDescription = "Buka aplikasi terbaru"
         recents.setOnClickListener { openRecents() } // TalkBack / accessibility activation
         val slop = ViewConfiguration.get(this).scaledTouchSlop
@@ -953,7 +955,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         recentsParams.y = (statusBarHeight() - 14 * d).roundToInt().coerceAtLeast(0)
         if (prefs.recentsFree) placeFree(recentsParams, prefs.recentsX, prefs.recentsY)
         if (::recentsPill.isInitialized) {
-            (recentsPill.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (prefs.recentsLength * d).roundToInt(); recentsPill.layoutParams = it }
+            (recentsPill.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (prefs.recentsLength * d).roundToInt(); it.height = (prefs.recentsThickness * d).roundToInt().coerceAtLeast(2); recentsPill.layoutParams = it }
         }
         if (attach && ::recents.isInitialized && recents.isAttachedToWindow) {
             try { wm.updateViewLayout(recents, recentsParams) } catch (_: Exception) {}

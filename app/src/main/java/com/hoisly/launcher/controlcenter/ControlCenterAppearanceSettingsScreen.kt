@@ -59,6 +59,7 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                 )
                 if (value.handleEnabled) {
                     PrefSlider("Panjang strip Control Center", value.handleLength, ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH, { "${it.roundToInt()} dp" }) { v -> save { it.copy(handleLength = v) } }
+                    PrefSlider("Ketebalan strip Control Center", value.handleThickness, ControlCenterPreferences.MIN_STRIP_THICKNESS..ControlCenterPreferences.MAX_STRIP_THICKNESS, { "${"%.1f".format(it)} dp" }) { v -> save { it.copy(handleThickness = v) } }
                     PrefSlider("Transparansi strip Control Center", value.handleAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(handleAlpha = v) } }
                     SwitchRow(
                         title = "Posisi bebas",
@@ -90,6 +91,7 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                         onCheckedChange = { v -> save { it.copy(recentsSwitcher = v) } },
                     )
                     PrefSlider("Panjang strip Recent Apps", value.recentsLength, ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsLength = v) } }
+                    PrefSlider("Ketebalan strip Recent Apps", value.recentsThickness, ControlCenterPreferences.MIN_STRIP_THICKNESS..ControlCenterPreferences.MAX_STRIP_THICKNESS, { "${"%.1f".format(it)} dp" }) { v -> save { it.copy(recentsThickness = v) } }
                     PrefSlider("Transparansi strip Recent Apps", value.recentsAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(recentsAlpha = v) } }
                     if (!value.recentsFree) {
                         SegmentedControl(
