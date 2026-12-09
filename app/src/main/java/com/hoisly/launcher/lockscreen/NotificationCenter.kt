@@ -95,6 +95,12 @@ import com.hoisly.launcher.controlcenter.MediaRepo
 import com.hoisly.launcher.controlcenter.NotifListener
 import com.hoisly.launcher.settings.LauncherSettings
 import com.hoisly.launcher.ui.glass.GlassMode
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.graphics.CompositingStrategy
+import com.hoisly.launcher.ui.glass.GlassProfile
+import com.hoisly.launcher.ui.glass.glass
+import kotlin.math.roundToInt
 import com.hoisly.launcher.ui.glass.GlassSource
 import com.hoisly.launcher.ui.glass.GlassStyle
 import com.hoisly.launcher.ui.glass.LocalGlassSource
@@ -608,9 +614,9 @@ private fun NotificationCenterSheet(
         },
         label = "ncWallpaperReveal",
     )
-    // The glass samples the wallpaper; while the wallpaper is not shown it must not either (flat translucent glass
-    // instead), otherwise wallpaper pieces would show inside the panels.
-    val glassReveal by remember(reveal) { derivedStateOf { reveal.value > 0.02f } }
+    // The glass elements (flashlight / camera discs, notification stack, widgets) are REAL glass from the first pixel of
+    // the pull, following the glass settings of Hoisly (Frosted / Liquid, tint, edge, refraction). They used to fall back
+    // to a flat translucent tint while the sheet was see-through, which looked like plain transparency.
     val feedGuard = remember { NcFeedGuard() }
     // The close swipe is attached OUTSIDE the translated layer on purpose. Inside it, pointer positions are measured in the
     // sheet's own (moving) space: the sheet moves -> the finger seems to move -> the sheet moves again... With the 1.8x close
@@ -621,6 +627,41 @@ private fun NotificationCenterSheet(
             .onGloballyPositioned { feedGuard.container = it }
             .notificationCenterClose(state, feedGuard),
     ) {
+        // Glass plate under the moving sheet, the same trick as the lock screen's swipe up: it is drawn by the shared
+        // Liquid / Frosted renderer with maximum refraction, so the bottom edge of the sheet is a thick CONCAVE lens that
+        // bends what is behind it, with the glass highlight and the soft shadow outside. It exists only while the sheet is
+        // on its way (pulling down or putting it away) and fades out once the sheet has arrived.
+        if (glassSource != null) {
+            val plateStyle = remember(glassStyle) { glassStyle.copy(edge = true, refraction = 1f) }
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val heightPx = constraints.maxHeight.toFloat()
+                val maxCornerPx = with(LocalDensity.current) { 44.dp.toPx() }
+                // Quantised, so the shape is rebuilt every few pixels and not on every frame.
+                val cornerStep by remember(state) {
+                    derivedStateOf { ((((1f - state.fraction) * 6f).coerceIn(0f, 1f) * maxCornerPx) / 4f).roundToInt() * 4 }
+                }
+                val plateShape = remember(cornerStep) {
+                    val r = maxOf(cornerStep.toFloat(), 2f)
+                    RoundedCornerShape(2f, 2f, r, r)
+                }
+                CompositionLocalProvider(
+                    LocalGlassSource provides glassSource,
+                    LocalGlassStyle provides plateStyle,
+                ) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            // offset (layout), not translationY, so the glass re-reads its window position every frame.
+                            .offset { IntOffset(0, -((1f - state.fraction) * heightPx).roundToInt()) }
+                            .graphicsLayer {
+                                alpha = (((1f - state.fraction) / 0.3f).coerceIn(0f, 1f)) * 0.9f
+                                // No offscreen layer: it would clip the shadow below the bottom edge.
+                                compositingStrategy = CompositingStrategy.ModulateAlpha
+                            }
+                            .glass(plateShape, profile = GlassProfile.Panel),
+                    )
+                }
+            }
+        }
         // No solid background: the sheet itself is transparent, Home stays visible through it while pulling.
         BoxWithConstraints(
             Modifier.fillMaxSize()
@@ -643,7 +684,7 @@ private fun NotificationCenterSheet(
             val scaled = Density(base.density * scale, fontScale = base.fontScale.coerceIn(0.85f, 1.15f))
             CompositionLocalProvider(
                 LocalDensity provides scaled,
-                LocalGlassSource provides (if (glassReveal) glassSource else null),
+                LocalGlassSource provides glassSource,
                 LocalGlassStyle provides glassStyle,
             ) {
                 NotificationCenterContent(state, wallpaper, reveal, overlayMode, landscape, torchOn, onTorch, onCamera, onOpenApp, onClose, feedGuard)
