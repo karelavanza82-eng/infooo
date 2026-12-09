@@ -210,6 +210,13 @@ class NotificationCenterState(
     fun dragTo(value: Float) {
         job?.cancel()
         val wasOpen = wasFullyOpen
+        // "Sticky" fully-open: once the sheet is completely open, finger tremor of a few pixels (a finger resting on
+        // the screen) must not make it jitter. Only a deliberate move beyond [OPEN_STICK] lets it leave the top.
+        if (wasOpen && fraction >= 0.995f && value >= 1f - OPEN_STICK) {
+            fraction = 1f
+            if (backdropAlpha > 0f) clearBackdrop()
+            return
+        }
         fraction = value.coerceIn(0f, 1f)
         if (fraction > peak) peak = fraction
         if (fraction >= 0.995f) { wasFullyOpen = true; clearBackdrop() }
@@ -252,6 +259,8 @@ class NotificationCenterState(
 
     private companion object {
         const val BACKDROP_FADE_MS = 300
+        /** Fraction of the screen the finger must travel from "fully open" before the sheet starts to leave. */
+        const val OPEN_STICK = 0.03f
     }
 }
 
@@ -353,7 +362,7 @@ private fun Modifier.notificationCenterClose(state: NotificationCenterState): Mo
             val travel = change.position - down.position
             if (!claimed) {
                 if (abs(travel.x) > slop * 2f && abs(travel.x) > abs(travel.y) * 1.5f) break // sideways: not for us
-                val up = -travel.y > slop && -travel.y > abs(travel.x) * 0.6f
+                val up = -travel.y > maxOf(slop, 14.dp.toPx()) && -travel.y > abs(travel.x) * 0.6f
                 // Downward only while the sheet is not fully open (a finger taking a half-closed sheet back down).
                 val downwards = travel.y > slop && travel.y > abs(travel.x) * 0.6f && state.fraction < 0.995f
                 if (up || downwards) {
@@ -566,7 +575,7 @@ private fun NotificationCenterSheet(
                 val f = state.fraction
                 // The sheet hangs from the top edge and slides down; its bottom corners round while it is not fully open.
                 translationY = -(1f - f) * size.height
-                val radius = ((1f - f) * 14f).coerceIn(0f, 1f) * 44.dp.toPx()
+                val radius = ((1f - f) * 6f).coerceIn(0f, 1f) * 44.dp.toPx()
                 shape = liftedSheetShape(radius)
                 clip = true
             }

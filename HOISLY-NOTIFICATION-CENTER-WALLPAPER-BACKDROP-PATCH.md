@@ -48,3 +48,9 @@ UBAH  lockscreen/NotificationCenter.kt, lockscreen/NotificationCenterPreferences
 - Home: `homeSpring.collectLatest` (sebelumnya `collect` + guard `unlockRunning` membuang sinyal kalau spring sebelumnya masih jalan).
 - ShadeService: sinyal spring selalu dikirim (tidak lagi bergantung tebakan `ncFrontPkg == packageName`).
 - Syarat tarikan turun jadi >= 15% layar (sebelumnya 50%).
+
+## Panel kedip / bergetar saat sudah terbuka
+- Saat panel terbuka penuh dan jari masih menempel, getar jari beberapa piksel dibaca sebagai tarikan kecil sehingga panel naik-turun.
+  Sekarang "terbuka penuh" menempel: jari harus bergerak > 3% layar dulu sebelum panel mulai turun/naik.
+- Gestur tutup baru mulai setelah jari bergerak ke atas > 14 dp (sebelumnya hanya touch slop ~8 dp).
+- Pembulatan sudut bawah panel tidak lagi terlalu sensitif terhadap pergeseran kecil (faktor 14 -> 6).
