@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hoisly.launcher.data.WeatherCondition
 import com.hoisly.launcher.data.WidgetKind
 import com.hoisly.launcher.data.Span
@@ -37,6 +38,16 @@ fun KindIcon(kind: WidgetKind, size: Dp) {
     when (kind) {
         WidgetKind.Clock -> Box(Modifier.size(size).clip(shape).background(Color.White), contentAlignment = Alignment.Center) {
             MiniClockIcon(size * 0.86f)
+        }
+        WidgetKind.DigitalClock -> Box(Modifier.size(size).clip(shape).background(Color(0xFFF4F1EF)), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Text(
+                "4:13",
+                color = Color(0xFF1C1C1E),
+                fontSize = (size.value * 0.34f).sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                fontFamily = androidx.compose.ui.text.font.FontFamily(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)),
+                maxLines = 1,
+            )
         }
         WidgetKind.Calendar -> CalendarIcon(size)
         WidgetKind.Weather -> Box(Modifier.size(size).clip(shape).background(weatherBrush(WeatherCondition.Clear, isDay = true)), contentAlignment = Alignment.Center) {

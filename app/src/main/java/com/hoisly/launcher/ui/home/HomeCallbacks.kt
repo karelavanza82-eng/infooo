@@ -74,7 +74,7 @@ internal fun widgetCallbacks(
         if (vm.editMode.value || entry !is WidgetEntry) return
         val environment = vm.widgetEnvironment.value
         when (entry.kind) {
-            WidgetKind.Clock -> actions.openClock()
+            WidgetKind.Clock, WidgetKind.DigitalClock -> actions.openClock()
             WidgetKind.Calendar -> if (environment.calendarAllowed) actions.openCalendar() else actions.requestCalendarPermission()
             WidgetKind.Weather -> actions.openWeatherSettings()
             WidgetKind.Photo -> if (entry.photo == null) actions.pickWidgetPhoto(entry.id) else actions.openWidgetPhoto(entry.id)

@@ -20,11 +20,14 @@ internal data class PixelBox(val left: Int, val top: Int, val right: Int, val bo
     val centerX: Int get() = (left + right) / 2
 }
 
-/** Bounding box of the mostly opaque pixels, or `null` if there are none. */
-internal fun opaqueBounds(pixels: IntArray, s: Int): PixelBox? {
+/** Softer alpha limit used to find a translucent (glass) tile whose body is not opaque. */
+internal const val ALPHA_SOFT: Int = 96
+
+/** Bounding box of the mostly opaque pixels (alpha above [threshold]), or `null` if there are none. */
+internal fun opaqueBounds(pixels: IntArray, s: Int, threshold: Int = ALPHA_SOLID): PixelBox? {
     var left = s; var top = s; var right = -1; var bottom = -1
     for (y in 0 until s) for (x in 0 until s) {
-        if (alpha(pixels[y * s + x]) > ALPHA_SOLID) {
+        if (alpha(pixels[y * s + x]) > threshold) {
             if (x < left) left = x
             if (x > right) right = x
             if (y < top) top = y
@@ -38,16 +41,40 @@ internal fun opaqueBounds(pixels: IntArray, s: Int): PixelBox? {
  * True when the shape is a filled, roughly square tile (e.g. MIUI system icons). Probes points
  * near the corners: they are inside a rounded square (corner radius up to ~30%) but outside a circle.
  */
-internal fun fillsBounds(pixels: IntArray, s: Int, box: PixelBox): Boolean {
+internal fun fillsBounds(pixels: IntArray, s: Int, box: PixelBox, threshold: Int = ALPHA_SOLID): Boolean {
     val aspect = box.width.toFloat() / box.height
     if (aspect !in 0.9f..1.1f || box.width < s / 2) return false
     val probes = listOf(0.1f to 0.1f, 0.9f to 0.1f, 0.1f to 0.9f, 0.9f to 0.9f, 0.5f to 0.5f, 0.5f to 0.03f, 0.03f to 0.5f)
     return probes.all { (fx, fy) ->
         val x = (box.left + fx * (box.width - 1)).toInt()
         val y = (box.top + fy * (box.height - 1)).toInt()
-        alpha(pixels[y * s + x]) > ALPHA_SOLID
+        alpha(pixels[y * s + x]) > threshold
     }
 }
+
+/**
+ * Where the square tile of an icon really is, when it does not reach the edges of the bitmap (icon packs
+ * often leave a transparent margin around their art). `null` when the icon is not a filled tile (a bare
+ * glyph, a round or irregular shape), or when the tile already fills the bitmap: those are left alone.
+ * A translucent glass tile is found with the softer [ALPHA_SOFT] limit.
+ */
+internal fun marginTileBounds(pixels: IntArray, s: Int): PixelBox? {
+    for (threshold in intArrayOf(ALPHA_SOLID, ALPHA_SOFT)) {
+        val box = opaqueBounds(pixels, s, threshold) ?: continue
+        if (!fillsBounds(pixels, s, box, threshold)) continue
+        // Far too small to be the icon itself (a stray dot or a sticker): not worth enlarging.
+        if (box.width < s * MIN_TILE_SPAN) return null
+        // Already full size, or within a pixel or two of it.
+        if (box.width >= s * FULL_TILE_SPAN && box.height >= s * FULL_TILE_SPAN) return null
+        return box
+    }
+    return null
+}
+
+/** A tile narrower than this share of the bitmap is not enlarged. */
+private const val MIN_TILE_SPAN = 0.6f
+/** A tile at least this wide and tall counts as filling the bitmap. */
+private const val FULL_TILE_SPAN = 0.985f
 
 /**
  * The backdrop of an icon: a tile, disk or plate behind the actual symbol. Described by the

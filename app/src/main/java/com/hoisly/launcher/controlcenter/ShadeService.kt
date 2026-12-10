@@ -624,7 +624,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     private fun updateHandle() {
         if (!::handle.isInitialized || !::controller.isInitialized) return
         val prefs = ControlCenterPreferences.state.value
-        val show = prefs.controlCenterEnabled && prefs.handleEnabled && !prefs.swipeGesture && !stripsDisabledInLandscape() &&
+        val show = prefs.controlCenterEnabled && prefs.handleEnabled && !stripsDisabledInLandscape() &&
             !keyguard.isKeyguardLocked && !controller.isOpen && controller.expansion.value < 0.01f && !ncVisible()
         // Landscape + status bar hidden at rest: the strip stays invisible until the first swipe reveals the bar.
         handlePill.alpha = if (landscapeGated() && !statusBarRevealed) 0f else ControlCenterPreferences.state.value.handleAlpha
@@ -1002,8 +1002,6 @@ open class ShadeService : AccessibilityService(), TileHost {
     private var ncFrontPkg: String? = null
     /** True from the moment the strip claims a downward swipe until the finger lifts (the strip must not vanish meanwhile). */
     private var ncGestureActive = false
-    /** True while a tap on the strip is being replayed to the app underneath. */
-    private var ncPassThrough = false
 
     private fun ncVisible(): Boolean = ::ncState.isInitialized && ncState.visible
 
@@ -1078,22 +1076,11 @@ open class ShadeService : AccessibilityService(), TileHost {
         var downY = 0f
         var claimed = false
         var ignored = false
-        // The touch-down side owns the entire gesture: right = Control Center, left = Notification Center.
-        var ccSide = false
-        var ncSide = false
-        var lastY = 0f
         var tracker: VelocityTracker? = null
 
         fun finish(e: MotionEvent, canceled: Boolean) {
             val t = tracker
-            if (claimed && ccSide) {
-                var v = 0f
-                if (t != null) { t.computeCurrentVelocity(1000); v = t.yVelocity }
-                // Landscape was already opened when the swipe was recognised.
-                if (resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) {
-                    controller.settle(if (canceled) 0f else v, maxStage = 1f)
-                }
-            } else if (claimed) {
+            if (claimed) {
                 val tune = ncState.tuning
                 val screenH = realScreen().y.toFloat().coerceAtLeast(1f)
                 var v = 0f
@@ -1119,9 +1106,6 @@ open class ShadeService : AccessibilityService(), TileHost {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.rawX; downY = e.rawY
                     claimed = false; ignored = false
-                    val rightHalf = downX >= realScreen().x / 2f
-                    ccSide = rightHalf && ccSwipeAllowed()
-                    ncSide = !rightHalf && ncSwipeAllowed()
                     tracker?.recycle()
                     tracker = VelocityTracker.obtain().also { it.addMovement(e) }
                 }
@@ -1134,32 +1118,17 @@ open class ShadeService : AccessibilityService(), TileHost {
                         val slop = slopBase * tune.startSlopFactor
                         if (!claimed && (abs(dx) > slop || abs(dy) > slop)) {
                             // Forgiving: a slightly diagonal pull still counts; only upward / clearly sideways gives up.
-                            val sideOn = ccSide || ncSide
-                            if (sideOn && dy > slop * 0.5f && dy > abs(dx) * 0.6f && ccSide) {
-                                claimed = true
-                                ncGestureActive = true
-                                lastY = downY
-                                startCcSwipe()
-                            } else if (ncSide && dy > slop * 0.5f && dy > abs(dx) * 0.6f) {
+                            if (dy > slop * 0.5f && dy > abs(dx) * 0.6f) {
                                 claimed = true
                                 ncGestureActive = true
                                 ncFrontPkg = topPkg
                                 ncState.backdropEnabled = topPkg == packageName && NotificationCenterPreferences.state.value.closeBackdrop
                             } else if (dy < 0f || abs(dx) > abs(dy) * 2f) ignored = true
                         }
-                        if (claimed && ccSide) {
-                            if (resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) {
-                                controller.dragBy(e.rawY - lastY, maxStage = 1f)
-                                lastY = e.rawY
-                            }
-                        } else if (claimed) ncState.dragTo(dy * tune.pullGain / realScreen().y.toFloat().coerceAtLeast(1f))
+                        if (claimed) ncState.dragTo(dy * tune.pullGain / realScreen().y.toFloat().coerceAtLeast(1f))
                     }
                 }
-                MotionEvent.ACTION_UP -> {
-                    val forward = !claimed
-                    finish(e, canceled = false)
-                    if (forward) passThrough(downX, downY, e.rawX, e.rawY, e.eventTime - e.downTime)
-                }
+                MotionEvent.ACTION_UP -> finish(e, canceled = false)
                 MotionEvent.ACTION_CANCEL -> finish(e, canceled = true)
             }
             true
@@ -1200,62 +1169,15 @@ open class ShadeService : AccessibilityService(), TileHost {
         }
     }
 
-    private fun ncSwipeAllowed(): Boolean {
+    private fun ncStripAllowed(): Boolean {
         val nc = NotificationCenterPreferences.state.value
         if (!LockScreenPreferences.state.value.ncEnabled || !nc.globalEnabled) return false
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        return !landscape || nc.globalLandscape
-    }
-
-    private fun ccSwipeAllowed(): Boolean {
-        val cc = ControlCenterPreferences.state.value
-        return cc.controlCenterEnabled && cc.swipeGesture && !stripsDisabledInLandscape()
-    }
-
-    private fun ncStripAllowed(): Boolean {
-        if (!ncSwipeAllowed() && !ccSwipeAllowed()) return false
+        if (landscape && !nc.globalLandscape) return false
         if (keyguard.isKeyguardLocked) return false
         if (controller.isOpen || controller.expansion.value >= 0.01f) return false
         if (switcherState.shown) return false
         return true
-    }
-
-    /** Same steps as a tap on the old strip. In a landscape game the first swipe only reveals the status bar. */
-    private fun startCcSwipe() {
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val gated = landscapeGated()
-        if (gated && !statusBarRevealed) { setStatusBarRevealed(true); return }
-        ShadeBackdrop.sample(this)
-        tiles.refresh()
-        if (landscape) controller.open(2f)
-        if (gated) {
-            statusBarRevealed = false
-            com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(true)
-        }
-    }
-
-    /**
-     * A window cannot hand its touches to the app below, so a tap (or non-pull swipe) on the strip is replayed:
-     * the strip steps aside for a moment and the same gesture is performed again.
-     */
-    private fun passThrough(x1: Float, y1: Float, x2: Float, y2: Float, duration: Long) {
-        val path = android.graphics.Path().apply {
-            moveTo(x1.coerceAtLeast(0f), y1.coerceAtLeast(0f))
-            if (x1 != x2 || y1 != y2) lineTo(x2.coerceAtLeast(0f), y2.coerceAtLeast(0f))
-        }
-        val gesture = android.accessibilityservice.GestureDescription.Builder()
-            .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0L, duration.coerceIn(1L, 3000L)))
-            .build()
-        ncPassThrough = true
-        updateNcStrip()
-        val restore = Runnable { ncPassThrough = false; updateNcStrip() }
-        ncStrip.postDelayed({
-            val sent = dispatchGesture(gesture, object : GestureResultCallback() {
-                override fun onCompleted(d: android.accessibilityservice.GestureDescription?) { restore.run() }
-                override fun onCancelled(d: android.accessibilityservice.GestureDescription?) { restore.run() }
-            }, null)
-            if (!sent) restore.run()
-        }, 50L)
     }
 
     private fun updateNcStrip() {
@@ -1264,7 +1186,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         val vis = if (allowed || ncGestureActive) View.VISIBLE else View.GONE
         if (ncStrip.visibility != vis) ncStrip.visibility = vis
         // While the sheet is open the strip must not eat touches meant for it (except mid-gesture, when it holds the finger).
-        val touchable = allowed && !ncPassThrough && (!ncState.visible || ncGestureActive)
+        val touchable = allowed && (!ncState.visible || ncGestureActive)
         val flag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         val newFlags = if (touchable || ncGestureActive) ncStripParams.flags and flag.inv() else ncStripParams.flags or flag
         if (newFlags != ncStripParams.flags) {

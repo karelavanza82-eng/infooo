@@ -510,4 +510,9 @@
     <string name="prayer_maghrib">Maghrib</string>
     <string name="prayer_isha">Isya</string>
     <string name="prayer_next">Berikutnya</string>
+    <string name="widget_digital_clock">Jam Digital</string>
+    <string name="widget_digital_clock_description">Waktu digital besar dengan cincin garis, kode kota, dan selisih jam seperti widget Jam iOS. Tekan lama untuk memilih kota.</string>
+    <string name="widget_variant_digital_clock">Jam Digital</string>
+    <string name="digital_clock_choose_city">Pilih kota</string>
+    <string name="digital_clock_local">Zona waktu saya</string>
 </resources>

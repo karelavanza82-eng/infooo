@@ -12,6 +12,8 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
@@ -342,11 +344,41 @@ class IconLoader(
         }.getOrNull()
 
     private fun renderIconPack(drawable: Drawable, spec: IconSpec, sizePx: Int): ImageBitmap {
-        val bitmap = createBitmap(sizePx, sizePx)
-        val canvas = Canvas(bitmap)
-        drawable.setBounds(0, 0, sizePx, sizePx)
-        drawable.draw(canvas)
+        // Drawn at twice the size first: many packs leave a transparent margin around their tile, and
+        // trimming it enlarges the tile, so the extra pixels keep it sharp after it is scaled back down.
+        val big = (sizePx * 2).coerceIn(sizePx, maxOf(sizePx, MAX_PACK_RENDER))
+        val oversized = createBitmap(big, big)
+        drawable.setBounds(0, 0, big, big)
+        drawable.draw(Canvas(oversized))
+        val filled = fillTile(oversized)
+        val bitmap = if (filled.width == sizePx) filled else filled.scale(sizePx, sizePx, true).also { if (it !== filled) filled.recycle() }
         return finish(bitmap, spec.copy(style = IconStyle.Plain), sizePx)
+    }
+
+    /**
+     * Makes a tile reach the edges of its bitmap. Icon packs (and icons saved from one) often keep a
+     * transparent margin of a few percent, so next to an app icon that fills its cell they look smaller.
+     * Only filled tiles are enlarged: a bare glyph or a round icon is left as it is, and an icon that
+     * already fills the bitmap comes back unchanged. [source] may be recycled; use the returned bitmap.
+     */
+    private fun fillTile(source: Bitmap): Bitmap {
+        val s = source.width
+        if (source.height != s || s < 8) return source
+        val pixels = IntArray(s * s).also { source.getPixels(it, 0, s, 0, 0, s, s) }
+        val box = marginTileBounds(pixels, s) ?: return source
+        // Slightly past the tile's own edge, so its antialiased rim and rounded corners get clipped by our shape.
+        val scale = TILE_FILL_SCALE * s / maxOf(box.width, box.height)
+        val w = box.width * scale
+        val h = box.height * scale
+        val out = createBitmap(s, s)
+        Canvas(out).drawBitmap(
+            source,
+            Rect(box.left, box.top, box.right, box.bottom),
+            RectF((s - w) / 2f, (s - h) / 2f, (s + w) / 2f, (s + h) / 2f),
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG),
+        )
+        source.recycle()
+        return out
     }
 
     private fun loadCustom(app: AppInfo, spec: IconSpec, s: Int): ImageBitmap? {
@@ -390,9 +422,11 @@ class IconLoader(
      * size get a proportionally thinner edge, as they had when they were scaled-down copies.
      */
     private fun finish(bitmap: Bitmap, spec: IconSpec, sizePx: Int): ImageBitmap {
-        maskToSquircle(bitmap, spec.corner)
-        if (spec.edge) drawEdge(bitmap, spec.corner, (sizePx.toFloat() / spec.sizePx).coerceAtMost(1f))
-        return bitmap.asImageBitmap()
+        // Every icon, whatever its source, ends up the same size: a tile with a transparent margin is enlarged.
+        val icon = fillTile(bitmap).let { if (it.isMutable) it else it.copy(Bitmap.Config.ARGB_8888, true) }
+        maskToSquircle(icon, spec.corner)
+        if (spec.edge) drawEdge(icon, spec.corner, (sizePx.toFloat() / spec.sizePx).coerceAtMost(1f))
+        return icon.asImageBitmap()
     }
 
     /** Clears everything outside the icon shape, with antialiased edges. */
@@ -430,6 +464,12 @@ class IconLoader(
     private companion object {
         /** About 600 icons at the default size; icons up to 300% are much bigger, so the cache is larger than it was. */
         const val MAX_CACHE_BYTES = 72 * 1024 * 1024
+
+        /** Largest side an icon-pack drawable is first drawn at before its margin is trimmed. */
+        const val MAX_PACK_RENDER = 1024
+
+        /** How far a trimmed tile is scaled past its edges (see [fillTile]). */
+        const val TILE_FILL_SCALE = 1.02f
     }
 }
 

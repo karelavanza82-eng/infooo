@@ -23,6 +23,8 @@ enum class WidgetVisualStyle {
 /** Built-in widgets, each available in a few [sizes] (the order of the gallery pages). */
 enum class WidgetKind(val sizes: List<WidgetSize>) {
     Clock(listOf(WidgetSize.Small, WidgetSize.Medium)),
+    /** The iOS Clock widget with big digits, a ring of ticks, a city code and the hour difference; second clock design next to [Clock]. */
+    DigitalClock(listOf(WidgetSize.Small)),
     BoldClock(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
     Calendar(listOf(WidgetSize.Small, WidgetSize.Medium)),
     Weather(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),

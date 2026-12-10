@@ -43,8 +43,6 @@ data class ControlCenterPreferences(
     val controlCenterEnabled: Boolean = true,
     /** Master switch for the Control Center edge strip. */
     val handleEnabled: Boolean = true,
-    /** Swipe down on the top-right half opens the Control Center (replaces the tap strip). */
-    val swipeGesture: Boolean = true,
     /** Disable both touch overlays in landscape (gaming) mode. */
     val disableStripsInLandscape: Boolean = true,
     /** Free placement of the Control Center strip: centre of the strip as a fraction (0..1) of the screen. */
@@ -90,7 +88,6 @@ data class ControlCenterPreferences(
                 recentsSwitcher = p.getBoolean("recents_switcher", true),
                 controlCenterEnabled = p.getBoolean("cc_enabled", true),
                 handleEnabled = p.getBoolean("handle_enabled", true),
-                swipeGesture = p.getBoolean("cc_swipe_gesture", true),
                 disableStripsInLandscape = p.getBoolean("strips_disable_landscape", true),
                 handleFree = p.getBoolean("handle_free", false),
                 handleX = p.getFloat("handle_x", 0.8f).coerceIn(0f, 1f),
@@ -144,7 +141,6 @@ data class ControlCenterPreferences(
                 .putBoolean("recents_switcher", next.recentsSwitcher)
                 .putBoolean("cc_enabled", next.controlCenterEnabled)
                 .putBoolean("handle_enabled", next.handleEnabled)
-                .putBoolean("cc_swipe_gesture", next.swipeGesture)
                 .putBoolean("strips_disable_landscape", next.disableStripsInLandscape)
                 .putBoolean("handle_free", next.handleFree)
                 .putFloat("handle_x", next.handleX)

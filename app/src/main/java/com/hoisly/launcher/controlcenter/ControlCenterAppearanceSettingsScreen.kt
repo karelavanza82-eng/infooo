@@ -52,18 +52,12 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                     onCheckedChange = { v -> save { it.copy(controlCenterEnabled = v) } },
                 )
                 SwitchRow(
-                    title = "Pakai sistem gesture",
-                    description = "Geser ke bawah dari atas: kanan = Control Center, kiri = Notification Center. Tinggi area ikut pengaturan strip Notification Center. Strip tap disembunyikan.",
-                    checked = value.swipeGesture,
-                    onCheckedChange = { v -> save { it.copy(swipeGesture = v) } },
-                )
-                if (!value.swipeGesture) SwitchRow(
                     title = "Strip Control Center",
                     description = "Garis kecil di bawah status bar untuk membuka Control Center.",
                     checked = value.handleEnabled,
                     onCheckedChange = { v -> save { it.copy(handleEnabled = v) } },
                 )
-                if (value.handleEnabled && !value.swipeGesture) {
+                if (value.handleEnabled) {
                     PrefSlider("Panjang strip Control Center", value.handleLength, ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH, { "${it.roundToInt()} dp" }) { v -> save { it.copy(handleLength = v) } }
                     PrefSlider("Transparansi strip Control Center", value.handleAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(handleAlpha = v) } }
                     SwitchRow(

@@ -98,6 +98,8 @@ fun HomeSetupsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
 
     var name by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<HomeSetupStore.Setup?>(null) }
+    val layer = rememberGraphicsLayer()
+    val homeState = remember(apps, settings, layout) { vm.homePreview(apps, settings) }
     val window = LocalWindowInfo.current.containerSize
     val screenRatio = window.width.toFloat() / window.height.coerceAtLeast(1).toFloat()
 
@@ -117,7 +119,7 @@ fun HomeSetupsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     }
 
     SettingsPage("Preset Hoisly", onBack) {
-        // ---- Save form only: the saved Home image belongs in each preset card, not above this form.
+        // ---- Save the Home as it is right now -------------------------------------------------
         item {
             SettingsCard {
                 Column(
@@ -125,18 +127,39 @@ fun HomeSetupsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Text("Simpan tampilan Home", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("Home kamu sekarang", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "Hiosly menyimpan layout, ikon, widget, dan pengaturan launcher sebagai preset.",
-                        color = SettingsStyle.SecondaryText, fontSize = 13.sp, textAlign = TextAlign.Center,
+                        "Ini yang akan jadi foto preset. Wallpaper tidak ikut tersimpan.",
+                        color = SettingsStyle.SecondaryText, fontSize = 14.sp, textAlign = TextAlign.Center,
                     )
+                    // Live preview = the real Home. The layer records ONLY the icons/widgets/dock (no wallpaper).
+                    Box(
+                        Modifier.width(196.dp).aspectRatio(screenRatio).clip(PhoneShape)
+                            .shapeBorder(2.dp, Color.White.copy(alpha = 0.28f), PhoneShape),
+                    ) {
+                        WallpaperLayer(wallpaper, Modifier.fillMaxSize())
+                        Box(
+                            Modifier.fillMaxSize().drawWithContent {
+                                layer.record { this@drawWithContent.drawContent() }
+                                drawLayer(layer)
+                            },
+                        ) {
+                            HomePreview(state = homeState, wallpaper = null, showWallpaper = false, prefs = settings, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
                     NameField(name, accent.primary) { name = it }
                     AccentButton(
                         text = "Simpan preset", accent = accent, enabled = name.isNotBlank() && layout != null,
                         icon = true, modifier = Modifier.fillMaxWidth(),
                     ) {
-                        vm.saveHomeSetup(name, null)
-                        name = ""
+                        scope.launch {
+                            val shot = runCatching {
+                                val raw = layer.toImageBitmap().asAndroidBitmap()
+                                raw.copy(Bitmap.Config.ARGB_8888, false) ?: raw
+                            }.getOrNull()
+                            vm.saveHomeSetup(name, shot)
+                            name = ""
+                        }
                     }
                 }
             }

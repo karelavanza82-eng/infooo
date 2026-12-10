@@ -182,4 +182,39 @@ class IconPixelsTest {
         val round = disk { _, _ -> blue }
         assertFalse(fillsBounds(round, s, opaqueBounds(round, s)!!))
     }
+
+    /** An opaque square tile of [color] inset by [margin] px on every side, transparent around it. */
+    private fun inset(color: Int, margin: Int): IntArray = IntArray(s * s) { i ->
+        val x = i % s
+        val y = i / s
+        if (x in margin until s - margin && y in margin until s - margin) color else 0
+    }
+
+    @Test
+    fun tileWithTransparentMarginIsFound() {
+        val box = marginTileBounds(inset(blue, 4), s)
+        assertNotNull(box)
+        assertEquals(4, box!!.left)
+        assertEquals(s - 4, box.right)
+    }
+
+    @Test
+    fun translucentGlassTileIsFound() {
+        val glass = argb(150, 120, 160, 255)
+        assertNotNull(marginTileBounds(inset(glass, 4), s))
+    }
+
+    @Test
+    fun tileThatAlreadyFillsTheBitmapIsLeftAlone() {
+        assertNull(marginTileBounds(inset(blue, 0), s))
+        assertNull(marginTileBounds(inset(blue, 1), s))
+    }
+
+    @Test
+    fun glyphsAndRoundIconsAreNotEnlarged() {
+        // A bare glyph in the middle and a disk are not filled tiles.
+        val glyph = IntArray(s * s) { i -> if (isGlyphPixel(i)) white else 0 }
+        assertNull(marginTileBounds(glyph, s))
+        assertNull(marginTileBounds(disk { _, _ -> blue }, s))
+    }
 }

@@ -597,4 +597,9 @@
     
     <string name="license_title">Open Source License</string>
 
+    <string name="widget_digital_clock">Digital Clock</string>
+    <string name="widget_digital_clock_description">Big digital time with a ring of ticks, the city code and the hour difference, like the iOS Clock widget. Long-press to pick a city.</string>
+    <string name="widget_variant_digital_clock">Digital Clock</string>
+    <string name="digital_clock_choose_city">Choose a city</string>
+    <string name="digital_clock_local">My time zone</string>
 </resources>
