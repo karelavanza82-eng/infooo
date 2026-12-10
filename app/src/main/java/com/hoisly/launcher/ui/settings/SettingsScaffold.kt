@@ -1,9 +1,7 @@
 package com.hoisly.launcher.ui.settings
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -59,8 +57,7 @@ private object PageStyle {
     val InlineTitleSize = 19.sp
     /** Scroll of the large title after which its small copy appears in the bar. */
     val CollapseOffset = 44.dp
-    /** Room under the list for the floating bar of the main page. */
-    val BottomBarSpace = 96.dp
+    val NoWallpaperGradient = listOf(Color(0xFF1A2238), Color(0xFF0B0E18), Color.Black)
 }
 
 /**
@@ -76,19 +73,17 @@ fun SettingsPage(
     title: String,
     onBack: (() -> Unit)?,
     action: (@Composable () -> Unit)? = null,
-    bottomBar: (@Composable BoxScope.() -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val listState = rememberLazyListState()
     val largeTitle = onBack == null
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    // Glasmio look: a pure black page with solid dark cards, no wallpaper behind the lists.
-    CompositionLocalProvider(LocalSettingsSurface provides SettingsSurface.Solid) {
+    CompositionLocalProvider(LocalSettingsSurface provides SettingsSurface.Glass) {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(SettingsStyle.PageBackground),
+                .wallpaperBackground(),
         ) {
             LazyColumn(
                 state = listState,
@@ -97,19 +92,38 @@ fun SettingsPage(
                     start = PageStyle.SidePadding,
                     end = PageStyle.SidePadding,
                     top = statusBar + PageStyle.BarHeight,
-                    bottom = 32.dp + navBar + if (bottomBar != null) PageStyle.BottomBarSpace else 0.dp,
+                    bottom = 32.dp + navBar,
                 ),
             ) {
                 if (largeTitle) item(key = LARGE_TITLE_KEY) { LargeTitle(title) }
                 content()
             }
             NavigationBar(title, onBack, action, listState, collapsing = largeTitle)
-            bottomBar?.invoke(this)
         }
     }
 }
 
 private const val LARGE_TITLE_KEY = "settingsLargeTitle"
+
+/** The blurred wallpaper stretched to the screen and darkened for contrast. */
+@Composable
+private fun Modifier.wallpaperBackground(): Modifier {
+    val glass = LocalGlassSource.current
+    // UI Lab: how dark the blurred wallpaper behind every settings page is.
+    val dim = LocalSettingsState.current.settingsDim
+    return drawBehind {
+        if (glass != null) {
+            drawImage(
+                image = glass.image,
+                dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                filterQuality = FilterQuality.Medium,
+            )
+            drawRect(Color.Black.copy(alpha = dim))
+        } else {
+            drawRect(Brush.verticalGradient(PageStyle.NoWallpaperGradient))
+        }
+    }
+}
 
 @Composable
 private fun LargeTitle(title: String) {

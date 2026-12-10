@@ -64,17 +64,11 @@ object SettingsStyle {
     val PageScrim = Color.Black.copy(alpha = 0.5f)
     /** Card on a solid black page (onboarding). */
     val SolidCard = Color(0xFF1C1C1E)
-    /** Glasmio-style page: pure black, with dark gray cards on top. */
-    val PageBackground = Color.Black
-    /** Blue accent of the glyphs on category cards and rows, like the Glasmio sample. */
-    val Accent = Color(0xFF0A84FF)
-    /** Pressed state and soft fill of the glyph tile. */
-    val AccentSoft = Color(0xFF0A84FF).copy(alpha = 0.16f)
     /** Tint of the glass cards, dark like the launcher's sheets so white text stays legible. */
     val CardTint = Color.Black.copy(alpha = 0.16f)
     /** Flat translucent fill for small capsules drawn over the page. */
     val GlassCard = Color.White.copy(alpha = 0.08f)
-    val CardStroke = Color.White.copy(alpha = 0.07f)
+    val CardStroke = Color.White.copy(alpha = 0.10f)
     val Separator = Color.White.copy(alpha = 0.13f)
     val SectionLabel = Color.White.copy(alpha = 0.72f)
     val SecondaryText = Color.White.copy(alpha = 0.62f)
@@ -82,7 +76,7 @@ object SettingsStyle {
     val Pressed = Color.White.copy(alpha = 0.10f)
     val Destructive = Tokens.Destructive
 
-    val CardShape = ContinuousRoundedShape(28.dp)
+    val CardShape = ContinuousRoundedShape(32.dp)
     val RowHeight = 66.dp
     val RowPadding = 20.dp
     val IconTileSize = 42.dp
@@ -181,10 +175,10 @@ fun SettingsCard(modifier: Modifier = Modifier, content: @Composable () -> Unit)
 fun SectionHeader(text: String) {
     Text(
         text = text,
-        color = Color.White,
-        fontSize = 21.sp,
+        color = SettingsStyle.SectionLabel,
+        fontSize = 17.sp,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(start = 4.dp, end = SettingsStyle.RowPadding, top = 30.dp, bottom = 12.dp),
+        modifier = Modifier.padding(start = SettingsStyle.RowPadding, end = SettingsStyle.RowPadding, top = 32.dp, bottom = 10.dp),
     )
 }
 
@@ -196,7 +190,7 @@ fun SectionFooter(text: String) {
         color = SettingsStyle.SecondaryText,
         fontSize = 14.5.sp,
         lineHeight = 20.sp,
-        modifier = Modifier.padding(start = 4.dp, end = SettingsStyle.RowPadding, top = 10.dp),
+        modifier = Modifier.padding(start = SettingsStyle.RowPadding, end = SettingsStyle.RowPadding, top = 10.dp),
     )
 }
 
@@ -228,22 +222,31 @@ fun SettingsRow(
 }
 
 /**
- * Rounded tile with a blue glyph in front of a row, like the icons of the Glasmio sample.
- * [color] is kept so existing call sites compile; rows are not colour coded.
+ * Rounded tile with a glyph in front of a row. It is a pane of translucent glass with a white glyph
+ * and a thin lit edge; [color] is kept so existing call sites compile, but rows are no longer colour coded.
  */
 @Composable
 fun IconTile(icon: ImageVector, @Suppress("UNUSED_PARAMETER") color: Color, modifier: Modifier = Modifier) {
-    val shape = ContinuousRoundedShape(SettingsStyle.IconTileSize * 0.32f)
+    val settings = LocalSettingsState.current
+    val shape = ContinuousRoundedShape(SettingsStyle.IconTileSize * settings.iconCorner.coerceAtLeast(0.2f))
     Box(
         modifier
             .size(SettingsStyle.IconTileSize)
             .clip(shape)
-            .background(SettingsStyle.AccentSoft),
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.10f))))
+            .shapeBorder(Tokens.GlassStrokeWidth, TileEdge, shape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = SettingsStyle.Accent, modifier = Modifier.size(25.dp))
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(25.dp))
     }
 }
+
+/** The top-lit glass edge of app icons, see [Tokens.GlassStroke]. */
+private val TileEdge = Brush.verticalGradient(
+    0f to Tokens.GlassStroke,
+    0.5f to Tokens.GlassStroke.copy(alpha = Tokens.GlassStroke.alpha * Tokens.GlassStrokeMidAlpha),
+    1f to Tokens.GlassStroke.copy(alpha = Tokens.GlassStroke.alpha * Tokens.GlassStrokeBottomAlpha),
+)
 
 /** Icon tile, title and whatever follows it; the separator above starts under the title. */
 @Composable
@@ -290,29 +293,6 @@ fun NavRow(
                 Spacer(Modifier.width(4.dp))
                 Chevron()
             }
-        },
-    )
-}
-
-/**
- * Row that opens another screen, with a one-line explanation under the title so every entry of a
- * category is understandable without opening it.
- */
-@Composable
-fun DetailNavRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
-    TileRow(
-        icon = icon,
-        tileColor = SettingsStyle.Tile.Gray,
-        onClick = onClick,
-        title = {
-            Column(Modifier.weight(1f)) {
-                RowTitle(title)
-                Text(subtitle, color = SettingsStyle.SecondaryText, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        },
-        trailing = {
-            Spacer(Modifier.width(4.dp))
-            Chevron()
         },
     )
 }

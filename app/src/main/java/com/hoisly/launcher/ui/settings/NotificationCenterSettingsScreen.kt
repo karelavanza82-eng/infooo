@@ -97,6 +97,12 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
                     checked = zone.ncEnabled,
                     onCheckedChange = { v -> LockScreenPreferences.update(context) { it.copy(ncEnabled = v) } },
                 )
+                SwitchRow(
+                    title = "Tembus saat ditarik",
+                    description = "Saat digeser ke bawah semuanya tembus (tidak ada wallpaper), Home tetap kelihatan. Wallpaper baru muncul setelah panel sampai di bawah.",
+                    checked = nc.seeThroughPull,
+                    onCheckedChange = { v -> edit { it.copy(seeThroughPull = v) } },
+                )
             }
             SectionFooter("Pengaturan di halaman ini khusus Notification Center dan tidak mengubah Lock Screen.")
         }
@@ -222,30 +228,12 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
                 if (nc.globalEnabled) {
                     SwitchRow(
                         title = "Aktif saat landscape",
-                        description = "Mati = tidak ada strip sama sekali saat layar miring (aman untuk game). Hidup = strip tetap ada di landscape dan panel tampil dua kolom. Tinggi dan lebar areanya diatur sendiri di bawah, tidak ikut pengaturan portrait.",
+                        description = "Mati = tidak ada strip sama sekali saat layar miring (aman untuk game). Hidup = strip tetap ada di landscape dan panel tampil dua kolom.",
                         checked = nc.globalLandscape,
                         onCheckedChange = { v -> edit { it.copy(globalLandscape = v) } },
                     )
-                    if (nc.globalLandscape) {
-                        SliderRow(
-                            title = "Tinggi area geser (landscape)",
-                            value = nc.globalStripHeightLandscapeDp,
-                            valueText = "${nc.globalStripHeightLandscapeDp.toInt()} dp",
-                            onValueChange = { v -> edit { it.copy(globalStripHeightLandscapeDp = v) } },
-                            onValueChangeFinished = {},
-                            valueRange = NotificationCenterPreferences.MIN_STRIP_HEIGHT_DP..NotificationCenterPreferences.MAX_STRIP_HEIGHT_DP,
-                        )
-                        SliderRow(
-                            title = "Lebar area geser (landscape)",
-                            value = nc.globalStripWidthLandscapePercent,
-                            valueText = "${nc.globalStripWidthLandscapePercent.toInt()}% layar",
-                            onValueChange = { v -> edit { it.copy(globalStripWidthLandscapePercent = v) } },
-                            onValueChangeFinished = {},
-                            valueRange = NotificationCenterPreferences.MIN_STRIP_WIDTH_LANDSCAPE_PERCENT..NotificationCenterPreferences.MAX_STRIP_WIDTH_LANDSCAPE_PERCENT,
-                        )
-                    }
                     SliderRow(
-                        title = "Tinggi area geser (portrait)",
+                        title = "Tinggi strip",
                         value = nc.globalStripHeightDp,
                         valueText = "${nc.globalStripHeightDp.toInt()} dp",
                         onValueChange = { v -> edit { it.copy(globalStripHeightDp = v) } },

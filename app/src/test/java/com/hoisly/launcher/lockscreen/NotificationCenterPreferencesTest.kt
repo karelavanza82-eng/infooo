@@ -5,6 +5,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotificationCenterPreferencesTest {
+    @Test fun seeThroughIsOnByDefault() {
+        assertTrue(NotificationCenterPreferences().seeThroughPull)
+    }
+
     @Test fun valuesAreClamped() {
         val n = NotificationCenterPreferences(clockBrightness = 9f, clockOffsetY = -500f, clockStyle = "x", preset = "y").normalized()
         assertEquals(MAX_CLOCK_BRIGHTNESS, n.clockBrightness, 0f)
@@ -47,15 +51,6 @@ class NotificationCenterPreferencesTest {
         assertEquals(NotificationCenterPreferences.MAX_START_SLOP, n.startSlopFactor, 0f)
         assertEquals(NotificationCenterPreferences.MIN_STIFFNESS, n.springStiffness, 0f)
         assertEquals(NotificationCenterPreferences.MAX_STRIP_HEIGHT_DP, n.globalStripHeightDp, 0f)
-    }
-
-    @Test fun landscapeHasItsOwnSwipeArea() {
-        val n = NotificationCenterPreferences(
-            globalStripHeightDp = 20f, globalStripHeightLandscapeDp = 500f, globalStripWidthLandscapePercent = 1f,
-        ).normalized()
-        assertEquals(20f, n.stripHeightDpFor(landscape = false), 0f)
-        assertEquals(NotificationCenterPreferences.MAX_STRIP_HEIGHT_DP, n.stripHeightDpFor(landscape = true), 0f)
-        assertEquals(NotificationCenterPreferences.MIN_STRIP_WIDTH_LANDSCAPE_PERCENT, n.globalStripWidthLandscapePercent, 0f)
     }
 
     @Test fun defaultsMatchNormalFeel() {
