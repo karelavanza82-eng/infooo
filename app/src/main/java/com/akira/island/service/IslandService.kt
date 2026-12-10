@@ -174,7 +174,54 @@ class IslandService : ShadeService() {
             if (displayId == Display.DEFAULT_DISPLAY) {
                 readRotation()
                 applyCurrentSettings()
+                scheduleDisplaySync()
             }
+        }
+    }
+
+    /**
+     * Setelah balik dari game / video landscape, rotasi dan inset sering baru "settle" beberapa ratus ms
+     * kemudian, sedangkan callback pertama masih membawa ukuran lama. Akibatnya jendela island tertinggal
+     * selebar layar landscape (island gepeng / melar / teksnya terpotong). Jadi kondisi layar dibaca ulang
+     * dari ukuran jendela yang sebenarnya, beberapa kali dengan jeda, dan jendela dipaksa tata-ulang
+     * kalau ukurannya tidak cocok dengan layar.
+     */
+    private val displaySync = Runnable { syncDisplayState() }
+
+    private fun scheduleDisplaySync() {
+        handler.removeCallbacks(displaySync)
+        DISPLAY_SYNC_DELAYS_MS.forEach { handler.postDelayed(displaySync, it) }
+    }
+
+    /** Orientasi nyata dari ukuran layar sekarang, bukan dari flag yang bisa basi. */
+    private fun actualLandscape(): Boolean {
+        val b = runCatching { wm?.currentWindowMetrics?.bounds }.getOrNull()
+        return if (b != null && b.width() > 0 && b.height() > 0) b.width() > b.height()
+        else resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    }
+
+    private fun turnedNow(): Boolean = IslandBus.contentRotation.value != 0
+
+    private fun screenWidthPx(): Int =
+        runCatching { wm?.currentWindowMetrics?.bounds?.width() }.getOrNull() ?: resources.displayMetrics.widthPixels
+
+    private fun syncDisplayState() {
+        if (!connected) return
+        val before = IslandBus.displayRotation.value
+        readRotation()
+        val land = actualLandscape()
+        val changed = IslandBus.landscape.value != land || before != IslandBus.displayRotation.value
+        if (IslandBus.landscape.value != land) IslandBus.landscape.value = land
+        // Kalau ada perubahan, collector di onServiceConnected yang menerapkan; kalau tidak, terapkan langsung.
+        if (!changed) applyCurrentSettings()
+        val view = display ?: return
+        val bounds = runCatching { wm?.currentWindowMetrics?.bounds }.getOrNull() ?: return
+        if (!view.isAttachedToWindow || view.width <= 0 || view.height <= 0) return
+        val turned = IslandBus.contentRotation.value != 0
+        val wrong = if (!turned) abs(view.width - bounds.width()) else abs(view.height - bounds.height())
+        if (wrong > dp(16)) {
+            runCatching { wm?.updateViewLayout(view, displayParams) }
+            view.requestLayout()
         }
     }
 
@@ -528,6 +575,8 @@ class IslandService : ShadeService() {
                 runCatching { serviceInfo = info }
             }
         }
+        // Flag landscape bisa basi sesaat setelah keluar dari game: pakai orientasi layar yang sebenarnya.
+        val landscape = landscape && actualLandscape()
         visible = s.enabled && !(s.hideWhileRecording && IslandBus.chrono.value.values.any { it.screenRecording }) &&
             !(landscape && s.landscape == LandscapeMode.HIDE) && !IslandBus.offSchedule.value &&
             !(keyguard && s.lockScreen == LockScreenMode.HIDE) && !(s.hideOnAod && isAmbientDisplay())
@@ -876,6 +925,10 @@ class IslandService : ShadeService() {
 
     private fun onWindowState(event: AccessibilityEvent) {
         updateShadeState()
+        // Pindah aplikasi (mis. keluar dari game landscape): pastikan jendela island sesuai layar sekarang.
+        if (actualLandscape() != IslandBus.landscape.value || display?.let { it.width > 0 && !turnedNow() && abs(it.width - screenWidthPx()) > dp(16) } == true) {
+            scheduleDisplaySync()
+        }
         val pkg = event.packageName?.toString() ?: return
         // Шторка, клавиатура и сам остров не меняют «открытое приложение»
         val cls = event.className?.toString().orEmpty()
@@ -929,6 +982,7 @@ class IslandService : ShadeService() {
         scrollToTop?.cancel()
         IslandBus.landscape.value = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
         statusBar?.onConfigurationChanged()
+        scheduleDisplaySync()
     }
 
     override fun onDestroy() {
@@ -1020,6 +1074,8 @@ class TouchRoot(
 
 /** Высота окна острова без поправки на крупный текст, dp */
 private const val WINDOW_BAND_DP = 480
+/** Pembacaan ulang kondisi layar setelah rotasi / pindah aplikasi (ms): inset baru settle belakangan */
+private val DISPLAY_SYNC_DELAYS_MS = longArrayOf(0L, 150L, 500L, 1200L)
 private const val TOUCH_QUIET_MS = 120L
 private const val TOUCH_MAX_WAIT_MS = 3000L
 /** Рост окна касаний за анимацией: не чаще, и с запасом вокруг острова */

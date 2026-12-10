@@ -53,6 +53,18 @@ class NotificationCenterPreferencesTest {
         assertEquals(NotificationCenterPreferences.MAX_STRIP_HEIGHT_DP, n.globalStripHeightDp, 0f)
     }
 
+    @Test fun landscapeHasItsOwnSwipeAreaAndSeeThrough() {
+        val n = NotificationCenterPreferences(
+            globalStripHeightDp = 20f, globalStripHeightLandscapeDp = 500f, globalStripWidthLandscapePercent = 1f,
+            seeThroughPull = true, seeThroughPullLandscape = false,
+        ).normalized()
+        assertEquals(20f, n.stripHeightDpFor(landscape = false), 0f)
+        assertEquals(NotificationCenterPreferences.MAX_STRIP_HEIGHT_DP, n.stripHeightDpFor(landscape = true), 0f)
+        assertEquals(NotificationCenterPreferences.MIN_STRIP_WIDTH_LANDSCAPE_PERCENT, n.globalStripWidthLandscapePercent, 0f)
+        assertTrue(n.seeThroughFor(landscape = false))
+        assertEquals(false, n.seeThroughFor(landscape = true))
+    }
+
     @Test fun defaultsMatchNormalFeel() {
         assertEquals(NcFeel.NORMAL, NotificationCenterPreferences().matchingFeel())
         assertEquals(NcFeel.SLOW, NotificationCenterPreferences().withFeel(NcFeel.SLOW).matchingFeel())

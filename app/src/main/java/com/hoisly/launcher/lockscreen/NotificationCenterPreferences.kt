@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 data class NotificationCenterPreferences(
     /** While the sheet is being pulled it is see-through (Home visible); the wallpaper appears once fully open. */
     val seeThroughPull: Boolean = true,
+    /** Same as [seeThroughPull] but for landscape: no wallpaper while pulling, it only appears once the sheet is fully down. */
+    val seeThroughPullLandscape: Boolean = true,
     /** Closing (swipe up / Back): the sheet keeps its wallpaper while it slides away instead of going see-through again. */
     val closeKeepsWallpaper: Boolean = true,
     /** Own wallpaper of the Notification Center: 0 = none (uses the Home / Lock wallpaper), otherwise a stamp that changes whenever a new one is picked. */
@@ -41,8 +43,12 @@ data class NotificationCenterPreferences(
     val globalEnabled: Boolean = true,
     /** Keep the pull strip in landscape. Off = no strip in landscape (like the Control Center strips). */
     val globalLandscape: Boolean = true,
-    /** Height of the invisible pull strip at the very top of the screen. */
+    /** Height of the invisible pull strip at the very top of the screen (portrait). */
     val globalStripHeightDp: Float = DEFAULT_STRIP_HEIGHT_DP,
+    /** Landscape has its own swipe area, independent of portrait: height of the strip. */
+    val globalStripHeightLandscapeDp: Float = DEFAULT_STRIP_HEIGHT_DP,
+    /** Landscape swipe area: width of the strip as a percentage of the screen width (centered). */
+    val globalStripWidthLandscapePercent: Float = DEFAULT_STRIP_WIDTH_LANDSCAPE_PERCENT,
     /** Tint the strip so its size can be seen while adjusting it. */
     val globalShowStrip: Boolean = false,
     val preset: String = LockPreset.IOS_GLASS.id,
@@ -68,6 +74,9 @@ data class NotificationCenterPreferences(
         startSlopFactor = startSlopFactor.coerceIn(MIN_START_SLOP, MAX_START_SLOP),
         springStiffness = springStiffness.coerceIn(MIN_STIFFNESS, MAX_STIFFNESS),
         globalStripHeightDp = globalStripHeightDp.coerceIn(MIN_STRIP_HEIGHT_DP, MAX_STRIP_HEIGHT_DP),
+        globalStripHeightLandscapeDp = globalStripHeightLandscapeDp.coerceIn(MIN_STRIP_HEIGHT_DP, MAX_STRIP_HEIGHT_DP),
+        globalStripWidthLandscapePercent = globalStripWidthLandscapePercent
+            .coerceIn(MIN_STRIP_WIDTH_LANDSCAPE_PERCENT, MAX_STRIP_WIDTH_LANDSCAPE_PERCENT),
         preset = LockPreset.from(preset).id,
         clockStyle = clockStyle.takeIf { it in setOf("preset", "glass", "minimal") } ?: "preset",
         clockFont = clockFont.takeIf { it in setOf("original", "sf", "rothe", "disclaimer", "hy") } ?: "original",
@@ -99,6 +108,12 @@ data class NotificationCenterPreferences(
         shortcutApp1 = shortcutApp1,
         shortcutApp2 = shortcutApp2,
     )
+
+    /** See-through pull setting of the orientation the sheet is pulled in. */
+    fun seeThroughFor(landscape: Boolean): Boolean = if (landscape) seeThroughPullLandscape else seeThroughPull
+
+    /** Height of the pull strip for the orientation the screen is in. */
+    fun stripHeightDpFor(landscape: Boolean): Float = if (landscape) globalStripHeightLandscapeDp else globalStripHeightDp
 
     /** The pull feel as the gesture code wants it. */
     fun tuning(): NcTuning = NcTuning(
@@ -140,6 +155,9 @@ data class NotificationCenterPreferences(
         const val DEFAULT_STRIP_HEIGHT_DP = 24f
         const val MIN_STRIP_HEIGHT_DP = 12f
         const val MAX_STRIP_HEIGHT_DP = 60f
+        const val DEFAULT_STRIP_WIDTH_LANDSCAPE_PERCENT = 100f
+        const val MIN_STRIP_WIDTH_LANDSCAPE_PERCENT = 20f
+        const val MAX_STRIP_WIDTH_LANDSCAPE_PERCENT = 100f
 
         private const val FILE = "hoisly_notification_center"
         private const val KEY_SEEDED = "seeded_v1"
@@ -156,6 +174,9 @@ data class NotificationCenterPreferences(
         private const val KEY_GLOBAL = "global_enabled_v1"
         private const val KEY_GLOBAL_LANDSCAPE = "global_landscape_v1"
         private const val KEY_STRIP_HEIGHT = "global_strip_height_dp_v1"
+        private const val KEY_STRIP_HEIGHT_LAND = "global_strip_height_landscape_dp_v1"
+        private const val KEY_STRIP_WIDTH_LAND = "global_strip_width_landscape_percent_v1"
+        private const val KEY_SEE_THROUGH_LAND = "see_through_pull_landscape_v1"
         private const val KEY_STRIP_SHOW = "global_show_strip_v1"
         private const val KEY_PRESET = "preset"
         private const val KEY_CLOCK_STYLE = "clock_style"
@@ -201,6 +222,7 @@ data class NotificationCenterPreferences(
                 val d = NotificationCenterPreferences()
                 mutable.value = NotificationCenterPreferences(
                     seeThroughPull = p.getBoolean(KEY_SEE_THROUGH, d.seeThroughPull),
+                    seeThroughPullLandscape = p.getBoolean(KEY_SEE_THROUGH_LAND, d.seeThroughPullLandscape),
                     closeKeepsWallpaper = p.getBoolean(KEY_CLOSE_KEEPS_WALLPAPER, d.closeKeepsWallpaper),
                     homeSpring = p.getBoolean(KEY_HOME_SPRING, d.homeSpring),
                     wallpaperVersion = p.getLong(KEY_WALLPAPER_VERSION, d.wallpaperVersion),
@@ -213,6 +235,12 @@ data class NotificationCenterPreferences(
                     globalEnabled = p.getBoolean(KEY_GLOBAL, d.globalEnabled),
                     globalLandscape = p.getBoolean(KEY_GLOBAL_LANDSCAPE, d.globalLandscape),
                     globalStripHeightDp = p.getFloat(KEY_STRIP_HEIGHT, d.globalStripHeightDp),
+                    globalStripHeightLandscapeDp = p.getFloat(
+                        KEY_STRIP_HEIGHT_LAND,
+                        // Existing users: landscape starts out with the strip height they already had.
+                        p.getFloat(KEY_STRIP_HEIGHT, d.globalStripHeightLandscapeDp),
+                    ),
+                    globalStripWidthLandscapePercent = p.getFloat(KEY_STRIP_WIDTH_LAND, d.globalStripWidthLandscapePercent),
                     globalShowStrip = p.getBoolean(KEY_STRIP_SHOW, d.globalShowStrip),
                     preset = p.getString(KEY_PRESET, d.preset) ?: d.preset,
                     clockStyle = p.getString(KEY_CLOCK_STYLE, d.clockStyle) ?: d.clockStyle,
@@ -253,6 +281,7 @@ data class NotificationCenterPreferences(
         private fun write(context: Context, n: NotificationCenterPreferences) {
             context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
                 .putBoolean(KEY_SEE_THROUGH, n.seeThroughPull)
+                .putBoolean(KEY_SEE_THROUGH_LAND, n.seeThroughPullLandscape)
                 .putBoolean(KEY_CLOSE_KEEPS_WALLPAPER, n.closeKeepsWallpaper)
                 .putBoolean(KEY_HOME_SPRING, n.homeSpring)
                 .putLong(KEY_WALLPAPER_VERSION, n.wallpaperVersion)
@@ -265,6 +294,8 @@ data class NotificationCenterPreferences(
                 .putBoolean(KEY_GLOBAL, n.globalEnabled)
                 .putBoolean(KEY_GLOBAL_LANDSCAPE, n.globalLandscape)
                 .putFloat(KEY_STRIP_HEIGHT, n.globalStripHeightDp)
+                .putFloat(KEY_STRIP_HEIGHT_LAND, n.globalStripHeightLandscapeDp)
+                .putFloat(KEY_STRIP_WIDTH_LAND, n.globalStripWidthLandscapePercent)
                 .putBoolean(KEY_STRIP_SHOW, n.globalShowStrip)
                 .putString(KEY_PRESET, n.preset)
                 .putString(KEY_CLOCK_STYLE, n.clockStyle)

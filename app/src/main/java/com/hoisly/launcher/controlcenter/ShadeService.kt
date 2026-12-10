@@ -239,6 +239,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                 ?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: return
             // Remembered for the app-close animation (Home itself is portrait-only, so its own turns are no hint).
             com.hoisly.launcher.ui.home.AppOrientationHint.onDisplayRotation(rotation)
+            if (::ncStrip.isInitialized) { applyNcStripGeometry(); updateNcStrip() }
         }
     }
 
@@ -255,6 +256,28 @@ open class ShadeService : AccessibilityService(), TileHost {
         }
         applyHandleGeometry()
         updateHandle()
+        onNcOrientationChanged()
+    }
+
+    /**
+     * Rotation (e.g. coming back from a landscape game): the swipe strip follows the new orientation's own settings, and
+     * a sheet that is on screen during the turn is put away instead of being left half laid out / zoomed.
+     * Inset and window size settle a little later, so the strip is also re-read after a short delay.
+     */
+    private fun onNcOrientationChanged() {
+        if (!::ncState.isInitialized || !::ncStrip.isInitialized) return
+        if (ncState.visible) ncState.dismiss()
+        applyNcStripGeometry()
+        updateNcStrip()
+        if (::ncRoot.isInitialized) ncRoot.requestLayout()
+        for (delay in longArrayOf(150L, 600L)) {
+            ncStrip.postDelayed({
+                if (!::ncState.isInitialized) return@postDelayed
+                applyNcStripGeometry()
+                updateNcStrip()
+                if (::ncRoot.isInitialized) ncRoot.requestLayout()
+            }, delay)
+        }
     }
 
     override fun onDestroy() {
@@ -1134,7 +1157,8 @@ open class ShadeService : AccessibilityService(), TileHost {
             true
         }
         ncStripParams = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, (NotificationCenterPreferences.state.value.globalStripHeightDp * resources.displayMetrics.density).roundToInt(),
+            WindowManager.LayoutParams.MATCH_PARENT,
+            (NotificationCenterPreferences.state.value.stripHeightDpFor(isLandscapeNow()) * resources.displayMetrics.density).roundToInt(),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
@@ -1158,13 +1182,28 @@ open class ShadeService : AccessibilityService(), TileHost {
         updateNcStrip()
     }
 
+    /** Orientation of the screen as it is right now (from the real window size, not a flag that can lag behind). */
+    private fun isLandscapeNow(): Boolean {
+        val p = realScreen()
+        return p.x > p.y
+    }
+
     private fun applyNcStripGeometry() {
         if (!::ncStripParams.isInitialized || !::ncStrip.isInitialized) return
         val nc = NotificationCenterPreferences.state.value
-        val h = (nc.globalStripHeightDp * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+        val landscape = isLandscapeNow()
+        // Portrait and landscape have their own swipe area: height for both, width (centered) only for landscape.
+        val h = (nc.stripHeightDpFor(landscape) * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+        val w = if (landscape && nc.globalStripWidthLandscapePercent < 99.5f) {
+            (realScreen().x * nc.globalStripWidthLandscapePercent / 100f).roundToInt().coerceAtLeast(1)
+        } else {
+            WindowManager.LayoutParams.MATCH_PARENT
+        }
         ncStrip.setBackgroundColor(if (nc.globalShowStrip) 0x40FF3B30 else 0)
-        if (ncStripParams.height != h) {
+        if (ncStripParams.height != h || ncStripParams.width != w) {
             ncStripParams.height = h
+            ncStripParams.width = w
+            ncStripParams.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             try { wm.updateViewLayout(ncStrip, ncStripParams) } catch (_: Exception) {}
         }
     }
@@ -1172,7 +1211,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     private fun ncStripAllowed(): Boolean {
         val nc = NotificationCenterPreferences.state.value
         if (!LockScreenPreferences.state.value.ncEnabled || !nc.globalEnabled) return false
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val landscape = isLandscapeNow()
         if (landscape && !nc.globalLandscape) return false
         if (keyguard.isKeyguardLocked) return false
         if (controller.isOpen || controller.expansion.value >= 0.01f) return false

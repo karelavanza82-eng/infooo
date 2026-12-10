@@ -70,6 +70,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -81,6 +82,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -492,6 +494,10 @@ fun NotificationCenterHost(
         fallback = Color.White.copy(alpha = 0.14f),
     )
 
+    // Portrait and landscape have their own "see-through while pulling" setting.
+    val screenConf = LocalConfiguration.current
+    val landscapeNow = screenConf.screenWidthDp > screenConf.screenHeightDp
+
     val visible by remember(state) { derivedStateOf { state.visible } }
     val backdropOn by remember(state) { derivedStateOf { state.backdropAlpha > 0f } }
 
@@ -513,7 +519,7 @@ fun NotificationCenterHost(
             wallpaper = wallpaper,
             glassSource = glassSource,
             glassStyle = glassStyle,
-            seeThrough = ncPrefs.seeThroughPull,
+            seeThrough = ncPrefs.seeThroughFor(landscapeNow),
             closeKeepsWallpaper = ncPrefs.closeKeepsWallpaper,
             overlayMode = overlayMode,
             torchOn = torch.on,
@@ -530,11 +536,7 @@ fun NotificationCenterHost(
 private fun NotificationCenterBackdrop(state: NotificationCenterState, wallpaper: ImageBitmap?) {
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = state.backdropAlpha }) {
         if (wallpaper != null) {
-            Image(
-                wallpaper, null, Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-            )
+            NcWallpaperImage(wallpaper)
         } else {
             Box(Modifier.fillMaxSize().background(Color.Black))
         }
@@ -545,6 +547,36 @@ private fun NotificationCenterBackdrop(state: NotificationCenterState, wallpaper
                 ),
             ),
         )
+    }
+}
+
+/**
+ * The Notification Center wallpaper. It is stored cropped to the PORTRAIT screen, so in landscape a plain Crop blows it up
+ * by more than 2x (the "zoomed wallpaper"). In landscape it is shown whole, fitted to the height, over a blurred copy of
+ * itself that fills the sides.
+ */
+@Composable
+private fun NcWallpaperImage(wallpaper: ImageBitmap) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val landscape = maxWidth > maxHeight
+        if (landscape && wallpaper.height > wallpaper.width) {
+            Image(
+                wallpaper, null,
+                Modifier.fillMaxSize().blur(32.dp).graphicsLayer { alpha = 0.9f },
+                contentScale = ContentScale.Crop,
+            )
+            Image(
+                wallpaper, null, Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+            )
+        } else {
+            Image(
+                wallpaper, null, Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+            )
+        }
     }
 }
 
@@ -659,13 +691,11 @@ private fun NotificationCenterSheet(
                     val radius = ((1f - f) * 6f).coerceIn(0f, 1f) * 44.dp.toPx()
                     shape = revealedAreaShape(f * size.height, radius)
                     clip = true
+                    // "Tembus saat ditarik": no wallpaper following the finger; it fades in once the sheet has arrived.
+                    alpha = reveal.value
                 },
             ) {
-                Image(
-                    wallpaper, null, Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                    filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-                )
+                NcWallpaperImage(wallpaper)
                 Box(
                     Modifier.fillMaxSize().background(
                         Brush.verticalGradient(
@@ -701,7 +731,7 @@ private fun NotificationCenterSheet(
                             // offset (layout), not translationY, so the glass re-reads its window position every frame.
                             .offset { IntOffset(0, -((1f - state.fraction) * heightPx).roundToInt()) }
                             .graphicsLayer {
-                                alpha = (((1f - state.fraction) / 0.3f).coerceIn(0f, 1f)) * 0.9f
+                                alpha = (((1f - state.fraction) / 0.3f).coerceIn(0f, 1f)) * 0.9f * reveal.value
                                 // No offscreen layer: it would clip the shadow below the bottom edge.
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
                             }
