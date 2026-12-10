@@ -1078,7 +1078,9 @@ open class ShadeService : AccessibilityService(), TileHost {
         var downY = 0f
         var claimed = false
         var ignored = false
+        // The touch-down side owns the entire gesture: right = Control Center, left = Notification Center.
         var ccSide = false
+        var ncSide = false
         var lastY = 0f
         var tracker: VelocityTracker? = null
 
@@ -1117,7 +1119,9 @@ open class ShadeService : AccessibilityService(), TileHost {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.rawX; downY = e.rawY
                     claimed = false; ignored = false
-                    ccSide = ccSwipeAllowed() && downX > realScreen().x / 2f
+                    val rightHalf = downX >= realScreen().x / 2f
+                    ccSide = rightHalf && ccSwipeAllowed()
+                    ncSide = !rightHalf && ncSwipeAllowed()
                     tracker?.recycle()
                     tracker = VelocityTracker.obtain().also { it.addMovement(e) }
                 }
@@ -1130,13 +1134,13 @@ open class ShadeService : AccessibilityService(), TileHost {
                         val slop = slopBase * tune.startSlopFactor
                         if (!claimed && (abs(dx) > slop || abs(dy) > slop)) {
                             // Forgiving: a slightly diagonal pull still counts; only upward / clearly sideways gives up.
-                            val sideOn = ccSide || ncSwipeAllowed()
+                            val sideOn = ccSide || ncSide
                             if (sideOn && dy > slop * 0.5f && dy > abs(dx) * 0.6f && ccSide) {
                                 claimed = true
                                 ncGestureActive = true
                                 lastY = downY
                                 startCcSwipe()
-                            } else if (sideOn && dy > slop * 0.5f && dy > abs(dx) * 0.6f) {
+                            } else if (ncSide && dy > slop * 0.5f && dy > abs(dx) * 0.6f) {
                                 claimed = true
                                 ncGestureActive = true
                                 ncFrontPkg = topPkg
