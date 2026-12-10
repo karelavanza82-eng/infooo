@@ -76,13 +76,13 @@ fun CheckUpdateTile(modifier: Modifier = Modifier, index: Int = 0) {
         is UpdateState.Error -> t("Gagal", "Failed")
     }
 
-    val cardShape = RoundedCornerShape(22.dp)
+    val cardShape = RoundedCornerShape(28.dp)
     Box(modifier) {
         Row(
             Modifier.fillMaxWidth()
-                .glass(cardShape, tint = Color.Black.copy(alpha = 0.19f), profile = GlassProfile.Tile)
                 .clip(cardShape)
-                .border(0.8.dp, Color.White.copy(alpha = 0.12f), cardShape)
+                .background(SettingsStyle.SolidCard)
+                .border(0.8.dp, SettingsStyle.CardStroke, cardShape)
                 .clickable {
                     val current = state
                     if (current is UpdateState.Available) {
@@ -97,10 +97,10 @@ fun CheckUpdateTile(modifier: Modifier = Modifier, index: Int = 0) {
         ) {
             Box(
                 Modifier.size(46.dp).clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFF80B8FF).copy(alpha = 0.12f)),
+                    .background(SettingsStyle.AccentSoft),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Color(0xFFB9D5F5), modifier = Modifier.size(25.dp))
+                Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = SettingsStyle.Accent, modifier = Modifier.size(25.dp))
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {

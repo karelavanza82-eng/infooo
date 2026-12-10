@@ -97,18 +97,6 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
                     checked = zone.ncEnabled,
                     onCheckedChange = { v -> LockScreenPreferences.update(context) { it.copy(ncEnabled = v) } },
                 )
-                SwitchRow(
-                    title = "Tembus saat ditarik (portrait)",
-                    description = "Saat digeser ke bawah tidak ada wallpaper yang ikut jari, bagian belakang (Home / aplikasi) tetap kelihatan. Wallpaper baru muncul setelah panel sampai di bawah.",
-                    checked = nc.seeThroughPull,
-                    onCheckedChange = { v -> edit { it.copy(seeThroughPull = v) } },
-                )
-                SwitchRow(
-                    title = "Tembus saat ditarik (landscape)",
-                    description = "Sama seperti di atas, tapi khusus mode landscape. Pengaturannya terpisah dari portrait.",
-                    checked = nc.seeThroughPullLandscape,
-                    onCheckedChange = { v -> edit { it.copy(seeThroughPullLandscape = v) } },
-                )
             }
             SectionFooter("Pengaturan di halaman ini khusus Notification Center dan tidak mengubah Lock Screen.")
         }

@@ -82,7 +82,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -97,12 +96,7 @@ import com.hoisly.launcher.controlcenter.MediaRepo
 import com.hoisly.launcher.controlcenter.NotifListener
 import com.hoisly.launcher.settings.LauncherSettings
 import com.hoisly.launcher.ui.glass.GlassMode
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.graphics.CompositingStrategy
-import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.glass
-import kotlin.math.roundToInt
 import com.hoisly.launcher.ui.glass.GlassSource
 import com.hoisly.launcher.ui.glass.GlassStyle
 import com.hoisly.launcher.ui.glass.LocalGlassSource
@@ -494,10 +488,6 @@ fun NotificationCenterHost(
         fallback = Color.White.copy(alpha = 0.14f),
     )
 
-    // Portrait and landscape have their own "see-through while pulling" setting.
-    val screenConf = LocalConfiguration.current
-    val landscapeNow = screenConf.screenWidthDp > screenConf.screenHeightDp
-
     val visible by remember(state) { derivedStateOf { state.visible } }
     val backdropOn by remember(state) { derivedStateOf { state.backdropAlpha > 0f } }
 
@@ -519,7 +509,6 @@ fun NotificationCenterHost(
             wallpaper = wallpaper,
             glassSource = glassSource,
             glassStyle = glassStyle,
-            seeThrough = ncPrefs.seeThroughFor(landscapeNow),
             closeKeepsWallpaper = ncPrefs.closeKeepsWallpaper,
             overlayMode = overlayMode,
             torchOn = torch.on,
@@ -629,7 +618,6 @@ private fun NotificationCenterSheet(
     wallpaper: ImageBitmap?,
     glassSource: GlassSource?,
     glassStyle: GlassStyle,
-    seeThrough: Boolean,
     closeKeepsWallpaper: Boolean,
     overlayMode: Boolean,
     torchOn: Boolean,
@@ -639,9 +627,10 @@ private fun NotificationCenterSheet(
     onClose: () -> Unit,
 ) {
     val base = LocalDensity.current
-    // See-through while pulling: nothing of the lock wallpaper is drawn (Home shows through the whole sheet, only the
-    // content - notifications, widgets, controls - slides down). The wallpaper fades in only once the sheet has
-    // arrived at the bottom, and fades out fast as soon as the finger takes it back up.
+    // Always see-through while pulling: nothing of the wallpaper is drawn before the sheet has reached the bottom (Home
+    // shows through the whole sheet, only the content - clock, notifications, widgets, controls - slides down, with a
+    // glass lip along the moving bottom edge). The wallpaper fades in only once the sheet has arrived, and fades out
+    // fast as soon as the finger takes it back up.
     val arrived by remember(state) { derivedStateOf { state.fraction >= 0.995f } }
     // Once the sheet has fully arrived its wallpaper STAYS while it is put away again (it slides up with the sheet,
     // like a curtain) instead of going see-through the moment the finger moves up. A new pull starts see-through again,
@@ -656,7 +645,7 @@ private fun NotificationCenterSheet(
     // (Over other apps there is no backdrop, so the sheet keeps its wallpaper as a curtain, as before.)
     val backdropBehind = state.backdropEnabled
     val wallpaperOn = if (closeKeepsWallpaper && !backdropBehind) latched.value else arrived
-    val revealTarget = if (!seeThrough || wallpaperOn) 1f else 0f
+    val revealTarget = if (wallpaperOn) 1f else 0f
     val reveal = animateFloatAsState(
         targetValue = revealTarget,
         animationSpec = when {
@@ -680,18 +669,17 @@ private fun NotificationCenterSheet(
             .onGloballyPositioned { feedGuard.container = it }
             .notificationCenterClose(state, feedGuard),
     ) {
-        // The area the sheet has already passed is COVERED by the wallpaper from the very first pixel of the pull: Home (icons,
-        // widgets) must never show through it. The picture stays fixed on the screen and is only clipped by the sheet's
-        // moving bottom edge, so the glass plate and the glass elements sample exactly what is shown. It is drawn UNDER the
-        // plate, otherwise it would hide the plate's concave rim.
+        // Wallpaper of the sheet: only once the sheet has arrived at the bottom (see [reveal]); on the way it is not drawn
+        // at all. The picture stays fixed on the screen and is clipped by the sheet's moving bottom edge. It is drawn UNDER
+        // the glass lip, otherwise it would hide the lip's concave rim.
         if (wallpaper != null) {
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
                     val f = state.fraction
-                    val radius = ((1f - f) * 6f).coerceIn(0f, 1f) * 44.dp.toPx()
+                    val radius = ncEdgeRadiusPx(f, NC_EDGE_RADIUS.toPx())
                     shape = revealedAreaShape(f * size.height, radius)
                     clip = true
-                    // "Tembus saat ditarik": no wallpaper following the finger; it fades in once the sheet has arrived.
+                    // No wallpaper following the finger; it fades in once the sheet has arrived.
                     alpha = reveal.value
                 },
             ) {
@@ -705,41 +693,10 @@ private fun NotificationCenterSheet(
                 )
             }
         }
-        // Glass plate under the moving sheet, the same trick as the lock screen's swipe up: it is drawn by the shared
-        // Liquid / Frosted renderer with maximum refraction, so the bottom edge of the sheet is a thick CONCAVE lens that
-        // bends what is behind it, with the glass highlight and the soft shadow outside. It exists only while the sheet is
-        // on its way (pulling down or putting it away) and fades out once the sheet has arrived.
-        if (glassSource != null) {
-            val plateStyle = remember(glassStyle) { glassStyle.copy(edge = true, refraction = 1f) }
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val heightPx = constraints.maxHeight.toFloat()
-                val maxCornerPx = with(LocalDensity.current) { 44.dp.toPx() }
-                // Quantised, so the shape is rebuilt every few pixels and not on every frame.
-                val cornerStep by remember(state) {
-                    derivedStateOf { ((((1f - state.fraction) * 6f).coerceIn(0f, 1f) * maxCornerPx) / 4f).roundToInt() * 4 }
-                }
-                val plateShape = remember(cornerStep) {
-                    val r = maxOf(cornerStep.toFloat(), 2f)
-                    RoundedCornerShape(2f, 2f, r, r)
-                }
-                CompositionLocalProvider(
-                    LocalGlassSource provides glassSource,
-                    LocalGlassStyle provides plateStyle,
-                ) {
-                    Box(
-                        Modifier.fillMaxSize()
-                            // offset (layout), not translationY, so the glass re-reads its window position every frame.
-                            .offset { IntOffset(0, -((1f - state.fraction) * heightPx).roundToInt()) }
-                            .graphicsLayer {
-                                alpha = (((1f - state.fraction) / 0.3f).coerceIn(0f, 1f)) * 0.9f * reveal.value
-                                // No offscreen layer: it would clip the shadow below the bottom edge.
-                                compositingStrategy = CompositingStrategy.ModulateAlpha
-                            }
-                            .glass(plateShape, profile = GlassProfile.Panel),
-                    )
-                }
-            }
-        }
+        // Glass lip on the moving bottom edge, like the lock screen's swipe up: a thick CONCAVE lens with the glass highlight and
+        // the soft shadow, drawn by the shared Liquid / Frosted renderer (so it follows the Hoisly glass setting). It is only a
+        // band along the edge, faded out upwards, so everything above it stays see-through until the sheet has arrived.
+        if (glassSource != null) NotificationCenterGlassLip(state, glassSource, glassStyle)
         // No solid background: the sheet itself is transparent, Home stays visible through it while pulling.
         BoxWithConstraints(
             Modifier.fillMaxSize()
@@ -747,7 +704,7 @@ private fun NotificationCenterSheet(
                     val f = state.fraction
                     // The sheet hangs from the top edge and slides down; its bottom corners round while it is not fully open.
                     translationY = -(1f - f) * size.height
-                    val radius = ((1f - f) * 6f).coerceIn(0f, 1f) * 44.dp.toPx()
+                    val radius = ncEdgeRadiusPx(f, NC_EDGE_RADIUS.toPx())
                     shape = liftedSheetShape(radius)
                     clip = true
                 },

@@ -16,10 +16,6 @@ import kotlinx.coroutines.flow.StateFlow
  * existing users until they edit it.
  */
 data class NotificationCenterPreferences(
-    /** While the sheet is being pulled it is see-through (Home visible); the wallpaper appears once fully open. */
-    val seeThroughPull: Boolean = true,
-    /** Same as [seeThroughPull] but for landscape: no wallpaper while pulling, it only appears once the sheet is fully down. */
-    val seeThroughPullLandscape: Boolean = true,
     /** Closing (swipe up / Back): the sheet keeps its wallpaper while it slides away instead of going see-through again. */
     val closeKeepsWallpaper: Boolean = true,
     /** Own wallpaper of the Notification Center: 0 = none (uses the Home / Lock wallpaper), otherwise a stamp that changes whenever a new one is picked. */
@@ -109,9 +105,6 @@ data class NotificationCenterPreferences(
         shortcutApp2 = shortcutApp2,
     )
 
-    /** See-through pull setting of the orientation the sheet is pulled in. */
-    fun seeThroughFor(landscape: Boolean): Boolean = if (landscape) seeThroughPullLandscape else seeThroughPull
-
     /** Height of the pull strip for the orientation the screen is in. */
     fun stripHeightDpFor(landscape: Boolean): Float = if (landscape) globalStripHeightLandscapeDp else globalStripHeightDp
 
@@ -161,7 +154,6 @@ data class NotificationCenterPreferences(
 
         private const val FILE = "hoisly_notification_center"
         private const val KEY_SEEDED = "seeded_v1"
-        private const val KEY_SEE_THROUGH = "see_through_pull_v1"
         private const val KEY_CLOSE_KEEPS_WALLPAPER = "close_keeps_wallpaper_v1"
         private const val KEY_HOME_SPRING = "home_spring_v1"
         private const val KEY_WALLPAPER_VERSION = "wallpaper_version_v1"
@@ -176,7 +168,6 @@ data class NotificationCenterPreferences(
         private const val KEY_STRIP_HEIGHT = "global_strip_height_dp_v1"
         private const val KEY_STRIP_HEIGHT_LAND = "global_strip_height_landscape_dp_v1"
         private const val KEY_STRIP_WIDTH_LAND = "global_strip_width_landscape_percent_v1"
-        private const val KEY_SEE_THROUGH_LAND = "see_through_pull_landscape_v1"
         private const val KEY_STRIP_SHOW = "global_show_strip_v1"
         private const val KEY_PRESET = "preset"
         private const val KEY_CLOCK_STYLE = "clock_style"
@@ -221,8 +212,6 @@ data class NotificationCenterPreferences(
             } else {
                 val d = NotificationCenterPreferences()
                 mutable.value = NotificationCenterPreferences(
-                    seeThroughPull = p.getBoolean(KEY_SEE_THROUGH, d.seeThroughPull),
-                    seeThroughPullLandscape = p.getBoolean(KEY_SEE_THROUGH_LAND, d.seeThroughPullLandscape),
                     closeKeepsWallpaper = p.getBoolean(KEY_CLOSE_KEEPS_WALLPAPER, d.closeKeepsWallpaper),
                     homeSpring = p.getBoolean(KEY_HOME_SPRING, d.homeSpring),
                     wallpaperVersion = p.getLong(KEY_WALLPAPER_VERSION, d.wallpaperVersion),
@@ -280,8 +269,6 @@ data class NotificationCenterPreferences(
 
         private fun write(context: Context, n: NotificationCenterPreferences) {
             context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-                .putBoolean(KEY_SEE_THROUGH, n.seeThroughPull)
-                .putBoolean(KEY_SEE_THROUGH_LAND, n.seeThroughPullLandscape)
                 .putBoolean(KEY_CLOSE_KEEPS_WALLPAPER, n.closeKeepsWallpaper)
                 .putBoolean(KEY_HOME_SPRING, n.homeSpring)
                 .putLong(KEY_WALLPAPER_VERSION, n.wallpaperVersion)

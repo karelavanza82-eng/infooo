@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -291,7 +292,9 @@ fun GlassCircleButton(icon: ImageVector, contentDescription: String?, onClick: (
     Box(
         modifier
             .size(ControlStyle.ButtonSize)
-            .glass(CircleShape, profile = GlassProfile.SmallButton)
+            .clip(CircleShape)
+            .background(SettingsStyle.SolidCard)
+            .border(0.8.dp, Color.White.copy(alpha = 0.14f), CircleShape)
             .clickable(interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

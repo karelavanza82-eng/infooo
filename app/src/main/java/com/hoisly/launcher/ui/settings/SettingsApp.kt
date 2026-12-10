@@ -37,6 +37,7 @@ enum class SettingsRoute {
     HomeIcons, DockIcons, FolderIcons, Folders,
     AppLibrary, LibraryPinned, LibraryCategories, LibraryCategory, Island,
     Backup, StatusBar, HideStatusBar, Lab, LockScreen, NotificationCenter, ControlCenter, HomeSetups, Keyboard,
+    Category,
 }
 
 /** Size settings page of each icon area. */
@@ -60,6 +61,8 @@ fun SettingsApp(vm: SettingsViewModel, actions: SettingsActions, initialRoute: S
     BackHandler(enabled = stack.size > 1, onBack = back)
     // Category open in the editor; null while it is a new one, not created yet.
     var editingCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    // Category of the settings home that is open (name of the [SettingsCategory]).
+    var openCategory by rememberSaveable { mutableStateOf(SettingsCategory.IconPack.name) }
     // Group names follow the UI language, read from the Activity like the launcher does.
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
@@ -76,7 +79,11 @@ fun SettingsApp(vm: SettingsViewModel, actions: SettingsActions, initialRoute: S
         label = "settingsNavigation",
     ) { current ->
         when (current.last()) {
-            SettingsRoute.Main -> MainSettingsScreen(vm, actions, navigate)
+            SettingsRoute.Main -> MainSettingsScreen(
+                vm, actions, navigate,
+                openCategory = { category -> openCategory = category.name; navigate(SettingsRoute.Category) },
+            )
+            SettingsRoute.Category -> CategoryScreen(vm, SettingsCategory.valueOf(openCategory), navigate, back)
             SettingsRoute.Language -> LanguageStep(
                 progress = null,
                 onSelect = actions::setAppLanguage,
