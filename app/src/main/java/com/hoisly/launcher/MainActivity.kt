@@ -377,26 +377,20 @@ class MainActivity : ComponentActivity(), LauncherActions {
             // cached() is intentionally non-blocking and may return null for an icon that has
             // never been drawn. Starting the surface with that null icon painted a black card.
             // Resolve the real icon first; keep Home visible while it loads.
-            // Icon, "is it in Recents" and the app's last picture are fetched TOGETHER: before they ran one after the other
-            // (up to ~0.5 s of nothing happening after the tap, different on every tap, so the animation felt random).
+            // Nothing here may make the tap wait: the animation has to start at once. The app's own picture (taken once, see
+            // AppSnapshotStore) is read from memory; only when there is one, Recents is asked (short limit) to know if the app
+            // is still alive. A first open has no picture and starts the animation immediately with the normal card.
             val pkg = app.packageName
-            val (icon, inRecents, rawPicture) = coroutineScope {
-                val iconJob = async {
-                    try {
-                        icons.load(app, iconSizePx)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        null
-                    }
-                }
-                val recentsJob = async { withTimeoutOrNull(250) { com.hoisly.launcher.controlcenter.RecentTasks.hasTask(pkg) } }
-                val pictureJob = async {
-                    com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(pkg)
-                        ?: withTimeoutOrNull(300) { com.hoisly.launcher.controlcenter.RecentTasks.snapshotOf(pkg) }
-                }
-                Triple(iconJob.await(), recentsJob.await(), pictureJob.await())
+            val icon = try {
+                icons.load(app, iconSizePx)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
             }
+            val rawPicture = com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(pkg)
+            val inRecents = if (rawPicture == null) null
+                else withTimeoutOrNull(120) { com.hoisly.launcher.controlcenter.RecentTasks.hasTask(pkg) }
             if (!isActive) return@launch
 
             val options = ActivityOptions.makeCustomAnimation(this@MainActivity, 0, 0)
@@ -468,7 +462,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
             vm.liveSurface.value = true
             // Wait for real frames (not a fixed 40 ms): on a busy frame the picture was taken while the icon was still
             // there, and the card then grew out of an icon that was visible twice.
-            withTimeoutOrNull(250) { awaitFrames(3) }
+            withTimeoutOrNull(100) { awaitFrames(2) }
             // captureScreenFull() waits out Android's screenshot gap and retries once by itself.
             val homeShot = fx.captureScreenFull() ?: return false
             val style = vm.settings.state.value.openAnimationStyle
@@ -485,13 +479,11 @@ class MainActivity : ComponentActivity(), LauncherActions {
             fx.showLaunchFx()
             // The app may only start once the overlay really covers Home (first frame drawn), or it would flash.
             // A cold Compose window can need more than 300 ms for its first frame; that used to drop to the other path.
-            withTimeoutOrNull(700) { while (!fxm.drawn) delay(8) }
+            withTimeoutOrNull(350) { while (!fxm.drawn) delay(4) }
             if (!fxm.drawn) {
                 // The overlay never appeared (window refused): use the old path, nothing was started yet.
                 return false
             }
-            // One more frame so the overlay window is really on screen before the app can show anything.
-            withTimeoutOrNull(150) { awaitFrames(2) }
             var ok = false
             coroutineScope {
                 // The card starts growing right now. Starting the app is a slow binder call; it used to run on the main thread

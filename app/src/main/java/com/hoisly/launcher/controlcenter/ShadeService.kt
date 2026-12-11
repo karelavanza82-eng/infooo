@@ -1030,14 +1030,11 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     /** Full-display picture of what is on screen now (software bitmap), or null if Android refuses. */
     suspend fun captureScreenFull(): ImageBitmap? {
-        // Keep the background snapshot loop away and wait out Android's ~333 ms gap since the last screenshot (the loop's
-        // or an earlier launch's). Before, a screenshot that came too soon simply failed and the launch silently fell back
-        // to the other animation path: that was one reason why the animation looked different from tap to tap.
+        // Keep the background snapshot loop away so it cannot take the one screenshot slot. No waiting first: the card
+        // must start moving at once; only if Android refused (too soon after another shot) there is one quick retry.
         fxBusyUntil = android.os.SystemClock.uptimeMillis() + 900L
-        val gap = lastShotAt + 350L - android.os.SystemClock.uptimeMillis()
-        if (gap > 0L) delay(gap.coerceAtMost(350L))
-        val shot = withTimeoutOrNull(500) { screenshotNow() }
-            ?: run { delay(360L); withTimeoutOrNull(500) { screenshotNow() } }
+        val shot = withTimeoutOrNull(300) { screenshotNow() }
+            ?: run { delay(120L); withTimeoutOrNull(300) { screenshotNow() } }
             ?: return null
         return withContext(kotlinx.coroutines.Dispatchers.Default) {
             try {
