@@ -74,6 +74,27 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
             }
         }
         item {
+            SectionHeader("Geser dari atas")
+            SettingsCard {
+                SwitchRow(
+                    title = "Geser turun buka Control Center",
+                    description = "Tarik ke bawah dari tepi atas layar, sama ringannya dengan Notification Center. Kontrol bawaan HP tidak ikut terbuka.",
+                    checked = value.swipeEnabled,
+                    onCheckedChange = { v -> save { it.copy(swipeEnabled = v) } },
+                )
+                if (value.swipeEnabled) {
+                    PrefSlider("Lebar area geser (dari tepi kanan)", value.swipeWidthPercent, ControlCenterPreferences.MIN_SWIPE_WIDTH..ControlCenterPreferences.MAX_SWIPE_WIDTH, { "${it.roundToInt()}%" }) { v -> save { it.copy(swipeWidthPercent = v) } }
+                    PrefSlider("Tinggi area geser", value.swipeHeightDp, ControlCenterPreferences.MIN_SWIPE_HEIGHT..ControlCenterPreferences.MAX_SWIPE_HEIGHT, { "${it.roundToInt()} dp" }) { v -> save { it.copy(swipeHeightDp = v) } }
+                    SwitchRow(
+                        title = "Tampilkan area geser",
+                        description = "Beri warna tipis supaya kelihatan di mana areanya. Matikan kalau sudah pas. Sisi kiri tetap untuk Notification Center.",
+                        checked = value.swipeShowArea,
+                        onCheckedChange = { v -> save { it.copy(swipeShowArea = v) } },
+                    )
+                }
+            }
+        }
+        item {
             SectionHeader("Strip Recent Apps")
             SettingsCard {
                 SwitchRow(
