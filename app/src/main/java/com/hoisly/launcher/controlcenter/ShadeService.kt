@@ -96,10 +96,16 @@ open class ShadeService : AccessibilityService(), TileHost {
     /** Uptime (ms) when [topPkg] last changed; used to trust a screen picture only when the app had been in front for a while. */
     @Volatile private var topSince = 0L
     @Volatile private var nextShotAt = 0L
+    /** Uptime (ms) of the last screenshot request of any kind: Android allows only one per ~333 ms. */
+    @Volatile private var lastShotAt = 0L
+    /** While a live open needs the one screenshot slot, the background snapshot loop stays away until this time. */
+    @Volatile private var fxBusyUntil = 0L
     @Volatile private var shotBurstUntil = 0L
     // A picture waits here until the NEXT picture of the same app looks the same (so one taken while the app was
     // leaving, or Home itself, is never kept).
     @Volatile private var pendShot: ImageBitmap? = null
+    /** First usable picture of the current visit of an app: normally its splash / loading screen. */
+    @Volatile private var sessionFirst: ImageBitmap? = null
     @Volatile private var pendPkg: String? = null
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
     private lateinit var shadeRoot: FrameLayout
@@ -199,7 +205,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                     // while it settles (see startAppSnapshots).
                     shotBurstUntil = topSince + SNAPSHOT_BURST_MS
                     nextShotAt = topSince + SNAPSHOT_FIRST_MS
-                    pendShot = null; pendPkg = null
+                    pendShot = null; pendPkg = null; sessionFirst = null
                 }
                 topPkg = pkg
             }
@@ -249,6 +255,8 @@ open class ShadeService : AccessibilityService(), TileHost {
     private val SNAPSHOT_BURST_INTERVAL_MS = 350L
     private val SNAPSHOT_INTERVAL_MS = 1000L
     private val SAME_PICTURE_DIFF = 10f
+    /** An app whose picture never changes after opening (a still app) gets its picture after this long. */
+    private val SPLASH_FALLBACK_MS = 2500L
     private val SNAPSHOT_LONG_SIDE = 1100f
     private var frontPkg: String? = null
     private var openedAt = 0L
@@ -839,6 +847,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                 delay(SNAPSHOT_TICK_MS)
                 val now = android.os.SystemClock.uptimeMillis()
                 if (now < nextShotAt) continue
+                if (now < fxBusyUntil) { nextShotAt = fxBusyUntil + 40L; continue }
                 val top = topPkg
                 if (!store.enabled) { nextShotAt = now + SNAPSHOT_INTERVAL_MS; continue }
                 if (top == null || top == packageName || top == "com.android.systemui") { pendShot = null; pendPkg = null; nextShotAt = now + SNAPSHOT_TICK_MS; continue }
@@ -849,14 +858,27 @@ open class ShadeService : AccessibilityService(), TileHost {
                 val since = topSince
                 val (barTop, barBottom) = barInsets()
                 val shot = withTimeoutOrNull(600) { screenshotNow() } ?: continue
-                val small = withContext(kotlinx.coroutines.Dispatchers.Default) { downscaleSnapshot(shot, barTop, barBottom) } ?: continue
+                // A black / flat picture (app still starting) is thrown away, so it can never become an opening or closing card.
+                val small = withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    downscaleSnapshot(shot, barTop, barBottom)?.takeIf { com.hoisly.launcher.ui.home.AppSnapshotStore.isUsable(it) }
+                } ?: continue
                 // The app must still be the one in front, and nothing may have changed since before the shot.
                 if (topPkg != top || topSince != since) { pendShot = null; pendPkg = null; continue }
                 // The ring (used by closing) keeps its old behaviour.
                 store.put(small)
                 val before = pendShot
-                if (before != null && pendPkg == top && withContext(kotlinx.coroutines.Dispatchers.Default) { looksSame(before, small) }) {
-                    store.putFor(top, before)
+                // The app's opening picture is taken ONCE: when its real home screen is up (the picture is steady and no longer
+                // the loading / splash picture of this visit). After that it is kept and reused on every open, so the open
+                // animation is the same every time. It is only dropped when the app leaves Recents.
+                if (!store.hasFor(top)) {
+                    val first = sessionFirst ?: small.also { sessionFirst = it }
+                    if (before != null && pendPkg == top) {
+                        val age = android.os.SystemClock.uptimeMillis() - since
+                        val ready = withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            looksSame(before, small) && (!looksSame(first, small) || age >= SPLASH_FALLBACK_MS)
+                        }
+                        if (ready) store.putFor(top, before)
+                    }
                 }
                 pendShot = small; pendPkg = top
               } catch (c: kotlinx.coroutines.CancellationException) {
@@ -936,6 +958,7 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     /** Screenshot of the display through the accessibility service, or null if Android refuses (it rate-limits). */
     private suspend fun screenshotNow(): ImageBitmap? = suspendCancellableCoroutine { cont ->
+        lastShotAt = android.os.SystemClock.uptimeMillis()
         try {
             takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
                 override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
@@ -1007,7 +1030,15 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     /** Full-display picture of what is on screen now (software bitmap), or null if Android refuses. */
     suspend fun captureScreenFull(): ImageBitmap? {
-        val shot = withTimeoutOrNull(500) { screenshotNow() } ?: return null
+        // Keep the background snapshot loop away and wait out Android's ~333 ms gap since the last screenshot (the loop's
+        // or an earlier launch's). Before, a screenshot that came too soon simply failed and the launch silently fell back
+        // to the other animation path: that was one reason why the animation looked different from tap to tap.
+        fxBusyUntil = android.os.SystemClock.uptimeMillis() + 900L
+        val gap = lastShotAt + 350L - android.os.SystemClock.uptimeMillis()
+        if (gap > 0L) delay(gap.coerceAtMost(350L))
+        val shot = withTimeoutOrNull(500) { screenshotNow() }
+            ?: run { delay(360L); withTimeoutOrNull(500) { screenshotNow() } }
+            ?: return null
         return withContext(kotlinx.coroutines.Dispatchers.Default) {
             try {
                 val hw = shot.asAndroidBitmap()

@@ -4,6 +4,12 @@ import com.hoisly.launcher.ui.theme.Motion
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import android.Manifest
 import android.content.ContentUris
 import android.provider.AlarmClock
@@ -327,6 +333,9 @@ class MainActivity : ComponentActivity(), LauncherActions {
         // surface is shrinking back), another icon may be tapped: the running launch is cancelled
         // and the new icon animates instead. Once an app really started, extra taps are ignored.
         val running = vm.appTransition.value
+        // The same icon tapped again while its launch is still being prepared (before the card exists): ignore it.
+        // Restarting the launch only made the animation come later (or look like it never came).
+        if (running == null && launchJob?.isActive == true && !appStarted && app.key == launchTargetKey) return
         if (running != null) {
             val openingNotStarted = running.phase == AppTransitionPhase.Opening && launchJob?.isActive == true && !appStarted
             val closing = running.phase == AppTransitionPhase.Closing
@@ -368,12 +377,25 @@ class MainActivity : ComponentActivity(), LauncherActions {
             // cached() is intentionally non-blocking and may return null for an icon that has
             // never been drawn. Starting the surface with that null icon painted a black card.
             // Resolve the real icon first; keep Home visible while it loads.
-            val icon = try {
-                icons.load(app, iconSizePx)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
+            // Icon, "is it in Recents" and the app's last picture are fetched TOGETHER: before they ran one after the other
+            // (up to ~0.5 s of nothing happening after the tap, different on every tap, so the animation felt random).
+            val pkg = app.packageName
+            val (icon, inRecents, rawPicture) = coroutineScope {
+                val iconJob = async {
+                    try {
+                        icons.load(app, iconSizePx)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                val recentsJob = async { withTimeoutOrNull(250) { com.hoisly.launcher.controlcenter.RecentTasks.hasTask(pkg) } }
+                val pictureJob = async {
+                    com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(pkg)
+                        ?: withTimeoutOrNull(300) { com.hoisly.launcher.controlcenter.RecentTasks.snapshotOf(pkg) }
+                }
+                Triple(iconJob.await(), recentsJob.await(), pictureJob.await())
             }
             if (!isActive) return@launch
 
@@ -394,11 +416,12 @@ class MainActivity : ComponentActivity(), LauncherActions {
             // An app that is no longer in Recents (swiped away) starts from zero: its old picture is thrown away, so the
             // first open after that shows the normal loading again. Without Shizuku this cannot be known (only the app
             // switcher of Hoisly tells), and the picture is kept.
-            val inRecents = withTimeoutOrNull(250) { com.hoisly.launcher.controlcenter.RecentTasks.hasTask(app.packageName) }
             if (inRecents == false) com.hoisly.launcher.ui.home.AppSnapshotStore.forget(app.packageName)
-            val livePicture = if (inRecents == false) null else (com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(app.packageName)
-                ?: withTimeoutOrNull(300) { com.hoisly.launcher.controlcenter.RecentTasks.snapshotOf(app.packageName) })
+            // A black / flat picture (the app was still starting when it was taken) is not used: the normal coloured card is
+            // better than a black rectangle.
+            val livePicture = (if (inRecents == false) null else rawPicture)
                 ?.takeIf { it.height > it.width }
+                ?.takeIf { withContext(Dispatchers.Default) { com.hoisly.launcher.ui.home.AppSnapshotStore.isUsable(it) } }
             if (replace) vm.switchAppTransition(bounds, icon, livePicture) else vm.beginAppTransition(bounds, icon, livePicture)
             // LIVE OPEN: start the app now and let it load while the animation plays above it (accessibility overlay).
             val fxService = com.hoisly.launcher.controlcenter.ShadeService.running
@@ -441,40 +464,58 @@ class MainActivity : ComponentActivity(), LauncherActions {
         val fxm = com.hoisly.launcher.ui.home.LaunchFx
         var started = false
         try {
-            // Home stops drawing its own surface; the tapped icon is already hidden, so the picture of Home has no icon there.
+            // Home stops drawing its own surface; the tapped icon is hidden, so the picture of Home has no icon there.
             vm.liveSurface.value = true
-            delay(40)
-            // Android allows one screenshot per ~333 ms; if one was just taken (or it failed), try once more.
-            val homeShot = fx.captureScreenFull() ?: run { delay(120); fx.captureScreenFull() }
-            if (homeShot == null) return false
+            // Wait for real frames (not a fixed 40 ms): on a busy frame the picture was taken while the icon was still
+            // there, and the card then grew out of an icon that was visible twice.
+            withTimeoutOrNull(250) { awaitFrames(3) }
+            // captureScreenFull() waits out Android's screenshot gap and retries once by itself.
+            val homeShot = fx.captureScreenFull() ?: return false
             val style = vm.settings.state.value.openAnimationStyle
             val speed = vm.settings.state.value.animationSpeedPercent
             val color = vm.appTransition.value?.color ?: androidx.compose.ui.graphics.Color.Black
             val model = com.hoisly.launcher.ui.home.LaunchFx.Model(style, bounds, icon, color, picture, homeShot)
             val ms = com.hoisly.launcher.ui.home.SignatureMotion.durationMs(com.hoisly.launcher.ui.home.AppMotion.openBaseMs(style), speed)
             val ease = com.hoisly.launcher.ui.home.AppMotion.openEase(style)
+            val frontBefore = fx.frontPackage()
             fxm.model = model
             fxm.fade = 1f
             fxm.drawn = false
             fxm.progress.snapTo(0f)
             fx.showLaunchFx()
             // The app may only start once the overlay really covers Home (first frame drawn), or it would flash.
-            withTimeoutOrNull(300) { while (!fxm.drawn) delay(8) }
+            // A cold Compose window can need more than 300 ms for its first frame; that used to drop to the other path.
+            withTimeoutOrNull(700) { while (!fxm.drawn) delay(8) }
             if (!fxm.drawn) {
                 // The overlay never appeared (window refused): use the old path, nothing was started yet.
                 return false
             }
-            if (!startApp(app, source, options)) {
-                vm.beginAppClosing()
+            // One more frame so the overlay window is really on screen before the app can show anything.
+            withTimeoutOrNull(150) { awaitFrames(2) }
+            var ok = false
+            coroutineScope {
+                // The card starts growing right now. Starting the app is a slow binder call; it used to run on the main thread
+                // BEFORE the card moved, which froze the first frames (and the overlay lives on this same thread).
+                val anim = launch { fxm.progress.animateTo(1f, androidx.compose.animation.core.tween(ms, easing = ease)) }
+                ok = startAppAsync(app, source, options)
                 started = true
+                if (ok) appStarted = true else anim.cancel()
+            }
+            if (!ok) {
+                vm.beginAppClosing()
                 return true
             }
-            started = true
-            appStarted = true
-            // The app loads now, under the overlay, while the card grows.
-            fxm.progress.animateTo(1f, androidx.compose.animation.core.tween(ms, easing = ease))
-            // Card is full. A slow (cold) app is not in front yet: keep the full card until it is, but not for ever.
-            withTimeoutOrNull(1500) { while (fx.frontPackage() != app.packageName) delay(30) }
+            // Card is full. A slow (cold) app is not in front yet: keep the full card until some other app window is in
+            // front, but not for ever. (Before: only an exact package match, so an app whose first window belongs to another
+            // package kept the card up for the whole 1.5 s.)
+            withTimeoutOrNull(1500) {
+                while (true) {
+                    val front = fx.frontPackage()
+                    if (front == app.packageName) break
+                    if (front != null && front != frontBefore && front != packageName && front != "com.android.systemui") break
+                    delay(30)
+                }
+            }
             fxm.fadeOut(110)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -490,6 +531,34 @@ class MainActivity : ComponentActivity(), LauncherActions {
         delay(Motion.APP_START_TIMEOUT_MS)
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) vm.beginAppClosing()
         return true
+    }
+
+    /** Suspends until [n] display frames have been produced, so a screenshot sees what Home has just composed. */
+    private suspend fun awaitFrames(n: Int) {
+        repeat(n) {
+            suspendCancellableCoroutine<Unit> { cont ->
+                val choreographer = android.view.Choreographer.getInstance()
+                val callback = android.view.Choreographer.FrameCallback { if (cont.isActive) cont.resumeWith(Result.success(Unit)) }
+                choreographer.postFrameCallback(callback)
+                cont.invokeOnCancellation { choreographer.removeFrameCallback(callback) }
+            }
+        }
+    }
+
+    /**
+     * Like [startApp], but the binder call runs off the main thread (the live-open card keeps moving) and cannot be
+     * cancelled half way: a second tap must not leave an app that was started but never noticed.
+     */
+    private suspend fun startAppAsync(app: AppInfo, source: android.graphics.Rect, options: Bundle?): Boolean {
+        val ok = withContext(NonCancellable + Dispatchers.IO) {
+            runCatching {
+                if (!launcherApps.isActivityEnabled(app.component, app.user)) return@runCatching false
+                launcherApps.startMainActivity(app.component, app.user, source, options)
+                true
+            }.getOrDefault(false)
+        }
+        if (ok && app.packageName != packageName) homeIntents.appLaunched()
+        return ok
     }
 
     /** Android 13+: solid-color splash, so the system draws no centered app icon that animates. */
