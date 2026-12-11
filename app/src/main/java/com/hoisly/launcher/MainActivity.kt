@@ -339,10 +339,12 @@ class MainActivity : ComponentActivity(), LauncherActions {
             running = null
         }
         if (running != null) {
-            val openingNotStarted = running.phase == AppTransitionPhase.Opening && launchJob?.isActive == true && !appStarted
+            // While the opening animation is still running (also after the app was started behind it) or the surface is
+            // shrinking back, any icon may be tapped, the SAME app too: the running launch is replaced by this tap, so
+            // tapping one icon again and again during the animation keeps working.
+            val openingRunning = running.phase == AppTransitionPhase.Opening && launchJob?.isActive == true
             val closing = running.phase == AppTransitionPhase.Closing
-            if (!openingNotStarted && !closing) return
-            if (openingNotStarted && app.key == launchTargetKey) return
+            if (!openingRunning && !closing) return
         }
         vm.launchStats.recordLaunch(app.key)
         val source = bounds.toAndroidRect()

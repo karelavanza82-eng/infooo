@@ -105,7 +105,6 @@ open class ShadeService : AccessibilityService(), TileHost {
     // leaving, or Home itself, is never kept).
     @Volatile private var pendShot: ImageBitmap? = null
     /** First usable picture of the current visit of an app: normally its splash / loading screen. */
-    @Volatile private var sessionFirst: ImageBitmap? = null
     @Volatile private var pendPkg: String? = null
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
     private lateinit var shadeRoot: FrameLayout
@@ -201,11 +200,14 @@ open class ShadeService : AccessibilityService(), TileHost {
             if (!(pkg == packageName && switcherState.shown)) {
                 if (topPkg != pkg) {
                     topSince = android.os.SystemClock.uptimeMillis()
+                    // The app that was in front is leaving: pictures from its last moments (system shrink motion) are dropped,
+                    // the newest clean one stays as "the app as last seen".
+                    topPkg?.let { com.hoisly.launcher.ui.home.AppSnapshotStore.seal(it, topSince) }
                     // A new app is in front: the first picture is taken about 0.2 s later, then quickly a few times
                     // while it settles (see startAppSnapshots).
                     shotBurstUntil = topSince + SNAPSHOT_BURST_MS
                     nextShotAt = topSince + SNAPSHOT_FIRST_MS
-                    pendShot = null; pendPkg = null; sessionFirst = null
+                    pendShot = null; pendPkg = null
                 }
                 topPkg = pkg
             }
@@ -249,11 +251,11 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     private val SNAPSHOT_TICK_MS = 40L
     /** First picture of a freshly opened app, after it came to front. */
-    private val SNAPSHOT_FIRST_MS = 200L
+    private val SNAPSHOT_FIRST_MS = 120L
     /** Pictures come this fast while an app settles after opening, then every [SNAPSHOT_INTERVAL_MS]. */
     private val SNAPSHOT_BURST_MS = 3000L
-    private val SNAPSHOT_BURST_INTERVAL_MS = 350L
-    private val SNAPSHOT_INTERVAL_MS = 1000L
+    private val SNAPSHOT_BURST_INTERVAL_MS = 340L
+    private val SNAPSHOT_INTERVAL_MS = 400L
     private val SAME_PICTURE_DIFF = 10f
     /** An app whose picture never changes after opening (a still app) gets its picture after this long. */
     private val SPLASH_FALLBACK_MS = 900L
@@ -867,18 +869,17 @@ open class ShadeService : AccessibilityService(), TileHost {
                 // The ring (used by closing) keeps its old behaviour.
                 store.put(small)
                 val before = pendShot
-                // The app's opening picture is taken ONCE: when its real home screen is up (the picture is steady and no longer
-                // the loading / splash picture of this visit). After that it is kept and reused on every open, so the open
-                // animation is the same every time. It is only dropped when the app leaves Recents.
+                // The app's picture is refreshed all the time: every usable picture replaces the older one, so the next
+                // open shows the app as it was LAST seen (scrolled, on its last page), not its first page.
+                // The first picture is stored at once (so even a quick visit has one); after that a picture is only stored
+                // when it is steady (same as the one before), so a page that is still moving is never kept.
                 if (!store.hasFor(top)) {
-                    val first = sessionFirst ?: small.also { sessionFirst = it }
-                    if (before != null && pendPkg == top) {
-                        val age = android.os.SystemClock.uptimeMillis() - since
-                        val ready = withContext(kotlinx.coroutines.Dispatchers.Default) {
-                            looksSame(before, small) && (!looksSame(first, small) || age >= SPLASH_FALLBACK_MS)
-                        }
-                        if (ready) store.putFor(top, before)
-                    }
+                    store.putFor(top, small)
+                } else if (before != null && pendPkg == top && android.os.SystemClock.uptimeMillis() - since >= SPLASH_FALLBACK_MS) {
+                    // Not during the first 0.9 s after the app came to front: that is its splash / opening motion, which must
+                    // never replace the picture of the app's real last page.
+                    val steady = withContext(kotlinx.coroutines.Dispatchers.Default) { looksSame(before, small) }
+                    if (steady) store.putFor(top, small)
                 }
                 pendShot = small; pendPkg = top
               } catch (c: kotlinx.coroutines.CancellationException) {
