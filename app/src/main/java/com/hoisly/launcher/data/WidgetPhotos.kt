@@ -6,6 +6,9 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.util.LruCache
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -54,8 +57,18 @@ object WidgetPhotos {
         }
     }
 
+    /**
+     * Counts how often the photo files were replaced on disk (a preset was applied). Photo widgets use it as a key,
+     * because the widget id and photo stamp of two presets can be identical while the picture is not.
+     */
+    var generation by mutableIntStateOf(0)
+        private set
+
     /** Forget every decoded photo (after a preset replaced the photo files on disk). */
-    fun clearCache() = bitmapCache.evictAll()
+    fun clearCache() {
+        bitmapCache.evictAll()
+        generation++
+    }
 
     fun delete(context: Context, widgetId: String) {
         bitmapCache.remove(widgetId)

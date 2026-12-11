@@ -68,7 +68,9 @@ import com.hoisly.launcher.ui.icon.LocalIconLoader
 import com.hoisly.launcher.ui.shape.ContinuousRoundedShape
 import com.hoisly.launcher.ui.shape.shapeBorder
 import com.hoisly.launcher.ui.theme.AccentColors
+import com.hoisly.launcher.data.AppInfo
 import com.hoisly.launcher.data.HomeSetupStore
+import com.hoisly.launcher.settings.SettingsState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -77,9 +79,11 @@ import kotlinx.coroutines.withContext
 /**
  * Preset Hoisly: save the whole look of the Home (layout, widgets, icon pack, glass...) and bring it back in one tap.
  *
- * - The photo of a preset is a real capture of the Home as it looks now (same icons, icon pack, dock and widgets), not a drawing.
- * - The wallpaper is never part of a preset: the photo is saved without it and shown over the CURRENT wallpaper.
- * - Panels follow the launcher's glass (Liquid / Frosted); the buttons take their color from the wallpaper.
+ * - A preset keeps the whole look: layout, icons (and icon pack), widgets, widget photos, settings AND the wallpaper.
+ *   Applying it brings all of that back at once.
+ * - Its card shows that real Home over the preset's own wallpaper (a saved capture, or drawn live from the stored layout
+ *   for older presets), never a drawn placeholder.
+ * - Panels and the Apply / Delete buttons follow the launcher's glass (Liquid / Frosted).
  * - Saved presets sit side by side in a horizontal row, however many there are.
  */
 @Composable
@@ -129,7 +133,7 @@ fun HomeSetupsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 ) {
                     Text("Home kamu sekarang", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "Ini yang akan jadi foto preset. Wallpaper tidak ikut tersimpan.",
+                        "Ini yang akan tersimpan: layout, ikon, widget, foto widget, dan wallpaper.",
                         color = SettingsStyle.SecondaryText, fontSize = 14.sp, textAlign = TextAlign.Center,
                     )
                     // Live preview = the real Home. The layer records ONLY the icons/widgets/dock (no wallpaper).
@@ -198,11 +202,11 @@ fun HomeSetupsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     items(setups, key = { it.id }) { setup ->
-                        PresetCard(setup, wallpaper, screenRatio, accent, onApply = { vm.applyHomeSetup(setup.id) }, onDelete = { deleteTarget = setup })
+                        PresetCard(vm, setup, wallpaper, apps, settings, screenRatio, onApply = { vm.applyHomeSetup(setup.id) }, onDelete = { deleteTarget = setup })
                     }
                 }
             }
-            item { SectionFooter("Geser ke samping untuk melihat semua preset. Menerapkan preset mengganti tata letak, ikon, dan tampilan, tetapi wallpaper tetap yang sekarang.") }
+            item { SectionFooter("Geser ke samping untuk melihat semua preset. Menerapkan preset mengganti tata letak, ikon, widget, foto widget, dan wallpaper sekaligus.") }
         }
     }
 }
@@ -211,16 +215,18 @@ private val PhoneShape = ContinuousRoundedShape(30.dp)
 
 @Composable
 private fun PresetCard(
+    vm: SettingsViewModel,
     setup: HomeSetupStore.Setup,
-    wallpaper: ImageBitmap?,
+    currentWallpaper: ImageBitmap?,
+    apps: List<AppInfo>,
+    prefs: SettingsState,
     screenRatio: Float,
-    accent: AccentColors,
     onApply: () -> Unit,
     onDelete: () -> Unit,
 ) {
     SettingsCard(Modifier.width(212.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            PresetPhoto(setup, wallpaper, screenRatio)
+            PresetPreview(vm, setup, currentWallpaper, apps, prefs, screenRatio)
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(setup.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -230,7 +236,11 @@ private fun PresetCard(
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AccentButton("Terapkan", accent, enabled = true, icon = false, modifier = Modifier.weight(1f), onClick = onApply)
+                // Same glass as the delete button, so it follows the Hoisly glass setting (Liquid / Frosted) like every other control.
+                Box(
+                    Modifier.weight(1f).height(44.dp).glass(CircleShape).clip(CircleShape).clickable(onClick = onApply),
+                    contentAlignment = Alignment.Center,
+                ) { Text("Terapkan", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
                 Box(
                     Modifier.size(44.dp).glass(CircleShape).clip(CircleShape).clickable(onClick = onDelete),
                     contentAlignment = Alignment.Center,
@@ -240,38 +250,44 @@ private fun PresetCard(
     }
 }
 
-/** The real Home screenshot of the preset over the CURRENT wallpaper; older presets show their old thumbnail. */
+/**
+ * The preset as it really looks: its own wallpaper with its real Home on top (icons, widgets, dock, search pill),
+ * drawn the same way as "Home kamu sekarang". A preset saved with a screenshot shows that capture; one without
+ * (older ones) is drawn live from its stored layout. There is no drawn placeholder any more.
+ */
 @Composable
-private fun PresetPhoto(setup: HomeSetupStore.Setup, wallpaper: ImageBitmap?, screenRatio: Float) {
+private fun PresetPreview(vm: SettingsViewModel, setup: HomeSetupStore.Setup, currentWallpaper: ImageBitmap?, apps: List<AppInfo>, prefs: SettingsState, screenRatio: Float) {
     val shot by produceState<ImageBitmap?>(null, setup.overlayPath, setup.savedAt) {
         value = withContext(Dispatchers.IO) { setup.overlayPath?.let { runCatching { BitmapFactory.decodeFile(it)?.asImageBitmap() }.getOrNull() } }
     }
-    val legacy by produceState<ImageBitmap?>(null, setup.previewPath, setup.savedAt) {
-        value = withContext(Dispatchers.IO) { setup.previewPath?.let { runCatching { BitmapFactory.decodeFile(it)?.asImageBitmap() }.getOrNull() } }
+    // The wallpaper the preset was saved with; presets saved before wallpapers were kept use today's wallpaper.
+    val ownWallpaper by produceState<ImageBitmap?>(null, setup.wallpaperPath, setup.savedAt) {
+        value = withContext(Dispatchers.IO) { setup.wallpaperPath?.let { decodeSampled(it, WALLPAPER_PREVIEW_SIDE) } }
     }
+    val state = remember(setup.id, setup.savedAt, apps, prefs) { vm.presetPreview(setup.layout, apps, prefs) }
     val shape = ContinuousRoundedShape(24.dp)
-    Box(
-        Modifier.fillMaxWidth().aspectRatio(screenRatio).clip(shape).shapeBorder(1.5.dp, Color.White.copy(alpha = 0.25f), shape),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(Modifier.fillMaxWidth().aspectRatio(screenRatio).clip(shape).shapeBorder(1.5.dp, Color.White.copy(alpha = 0.25f), shape)) {
+        WallpaperLayer(ownWallpaper ?: currentWallpaper, Modifier.fillMaxSize())
         val real = shot
-        val old = legacy
-        when {
-            real != null -> {
-                WallpaperLayer(wallpaper, Modifier.fillMaxSize())
-                Image(real, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-            }
-            old != null -> {
-                Image(old, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Text(
-                    "Simpan ulang untuk foto asli", color = Color.White, fontSize = 11.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-            else -> Text("Belum ada foto", color = SettingsStyle.SecondaryText, fontSize = 13.sp)
+        if (real != null) {
+            Image(real, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+        } else {
+            HomePreview(state = state, wallpaper = null, showWallpaper = false, prefs = prefs, modifier = Modifier.fillMaxWidth())
         }
     }
 }
+
+/** Longest side, in px, a saved wallpaper is decoded at for the preview cards. */
+private const val WALLPAPER_PREVIEW_SIDE = 1280
+
+/** Decodes [path] no larger than about [side] px on its longest edge. */
+private fun decodeSampled(path: String, side: Int): ImageBitmap? = runCatching {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= side) sample *= 2
+    BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+}.getOrNull()
 
 @Composable
 private fun WallpaperLayer(wallpaper: ImageBitmap?, modifier: Modifier) {

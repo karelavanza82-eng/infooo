@@ -32,8 +32,11 @@ class HomeSetupStore(context: Context) {
         val overlayPath: String? = null,
         /** Launcher settings of the preset (icon pack, glass, animations...). Null for presets saved before this existed. */
         val settings: Map<String, Any>? = null,
+        /** The wallpaper the preset was saved with (raw image file), or null for presets saved before wallpapers were kept. */
+        val wallpaperPath: String? = null,
     ) {
         val isFull: Boolean get() = settings != null
+        val hasWallpaper: Boolean get() = wallpaperPath != null
     }
 
     @Synchronized
@@ -44,12 +47,13 @@ class HomeSetupStore(context: Context) {
                 val layout = layoutFromJson(json.getString("layout"), legacyGrid) ?: return@runCatching null
                 Setup(json.getString("id"), json.getString("name"), layout, json.optLong("savedAt"), File(directory, "${json.getString("id")}.jpg").takeIf { it.isFile }?.absolutePath, json.optInt("previewVersion", 0),
                     File(directory, "${json.getString("id")}.png").takeIf { it.isFile }?.absolutePath,
-                    json.optString("settingsBackup").takeIf { it.isNotEmpty() }?.let { BackupCodec.decode(it)?.settings })
+                    json.optString("settingsBackup").takeIf { it.isNotEmpty() }?.let { BackupCodec.decode(it)?.settings },
+                    File(assetDir(json.getString("id")), WALLPAPER_FILE).takeIf { it.isFile }?.absolutePath)
             }.getOrNull()
         }.sortedByDescending { it.savedAt }
 
     @Synchronized
-    fun save(name: String, layout: LayoutData, legacyGrid: GridSpec, preview: Bitmap? = null, settings: Map<String, Any?>? = null, overlay: Bitmap? = null): List<Setup> {
+    fun save(name: String, layout: LayoutData, legacyGrid: GridSpec, preview: Bitmap? = null, settings: Map<String, Any?>? = null, overlay: Bitmap? = null, wallpaper: File? = null): List<Setup> {
         val clean = name.trim().take(40)
         require(clean.isNotEmpty()) { "Setup name cannot be empty" }
         val existing = all(legacyGrid).firstOrNull { it.name.equals(clean, ignoreCase = true) }
@@ -88,6 +92,11 @@ class HomeSetupStore(context: Context) {
             copyFlat(livePhotos, File(assetDir(id), "widgets"))
             copyFlat(liveIcons, File(assetDir(id), "icons"))
         }
+        // The preset keeps its own copy of the wallpaper, so applying it brings the whole look back, not only the layout.
+        if (wallpaper != null && wallpaper.isFile) {
+            assetDir(id).mkdirs()
+            wallpaper.copyTo(File(assetDir(id), WALLPAPER_FILE), overwrite = true)
+        }
         check(temp.renameTo(file)) { "Unable to save Home Screen setup" }
         return all(legacyGrid)
     }
@@ -113,6 +122,7 @@ class HomeSetupStore(context: Context) {
 
     companion object {
         private const val CURRENT_PREVIEW_VERSION = 1
+        private const val WALLPAPER_FILE = "wallpaper.img"
     }
 
     /**

@@ -135,20 +135,36 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
 
     fun refreshHomeSetups() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val apps = repository.apps.value
-            val setups = homeSetupStore.all(layoutStore.legacyGrid())
-            // Old saves used to capture the Settings dialog itself. Regenerate those thumbnails
-            // from each setup's own stored layout so existing users also get correct previews.
-            setups.filter { it.previewVersion < 1 }.forEach { setup ->
-                runCatching {
-                    val preview = HomeSetupPreviewRenderer.render(getApplication(), setup.layout, apps)
-                    try { homeSetupStore.updatePreview(setup.id, preview) } finally { preview.recycle() }
-                }
-            }
-            homeSetups.value = homeSetupStore.all(layoutStore.legacyGrid())
-        }
+        // Previews are drawn live from each preset's stored layout (and its own wallpaper), so no thumbnails are rebuilt here.
+        viewModelScope.launch(Dispatchers.IO) { homeSetups.value = homeSetupStore.all(layoutStore.legacyGrid()) }
     }
+
+    /** The Home of a saved preset as [HomePreview][com.hoisly.launcher.ui.home.HomePreview] draws it: its own layout, today's apps. */
+    fun presetPreview(layout: LayoutData, apps: List<AppInfo>, prefs: SettingsState): HomeState {
+        val snapshot = repository.snapshot.value.takeIf { it.apps === apps } ?: AppSnapshot(apps, emptySet())
+        return buildHomeLayout(layout.syncedWith(snapshot, prefs), apps, prefs)
+    }
+
+    /**
+     * A copy of the system wallpaper's original image in the cache, or null when it cannot be copied (a live wallpaper,
+     * or no permission to read it).
+     */
+    private fun snapshotWallpaper(): java.io.File? = runCatching {
+        val context = getApplication<Application>()
+        val manager = android.app.WallpaperManager.getInstance(context)
+        if (manager.wallpaperInfo != null) return@runCatching null
+        val descriptor = manager.getWallpaperFile(android.app.WallpaperManager.FLAG_SYSTEM) ?: return@runCatching null
+        val out = java.io.File(context.cacheDir, "preset_wallpaper.tmp")
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input -> out.outputStream().use { input.copyTo(it) } }
+        out.takeIf { it.length() > 0 }
+    }.getOrNull()
+
+    /** Sets the system wallpaper of the Home screen to the image file of a preset. */
+    private fun applyWallpaper(file: java.io.File): Boolean = runCatching {
+        val manager = android.app.WallpaperManager.getInstance(getApplication())
+        file.inputStream().use { manager.setStream(it, null, true, android.app.WallpaperManager.FLAG_SYSTEM) }
+        true
+    }.getOrDefault(false)
 
     /**
      * Saves the current Home as a preset. [screenshot] is the real Home (icons, widgets, dock, in the current icon pack
@@ -163,11 +179,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 val resolved = current.syncedWith(repository.snapshot.value, settings.state.value)
                 // Old-style thumbnail only as a fallback when no screenshot could be captured.
                 val fallback = if (screenshot == null) HomeSetupPreviewRenderer.render(getApplication(), resolved, repository.apps.value) else null
-                try { homeSetupStore.save(cleanName, resolved, layoutStore.legacyGrid(), fallback, settings.exportValues(), screenshot) }
-                finally { fallback?.recycle(); screenshot?.recycle() }
-            }.onSuccess {
-                homeSetups.value = it
-                homeSetupMessage.value = "Preset \"$cleanName\" tersimpan."
+                val wallpaper = snapshotWallpaper()
+                try { homeSetupStore.save(cleanName, resolved, layoutStore.legacyGrid(), fallback, settings.exportValues(), screenshot, wallpaper) to (wallpaper != null) }
+                finally { fallback?.recycle(); screenshot?.recycle(); wallpaper?.delete() }
+            }.onSuccess { (saved, withWallpaper) ->
+                homeSetups.value = saved
+                homeSetupMessage.value = if (withWallpaper) "Preset \"$cleanName\" tersimpan lengkap dengan wallpaper."
+                    else "Preset \"$cleanName\" tersimpan, tapi wallpaper tidak bisa dibaca (live wallpaper atau izin foto belum diberikan)."
             }.onFailure { error ->
                 homeSetupMessage.value = "Gagal menyimpan preset: ${error.message ?: "kesalahan tidak diketahui"}"
             }
@@ -179,6 +197,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun applyHomeSetup(id: String) {
         val setup = homeSetups.value.firstOrNull { it.id == id } ?: run { homeSetupMessage.value = "Setup tidak ditemukan."; return }
         viewModelScope.launch {
+            var wallpaperApplied = false
             val ok = runCatching {
                 if (setup.isFull) {
                     // 1) pictures first, so the layout and icons find them the moment they appear
@@ -187,13 +206,21 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     // 2) settings (icon pack, glass, animations, dock...)
                     check(settings.applyPreset(setup.settings.orEmpty())) { "settings" }
                 }
-                // 3) last, the layout, so the final state on screen is the preset's
+                // 3) the wallpaper of the preset, when it has one
+                val wallpaperPath = setup.wallpaperPath
+                if (wallpaperPath != null) {
+                    wallpaperApplied = withContext(Dispatchers.IO) { applyWallpaper(java.io.File(wallpaperPath)) }
+                    if (wallpaperApplied) refreshGlass()
+                }
+                // 4) last, the layout, so the final state on screen is the preset's
                 layoutRepository.update(setup.layout)
             }.isSuccess
             homeSetupMessage.value = when {
                 !ok -> "Gagal menerapkan \"${setup.name}\"."
-                setup.isFull -> "Preset \"${setup.name}\" diterapkan. Wallpaper tidak berubah."
-                else -> "Setup lama \"${setup.name}\" hanya berisi layout, jadi hanya layout yang diterapkan. Simpan ulang sebagai preset baru supaya icon pack dan foto widget ikut."
+                setup.isFull && wallpaperApplied -> "Preset \"${setup.name}\" diterapkan: layout, ikon, widget, foto widget, dan wallpaper."
+                setup.isFull && setup.hasWallpaper -> "Preset \"${setup.name}\" diterapkan, tapi wallpaper-nya gagal dipasang."
+                setup.isFull -> "Preset \"${setup.name}\" diterapkan. Preset ini disimpan sebelum wallpaper ikut tersimpan, jadi wallpaper tidak berubah. Simpan ulang sekali supaya wallpaper ikut."
+                else -> "Setup lama \"${setup.name}\" hanya berisi layout, jadi hanya layout yang diterapkan. Atur Home seperti yang kamu mau lalu simpan ulang supaya icon pack, foto widget, dan wallpaper ikut."
             }
         }
     }

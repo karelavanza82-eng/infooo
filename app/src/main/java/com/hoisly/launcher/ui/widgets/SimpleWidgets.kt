@@ -129,11 +129,13 @@ internal fun PhotoWidget(entry: WidgetEntry) {
     val context = LocalContext.current
     // Starts from the in-memory copy so a card that just slid into a Smart Stack draws the photo on its very first
     // frame instead of flashing the placeholder (that flash looked like glitching while swiping).
+    // The generation changes when a preset replaced the photo files: the same widget id and stamp can then hold another picture.
+    val generation = WidgetPhotos.generation
     val image: ImageBitmap? by produceState<ImageBitmap?>(
-        if (entry.photo == null) null else WidgetPhotos.cached(entry.id)?.asImageBitmap(), entry.id, entry.photo,
+        if (entry.photo == null) null else WidgetPhotos.cached(entry.id)?.asImageBitmap(), entry.id, entry.photo, generation,
     ) {
         val loaded = if (entry.photo == null) null else WidgetPhotos.load(context, entry.id)?.asImageBitmap()
-        if (loaded != null || entry.photo == null) value = loaded
+        if (loaded != null || entry.photo == null || generation > 0) value = loaded
     }
     val photo = image
     if (photo != null) {
