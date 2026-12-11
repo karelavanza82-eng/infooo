@@ -90,6 +90,14 @@ open class ShadeService : AccessibilityService(), TileHost {
     private val switcherState = SwitcherState()
     private var switcherJob: Job? = null
     private var topPkg: String? = null
+    /** Uptime (ms) when [topPkg] last changed; used to trust a screen picture only when the app had been in front for a while. */
+    @Volatile private var topSince = 0L
+    @Volatile private var nextShotAt = 0L
+    @Volatile private var shotBurstUntil = 0L
+    // A picture waits here until the NEXT picture of the same app looks the same (so one taken while the app was
+    // leaving, or Home itself, is never kept).
+    @Volatile private var pendShot: ImageBitmap? = null
+    @Volatile private var pendPkg: String? = null
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
     private lateinit var shadeRoot: FrameLayout
     private lateinit var shadeParams: WindowManager.LayoutParams
@@ -181,7 +189,17 @@ open class ShadeService : AccessibilityService(), TileHost {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString() ?: return
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != "com.android.systemui" && !isForeignImePackage(pkg)) {
-            if (!(pkg == packageName && switcherState.shown)) topPkg = pkg
+            if (!(pkg == packageName && switcherState.shown)) {
+                if (topPkg != pkg) {
+                    topSince = android.os.SystemClock.uptimeMillis()
+                    // A new app is in front: the first picture is taken about 0.2 s later, then quickly a few times
+                    // while it settles (see startAppSnapshots).
+                    shotBurstUntil = topSince + SNAPSHOT_BURST_MS
+                    nextShotAt = topSince + SNAPSHOT_FIRST_MS
+                    pendShot = null; pendPkg = null
+                }
+                topPkg = pkg
+            }
             // The user went to another app / Home while the switcher was up: get out of the way.
             if (::switcherRoot.isInitialized && switcherState.shown && pkg != packageName) hideSwitcher(launched = true)
         }
@@ -220,7 +238,14 @@ open class ShadeService : AccessibilityService(), TileHost {
         controller.close()
     }
 
-    private val SNAPSHOT_INTERVAL_MS = 800L
+    private val SNAPSHOT_TICK_MS = 40L
+    /** First picture of a freshly opened app, after it came to front. */
+    private val SNAPSHOT_FIRST_MS = 200L
+    /** Pictures come this fast while an app settles after opening, then every [SNAPSHOT_INTERVAL_MS]. */
+    private val SNAPSHOT_BURST_MS = 3000L
+    private val SNAPSHOT_BURST_INTERVAL_MS = 350L
+    private val SNAPSHOT_INTERVAL_MS = 1000L
+    private val SAME_PICTURE_DIFF = 10f
     private val SNAPSHOT_LONG_SIDE = 1100f
     private var frontPkg: String? = null
     private var openedAt = 0L
@@ -805,27 +830,90 @@ open class ShadeService : AccessibilityService(), TileHost {
     private fun startAppSnapshots() {
         scope.launch {
             val power = getSystemService(android.os.PowerManager::class.java)
+            val store = com.hoisly.launcher.ui.home.AppSnapshotStore
             while (isActive) {
-                delay(SNAPSHOT_INTERVAL_MS)
+                delay(SNAPSHOT_TICK_MS)
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now < nextShotAt) continue
                 val top = topPkg
-                if (!com.hoisly.launcher.ui.home.AppSnapshotStore.enabled) continue
-                if (top == null || top == packageName || top == "com.android.systemui") continue
-                if (power?.isInteractive != true || keyguard?.isKeyguardLocked == true) continue
-                if (controller.isOpen || switcherState.shown) continue
+                if (!store.enabled) { nextShotAt = now + SNAPSHOT_INTERVAL_MS; continue }
+                if (top == null || top == packageName || top == "com.android.systemui") { pendShot = null; pendPkg = null; nextShotAt = now + SNAPSHOT_TICK_MS; continue }
+                if (power?.isInteractive != true || keyguard?.isKeyguardLocked == true) { nextShotAt = now + SNAPSHOT_INTERVAL_MS; continue }
+                if (controller.isOpen || switcherState.shown) { nextShotAt = now + SNAPSHOT_TICK_MS; continue }
+                // Android allows a screenshot only about every 333 ms.
+                nextShotAt = now + if (now < shotBurstUntil) SNAPSHOT_BURST_INTERVAL_MS else SNAPSHOT_INTERVAL_MS
+                val since = topSince
+                val (barTop, barBottom) = barInsets()
                 val shot = withTimeoutOrNull(600) { screenshotNow() } ?: continue
-                val small = withContext(kotlinx.coroutines.Dispatchers.Default) { downscaleSnapshot(shot) } ?: continue
-                com.hoisly.launcher.ui.home.AppSnapshotStore.put(small)
-                // Also remembered per app, so the next launch of this app opens as the REAL app (no coloured card).
-                com.hoisly.launcher.ui.home.AppSnapshotStore.putFor(top, small)
+                val small = withContext(kotlinx.coroutines.Dispatchers.Default) { downscaleSnapshot(shot, barTop, barBottom) } ?: continue
+                // The app must still be the one in front, and nothing may have changed since before the shot.
+                if (topPkg != top || topSince != since) { pendShot = null; pendPkg = null; continue }
+                // The ring (used by closing) keeps its old behaviour.
+                store.put(small)
+                val before = pendShot
+                if (before != null && pendPkg == top && withContext(kotlinx.coroutines.Dispatchers.Default) { looksSame(before, small) }) {
+                    store.putFor(top, before)
+                }
+                pendShot = small; pendPkg = top
             }
         }
     }
 
-    private fun downscaleSnapshot(shot: ImageBitmap): ImageBitmap? = try {
+    /** Rough "same picture?" test on two tiny copies, so a picture taken during a transition is never trusted. */
+    private fun looksSame(a: ImageBitmap, b: ImageBitmap): Boolean = try {
+        val w = 24; val h = 40
+        val pa = IntArray(w * h); val pb = IntArray(w * h)
+        Bitmap.createScaledBitmap(a.asAndroidBitmap(), w, h, true).getPixels(pa, 0, w, 0, 0, w, h)
+        Bitmap.createScaledBitmap(b.asAndroidBitmap(), w, h, true).getPixels(pb, 0, w, 0, 0, w, h)
+        var diff = 0L
+        for (i in pa.indices) {
+            val x = pa[i]; val y = pb[i]
+            diff += kotlin.math.abs(((x shr 16) and 255) - ((y shr 16) and 255)) +
+                kotlin.math.abs(((x shr 8) and 255) - ((y shr 8) and 255)) +
+                kotlin.math.abs((x and 255) - (y and 255))
+        }
+        diff / (pa.size * 3f) < SAME_PICTURE_DIFF
+    } catch (_: Throwable) { false }
+
+    /** Height in px of the status bar / camera area (top) and the navigation area (bottom): these never go into a picture. */
+    private fun barInsets(): Pair<Int, Int> {
+        val d = resources.displayMetrics.density
+        var top = statusBarHeight()
+        var bottom = 0
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                val i = wm.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(
+                    android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout(),
+                )
+                top = maxOf(top, i.top); bottom = i.bottom
+            } catch (_: Throwable) {}
+        }
+        return (top + 4 * d).roundToInt() to bottom
+    }
+
+    /** Paints over the top and bottom strips with the row next to them (the app's own colour): no clock, island or pill. */
+    private fun eraseBars(bmp: Bitmap, topPx: Int, bottomPx: Int) {
+        val w = bmp.width; val h = bmp.height
+        val c = android.graphics.Canvas(bmp)
+        val paint = android.graphics.Paint().apply { isFilterBitmap = false }
+        if (topPx in 1 until h / 4) {
+            val row = Bitmap.createBitmap(bmp, 0, topPx, w, 1)
+            c.drawBitmap(row, null, android.graphics.Rect(0, 0, w, topPx), paint)
+            row.recycle()
+        }
+        if (bottomPx in 1 until h / 4) {
+            val row = Bitmap.createBitmap(bmp, 0, h - bottomPx - 1, w, 1)
+            c.drawBitmap(row, null, android.graphics.Rect(0, h - bottomPx, w, h), paint)
+            row.recycle()
+        }
+    }
+
+    private fun downscaleSnapshot(shot: ImageBitmap, barTop: Int, barBottom: Int): ImageBitmap? = try {
         val hw = shot.asAndroidBitmap()
         val long = maxOf(hw.width, hw.height)
         val scale = (SNAPSHOT_LONG_SIDE / long.toFloat()).coerceAtMost(1f)
-        val soft = hw.copy(Bitmap.Config.ARGB_8888, false)
+        val soft = hw.copy(Bitmap.Config.ARGB_8888, true)
+        if (soft != null) eraseBars(soft, barTop, barBottom)
         val out = if (soft != null && scale < 1f) {
             Bitmap.createScaledBitmap(soft, (hw.width * scale).roundToInt().coerceAtLeast(1), (hw.height * scale).roundToInt().coerceAtLeast(1), true)
         } else soft
@@ -872,8 +960,15 @@ open class ShadeService : AccessibilityService(), TileHost {
                 RecentsSwitcher(
                     state = switcherState,
                     onOpen = ::openTask,
-                    onRemove = { t -> scope.launch { RecentTasks.remove(t.taskId) } },
-                    onClearAll = { val ids = switcherState.tasks.map { it.taskId }; scope.launch { ids.forEach { RecentTasks.remove(it) } } },
+                    onRemove = { t ->
+                        com.hoisly.launcher.ui.home.AppSnapshotStore.forget(t.packageName)
+                        scope.launch { RecentTasks.remove(t.taskId) }
+                    },
+                    onClearAll = {
+                        val ids = switcherState.tasks.map { it.taskId }
+                        com.hoisly.launcher.ui.home.AppSnapshotStore.forgetAll()
+                        scope.launch { ids.forEach { RecentTasks.remove(it) } }
+                    },
                     onClose = { hideSwitcher() },
                     onHidden = ::finishHidingSwitcher,
                 )
@@ -890,6 +985,50 @@ open class ShadeService : AccessibilityService(), TileHost {
             blurBehindRadius = 0
         }
         wm.addView(switcherRoot, switcherParams)
+    }
+
+    // ---- Live open overlay (see com.hoisly.launcher.ui.home.LaunchFx) ----
+    private var launchFxRoot: FrameLayout? = null
+
+    /** The package that is in front right now (as far as window events told us). */
+    fun frontPackage(): String? = topPkg
+
+    /** Full-display picture of what is on screen now (software bitmap), or null if Android refuses. */
+    suspend fun captureScreenFull(): ImageBitmap? {
+        val shot = withTimeoutOrNull(500) { screenshotNow() } ?: return null
+        return withContext(kotlinx.coroutines.Dispatchers.Default) {
+            try {
+                val hw = shot.asAndroidBitmap()
+                val soft = hw.copy(Bitmap.Config.ARGB_8888, false)
+                try { if (!hw.isRecycled) hw.recycle() } catch (_: Throwable) {}
+                soft?.asImageBitmap()
+            } catch (_: Throwable) { null }
+        }
+    }
+
+    fun showLaunchFx() {
+        if (launchFxRoot != null) return
+        val root = FrameLayout(this)
+        owner.attach(root)
+        val compose = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindowOrReleasedFromPool)
+            setContent { com.hoisly.launcher.ui.home.LaunchFxLayer() }
+        }
+        root.addView(compose, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        val params = baseParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+        ).apply {
+            title = "OpLaunchFx"
+            preferredRefreshRate = maxRefreshRate
+        }
+        try { wm.addView(root, params); launchFxRoot = root } catch (_: Throwable) { launchFxRoot = null }
+    }
+
+    fun hideLaunchFx() {
+        val root = launchFxRoot ?: return
+        launchFxRoot = null
+        try { wm.removeView(root) } catch (_: Throwable) {}
     }
 
     private fun showSwitcher() {

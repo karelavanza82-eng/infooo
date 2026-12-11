@@ -176,6 +176,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
      */
     val appSurfaceNearFull: MutableStateFlow<Long> = MutableStateFlow(0L)
 
+    /** `true` while the live open overlay (LaunchFx) draws the animation: Home's own surface then draws nothing. */
+    val liveSurface: MutableStateFlow<Boolean> = MutableStateFlow(false)
+
     /** Starts the surface growing out of the icon at [bounds] (window pixels). */
     fun beginAppTransition(bounds: Rect, icon: ImageBitmap?, snapshot: ImageBitmap? = null) {
         com.hoisly.launcher.ui.home.AppOrientationHint.reset()

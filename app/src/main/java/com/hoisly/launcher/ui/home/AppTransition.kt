@@ -182,7 +182,10 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
     }
 
     val out = outgoing
+    val live by vm.liveSurface.collectAsStateWithLifecycle()
     if (transition == null && out == null) return
+    // Live open: the accessibility overlay draws the card above the already starting app; Home draws nothing.
+    if (live && transition?.phase == AppTransitionPhase.Opening) return
     // Draw-only canvas without pointer handlers: touches reach the launcher underneath at all times.
     Canvas(Modifier.fillMaxSize().onGloballyPositioned { canvasOrigin = it.positionInWindow() }) {
         if (out != null) drawHoislySignature(out.bounds, out.icon, out.color, outProgress.value, canvasOrigin, 0f, out.snapshot)
@@ -267,7 +270,9 @@ fun DrawScope.drawHoislySignature(
 
     rotate(angle + turn, Offset(cx, cy)) {
         // Card colour fades in over the first moments; at progress 0 only the real icon is visible.
-        val cardAlpha = smooth(pc / 0.18f)
+        // With the real app picture the card is the app from the very first moment ("Instant"): no fade-in, no icon on top.
+        val instant = snapshot != null
+        val cardAlpha = if (instant) smooth(pc / 0.04f) else smooth(pc / 0.18f)
         if (cardAlpha > 0f) {
             if (snapshot != null) {
                 // Real app picture on the card: a warm app opens straight into its content.
@@ -279,7 +284,7 @@ fun DrawScope.drawHoislySignature(
             }
         }
         // The real tapped icon rides on the card and dissolves as the card takes over.
-        val iconAlpha = 1f - smooth((pc - 0.14f) / 0.42f)
+        val iconAlpha = if (instant) 1f - smooth(pc / 0.04f) else 1f - smooth((pc - 0.14f) / 0.42f)
         if (icon != null && iconAlpha > 0f) {
             val iconSide = minOf(minOf(w, h), w0 * dip * lerp(1f, 1.5f, smooth(sizeT)))
             val il = cx - iconSide / 2f

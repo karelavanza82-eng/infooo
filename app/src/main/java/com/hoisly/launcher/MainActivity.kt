@@ -389,8 +389,22 @@ class MainActivity : ComponentActivity(), LauncherActions {
 
             // The real app's last picture (if it was seen before): the card is the app itself, not a coloured card,
             // so a warm app (still in Recents) opens straight into its content with no blue/colour phase.
-            val livePicture = com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(app.packageName)
+            // Hoisly's own picture first; else the system's task picture (Shizuku, apps in Recents that Hoisly never saw).
+            // Only a portrait picture fits the portrait card (an app last used in landscape gets the plain card).
+            // An app that is no longer in Recents (swiped away) starts from zero: its old picture is thrown away, so the
+            // first open after that shows the normal loading again. Without Shizuku this cannot be known (only the app
+            // switcher of Hoisly tells), and the picture is kept.
+            val inRecents = withTimeoutOrNull(250) { com.hoisly.launcher.controlcenter.RecentTasks.hasTask(app.packageName) }
+            if (inRecents == false) com.hoisly.launcher.ui.home.AppSnapshotStore.forget(app.packageName)
+            val livePicture = if (inRecents == false) null else (com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(app.packageName)
+                ?: withTimeoutOrNull(300) { com.hoisly.launcher.controlcenter.RecentTasks.snapshotOf(app.packageName) })
+                ?.takeIf { it.height > it.width }
             if (replace) vm.switchAppTransition(bounds, icon, livePicture) else vm.beginAppTransition(bounds, icon, livePicture)
+            // LIVE OPEN: start the app now and let it load while the animation plays above it (accessibility overlay).
+            val fxService = com.hoisly.launcher.controlcenter.ShadeService.running
+            if (!replace && com.hoisly.launcher.ui.home.LaunchFx.enabled && fxService != null) {
+                if (liveOpen(app, source, options, bounds, icon, livePicture, fxService)) return@launch
+            }
             // Start the app once the surface has (almost) filled the screen, so the app window never appears
             // over a half-grown card. The timeout only matters if Home draws no surface at all.
             val surfaceId = vm.appTransition.value?.id ?: 0L
@@ -406,6 +420,63 @@ class MainActivity : ComponentActivity(), LauncherActions {
             delay(Motion.APP_START_TIMEOUT_MS)
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) vm.beginAppClosing()
         }
+    }
+
+    /**
+     * Live open. Returns `false` (nothing started, Home's own surface takes over) if the screen picture of Home could
+     * not be taken; otherwise the app is started and this returns `true` once the whole sequence is done.
+     */
+    private suspend fun liveOpen(
+        app: AppInfo,
+        source: android.graphics.Rect,
+        options: Bundle?,
+        bounds: Rect,
+        icon: androidx.compose.ui.graphics.ImageBitmap,
+        picture: androidx.compose.ui.graphics.ImageBitmap?,
+        fx: com.hoisly.launcher.controlcenter.ShadeService,
+    ): Boolean {
+        val fxm = com.hoisly.launcher.ui.home.LaunchFx
+        // Home stops drawing its own surface; the tapped icon is already hidden, so the picture of Home has no icon there.
+        vm.liveSurface.value = true
+        delay(40)
+        val homeShot = fx.captureScreenFull()
+        if (homeShot == null) {
+            vm.liveSurface.value = false
+            return false
+        }
+        val style = vm.settings.state.value.openAnimationStyle
+        val speed = vm.settings.state.value.animationSpeedPercent
+        val color = vm.appTransition.value?.color ?: androidx.compose.ui.graphics.Color.Black
+        val model = com.hoisly.launcher.ui.home.LaunchFx.Model(style, bounds, icon, color, picture, homeShot)
+        val ms = com.hoisly.launcher.ui.home.SignatureMotion.durationMs(com.hoisly.launcher.ui.home.AppMotion.openBaseMs(style), speed)
+        val ease = com.hoisly.launcher.ui.home.AppMotion.openEase(style)
+        try {
+            fxm.model = model
+            fxm.fade = 1f
+            fxm.drawn = false
+            fxm.progress.snapTo(0f)
+            fx.showLaunchFx()
+            // The app may only start once the overlay really covers Home (first frame drawn), or it would flash.
+            withTimeoutOrNull(300) { while (!fxm.drawn) delay(8) }
+            if (!startApp(app, source, options)) {
+                fx.hideLaunchFx(); fxm.clear(); vm.liveSurface.value = false
+                vm.beginAppClosing()
+                return true
+            }
+            appStarted = true
+            // The app loads now, under the overlay, while the card grows.
+            fxm.progress.animateTo(1f, androidx.compose.animation.core.tween(ms, easing = ease))
+            // Card is full. A slow (cold) app is not in front yet: keep the full card until it is, but not for ever.
+            withTimeoutOrNull(1500) { while (fx.frontPackage() != app.packageName) delay(30) }
+            fxm.fadeOut(110)
+        } finally {
+            fx.hideLaunchFx()
+            fxm.clear()
+            vm.liveSurface.value = false
+        }
+        delay(Motion.APP_START_TIMEOUT_MS)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) vm.beginAppClosing()
+        return true
     }
 
     /** Android 13+: solid-color splash, so the system draws no centered app icon that animates. */

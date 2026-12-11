@@ -116,6 +116,62 @@ object RecentTasks {
         }
     }
 
+    /**
+     * Is there a task of [pkg] in Recents? `null` when that cannot be asked (no Shizuku). An app swiped away in the
+     * phone's own Recents has no task any more, and its old picture must not be shown when it is opened again.
+     */
+    suspend fun hasTask(pkg: String): Boolean? = withContext(Dispatchers.IO) {
+        if (!Shell.available()) return@withContext null
+        try {
+            val svc = binder() ?: return@withContext null
+            val cls = atmClass ?: return@withContext null
+            val intType = Int::class.javaPrimitiveType
+            val get = cls.getMethod("getRecentTasks", intType, intType, intType)
+            val slice = get.invoke(svc, MAX_TASKS * 2, RECENT_IGNORE_UNAVAILABLE, android.os.Process.myUid() / 100000)
+                ?: return@withContext null
+            val raw = slice.javaClass.getMethod("getList").invoke(slice) as? List<*> ?: return@withContext null
+            raw.any { info ->
+                if (info == null) return@any false
+                val base = info.field("baseIntent") as? Intent
+                val component = base?.component ?: (info.field("topActivity") as? ComponentName)
+                (component?.packageName ?: base?.`package`) == pkg
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "hasTask failed", t)
+            null
+        }
+    }
+
+    /**
+     * The system's own last picture of [pkg]'s task (needs Shizuku, like the app switcher), or null.
+     * Used to open an app that Hoisly never saw in front (for example one opened before Hoisly started).
+     */
+    suspend fun snapshotOf(pkg: String): ImageBitmap? = withContext(Dispatchers.IO) {
+        if (!Shell.available()) return@withContext null
+        try {
+            val svc = binder() ?: return@withContext null
+            val cls = atmClass ?: return@withContext null
+            val intType = Int::class.javaPrimitiveType
+            val get = cls.getMethod("getRecentTasks", intType, intType, intType)
+            val slice = get.invoke(svc, MAX_TASKS * 2, RECENT_IGNORE_UNAVAILABLE, android.os.Process.myUid() / 100000)
+                ?: return@withContext null
+            val raw = slice.javaClass.getMethod("getList").invoke(slice) as? List<*> ?: return@withContext null
+            for (info in raw) {
+                if (info == null) continue
+                val taskId = (info.field("taskId") as? Int) ?: continue
+                if (taskId < 0) continue
+                val base = info.field("baseIntent") as? Intent
+                val component = base?.component ?: (info.field("topActivity") as? ComponentName)
+                if ((component?.packageName ?: base?.`package`) != pkg) continue
+                return@withContext snapshot(svc, cls, taskId, lowRes = false)
+            }
+            null
+        } catch (t: Throwable) {
+            Log.w(TAG, "snapshotOf failed", t)
+            null
+        }
+    }
+
     private fun snapshot(svc: Any, cls: Class<*>, taskId: Int, lowRes: Boolean): ImageBitmap? {
         return try {
             val m = cls.methods.firstOrNull { it.name == "getTaskSnapshot" } ?: return null

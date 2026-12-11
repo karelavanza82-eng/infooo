@@ -276,8 +276,10 @@ private fun DrawScope.drawFlagship(
     val cornerFull = Motion.APP_WINDOW_CORNER_DP * density
     val corner = lerp(minSide * 0.2237f, cornerFull, smoothStep(g / 0.35f)).coerceAtMost(minSide / 2f)
 
-    val cardAlpha = AppMotion.flagshipCardAlpha(g)
-    val iconAlpha = AppMotion.flagshipIconAlpha(g)
+    // With the real app picture the window is the app from the first moment ("Instant"): no fade-in, no icon on top.
+    val instant = snapshot != null && (turnDeg == 0f)
+    val cardAlpha = if (instant) smoothStep(g / 0.04f) else AppMotion.flagshipCardAlpha(g)
+    val iconAlpha = if (instant) 1f - smoothStep(g / 0.04f) else AppMotion.flagshipIconAlpha(g)
 
     rotate(turn, Offset(cx, cy)) {
         withKeystone(left, top, wBottom, h, inset) {

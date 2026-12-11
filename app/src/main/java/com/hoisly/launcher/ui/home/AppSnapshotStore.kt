@@ -62,6 +62,11 @@ object AppSnapshotStore {
         return (q.lastOrNull { it.takenAt <= limit } ?: q.firstOrNull())?.image
     }
 
+    /** The app was removed from Recents (or is not running any more): its old picture must not be shown again. */
+    @Synchronized fun forget(pkg: String) { perApp.remove(pkg) }
+
+    @Synchronized fun forgetAll() { perApp.clear() }
+
     private const val RING_SIZE = 3
     private const val SETTLE_MS = 450L
     private const val PER_APP = 3
