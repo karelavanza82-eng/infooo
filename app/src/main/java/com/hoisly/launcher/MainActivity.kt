@@ -406,12 +406,10 @@ class MainActivity : ComponentActivity(), LauncherActions {
             // so a warm app (still in Recents) opens straight into its content with no blue/colour phase.
             // Hoisly's own picture first; else the system's task picture (Shizuku, apps in Recents that Hoisly never saw).
             // Only a portrait picture fits the portrait card (an app last used in landscape gets the plain card).
-            // An app that is no longer in Recents (swiped away) starts from zero: its old picture is thrown away, so the
-            // first open after that shows the normal loading again. Without Shizuku this cannot be known (only the app
-            // switcher of Hoisly tells), and the picture is kept.
-            val inRecents = withTimeoutOrNull(250) { com.hoisly.launcher.controlcenter.RecentTasks.hasTask(app.packageName) }
-            if (inRecents == false) com.hoisly.launcher.ui.home.AppSnapshotStore.forget(app.packageName)
-            val livePicture = if (inRecents == false) null else (com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(app.packageName)
+            // Hoisly keeps the app's own picture (taken the first time its home page was up) even after the app left
+            // Recents, so every later open animates with the same picture and never waits for the app to load again.
+            // An app seen for the first time has no picture yet: it opens with the icon-coloured Hoisly card.
+            val livePicture = (com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(app.packageName)
                 ?: withTimeoutOrNull(300) { com.hoisly.launcher.controlcenter.RecentTasks.snapshotOf(app.packageName) })
                 ?.takeIf { it.height > it.width }
             if (replace) vm.switchAppTransition(bounds, icon, livePicture) else vm.beginAppTransition(bounds, icon, livePicture)
@@ -484,16 +482,30 @@ class MainActivity : ComponentActivity(), LauncherActions {
                 // The overlay never appeared (window refused): use the old path, nothing was started yet.
                 return false
             }
-            if (!startApp(app, source, options)) {
-                vm.beginAppClosing()
+            // The card starts moving FIRST; the app is started a few frames later on a background thread. Starting a cold
+            // app on the main thread (before this fix) froze the card at the icon during the app's first start, so the
+            // first open of every app showed no animation. The start is not cancelled half way (a started launch must
+            // be tracked), and a failed start ends the card at once.
+            val startedOk = kotlinx.coroutines.coroutineScope {
+                val card = launch { fxm.progress.animateTo(1f, androidx.compose.animation.core.tween(ms, easing = ease)) }
+                delay(CARD_HEAD_START_MS)
+                val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
+                    startApp(app, source, options)
+                }
+                if (ok) {
+                    // From here extra taps are ignored, exactly as before (the app really started).
+                    started = true
+                    appStarted = true
+                    appStartedAt = android.os.SystemClock.uptimeMillis()
+                    card.join()
+                } else card.cancel()
+                ok
+            }
+            if (!startedOk) {
                 started = true
+                vm.beginAppClosing()
                 return true
             }
-            started = true
-            appStarted = true
-            appStartedAt = android.os.SystemClock.uptimeMillis()
-            // The app loads now, under the overlay, while the card grows.
-            fxm.progress.animateTo(1f, androidx.compose.animation.core.tween(ms, easing = ease))
             // Card is full. A slow (cold) app is not in front yet: keep the full card until it is, but not for ever.
             withTimeoutOrNull(1500) { while (fx.frontPackage() != app.packageName) delay(30) }
             fxm.fadeOut(110)
@@ -712,6 +724,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
         const val KEY_PENDING_PHOTO = "pending_photo_widget"
         /** An opened app that left Home in front for this long is treated as not started, so a new tap animates at once. */
         private const val STALE_OPEN_MS = 1500L
+        /** The opening card moves this long before the app is started, so a cold start cannot freeze its first frames. */
+        private const val CARD_HEAD_START_MS = 50L
     }
 
     private fun Rect.toAndroidRect(): android.graphics.Rect =

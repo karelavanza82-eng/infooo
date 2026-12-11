@@ -279,7 +279,8 @@ private fun DrawScope.drawFlagship(
     // With the real app picture the window is the app from the first moment ("Instant"): no fade-in, no icon on top.
     val instant = snapshot != null && (turnDeg == 0f)
     val cardAlpha = if (instant) smoothStep(g / 0.04f) else AppMotion.flagshipCardAlpha(g)
-    val iconAlpha = if (instant) 1f - smoothStep(g / 0.04f) else AppMotion.flagshipIconAlpha(g)
+    // No picture (first open): the icon stays on the coloured card for the whole motion; with a picture it dissolves.
+    val iconAlpha = if (instant) 1f - smoothStep(g / 0.04f) else if (snapshot == null) 1f else AppMotion.flagshipIconAlpha(g)
 
     rotate(turn, Offset(cx, cy)) {
         withKeystone(left, top, wBottom, h, inset) {
@@ -287,7 +288,8 @@ private fun DrawScope.drawFlagship(
                 if (snapshot != null) {
                     drawBitmapRounded(snapshot, left, top, wBottom, h, corner, cardAlpha)
                 } else {
-                    val body = androidx.compose.ui.graphics.lerp(color, Color.Black, 0.85f)
+                    // First open (no picture yet): icon-coloured card, not an almost black one.
+                    val body = androidx.compose.ui.graphics.lerp(color, Color.Black, 0.3f)
                     drawRoundRect(body.copy(alpha = cardAlpha), Offset(left, top), Size(wBottom, h), CornerRadius(corner))
                 }
             }

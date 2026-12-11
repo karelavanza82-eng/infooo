@@ -278,13 +278,16 @@ fun DrawScope.drawHoislySignature(
                 // Real app picture on the card: a warm app opens straight into its content.
                 drawBitmapRounded(snapshot, left, top, w, h, corner, cardAlpha)
             } else {
-                // No picture yet (app never seen in front): a calm dark neutral instead of the icon's colour (no blue flash).
-                val body = androidx.compose.ui.graphics.lerp(color, Color.Black, 0.8f)
+                // No picture yet (first open of an app, cold start): the card takes the icon's colour (slightly darkened),
+                // so the animation is clearly visible instead of an almost black rectangle that looks like "no animation".
+                val body = androidx.compose.ui.graphics.lerp(color, Color.Black, 0.3f)
                 drawRoundRect(body.copy(alpha = cardAlpha), Offset(left, top), Size(w, h), CornerRadius(corner))
             }
         }
         // The real tapped icon rides on the card and dissolves as the card takes over.
-        val iconAlpha = if (instant) 1f - smooth(pc / 0.04f) else 1f - smooth((pc - 0.14f) / 0.42f)
+        // Without a picture the icon stays on the card for the whole motion (also at full screen, while the app loads),
+        // the way a cold start looks on iOS; the overlay fade at the end hands over to the real app.
+        val iconAlpha = if (instant) 1f - smooth(pc / 0.04f) else 1f
         if (icon != null && iconAlpha > 0f) {
             val iconSide = minOf(minOf(w, h), w0 * dip * lerp(1f, 1.5f, smooth(sizeT)))
             val il = cx - iconSide / 2f

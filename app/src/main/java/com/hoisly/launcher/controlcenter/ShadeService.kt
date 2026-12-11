@@ -256,7 +256,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     private val SNAPSHOT_INTERVAL_MS = 1000L
     private val SAME_PICTURE_DIFF = 10f
     /** An app whose picture never changes after opening (a still app) gets its picture after this long. */
-    private val SPLASH_FALLBACK_MS = 2500L
+    private val SPLASH_FALLBACK_MS = 900L
     private val SNAPSHOT_LONG_SIDE = 1100f
     private var frontPkg: String? = null
     private var openedAt = 0L
@@ -996,12 +996,11 @@ open class ShadeService : AccessibilityService(), TileHost {
                     state = switcherState,
                     onOpen = ::openTask,
                     onRemove = { t ->
-                        com.hoisly.launcher.ui.home.AppSnapshotStore.forget(t.packageName)
+                        // The app's opening picture is kept on purpose: the next open still animates with it.
                         scope.launch { RecentTasks.remove(t.taskId) }
                     },
                     onClearAll = {
                         val ids = switcherState.tasks.map { it.taskId }
-                        com.hoisly.launcher.ui.home.AppSnapshotStore.forgetAll()
                         scope.launch { ids.forEach { RecentTasks.remove(it) } }
                     },
                     onClose = { hideSwitcher() },
