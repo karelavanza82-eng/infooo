@@ -1033,7 +1033,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         // must start moving at once; only if Android refused (too soon after another shot) there is one quick retry.
         fxBusyUntil = android.os.SystemClock.uptimeMillis() + 900L
         val shot = withTimeoutOrNull(300) { screenshotNow() }
-            ?: run { delay(120L); withTimeoutOrNull(300) { screenshotNow() } }
+            ?: run { delay(60L); withTimeoutOrNull(300) { screenshotNow() } }
             ?: return null
         return withContext(kotlinx.coroutines.Dispatchers.Default) {
             try {

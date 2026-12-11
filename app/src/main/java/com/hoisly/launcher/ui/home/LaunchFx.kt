@@ -28,8 +28,12 @@ import androidx.compose.ui.unit.IntSize
  * Without the accessibility service (or if the screen picture fails) the launcher uses the old path.
  */
 object LaunchFx {
-    /** Switch for the live open. `false` = always use the old "animation first, app after" path. */
-    @Volatile var enabled: Boolean = true
+    /**
+     * Switch for the live open. `false` = the old "animation first, app after" path: Home's own surface starts moving
+     * in the very frame of the tap (no screenshot, no overlay window to build first), also for rapid repeated taps.
+     * The live open needed ~0.3-0.5 s of preparation before the first moving frame, which felt like a freeze.
+     */
+    @Volatile var enabled: Boolean = false
 
     class Model(
         val style: Int,

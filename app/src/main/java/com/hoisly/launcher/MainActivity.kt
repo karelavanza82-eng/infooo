@@ -409,8 +409,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
             // Hoisly keeps the app's own picture (taken the first time its home page was up) even after the app left
             // Recents, so every later open animates with the same picture and never waits for the app to load again.
             // An app seen for the first time has no picture yet: it opens with the icon-coloured Hoisly card.
-            val livePicture = (com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(app.packageName)
-                ?: withTimeoutOrNull(300) { com.hoisly.launcher.controlcenter.RecentTasks.snapshotOf(app.packageName) })
+            // Never wait for the system's picture here (it cost up to 0.3 s between the tap and the first moving frame).
+            val livePicture = com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(app.packageName)
                 ?.takeIf { it.height > it.width }
             if (replace) vm.switchAppTransition(bounds, icon, livePicture) else vm.beginAppTransition(bounds, icon, livePicture)
             // LIVE OPEN: start the app now and let it load while the animation plays above it (accessibility overlay).
@@ -458,12 +458,12 @@ class MainActivity : ComponentActivity(), LauncherActions {
         try {
             // Home stops drawing its own surface; the tapped icon is already hidden, so the picture of Home has no icon there.
             vm.liveSurface.value = true
-            delay(40)
+            delay(LIVE_HOME_FRAME_MS)
             // Android allows one screenshot per ~333 ms; if one was just taken (or it failed), try once more.
             // A screenshot that was just taken (the service takes one a few times a second) makes the next one fail: retry a few times.
             var homeShot = fx.captureScreenFull()
             var tries = 0
-            while (homeShot == null && tries < 3) { delay(130); homeShot = fx.captureScreenFull(); tries++ }
+            while (homeShot == null && tries < 4) { delay(50); homeShot = fx.captureScreenFull(); tries++ }
             if (homeShot == null) return false
             val style = vm.settings.state.value.openAnimationStyle
             val speed = vm.settings.state.value.animationSpeedPercent
@@ -725,7 +725,9 @@ class MainActivity : ComponentActivity(), LauncherActions {
         /** An opened app that left Home in front for this long is treated as not started, so a new tap animates at once. */
         private const val STALE_OPEN_MS = 1500L
         /** The opening card moves this long before the app is started, so a cold start cannot freeze its first frames. */
-        private const val CARD_HEAD_START_MS = 50L
+        private const val CARD_HEAD_START_MS = 30L
+        /** Time for Home to repaint without the tapped icon before its picture is taken (about 1-2 frames). */
+        private const val LIVE_HOME_FRAME_MS = 24L
     }
 
     private fun Rect.toAndroidRect(): android.graphics.Rect =
