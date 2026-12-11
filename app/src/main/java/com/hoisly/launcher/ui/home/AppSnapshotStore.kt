@@ -69,6 +69,6 @@ object AppSnapshotStore {
 
     private const val RING_SIZE = 3
     private const val SETTLE_MS = 450L
-    private const val PER_APP = 3
-    private const val MAX_APPS = 8
+    private const val PER_APP = 2
+    private const val MAX_APPS = 6
 }

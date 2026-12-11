@@ -70,7 +70,10 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     private lateinit var wm: WindowManager
-    private val scope = CoroutineScope(SupervisorJob() + AndroidUiDispatcher.Main)
+    private val scope = CoroutineScope(
+        SupervisorJob() + AndroidUiDispatcher.Main +
+            kotlinx.coroutines.CoroutineExceptionHandler { _, t -> android.util.Log.w("OpShade", "coroutine failed", t) },
+    )
     private val owner = OverlayOwner()
 
     private lateinit var controller: ShadeController
@@ -832,6 +835,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             val power = getSystemService(android.os.PowerManager::class.java)
             val store = com.hoisly.launcher.ui.home.AppSnapshotStore
             while (isActive) {
+              try {
                 delay(SNAPSHOT_TICK_MS)
                 val now = android.os.SystemClock.uptimeMillis()
                 if (now < nextShotAt) continue
@@ -855,6 +859,14 @@ open class ShadeService : AccessibilityService(), TileHost {
                     store.putFor(top, before)
                 }
                 pendShot = small; pendPkg = top
+              } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+              } catch (t: Throwable) {
+                // One bad picture (memory, a refused screenshot) must never stop the loop or the service.
+                android.util.Log.w("OpShade", "snapshot loop", t)
+                pendShot = null; pendPkg = null
+                nextShotAt = android.os.SystemClock.uptimeMillis() + SNAPSHOT_INTERVAL_MS
+              }
             }
         }
     }

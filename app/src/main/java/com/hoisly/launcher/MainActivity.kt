@@ -404,6 +404,9 @@ class MainActivity : ComponentActivity(), LauncherActions {
             val fxService = com.hoisly.launcher.controlcenter.ShadeService.running
             if (!replace && com.hoisly.launcher.ui.home.LaunchFx.enabled && fxService != null) {
                 if (liveOpen(app, source, options, bounds, icon, livePicture, fxService)) return@launch
+                // Live open could not start: Home's own surface ran hidden meanwhile, so it starts again from the icon
+                // (otherwise the card would just pop up full-screen with no animation).
+                vm.beginAppTransition(bounds, icon, livePicture)
             }
             // Start the app once the surface has (almost) filled the screen, so the app window never appears
             // over a half-grown card. The timeout only matters if Home draws no surface at all.
@@ -436,21 +439,20 @@ class MainActivity : ComponentActivity(), LauncherActions {
         fx: com.hoisly.launcher.controlcenter.ShadeService,
     ): Boolean {
         val fxm = com.hoisly.launcher.ui.home.LaunchFx
-        // Home stops drawing its own surface; the tapped icon is already hidden, so the picture of Home has no icon there.
-        vm.liveSurface.value = true
-        delay(40)
-        val homeShot = fx.captureScreenFull()
-        if (homeShot == null) {
-            vm.liveSurface.value = false
-            return false
-        }
-        val style = vm.settings.state.value.openAnimationStyle
-        val speed = vm.settings.state.value.animationSpeedPercent
-        val color = vm.appTransition.value?.color ?: androidx.compose.ui.graphics.Color.Black
-        val model = com.hoisly.launcher.ui.home.LaunchFx.Model(style, bounds, icon, color, picture, homeShot)
-        val ms = com.hoisly.launcher.ui.home.SignatureMotion.durationMs(com.hoisly.launcher.ui.home.AppMotion.openBaseMs(style), speed)
-        val ease = com.hoisly.launcher.ui.home.AppMotion.openEase(style)
+        var started = false
         try {
+            // Home stops drawing its own surface; the tapped icon is already hidden, so the picture of Home has no icon there.
+            vm.liveSurface.value = true
+            delay(40)
+            // Android allows one screenshot per ~333 ms; if one was just taken (or it failed), try once more.
+            val homeShot = fx.captureScreenFull() ?: run { delay(120); fx.captureScreenFull() }
+            if (homeShot == null) return false
+            val style = vm.settings.state.value.openAnimationStyle
+            val speed = vm.settings.state.value.animationSpeedPercent
+            val color = vm.appTransition.value?.color ?: androidx.compose.ui.graphics.Color.Black
+            val model = com.hoisly.launcher.ui.home.LaunchFx.Model(style, bounds, icon, color, picture, homeShot)
+            val ms = com.hoisly.launcher.ui.home.SignatureMotion.durationMs(com.hoisly.launcher.ui.home.AppMotion.openBaseMs(style), speed)
+            val ease = com.hoisly.launcher.ui.home.AppMotion.openEase(style)
             fxm.model = model
             fxm.fade = 1f
             fxm.drawn = false
@@ -458,19 +460,30 @@ class MainActivity : ComponentActivity(), LauncherActions {
             fx.showLaunchFx()
             // The app may only start once the overlay really covers Home (first frame drawn), or it would flash.
             withTimeoutOrNull(300) { while (!fxm.drawn) delay(8) }
+            if (!fxm.drawn) {
+                // The overlay never appeared (window refused): use the old path, nothing was started yet.
+                return false
+            }
             if (!startApp(app, source, options)) {
-                fx.hideLaunchFx(); fxm.clear(); vm.liveSurface.value = false
                 vm.beginAppClosing()
+                started = true
                 return true
             }
+            started = true
             appStarted = true
             // The app loads now, under the overlay, while the card grows.
             fxm.progress.animateTo(1f, androidx.compose.animation.core.tween(ms, easing = ease))
             // Card is full. A slow (cold) app is not in front yet: keep the full card until it is, but not for ever.
             withTimeoutOrNull(1500) { while (fx.frontPackage() != app.packageName) delay(30) }
             fxm.fadeOut(110)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (t: Throwable) {
+            android.util.Log.w("HoislyLiveOpen", "live open failed", t)
+            return started
         } finally {
-            fx.hideLaunchFx()
+            // Always: the overlay goes away and Home draws its own surfaces again (also when cancelled by a new tap).
+            runCatching { fx.hideLaunchFx() }
             fxm.clear()
             vm.liveSurface.value = false
         }
