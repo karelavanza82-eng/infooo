@@ -57,7 +57,7 @@ data class AppTransition(
     val color: Color,
     /** Closing only: degrees (clockwise) the closing surface starts turned by, e.g. 90 for an app that was in landscape. */
     val turnDeg: Float = 0f,
-    /** Closing only: the last picture of the real app (kept in memory), shrunk into the island instead of a plain card. */
+    /** The last picture of the real app (kept in memory): opening grows it out of the icon, closing shrinks it back. */
     val snapshot: ImageBitmap? = null,
 )
 
@@ -185,14 +185,14 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
     if (transition == null && out == null) return
     // Draw-only canvas without pointer handlers: touches reach the launcher underneath at all times.
     Canvas(Modifier.fillMaxSize().onGloballyPositioned { canvasOrigin = it.positionInWindow() }) {
-        if (out != null) drawHoislySignature(out.bounds, out.icon, out.color, outProgress.value, canvasOrigin, 0f)
+        if (out != null) drawHoislySignature(out.bounds, out.icon, out.color, outProgress.value, canvasOrigin, 0f, out.snapshot)
         if (transition != null) {
             if (transition.phase == AppTransitionPhase.Closing) {
                 val island = if (AppMotion.isIslandClose(closeStyle)) {
                     SwallowFx.target(size, density).translate(-canvasOrigin.x, -canvasOrigin.y)
                 } else Rect.Zero
                 drawAppClose(closeStyle, transition.bounds, transition.icon, transition.color, progress.value, canvasOrigin, transition.turnDeg, transition.snapshot, island)
-            } else drawAppOpen(openStyle, transition.bounds, transition.icon, transition.color, progress.value, canvasOrigin)
+            } else drawAppOpen(openStyle, transition.bounds, transition.icon, transition.color, progress.value, canvasOrigin, transition.snapshot)
         }
     }
 }
@@ -213,6 +213,8 @@ fun DrawScope.drawHoislySignature(
     progress: Float,
     origin: Offset = Offset.Zero,
     turnDeg: Float = 0f,
+    /** The real app's last picture. When present the card IS the app (no coloured card), opening and closing. */
+    snapshot: ImageBitmap? = null,
 ) {
     val pr = progress.coerceIn(0f, 1.03f)   // keeps the spring's tiny overshoot
     val pc = pr.coerceIn(0f, 1f)
@@ -266,7 +268,16 @@ fun DrawScope.drawHoislySignature(
     rotate(angle + turn, Offset(cx, cy)) {
         // Card colour fades in over the first moments; at progress 0 only the real icon is visible.
         val cardAlpha = smooth(pc / 0.18f)
-        if (cardAlpha > 0f) drawRoundRect(color.copy(alpha = cardAlpha), Offset(left, top), Size(w, h), CornerRadius(corner))
+        if (cardAlpha > 0f) {
+            if (snapshot != null) {
+                // Real app picture on the card: a warm app opens straight into its content.
+                drawBitmapRounded(snapshot, left, top, w, h, corner, cardAlpha)
+            } else {
+                // No picture yet (app never seen in front): a calm dark neutral instead of the icon's colour (no blue flash).
+                val body = androidx.compose.ui.graphics.lerp(color, Color.Black, 0.8f)
+                drawRoundRect(body.copy(alpha = cardAlpha), Offset(left, top), Size(w, h), CornerRadius(corner))
+            }
+        }
         // The real tapped icon rides on the card and dissolves as the card takes over.
         val iconAlpha = 1f - smooth((pc - 0.14f) / 0.42f)
         if (icon != null && iconAlpha > 0f) {

@@ -176,7 +176,7 @@ private inline fun DrawScope.withKeystone(left: Float, top: Float, w: Float, h: 
  * Draws [img] stretched into the exact float rectangle with rounded corners. The picture is the fill of a
  * rounded rectangle (bitmap shader), so there is no clip and no rounding to whole pixels: nothing shimmers.
  */
-private fun DrawScope.drawBitmapRounded(img: ImageBitmap, left: Float, top: Float, w: Float, h: Float, corner: Float, alpha: Float) {
+internal fun DrawScope.drawBitmapRounded(img: ImageBitmap, left: Float, top: Float, w: Float, h: Float, corner: Float, alpha: Float) {
     if (alpha <= 0f || w < 1f || h < 1f || img.width <= 0 || img.height <= 0) return
     val nc = drawContext.canvas.nativeCanvas
     val k = FlagshipScratch
@@ -204,9 +204,10 @@ fun DrawScope.drawAppOpen(
     color: Color,
     progress: Float,
     origin: Offset = Offset.Zero,
+    snapshot: ImageBitmap? = null,
 ) {
-    if (AppMotion.openLookId(style) == 0) drawHoislySignature(bounds, icon, color, progress, origin, 0f)
-    else drawFlagship(bounds, icon, color, progress, origin, 0f, null)
+    if (AppMotion.openLookId(style) == 0) drawHoislySignature(bounds, icon, color, progress, origin, 0f, snapshot)
+    else drawFlagship(bounds, icon, color, progress, origin, 0f, snapshot)
 }
 
 /** Dispatches to the chosen close style (see [AppMotion]). [island] is the Dynamic Island rect, in this draw area. */
@@ -222,7 +223,7 @@ fun DrawScope.drawAppClose(
     island: Rect,
 ) {
     when (style) {
-        0 -> drawHoislySignature(bounds, icon, color, progress, origin, turnDeg)
+        0 -> drawHoislySignature(bounds, icon, color, progress, origin, turnDeg, snapshot)
         1 -> drawIslandSuck(icon, color, progress, island, turnDeg, snapshot)
         else -> drawFlagship(bounds, icon, color, progress, origin, turnDeg, snapshot)
     }

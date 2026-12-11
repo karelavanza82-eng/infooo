@@ -387,7 +387,10 @@ class MainActivity : ComponentActivity(), LauncherActions {
                 return@launch
             }
 
-            if (replace) vm.switchAppTransition(bounds, icon) else vm.beginAppTransition(bounds, icon)
+            // The real app's last picture (if it was seen before): the card is the app itself, not a coloured card,
+            // so a warm app (still in Recents) opens straight into its content with no blue/colour phase.
+            val livePicture = com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(app.packageName)
+            if (replace) vm.switchAppTransition(bounds, icon, livePicture) else vm.beginAppTransition(bounds, icon, livePicture)
             // Start the app once the surface has (almost) filled the screen, so the app window never appears
             // over a half-grown card. The timeout only matters if Home draws no surface at all.
             val surfaceId = vm.appTransition.value?.id ?: 0L

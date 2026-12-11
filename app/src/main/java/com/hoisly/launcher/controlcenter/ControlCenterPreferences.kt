@@ -53,14 +53,6 @@ data class ControlCenterPreferences(
     val recentsFree: Boolean = false,
     val recentsX: Float = 0.2f,
     val recentsY: Float = 0.05f,
-    /** Pull down from the top edge opens the Control Center, like the Notification Center's edge strip. */
-    val swipeEnabled: Boolean = true,
-    /** Width of the pull-down area, as a percentage of the screen width, measured from the right edge. */
-    val swipeWidthPercent: Float = DEFAULT_SWIPE_WIDTH,
-    /** Height of the pull-down area in dp: thin, so apps under it keep their touches. */
-    val swipeHeightDp: Float = DEFAULT_SWIPE_HEIGHT,
-    /** Tints the pull-down area so its place can be seen. */
-    val swipeShowArea: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_DIM = 0.10f
@@ -69,12 +61,6 @@ data class ControlCenterPreferences(
         const val DEFAULT_HANDLE_LENGTH = 92f
         const val MIN_HANDLE_LENGTH = 40f
         const val MAX_HANDLE_LENGTH = 200f
-        const val DEFAULT_SWIPE_WIDTH = 50f
-        const val MIN_SWIPE_WIDTH = 20f
-        const val MAX_SWIPE_WIDTH = 100f
-        const val DEFAULT_SWIPE_HEIGHT = 20f
-        const val MIN_SWIPE_HEIGHT = 10f
-        const val MAX_SWIPE_HEIGHT = 60f
         const val DEFAULT_RECENTS_ALPHA = 0.35f
         const val DEFAULT_RECENTS_LENGTH = 92f
         const val RECENTS_LEFT = 0
@@ -109,10 +95,6 @@ data class ControlCenterPreferences(
                 recentsFree = p.getBoolean("recents_free", false),
                 recentsX = p.getFloat("recents_x", 0.2f).coerceIn(0f, 1f),
                 recentsY = p.getFloat("recents_y", 0.05f).coerceIn(0f, 1f),
-                swipeEnabled = p.getBoolean("swipe_enabled", true),
-                swipeWidthPercent = p.getFloat("swipe_width", DEFAULT_SWIPE_WIDTH).coerceIn(MIN_SWIPE_WIDTH, MAX_SWIPE_WIDTH),
-                swipeHeightDp = p.getFloat("swipe_height", DEFAULT_SWIPE_HEIGHT).coerceIn(MIN_SWIPE_HEIGHT, MAX_SWIPE_HEIGHT),
-                swipeShowArea = p.getBoolean("swipe_show", false),
                 backgroundDim = p.getFloat("background_dim", DEFAULT_DIM).coerceIn(0f, MAX_DIM),
                 backgroundMode = p.getInt("background_mode", 1).coerceIn(0, 2),
                 blurIntensity = p.getFloat("blur_intensity", 0.72f).coerceIn(0f, 1f),
@@ -139,8 +121,6 @@ data class ControlCenterPreferences(
                     handleY = it.handleY.coerceIn(0f, 1f),
                     recentsX = it.recentsX.coerceIn(0f, 1f),
                     recentsY = it.recentsY.coerceIn(0f, 1f),
-                    swipeWidthPercent = it.swipeWidthPercent.coerceIn(MIN_SWIPE_WIDTH, MAX_SWIPE_WIDTH),
-                    swipeHeightDp = it.swipeHeightDp.coerceIn(MIN_SWIPE_HEIGHT, MAX_SWIPE_HEIGHT),
                     panelCornerRadius = it.panelCornerRadius.coerceIn(16f, 48f),
                     panelOpacity = it.panelOpacity.coerceIn(0.45f, 1f),
                     indicatorColor = it.indicatorColor.coerceIn(0, 3),
@@ -168,10 +148,6 @@ data class ControlCenterPreferences(
                 .putBoolean("recents_free", next.recentsFree)
                 .putFloat("recents_x", next.recentsX)
                 .putFloat("recents_y", next.recentsY)
-                .putBoolean("swipe_enabled", next.swipeEnabled)
-                .putFloat("swipe_width", next.swipeWidthPercent)
-                .putFloat("swipe_height", next.swipeHeightDp)
-                .putBoolean("swipe_show", next.swipeShowArea)
                 .putFloat("background_dim", next.backgroundDim.coerceIn(0f, MAX_DIM))
                 .putInt("background_mode", next.backgroundMode.coerceIn(0, 2))
                 .putFloat("blur_intensity", next.blurIntensity.coerceIn(0f, 1f))

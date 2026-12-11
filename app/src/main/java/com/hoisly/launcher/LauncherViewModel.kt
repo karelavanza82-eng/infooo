@@ -177,10 +177,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val appSurfaceNearFull: MutableStateFlow<Long> = MutableStateFlow(0L)
 
     /** Starts the surface growing out of the icon at [bounds] (window pixels). */
-    fun beginAppTransition(bounds: Rect, icon: ImageBitmap?) {
+    fun beginAppTransition(bounds: Rect, icon: ImageBitmap?, snapshot: ImageBitmap? = null) {
         com.hoisly.launcher.ui.home.AppOrientationHint.reset()
         com.hoisly.launcher.ui.home.AppSnapshotStore.reset()
-        appTransition.value = AppTransition(++appTransitionIds, AppTransitionPhase.Opening, bounds, icon, iconSurfaceColor(icon))
+        appTransition.value = AppTransition(++appTransitionIds, AppTransitionPhase.Opening, bounds, icon, iconSurfaceColor(icon), snapshot = snapshot)
     }
 
     /** The surface of an app that was cancelled by tapping another icon: it shrinks away quickly. */
@@ -190,10 +190,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
      * Another icon was tapped while a surface was still running: the running one is cancelled
      * (its app never starts) and shrinks away next to the new one growing out of [bounds].
      */
-    fun switchAppTransition(bounds: Rect, icon: ImageBitmap?) {
+    fun switchAppTransition(bounds: Rect, icon: ImageBitmap?, snapshot: ImageBitmap? = null) {
         val old = appTransition.value
         appTransitionOut.value = old?.copy(id = ++appTransitionIds, phase = AppTransitionPhase.Closing)
-        appTransition.value = AppTransition(++appTransitionIds, AppTransitionPhase.Opening, bounds, icon, iconSurfaceColor(icon))
+        appTransition.value = AppTransition(++appTransitionIds, AppTransitionPhase.Opening, bounds, icon, iconSurfaceColor(icon), snapshot = snapshot)
     }
 
     /** Removes the cancelled surface once it finished shrinking; a newer one stays. */
@@ -253,9 +253,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val canArrange: Boolean get() = writer.canArrange
 
     init {
-        // The service only takes pictures of the front app while the island close style is chosen.
+        // The service takes pictures of the front app while app animations are on: the open card and the close card show the real app.
         viewModelScope.launch {
-            settings.state.collect { com.hoisly.launcher.ui.home.AppSnapshotStore.enabled = it.closeAnimationStyle != 0 }
+            settings.state.collect { com.hoisly.launcher.ui.home.AppSnapshotStore.enabled = it.openCloseAnimation || it.closeAnimationStyle != 0 }
         }
         viewModelScope.launch {
             layoutRepository.load()?.let { saved ->

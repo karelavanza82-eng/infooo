@@ -39,6 +39,31 @@ object AppSnapshotStore {
         return pick?.image
     }
 
+    // ---- Per-app last picture, used when OPENING an app (the card shows the real app instead of a coloured card) ----
+
+    private val perApp = LinkedHashMap<String, ArrayDeque<Entry>>()
+
+    /** Remembers the newest pictures of [pkg]; at most [MAX_APPS] apps and [PER_APP] pictures each are kept (memory only). */
+    @Synchronized fun putFor(pkg: String, image: ImageBitmap) {
+        val q = perApp.remove(pkg) ?: ArrayDeque()
+        q.addLast(Entry(image, SystemClock.uptimeMillis()))
+        while (q.size > PER_APP) q.removeFirst()
+        perApp[pkg] = q // re-insert = most recently used goes last
+        while (perApp.size > MAX_APPS) perApp.remove(perApp.keys.first())
+    }
+
+    /**
+     * The last picture of [pkg] for the opening card, or `null` if the app was never seen in front (cold start).
+     * Same rule as [consume]: a picture taken while the app was already leaving (shrunken by the system) is skipped.
+     */
+    @Synchronized fun peekFor(pkg: String): ImageBitmap? {
+        val q = perApp[pkg] ?: return null
+        val limit = SystemClock.uptimeMillis() - SETTLE_MS
+        return (q.lastOrNull { it.takenAt <= limit } ?: q.firstOrNull())?.image
+    }
+
     private const val RING_SIZE = 3
     private const val SETTLE_MS = 450L
+    private const val PER_APP = 3
+    private const val MAX_APPS = 8
 }
