@@ -194,16 +194,11 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     }
     // A new wallpaper changes the fallback brightness too.
     val wallpaperVersion = com.hoisly.launcher.ui.glass.rememberWallpaperVersion()
-    LaunchedEffect(wallpaperVersion) { ShadeBackdrop.loadWallpaper(ctx) }
+    // (wallpaper brightness is no longer read: text colour does not depend on the wallpaper)
 
     // Fallback source for devices without Android cross-window blur. Keep this image sharp here;
     // the Compose blur modifier below applies the user's live intensity (including a true 0 dp).
-    val wallpaperSource by produceState<GlassSource?>(initialValue = null, ctx, wallpaperVersion, activeGlassMode) {
-        value = try {
-            val sharp = if (activeGlassMode == GlassMode.Liquid) WallpaperBlur.loadPreview(ctx) else null
-            WallpaperBlur.load(ctx, sharp)
-        } catch (_: Throwable) { null }
-    }
+    val wallpaperSource: GlassSource? = null
 
     // Real-time backdrop: with cross-window blur the window itself blurs the live app behind it every frame.
     // Without it, the backdrop is a snapshot of the real screen taken at the moment of opening; the static
@@ -221,14 +216,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     // used to make the tiles flat and see-through.
     val screenGlass by ShadeBackdrop.glassSource.collectAsState()
     // The wallpaper fallback gets the same deep-frosted body, so tile interiors are blurred in every case.
-    val frostedWallpaper by produceState<GlassSource?>(initialValue = null, wallpaperSource) {
-        val src = wallpaperSource
-        value = if (src == null) null
-        else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            runCatching { WallpaperBlur.deepFrost(src) }.getOrDefault(src)
-        }
-    }
-    val glassSource: GlassSource? = screenGlass ?: frostedWallpaper ?: wallpaperSource
+    val frostedWallpaper: GlassSource? = null
+    val glassSource: GlassSource? = null
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -264,7 +253,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             val pxPerU = with(LocalDensity.current) { 1.u.toPx() }
             // Darkness of the backdrop, set by the user (0 = clear .. 85% = dark). The glass on top
             // stays see-through at every value: only the dim behind it changes.
-            val scrimAlpha = if (ccPrefs.backgroundMode == 0) 0f else ccPrefs.backgroundDim
+            val scrimAlpha = if (!blurEnabled && ccPrefs.blurIntensity > 0f) maxOf(ccPrefs.backgroundDim, 0.45f) else if (ccPrefs.backgroundMode == 0) 0f else ccPrefs.backgroundDim
 
             // One backdrop for both sides (Control Center and notifications), so they look the same:
             // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
@@ -273,7 +262,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 // 0% means a fully transparent shade background (show the real app/wallpaper
                 // underneath), not a sharp wallpaper image. Above 0%, use Android's live
                 // cross-window blur when available, or blur the wallpaper fallback below.
-                val backdropImage = if (blurEnabled) null else (screenSnapshot ?: wallpaperSource?.image)
+                val backdropImage: androidx.compose.ui.graphics.ImageBitmap? = null // screenshots / wallpaper backdrop are off: live window blur only
                 if (!blurEnabled && ccPrefs.blurIntensity > 0f && backdropImage != null) {
                     // New pictures arrive many times a second. A normal cross-fade makes BOTH layers half transparent in
                     // the middle, so the sharp screen shows through and the blur "blinks". Here the old picture stays fully

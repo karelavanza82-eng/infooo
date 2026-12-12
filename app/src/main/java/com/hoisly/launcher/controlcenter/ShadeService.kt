@@ -152,7 +152,6 @@ open class ShadeService : AccessibilityService(), TileHost {
 
         ControlCenterPreferences.init(this)
         startAppSnapshots()
-        scope.launch { ShadeBackdrop.loadWallpaper(this@ShadeService) }
         addShadeWindow()
         addHandleWindow()
         addCcSwipeWindow()
@@ -490,13 +489,14 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     private fun applyBlur(expansion: Float) {
-        if (!blurEnabled || shadeRoot.visibility != View.VISIBLE) return
-        // The blur ramps in over the first third of the pull, but in a few coarse steps: every change
-        // is a WindowManager round trip, and doing one per few pixels is what made the pull stutter.
+        if (shadeRoot.visibility != View.VISIBLE) return
+        // Live system blur of whatever is behind the shade. The Blur slider sets how strong it gets (100% = full blur).
+        // It ramps in over the first third of the pull in a few coarse steps (every change is a WindowManager round
+        // trip), then stays constant: nothing changes while the panel is open, so nothing can blink.
         val prefs = ControlCenterPreferences.state.value
         val max = (96 * resources.displayMetrics.density * prefs.blurIntensity).roundToInt()
         val step = ((expansion / 0.33f).coerceIn(0f, 1f) * BLUR_STEPS).roundToInt()
-        val r = if (prefs.backgroundMode == 0) 0 else step * max / BLUR_STEPS
+        val r = step * max / BLUR_STEPS
         if (r != shadeParams.blurBehindRadius) {
             shadeParams.blurBehindRadius = r
             syncPanel()
