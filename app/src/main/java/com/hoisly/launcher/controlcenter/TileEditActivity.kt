@@ -172,15 +172,6 @@ class TileEditActivity : ComponentActivity() {
                     onBadge = { id -> TileLayoutStore.save(ctx, layout.copy(grid = layout.grid - id)) },
                 )
 
-                Section("Tambah shortcut", "Jadikan aplikasi apa pun sebagai tile bulat di Control Center.")
-                Text(
-                    "+  Tambah shortcut", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .glassPill(Color(0x33FFFFFF))
-                        .clickable { startActivity(AddShortcutActivity.intent(ctx)) }
-                        .padding(horizontal = 22.dp, vertical = 13.dp),
-                )
-
                 Section("Tile size", "Atur ukuran setiap tombol secara individual. Perubahan langsung disimpan.")
                 layout.grid.forEach { id ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {

@@ -234,6 +234,8 @@ open class ShadeService : AccessibilityService(), TileHost {
                 }
                 topPkg = pkg
             }
+            // Another app came to the front while the shade is up (or being pulled): the backdrop follows it at once.
+            if (::controller.isInitialized && (controller.isOpen || controller.expansion.value > 0.01f)) ShadeBackdrop.refreshNow(this)
             // The user went to another app / Home while the switcher was up: get out of the way.
             if (::switcherRoot.isInitialized && switcherState.shown && pkg != packageName) hideSwitcher(launched = true)
         }
@@ -288,6 +290,8 @@ open class ShadeService : AccessibilityService(), TileHost {
     /** Covers the dismiss loop in takeOverFromSystemShade, which runs for about 1.5 s. */
     private val REFOCUS_GRACE_MS = 1600L
     private val BLUR_STEPS = 10
+    /** The strips are usable again once a closing panel is below this expansion (no waiting for the spring to end). */
+    private val STRIP_BACK_AT = 0.3f
     /** How far the Control Center follows a finger on its swipe strip (1 = pixel for pixel). */
     private val CC_PULL_GAIN = 1.25f
 
@@ -447,7 +451,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (shown) openedAt = android.os.SystemClock.uptimeMillis()
         val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         shadeParams.flags = if (shown) shadeParams.flags and f.inv() else shadeParams.flags or f
-        if (!shown) { shadeParams.blurBehindRadius = 0; ShadeBackdrop.clear() }
+        if (!shown) { shadeParams.blurBehindRadius = 0; ShadeBackdrop.stopLive(); ShadeBackdrop.clear() }
+        else ShadeBackdrop.startLive(this)
         shadeRoot.visibility = if (shown) View.VISIBLE else View.GONE
         // Pixel's adaptive refresh rate maps the "high" category to 90 Hz on this panel,
         // so ask for the panel's full 120 Hz explicitly while the shade is on screen.
@@ -739,7 +744,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (!::handle.isInitialized || !::controller.isInitialized) return
         val prefs = ControlCenterPreferences.state.value
         val show = prefs.controlCenterEnabled && prefs.handleEnabled && !stripsDisabledInLandscape() &&
-            !keyguard.isKeyguardLocked && !controller.isOpen && controller.expansion.value < 0.01f && !ncVisible()
+            !keyguard.isKeyguardLocked && !controller.wantsOpen && controller.expansion.value < STRIP_BACK_AT && !ncVisible()
         // Landscape + status bar hidden at rest: the strip stays invisible until the first swipe reveals the bar.
         handlePill.alpha = if (landscapeGated() && !statusBarRevealed) 0f else ControlCenterPreferences.state.value.handleAlpha
         val vis = if (show) View.VISIBLE else View.GONE
@@ -931,7 +936,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                 if (!store.enabled) { nextShotAt = now + SNAPSHOT_INTERVAL_MS; continue }
                 if (top == null || top == packageName || top == "com.android.systemui") { pendShot = null; pendPkg = null; nextShotAt = now + SNAPSHOT_TICK_MS; continue }
                 if (power?.isInteractive != true || keyguard?.isKeyguardLocked == true) { nextShotAt = now + SNAPSHOT_INTERVAL_MS; continue }
-                if (controller.isOpen || switcherState.shown) { nextShotAt = now + SNAPSHOT_TICK_MS; continue }
+                if (controller.isOpen || ShadeBackdrop.liveActive || switcherState.shown) { nextShotAt = now + SNAPSHOT_TICK_MS; continue }
                 // Android allows a screenshot only about every 333 ms.
                 nextShotAt = now + if (now < shotBurstUntil) SNAPSHOT_BURST_INTERVAL_MS else SNAPSHOT_INTERVAL_MS
                 val since = topSince
@@ -1370,6 +1375,10 @@ open class ShadeService : AccessibilityService(), TileHost {
                     claimed = false; ignored = false
                     tracker?.recycle()
                     tracker = VelocityTracker.obtain().also { it.addMovement(e) }
+                    // Warm up the instant the finger lands: by the time the pull starts the backdrop picture and the
+                    // tile states are already there, so the panel appears without any wait.
+                    ShadeBackdrop.sample(this@ShadeService)
+                    tiles.refresh()
                 }
                 MotionEvent.ACTION_MOVE -> {
                     tracker?.addMovement(e)
@@ -1487,7 +1496,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     @SuppressLint("ClickableViewAccessibility")
     private fun addCcSwipeWindow() {
         ccSwipe = View(this)
-        val slop = ViewConfiguration.get(this).scaledTouchSlop * 0.75f
+        val slop = ViewConfiguration.get(this).scaledTouchSlop * 0.4f
         var downX = 0f
         var downY = 0f
         var lastY = 0f
@@ -1532,12 +1541,10 @@ open class ShadeService : AccessibilityService(), TileHost {
                         val dy = e.rawY - downY
                         if (!claimed && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) {
                             // Forgiving: a slightly diagonal pull still counts; only upward / clearly sideways gives up.
-                            if (dy > slop * 0.5f && dy > kotlin.math.abs(dx) * 0.6f) {
+                            if (dy > slop * 0.35f && dy > kotlin.math.abs(dx) * 0.6f) {
                                 claimed = true
                                 ccGestureActive = true
                                 lastY = downY
-                                ShadeBackdrop.sample(this@ShadeService)
-                                tiles.refresh()
                             } else if (dy < 0f || kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2f) ignored = true
                         }
                         if (claimed) {
@@ -1590,7 +1597,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     private fun ccSwipeAllowed(): Boolean {
         if (!ControlCenterPreferences.state.value.controlCenterEnabled || !ControlCenterPreferences.state.value.swipeEnabled || stripsDisabledInLandscape()) return false
         if (keyguard.isKeyguardLocked) return false
-        if (controller.isOpen || controller.expansion.value >= 0.01f) return false
+        if (controller.wantsOpen || controller.expansion.value >= STRIP_BACK_AT) return false
         if (ncVisible() || switcherState.shown) return false
         return true
     }
@@ -1644,7 +1651,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             } catch (_: Throwable) { false }
             // Safety net: the strips must never stay untouchable if the callback does not arrive.
             mainHandler.postDelayed(replayDone, if (ok) duration + 800L else 0L)
-        }, 24L)
+        }, 6L)
     }
 
     // endregion

@@ -182,7 +182,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         }
     }
     LaunchedEffect(config.orientation) {
-        if (page > 3) { page = 0; pagePos = 0f }
+        if (page > 2) { page = 0; pagePos = 0f }
     }
     val closed by remember(controller) { derivedStateOf { controller.expansion.value == 0f } }
     LaunchedEffect(closed) {
@@ -275,19 +275,23 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 // cross-window blur when available, or blur the wallpaper fallback below.
                 val backdropImage = if (blurEnabled) null else (screenSnapshot ?: wallpaperSource?.image)
                 if (!blurEnabled && ccPrefs.blurIntensity > 0f && backdropImage != null) {
-                    // Fade the fallback picture in instead of popping, so a late screenshot never flashes.
-                    val backdropFade = remember(backdropImage) { androidx.compose.animation.core.Animatable(0f) }
-                    LaunchedEffect(backdropImage) { backdropFade.animateTo(1f, tween(200)) }
-                    Image(
-                        backdropImage, null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                            .blur((24f * ccPrefs.blurIntensity).dp)
-                            .graphicsLayer {
-                                val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                                val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
-                                alpha = if (ccPrefs.backgroundMode == 1) backdropProgress * backdropFade.value else 0f
-                            },
-                    )
+                    // Cross-fade between pictures: the backdrop is refreshed from the app behind the shade many times a
+                    // second, so every new picture melts into the old one (never dips to transparent / flashes).
+                    androidx.compose.animation.Crossfade(
+                        targetState = backdropImage,
+                        animationSpec = tween(260),
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            val expansion = controller.expansion.value.coerceIn(0f, 2f)
+                            val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
+                            alpha = if (ccPrefs.backgroundMode == 1) backdropProgress else 0f
+                        },
+                        label = "shadeBackdrop",
+                    ) { img ->
+                        Image(
+                            img, null, contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().blur((24f * ccPrefs.blurIntensity).dp),
+                        )
+                    }
                 }
                 Box(
                     Modifier
@@ -366,15 +370,15 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 else Modifier.align(Alignment.TopCenter).width(360.u).fillMaxHeight())
                                     // Both orientations use horizontal paging: left advances, right returns.
                                     .pageSwipe(
-                                        swipeZones, { page }, { 3 },
+                                        swipeZones, { page }, { 2 },
                                         onPage = goToPage,
                                         onDrag = { dx ->
                                             settleJob?.cancel()
-                                            pagePos = (page - dx / pageWidthPx).coerceIn(0f, 3f)
+                                            pagePos = (page - dx / pageWidthPx).coerceIn(0f, 2f)
                                         },
                                         onSettle = { goToPage(page) },
                                         // Settings owns vertical scrolling; use its page rail for navigation.
-                                        enabled = page != 3,
+                                        enabled = page != 2,
                                     ),
                             ) {
                                 // Clip both outgoing and incoming page layers to the panel viewport.
@@ -383,8 +387,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                   // Only the pages touched by the motion are composed: the one on screen and,
                                   // while dragging or settling, its neighbour. Each follows pagePos with a
                                   // slide, a slight shrink and a fade, so the swipe shows an effect under the finger.
-                                  val lo by remember { derivedStateOf { kotlin.math.floor(pagePos).toInt().coerceIn(0, 3) } }
-                                  val hi by remember { derivedStateOf { kotlin.math.ceil(pagePos).toInt().coerceIn(0, 3) } }
+                                  val lo by remember { derivedStateOf { kotlin.math.floor(pagePos).toInt().coerceIn(0, 2) } }
+                                  val hi by remember { derivedStateOf { kotlin.math.ceil(pagePos).toInt().coerceIn(0, 2) } }
                                   for (pg in lo..hi) key(pg) {
                                     Box(
                                         Modifier.fillMaxSize().graphicsLayer {
@@ -400,8 +404,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     ) {
                                         when (pg) {
                                             0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout) { frac(controller.expansion.value, 1f, 2f) }
-                                            1 -> ShortcutsPage(states, placed, media, tiles, host, ccPrefs.layout)
-                                            2 -> ConnectivityPageList(states, tiles, host)
+                                            1 -> ConnectivityPageList(states, tiles, host)
                                             else -> ControlCenterSettingsPage(ccPrefs, ctx)
                                         }
                                     }
@@ -595,42 +598,19 @@ private fun TileRow(row: List<Tile>, states: Map<String, TileUi>, tiles: TileRep
     }
 }
 
-/** Up to fifteen round tiles in four columns, then the + tile that opens "Tambah shortcut". */
+/** Up to fifteen round tiles in four columns. */
 @Composable
 private fun TileGrid(grid: List<Tile>, states: Map<String, TileUi>, tiles: TileRepository, host: ShadeService, top: Float) {
     val ctx = LocalContext.current
     val size = 60f
     val step = (CONTENT_W - size) / 3f
     val count = grid.size.coerceAtMost(TileLayoutStore.MAX_GRID)
-    for (i in 0..count) {
+    for (i in 0 until count) {
         val x = LEFT + (i % 4) * step
         val y = top + (i / 4) * (size + 8f)
         Box(Modifier.offset(x.u, y.u)) {
-            if (i < count) {
-                val t = grid[i]
-                states[t.id]?.let { GlassCircleTile(it, size.u, onClick = { tiles.click(t, host) }, onLongClick = { t.longClick(host) }) }
-            } else {
-                AddShortcutTile(size.u) { host.launch(AddShortcutActivity.intent(ctx)) }
-            }
-        }
-    }
-}
-
-/** The + at the end of the grid: a dashed glass circle that opens the add-shortcut screen. */
-@Composable
-private fun AddShortcutTile(size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
-    GlassButton(Modifier.size(size), CircleShape, G.fill, onClick) {
-        Box(
-            Modifier.fillMaxSize().drawBehind {
-                drawCircle(
-                    Color.White.copy(alpha = 0.85f),
-                    radius = this.size.minDimension / 2f - 3.dp.toPx(),
-                    style = Stroke(width = 1.6.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 9f))),
-                )
-            },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.Add, "Tambah shortcut", tint = Color.White, modifier = Modifier.size(size * 0.5f))
+            val t = grid[i]
+            states[t.id]?.let { GlassCircleTile(it, size.u, onClick = { tiles.click(t, host) }, onLongClick = { t.longClick(host) }) }
         }
     }
 }
@@ -680,7 +660,7 @@ private fun ConnectivityPage(states: Map<String, TileUi>, tiles: TileRepository,
  */
 @Composable
 private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
-    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.MusicNote, Icons.Rounded.CellTower, Icons.Rounded.Settings)
+    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.CellTower, Icons.Rounded.Settings)
     // Icon centres and the rail's top edge, all in root coordinates.
     val centers = remember { FloatArray(icons.size) }
     val railTop = remember { FloatArray(1) }
@@ -737,7 +717,7 @@ private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
     } else {
         // Portrait now includes the fourth Settings stop, so all appearance controls are reachable
         // directly from the Control Center rather than forcing a trip to the app Settings screen.
-        Box(Modifier.offset(328.u, 196.u).size(32.u, 250.u).then(rail)) {
+        Box(Modifier.offset(328.u, 196.u).size(32.u, 194.u).then(rail)) {
             icons.indices.forEach { Item(it, Modifier.offset(2.u, (10f + 56f * it).u)) }
         }
     }
@@ -875,15 +855,3 @@ private fun IosMainPage(
 
 // endregion
 
-/** Second page (apps and tiles added with the + at the top left). A centred 360dp column in both orientations. */
-@Composable
-private fun ShortcutsPage(
-    states: Map<String, TileUi>, placed: PlacedTiles, media: List<MediaItem>, tiles: TileRepository,
-    host: ShadeService, layout: CcLayout,
-) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.width(360.u).fillMaxHeight()) {
-            IosMainPage(states, placed, media, tiles, host, layout, page = 1)
-        }
-    }
-}

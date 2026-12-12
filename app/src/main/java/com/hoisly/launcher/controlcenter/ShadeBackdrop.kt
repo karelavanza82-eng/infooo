@@ -3,7 +3,12 @@ package com.hoisly.launcher.controlcenter
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
+import android.graphics.Rect
+import android.view.accessibility.AccessibilityWindowInfo
 import android.view.Display
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -44,34 +49,111 @@ object ShadeBackdrop {
 
     /** Forget the last screen when the shade closes, so the next open never shows a stale picture of an old app. */
     fun clear() {
+        epoch++
         mutableSnapshot.value = null
         mutableGlass.value = null
     }
 
     private val worker by lazy { Executors.newSingleThreadExecutor() }
+    private val main = Handler(Looper.getMainLooper())
     @Volatile private var busy = false
+    /** Bumped when the shade closes: a picture that arrives late (after the close) is dropped, never shown stale. */
+    @Volatile private var epoch = 0
     private var lastRequest = 0L
 
-    /** Takes a screenshot (off the main thread) and publishes its median brightness. Call before the shade is visible. */
-    fun sample(service: AccessibilityService) {
+    /** True while the shade is on screen and the backdrop is being refreshed from the app behind it. */
+    @Volatile var liveActive = false
+        private set
+    private var liveService: AccessibilityService? = null
+    private val liveTick = object : Runnable {
+        override fun run() {
+            val svc = liveService ?: return
+            if (!liveActive) return
+            capture(svc, retriesLeft = 0)
+            main.postDelayed(this, LIVE_INTERVAL_MS)
+        }
+    }
+
+    /**
+     * Real-time backdrop. While the shade is on screen the app behind it is captured again and again
+     * (Android 14+ can capture ONE window, so the shade itself never ends up in the picture), and the
+     * panel cross-fades to every new picture. Opening TikTok, switching apps, scrolling: the backdrop follows.
+     * Older Androids cannot exclude the shade from a screenshot, so there the picture taken just before
+     * opening is used (with retries, see [sample]).
+     */
+    fun startLive(service: AccessibilityService) {
+        liveService = service
+        if (liveActive) return
+        liveActive = true
+        main.removeCallbacks(liveTick)
+        capture(service, retriesLeft = 3)
+        main.postDelayed(liveTick, LIVE_INTERVAL_MS)
+    }
+
+    fun stopLive() {
+        liveActive = false
+        liveService = null
+        main.removeCallbacks(liveTick)
+    }
+
+    /** A different app came to the front: refresh at once instead of waiting for the next tick. */
+    fun refreshNow(service: AccessibilityService) {
+        if (!liveActive) return
+        lastRequest = 0L
+        capture(service, retriesLeft = 2)
+    }
+
+    /**
+     * Takes a screenshot (off the main thread) and publishes the picture + its median brightness. Call before the
+     * shade is visible. A refused shot (Android allows one every ~333 ms, and the app-picture loop may just have
+     * used the slot) is retried instead of silently leaving the wallpaper on screen.
+     */
+    fun sample(service: AccessibilityService) = capture(service, retriesLeft = 4)
+
+    private fun capture(service: AccessibilityService, retriesLeft: Int) {
         val now = SystemClock.uptimeMillis()
-        if (busy || now - lastRequest < MIN_INTERVAL_MS) return
+        if (busy || now - lastRequest < MIN_INTERVAL_MS) {
+            if (retriesLeft > 0) main.postDelayed({ capture(service, retriesLeft - 1) }, RETRY_MS)
+            return
+        }
         busy = true
         lastRequest = now
-        val started = runCatching {
-            service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, object : AccessibilityService.TakeScreenshotCallback {
-                override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+        val startedEpoch = epoch
+        val callback = object : AccessibilityService.TakeScreenshotCallback {
+            override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                if (startedEpoch != epoch) {
+                    runCatching { result.hardwareBuffer.close() }
+                } else {
                     runCatching { measure(result) }.getOrNull()?.let { mutable.value = it }
-                    busy = false
                 }
+                busy = false
+            }
 
-                override fun onFailure(errorCode: Int) {
-                    busy = false
-                }
-            })
+            override fun onFailure(errorCode: Int) {
+                busy = false
+                if (startedEpoch == epoch && retriesLeft > 0) main.postDelayed({ capture(service, retriesLeft - 1) }, RETRY_MS)
+            }
+        }
+        val started = runCatching {
+            val windowId = if (Build.VERSION.SDK_INT >= 34) topAppWindowId(service) else -1
+            if (Build.VERSION.SDK_INT >= 34 && windowId >= 0) service.takeScreenshotOfWindow(windowId, worker, callback)
+            else if (!liveActive) service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, callback)
+            else throw IllegalStateException("no app window") // full-screen shots would contain the shade itself
         }.isSuccess
-        if (!started) busy = false
+        if (!started) {
+            busy = false
+            if (retriesLeft > 0) main.postDelayed({ capture(service, retriesLeft - 1) }, RETRY_MS)
+        }
     }
+
+    /** Id of the top-most application window (the app or Home the person is looking at). */
+    private fun topAppWindowId(service: AccessibilityService): Int = try {
+        val bounds = Rect()
+        service.windows
+            .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            .maxByOrNull { w -> w.getBoundsInScreen(bounds); bounds.width().toLong() * bounds.height() * (if (w.isActive) 2 else 1) }
+            ?.id ?: -1
+    } catch (_: Throwable) { -1 }
 
     /** Wallpaper brightness: the starting value, and the answer when screenshots are not allowed. */
     suspend fun loadWallpaper(ctx: Context) {
@@ -134,6 +216,8 @@ object ShadeBackdrop {
     private const val STEP = 24
     private const val SNAPSHOT_DOWNSCALE = 8
     private const val MIN_INTERVAL_MS = 120L
+    private const val RETRY_MS = 120L
+    private const val LIVE_INTERVAL_MS = 380L
 }
 
 /** Text and chip colours for the notification side, picked from the backdrop. */

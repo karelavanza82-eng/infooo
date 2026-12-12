@@ -39,6 +39,14 @@ class ShadeController(
     val isOpen: Boolean get() = shown
 
     /**
+     * False the moment a close (tap, fling, back) has started, true again as soon as a pull or open starts.
+     * [isOpen] only turns false when the close spring has completely ended, so the swipe / tap strips used to wait
+     * for that before coming back. They follow this instead, so they are usable again right away.
+     */
+    @Volatile var wantsOpen: Boolean = false
+        private set
+
+    /**
      * True for a split second while we take over from SystemUI's own shade (it was started by the same
      * swipe). The panel draws a dark cover so the phone's shade is never seen under ours.
      */
@@ -62,7 +70,7 @@ class ShadeController(
         if (cur > 1f && next < 1f) next = 1f - (1f - next) * expandDistance / openDistance
         next = next.coerceIn(0f, maxStage)
         dragValue = next
-        if (next > 0f) show(true)
+        if (next > 0f) { wantsOpen = true; show(true) }
         job = scope.launch { expansion.snapTo(next) }
     }
 
@@ -84,6 +92,7 @@ class ShadeController(
     fun close() = animateTo(0f, 0f, smooth = true)
 
     fun closeNow() {
+        wantsOpen = false
         job?.cancel()
         dragValue = -1f
         job = scope.launch {
@@ -95,6 +104,7 @@ class ShadeController(
     private fun animateTo(target: Float, velocity: Float, from: Float = -1f, smooth: Boolean = false) {
         job?.cancel()
         dragValue = -1f
+        wantsOpen = target > 0f
         if (target > 0f) show(true)
         // Weighted, visibly bouncy spring: opening has a soft overshoot and settles naturally.
         val opening = target >= expansion.value

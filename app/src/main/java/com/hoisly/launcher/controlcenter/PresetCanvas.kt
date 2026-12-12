@@ -104,16 +104,6 @@ internal fun PresetCanvas(
                 heightU = b.h,
             )
         }
-        if (page > 0) {
-            val filled = preset.items.indices.any { preset.items[it].page == page && slotTiles[it] != null }
-            if (!filled) {
-                Text(
-                    "Belum ada shortcut.\nKetuk + di kiri atas untuk menambah tile atau aplikasi.",
-                    color = Color.White.copy(alpha = 0.6f), fontSize = 12.us, lineHeight = 16.us,
-                    modifier = Modifier.offset(CC_LEFT.u, 150.u),
-                )
-            }
-        }
         // Drawn last so nothing in any layout can ever cover them: + opens the editor, power opens the power menu.
         TopButton(Icons.Rounded.Add, "Atur Control Center", CC_LEFT, actions.onAdd)
         if (page == 0) TopButton(Icons.Rounded.PowerSettingsNew, "Power", CC_LEFT + CC_CONTENT_W - 30f, actions.onPower)
