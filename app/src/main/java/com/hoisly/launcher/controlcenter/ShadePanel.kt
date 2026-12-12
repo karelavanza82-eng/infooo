@@ -275,22 +275,37 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 // cross-window blur when available, or blur the wallpaper fallback below.
                 val backdropImage = if (blurEnabled) null else (screenSnapshot ?: wallpaperSource?.image)
                 if (!blurEnabled && ccPrefs.blurIntensity > 0f && backdropImage != null) {
-                    // Cross-fade between pictures: the backdrop is refreshed from the app behind the shade many times a
-                    // second, so every new picture melts into the old one (never dips to transparent / flashes).
-                    androidx.compose.animation.Crossfade(
-                        targetState = backdropImage,
-                        animationSpec = tween(260),
-                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                    // New pictures arrive many times a second. A normal cross-fade makes BOTH layers half transparent in
+                    // the middle, so the sharp screen shows through and the blur "blinks". Here the old picture stays fully
+                    // opaque underneath and the new one fades in on top: the blur never lets go.
+                    var base by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(backdropImage) }
+                    var incoming by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+                    val incomingAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
+                    LaunchedEffect(backdropImage) {
+                        if (backdropImage == base) return@LaunchedEffect
+                        incoming = backdropImage
+                        incomingAlpha.snapTo(0f)
+                        incomingAlpha.animateTo(1f, tween(280))
+                        base = backdropImage
+                        incoming = null
+                    }
+                    Box(
+                        Modifier.fillMaxSize().graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
                             val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
                             alpha = if (ccPrefs.backgroundMode == 1) backdropProgress else 0f
+                            compositingStrategy = CompositingStrategy.Offscreen
                         },
-                        label = "shadeBackdrop",
-                    ) { img ->
-                        Image(
-                            img, null, contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize().blur((24f * ccPrefs.blurIntensity).dp),
-                        )
+                    ) {
+                        (base ?: backdropImage)?.let { img ->
+                            Image(img, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur((24f * ccPrefs.blurIntensity).dp))
+                        }
+                        incoming?.let { img ->
+                            Image(
+                                img, null, contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().blur((24f * ccPrefs.blurIntensity).dp).graphicsLayer { alpha = incomingAlpha.value },
+                            )
+                        }
                     }
                 }
                 Box(

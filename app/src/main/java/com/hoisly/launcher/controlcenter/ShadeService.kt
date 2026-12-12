@@ -452,7 +452,15 @@ open class ShadeService : AccessibilityService(), TileHost {
         val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         shadeParams.flags = if (shown) shadeParams.flags and f.inv() else shadeParams.flags or f
         if (!shown) { shadeParams.blurBehindRadius = 0; ShadeBackdrop.stopLive(); ShadeBackdrop.clear() }
-        else ShadeBackdrop.startLive(this)
+        else {
+            ShadeBackdrop.startLive(this)
+            // If no fresh screenshot has arrived after a moment, show the app's last stored picture instead of the wallpaper.
+            mainHandler.postDelayed({
+                if (controller.wantsOpen || controller.expansion.value > 0.01f) {
+                    (frontPkg ?: topPkg)?.let { com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(it) }?.let { ShadeBackdrop.seed(it) }
+                }
+            }, 180L)
+        }
         shadeRoot.visibility = if (shown) View.VISIBLE else View.GONE
         // Pixel's adaptive refresh rate maps the "high" category to 90 Hz on this panel,
         // so ask for the panel's full 120 Hz explicitly while the shade is on screen.

@@ -13,6 +13,7 @@ import android.view.Display
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.hoisly.launcher.ui.glass.WallpaperBlur
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +51,7 @@ object ShadeBackdrop {
     /** Forget the last screen when the shade closes, so the next open never shows a stale picture of an old app. */
     fun clear() {
         epoch++
+        lastTiny = null
         mutableSnapshot.value = null
         mutableGlass.value = null
     }
@@ -155,10 +157,52 @@ object ShadeBackdrop {
             ?.id ?: -1
     } catch (_: Throwable) { -1 }
 
+    /**
+     * Safety net for the moments a screenshot is refused: the app's last stored picture stands in for the backdrop
+     * (only if no fresh picture has arrived), so the shade shows the app and never falls back to the wallpaper.
+     */
+    fun seed(image: ImageBitmap) {
+        val e = epoch
+        worker.execute {
+            runCatching {
+                if (e != epoch || mutableSnapshot.value != null) return@execute
+                val soft = image.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false) ?: return@execute
+                try {
+                    val glass = com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(soft, deepFrost = true)
+                    val small = Bitmap.createScaledBitmap(soft, (soft.width / SNAPSHOT_DOWNSCALE).coerceAtLeast(1), (soft.height / SNAPSHOT_DOWNSCALE).coerceAtLeast(1), true).asImageBitmap()
+                    if (e == epoch && mutableSnapshot.value == null) { mutableGlass.value = glass; mutableSnapshot.value = small }
+                } finally { soft.recycle() }
+            }
+        }
+    }
+
     /** Wallpaper brightness: the starting value, and the answer when screenshots are not allowed. */
     suspend fun loadWallpaper(ctx: Context) {
         val map = try { WallpaperBlur.load(ctx)?.luminance } catch (_: Throwable) { null } ?: return
         mutable.value = map.mean(0f, 0f, map.width.toFloat(), map.height.toFloat())
+    }
+
+    private var lastTiny: IntArray? = null
+
+    /** Compares a tiny copy of [bmp] with the last published picture (true = the screen changed, or there was none). */
+    private fun changedSinceLast(bmp: Bitmap): Boolean {
+        val w = 24; val h = 40
+        val px = IntArray(w * h)
+        Bitmap.createScaledBitmap(bmp, w, h, true).getPixels(px, 0, w, 0, 0, w, h)
+        val old = lastTiny
+        val had = mutableSnapshot.value != null
+        if (old != null && had) {
+            var diff = 0L
+            for (i in px.indices) {
+                val a = px[i]; val b = old[i]
+                diff += kotlin.math.abs(((a shr 16) and 255) - ((b shr 16) and 255)) +
+                    kotlin.math.abs(((a shr 8) and 255) - ((b shr 8) and 255)) +
+                    kotlin.math.abs((a and 255) - (b and 255))
+            }
+            if (diff / (px.size * 3f) < 6f) return false
+        }
+        lastTiny = px
+        return true
     }
 
     private fun measure(result: AccessibilityService.ScreenshotResult): Float {
@@ -168,9 +212,12 @@ object ShadeBackdrop {
             val soft = hardware.copy(Bitmap.Config.ARGB_8888, false)
             hardware.recycle()
             try {
+                // Only publish a new backdrop when the screen really changed: identical pictures used to be swapped in
+                // again and again, which made the blur pulse.
+                val changed = changedSinceLast(soft)
                 // Keep a small live copy of the real screen for the no-window-blur fallback backdrop.
-                runCatching { mutableGlass.value = com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(soft, deepFrost = true) }
-                runCatching {
+                if (changed) runCatching { mutableGlass.value = com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(soft, deepFrost = true) }
+                if (changed) runCatching {
                     val sw = (soft.width / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
                     val sh = (soft.height / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
                     mutableSnapshot.value = Bitmap.createScaledBitmap(soft, sw, sh, true).asImageBitmap()
