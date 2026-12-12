@@ -87,7 +87,7 @@ object ShadeBackdrop {
             hardware.recycle()
             try {
                 // Keep a small live copy of the real screen for the no-window-blur fallback backdrop.
-                runCatching { mutableGlass.value = com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(soft) }
+                runCatching { mutableGlass.value = com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(soft, deepFrost = true) }
                 runCatching {
                     val sw = (soft.width / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
                     val sh = (soft.height / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)

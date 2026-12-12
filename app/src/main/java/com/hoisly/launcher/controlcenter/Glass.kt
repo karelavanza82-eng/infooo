@@ -128,17 +128,18 @@ fun Modifier.glass(
 }
 
 /**
- * Control Center glass is NOT see-through: the body is a smoky (off) or milky-white (on) tint over the blurred /
- * refracted backdrop, so tiles never show what lies under them (other tiles, the app behind). Liquid mode adds its
- * lens rim on top of this body, Frosted mode its gradient edge, and [glassShine] adds the white glass sparkle.
+ * Control Center glass is NOT see-through: the body is the fully blurred backdrop (Liquid: deep-frosted body, Frosted:
+ * blurred copy) with a light white veil, like the iOS 26 photo. Nothing behind a tile (other tiles, the app) can be
+ * recognised inside it. Only the EDGE is crisp: Liquid mode adds its refracting lens rim, Frosted mode its gradient
+ * edge, and [glassShine] adds the white glass sparkle on top of both.
  */
 private fun shadeGlassTint(fill: Color): Color {
     if (fill == Color.Unspecified) return fill
     return when {
         fill == G.white -> Color.White.copy(alpha = 0.86f)          // active: milky white glass
-        fill == G.fillDeep -> Color(0xFF3A3A3F).copy(alpha = 0.62f) // buttons inside a panel
-        fill == G.fill -> Color(0xFF26262A).copy(alpha = 0.56f)     // idle tile: smoky glass
-        else -> fill.copy(alpha = fill.alpha.coerceAtLeast(0.30f))
+        fill == G.fillDeep -> Color.White.copy(alpha = 0.26f)       // buttons inside a panel
+        fill == G.fill -> Color.White.copy(alpha = 0.18f)           // idle tile: frosted veil over the blur
+        else -> fill.copy(alpha = fill.alpha.coerceAtLeast(0.18f))
     }
 }
 
@@ -238,7 +239,7 @@ fun GlassButton(
             .onGloballyPositioned { bounds = it.boundsInRoot() }
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .glass(shape, bg, com.hoisly.launcher.ui.glass.GlassProfile.Button)
-            .glassShine(shape, if (forceFrosted) 1.15f else 0.85f)
+            .glassShine(shape, if (style.mode == com.hoisly.launcher.ui.glass.GlassMode.Frosted) 1.15f else 1.0f)
             .drawWithContent {
                 drawContent()
                 val f = flash.value

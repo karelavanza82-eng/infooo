@@ -36,8 +36,8 @@ class CcPreset(val layout: CcLayout, val description: String, val topButtons: Bo
 }
 
 object CcPresets {
-    /** Height the layout fits in (the last shortcut row ends near 712). */
-    const val DESIGN_HEIGHT = 730f
+    /** Height the layout fits in (the last tile of page 0 ends near 502). */
+    const val DESIGN_HEIGHT = 690f
 
     private fun pill(id: String?, x: Float, y: Float, h: Float = 62f, page: Int = 0) =
         CcItem(ItemKind.Pill, x, y, 138f, h, id, page)
@@ -48,32 +48,35 @@ object CcPresets {
     private const val R = 187f
 
     /**
-     * Copied from the reference control center:
-     *  - left: four wide tiles (Wi-Fi, Bluetooth, Cellular, share) next to Now Playing and the two sliders
-     *  - a row of four round shortcuts
-     *  - three rows of two wide tiles
-     * Page 1 is empty on purpose: everything the user adds with + lands there.
+     * Copied from the iOS 26 reference photo:
+     *  - top: the connectivity block (airplane, hotspot, big Wi-Fi + four small buttons) next to Now Playing
+     *  - rotation lock + screen mirroring, the Focus pill, and the brightness / volume sliders on the right
+     *  - a row of four round tiles (stopwatch, calculator, camera, QR) and the flashlight below
+     * Every round / wide tile is a slot: Edit tiles can swap any of them (stopwatch, calculator ... or an app).
+     * There is NO dashed + slot any more. Tiles added with the + at the top left continue on the shortcuts page.
      */
     private val hiosly = CcPreset(
         CcLayout.Hiosly,
-        "iOS 26: empat tile lebar di kiri, musik dan dua slider di kanan, tile bulat, tile lebar dua kolom, lalu baris shortcut (+)",
+        "iOS 26: blok konektivitas dan musik di atas, rotation lock + mirroring, Focus, dua slider, lalu tile bulat yang bisa diganti",
         topButtons = true,
         items = listOf(
-            // ---- left column: four wide tiles (Wi-Fi, Bluetooth, Cellular, AirDrop) ----
-            pill("wifi", L, 70f, 52f), pill("bt", L, 130f, 52f), pill("cell", L, 190f, 52f), pill("quickshare", L, 250f, 52f),
-            // ---- right column: music card, then brightness + volume ----
-            CcItem(ItemKind.MediaCompact, R, 70f, 138f, 118f),
-            CcItem(ItemKind.Brightness, R, 196f, 65f, 106f),
-            CcItem(ItemKind.Volume, R + 73f, 196f, 65f, 106f),
-            // ---- row of four round tiles ----
-            round("rotlock", 34f, 312f), round("camera", 110f, 312f), round("screenrecord", 187f, 312f), round("qr", 263f, 312f),
-            // ---- three rows of two wide tiles ----
-            pill("flashlight", L, 384f, 56f), pill("dnd", R, 384f, 56f),
-            pill("shazam", L, 448f, 56f), pill("hotspot", R, 448f, 56f),
-            pill("battery", L, 512f, 56f), pill("airplane", R, 512f, 56f),
-            // ---- shortcut rows on the MAIN page: the first free slot is the dashed + ----
-            round(null, 34f, 582f), round(null, 110f, 582f), round(null, 187f, 582f), round(null, 263f, 582f),
-            round(null, 34f, 650f), round(null, 110f, 650f), round(null, 187f, 650f), round(null, 263f, 650f),
+            // ---- page 0: same arrangement as the iOS 26 reference photo ----------------
+            CcItem(ItemKind.Connectivity, L, 70f, 138f, 138f),
+            CcItem(ItemKind.MediaCompact, R, 70f, 138f, 138f),
+            round("rotlock", L, 216f), round("mirror", L + 76f, 216f),
+            pill("dnd", L, 286f, 62f),
+            CcItem(ItemKind.Brightness, R, 216f, 65f, 132f),
+            CcItem(ItemKind.Volume, R + 73f, 216f, 65f, 132f),
+            round("timer", 34f, 364f), round("calculator", 110f, 364f), round("camera", 187f, 364f), round("qr", 263f, 364f),
+            round("flashlight", 34f, 440f),
+            // ---- page 1 (rail: note icon): empty slots that tiles / apps added from the editor fill, in order ----
+            round(null, 34f, 70f, 1), round(null, 110f, 70f, 1), round(null, 187f, 70f, 1), round(null, 263f, 70f, 1),
+            round(null, 34f, 146f, 1), round(null, 110f, 146f, 1), round(null, 187f, 146f, 1), round(null, 263f, 146f, 1),
+            round(null, 34f, 222f, 1), round(null, 110f, 222f, 1), round(null, 187f, 222f, 1), round(null, 263f, 222f, 1),
+            round(null, 34f, 298f, 1), round(null, 110f, 298f, 1), round(null, 187f, 298f, 1), round(null, 263f, 298f, 1),
+            pill(null, L, 382f, page = 1), pill(null, R, 382f, page = 1),
+            pill(null, L, 452f, page = 1), pill(null, R, 452f, page = 1),
+            pill(null, L, 522f, page = 1), pill(null, R, 522f, page = 1),
         ),
     )
 

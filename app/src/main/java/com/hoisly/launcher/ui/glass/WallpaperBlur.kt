@@ -63,6 +63,11 @@ object WallpaperBlur {
     private const val RADIUS = 7
     /** Liquid glass scattering: a light blur (~13 screen px) that keeps the wallpaper recognisable. */
     private const val FROST_RADIUS = 4
+    /**
+     * Control Center glass: blur radius (in [PREVIEW_DOWNSCALE]d pixels, ~27 screen px, three passes) of the flat middle
+     * of Liquid glass. Strong enough that nothing behind a tile can be recognised; only the rim stays sharp.
+     */
+    private const val CC_FROST_RADIUS = 9
 
     /** Saturation boost of the blurred copy; Liquid glass applies it to the sharp copy too. */
     const val SATURATION: Float = 1.6f
@@ -143,7 +148,7 @@ object WallpaperBlur {
      * Liquid / Frosted glass over other apps refracts the live content instead of the static wallpaper.
      * Blocking: call it from a worker thread. [screen] is a software ARGB_8888 bitmap of the whole display.
      */
-    fun fromScreenshot(screen: Bitmap): GlassSource? = runCatching {
+    fun fromScreenshot(screen: Bitmap, deepFrost: Boolean = false): GlassSource? = runCatching {
         val sw = screen.width.coerceAtLeast(1)
         val sh = screen.height.coerceAtLeast(1)
         val sharpBmp = Bitmap.createScaledBitmap(screen, (sw / PREVIEW_DOWNSCALE).coerceAtLeast(1), (sh / PREVIEW_DOWNSCALE).coerceAtLeast(1), true)
@@ -153,20 +158,38 @@ object WallpaperBlur {
         val pixels = boxBlur(small, RADIUS, passes = 3)
         val luminance = LuminanceMap.fromArgb(pixels, small.width, small.height)
         val sharp = sharpBmp.asImageBitmap()
-        val body = if (isLiquidGlassSupported(Build.VERSION.SDK_INT)) renderBodyFromSharp(sharp) else null
+        val body = if (isLiquidGlassSupported(Build.VERSION.SDK_INT)) {
+            if (deepFrost) renderBodyFromSharp(sharp, CC_FROST_RADIUS, 256) else renderBodyFromSharp(sharp)
+        } else null
         GlassSource(small.asImageBitmap(), DOWNSCALE, sharp, PREVIEW_DOWNSCALE, luminance, body)
     }.getOrNull()
 
+    /**
+     * Same picture, but the flat middle of Liquid glass is the fully blurred copy (no sharp wallpaper mixed in).
+     * Used by the Control Center: tile interiors stay blurred like Frosted glass, while the rim of Liquid glass keeps
+     * its sharp refraction and shine. Blocking: call it from a worker thread.
+     */
+    fun deepFrost(source: GlassSource): GlassSource {
+        val sharp = source.sharp ?: return source
+        if (!isLiquidGlassSupported(Build.VERSION.SDK_INT)) return source
+        val body = renderBodyFromSharp(sharp, CC_FROST_RADIUS, 256) ?: return source
+        return GlassSource(source.image, source.downscale, sharp, source.sharpDownscale, source.luminance, body)
+    }
+
     /** Build the Liquid body from the same wallpaper frame as [sharp], avoiding a second
      * WallpaperManager read that may disagree or fail on vendor-specific implementations. */
-    private fun renderBodyFromSharp(sharp: ImageBitmap): ImageBitmap? = runCatching {
+    private fun renderBodyFromSharp(
+        sharp: ImageBitmap,
+        radius: Int = FROST_RADIUS,
+        mix: Int = (LiquidGlassTokens.Frost * 256).toInt(),
+    ): ImageBitmap? = runCatching {
         val bitmap = sharp.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, true) ?: return null
         val w = bitmap.width
         val h = bitmap.height
         val original = IntArray(w * h)
         bitmap.getPixels(original, 0, w, 0, 0, w, h)
-        val blurred = boxBlur(bitmap, FROST_RADIUS, passes = 3)
-        val t = (LiquidGlassTokens.Frost * 256).toInt().coerceIn(0, 256)
+        val blurred = boxBlur(bitmap, radius, passes = 3)
+        val t = mix.coerceIn(0, 256)
         for (i in blurred.indices) blurred[i] = mixArgb(original[i], blurred[i], t)
         bitmap.setPixels(blurred, 0, w, 0, 0, w, h)
         bitmap.asImageBitmap()

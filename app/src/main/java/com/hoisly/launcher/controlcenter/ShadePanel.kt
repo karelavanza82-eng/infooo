@@ -182,7 +182,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         }
     }
     LaunchedEffect(config.orientation) {
-        if (page > 2) { page = 0; pagePos = 0f }
+        if (page > 3) { page = 0; pagePos = 0f }
     }
     val closed by remember(controller) { derivedStateOf { controller.expansion.value == 0f } }
     LaunchedEffect(closed) {
@@ -220,7 +220,15 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     // taken the instant the pull starts; the wallpaper is only the last resort. Never null-source: that is what
     // used to make the tiles flat and see-through.
     val screenGlass by ShadeBackdrop.glassSource.collectAsState()
-    val glassSource: GlassSource? = screenGlass ?: wallpaperSource
+    // The wallpaper fallback gets the same deep-frosted body, so tile interiors are blurred in every case.
+    val frostedWallpaper by produceState<GlassSource?>(initialValue = null, wallpaperSource) {
+        val src = wallpaperSource
+        value = if (src == null) null
+        else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { WallpaperBlur.deepFrost(src) }.getOrDefault(src)
+        }
+    }
+    val glassSource: GlassSource? = screenGlass ?: frostedWallpaper ?: wallpaperSource
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -358,15 +366,15 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 else Modifier.align(Alignment.TopCenter).width(360.u).fillMaxHeight())
                                     // Both orientations use horizontal paging: left advances, right returns.
                                     .pageSwipe(
-                                        swipeZones, { page }, { 2 },
+                                        swipeZones, { page }, { 3 },
                                         onPage = goToPage,
                                         onDrag = { dx ->
                                             settleJob?.cancel()
-                                            pagePos = (page - dx / pageWidthPx).coerceIn(0f, 2f)
+                                            pagePos = (page - dx / pageWidthPx).coerceIn(0f, 3f)
                                         },
                                         onSettle = { goToPage(page) },
                                         // Settings owns vertical scrolling; use its page rail for navigation.
-                                        enabled = page != 2,
+                                        enabled = page != 3,
                                     ),
                             ) {
                                 // Clip both outgoing and incoming page layers to the panel viewport.
@@ -375,8 +383,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                   // Only the pages touched by the motion are composed: the one on screen and,
                                   // while dragging or settling, its neighbour. Each follows pagePos with a
                                   // slide, a slight shrink and a fade, so the swipe shows an effect under the finger.
-                                  val lo by remember { derivedStateOf { kotlin.math.floor(pagePos).toInt().coerceIn(0, 2) } }
-                                  val hi by remember { derivedStateOf { kotlin.math.ceil(pagePos).toInt().coerceIn(0, 2) } }
+                                  val lo by remember { derivedStateOf { kotlin.math.floor(pagePos).toInt().coerceIn(0, 3) } }
+                                  val hi by remember { derivedStateOf { kotlin.math.ceil(pagePos).toInt().coerceIn(0, 3) } }
                                   for (pg in lo..hi) key(pg) {
                                     Box(
                                         Modifier.fillMaxSize().graphicsLayer {
@@ -392,7 +400,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     ) {
                                         when (pg) {
                                             0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout) { frac(controller.expansion.value, 1f, 2f) }
-                                            1 -> ConnectivityPageList(states, tiles, host)
+                                            1 -> ShortcutsPage(states, placed, media, tiles, host, ccPrefs.layout)
+                                            2 -> ConnectivityPageList(states, tiles, host)
                                             else -> ControlCenterSettingsPage(ccPrefs, ctx)
                                         }
                                     }
@@ -665,13 +674,13 @@ private fun ConnectivityPage(states: Map<String, TileUi>, tiles: TileRepository,
 }
 
 /**
- * The page icons down the right edge: main (heart, shortcuts are added right there with +), connectivity, settings. Only three menus.
+ * The page icons down the right edge, like the iOS 26 photo: favourites (main), music note (shortcuts added with +), connectivity, settings.
  * Touch anywhere on the rail and slide up/down: the page under the finger opens at once,
  * so there is no need to tap each icon. A plain tap still works.
  */
 @Composable
 private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
-    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.CellTower, Icons.Rounded.Settings)
+    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.MusicNote, Icons.Rounded.CellTower, Icons.Rounded.Settings)
     // Icon centres and the rail's top edge, all in root coordinates.
     val centers = remember { FloatArray(icons.size) }
     val railTop = remember { FloatArray(1) }
@@ -728,7 +737,7 @@ private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
     } else {
         // Portrait now includes the fourth Settings stop, so all appearance controls are reachable
         // directly from the Control Center rather than forcing a trip to the app Settings screen.
-        Box(Modifier.offset(328.u, 214.u).size(32.u, 190.u).then(rail)) {
+        Box(Modifier.offset(328.u, 196.u).size(32.u, 250.u).then(rail)) {
             icons.indices.forEach { Item(it, Modifier.offset(2.u, (10f + 56f * it).u)) }
         }
     }
@@ -865,3 +874,16 @@ private fun IosMainPage(
 }
 
 // endregion
+
+/** Second page (apps and tiles added with the + at the top left). A centred 360dp column in both orientations. */
+@Composable
+private fun ShortcutsPage(
+    states: Map<String, TileUi>, placed: PlacedTiles, media: List<MediaItem>, tiles: TileRepository,
+    host: ShadeService, layout: CcLayout,
+) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.width(360.u).fillMaxHeight()) {
+            IosMainPage(states, placed, media, tiles, host, layout, page = 1)
+        }
+    }
+}
