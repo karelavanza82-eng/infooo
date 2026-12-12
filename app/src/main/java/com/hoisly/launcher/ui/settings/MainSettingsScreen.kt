@@ -107,7 +107,8 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
     val finishList = if (unfinished > 0) {
         listOf(Dest("checkmark.circle.fill", stringResource(R.string.finish_setup_title), detail = unfinished.toString()) { go(SettingsRoute.FinishSetup) })
     } else emptyList()
-    val mainList = mainDests(indo, activity, go)
+    val permissionDest = Dest("checkmark.circle.fill", pick(indo, "Izinkan Semua", "Allow all permissions")) { activity("com.hoisly.launcher.PermissionsActivity") }
+    val mainList = listOf(permissionDest) + mainDests(indo, activity, go)
     val homeList = homeDests(indo, (layout?.grid ?: vm.savedGrid()).toString(), go)
     val appearanceList = appearanceDests(indo, settings.dynamicColor, stringResource(settings.pageTransition.labelRes), { vm.settings.setDynamicColor(it) }, go)
     val behaviorList = behaviorDests(indo, locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }, settings.hiddenApps.size, go)

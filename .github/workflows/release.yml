@@ -61,14 +61,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools platforms;android-37.0 build-tools;37.0.0
-
-      - name: Normalize Android 37 SDK directory
-        run: |
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
-          if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
-            ln -s android-37.0 "$SDK_ROOT/platforms/android-37"
-          fi
+          packages: platform-tools platforms;android-37.1 build-tools;37.0.0
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4

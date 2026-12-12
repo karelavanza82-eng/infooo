@@ -303,10 +303,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         com.hoisly.launcher.lockscreen.ScreenStateController.stop(this)
         try { wm.removeView(handle) } catch (_: Exception) {}
         try { wm.removeView(recents) } catch (_: Exception) {}
-        try { wm.removeView(switcherRoot) } catch (_: Exception) {}
         try { wm.removeView(ncStrip) } catch (_: Exception) {}
-        try { wm.removeView(ncRoot) } catch (_: Exception) {}
-        try { wm.removeView(shadeRoot) } catch (_: Exception) {}
+        try { wm.removeView(panelRoot) } catch (_: Exception) {}
         owner.destroy()
         scope.cancel()
         super.onDestroy()
@@ -328,6 +326,54 @@ open class ShadeService : AccessibilityService(), TileHost {
         gravity = Gravity.TOP
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         fitInsetsTypes = 0
+    }
+
+    // One window hosts the shade, the Recents switcher and the Notification Center (one surface, not three).
+    // shadeParams / switcherParams / ncParams only describe what each panel wants; syncPanel() merges them.
+    private lateinit var panelRoot: FrameLayout
+    private lateinit var panelParams: WindowManager.LayoutParams
+
+    private fun addPanelWindow() {
+        panelRoot = object : FrameLayout(this) {
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                // Back goes to the top-most visible panel, even when no child holds view focus.
+                for (i in childCount - 1 downTo 0) {
+                    val child = getChildAt(i)
+                    if (child.visibility == View.VISIBLE) return child.dispatchKeyEvent(event)
+                }
+                return super.dispatchKeyEvent(event)
+            }
+        }
+        owner.attach(panelRoot)
+        listOf(shadeRoot, switcherRoot, ncRoot).forEach {
+            panelRoot.addView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        }
+        panelRoot.visibility = View.GONE
+        panelParams = baseParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+        ).apply {
+            title = "HoislyPanels"
+            if (blurEnabled) flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+            blurBehindRadius = 0
+        }
+        wm.addView(panelRoot, panelParams)
+    }
+
+    private fun syncPanel() {
+        if (!::panelRoot.isInitialized) return
+        val active = listOf(shadeRoot to shadeParams, switcherRoot to switcherParams, ncRoot to ncParams)
+            .filter { it.first.visibility == View.VISIBLE }
+        var flags = panelParams.flags
+        for (flag in intArrayOf(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)) {
+            val wanted = active.any { it.second.flags and flag == 0 }
+            flags = if (wanted) flags and flag.inv() else flags or flag
+        }
+        panelParams.flags = flags
+        panelParams.blurBehindRadius = active.maxOfOrNull { it.second.blurBehindRadius } ?: 0
+        panelParams.preferredRefreshRate = active.maxOfOrNull { it.second.preferredRefreshRate } ?: 0f
+        panelRoot.visibility = if (active.isEmpty()) View.GONE else View.VISIBLE
+        try { wm.updateViewLayout(panelRoot, panelParams) } catch (_: Exception) {}
     }
 
     private fun addShadeWindow() {
@@ -364,7 +410,6 @@ open class ShadeService : AccessibilityService(), TileHost {
             if (blurEnabled) flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
             blurBehindRadius = 0
         }
-        wm.addView(shadeRoot, shadeParams)
     }
 
     private fun setShadeShown(shown: Boolean) {
@@ -377,7 +422,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         // so ask for the panel's full 120 Hz explicitly while the shade is on screen.
         shadeParams.preferredRefreshRate = if (shown) maxRefreshRate else 0f
         setFrameRateVote(shadeRoot, if (shown) maxRefreshRate else View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT)
-        wm.updateViewLayout(shadeRoot, shadeParams)
+        syncPanel()
 
         refreshJob?.cancel()
         if (shown) {
@@ -410,7 +455,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         val r = if (prefs.backgroundMode == 0) 0 else step * max / BLUR_STEPS
         if (r != shadeParams.blurBehindRadius) {
             shadeParams.blurBehindRadius = r
-            wm.updateViewLayout(shadeRoot, shadeParams)
+            syncPanel()
         }
     }
 
@@ -1019,7 +1064,6 @@ open class ShadeService : AccessibilityService(), TileHost {
             if (blurEnabled) flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
             blurBehindRadius = 0
         }
-        wm.addView(switcherRoot, switcherParams)
     }
 
     // ---- Live open overlay (see com.hoisly.launcher.ui.home.LaunchFx) ----
@@ -1078,7 +1122,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         switcherParams.blurBehindRadius = if (blurEnabled) (blurDp * resources.displayMetrics.density).roundToInt() else 0
         switcherParams.preferredRefreshRate = maxRefreshRate
         switcherRoot.visibility = View.VISIBLE
-        try { wm.updateViewLayout(switcherRoot, switcherParams) } catch (_: Exception) {}
+        syncPanel()
         setFrameRateVote(switcherRoot, maxRefreshRate)
         switcherState.shown = true
     }
@@ -1098,7 +1142,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         switcherParams.blurBehindRadius = 0
         switcherParams.preferredRefreshRate = 0f
         switcherRoot.visibility = View.GONE
-        try { wm.updateViewLayout(switcherRoot, switcherParams) } catch (_: Exception) {}
+        syncPanel()
         switcherState.tasks = emptyList() // free the thumbnails
         openingTask = false
     }
@@ -1222,7 +1266,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
         ).apply { title = "OpNotificationCenter" }
-        wm.addView(ncRoot, ncParams)
+        addPanelWindow()
         addNcStripWindow()
     }
 
@@ -1240,7 +1284,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         ncParams.preferredRefreshRate = if (active) maxRefreshRate else 0f
         ncRoot.visibility = if (active) View.VISIBLE else View.GONE
         setFrameRateVote(ncRoot, if (active) maxRefreshRate else View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT)
-        try { wm.updateViewLayout(ncRoot, ncParams) } catch (_: Exception) {}
+        syncPanel()
         updateNcStrip()
     }
 

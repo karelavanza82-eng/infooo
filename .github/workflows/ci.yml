@@ -30,16 +30,7 @@ jobs:
       - uses: android-actions/setup-android@v3
         # The default package list includes the removed legacy "tools" package.
         with:
-          packages: platform-tools platforms;android-37.0 build-tools;37.0.0
-
-      # Android publishes API 37 as android-37.0, while Gradle/AGP
-      # may look for android-37. Add a compatibility symlink for CI.
-      - name: Normalize Android 37 SDK directory
-        run: |
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
-          if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
-            ln -s android-37.0 "$SDK_ROOT/platforms/android-37"
-          fi
+          packages: platform-tools platforms;android-37.1 build-tools;37.0.0
 
       # Validates the wrapper checksum and caches Gradle; only main writes the cache.
       - uses: gradle/actions/setup-gradle@v4
