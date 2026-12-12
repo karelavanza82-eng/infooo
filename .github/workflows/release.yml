@@ -189,23 +189,42 @@ jobs:
             echo '```'
           } > notes.md
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release already exists. Updating APK assets..."
+          # GitHub API sometimes answers HTTP 500/502/503 transiently. Retry every call instead of failing the whole build.
+          retry() {
+            local n=1 max=6
+            until "$@"; do
+              if [ "$n" -ge "$max" ]; then
+                echo "::error::Command failed after $max attempts: $*"
+                return 1
+              fi
+              echo "Attempt $n failed, retrying in $((n * 15))s..."
+              sleep $((n * 15))
+              n=$((n + 1))
+            done
+          }
 
-            gh release upload "$TAG" dist/* --clobber
-
-            gh release edit "$TAG" \
-              --title "HOISLY ${VERSION}" \
-              --notes-file notes.md
-          else
+          # 1) Create the release (without assets, without --generate-notes: these were the heavy part that triggered HTTP 500).
+          #    Safe to retry: if an earlier attempt actually went through, the release already exists.
+          create_release() {
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              echo "Release $TAG already exists."
+              return 0
+            fi
             echo "Creating new GitHub Release..."
-
-            gh release create "$TAG" dist/* \
+            gh release create "$TAG" \
               --target "$GITHUB_SHA" \
               --title "HOISLY ${VERSION}" \
-              --notes-file notes.md \
-              --generate-notes
-          fi
+              --notes-file notes.md
+          }
+          retry create_release
+
+          # 2) Upload APK + SHA-256 (separate step, retried independently).
+          retry gh release upload "$TAG" dist/* --clobber
+
+          # 3) Make sure title/notes are correct.
+          retry gh release edit "$TAG" \
+            --title "HOISLY ${VERSION}" \
+            --notes-file notes.md
 
           echo "Release published successfully!"
 
