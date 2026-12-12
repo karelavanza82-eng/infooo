@@ -314,13 +314,7 @@ fun GlasmioPinnedListPage(
                                     scaleX = scale
                                     scaleY = scale
                                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                        val blurPx = 6.dp.toPx() * collapse
-                                        clip = blurPx >= 0.5f
-                                        renderEffect = if (blurPx >= 0.5f) {
-                                            createAnimatedBlurComposeRenderEffect(blurPx, Shader.TileMode.CLAMP, size)
-                                        } else null
-                                    }
+                                    // No blur render effect here: fade + scale is enough and costs nothing.
                                 }
                                 .offset(y = (-10).dp)
                                 .padding(horizontal = largeTitleHorizontalPadding, vertical = 6.dp),

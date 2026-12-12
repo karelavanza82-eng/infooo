@@ -90,7 +90,7 @@ internal fun iosTile(id: String): Tile? = when (id) {
             ?: Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
     }
     "mirror" -> LaunchTile(id, "Screen Mirroring", IosIcons.ScreenMirror) { Intent(Settings.ACTION_CAST_SETTINGS) }
-    "shazam" -> LaunchTile(id, "Music Recognition", IosIcons.Shazam) {
+    "shazam" -> LaunchTile(id, "Recognize Music", IosIcons.Shazam) {
         it.packageManager.getLaunchIntentForPackage("com.shazam.android")
             ?: it.packageManager.getLaunchIntentForPackage("com.google.android.googlequicksearchbox")
     }

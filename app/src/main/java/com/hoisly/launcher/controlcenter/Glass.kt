@@ -78,6 +78,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.drawOutline
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -173,17 +175,32 @@ fun GlassButton(
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
+    // Press: dips quickly. Release: springs back with a small bounce, so a tap feels alive.
     val scale by animateFloatAsState(
-        if (pressed) 0.94f else 1f,
-        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 440f),
+        if (pressed) 0.90f else 1f,
+        if (pressed) spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 700f)
+        else spring(dampingRatio = 0.42f, stiffness = 380f),
         label = "press",
     )
-    val bg by animateColorAsState(fill, tween(200, easing = Op.ColorEasing), label = "glassFill")
+    // A soft white flash over the tile while it is held, fading out on release.
+    val flash = animateFloatAsState(
+        if (pressed) 1f else 0f,
+        tween(if (pressed) 70 else 320),
+        label = "pressFlash",
+    )
+    val bg by animateColorAsState(fill, tween(260, easing = Op.ColorEasing), label = "glassFill")
     Box(
         modifier
             .onGloballyPositioned { bounds = it.boundsInRoot() }
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .glass(shape, bg, com.hoisly.launcher.ui.glass.GlassProfile.Button)
+            .drawWithContent {
+                drawContent()
+                val f = flash.value
+                if (f > 0.01f) {
+                    drawOutline(shape.createOutline(size, layoutDirection, this), Color.White.copy(alpha = 0.20f * f))
+                }
+            }
             .combinedClickable(
                 source, indication = null, onClick = onClick,
                 onLongClick = { if (zoom != null && zoomHost != null) zoomHost.open(zoom, bounds) else onLongClick() },

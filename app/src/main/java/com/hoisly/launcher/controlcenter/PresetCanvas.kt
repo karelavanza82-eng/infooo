@@ -1,8 +1,10 @@
 package com.hoisly.launcher.controlcenter
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,11 +28,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.hoisly.launcher.ui.glass.GlassProfile
 
 /** Content margins taken from the reference: 34 on the left, 291 wide. */
@@ -62,11 +68,15 @@ internal fun PresetCanvas(
     modifier: Modifier = Modifier,
     /** The user's Edit tiles lists: wide tiles fill the wide slots, round tiles the round slots, in order. Null = the layout's own tiles. */
     assignment: TileLayout? = null,
+    /** 0 = the main page of the reference layout, 1 = the Shortcuts page the user fills with +. */
+    page: Int = 0,
 ) {
     // Which tile fills each wide / round slot, worked out once (pure, so recomposition cannot shift it).
     val slotTiles: List<String?> = resolveSlotTiles(preset, assignment)
     Box(modifier.fillMaxSize()) {
+        var firstEmptyRound = true
         preset.items.forEachIndexed { index, item ->
+            if (item.page != page) return@forEachIndexed
             when (item.kind) {
                 ItemKind.Pill, ItemKind.Round -> {
                     val id = slotTiles[index]
@@ -77,6 +87,10 @@ internal fun PresetCanvas(
                         } else {
                             IosCircle(ui, item.w.u, { actions.onTile(id) }, { actions.onLongTile(id) }, Modifier.offset(item.x.u, item.y.u))
                         }
+                    } else if (id == null && page > 0 && item.kind == ItemKind.Round && firstEmptyRound) {
+                        // The first free round slot of the Shortcuts page is the dashed + that opens the editor.
+                        firstEmptyRound = false
+                        AddSlot(item.w.u, actions.onAdd, Modifier.offset(item.x.u, item.y.u))
                     }
                 }
                 ItemKind.Connectivity -> ConnectivityCluster(states, actions, Modifier.at(item.x, item.y, item.w, item.h))
@@ -85,18 +99,46 @@ internal fun PresetCanvas(
                 ItemKind.Brightness, ItemKind.Volume -> Unit // drawn together below
             }
         }
-        val b = preset.items.firstOrNull { it.kind == ItemKind.Brightness }
-        val v = preset.items.firstOrNull { it.kind == ItemKind.Volume }
+        val b = preset.items.firstOrNull { it.kind == ItemKind.Brightness && it.page == page }
+        val v = preset.items.firstOrNull { it.kind == ItemKind.Volume && it.page == page }
         if (b != null && v != null) {
             Sliders(
                 brightnessModifier = Modifier.at(b.x, b.y, b.w, b.h),
                 volumeModifier = Modifier.at(v.x, v.y, v.w, v.h),
                 preview = !liveSliders,
+                heightU = b.h,
             )
+        }
+        if (page > 0) {
+            val filled = preset.items.indices.any { preset.items[it].page == page && slotTiles[it] != null }
+            if (!filled) {
+                Text(
+                    "Belum ada shortcut.\nKetuk + untuk menambah tile atau aplikasi.",
+                    color = Color.White.copy(alpha = 0.6f), fontSize = 12.us, lineHeight = 16.us,
+                    modifier = Modifier.offset(CC_LEFT.u, 150.u),
+                )
+            }
         }
         // Drawn last so nothing in any layout can ever cover them: + opens the editor, power opens the power menu.
         TopButton(Icons.Rounded.Add, "Atur Control Center", CC_LEFT, actions.onAdd)
-        TopButton(Icons.Rounded.PowerSettingsNew, "Power", CC_LEFT + CC_CONTENT_W - 30f, actions.onPower)
+        if (page == 0) TopButton(Icons.Rounded.PowerSettingsNew, "Power", CC_LEFT + CC_CONTENT_W - 30f, actions.onPower)
+    }
+}
+
+/** Dashed glass circle with a + inside: the empty slot that opens the tile editor. */
+@Composable
+private fun AddSlot(size: Dp, onClick: () -> Unit, modifier: Modifier) {
+    Box(
+        modifier.size(size).clip(CircleShape).clickable(onClick = onClick).drawBehind {
+            drawCircle(
+                Color.White.copy(alpha = 0.7f),
+                radius = this.size.minDimension / 2f - 3.dp.toPx(),
+                style = Stroke(width = 1.6.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 9f))),
+            )
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Rounded.Add, "Tambah shortcut", tint = Color.White, modifier = Modifier.size(size * 0.5f))
     }
 }
 
@@ -125,23 +167,33 @@ private fun TopButton(icon: ImageVector, description: String, x: Float, onClick:
     }
 }
 
-/** Rounded rectangle tile: glyph on the left, label and state on the right; white with dark text when on. */
+/**
+ * Wide tile of the reference: a stadium with the glyph in a round badge on the left, the name and a
+ * detected state line (SSID, "Not Connected", "Off"...) on the right. White with dark text when on.
+ */
 @Composable
 internal fun IosPill(ui: TileUi, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier) {
     val on = ui.active && !ui.stateless
     val text = if (on) G.ink else Color.White
-    GlassButton(modifier, RoundedCornerShape(26.u), if (on) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
-        Row(Modifier.fillMaxSize().padding(start = 14.u, end = 8.u), verticalAlignment = Alignment.CenterVertically) {
-            Icon(tileIcon(ui), null, tint = if (on) tileAccent(ui.id) else Color.White, modifier = Modifier.size(28.u))
-            Column(Modifier.weight(1f).padding(start = 10.u)) {
+    val sub = ui.detail ?: if (ui.stateless) null else if (ui.active) "On" else "Off"
+    GlassButton(modifier, RoundedCornerShape(50), if (on) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
+        Row(Modifier.fillMaxSize().padding(start = 10.u, end = 10.u), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(38.u).clip(CircleShape)
+                    .background(if (on) tileAccent(ui.id).copy(alpha = 0.16f) else Color.White.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(tileIcon(ui), null, tint = if (on) tileAccent(ui.id) else Color.White, modifier = Modifier.size(22.u))
+            }
+            Column(Modifier.weight(1f).padding(start = 9.u), verticalArrangement = Arrangement.Center) {
                 Text(
-                    ui.label, color = text, fontSize = 14.us, lineHeight = 16.us, fontFamily = Op.Body,
-                    fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    ui.label, color = text, fontSize = 13.us, lineHeight = 15.us, fontFamily = Op.Body,
+                    fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
-                if (!ui.stateless && ui.id != "wifi") {
+                if (sub != null) {
                     Text(
-                        if (ui.active) "On" else "Off", color = text.copy(alpha = 0.55f), fontSize = 13.us, lineHeight = 15.us,
-                        fontFamily = Op.Body, maxLines = 1,
+                        sub, color = text.copy(alpha = 0.55f), fontSize = 11.us, lineHeight = 13.us,
+                        fontFamily = Op.Body, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

@@ -128,17 +128,20 @@ fun SettingsApp(vm: SettingsViewModel, actions: SettingsActions, initialRoute: S
     }
 }
 
-/** iOS push (or pop when ![isPush]); also used between onboarding steps. */
+/**
+ * iOS push (or pop when ![isPush]); also used between onboarding steps.
+ * Slide only: a short tween with no fade, so neither page needs an offscreen alpha layer
+ * while two glass pages are on screen (that was the stutter).
+ */
 internal fun pushTransition(isPush: Boolean): ContentTransform {
-    val slide = Motion.push<IntOffset>()
-    val fade = Motion.push<Float>()
+    val slide = androidx.compose.animation.core.tween<IntOffset>(
+        durationMillis = 280, easing = androidx.compose.animation.core.FastOutSlowInEasing,
+    )
     return if (isPush) {
-        (slideInHorizontally(slide) { it } togetherWith
-            (slideOutHorizontally(slide) { -it / 4 } + fadeOut(fade, targetAlpha = 0.4f)))
+        (slideInHorizontally(slide) { it } togetherWith slideOutHorizontally(slide) { -it / 4 })
             .apply { targetContentZIndex = 1f }
     } else {
-        ((slideInHorizontally(slide) { -it / 4 } + fadeIn(fade, initialAlpha = 0.4f)) togetherWith
-            slideOutHorizontally(slide) { it })
+        (slideInHorizontally(slide) { -it / 4 } togetherWith slideOutHorizontally(slide) { it })
             .apply { targetContentZIndex = -1f }
     }
 }

@@ -51,6 +51,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CellTower
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.LinkOff
@@ -72,6 +73,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -163,16 +165,30 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     }
     val tileZoom = remember { TileZoomState() }
     var page by remember { mutableIntStateOf(0) }
+    // Continuous page position (1.0 = page 1): follows the finger while dragging, then springs to the page.
+    var pagePos by remember { mutableFloatStateOf(0f) }
+    var settleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val swipeZones = remember { SwipeZones() }
     val sidePager = rememberPagerState(initialPage = 1, pageCount = { 2 })
     val shadeScope = rememberCoroutineScope()
+    val goToPage: (Int) -> Unit = { target ->
+        page = target
+        settleJob?.cancel()
+        settleJob = shadeScope.launch {
+            androidx.compose.animation.core.animate(
+                initialValue = pagePos, targetValue = target.toFloat(),
+                animationSpec = spring(dampingRatio = 0.80f, stiffness = 330f),
+            ) { v, _ -> pagePos = v }
+        }
+    }
     LaunchedEffect(config.orientation) {
-        if (page > 2) page = 0
+        if (page > 3) { page = 0; pagePos = 0f }
     }
     val closed by remember(controller) { derivedStateOf { controller.expansion.value == 0f } }
     LaunchedEffect(closed) {
         if (closed) {
             page = 0
+            pagePos = 0f
             sidePager.scrollToPage(1)
         }
     }
@@ -200,6 +216,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             minOf(maxWidth.value / 360f, maxHeight.value / CcPresets.DESIGN_HEIGHT)
         }
         val panelMaxStage = if (landscape) 2f else 1f
+        val pageWidthPx = with(LocalDensity.current) { (if (landscape) maxWidth else (360f * unit).dp).toPx() }.coerceAtLeast(1f)
         CompositionLocalProvider(
             LocalUnit provides unit,
             LocalPalette provides tonePalette,
@@ -318,49 +335,51 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 else Modifier.align(Alignment.TopCenter).width(360.u).fillMaxHeight())
                                     // Both orientations use horizontal paging: left advances, right returns.
                                     .pageSwipe(
-                                        swipeZones, { page }, { 2 },
-                                        onPage = { page = it },
+                                        swipeZones, { page }, { 3 },
+                                        onPage = goToPage,
+                                        onDrag = { dx ->
+                                            settleJob?.cancel()
+                                            pagePos = (page - dx / pageWidthPx).coerceIn(0f, 3f)
+                                        },
+                                        onSettle = { goToPage(page) },
                                         // Settings owns vertical scrolling; use its page rail for navigation.
-                                        enabled = page != 2,
+                                        enabled = page != 3,
                                     ),
                             ) {
                                 // Clip both outgoing and incoming page layers to the panel viewport.
                                 // This prevents page transitions from drawing outside the panel and looking cropped/overlapped.
                                 Box(Modifier.fillMaxSize().clipToBounds()) {
-                                  AnimatedContent(
-                                    targetState = page,
-                                    transitionSpec = {
-                                        val forward = targetState > initialState
-                                        (slideInHorizontally(
-                                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 300f),
-                                            initialOffsetX = { width -> if (forward) width else -width },
-                                        ) + scaleIn(
-                                            initialScale = 0.965f,
-                                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 340f),
-                                        ) + fadeIn(tween(130))) togetherWith
-                                            (slideOutHorizontally(
-                                                animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
-                                                targetOffsetX = { width -> if (forward) -width / 14 else width / 14 },
-                                            ) + scaleOut(
-                                                targetScale = 0.985f,
-                                                animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
-                                            ) + fadeOut(tween(115)))
-                                    },
-                                    label = "horizontalPageFluffySpring",
-                                ) { pg ->
-                                    Box(Modifier.fillMaxSize().clipToBounds()) {
+                                  // Only the pages touched by the motion are composed: the one on screen and,
+                                  // while dragging or settling, its neighbour. Each follows pagePos with a
+                                  // slide, a slight shrink and a fade, so the swipe shows an effect under the finger.
+                                  val lo by remember { derivedStateOf { kotlin.math.floor(pagePos).toInt().coerceIn(0, 3) } }
+                                  val hi by remember { derivedStateOf { kotlin.math.ceil(pagePos).toInt().coerceIn(0, 3) } }
+                                  for (pg in lo..hi) key(pg) {
+                                    Box(
+                                        Modifier.fillMaxSize().graphicsLayer {
+                                            val d = pg - pagePos
+                                            val a = kotlin.math.abs(d).coerceIn(0f, 1f)
+                                            // The page leaving drifts slower than the one arriving (parallax).
+                                            translationX = d * size.width * (if (d < 0f) 0.55f else 1f)
+                                            val sc = 1f - 0.08f * a
+                                            scaleX = sc; scaleY = sc
+                                            alpha = 1f - 0.75f * a
+                                            compositingStrategy = CompositingStrategy.ModulateAlpha
+                                        }.clipToBounds(),
+                                    ) {
                                         when (pg) {
                                             0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout) { frac(controller.expansion.value, 1f, 2f) }
-                                            1 -> ConnectivityPageList(states, tiles, host)
+                                            1 -> ShortcutsPage(states, placed, media, tiles, host, ccPrefs.layout)
+                                            2 -> ConnectivityPageList(states, tiles, host)
                                             else -> ControlCenterSettingsPage(ccPrefs, ctx)
                                         }
                                     }
                                   }
                                 }
-                                if (!landscape) PageRail(page, false) { page = it }
+                                if (!landscape) PageRail(page, false) { goToPage(it) }
                             }
                             // Landscape: the page rail sits on the right edge of the screen, outside the centred column.
-                            if (landscape) PageRail(page, true) { page = it }
+                            if (landscape) PageRail(page, true) { goToPage(it) }
                         }
                     }
                 }
@@ -609,13 +628,13 @@ private fun ConnectivityPage(states: Map<String, TileUi>, tiles: TileRepository,
 }
 
 /**
- * The page icons down the right edge: favourites, connectivity, settings (the music page is gone: long-press the music tile).
+ * The page icons down the right edge: favourites, connectivity, settings (the music page is gone: long-press the music tile). Four stops: main, shortcuts, connectivity, settings.
  * Touch anywhere on the rail and slide up/down: the page under the finger opens at once,
  * so there is no need to tap each icon. A plain tap still works.
  */
 @Composable
 private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
-    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.CellTower, Icons.Rounded.Settings)
+    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.Apps, Icons.Rounded.CellTower, Icons.Rounded.Settings)
     // Icon centres and the rail's top edge, all in root coordinates.
     val centers = remember { FloatArray(icons.size) }
     val railTop = remember { FloatArray(1) }
@@ -672,8 +691,8 @@ private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
     } else {
         // Portrait now includes the fourth Settings stop, so all appearance controls are reachable
         // directly from the Control Center rather than forcing a trip to the app Settings screen.
-        Box(Modifier.offset(316.u, 214.u).size(44.u, 250.u).then(rail)) {
-            icons.indices.forEach { Item(it, Modifier.offset(12.u, (18f + 54f * it).u)) }
+        Box(Modifier.offset(328.u, 196.u).size(32.u, 250.u).then(rail)) {
+            icons.indices.forEach { Item(it, Modifier.offset(2.u, (10f + 56f * it).u)) }
         }
     }
 }
@@ -695,7 +714,7 @@ internal fun rememberTick(): Long {
 
 /** Brightness (sun, yellow) and media volume (speaker, blue): semi-transparent fills on liquid-glass pills. */
 @Composable
-internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, preview: Boolean = false) {
+internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, preview: Boolean = false, heightU: Float = 138f) {
     val ctx = LocalContext.current
     // In the layout picker the sliders are only a picture: no polling loop, no writes to the system.
     val tick = if (preview) 0L else rememberTick()
@@ -723,7 +742,7 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         modifier = brightnessModifier.onGloballyPositioned { bBounds = it.boundsInRoot() }.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button),
         onLongPress = if (preview || zoomHost == null) null else ({ zoomHost.openBrightness(bBounds) }),
         fillColor = Color.White.copy(alpha = 0.55f), idleTint = Color.White.copy(alpha = 0.75f),
-        heightU = 138f, iconDp = 28f,
+        heightU = heightU, iconDp = 28f,
     )
     VerticalSlider(
         value = if (muted) 0f else vol,
@@ -735,7 +754,7 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         modifier = volumeModifier.onGloballyPositioned { vBounds = it.boundsInRoot() }.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button),
         onLongPress = if (preview || zoomHost == null) null else ({ zoomHost.openVolume(vBounds) }),
         fillColor = Color.White.copy(alpha = 0.55f), idleTint = Color.White.copy(alpha = 0.75f),
-        heightU = 138f, iconDp = 30f,
+        heightU = heightU, iconDp = 30f,
     )
 }
 
@@ -796,13 +815,29 @@ internal fun shadeActions(tiles: TileRepository, host: ShadeService, ctx: androi
  * for its miniatures. The + and power buttons are part of it, so they exist and work in every layout.
  */
 @Composable
-private fun IosMainPage(states: Map<String, TileUi>, placed: PlacedTiles, media: List<MediaItem>, tiles: TileRepository, host: ShadeService, layout: CcLayout) {
+private fun IosMainPage(
+    states: Map<String, TileUi>, placed: PlacedTiles, media: List<MediaItem>, tiles: TileRepository,
+    host: ShadeService, layout: CcLayout, page: Int = 0,
+) {
     val ctx = LocalContext.current
     val preset = remember(layout) { CcPresets.get(layout) }
     val actions = remember(tiles, host, ctx) { shadeActions(tiles, host, ctx) }
     // The Edit tiles lists decide which tiles fill the layout's slots, so editor and shade are always in step.
     val assignment = remember(placed) { TileLayout(placed.highlight.map { it.id }, placed.grid.map { it.id }) }
-    PresetCanvas(preset, states, media.firstOrNull(), host, actions, liveSliders = true, assignment = assignment)
+    PresetCanvas(preset, states, media.firstOrNull(), host, actions, liveSliders = true, assignment = assignment, page = page)
+}
+
+/** Second page (apps and tiles added with +). A centred 360dp column in both orientations. */
+@Composable
+private fun ShortcutsPage(
+    states: Map<String, TileUi>, placed: PlacedTiles, media: List<MediaItem>, tiles: TileRepository,
+    host: ShadeService, layout: CcLayout,
+) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.width(360.u).fillMaxHeight()) {
+            IosMainPage(states, placed, media, tiles, host, layout, page = 1)
+        }
+    }
 }
 
 // endregion

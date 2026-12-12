@@ -58,8 +58,6 @@ internal fun settingsSearchEntries(
             "island pulau kapsul notifikasi musik timer live activity hiosly") { activity("com.akira.island.ui.MainActivity") },
         entry("slider.horizontal.3", pick(indo, "Pusat Kontrol", "Control Center"), pick(indo, "Panel kontrol, media, dan notifikasi", "Controls, media and notifications"), T.Cyan,
             "control center panel kontrol tile kecerahan volume media shade") { activity("com.hoisly.launcher.controlcenter.ControlCenterSetupActivity") },
-        entry("square.grid.2x2", pick(indo, "Tata letak Pusat Kontrol", "Control Center layout"), pick(indo, "Atur susunan tombol", "Arrange control tiles"), T.Cyan,
-            "layout susunan tombol tile preset") { activity("com.hoisly.launcher.controlcenter.CcLayoutPickerActivity") },
         entry("slider.horizontal.3", pick(indo, "Strip & Recent Apps", "Strips & Recent Apps"), pick(indo, "Atur strip Control Center dan aplikasi terbaru", "Configure Control Center and Recent Apps strips"), T.Teal,
             "strip garis posisi bebas panjang transparansi bezel bawah recent aplikasi terbaru rencet tekan") { navigate(SettingsRoute.ControlCenter) },
         entry("lock", "Lock Screen", pick(indo, "Wallpaper, jam, widget, dan PIN", "Wallpaper, clock, widgets and PIN"), T.Indigo,

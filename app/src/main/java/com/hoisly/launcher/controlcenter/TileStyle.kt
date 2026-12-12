@@ -9,13 +9,14 @@ import androidx.compose.material.icons.rounded.DataSaverOn
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
- * ONE place that decides what a tile looks like, so every layout (Hiosly 1..4), the connectivity
+ * ONE place that decides what a tile looks like, so the layout, the connectivity
  * block, the connectivity page, the landscape page and the editor draw the very same icon and the
  * very same on/off colours: off = dark glass with a white glyph, on = white with a coloured glyph.
  */
@@ -47,18 +48,19 @@ internal object PreviewTiles {
 
     val states: Map<String, TileUi> = listOf(
         t("wifi", "Wi-Fi", Icons.Rounded.Wifi),
-        t("cell", "Mobile data", IosIcons.Cellular),
+        t("cell", "Cellular Data", IosIcons.Cellular),
         t("bt", "Bluetooth", Icons.Rounded.Bluetooth),
         t("airplane", "Airplane mode", Icons.Rounded.AirplanemodeActive),
-        t("hotspot", "Personal hotspot", Icons.Rounded.LinkOff, stateless = true),
+        t("hotspot", "Personal Hotspot", Icons.Rounded.LinkOff, stateless = true),
+        t("quickshare", "AirDrop", Icons.Rounded.Share, stateless = true),
         t("datasaver", "Data saver", Icons.Rounded.DataSaverOn),
         t("rotlock", "Rotation lock", IosIcons.RotationLock),
         t("darkmode", "Dark mode", IosIcons.Contrast),
-        t("dnd", "Do Not Disturb", IosIcons.Moon),
+        t("dnd", "Focus", IosIcons.Moon),
         t("flashlight", "Flashlight", IosIcons.Flashlight),
         t("battery", "Low Power Mode", IosIcons.Battery),
         t("screenrecord", "Screen Recording", IosIcons.ScreenRecord, stateless = true),
-        t("shazam", "Music Recognition", IosIcons.Shazam, stateless = true),
+        t("shazam", "Recognize Music", IosIcons.Shazam, stateless = true),
         t("night", "Eye Comfort", Icons.Rounded.Visibility),
         t("extradim", "Extra dim", Icons.Rounded.BrightnessLow),
         t("alarm", "Alarm", Icons.Rounded.Alarm, stateless = true),

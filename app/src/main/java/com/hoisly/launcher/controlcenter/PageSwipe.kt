@@ -46,7 +46,13 @@ internal fun Modifier.pageSwipe(
     lastPage: () -> Int,
     onPage: (Int) -> Unit,
     enabled: Boolean = true,
+    /** Called on every move of a horizontal drag with the total horizontal distance so far (px). */
+    onDrag: (Float) -> Unit = {},
+    /** Called when the finger lifts without changing page: the pages should settle back. */
+    onSettle: () -> Unit = {},
 ): Modifier = composed {
+    val dragCb = rememberUpdatedState(onDrag)
+    val settleCb = rememberUpdatedState(onSettle)
     val getPage = rememberUpdatedState(currentPage)
     val getLast = rememberUpdatedState(lastPage)
     val setPage = rememberUpdatedState(onPage)
@@ -81,7 +87,7 @@ internal fun Modifier.pageSwipe(
                         horizontal = true
                     }
                 }
-                if (horizontal) change.consume()
+                if (horizontal) { change.consume(); dragCb.value(dx) }
                 if (!change.pressed) break
             }
             if (horizontal) {
@@ -92,6 +98,7 @@ internal fun Modifier.pageSwipe(
                 when {
                     dx < -threshold || (flick && vx < 0f) -> setPage.value((page + 1).coerceAtMost(getLast.value()))
                     dx > threshold || (flick && vx > 0f) -> setPage.value((page - 1).coerceAtLeast(0))
+                    else -> settleCb.value()
                 }
             }
         }

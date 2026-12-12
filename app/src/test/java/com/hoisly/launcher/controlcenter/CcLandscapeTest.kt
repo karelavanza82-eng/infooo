@@ -36,7 +36,7 @@ class CcLandscapeTest {
 
     @Test
     fun emptySlotsAreSkipped() {
-        val preset = CcPresets.get(CcLayout.Hiosly1)
+        val preset = CcPresets.get(CcLayout.Hiosly)
         val none = CcLandscape.blocks(preset, resolveSlotTiles(preset, null)) { false }
         assertTrue(none.none { it.kind == ItemKind.Pill || it.kind == ItemKind.Round })
     }

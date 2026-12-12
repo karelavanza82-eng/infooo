@@ -104,7 +104,6 @@
         </service>
         <!-- Control Center Hiosly (ex "OnePlus Control"): setup screen, tile editor and notification reply sheet. -->
         <activity android:name="com.hoisly.launcher.controlcenter.ControlCenterSetupActivity" android:exported="false" android:theme="@style/Theme.Hoisly.Settings" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTop" android:label="@string/cc_title" />
-        <activity android:name="com.hoisly.launcher.controlcenter.CcLayoutPickerActivity" android:exported="false" android:theme="@style/Theme.Hoisly.Settings" android:excludeFromRecents="true" android:taskAffinity="" android:label="@string/cc_title" />
         <activity android:name="com.hoisly.launcher.controlcenter.TileEditActivity" android:exported="false" android:theme="@style/Theme.Hoisly.Settings" android:excludeFromRecents="true" android:taskAffinity="" android:label="@string/cc_title" />
         <!-- "Tambah shortcut": opened by the + tile in the Control Center grid. Transparent window over the wallpaper. -->
         <activity android:name="com.hoisly.launcher.controlcenter.AddShortcutActivity" android:exported="false" android:theme="@style/Theme.Hoisly.Settings" android:excludeFromRecents="true" android:taskAffinity="" android:label="@string/cc_title" />

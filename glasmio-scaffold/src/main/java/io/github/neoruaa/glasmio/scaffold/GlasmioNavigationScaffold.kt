@@ -584,6 +584,7 @@ fun GlasmioPageBody(
 ) {
     val enclosingScrollBar = LocalPageScrollBarState.current
     val appearance = LocalGlassAppearance.current
+    val blurBackdrop = appearance.usesBackdrop && !appearance.lightScroll
     val headerTop = WindowInsets.glasmioPageHeaderInsets.asPaddingValues().calculateTopPadding()
     val headerHeight = headerTop + 62.dp
     val blurActive by remember(topBarBlurProgress) {
@@ -591,7 +592,7 @@ fun GlasmioPageBody(
     }
     val pageBackdrop = backdrop ?: rememberLayerBackdrop()
     // Only the page-owned capture is private to the scroll-edge blur; cap its height to the blur band + support.
-    val captureEnabled = backdrop != null || (appearance.usesBackdrop && blurActive)
+    val captureEnabled = backdrop != null || (blurBackdrop && blurActive)
     val maxCaptureHeight = if (backdrop == null) headerHeight + 34.dp + 32.dp else Dp.Unspecified
     val solidFadeBackground = if (backgroundBrush == null && background == null && backgroundColor.alpha == 1f) {
         backgroundColor
@@ -621,8 +622,8 @@ fun GlasmioPageBody(
             }
         }
         Box(
-            Modifier.fillMaxWidth().glasmioAdaptiveContent().height(headerHeight + if (appearance.usesBackdrop) 34.dp else 0.dp)
-                .then(if (appearance.usesBackdrop) {
+            Modifier.fillMaxWidth().glasmioAdaptiveContent().height(headerHeight + if (blurBackdrop) 34.dp else 0.dp)
+                .then(if (blurBackdrop) {
                     Modifier.progressiveBlurBackdrop(pageBackdrop, active = blurActive, alpha = topBarBlurProgress)
                 } else {
                     Modifier.graphicsLayer { alpha = topBarBlurProgress().coerceIn(0f, 1f) }.background(backgroundColor.copy(alpha = 1f))

@@ -16,10 +16,48 @@ class CcLayoutTest {
     }
 
     @Test
-    fun unknownOrOldNamesFallBackToFirstPreset() {
-        assertEquals(CcLayout.Hiosly1, CcLayout.fromStored(null))
-        assertEquals(CcLayout.Hiosly1, CcLayout.fromStored("Ios"))
-        assertEquals(CcLayout.Hiosly1, CcLayout.fromStored("MusicTop"))
+    fun unknownOrOldNamesFallBackToTheOneLayout() {
+        assertEquals(CcLayout.Hiosly, CcLayout.fromStored(null))
+        assertEquals(CcLayout.Hiosly, CcLayout.fromStored("Ios"))
+        assertEquals(CcLayout.Hiosly, CcLayout.fromStored("Hiosly1"))
+        assertEquals(CcLayout.Hiosly, CcLayout.fromStored("Hiosly3"))
+    }
+
+    @Test
+    fun onlyOneLayoutIsLeft() {
+        assertEquals(1, CcLayout.entries.size)
+        assertEquals(1, CcPresets.all.size)
+    }
+
+    @Test
+    fun mainPageMatchesTheReference() {
+        val main = CcPresets.get(CcLayout.Hiosly).items.filter { it.page == 0 }
+        // Left column: Wi-Fi, Bluetooth, Cellular, share, in that order.
+        val left = main.filter { it.kind == ItemKind.Pill && it.x == 34f && it.y < 340f }.sortedBy { it.y }.map { it.tile }
+        assertEquals(listOf("wifi", "bt", "cell", "quickshare"), left)
+        // Now Playing and both sliders sit in the right column.
+        assertEquals(1, main.count { it.kind == ItemKind.MediaCompact })
+        assertEquals(1, main.count { it.kind == ItemKind.Brightness })
+        assertEquals(1, main.count { it.kind == ItemKind.Volume })
+        // Four round shortcuts, then six wide tiles.
+        assertEquals(listOf("rotlock", "camera", "screenrecord", "qr"), main.filter { it.kind == ItemKind.Round }.map { it.tile })
+        assertEquals(
+            listOf("flashlight", "dnd", "shazam", "hotspot", "battery", "airplane"),
+            main.filter { it.kind == ItemKind.Pill && it.y >= 424f }.map { it.tile },
+        )
+    }
+
+    @Test
+    fun extraShortcutsStartEmptyOnPageOne() {
+        val preset = CcPresets.get(CcLayout.Hiosly)
+        val extra = preset.items.filter { it.page == 1 }
+        assertTrue(extra.isNotEmpty())
+        assertTrue("page 1 ships with no tiles", extra.all { it.tile == null })
+        // Defaults are only the page-0 tiles; the empty slots are room to add more later.
+        assertEquals(10, preset.defaults().highlight.size)
+        assertEquals(4, preset.defaults().grid.size)
+        assertTrue(preset.pillSlots > preset.defaults().highlight.size)
+        assertTrue(preset.roundSlots > preset.defaults().grid.size)
     }
 
     @Test
@@ -69,11 +107,12 @@ class CcLayoutTest {
     }
 
     @Test
-    fun editTilesDefaultsFillExactlyTheSlotsOfEachLayout() {
+    fun editTilesDefaultsFillTheShippedSlots() {
         CcPresets.all.forEach { preset ->
             val d = preset.defaults()
-            assertEquals("${preset.layout} wide", preset.pillSlots, d.highlight.size)
-            assertEquals("${preset.layout} round", preset.roundSlots, d.grid.size)
+            // Only slots that ship with a tile are filled; the rest stay free for the user.
+            assertEquals("${preset.layout} wide", preset.items.count { it.kind == ItemKind.Pill && it.tile != null }, d.highlight.size)
+            assertEquals("${preset.layout} round", preset.items.count { it.kind == ItemKind.Round && it.tile != null }, d.grid.size)
             assertTrue("${preset.layout} no tile in both lists", d.highlight.none { it in d.grid })
         }
     }

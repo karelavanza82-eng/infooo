@@ -30,6 +30,11 @@ data class GlassAppearance(
     val adaptiveColorScheme: Boolean = false,
     /** Normalized Clear-to-Tinted diffusion amount in 0f..1f (0.5f = native default). */
     val glassDiffusion: Float = DefaultGlassDiffusion,
+    /**
+     * Skips the per-frame progressive blur under the top bar (two AGSL passes over the scrolling
+     * page). The bar fades to the page colour instead, which keeps long lists smooth.
+     */
+    val lightScroll: Boolean = false,
 ) {
     val usesRefraction: Boolean
         get() = liquidGlassEnabled && !reduceTransparency && supportsLiquidGlassShaders()

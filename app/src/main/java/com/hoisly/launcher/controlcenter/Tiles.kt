@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.UiModeManager
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -55,6 +56,8 @@ data class TileUi(
     val stateless: Boolean = false,
     /** App shortcut tiles draw the app's own icon instead of [icon]. */
     val bitmap: ImageBitmap? = null,
+    /** Second line of a wide tile (SSID, "Not Connected", "Off"...). Null = the plain On/Off text. */
+    val detail: String? = null,
 )
 
 /** What a tile may ask the shade to do. */
@@ -87,7 +90,12 @@ class WifiTile : Tile("wifi") {
         val wm = ctx.getSystemService(WifiManager::class.java)
         val on = wm.isWifiEnabled
         val ssid = if (on) wm.connectionInfo?.ssid?.trim('"')?.takeIf { it.isNotBlank() && it != "<unknown ssid>" } else null
-        return TileUi(id, if (ssid != null && Demo.enabled(ctx)) Demo.WIFI else ssid ?: "Wi-Fi", Icons.Rounded.Wifi, on)
+        val detail = when {
+            !on -> "Off"
+            ssid != null -> if (Demo.enabled(ctx)) Demo.WIFI else ssid
+            else -> "Not Connected"
+        }
+        return TileUi(id, "Wi-Fi", Icons.Rounded.Wifi, on, detail = detail)
     }
 
     override suspend fun click(host: TileHost): Boolean? {
@@ -107,7 +115,12 @@ class BluetoothTile : Tile("bt") {
 
     override fun read(ctx: Context): TileUi {
         val on = try { adapter(ctx)?.isEnabled == true } catch (_: SecurityException) { false }
-        return TileUi(id, "Bluetooth", Icons.Rounded.Bluetooth, on)
+        val connected = on && try {
+            val a = adapter(ctx)
+            listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET, BluetoothProfile.GATT)
+                .any { a?.getProfileConnectionState(it) == BluetoothProfile.STATE_CONNECTED }
+        } catch (_: SecurityException) { false }
+        return TileUi(id, "Bluetooth", Icons.Rounded.Bluetooth, on, detail = if (!on) "Off" else if (connected) "Connected" else "Not Connected")
     }
 
     override suspend fun click(host: TileHost): Boolean? {
@@ -132,7 +145,7 @@ class MobileDataTile : Tile("cell") {
         val name = tm?.simOperatorName?.takeIf { it.isNotBlank() } ?: "Mobile data"
         val key = if (valid) "mobile_data$sub" else "mobile_data"
         val on = Settings.Global.getInt(ctx.contentResolver, key, Settings.Global.getInt(ctx.contentResolver, "mobile_data", 0)) == 1
-        return TileUi(id, if (Demo.enabled(ctx)) Demo.CARRIER else name, Icons.Rounded.SwapVert, on)
+        return TileUi(id, "Cellular Data", Icons.Rounded.SwapVert, on, detail = if (!on) "Off" else if (Demo.enabled(ctx)) Demo.CARRIER else name)
     }
 
     override suspend fun click(host: TileHost): Boolean? {
@@ -176,7 +189,7 @@ class AirplaneTile : Tile("airplane") {
     override val needsShizuku = true
 
     override fun read(ctx: Context) = TileUi(
-        id, "Airplane mode", Icons.Rounded.AirplanemodeActive,
+        id, "Airplane Mode", Icons.Rounded.AirplanemodeActive,
         Settings.Global.getInt(ctx.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
     )
 
@@ -207,7 +220,7 @@ class RotationTile : Tile("rotation") {
 }
 
 class QuickShareTile : Tile("quickshare") {
-    override fun read(ctx: Context) = TileUi(id, "Quick Share", Icons.Rounded.Share, false, stateless = true)
+    override fun read(ctx: Context) = TileUi(id, "AirDrop", Icons.Rounded.Share, false, stateless = true, detail = "Quick Share")
 
     override suspend fun click(host: TileHost): Boolean? {
         host.launch(Intent().setComponent(ComponentName("com.google.android.gms", "com.google.android.gms.nearby.sharing.main.MainActivity")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -304,7 +317,7 @@ class ScreenshotTile : Tile("screenshot") {
 }
 
 class HotspotTile : Tile("hotspot") {
-    override fun read(ctx: Context) = TileUi(id, "Personal hotspot", Icons.Rounded.WifiTethering, false, stateless = true)
+    override fun read(ctx: Context) = TileUi(id, "Personal Hotspot", Icons.Rounded.WifiTethering, false, stateless = true)
 
     override suspend fun click(host: TileHost): Boolean? {
         host.launch(Intent().setComponent(ComponentName("com.android.settings", "com.android.settings.Settings\$TetherSettingsActivity")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -315,7 +328,7 @@ class HotspotTile : Tile("hotspot") {
 class DndTile : Tile("dnd") {
     override fun read(ctx: Context): TileUi {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        return TileUi(id, "Do Not Disturb", Icons.Rounded.DoNotDisturbOn, nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL)
+        return TileUi(id, "Focus", Icons.Rounded.DoNotDisturbOn, nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL)
     }
 
     override suspend fun click(host: TileHost): Boolean? {

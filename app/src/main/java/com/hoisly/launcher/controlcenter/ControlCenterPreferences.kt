@@ -28,7 +28,7 @@ data class ControlCenterPreferences(
     val indicatorColor: Int = 0,
     val animationStyle: Int = 0,
     /** Which built-in tile arrangement the shade uses, see [CcLayout]. */
-    val layout: CcLayout = CcLayout.Hiosly1,
+    val layout: CcLayout = CcLayout.Hiosly,
     /** Strip that opens the system Recents with a double tap (same idea as the Control Center strip). */
     val recentsEnabled: Boolean = true,
     /** Opacity of the Recents strip: 0 = invisible (still works), 1 = solid. */
