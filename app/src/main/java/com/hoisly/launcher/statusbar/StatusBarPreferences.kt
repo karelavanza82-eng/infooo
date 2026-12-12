@@ -263,6 +263,15 @@ object StatusBarStore {
     fun setLandscapeGestureActive(active: Boolean) {
         mutableLandscapeGesture.value = active
     }
+
+    // True while Hoisly's Control Center is being pulled or is open. The Control Center draws its own status row
+    // at the top of its panel (it travels with the panel), so the fixed overlay bar steps aside meanwhile.
+    private val mutableControlCenterShown = MutableStateFlow(false)
+    val controlCenterShown: StateFlow<Boolean> = mutableControlCenterShown
+
+    fun setControlCenterShown(shown: Boolean) {
+        mutableControlCenterShown.value = shown
+    }
     private var prefs: SharedPreferences? = null
 
     @Synchronized

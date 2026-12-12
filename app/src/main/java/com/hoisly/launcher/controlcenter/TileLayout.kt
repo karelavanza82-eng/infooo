@@ -102,7 +102,7 @@ object TileLayoutStore {
     fun layout(ctx: Context): StateFlow<TileLayout> = flow ?: MutableStateFlow(load(ctx)).also { flow = it }
 
     fun save(ctx: Context, layout: TileLayout) {
-        val name = current(ctx).name
+        val name = key(current(ctx))
         val highlight = layout.highlight.distinct().take(MAX_HIGHLIGHT)
         val clean = layout.copy(highlight = highlight, grid = layout.grid.distinct().filter { it !in highlight }.take(MAX_GRID))
         prefs(ctx).edit()
@@ -114,7 +114,7 @@ object TileLayoutStore {
 
     /** Back to the tiles the active layout ships with. */
     fun reset(ctx: Context) {
-        val name = current(ctx).name
+        val name = key(current(ctx))
         prefs(ctx).edit().remove("highlight_$name").remove("grid_$name").apply()
         reload(ctx)
     }
@@ -126,21 +126,14 @@ object TileLayoutStore {
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("tiles_ios", Context.MODE_PRIVATE)
 
+    /** Bumped when the preset's slots changed (iOS 26 photo layout), so lists saved for the old arrangement are not reused. */
+    private fun key(layout: CcLayout) = "${layout.name}_v2"
+
     private fun load(ctx: Context): TileLayout {
         val layout = current(ctx)
         val p = prefs(ctx)
-        // The old Hiosly preset used four connectivity pills and a different round-tile order.
-        // Clear that one-time saved assignment so the new iOS reference layout starts with the
-        // correct Focus / round controls instead of accidentally placing Wi-Fi in the Focus slot.
-        if (!p.getBoolean("ios26_reference_layout_migrated", false)) {
-            p.edit()
-                .remove("highlight_${layout.name}")
-                .remove("grid_${layout.name}")
-                .putBoolean("ios26_reference_layout_migrated", true)
-                .apply()
-        }
-        val h = p.getString("highlight_${layout.name}", null)?.split(",")?.filter { it.isNotBlank() }
-        val g = p.getString("grid_${layout.name}", null)?.split(",")?.filter { it.isNotBlank() }
+        val h = p.getString("highlight_${key(layout)}", null)?.split(",")?.filter { it.isNotBlank() }
+        val g = p.getString("grid_${key(layout)}", null)?.split(",")?.filter { it.isNotBlank() }
         val preset = CcPresets.get(layout)
         // Nothing saved yet: the layout's own tiles. An empty saved list is respected (the user removed them all).
         return if (h == null || g == null) preset.defaults()

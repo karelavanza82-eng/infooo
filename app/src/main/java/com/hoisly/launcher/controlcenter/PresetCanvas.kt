@@ -75,9 +75,6 @@ internal fun PresetCanvas(
     val slotTiles: List<String?> = resolveSlotTiles(preset, assignment)
     Box(modifier.fillMaxSize()) {
         var firstEmptyRound = true
-        if (page == 0) {
-            ShadeStatusHeader(Modifier.offset(0.u, 12.u))
-        }
         preset.items.forEachIndexed { index, item ->
             if (item.page != page) return@forEachIndexed
             when (item.kind) {
@@ -123,10 +120,8 @@ internal fun PresetCanvas(
             }
         }
         // Drawn last so nothing in any layout can ever cover them: + opens the editor, power opens the power menu.
-        if (page == 0) {
-            TopButton(Icons.Rounded.Add, "Tambah shortcut", CC_LEFT, 46f, actions.onAdd)
-            TopButton(Icons.Rounded.PowerSettingsNew, "Power", CC_LEFT + CC_CONTENT_W - 30f, 46f, actions.onPower)
-        }
+        TopButton(Icons.Rounded.Add, "Atur Control Center", CC_LEFT, actions.onAdd)
+        if (page == 0) TopButton(Icons.Rounded.PowerSettingsNew, "Power", CC_LEFT + CC_CONTENT_W - 30f, actions.onPower)
     }
 }
 
@@ -163,9 +158,9 @@ internal fun resolveSlotTiles(preset: CcPreset, assignment: TileLayout?): List<S
 
 /** A 24dp glyph with a 40dp touch target, centred where the old 30dp button was. */
 @Composable
-private fun TopButton(icon: ImageVector, description: String, x: Float, y: Float, onClick: () -> Unit) {
+private fun TopButton(icon: ImageVector, description: String, x: Float, onClick: () -> Unit) {
     Box(
-        Modifier.offset((x - 5f).u, y.u).size(40.u).clip(CircleShape).clickable(onClick = onClick),
+        Modifier.offset((x - 5f).u, 19.u).size(40.u).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, tint = Color.White, modifier = Modifier.size(24.u))
@@ -236,12 +231,18 @@ internal fun ConnectivityButton(
     fallbackIcon: ImageVector = Icons.Rounded.Wifi,
 ) {
     val on = ui != null && ui.active && !ui.stateless
-    GlassButton(modifier.size(size), CircleShape, if (on) G.white else offFill, onClick, onLongClick = onLongClick, zoom = ui?.let { TileZoomSpec(it, onClick, onLongClick) }) {
-        Icon(
-            if (ui != null) tileIcon(ui) else fallbackIcon, null,
-            tint = if (on && ui != null) tileAccent(ui.id) else Color.White,
-            modifier = Modifier.size(iconSize),
-        )
+    // iOS 26: an active connectivity button is filled with its own colour (blue Wi-Fi, ...) and keeps a white glyph.
+    GlassButton(modifier.size(size), CircleShape, offFill, onClick, onLongClick = onLongClick, zoom = ui?.let { TileZoomSpec(it, onClick, onLongClick) }) {
+        if (on && ui != null) {
+            Box(Modifier.fillMaxSize().clip(CircleShape).background(tileAccent(ui.id).copy(alpha = 0.94f)))
+        }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                if (ui != null) tileIcon(ui) else fallbackIcon, null,
+                tint = Color.White,
+                modifier = Modifier.size(iconSize),
+            )
+        }
     }
 }
 
@@ -262,12 +263,7 @@ internal fun ConnectivityCluster(states: Map<String, TileUi>, actions: PresetAct
     Box(modifier.glass(RoundedCornerShape(36.u), G.fill, GlassProfile.Panel)) {
         ClusterButton(states, actions, "airplane", 14f, 14f, 48f, 26f)
         ClusterButton(states, actions, "hotspot", 76f, 14f, 48f, 26f)
-        // Tapping the large Wi-Fi control opens the real Android Internet details sheet,
-        // like iOS Wi-Fi details; long-press still opens the tile's full settings zoom.
-        ConnectivityButton(
-            states["wifi"], 50.u, 29.u, actions.onInternet, { actions.onLongTile("wifi") },
-            Modifier.offset(13.u, 74.u), offFill = G.fillDeep,
-        )
+        ClusterButton(states, actions, "wifi", 13f, 74f, 50f, 29f)
         ClusterButton(states, actions, "cell", 75f, 75f, 23f, 14f)
         ClusterButton(states, actions, "bt", 103f, 75f, 23f, 13f)
         ClusterButton(states, actions, "datasaver", 75f, 103f, 23f, 13f)

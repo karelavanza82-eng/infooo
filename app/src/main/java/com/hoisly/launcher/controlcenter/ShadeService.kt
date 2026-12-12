@@ -1,6 +1,7 @@
 package com.hoisly.launcher.controlcenter
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.annotation.SuppressLint
 import android.app.ActivityOptions
 import android.app.KeyguardManager
@@ -147,12 +148,12 @@ open class ShadeService : AccessibilityService(), TileHost {
         scope.launch { ShadeBackdrop.loadWallpaper(this@ShadeService) }
         addShadeWindow()
         addHandleWindow()
+        addCcSwipeWindow()
         addRecentsWindow()
         addSwitcherWindow()
         // Notification Center over every app: added last so its strip and sheet sit above the other overlays.
         NotificationCenterPreferences.init(this)
         addNotificationCenterWindows()
-        addControlCenterSwipeWindow()
         scope.launch { blurredWallpaper() } // warm the cache so the first open is instant
         scope.launch { ControlCenterPreferences.state.collect { prefs ->
             if (!prefs.controlCenterEnabled && ::controller.isInitialized) controller.closeNow()
@@ -161,7 +162,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             if (::shadeRoot.isInitialized) applyBlur(controller.expansion.value)
         } }
 
-        scope.launch { NotificationCenterPreferences.state.collect { applyNcStripGeometry(); updateNcStrip(); updateControlCenterSwipe() } }
+        scope.launch { NotificationCenterPreferences.state.collect { applyNcStripGeometry(); updateNcStrip() } }
         scope.launch { LockScreenPreferences.state.collect { updateNcStrip() } }
         scope.launch {
             snapshotFlow { ncState.visible to ncState.active }.collect { (visible, active) ->
@@ -188,6 +189,18 @@ open class ShadeService : AccessibilityService(), TileHost {
                 val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                 // Keep the custom status bar visible between the first and second landscape pulls.
                 com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(landscape && (expansion > 0.01f || controller.isOpen || statusBarRevealed))
+            }
+        }
+        scope.launch {
+            // The fixed status bar steps aside as soon as the Control Center is on its way in: the shade draws its
+            // own status row at the top of the panel, which rides down with it. Hysteresis keeps it from flickering.
+            var hidden = false
+            snapshotFlow { controller.expansion.value }.collect { expansion ->
+                val next = if (expansion > 0.12f) true else if (expansion < 0.04f) false else hidden
+                if (next != hidden) {
+                    hidden = next
+                    com.hoisly.launcher.statusbar.StatusBarStore.setControlCenterShown(next)
+                }
             }
         }
     }
@@ -266,6 +279,8 @@ open class ShadeService : AccessibilityService(), TileHost {
     /** Covers the dismiss loop in takeOverFromSystemShade, which runs for about 1.5 s. */
     private val REFOCUS_GRACE_MS = 1600L
     private val BLUR_STEPS = 5
+    /** How far the Control Center follows a finger on its swipe strip (1 = pixel for pixel). */
+    private val CC_PULL_GAIN = 1.25f
 
     override fun onInterrupt() {}
 
@@ -293,10 +308,13 @@ open class ShadeService : AccessibilityService(), TileHost {
             com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false)
         }
         applyHandleGeometry()
+        applyNcStripGeometry()
         updateHandle()
     }
 
     override fun onDestroy() {
+        com.hoisly.launcher.statusbar.StatusBarStore.setControlCenterShown(false)
+        try { wm.removeView(ccSwipe) } catch (_: Exception) {}
         runCatching { getSystemService(android.hardware.display.DisplayManager::class.java)?.unregisterDisplayListener(rotationListener) }
         running = null
         com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false)
@@ -305,7 +323,6 @@ open class ShadeService : AccessibilityService(), TileHost {
         try { wm.removeView(handle) } catch (_: Exception) {}
         try { wm.removeView(recents) } catch (_: Exception) {}
         try { wm.removeView(ncStrip) } catch (_: Exception) {}
-        try { wm.removeView(ccSwipe) } catch (_: Exception) {}
         try { wm.removeView(panelRoot) } catch (_: Exception) {}
         owner.destroy()
         scope.cancel()
@@ -370,14 +387,6 @@ open class ShadeService : AccessibilityService(), TileHost {
         for (flag in intArrayOf(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)) {
             val wanted = active.any { it.second.flags and flag == 0 }
             flags = if (wanted) flags and flag.inv() else flags or flag
-        }
-        // The shade owns its own status row. Hide Android's real status bar only while the
-        // Control Center is visible, then restore it as soon as the shade closes.
-        val shadeOwnsStatusBar = ::shadeRoot.isInitialized && shadeRoot.visibility == View.VISIBLE
-        flags = if (shadeOwnsStatusBar) {
-            flags or WindowManager.LayoutParams.FLAG_FULLSCREEN
-        } else {
-            flags and WindowManager.LayoutParams.FLAG_FULLSCREEN.inv()
         }
         panelParams.flags = flags
         panelParams.blurBehindRadius = active.maxOfOrNull { it.second.blurBehindRadius } ?: 0
@@ -737,8 +746,8 @@ open class ShadeService : AccessibilityService(), TileHost {
             }
         }
         updateRecents()
+        updateCcSwipe()
         updateNcStrip()
-        updateControlCenterSwipe()
     }
 
     // region recents strip
@@ -1234,8 +1243,6 @@ open class ShadeService : AccessibilityService(), TileHost {
     private lateinit var ncParams: WindowManager.LayoutParams
     private lateinit var ncStrip: View
     private lateinit var ncStripParams: WindowManager.LayoutParams
-    private lateinit var ccSwipe: View
-    private lateinit var ccSwipeParams: WindowManager.LayoutParams
     private var ncOpenedAt = 0L
     private var ncFrontPkg: String? = null
     /** True from the moment the strip claims a downward swipe until the finger lifts (the strip must not vanish meanwhile). */
@@ -1306,91 +1313,6 @@ open class ShadeService : AccessibilityService(), TileHost {
      * whatever app is in front (TikTok, a game, ...). Sensitivity comes from the Notification Center settings.
      * Taps and other swipes on the strip do nothing (a window cannot pass touches through), so it is kept thin.
      */
-    /**
-     * Right-half top swipe zone for Control Center. The matching Notification Center zone
-     * occupies only the left half, mirroring iOS: pull from left for notifications, right for CC.
-     */
-    @SuppressLint("ClickableViewAccessibility")
-    private fun addControlCenterSwipeWindow() {
-        ccSwipe = View(this)
-        val slop = ViewConfiguration.get(this).scaledTouchSlop
-        var downY = 0f
-        var fired = false
-        ccSwipe.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downY = event.rawY
-                    fired = false
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dy = event.rawY - downY
-                    if (!fired && dy > slop * 1.35f) {
-                        fired = true
-                        onHandleTap()
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    fired = false
-                    true
-                }
-                else -> true
-            }
-        }
-        val screen = realScreen()
-        val half = screen.x / 2
-        val rightHandleClearance = (120f * resources.displayMetrics.density).roundToInt()
-        ccSwipeParams = WindowManager.LayoutParams(
-            (half - rightHandleClearance).coerceAtLeast(1),
-            (NotificationCenterPreferences.state.value.globalStripHeightDp * resources.displayMetrics.density).roundToInt(),
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = half
-            title = "HoislyControlCenterSwipeZone"
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            fitInsetsTypes = 0
-        }
-        ccSwipe.visibility = View.GONE
-        wm.addView(ccSwipe, ccSwipeParams)
-        updateControlCenterSwipe()
-    }
-
-    private fun updateControlCenterSwipe() {
-        if (!::ccSwipe.isInitialized || !::controller.isInitialized) return
-        val halfWidth = (realScreen().x / 2).coerceAtLeast(1)
-        val clearance = (120f * resources.displayMetrics.density).roundToInt()
-        val swipeWidth = (halfWidth - clearance).coerceAtLeast(1)
-        if (ccSwipeParams.width != swipeWidth || ccSwipeParams.x != halfWidth) {
-            ccSwipeParams.width = swipeWidth
-            ccSwipeParams.x = halfWidth
-            try { wm.updateViewLayout(ccSwipe, ccSwipeParams) } catch (_: Exception) {}
-        }
-        val prefs = ControlCenterPreferences.state.value
-        val wantedHeight = (NotificationCenterPreferences.state.value.globalStripHeightDp * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
-        if (ccSwipeParams.height != wantedHeight) {
-            ccSwipeParams.height = wantedHeight
-            try { wm.updateViewLayout(ccSwipe, ccSwipeParams) } catch (_: Exception) {}
-        }
-        val show = prefs.controlCenterEnabled && !keyguard.isKeyguardLocked &&
-            !controller.isOpen && controller.expansion.value < 0.01f && !ncVisible() &&
-            !stripsDisabledInLandscape()
-        val visibility = if (show) View.VISIBLE else View.GONE
-        if (ccSwipe.visibility != visibility) ccSwipe.visibility = visibility
-        if (::ccSwipeParams.isInitialized && ccSwipe.isAttachedToWindow) {
-            val flags = if (show) ccSwipeParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-                else ccSwipeParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            if (flags != ccSwipeParams.flags) {
-                ccSwipeParams.flags = flags
-                try { wm.updateViewLayout(ccSwipe, ccSwipeParams) } catch (_: Exception) {}
-            }
-        }
-    }
-
     @SuppressLint("ClickableViewAccessibility")
     private fun addNcStripWindow() {
         ncStrip = View(this)
@@ -1416,6 +1338,10 @@ open class ShadeService : AccessibilityService(), TileHost {
                         velocity = v * tune.pullGain / screenH,
                     )
                 }
+            }
+            else if (!canceled) {
+                // Not a pull-down: hand the tap / swipe to the app underneath so the strip never steals it.
+                replayIntoApp(downX, downY, e.rawX, e.rawY, e.eventTime - e.downTime)
             }
             t?.recycle()
             tracker = null
@@ -1456,6 +1382,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             }
             true
         }
+        // Left half only: the right half belongs to the Control Center swipe strip.
         ncStripParams = WindowManager.LayoutParams(
             (realScreen().x / 2).coerceAtLeast(1), (NotificationCenterPreferences.state.value.globalStripHeightDp * resources.displayMetrics.density).roundToInt(),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -1464,7 +1391,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            title = "OpNotificationCenterStripLeft"
+            title = "OpNotificationCenterStrip"
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             // Same as the other overlays (baseParams): sit at the real top edge, not below the status bar inset.
             fitInsetsTypes = 0
@@ -1485,11 +1412,14 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (!::ncStripParams.isInitialized || !::ncStrip.isInitialized) return
         val nc = NotificationCenterPreferences.state.value
         val h = (nc.globalStripHeightDp * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+        val w = (realScreen().x / 2).coerceAtLeast(1)
         ncStrip.setBackgroundColor(if (nc.globalShowStrip) 0x40FF3B30 else 0)
-        if (ncStripParams.height != h) {
+        if (ncStripParams.height != h || ncStripParams.width != w) {
             ncStripParams.height = h
+            ncStripParams.width = w
             try { wm.updateViewLayout(ncStrip, ncStripParams) } catch (_: Exception) {}
         }
+        applyCcSwipeGeometry()
     }
 
     private fun ncStripAllowed(): Boolean {
@@ -1505,22 +1435,203 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     private fun updateNcStrip() {
         if (!::ncStrip.isInitialized || !::ncState.isInitialized || !::controller.isInitialized) return
-        val halfWidth = (realScreen().x / 2).coerceAtLeast(1)
-        if (ncStripParams.width != halfWidth) {
-            ncStripParams.width = halfWidth
-            try { wm.updateViewLayout(ncStrip, ncStripParams) } catch (_: Exception) {}
-        }
         val allowed = ncStripAllowed()
         val vis = if (allowed || ncGestureActive) View.VISIBLE else View.GONE
         if (ncStrip.visibility != vis) ncStrip.visibility = vis
         // While the sheet is open the strip must not eat touches meant for it (except mid-gesture, when it holds the finger).
-        val touchable = allowed && (!ncState.visible || ncGestureActive)
+        val touchable = allowed && !replaying && (!ncState.visible || ncGestureActive)
         val flag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         val newFlags = if (touchable || ncGestureActive) ncStripParams.flags and flag.inv() else ncStripParams.flags or flag
         if (newFlags != ncStripParams.flags) {
             ncStripParams.flags = newFlags
             try { wm.updateViewLayout(ncStrip, ncStripParams) } catch (_: Exception) {}
         }
+    }
+
+    // endregion
+
+    // region Control Center swipe strip (right half of the top edge) + touch pass-through
+
+    private lateinit var ccSwipe: View
+    private lateinit var ccSwipeParams: WindowManager.LayoutParams
+    private var ccGestureActive = false
+
+    /** True for a moment while a tap / swipe that landed on a strip (and was not a pull-down) is replayed into the app below. */
+    @Volatile private var replaying = false
+    private val mainHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    private val replayDone = Runnable {
+        replaying = false
+        updateNcStrip()
+        updateCcSwipe()
+    }
+
+    /**
+     * Invisible strip on the right half of the very top edge, the mirror of the Notification Center strip on the
+     * left. A swipe DOWN on it pulls the Control Center in under the finger (same light, one-to-one feel as the
+     * Notification Center); it follows the finger, then settles with a spring. A plain tap on the strip is never
+     * lost: it opens the strip button when it lands on it, or is replayed into the app below.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun addCcSwipeWindow() {
+        ccSwipe = View(this)
+        val slop = ViewConfiguration.get(this).scaledTouchSlop * 0.75f
+        var downX = 0f
+        var downY = 0f
+        var lastY = 0f
+        var claimed = false
+        var ignored = false
+        var tracker: VelocityTracker? = null
+
+        fun maxStage() = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 2f else 1f
+
+        fun finish(e: MotionEvent, canceled: Boolean) {
+            val t = tracker
+            if (claimed) {
+                var v = 0f
+                if (t != null) { t.computeCurrentVelocity(1000); v = t.yVelocity }
+                controller.settle(if (canceled) 0f else v * CC_PULL_GAIN, maxStage())
+            } else if (!canceled) {
+                val moved = kotlin.math.hypot(e.rawX - downX, e.rawY - downY)
+                if (!ignored && moved <= slop && pointInsideHandle(downX, downY)) onHandleTap()
+                else replayIntoApp(downX, downY, e.rawX, e.rawY, e.eventTime - e.downTime)
+            }
+            t?.recycle()
+            tracker = null
+            claimed = false
+            ignored = false
+            ccGestureActive = false
+            updateCcSwipe()
+            updateNcStrip()
+        }
+
+        ccSwipe.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX; downY = e.rawY; lastY = e.rawY
+                    claimed = false; ignored = false
+                    tracker?.recycle()
+                    tracker = VelocityTracker.obtain().also { it.addMovement(e) }
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    tracker?.addMovement(e)
+                    if (!ignored) {
+                        val dx = e.rawX - downX
+                        val dy = e.rawY - downY
+                        if (!claimed && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) {
+                            // Forgiving: a slightly diagonal pull still counts; only upward / clearly sideways gives up.
+                            if (dy > slop * 0.5f && dy > kotlin.math.abs(dx) * 0.6f) {
+                                claimed = true
+                                ccGestureActive = true
+                                lastY = downY
+                                ShadeBackdrop.sample(this@ShadeService)
+                                tiles.refresh()
+                            } else if (dy < 0f || kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2f) ignored = true
+                        }
+                        if (claimed) {
+                            controller.dragBy((e.rawY - lastY) * CC_PULL_GAIN, maxStage())
+                            lastY = e.rawY
+                        }
+                    }
+                }
+                MotionEvent.ACTION_UP -> finish(e, canceled = false)
+                MotionEvent.ACTION_CANCEL -> finish(e, canceled = true)
+            }
+            true
+        }
+        ccSwipeParams = WindowManager.LayoutParams(
+            (realScreen().x / 2).coerceAtLeast(1),
+            (NotificationCenterPreferences.state.value.globalStripHeightDp * resources.displayMetrics.density).roundToInt().coerceAtLeast(1),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            title = "HoislyCcSwipe"
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            fitInsetsTypes = 0
+        }
+        ccSwipe.visibility = View.GONE
+        ccSwipe.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { v.post { updateCcSwipe() } }
+            override fun onViewDetachedFromWindow(v: View) {}
+        })
+        wm.addView(ccSwipe, ccSwipeParams)
+        applyCcSwipeGeometry()
+        updateCcSwipe()
+    }
+
+    private fun applyCcSwipeGeometry() {
+        if (!::ccSwipeParams.isInitialized || !::ccSwipe.isInitialized) return
+        val nc = NotificationCenterPreferences.state.value
+        val h = (nc.globalStripHeightDp * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+        val w = (realScreen().x / 2).coerceAtLeast(1)
+        ccSwipe.setBackgroundColor(if (nc.globalShowStrip) 0x400A84FF else 0)
+        if (ccSwipeParams.height != h || ccSwipeParams.width != w) {
+            ccSwipeParams.height = h
+            ccSwipeParams.width = w
+            try { wm.updateViewLayout(ccSwipe, ccSwipeParams) } catch (_: Exception) {}
+        }
+    }
+
+    private fun ccSwipeAllowed(): Boolean {
+        if (!ControlCenterPreferences.state.value.controlCenterEnabled || stripsDisabledInLandscape()) return false
+        if (keyguard.isKeyguardLocked) return false
+        if (controller.isOpen || controller.expansion.value >= 0.01f) return false
+        if (ncVisible() || switcherState.shown) return false
+        return true
+    }
+
+    private fun updateCcSwipe() {
+        if (!::ccSwipe.isInitialized || !::controller.isInitialized) return
+        val allowed = ccSwipeAllowed()
+        val vis = if (allowed || ccGestureActive) View.VISIBLE else View.GONE
+        if (ccSwipe.visibility != vis) ccSwipe.visibility = vis
+        val touchable = (allowed && !replaying) || ccGestureActive
+        val flag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        val newFlags = if (touchable) ccSwipeParams.flags and flag.inv() else ccSwipeParams.flags or flag
+        if (newFlags != ccSwipeParams.flags) {
+            ccSwipeParams.flags = newFlags
+            try { wm.updateViewLayout(ccSwipe, ccSwipeParams) } catch (_: Exception) {}
+        }
+    }
+
+    /** True when a screen point falls on the (visible) Control Center tap strip, which sits partly under the swipe strip. */
+    private fun pointInsideHandle(x: Float, y: Float): Boolean {
+        if (!::handle.isInitialized || handle.visibility != View.VISIBLE || !handle.isAttachedToWindow) return false
+        val loc = IntArray(2)
+        handle.getLocationOnScreen(loc)
+        return x >= loc[0] && x <= loc[0] + handle.width && y >= loc[1] && y <= loc[1] + handle.height
+    }
+
+    /**
+     * A strip window cannot pass a touch through, so a tap or swipe that is not a pull-down is replayed into
+     * whatever is underneath: the strips turn untouchable for a moment and the same stroke is injected again.
+     * That is what lets the strips sit over an app's top edge without ever blocking it.
+     */
+    private fun replayIntoApp(x0: Float, y0: Float, x1: Float, y1: Float, elapsedMs: Long) {
+        replaying = true
+        updateNcStrip()
+        updateCcSwipe()
+        mainHandler.removeCallbacks(replayDone)
+        mainHandler.postDelayed({
+            val duration = elapsedMs.coerceIn(1L, 1500L)
+            val ok = try {
+                val path = android.graphics.Path().apply {
+                    moveTo(x0, y0)
+                    if (kotlin.math.hypot(x1 - x0, y1 - y0) > 4f) lineTo(x1, y1)
+                }
+                val gesture = GestureDescription.Builder()
+                    .addStroke(GestureDescription.StrokeDescription(path, 0L, duration))
+                    .build()
+                dispatchGesture(gesture, object : GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) { mainHandler.post(replayDone) }
+                    override fun onCancelled(gestureDescription: GestureDescription?) { mainHandler.post(replayDone) }
+                }, null)
+            } catch (_: Throwable) { false }
+            // Safety net: the strips must never stay untouchable if the callback does not arrive.
+            mainHandler.postDelayed(replayDone, if (ok) duration + 800L else 0L)
+        }, 24L)
     }
 
     // endregion

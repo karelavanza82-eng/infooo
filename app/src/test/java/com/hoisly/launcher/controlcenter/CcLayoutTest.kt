@@ -30,17 +30,20 @@ class CcLayoutTest {
     }
 
     @Test
-    fun mainPageMatchesTheIosControlCenterReference() {
+    fun mainPageMatchesTheReference() {
         val main = CcPresets.get(CcLayout.Hiosly).items.filter { it.page == 0 }
-        assertEquals(1, main.count { it.kind == ItemKind.Connectivity })
-        assertEquals(1, main.count { it.kind == ItemKind.MediaWide })
+        // Top row of the iOS 26 reference: the 2x2 connectivity block on the left, Now Playing on the right.
+        assertEquals(1, main.count { it.kind == ItemKind.Connectivity && it.x == 34f && it.y == 70f })
+        assertEquals(1, main.count { it.kind == ItemKind.MediaCompact && it.x == 187f && it.y == 70f })
+        // Both sliders sit in the right column, as a pair.
         assertEquals(1, main.count { it.kind == ItemKind.Brightness })
         assertEquals(1, main.count { it.kind == ItemKind.Volume })
-        assertEquals(listOf("rotlock", "mirror", "flashlight", "timer", "calculator", "camera", "qr"),
-            main.filter { it.kind == ItemKind.Round }.map { it.tile })
+        // Rotation lock + screen mirroring beside the sliders, Focus underneath them, then the shortcut row and QR.
+        assertEquals(
+            listOf("rotlock", "mirror", "flashlight", "timer", "calculator", "camera", "qr"),
+            main.filter { it.kind == ItemKind.Round }.map { it.tile },
+        )
         assertEquals(listOf("dnd"), main.filter { it.kind == ItemKind.Pill }.map { it.tile })
-        assertTrue("the connectivity module is in the upper-left", main.any { it.kind == ItemKind.Connectivity && it.x == 34f && it.y == 60f })
-        assertTrue("the media card is in the upper-right", main.any { it.kind == ItemKind.MediaWide && it.x == 187f && it.y == 60f })
     }
 
     @Test

@@ -7,6 +7,8 @@ import android.os.SystemClock
 import android.view.Display
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import com.hoisly.launcher.ui.glass.WallpaperBlur
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +27,13 @@ val LocalShadeLight = staticCompositionLocalOf { false }
 object ShadeBackdrop {
     private val mutable = MutableStateFlow(0.15f)
     val luminance: StateFlow<Float> = mutable
+
+    /**
+     * Small copy of what was really on screen just before the shade opened (app, game, home...). Used as the
+     * backdrop on devices without cross-window blur, instead of a static wallpaper picture.
+     */
+    private val mutableSnapshot = MutableStateFlow<ImageBitmap?>(null)
+    val snapshot: StateFlow<ImageBitmap?> = mutableSnapshot
 
     private val worker by lazy { Executors.newSingleThreadExecutor() }
     @Volatile private var busy = false
@@ -64,6 +73,12 @@ object ShadeBackdrop {
             val soft = hardware.copy(Bitmap.Config.ARGB_8888, false)
             hardware.recycle()
             try {
+                // Keep a small live copy of the real screen for the no-window-blur fallback backdrop.
+                runCatching {
+                    val sw = (soft.width / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
+                    val sh = (soft.height / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
+                    mutableSnapshot.value = Bitmap.createScaledBitmap(soft, sw, sh, true).asImageBitmap()
+                }
                 val w = soft.width
                 val h = soft.height
                 val row = IntArray(w)
@@ -103,6 +118,7 @@ object ShadeBackdrop {
 
     const val LIGHT_ABOVE = 0.60f
     private const val STEP = 24
+    private const val SNAPSHOT_DOWNSCALE = 8
     private const val MIN_INTERVAL_MS = 400L
 }
 

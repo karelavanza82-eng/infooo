@@ -198,12 +198,25 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
 
     // Fallback source for devices without Android cross-window blur. Keep this image sharp here;
     // the Compose blur modifier below applies the user's live intensity (including a true 0 dp).
-    val glassSource by produceState<GlassSource?>(initialValue = null, ctx, wallpaperVersion, activeGlassMode) {
+    val wallpaperSource by produceState<GlassSource?>(initialValue = null, ctx, wallpaperVersion, activeGlassMode) {
         value = try {
             val sharp = if (activeGlassMode == GlassMode.Liquid) WallpaperBlur.loadPreview(ctx) else null
             WallpaperBlur.load(ctx, sharp)
         } catch (_: Throwable) { null }
     }
+
+    // Real-time backdrop: with cross-window blur the window itself blurs the live app behind it every frame.
+    // Without it, the backdrop is a snapshot of the real screen taken at the moment of opening; the static
+    // wallpaper picture is only the last resort. Glass tiles never sample the wallpaper: they stay translucent
+    // so what is really behind the shade shines through them.
+    val screenSnapshot by ShadeBackdrop.snapshot.collectAsState()
+    // Real status-bar height: the shade draws its own status row at the top of its panel (see below).
+    val statusBarDp = remember(ctx) {
+        val id = ctx.resources.getIdentifier("status_bar_height", "dimen", "android")
+        val px = if (id != 0) ctx.resources.getDimensionPixelSize(id) else 0
+        (if (px > 0) px / ctx.resources.displayMetrics.density else 26f).coerceIn(20f, 56f)
+    }
+    val glassSource: GlassSource? = null
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -248,7 +261,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 // 0% means a fully transparent shade background (show the real app/wallpaper
                 // underneath), not a sharp wallpaper image. Above 0%, use Android's live
                 // cross-window blur when available, or blur the wallpaper fallback below.
-                val backdropImage = glassSource?.image
+                val backdropImage = if (blurEnabled) null else (screenSnapshot ?: wallpaperSource?.image)
                 if (!blurEnabled && ccPrefs.blurIntensity > 0f && backdropImage != null) {
                     Image(
                         backdropImage, null, contentScale = ContentScale.Crop,
@@ -327,7 +340,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     // No offscreen buffer for the whole panel: alpha is applied per draw call,
                                     // far cheaper with dozens of glass tiles.
                                     compositingStrategy = CompositingStrategy.ModulateAlpha
-                                },
+                                }
+                                // Tall status bars (camera cut-outs) push the tiles down so the status row never overlaps them.
+                                .padding(top = if (landscape) 0.dp else (statusBarDp - 26f).coerceAtLeast(0f).dp),
                         ) {
                             Box(
                                 // Landscape: the main page uses the whole width itself; the other pages are a centred column.
@@ -382,6 +397,21 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                             if (landscape) PageRail(page, true) { goToPage(it) }
                         }
                     }
+                }
+                // The status bar moves WITH the Control Center: this row is part of the shade, so it rides down with
+                // the panel while it is pulled, and sits at the top of the Control Center once open. The fixed bar
+                // at the screen top steps aside (StatusBarStore.controlCenterShown) instead of staying over it.
+                if (!landscape && sidePager.currentPage == 1) {
+                    IosStatusRow(
+                        Modifier.align(Alignment.TopCenter).width((360f - 56f).u).height(statusBarDp.dp)
+                            .graphicsLayer {
+                                val o = controller.expansion.value.coerceIn(0f, 1f)
+                                val eased = 1f - (1f - o) * (1f - o) * (1f - o)
+                                alpha = frac(o, 0.04f, 0.22f)
+                                translationY = -(1f - eased) * 56f * pxPerU + ccPrefs.offsetY * pxPerU
+                                compositingStrategy = CompositingStrategy.ModulateAlpha
+                            },
+                    )
                 }
                 // Long-press on any tile: it zooms into its own glass panel (above the pages, below nothing).
                 TileZoomOverlay(tileZoom)
@@ -634,7 +664,7 @@ private fun ConnectivityPage(states: Map<String, TileUi>, tiles: TileRepository,
  */
 @Composable
 private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
-    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.Apps, Icons.Rounded.CellTower, Icons.Rounded.Settings)
+    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.MusicNote, Icons.Rounded.CellTower, Icons.Rounded.Settings)
     // Icon centres and the rail's top edge, all in root coordinates.
     val centers = remember { FloatArray(icons.size) }
     val railTop = remember { FloatArray(1) }

@@ -5,5 +5,6 @@
     android:accessibilityFlags="flagDefault"
     android:canRetrieveWindowContent="false"
     android:canTakeScreenshot="true"
+    android:canPerformGestures="true"
     android:notificationTimeout="100"
     android:description="@string/cc_a11y_description" />

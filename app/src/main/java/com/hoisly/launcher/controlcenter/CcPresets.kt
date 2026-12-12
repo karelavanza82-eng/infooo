@@ -48,46 +48,38 @@ object CcPresets {
     private const val R = 187f
 
     /**
-     * iOS Control Center reference layout:
-     * - top: connectivity cluster at left and Now Playing card at right
-     * - middle: rotation lock + screen mirroring on the left, brightness + volume sliders on the right
-     * - lower: Focus pill, four round controls, then QR scanner
-     * The + button is always rendered on this main page by PresetCanvas.
+     * Copied from the reference control center:
+     *  - left: four wide tiles (Wi-Fi, Bluetooth, Cellular, share) next to Now Playing and the two sliders
+     *  - a row of four round shortcuts
+     *  - three rows of two wide tiles
+     * Page 1 is empty on purpose: everything the user adds with + lands there.
      */
     private val hiosly = CcPreset(
-        CcLayout.Hiosly, "Konektivitas dan musik di atas, slider vertikal, Focus, dan shortcut bulat", topButtons = true,
+        CcLayout.Hiosly, "Konektivitas 2x2 dan musik di atas, dua slider, fokus, lalu tombol bulat (senter, timer, kalkulator, kamera, QR)", topButtons = true,
         items = listOf(
-            // Top modules: 2x2 connectivity and Now Playing.
-            CcItem(ItemKind.Connectivity, L, 60f, 138f, 138f),
-            CcItem(ItemKind.MediaWide, R, 60f, 138f, 138f),
-
-            // Second band: two round controls on the left, vertical sliders on the right.
-            round("rotlock", L, 218f),
-            round("mirror", 110f, 218f),
-            CcItem(ItemKind.Brightness, R, 218f, 65f, 145f),
-            CcItem(ItemKind.Volume, 263f, 218f, 65f, 145f),
-
-            // Focus and the quick actions row, matching the reference order.
-            pill("dnd", L, 300f, 62f),
-            round("flashlight", L, 380f),
-            round("timer", 110f, 380f),
-            round("calculator", 187f, 380f),
-            round("camera", 263f, 380f),
-            round("qr", L, 456f),
-
-            // Extra shortcut page remains available for overflow; the main page owns the + button.
+            // ---- page 0: same arrangement as the iOS 26 reference photo ----------------
+            CcItem(ItemKind.Connectivity, L, 70f, 138f, 138f),
+            CcItem(ItemKind.MediaCompact, R, 70f, 138f, 138f),
+            round("rotlock", L, 216f), round("mirror", L + 76f, 216f),
+            pill("dnd", L, 286f, 62f),
+            CcItem(ItemKind.Brightness, R, 216f, 65f, 132f),
+            CcItem(ItemKind.Volume, R + 73f, 216f, 65f, 132f),
+            round("flashlight", 34f, 364f), round("timer", 110f, 364f), round("calculator", 187f, 364f), round("camera", 263f, 364f),
+            round("qr", 34f, 440f),
+            // ---- page 1: empty slots, filled from "Atur Control Center" (+) ---------------
             round(null, 34f, 70f, 1), round(null, 110f, 70f, 1), round(null, 187f, 70f, 1), round(null, 263f, 70f, 1),
             round(null, 34f, 146f, 1), round(null, 110f, 146f, 1), round(null, 187f, 146f, 1), round(null, 263f, 146f, 1),
             round(null, 34f, 222f, 1), round(null, 110f, 222f, 1), round(null, 187f, 222f, 1), round(null, 263f, 222f, 1),
             round(null, 34f, 298f, 1), round(null, 110f, 298f, 1), round(null, 187f, 298f, 1), round(null, 263f, 298f, 1),
             pill(null, L, 382f, page = 1), pill(null, R, 382f, page = 1),
             pill(null, L, 452f, page = 1), pill(null, R, 452f, page = 1),
+            pill(null, L, 522f, page = 1), pill(null, R, 522f, page = 1),
         ),
     )
 
     val all: List<CcPreset> = listOf(hiosly)
 
-    fun get(layout: CcLayout): CcPreset = all.first { it.layout == layout }
+    fun get(layout: CcLayout): CcPreset = all.firstOrNull { it.layout == layout } ?: all.first()
 
     /** Every tile the layout shows, so the shade keeps their state fresh. */
     val allTileIds: List<String> = all.flatMap { p -> p.items.mapNotNull { it.tile } }.distinct()

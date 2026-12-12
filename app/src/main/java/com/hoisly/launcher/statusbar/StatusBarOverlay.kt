@@ -81,6 +81,9 @@ class StatusBarOverlay(
                 StatusBarStore.landscapeGesture.collect { landscapeGestureActive = it; updateVisibility() }
             },
             scope.launch {
+                StatusBarStore.controlCenterShown.collect { controlCenterShownState = it; updateVisibility() }
+            },
+            scope.launch {
                 LockScreenPreferences.aodActiveState.collect { updateVisibility() }
             },
         )
@@ -132,6 +135,7 @@ class StatusBarOverlay(
     private var shadeOpenState = false
     private var keyguardState = false
     private var landscapeGestureActive = false
+    private var controlCenterShownState = false
 
     private fun apply(next: StatusBarPreferences) {
         prefs = next
@@ -195,7 +199,7 @@ class StatusBarOverlay(
         val landscape = service.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         // In landscape the custom bar stays hidden at rest, but is revealed while the user
         // pulls down from the top edge. The native icons remain hidden to avoid duplication.
-        val show = screenOnState &&
+        val show = screenOnState && !controlCenterShownState &&
             (!shadeOpenState || keyguardState || (landscape && landscapeGestureActive)) &&
             (!landscape || !prefs.hideInLandscape || landscapeGestureActive)
         val aod = LockScreenPreferences.aodActive

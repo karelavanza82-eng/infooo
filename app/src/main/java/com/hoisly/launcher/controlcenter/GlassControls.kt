@@ -44,8 +44,10 @@ internal fun GlassSlider(
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
     val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
     val trackHeight = 16.dp
-    val thumb = 28.dp
-    BoxWithConstraints(modifier.fillMaxWidth().height(thumb + 8.dp)) {
+    // Same pill-shaped thumb as the Hoisly switch (37 x 24 dp), not a perfect circle.
+    val thumb = 37.dp
+    val thumbHeight = 24.dp
+    BoxWithConstraints(modifier.fillMaxWidth().height(thumbHeight + 12.dp)) {
         val totalWidth = maxWidth
         val widthPx = with(LocalDensity.current) { totalWidth.toPx() }
         val thumbPx = with(LocalDensity.current) { thumb.toPx() }
@@ -54,7 +56,7 @@ internal fun GlassSlider(
             return valueRange.start + ((x - thumbPx / 2f) / usable).coerceIn(0f, 1f) * span
         }
         Box(
-            Modifier.fillMaxWidth().height(thumb + 8.dp)
+            Modifier.fillMaxWidth().height(thumbHeight + 12.dp)
                 .pointerInput(valueRange) { detectTapGestures { current(valueAt(it.x)) } }
                 .pointerInput(valueRange) { detectDragGestures { change, _ -> change.consume(); current(valueAt(change.position.x)) } },
         ) {
@@ -73,7 +75,7 @@ internal fun GlassSlider(
             Box(
                 Modifier.align(androidx.compose.ui.Alignment.CenterStart)
                     .offset { androidx.compose.ui.unit.IntOffset(((widthPx - thumbPx) * fraction).roundToInt(), 0) }
-                    .size(thumb)
+                    .size(width = thumb, height = thumbHeight)
                     .glass(CircleShape, tint = Color.White.copy(alpha = 0.42f), profile = GlassProfile.SmallButton),
             )
         }

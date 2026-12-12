@@ -164,7 +164,6 @@ private fun Content(onClose: () -> Unit) {
                             TileLayoutStore.save(ctx, current.copy(grid = current.grid - id))
                         } else if (current.grid.size < TileLayoutStore.MAX_GRID) {
                             TileLayoutStore.save(ctx, current.copy(grid = current.grid + id))
-                            onClose()
                         }
                     }
                 }

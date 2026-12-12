@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,9 +65,11 @@ import com.hoisly.launcher.ui.theme.Motion
 private object ControlStyle {
     val Track = Color.White.copy(alpha = 0.18f)
     val SliderTrackHeight = 4.dp
-    val SliderKnobWidth = 26.dp
-    val SliderKnobHeight = 26.dp
-    const val SLIDER_PRESSED_SCALE = 1.15f
+    // The knob has the shape of the Hoisly switch thumb (37 x 24 dp, not a perfect circle) and stretches the same
+    // elastic way while it is held and dragged (x1.55, like the switch / Glasmio slider thumb).
+    val SliderKnobWidth = 37.dp
+    val SliderKnobHeight = 24.dp
+    const val SLIDER_PRESSED_SCALE = 1.55f
     val SegmentHeight = 36.dp
     val PrimaryButtonHeight = 52.dp
     val SegmentTrack = Color.White.copy(alpha = 0.10f)
@@ -101,14 +104,19 @@ fun IosSlider(
     val onFinished by rememberUpdatedState(onValueChangeFinished)
     val onCancelled by rememberUpdatedState(onValueChangeCancelled)
     var dragging by remember { mutableStateOf(false) }
-    val knobScale by animateFloatAsState(if (dragging) ControlStyle.SLIDER_PRESSED_SCALE else 1f, Motion.press(), label = "sliderKnob")
+    val knobScale by animateFloatAsState(
+        if (dragging) ControlStyle.SLIDER_PRESSED_SCALE else 1f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 420f),
+        label = "sliderKnob",
+    )
     val knob = thumbSize
+    val knobHeight = ControlStyle.SliderKnobHeight
     val accent = if (color.isSpecified) color else LocalAccent.current.primary
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(32.dp)
+            .height(40.dp)
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .progressSemantics(value, valueRange)
             .semantics {
@@ -159,10 +167,10 @@ fun IosSlider(
         Box(
             Modifier
                 .offset(x = travel * fraction)
-                .size(knob)
+                .size(width = knob, height = knobHeight)
                 .graphicsLayer { scaleX = knobScale; scaleY = knobScale }
-                .shadow(3.dp, CircleShape)
-                .background(Color.White, CircleShape),
+                .shadow(3.dp, RoundedCornerShape(50))
+                .background(Color.White, RoundedCornerShape(50)),
         )
     }
 }

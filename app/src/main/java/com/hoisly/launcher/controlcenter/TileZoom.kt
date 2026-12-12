@@ -191,8 +191,6 @@ fun TileZoomOverlay(state: TileZoomState) {
                         }
                         when (tile.id) {
                             "bt" -> BluetoothBody(ctx)
-                            "wifi" -> WifiBody(ctx)
-                            "cell" -> MobileDataBody(ctx)
                             "flashlight" -> TorchBody(ctx, active) { spec.onToggle(); activeOverride = !active }
                             else -> GenericBody(tile, active) { spec.onToggle(); if (!tile.stateless) activeOverride = !active else state.close() }
                         }
@@ -329,81 +327,6 @@ private fun GenericBody(tile: TileUi, active: Boolean, onAction: () -> Unit) {
             color = if (active && !tile.stateless) G.ink else Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
         )
     }
-}
-
-@Composable
-private fun WifiBody(ctx: Context) {
-    val wifi = remember { ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager }
-    val connectivity = remember { ctx.getSystemService(android.net.ConnectivityManager::class.java) }
-    val enabled = remember { wifi?.isWifiEnabled == true }
-    val ssid = remember {
-        try {
-            wifi?.connectionInfo?.ssid?.removeSurrounding("\"")?.takeIf {
-                it.isNotBlank() && it != "<unknown ssid>" && it != "0x"
-            } ?: "Tidak terhubung"
-        } catch (_: Throwable) { "Tidak terhubung" }
-    }
-    val connected = remember {
-        try {
-            connectivity?.getNetworkCapabilities(connectivity.activeNetwork)
-                ?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
-        } catch (_: Throwable) { false }
-    }
-    Text("Wi-Fi", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-    Text(
-        when {
-            !enabled -> "Wi-Fi mati"
-            connected -> "Terhubung ke $ssid"
-            else -> "Tidak terhubung"
-        },
-        color = Color.White.copy(alpha = 0.76f), fontSize = 14.sp,
-    )
-    Box(
-        Modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp), G.fillDeep, GlassProfile.Button).padding(14.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Jaringan saat ini", color = Color.White.copy(alpha = 0.62f), fontSize = 12.sp)
-            Text(if (connected) ssid else "Pilih jaringan Wi-Fi dari pengaturan Internet",
-                color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Text(if (enabled) "Wi-Fi aktif" else "Wi-Fi nonaktif",
-                color = Color.White.copy(alpha = 0.66f), fontSize = 12.sp)
-        }
-    }
-    Text(
-        "Ketuk Pengaturan lainnya untuk melihat jaringan yang tersedia, menyambungkan Wi-Fi, atau mengganti jaringan.",
-        color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp, lineHeight = 18.sp,
-    )
-}
-
-@Composable
-private fun MobileDataBody(ctx: Context) {
-    val cm = remember { ctx.getSystemService(android.net.ConnectivityManager::class.java) }
-    val tm = remember { ctx.getSystemService(android.telephony.TelephonyManager::class.java) }
-    val cellular = remember {
-        try {
-            cm?.getNetworkCapabilities(cm.activeNetwork)
-                ?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true
-        } catch (_: Throwable) { false }
-    }
-    val carrier = remember {
-        try { tm?.networkOperatorName?.takeIf { it.isNotBlank() } ?: "Operator tidak diketahui" }
-        catch (_: Throwable) { "Operator tidak diketahui" }
-    }
-    Text("Data Seluler", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-    Text(if (cellular) "Jaringan seluler sedang digunakan" else "Tidak ada koneksi data seluler aktif",
-        color = Color.White.copy(alpha = 0.76f), fontSize = 14.sp)
-    Box(Modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp), G.fillDeep, GlassProfile.Button).padding(14.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Operator", color = Color.White.copy(alpha = 0.62f), fontSize = 12.sp)
-            Text(carrier, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Text(if (cellular) "Terhubung" else "Tidak terhubung",
-                color = Color.White.copy(alpha = 0.66f), fontSize = 12.sp)
-        }
-    }
-    Text(
-        "Pengaktifan data seluler dapat dibatasi oleh Android dan izin operator. Gunakan Pengaturan lainnya untuk mengelola SIM dan jaringan.",
-        color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp, lineHeight = 18.sp,
-    )
 }
 
 @Composable
