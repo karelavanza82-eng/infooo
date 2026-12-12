@@ -60,14 +60,8 @@ import com.hoisly.launcher.ui.theme.Haptics
 import com.hoisly.launcher.ui.theme.LocalAccent
 import com.hoisly.launcher.ui.theme.Motion
 
-/** Sizes of the iOS controls (Apple HIG): 51×31 switches and sliders with a round knob. */
+/** Sizes of the iOS controls (Apple HIG): sliders with a round knob. */
 private object ControlStyle {
-    val SwitchWidth = 51.dp
-    val SwitchHeight = 31.dp
-    val KnobInset = 2.dp
-    val KnobWidth = 27.dp
-    /** The knob stretches a little while held, like on iOS. */
-    val KnobPressedWidth = 33.dp
     val Track = Color.White.copy(alpha = 0.18f)
     val SliderTrackHeight = 4.dp
     val SliderKnobWidth = 26.dp
@@ -80,40 +74,10 @@ private object ControlStyle {
     val ButtonSize = 44.dp
 }
 
-/** iOS switch: a pill in the accent color with a round knob that stretches while held. */
+/** Kept as the single entry point used by every settings row; rendered by [GlassSwitch]. */
 @Composable
 fun IosSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
-    val toggle = withToggleHaptic(onCheckedChange)
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val progress by animateFloatAsState(if (checked) 1f else 0f, Motion.control(), label = "switch")
-    val knobWidth by animateDpAsState(
-        if (pressed) ControlStyle.KnobPressedWidth else ControlStyle.KnobWidth,
-        Motion.press(),
-        label = "switchKnob",
-    )
-    val onColor = LocalAccent.current.switchOn
-    Box(
-        Modifier
-            .size(ControlStyle.SwitchWidth, ControlStyle.SwitchHeight)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
-            .background(lerp(ControlStyle.Track, onColor, progress), CircleShape)
-            .clickable(interaction, indication = null, enabled = enabled) { toggle(!checked) }
-            .padding(ControlStyle.KnobInset),
-    ) {
-        Box(
-            Modifier
-                .offset {
-                    // Read in the layout phase: the animation doesn't recompose the switch.
-                    val travel = (ControlStyle.SwitchWidth - ControlStyle.KnobInset * 2 - knobWidth).toPx()
-                    IntOffset((travel * progress).toInt(), 0)
-                }
-                .width(knobWidth)
-                .fillMaxHeight()
-                .shadow(3.dp, CircleShape)
-                .background(Color.White, CircleShape),
-        )
-    }
+    GlassSwitch(checked, onCheckedChange, enabled = enabled, onTintColor = LocalAccent.current.switchOn)
 }
 
 /**

@@ -40,8 +40,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
@@ -60,31 +58,11 @@ import androidx.compose.ui.unit.sp
 import com.akira.island.core.tr
 import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.glass
+import com.hoisly.launcher.ui.settings.GlassSwitch
 
 @Composable
 fun IslandSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
-    Switch(
-        checked = checked,
-        onCheckedChange = onChange,
-        enabled = enabled,
-        thumbContent = {
-            Icon(
-                if (checked) Icons.Rounded.Check else Icons.Rounded.Close,
-                contentDescription = null,
-                modifier = Modifier.size(SwitchDefaults.IconSize),
-            )
-        },
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = Ui.OnPrimary,
-            checkedTrackColor = Ui.Primary,
-            checkedIconColor = Ui.Primary,
-            checkedBorderColor = Ui.Primary,
-            uncheckedThumbColor = Ui.Outline,
-            uncheckedTrackColor = Ui.Bg,
-            uncheckedBorderColor = Ui.Outline,
-            uncheckedIconColor = Ui.Bg,
-        ),
-    )
+    GlassSwitch(checked, onChange, enabled = enabled, onTintColor = Ui.Primary)
 }
 
 /** Страница: крупный заголовок, кнопка «назад» и действие справа. */

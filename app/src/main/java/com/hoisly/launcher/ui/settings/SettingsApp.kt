@@ -69,6 +69,7 @@ fun SettingsApp(vm: SettingsViewModel, actions: SettingsActions, initialRoute: S
     val density = LocalDensity.current
     val textScale = LocalSettingsState.current.settingsTextScale
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * textScale)) {
+    GlasmioSettingsTheme {
     AnimatedContent(
         targetState = stack,
         contentKey = { it.last() },
@@ -122,6 +123,7 @@ fun SettingsApp(vm: SettingsViewModel, actions: SettingsActions, initialRoute: S
             SettingsRoute.HomeSetups -> HomeSetupsScreen(vm, back)
             SettingsRoute.Keyboard -> KeyboardSettingsScreen(back)
         }
+    }
     }
     }
 }

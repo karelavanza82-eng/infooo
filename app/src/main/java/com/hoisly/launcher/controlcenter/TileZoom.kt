@@ -25,7 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import com.hoisly.launcher.ui.settings.GlassSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -186,7 +186,7 @@ fun TileZoomOverlay(state: TileZoomState) {
                                 )
                             }
                             if (!tile.stateless) {
-                                Switch(checked = active, onCheckedChange = { spec.onToggle(); activeOverride = !active })
+                                GlassSwitch(checked = active, onCheckedChange = { spec.onToggle(); activeOverride = !active })
                             }
                         }
                         when (tile.id) {

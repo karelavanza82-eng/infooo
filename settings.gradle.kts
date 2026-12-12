@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "Hoisly Launcher"
-include(":app", ":keyboard")
+include(":app", ":keyboard", ":glasmio-core", ":glasmio-glass", ":glasmio-icons", ":glasmio-ui", ":glasmio-scaffold")

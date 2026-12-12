@@ -48,6 +48,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hoisly.launcher.settings.LocalSettingsState
+import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.ui.GlasmioGroupedTableFooter
+import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
+import io.github.neoruaa.glasmio.ui.glasmioGroupedListBackground
 import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.glass.glass
@@ -76,13 +81,13 @@ object SettingsStyle {
     val Pressed = Color.White.copy(alpha = 0.10f)
     val Destructive = Tokens.Destructive
 
-    val CardShape = ContinuousRoundedShape(32.dp)
-    val RowHeight = 66.dp
-    val RowPadding = 20.dp
-    val IconTileSize = 42.dp
-    val IconTileGap = 16.dp
-    val TitleSize = 19.sp
-    val ValueSize = 18.sp
+    val CardShape = ContinuousRoundedShape(26.dp)
+    val RowHeight = 52.dp
+    val RowPadding = 16.dp
+    val IconTileSize = 30.dp
+    val IconTileGap = 14.dp
+    val TitleSize = 17.sp
+    val ValueSize = 17.sp
     val SubtitleSize = 15.sp
 
     /** iOS system colors (dark appearance) for the icon tiles in front of rows. */
@@ -124,10 +129,11 @@ fun SettingsCard(modifier: Modifier = Modifier, content: @Composable () -> Unit)
     // Separator positions (y, inset) found while placing the rows; read only in the draw phase.
     var separators by remember { mutableStateOf(emptyList<Pair<Int, Int>>()) }
     val glassStyle = LocalGlassStyle.current
+    val separatorColor = if (surface == SettingsSurface.Glass) LocalGlassColors.current.separator else SettingsStyle.Separator
     val background = if (surface == SettingsSurface.Glass) {
         // Follows the glass style chosen for the launcher (Liquid or Frosted): the settings are
         // transparent panes of the same glass. The darkness of the page behind (UI Lab) keeps text legible.
-        Modifier.glass(SettingsStyle.CardShape, tint = SettingsStyle.CardTint)
+        Modifier.glasmioGroupedListBackground()
     } else {
         Modifier
             .background(SettingsStyle.SolidCard, SettingsStyle.CardShape)
@@ -144,7 +150,7 @@ fun SettingsCard(modifier: Modifier = Modifier, content: @Composable () -> Unit)
                     drawContent()
                     val thickness = 1f
                     separators.forEach { (y, inset) ->
-                        drawRect(SettingsStyle.Separator, Offset(inset.toFloat(), y - thickness / 2), Size(size.width - inset, thickness))
+                        drawRect(separatorColor, Offset(inset.toFloat(), y - thickness / 2), Size(size.width - inset, thickness))
                     }
                 },
         ) { measurables, constraints ->
@@ -170,34 +176,22 @@ fun SettingsCard(modifier: Modifier = Modifier, content: @Composable () -> Unit)
     }
 }
 
-/** Small title above a card. */
+/** Small title above a card, in Glasmio's grouped-list section style. */
 @Composable
 fun SectionHeader(text: String) {
-    Text(
-        text = text,
-        color = SettingsStyle.SectionLabel,
-        fontSize = 17.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(start = SettingsStyle.RowPadding, end = SettingsStyle.RowPadding, top = 32.dp, bottom = 10.dp),
-    )
+    GlasmioSectionTitle(text, Modifier.padding(top = 12.dp))
 }
 
 /** Gray explanatory text under a card. */
 @Composable
 fun SectionFooter(text: String) {
-    Text(
-        text = text,
-        color = SettingsStyle.SecondaryText,
-        fontSize = 14.5.sp,
-        lineHeight = 20.sp,
-        modifier = Modifier.padding(start = SettingsStyle.RowPadding, end = SettingsStyle.RowPadding, top = 10.dp),
-    )
+    GlasmioGroupedTableFooter(text)
 }
 
 /** Empty space between two cards that need no title, like the groups of the iOS Settings list. */
 @Composable
 fun SectionGap() {
-    Spacer(Modifier.height(32.dp))
+    Spacer(Modifier.height(20.dp))
 }
 
 /** A clickable row that highlights while pressed, like iOS table cells. */
@@ -227,26 +221,17 @@ fun SettingsRow(
  */
 @Composable
 fun IconTile(icon: ImageVector, @Suppress("UNUSED_PARAMETER") color: Color, modifier: Modifier = Modifier) {
-    val settings = LocalSettingsState.current
-    val shape = ContinuousRoundedShape(SettingsStyle.IconTileSize * settings.iconCorner.coerceAtLeast(0.2f))
+    val shape = ContinuousRoundedShape(SettingsStyle.IconTileSize * 0.24f)
     Box(
         modifier
             .size(SettingsStyle.IconTileSize)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.10f))))
-            .shapeBorder(Tokens.GlassStrokeWidth, TileEdge, shape),
+            .background(LocalGlassColors.current.accent),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(25.dp))
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
     }
 }
-
-/** The top-lit glass edge of app icons, see [Tokens.GlassStroke]. */
-private val TileEdge = Brush.verticalGradient(
-    0f to Tokens.GlassStroke,
-    0.5f to Tokens.GlassStroke.copy(alpha = Tokens.GlassStroke.alpha * Tokens.GlassStrokeMidAlpha),
-    1f to Tokens.GlassStroke.copy(alpha = Tokens.GlassStroke.alpha * Tokens.GlassStrokeBottomAlpha),
-)
 
 /** Icon tile, title and whatever follows it; the separator above starts under the title. */
 @Composable
@@ -333,7 +318,7 @@ fun RowValue(text: String) {
 
 @Composable
 fun Chevron() {
-    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = SettingsStyle.Chevron, modifier = Modifier.size(28.dp))
+    SfIcon("chevron.forward", null, tint = LocalGlassColors.current.tertiaryContent, size = 14.dp, weight = FontWeight.SemiBold)
 }
 
 /** Row with a title, an optional description and an iOS switch. Tapping anywhere toggles it. */
