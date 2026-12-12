@@ -57,6 +57,22 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                     checked = value.handleEnabled,
                     onCheckedChange = { v -> save { it.copy(handleEnabled = v) } },
                 )
+                SwitchRow(
+                    title = "Swipe Control Center",
+                    description = "Geser ke bawah dari tepi atas layar (sisi kanan) untuk membuka Control Center di SEMUA aplikasi, bukan cuma di home.",
+                    checked = value.swipeEnabled,
+                    onCheckedChange = { v -> save { it.copy(swipeEnabled = v) } },
+                )
+                if (value.swipeEnabled) {
+                    PrefSlider("Tinggi area swipe", value.swipeHeight, ControlCenterPreferences.MIN_SWIPE_HEIGHT..ControlCenterPreferences.MAX_SWIPE_HEIGHT, { "${it.roundToInt()} dp" }) { v -> save { it.copy(swipeHeight = v) } }
+                    PrefSlider("Lebar area swipe", value.swipeWidth, 0.3f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(swipeWidth = v) } }
+                    SwitchRow(
+                        title = "Tampilkan area swipe",
+                        description = "Beri warna biru tipis pada area swipe supaya posisinya kelihatan.",
+                        checked = value.swipeShowZone,
+                        onCheckedChange = { v -> save { it.copy(swipeShowZone = v) } },
+                    )
+                }
                 if (value.handleEnabled) {
                     PrefSlider("Panjang strip Control Center", value.handleLength, ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH, { "${it.roundToInt()} dp" }) { v -> save { it.copy(handleLength = v) } }
                     PrefSlider("Transparansi strip Control Center", value.handleAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(handleAlpha = v) } }

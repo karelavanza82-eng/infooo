@@ -36,8 +36,8 @@ class CcPreset(val layout: CcLayout, val description: String, val topButtons: Bo
 }
 
 object CcPresets {
-    /** Height the layout fits in (the last tile ends near 626). */
-    const val DESIGN_HEIGHT = 690f
+    /** Height the layout fits in (the last shortcut row ends near 712). */
+    const val DESIGN_HEIGHT = 730f
 
     private fun pill(id: String?, x: Float, y: Float, h: Float = 62f, page: Int = 0) =
         CcItem(ItemKind.Pill, x, y, 138f, h, id, page)
@@ -55,25 +55,25 @@ object CcPresets {
      * Page 1 is empty on purpose: everything the user adds with + lands there.
      */
     private val hiosly = CcPreset(
-        CcLayout.Hiosly, "Konektivitas 2x2 dan musik di atas, dua slider, fokus, lalu tombol bulat (senter, timer, kalkulator, kamera, QR)", topButtons = true,
+        CcLayout.Hiosly,
+        "iOS 26: empat tile lebar di kiri, musik dan dua slider di kanan, tile bulat, tile lebar dua kolom, lalu baris shortcut (+)",
+        topButtons = true,
         items = listOf(
-            // ---- page 0: same arrangement as the iOS 26 reference photo ----------------
-            CcItem(ItemKind.Connectivity, L, 70f, 138f, 138f),
-            CcItem(ItemKind.MediaCompact, R, 70f, 138f, 138f),
-            round("rotlock", L, 216f), round("mirror", L + 76f, 216f),
-            pill("dnd", L, 286f, 62f),
-            CcItem(ItemKind.Brightness, R, 216f, 65f, 132f),
-            CcItem(ItemKind.Volume, R + 73f, 216f, 65f, 132f),
-            round("flashlight", 34f, 364f), round("timer", 110f, 364f), round("calculator", 187f, 364f), round("camera", 263f, 364f),
-            round("qr", 34f, 440f),
-            // ---- page 1: empty slots, filled from "Atur Control Center" (+) ---------------
-            round(null, 34f, 70f, 1), round(null, 110f, 70f, 1), round(null, 187f, 70f, 1), round(null, 263f, 70f, 1),
-            round(null, 34f, 146f, 1), round(null, 110f, 146f, 1), round(null, 187f, 146f, 1), round(null, 263f, 146f, 1),
-            round(null, 34f, 222f, 1), round(null, 110f, 222f, 1), round(null, 187f, 222f, 1), round(null, 263f, 222f, 1),
-            round(null, 34f, 298f, 1), round(null, 110f, 298f, 1), round(null, 187f, 298f, 1), round(null, 263f, 298f, 1),
-            pill(null, L, 382f, page = 1), pill(null, R, 382f, page = 1),
-            pill(null, L, 452f, page = 1), pill(null, R, 452f, page = 1),
-            pill(null, L, 522f, page = 1), pill(null, R, 522f, page = 1),
+            // ---- left column: four wide tiles (Wi-Fi, Bluetooth, Cellular, AirDrop) ----
+            pill("wifi", L, 70f, 52f), pill("bt", L, 130f, 52f), pill("cell", L, 190f, 52f), pill("quickshare", L, 250f, 52f),
+            // ---- right column: music card, then brightness + volume ----
+            CcItem(ItemKind.MediaCompact, R, 70f, 138f, 118f),
+            CcItem(ItemKind.Brightness, R, 196f, 65f, 106f),
+            CcItem(ItemKind.Volume, R + 73f, 196f, 65f, 106f),
+            // ---- row of four round tiles ----
+            round("rotlock", 34f, 312f), round("camera", 110f, 312f), round("screenrecord", 187f, 312f), round("qr", 263f, 312f),
+            // ---- three rows of two wide tiles ----
+            pill("flashlight", L, 384f, 56f), pill("dnd", R, 384f, 56f),
+            pill("shazam", L, 448f, 56f), pill("hotspot", R, 448f, 56f),
+            pill("battery", L, 512f, 56f), pill("airplane", R, 512f, 56f),
+            // ---- shortcut rows on the MAIN page: the first free slot is the dashed + ----
+            round(null, 34f, 582f), round(null, 110f, 582f), round(null, 187f, 582f), round(null, 263f, 582f),
+            round(null, 34f, 650f), round(null, 110f, 650f), round(null, 187f, 650f), round(null, 263f, 650f),
         ),
     )
 

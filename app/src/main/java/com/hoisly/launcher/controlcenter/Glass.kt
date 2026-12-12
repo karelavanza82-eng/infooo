@@ -77,6 +77,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -125,16 +127,53 @@ fun Modifier.glass(
     Modifier.hoislyGlass(shape = shape, tint = shadeGlassTint(fill), profile = profile)
 }
 
-/** Keep state contrast without painting a bright/opaque tile body over the shared wallpaper. */
+/**
+ * Control Center glass is NOT see-through: the body is a smoky (off) or milky-white (on) tint over the blurred /
+ * refracted backdrop, so tiles never show what lies under them (other tiles, the app behind). Liquid mode adds its
+ * lens rim on top of this body, Frosted mode its gradient edge, and [glassShine] adds the white glass sparkle.
+ */
 private fun shadeGlassTint(fill: Color): Color {
     if (fill == Color.Unspecified) return fill
-    val alpha = when {
-        fill == G.white -> 0.105f       // active state: subtle lift, never a solid white button
-        fill == G.fillDeep -> 0.075f
-        fill == G.fill -> 0.045f
-        else -> fill.alpha.coerceAtMost(0.11f)
+    return when {
+        fill == G.white -> Color.White.copy(alpha = 0.86f)          // active: milky white glass
+        fill == G.fillDeep -> Color(0xFF3A3A3F).copy(alpha = 0.62f) // buttons inside a panel
+        fill == G.fill -> Color(0xFF26262A).copy(alpha = 0.56f)     // idle tile: smoky glass
+        else -> fill.copy(alpha = fill.alpha.coerceAtLeast(0.30f))
     }
-    return fill.copy(alpha = alpha)
+}
+
+/**
+ * White glass sparkle along the edge: a bright diagonal rim (top-left and bottom-right catch the light), a soft inner
+ * glow just inside it and a faint specular band at the top. Drawn over the content so it works on top of both the
+ * Liquid lens and the Frosted body.
+ */
+fun Modifier.glassShine(shape: Shape, strength: Float = 1f): Modifier = this.drawWithContent {
+    drawContent()
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
+    val w = 1.2.dp.toPx()
+    val diagonal = Brush.linearGradient(
+        0f to Color.White.copy(alpha = 0.90f * strength),
+        0.30f to Color.White.copy(alpha = 0.20f * strength),
+        0.65f to Color.White.copy(alpha = 0.08f * strength),
+        1f to Color.White.copy(alpha = 0.60f * strength),
+        start = Offset.Zero, end = Offset(size.width, size.height),
+    )
+    clipPath(path) {
+        // soft inner glow hugging the edge
+        drawPath(path, Brush.linearGradient(
+            0f to Color.White.copy(alpha = 0.34f * strength),
+            0.5f to Color.White.copy(alpha = 0.04f * strength),
+            1f to Color.White.copy(alpha = 0.22f * strength),
+            start = Offset.Zero, end = Offset(size.width, size.height),
+        ), style = androidx.compose.ui.graphics.drawscope.Stroke(w * 5f))
+        // specular band on the upper part
+        drawRect(
+            Brush.verticalGradient(0f to Color.White.copy(alpha = 0.16f * strength), 1f to Color.Transparent, endY = size.height * 0.42f),
+            size = Size(size.width, size.height * 0.42f),
+        )
+    }
+    drawPath(path, diagonal, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
 }
 
 /** True inside the Control Center shade: surfaces are frosted (no Liquid lens, no wallpaper sampling). */
@@ -168,9 +207,15 @@ fun GlassButton(
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
     zoom: TileZoomSpec? = null,
+    /** Shortcuts stay blurred (never Liquid) but keep the shiny white glass edge. */
+    forceFrosted: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val zoomHost = LocalTileZoom.current
+    val outerStyle = com.hoisly.launcher.ui.glass.LocalGlassStyle.current
+    val style = if (forceFrosted && outerStyle.mode != com.hoisly.launcher.ui.glass.GlassMode.Frosted)
+        outerStyle.copy(mode = com.hoisly.launcher.ui.glass.GlassMode.Frosted) else outerStyle
+    CompositionLocalProvider(com.hoisly.launcher.ui.glass.LocalGlassStyle provides style) {
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -193,6 +238,7 @@ fun GlassButton(
             .onGloballyPositioned { bounds = it.boundsInRoot() }
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .glass(shape, bg, com.hoisly.launcher.ui.glass.GlassProfile.Button)
+            .glassShine(shape, if (forceFrosted) 1.15f else 0.85f)
             .drawWithContent {
                 drawContent()
                 val f = flash.value
@@ -215,6 +261,7 @@ fun GlassButton(
         contentAlignment = Alignment.Center,
         content = content,
     )
+    }
 }
 
 /** The 62dp round tiles of the two bottom rows: grey glass when off, solid white when on. */
@@ -326,7 +373,7 @@ fun IosMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
     val zoomHost = LocalTileZoom.current
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     Box(
-        modifier.onGloballyPositioned { bounds = it.boundsInRoot() }.glass(shape, G.fill)
+        modifier.onGloballyPositioned { bounds = it.boundsInRoot() }.glass(shape, G.fill).glassShine(shape)
             .combinedClickable(
                 enabled = true, indication = null, interactionSource = remember { MutableInteractionSource() },
                 onClick = {}, onLongClick = { zoomHost?.openMedia(item, host, bounds) },
@@ -468,6 +515,7 @@ fun IosMediaCompact(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
     Box(
         modifier.onGloballyPositioned { bounds = it.boundsInRoot() }
             .glass(RoundedCornerShape(LocalPanelRadius.current.u), G.fill)
+            .glassShine(RoundedCornerShape(LocalPanelRadius.current.u))
             .combinedClickable(
                 enabled = true, indication = null, interactionSource = remember { MutableInteractionSource() },
                 onClick = {}, onLongClick = { zoomHost?.openMedia(item, host, bounds) },

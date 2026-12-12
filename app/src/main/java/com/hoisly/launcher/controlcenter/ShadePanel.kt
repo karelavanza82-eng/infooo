@@ -182,7 +182,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         }
     }
     LaunchedEffect(config.orientation) {
-        if (page > 3) { page = 0; pagePos = 0f }
+        if (page > 2) { page = 0; pagePos = 0f }
     }
     val closed by remember(controller) { derivedStateOf { controller.expansion.value == 0f } }
     LaunchedEffect(closed) {
@@ -216,7 +216,11 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         val px = if (id != 0) ctx.resources.getDimensionPixelSize(id) else 0
         (if (px > 0) px / ctx.resources.displayMetrics.density else 26f).coerceIn(20f, 56f)
     }
-    val glassSource: GlassSource? = null
+    // Control Center glass (Liquid or Frosted, whichever Hiosly uses) samples the REAL screen behind the shade,
+    // taken the instant the pull starts; the wallpaper is only the last resort. Never null-source: that is what
+    // used to make the tiles flat and see-through.
+    val screenGlass by ShadeBackdrop.glassSource.collectAsState()
+    val glassSource: GlassSource? = screenGlass ?: wallpaperSource
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -243,7 +247,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 edge = launcherSettings.glassEdge,
                 mode = activeGlassMode,
                 refraction = launcherSettings.glassRefraction,
-                fallback = Color.White.copy(alpha = 0.16f),
+                fallback = Color(0xFF26262A).copy(alpha = 0.86f),
             ),
             LocalTileSizes provides tileSizes,
             LocalSwipeZones provides swipeZones,
@@ -263,6 +267,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 // cross-window blur when available, or blur the wallpaper fallback below.
                 val backdropImage = if (blurEnabled) null else (screenSnapshot ?: wallpaperSource?.image)
                 if (!blurEnabled && ccPrefs.blurIntensity > 0f && backdropImage != null) {
+                    // Fade the fallback picture in instead of popping, so a late screenshot never flashes.
+                    val backdropFade = remember(backdropImage) { androidx.compose.animation.core.Animatable(0f) }
+                    LaunchedEffect(backdropImage) { backdropFade.animateTo(1f, tween(200)) }
                     Image(
                         backdropImage, null, contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -270,7 +277,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                             .graphicsLayer {
                                 val expansion = controller.expansion.value.coerceIn(0f, 2f)
                                 val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
-                                alpha = if (ccPrefs.backgroundMode == 1) backdropProgress else 0f
+                                alpha = if (ccPrefs.backgroundMode == 1) backdropProgress * backdropFade.value else 0f
                             },
                     )
                 }
@@ -294,9 +301,10 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 if (coverAlpha > 0.001f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha }.background(Color.Black))
 
                 // Page 0 is the notification shade; a rightward swipe from Control Center reveals it.
+                val zoomBlur by androidx.compose.animation.core.animateDpAsState(if (tileZoom.request != null) 16.dp else 0.dp, tween(220), label = "zoomBlur")
                 HorizontalPager(
                     state = sidePager,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().then(if (zoomBlur > 0.5.dp) Modifier.blur(zoomBlur) else Modifier),
                     userScrollEnabled = true,
                     key = { it },
                 ) { side ->
@@ -350,15 +358,15 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 else Modifier.align(Alignment.TopCenter).width(360.u).fillMaxHeight())
                                     // Both orientations use horizontal paging: left advances, right returns.
                                     .pageSwipe(
-                                        swipeZones, { page }, { 3 },
+                                        swipeZones, { page }, { 2 },
                                         onPage = goToPage,
                                         onDrag = { dx ->
                                             settleJob?.cancel()
-                                            pagePos = (page - dx / pageWidthPx).coerceIn(0f, 3f)
+                                            pagePos = (page - dx / pageWidthPx).coerceIn(0f, 2f)
                                         },
                                         onSettle = { goToPage(page) },
                                         // Settings owns vertical scrolling; use its page rail for navigation.
-                                        enabled = page != 3,
+                                        enabled = page != 2,
                                     ),
                             ) {
                                 // Clip both outgoing and incoming page layers to the panel viewport.
@@ -367,8 +375,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                   // Only the pages touched by the motion are composed: the one on screen and,
                                   // while dragging or settling, its neighbour. Each follows pagePos with a
                                   // slide, a slight shrink and a fade, so the swipe shows an effect under the finger.
-                                  val lo by remember { derivedStateOf { kotlin.math.floor(pagePos).toInt().coerceIn(0, 3) } }
-                                  val hi by remember { derivedStateOf { kotlin.math.ceil(pagePos).toInt().coerceIn(0, 3) } }
+                                  val lo by remember { derivedStateOf { kotlin.math.floor(pagePos).toInt().coerceIn(0, 2) } }
+                                  val hi by remember { derivedStateOf { kotlin.math.ceil(pagePos).toInt().coerceIn(0, 2) } }
                                   for (pg in lo..hi) key(pg) {
                                     Box(
                                         Modifier.fillMaxSize().graphicsLayer {
@@ -384,8 +392,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     ) {
                                         when (pg) {
                                             0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout) { frac(controller.expansion.value, 1f, 2f) }
-                                            1 -> ShortcutsPage(states, placed, media, tiles, host, ccPrefs.layout)
-                                            2 -> ConnectivityPageList(states, tiles, host)
+                                            1 -> ConnectivityPageList(states, tiles, host)
                                             else -> ControlCenterSettingsPage(ccPrefs, ctx)
                                         }
                                     }
@@ -658,13 +665,13 @@ private fun ConnectivityPage(states: Map<String, TileUi>, tiles: TileRepository,
 }
 
 /**
- * The page icons down the right edge: favourites, connectivity, settings (the music page is gone: long-press the music tile). Four stops: main, shortcuts, connectivity, settings.
+ * The page icons down the right edge: main (heart, shortcuts are added right there with +), connectivity, settings. Only three menus.
  * Touch anywhere on the rail and slide up/down: the page under the finger opens at once,
  * so there is no need to tap each icon. A plain tap still works.
  */
 @Composable
 private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
-    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.MusicNote, Icons.Rounded.CellTower, Icons.Rounded.Settings)
+    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.CellTower, Icons.Rounded.Settings)
     // Icon centres and the rail's top edge, all in root coordinates.
     val centers = remember { FloatArray(icons.size) }
     val railTop = remember { FloatArray(1) }
@@ -721,7 +728,7 @@ private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
     } else {
         // Portrait now includes the fourth Settings stop, so all appearance controls are reachable
         // directly from the Control Center rather than forcing a trip to the app Settings screen.
-        Box(Modifier.offset(328.u, 196.u).size(32.u, 250.u).then(rail)) {
+        Box(Modifier.offset(328.u, 214.u).size(32.u, 190.u).then(rail)) {
             icons.indices.forEach { Item(it, Modifier.offset(2.u, (10f + 56f * it).u)) }
         }
     }
@@ -769,7 +776,7 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         icon = Icons.Rounded.WbSunny,
         iconTint = G.yellow,
         onIconClick = { auto = !auto; Brightness.setAuto(ctx, auto) },
-        modifier = brightnessModifier.onGloballyPositioned { bBounds = it.boundsInRoot() }.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button),
+        modifier = brightnessModifier.onGloballyPositioned { bBounds = it.boundsInRoot() }.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
         onLongPress = if (preview || zoomHost == null) null else ({ zoomHost.openBrightness(bBounds) }),
         fillColor = Color.White.copy(alpha = 0.55f), idleTint = Color.White.copy(alpha = 0.75f),
         heightU = heightU, iconDp = 28f,
@@ -781,7 +788,7 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         iconTint = G.cyan,
         onIconClick = { MediaVolume.toggleMute(ctx); muted = MediaVolume.isMuted(ctx) },
         steps = MediaVolume.steps(ctx),
-        modifier = volumeModifier.onGloballyPositioned { vBounds = it.boundsInRoot() }.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button),
+        modifier = volumeModifier.onGloballyPositioned { vBounds = it.boundsInRoot() }.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
         onLongPress = if (preview || zoomHost == null) null else ({ zoomHost.openVolume(vBounds) }),
         fillColor = Color.White.copy(alpha = 0.55f), idleTint = Color.White.copy(alpha = 0.75f),
         heightU = heightU, iconDp = 30f,
@@ -855,19 +862,6 @@ private fun IosMainPage(
     // The Edit tiles lists decide which tiles fill the layout's slots, so editor and shade are always in step.
     val assignment = remember(placed) { TileLayout(placed.highlight.map { it.id }, placed.grid.map { it.id }) }
     PresetCanvas(preset, states, media.firstOrNull(), host, actions, liveSliders = true, assignment = assignment, page = page)
-}
-
-/** Second page (apps and tiles added with +). A centred 360dp column in both orientations. */
-@Composable
-private fun ShortcutsPage(
-    states: Map<String, TileUi>, placed: PlacedTiles, media: List<MediaItem>, tiles: TileRepository,
-    host: ShadeService, layout: CcLayout,
-) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.width(360.u).fillMaxHeight()) {
-            IosMainPage(states, placed, media, tiles, host, layout, page = 1)
-        }
-    }
 }
 
 // endregion

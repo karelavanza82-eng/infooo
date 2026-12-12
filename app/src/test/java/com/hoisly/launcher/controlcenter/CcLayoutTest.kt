@@ -30,32 +30,34 @@ class CcLayoutTest {
     }
 
     @Test
-    fun mainPageMatchesTheReference() {
+    fun mainPageMatchesTheVideoReference() {
         val main = CcPresets.get(CcLayout.Hiosly).items.filter { it.page == 0 }
-        // Top row of the iOS 26 reference: the 2x2 connectivity block on the left, Now Playing on the right.
-        assertEquals(1, main.count { it.kind == ItemKind.Connectivity && it.x == 34f && it.y == 70f })
+        // Left column: four wide tiles. Right column: music card and the two sliders.
+        assertEquals(listOf("wifi", "bt", "cell", "quickshare"), main.filter { it.kind == ItemKind.Pill && it.x == 34f && it.y < 300f }.map { it.tile })
+        assertEquals(0, main.count { it.kind == ItemKind.Connectivity })
         assertEquals(1, main.count { it.kind == ItemKind.MediaCompact && it.x == 187f && it.y == 70f })
-        // Both sliders sit in the right column, as a pair.
         assertEquals(1, main.count { it.kind == ItemKind.Brightness })
         assertEquals(1, main.count { it.kind == ItemKind.Volume })
-        // Rotation lock + screen mirroring beside the sliders, Focus underneath them, then the shortcut row and QR.
+        // First row of round tiles, then three rows of two wide tiles.
         assertEquals(
-            listOf("rotlock", "mirror", "flashlight", "timer", "calculator", "camera", "qr"),
-            main.filter { it.kind == ItemKind.Round }.map { it.tile },
+            listOf("rotlock", "camera", "screenrecord", "qr"),
+            main.filter { it.kind == ItemKind.Round && it.tile != null }.map { it.tile },
         )
-        assertEquals(listOf("dnd"), main.filter { it.kind == ItemKind.Pill }.map { it.tile })
+        assertEquals(
+            listOf("flashlight", "dnd", "shazam", "hotspot", "battery", "airplane"),
+            main.filter { it.kind == ItemKind.Pill && it.y >= 384f }.map { it.tile },
+        )
     }
 
     @Test
-    fun extraShortcutsStartEmptyOnPageOne() {
+    fun shortcutSlotsLiveOnTheMainPage() {
         val preset = CcPresets.get(CcLayout.Hiosly)
-        val extra = preset.items.filter { it.page == 1 }
-        assertTrue(extra.isNotEmpty())
-        assertTrue("page 1 ships with no tiles", extra.all { it.tile == null })
-        // Defaults are only the page-0 tiles; the empty slots are room to add more later.
-        assertEquals(1, preset.defaults().highlight.size)
-        assertEquals(7, preset.defaults().grid.size)
-        assertTrue(preset.pillSlots > preset.defaults().highlight.size)
+        // Shortcuts are added straight from the main page: no second page any more.
+        assertTrue(preset.items.all { it.page == 0 })
+        val empty = preset.items.filter { it.kind == ItemKind.Round && it.tile == null }
+        assertEquals(8, empty.size)
+        assertEquals(10, preset.defaults().highlight.size)
+        assertEquals(4, preset.defaults().grid.size)
         assertTrue(preset.roundSlots > preset.defaults().grid.size)
     }
 

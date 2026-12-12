@@ -87,8 +87,8 @@ internal fun PresetCanvas(
                         } else {
                             IosCircle(ui, item.w.u, { actions.onTile(id) }, { actions.onLongTile(id) }, Modifier.offset(item.x.u, item.y.u))
                         }
-                    } else if (id == null && page > 0 && item.kind == ItemKind.Round && firstEmptyRound) {
-                        // The first free round slot of the Shortcuts page is the dashed + that opens the editor.
+                    } else if (id == null && item.kind == ItemKind.Round && firstEmptyRound) {
+                        // The first free round slot of the main page is the dashed + that adds a shortcut right here.
                         firstEmptyRound = false
                         AddSlot(item.w.u, actions.onAdd, Modifier.offset(item.x.u, item.y.u))
                     }
@@ -109,36 +109,31 @@ internal fun PresetCanvas(
                 heightU = b.h,
             )
         }
-        if (page > 0) {
-            val filled = preset.items.indices.any { preset.items[it].page == page && slotTiles[it] != null }
-            if (!filled) {
-                Text(
-                    "Belum ada shortcut.\nKetuk + untuk menambah tile atau aplikasi.",
-                    color = Color.White.copy(alpha = 0.6f), fontSize = 12.us, lineHeight = 16.us,
-                    modifier = Modifier.offset(CC_LEFT.u, 150.u),
-                )
-            }
-        }
         // Drawn last so nothing in any layout can ever cover them: + opens the editor, power opens the power menu.
         TopButton(Icons.Rounded.Add, "Atur Control Center", CC_LEFT, actions.onAdd)
         if (page == 0) TopButton(Icons.Rounded.PowerSettingsNew, "Power", CC_LEFT + CC_CONTENT_W - 30f, actions.onPower)
     }
 }
 
-/** Dashed glass circle with a + inside: the empty slot that opens the tile editor. */
+/**
+ * Dashed glass circle with a + inside: the free shortcut slot. It stays frosted (blur, never Liquid) and keeps the
+ * shiny white glass edge; a tap opens the editor where tiles and apps are added to the main page.
+ */
 @Composable
 private fun AddSlot(size: Dp, onClick: () -> Unit, modifier: Modifier) {
-    Box(
-        modifier.size(size).clip(CircleShape).clickable(onClick = onClick).drawBehind {
-            drawCircle(
-                Color.White.copy(alpha = 0.7f),
-                radius = this.size.minDimension / 2f - 3.dp.toPx(),
-                style = Stroke(width = 1.6.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 9f))),
-            )
-        },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Rounded.Add, "Tambah shortcut", tint = Color.White, modifier = Modifier.size(size * 0.5f))
+    GlassButton(modifier.size(size), CircleShape, G.fill, onClick, forceFrosted = true) {
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                drawCircle(
+                    Color.White.copy(alpha = 0.75f),
+                    radius = this.size.minDimension / 2f - 4.dp.toPx(),
+                    style = Stroke(width = 1.6.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 9f))),
+                )
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Add, "Tambah shortcut", tint = Color.White, modifier = Modifier.size(size * 0.46f))
+        }
     }
 }
 
@@ -168,31 +163,29 @@ private fun TopButton(icon: ImageVector, description: String, x: Float, onClick:
 }
 
 /**
- * Wide tile of the reference: a stadium with the glyph in a round badge on the left, the name and a
- * detected state line (SSID, "Not Connected", "Off"...) on the right. White with dark text when on.
+ * Wide tile of the video reference: a stadium with the glyph on the left and the name plus a detected state line
+ * (SSID, "Not Connected", "Off"...) on the right. Milky white glass with dark text when on, smoky glass when off.
  */
 @Composable
 internal fun IosPill(ui: TileUi, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier) {
     val on = ui.active && !ui.stateless
     val text = if (on) G.ink else Color.White
     val sub = ui.detail ?: if (ui.stateless) null else if (ui.active) "On" else "Off"
-    GlassButton(modifier, RoundedCornerShape(50), if (on) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
-        Row(Modifier.fillMaxSize().padding(start = 10.u, end = 10.u), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(38.u).clip(CircleShape)
-                    .background(if (on) tileAccent(ui.id).copy(alpha = 0.16f) else Color.White.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(tileIcon(ui), null, tint = if (on) tileAccent(ui.id) else Color.White, modifier = Modifier.size(22.u))
-            }
+    val shortcut = ui.id.startsWith(AppTile.PREFIX)
+    GlassButton(
+        modifier, RoundedCornerShape(50), if (on) G.white else G.fill, onClick, onLongClick,
+        zoom = TileZoomSpec(ui, onClick, onLongClick), forceFrosted = shortcut,
+    ) {
+        Row(Modifier.fillMaxSize().padding(start = 13.u, end = 10.u), verticalAlignment = Alignment.CenterVertically) {
+            Icon(tileIcon(ui), null, tint = if (on) tileAccent(ui.id) else Color.White, modifier = Modifier.size(24.u))
             Column(Modifier.weight(1f).padding(start = 9.u), verticalArrangement = Arrangement.Center) {
                 Text(
-                    ui.label, color = text, fontSize = 13.us, lineHeight = 15.us, fontFamily = Op.Body,
+                    ui.label, color = text, fontSize = 12.5.us, lineHeight = 14.us, fontFamily = Op.Body,
                     fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 if (sub != null) {
                     Text(
-                        sub, color = text.copy(alpha = 0.55f), fontSize = 11.us, lineHeight = 13.us,
+                        sub, color = text.copy(alpha = 0.58f), fontSize = 10.5.us, lineHeight = 12.us,
                         fontFamily = Op.Body, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -205,7 +198,10 @@ internal fun IosPill(ui: TileUi, onClick: () -> Unit, onLongClick: () -> Unit, m
 @Composable
 internal fun IosCircle(ui: TileUi, size: Dp, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier) {
     val on = ui.active && !ui.stateless
-    GlassButton(modifier.size(size), CircleShape, if (on) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
+    GlassButton(
+        modifier.size(size), CircleShape, if (on) G.white else G.fill, onClick, onLongClick,
+        zoom = TileZoomSpec(ui, onClick, onLongClick), forceFrosted = ui.id.startsWith(AppTile.PREFIX),
+    ) {
         val bmp = ui.bitmap
         if (bmp != null) {
             Image(bmp, null, modifier = Modifier.size(size * 0.55f).clip(CircleShape))

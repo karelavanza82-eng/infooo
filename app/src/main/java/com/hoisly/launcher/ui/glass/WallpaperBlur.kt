@@ -138,6 +138,25 @@ object WallpaperBlur {
         runCatching { render(context, 1, saturation = 1f)?.asImageBitmap() }.getOrNull()
     }
 
+    /**
+     * Glass source made from a real screenshot of what is behind the shade (app, game, home...), so
+     * Liquid / Frosted glass over other apps refracts the live content instead of the static wallpaper.
+     * Blocking: call it from a worker thread. [screen] is a software ARGB_8888 bitmap of the whole display.
+     */
+    fun fromScreenshot(screen: Bitmap): GlassSource? = runCatching {
+        val sw = screen.width.coerceAtLeast(1)
+        val sh = screen.height.coerceAtLeast(1)
+        val sharpBmp = Bitmap.createScaledBitmap(screen, (sw / PREVIEW_DOWNSCALE).coerceAtLeast(1), (sh / PREVIEW_DOWNSCALE).coerceAtLeast(1), true)
+            .copy(Bitmap.Config.ARGB_8888, true)
+        val small = Bitmap.createScaledBitmap(screen, (sw / DOWNSCALE).coerceAtLeast(1), (sh / DOWNSCALE).coerceAtLeast(1), true)
+            .copy(Bitmap.Config.ARGB_8888, true)
+        val pixels = boxBlur(small, RADIUS, passes = 3)
+        val luminance = LuminanceMap.fromArgb(pixels, small.width, small.height)
+        val sharp = sharpBmp.asImageBitmap()
+        val body = if (isLiquidGlassSupported(Build.VERSION.SDK_INT)) renderBodyFromSharp(sharp) else null
+        GlassSource(small.asImageBitmap(), DOWNSCALE, sharp, PREVIEW_DOWNSCALE, luminance, body)
+    }.getOrNull()
+
     /** Build the Liquid body from the same wallpaper frame as [sharp], avoiding a second
      * WallpaperManager read that may disagree or fail on vendor-specific implementations. */
     private fun renderBodyFromSharp(sharp: ImageBitmap): ImageBitmap? = runCatching {

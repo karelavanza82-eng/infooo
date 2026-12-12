@@ -58,6 +58,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.MusicNote
@@ -126,7 +127,7 @@ fun TileZoomOverlay(state: TileZoomState) {
         val wantedH = when (req.kind) {
             ZoomKind.Brightness, ZoomKind.Volume -> 470.dp
             ZoomKind.Media -> 580.dp   // the big (tall) music tile: artwork, title, seek bar, transport, volume
-            ZoomKind.Tile -> when (tile?.id) { "bt" -> 420.dp; "flashlight" -> 380.dp; else -> 300.dp }
+            ZoomKind.Tile -> when (tile?.id) { "bt", "wifi" -> 420.dp; "flashlight" -> 380.dp; else -> 300.dp }
         }
         val cardH = with(density) { wantedH.toPx() }.coerceAtMost(screenH * 0.85f)
         val left = (screenW - cardW) / 2f
@@ -135,7 +136,7 @@ fun TileZoomOverlay(state: TileZoomState) {
         Box(
             Modifier.fillMaxSize()
                 .graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }
-                .background(Color.Black.copy(alpha = 0.28f))
+                .background(Color.Black.copy(alpha = 0.42f))
                 .pointerInput(req) { detectTapGestures { state.close() } },
         )
         // The card: starts as the control's rectangle and scales/moves into place (the "zoom").
@@ -153,7 +154,9 @@ fun TileZoomOverlay(state: TileZoomState) {
                     alpha = (p * 4f).coerceIn(0f, 1f)
                 }
                 .size(with(density) { cardW.toDp() }, with(density) { cardH.toDp() })
-                .glass(RoundedCornerShape(34.dp), G.fill, GlassProfile.Panel)
+                // Opaque glass: the body is the blurred / refracted backdrop, so nothing behind the card shows through.
+                .glass(RoundedCornerShape(34.dp), G.fillDeep, GlassProfile.Panel)
+                .glassShine(RoundedCornerShape(34.dp))
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
             Column(
@@ -191,6 +194,7 @@ fun TileZoomOverlay(state: TileZoomState) {
                         }
                         when (tile.id) {
                             "bt" -> BluetoothBody(ctx)
+                            "wifi" -> WifiBody(ctx, tile.detail)
                             "flashlight" -> TorchBody(ctx, active) { spec.onToggle(); activeOverride = !active }
                             else -> GenericBody(tile, active) { spec.onToggle(); if (!tile.stateless) activeOverride = !active else state.close() }
                         }
@@ -329,22 +333,59 @@ private fun GenericBody(tile: TileUi, active: Boolean, onAction: () -> Unit) {
     }
 }
 
+/** iOS-style inset list: one rounded glass block holding rows. */
+@Composable
+private fun ListPanel(content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        Modifier.fillMaxWidth().glass(shape, G.fillDeep, GlassProfile.Tile).glassShine(shape, 0.7f).padding(vertical = 4.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun ListRow(title: String, caption: String? = null, checked: Boolean = false, onClick: (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onClick) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontSize = 15.sp, maxLines = 1)
+            if (caption != null) Text(caption, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1)
+        }
+        if (checked) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
+    }
+}
+
 @Composable
 private fun BluetoothBody(ctx: Context) {
     val devices = remember { pairedBluetoothNames(ctx) }
-    Text("Perangkat terpasang", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
-    Column(
-        Modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp), G.fillDeep, GlassProfile.Button).padding(vertical = 6.dp),
-    ) {
+    ListPanel {
         if (devices.isEmpty()) {
-            Text("Belum ada perangkat atau izin Bluetooth belum diberikan.", color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp, modifier = Modifier.padding(14.dp))
+            ListRow("Belum ada perangkat", "Pasangkan perangkat atau beri izin Bluetooth.")
         } else {
-            devices.take(5).forEach {
-                Text(it, color = Color.White, fontSize = 15.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
-            }
+            devices.take(6).forEach { ListRow(it, "Tidak tersambung") }
         }
     }
 }
+
+@Composable
+private fun WifiBody(ctx: Context, current: String?) {
+    val networks = remember { nearbyWifiNames(ctx) }
+    ListPanel {
+        if (!current.isNullOrBlank()) ListRow(current, "Tersambung", checked = true)
+        networks.filter { it != current }.take(5).forEach { ListRow(it) }
+        if (current.isNullOrBlank() && networks.isEmpty()) ListRow("Tidak tersambung", "Aktifkan Wi-Fi atau beri izin lokasi untuk melihat jaringan.")
+    }
+}
+
+@Suppress("DEPRECATION", "MissingPermission")
+private fun nearbyWifiNames(ctx: Context): List<String> = try {
+    val wm = ctx.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
+    wm?.scanResults.orEmpty().sortedByDescending { it.level }.mapNotNull { it.SSID?.takeIf { n -> n.isNotBlank() } }.distinct()
+} catch (_: Throwable) { emptyList() }
 
 @Composable
 private fun TorchBody(ctx: Context, on: Boolean, onToggle: () -> Unit) {
@@ -370,9 +411,9 @@ private fun TorchBody(ctx: Context, on: Boolean, onToggle: () -> Unit) {
 }
 
 internal fun tileDescription(tile: TileUi): String = when (tile.id) {
-    "wifi" -> "Lihat jaringan Wi-Fi dan kelola koneksi melalui panel Internet Android."
-    "cell" -> "Periksa koneksi seluler dan pengaturan SIM. Pengubahan data seluler dapat dibatasi Android."
-    "airplane" -> "Mode pesawat mengatur radio nirkabel. Android dapat membatasi perubahan langsung."
+    "wifi" -> "Lihat jaringan Wi-Fi dan kelola koneksimu."
+    "cell" -> "Periksa koneksi seluler dan pengaturan SIM. Beberapa perubahan mungkin dibatasi sistem."
+    "airplane" -> "Mode pesawat mengatur radio nirkabel. Perubahan langsung mungkin dibatasi sistem."
     "hotspot" -> "Buka pengaturan hotspot untuk mengelola nama jaringan dan keamanan."
     "dnd" -> "Atur Jangan Ganggu dan akses kebijakan notifikasi."
     "location" -> "Kelola akses lokasi perangkat dan izin lokasi."

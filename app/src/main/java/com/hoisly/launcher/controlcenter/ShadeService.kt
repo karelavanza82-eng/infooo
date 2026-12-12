@@ -110,7 +110,13 @@ open class ShadeService : AccessibilityService(), TileHost {
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
     private lateinit var shadeRoot: FrameLayout
     private lateinit var shadeParams: WindowManager.LayoutParams
-    private var blurEnabled = false
+    // Cross-window blur can be switched at any time (battery saver, developer option...). It used to be read once at
+    // start-up, which left the background stuck on the slow snapshot fallback: delayed, flickering, "ilang-ilang".
+    private val blurState = androidx.compose.runtime.mutableStateOf(false)
+    private var blurEnabled: Boolean
+        get() = blurState.value
+        set(v) { blurState.value = v }
+    private val blurListener = java.util.function.Consumer<Boolean> { on -> blurEnabled = on }
     private var refreshJob: Job? = null
 
     override val context: Context get() = this
@@ -131,6 +137,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         owner.start()
         tiles = TileRepository(this)
         blurEnabled = wm.isCrossWindowBlurEnabled
+        try { wm.addCrossWindowBlurEnabledListener(mainExecutor, blurListener) } catch (_: Throwable) {}
 
         val dm = resources.displayMetrics
         // Layouts are proportional to the OnePlus 12's 360dp width, so distances scale the same way.
@@ -158,7 +165,9 @@ open class ShadeService : AccessibilityService(), TileHost {
         scope.launch { ControlCenterPreferences.state.collect { prefs ->
             if (!prefs.controlCenterEnabled && ::controller.isInitialized) controller.closeNow()
             applyHandleGeometry()
+            applyCcSwipeGeometry()
             updateHandle()
+            updateCcSwipe()
             if (::shadeRoot.isInitialized) applyBlur(controller.expansion.value)
         } }
 
@@ -278,7 +287,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     private var openedAt = 0L
     /** Covers the dismiss loop in takeOverFromSystemShade, which runs for about 1.5 s. */
     private val REFOCUS_GRACE_MS = 1600L
-    private val BLUR_STEPS = 5
+    private val BLUR_STEPS = 10
     /** How far the Control Center follows a finger on its swipe strip (1 = pixel for pixel). */
     private val CC_PULL_GAIN = 1.25f
 
@@ -314,6 +323,7 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     override fun onDestroy() {
         com.hoisly.launcher.statusbar.StatusBarStore.setControlCenterShown(false)
+        try { wm.removeCrossWindowBlurEnabledListener(blurListener) } catch (_: Throwable) {}
         try { wm.removeView(ccSwipe) } catch (_: Exception) {}
         runCatching { getSystemService(android.hardware.display.DisplayManager::class.java)?.unregisterDisplayListener(rotationListener) }
         running = null
@@ -373,7 +383,8 @@ open class ShadeService : AccessibilityService(), TileHost {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
         ).apply {
             title = "HoislyPanels"
-            if (blurEnabled) flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+            // Always request the live blur-behind: the system ignores it while blur is off and uses it the moment it is on.
+            flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
             blurBehindRadius = 0
         }
         wm.addView(panelRoot, panelParams)
@@ -426,7 +437,8 @@ open class ShadeService : AccessibilityService(), TileHost {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
         ).apply {
             title = "OpShade"
-            if (blurEnabled) flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+            // Always request the live blur-behind: the system ignores it while blur is off and uses it the moment it is on.
+            flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
             blurBehindRadius = 0
         }
     }
@@ -435,7 +447,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (shown) openedAt = android.os.SystemClock.uptimeMillis()
         val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         shadeParams.flags = if (shown) shadeParams.flags and f.inv() else shadeParams.flags or f
-        if (!shown) shadeParams.blurBehindRadius = 0
+        if (!shown) { shadeParams.blurBehindRadius = 0; ShadeBackdrop.clear() }
         shadeRoot.visibility = if (shown) View.VISIBLE else View.GONE
         // Pixel's adaptive refresh rate maps the "high" category to 90 Hz on this panel,
         // so ask for the panel's full 120 Hz explicitly while the shade is on screen.
@@ -1081,7 +1093,8 @@ open class ShadeService : AccessibilityService(), TileHost {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
         ).apply {
             title = "OpRecentsSwitcher"
-            if (blurEnabled) flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+            // Always request the live blur-behind: the system ignores it while blur is off and uses it the moment it is on.
+            flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
             blurBehindRadius = 0
         }
     }
@@ -1539,8 +1552,8 @@ open class ShadeService : AccessibilityService(), TileHost {
             true
         }
         ccSwipeParams = WindowManager.LayoutParams(
-            (realScreen().x / 2).coerceAtLeast(1),
-            (NotificationCenterPreferences.state.value.globalStripHeightDp * resources.displayMetrics.density).roundToInt().coerceAtLeast(1),
+            (realScreen().x * ControlCenterPreferences.state.value.swipeWidth).roundToInt().coerceAtLeast(1),
+            (ControlCenterPreferences.state.value.swipeHeight * resources.displayMetrics.density).roundToInt().coerceAtLeast(1),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
@@ -1563,10 +1576,10 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     private fun applyCcSwipeGeometry() {
         if (!::ccSwipeParams.isInitialized || !::ccSwipe.isInitialized) return
-        val nc = NotificationCenterPreferences.state.value
-        val h = (nc.globalStripHeightDp * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
-        val w = (realScreen().x / 2).coerceAtLeast(1)
-        ccSwipe.setBackgroundColor(if (nc.globalShowStrip) 0x400A84FF else 0)
+        val cc = ControlCenterPreferences.state.value
+        val h = (cc.swipeHeight * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+        val w = (realScreen().x * cc.swipeWidth).roundToInt().coerceAtLeast(1)
+        ccSwipe.setBackgroundColor(if (cc.swipeShowZone) 0x400A84FF else 0)
         if (ccSwipeParams.height != h || ccSwipeParams.width != w) {
             ccSwipeParams.height = h
             ccSwipeParams.width = w
@@ -1575,7 +1588,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     private fun ccSwipeAllowed(): Boolean {
-        if (!ControlCenterPreferences.state.value.controlCenterEnabled || stripsDisabledInLandscape()) return false
+        if (!ControlCenterPreferences.state.value.controlCenterEnabled || !ControlCenterPreferences.state.value.swipeEnabled || stripsDisabledInLandscape()) return false
         if (keyguard.isKeyguardLocked) return false
         if (controller.isOpen || controller.expansion.value >= 0.01f) return false
         if (ncVisible() || switcherState.shown) return false

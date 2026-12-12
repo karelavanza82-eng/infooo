@@ -53,9 +53,21 @@ data class ControlCenterPreferences(
     val recentsFree: Boolean = false,
     val recentsX: Float = 0.2f,
     val recentsY: Float = 0.05f,
+    /** Swipe down from the top edge opens the Control Center in EVERY app (not only on the home screen). */
+    val swipeEnabled: Boolean = true,
+    /** Height of the invisible swipe zone along the top edge, in dp. */
+    val swipeHeight: Float = DEFAULT_SWIPE_HEIGHT,
+    /** Share of the screen width (from the right edge) the swipe zone covers: 0.3 .. 1. */
+    val swipeWidth: Float = DEFAULT_SWIPE_WIDTH,
+    /** Tint the swipe zone so its place can be seen while adjusting it. */
+    val swipeShowZone: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_DIM = 0.10f
+        const val DEFAULT_SWIPE_HEIGHT = 44f
+        const val MIN_SWIPE_HEIGHT = 20f
+        const val MAX_SWIPE_HEIGHT = 140f
+        const val DEFAULT_SWIPE_WIDTH = 0.5f
         const val MAX_DIM = 0.85f
         const val DEFAULT_HANDLE_ALPHA = 0.45f
         const val DEFAULT_HANDLE_LENGTH = 92f
@@ -101,6 +113,10 @@ data class ControlCenterPreferences(
                 panelCornerRadius = p.getFloat("panel_corner_radius", 34f).coerceIn(16f, 48f),
                 panelOpacity = p.getFloat("panel_opacity", 1f).coerceIn(0.45f, 1f),
                 indicatorColor = p.getInt("indicator_color", 0).coerceIn(0, 3),
+                swipeEnabled = p.getBoolean("swipe_enabled", true),
+                swipeHeight = p.getFloat("swipe_height", DEFAULT_SWIPE_HEIGHT).coerceIn(MIN_SWIPE_HEIGHT, MAX_SWIPE_HEIGHT),
+                swipeWidth = p.getFloat("swipe_width", DEFAULT_SWIPE_WIDTH).coerceIn(0.3f, 1f),
+                swipeShowZone = p.getBoolean("swipe_show_zone", false),
             )
             initialized = true
         }
@@ -124,6 +140,8 @@ data class ControlCenterPreferences(
                     panelCornerRadius = it.panelCornerRadius.coerceIn(16f, 48f),
                     panelOpacity = it.panelOpacity.coerceIn(0.45f, 1f),
                     indicatorColor = it.indicatorColor.coerceIn(0, 3),
+                    swipeHeight = it.swipeHeight.coerceIn(MIN_SWIPE_HEIGHT, MAX_SWIPE_HEIGHT),
+                    swipeWidth = it.swipeWidth.coerceIn(0.3f, 1f),
                 )
             }
             mutable.value = next
@@ -154,6 +172,10 @@ data class ControlCenterPreferences(
                 .putFloat("panel_corner_radius", next.panelCornerRadius.coerceIn(16f, 48f))
                 .putFloat("panel_opacity", next.panelOpacity.coerceIn(0.45f, 1f))
                 .putInt("indicator_color", next.indicatorColor.coerceIn(0, 3))
+                .putBoolean("swipe_enabled", next.swipeEnabled)
+                .putFloat("swipe_height", next.swipeHeight)
+                .putFloat("swipe_width", next.swipeWidth)
+                .putBoolean("swipe_show_zone", next.swipeShowZone)
                 .apply()
         }
 

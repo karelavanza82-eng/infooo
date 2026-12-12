@@ -35,6 +35,19 @@ object ShadeBackdrop {
     private val mutableSnapshot = MutableStateFlow<ImageBitmap?>(null)
     val snapshot: StateFlow<ImageBitmap?> = mutableSnapshot
 
+    /**
+     * Glass source made from the same screenshot: the Control Center glass (Liquid or Frosted) refracts / blurs
+     * what is REALLY behind the shade, so the glass follows the app instead of showing a static wallpaper slice.
+     */
+    private val mutableGlass = MutableStateFlow<com.hoisly.launcher.ui.glass.GlassSource?>(null)
+    val glassSource: StateFlow<com.hoisly.launcher.ui.glass.GlassSource?> = mutableGlass
+
+    /** Forget the last screen when the shade closes, so the next open never shows a stale picture of an old app. */
+    fun clear() {
+        mutableSnapshot.value = null
+        mutableGlass.value = null
+    }
+
     private val worker by lazy { Executors.newSingleThreadExecutor() }
     @Volatile private var busy = false
     private var lastRequest = 0L
@@ -74,6 +87,7 @@ object ShadeBackdrop {
             hardware.recycle()
             try {
                 // Keep a small live copy of the real screen for the no-window-blur fallback backdrop.
+                runCatching { mutableGlass.value = com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(soft) }
                 runCatching {
                     val sw = (soft.width / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
                     val sh = (soft.height / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
@@ -119,7 +133,7 @@ object ShadeBackdrop {
     const val LIGHT_ABOVE = 0.60f
     private const val STEP = 24
     private const val SNAPSHOT_DOWNSCALE = 8
-    private const val MIN_INTERVAL_MS = 400L
+    private const val MIN_INTERVAL_MS = 120L
 }
 
 /** Text and chip colours for the notification side, picked from the backdrop. */
