@@ -197,7 +197,15 @@ fun GlassButton(
                 drawContent()
                 val f = flash.value
                 if (f > 0.01f) {
-                    drawOutline(shape.createOutline(size, layoutDirection, this), Color.White.copy(alpha = 0.20f * f))
+                    val flashColor = Color.White.copy(alpha = 0.20f * f)
+                    when (val o = shape.createOutline(size, layoutDirection, this)) {
+                        is androidx.compose.ui.graphics.Outline.Rectangle ->
+                            drawRect(flashColor, topLeft = o.rect.topLeft, size = o.rect.size)
+                        is androidx.compose.ui.graphics.Outline.Rounded ->
+                            drawPath(androidx.compose.ui.graphics.Path().apply { addRoundRect(o.roundRect) }, flashColor)
+                        is androidx.compose.ui.graphics.Outline.Generic ->
+                            drawPath(o.path, flashColor)
+                    }
                 }
             }
             .combinedClickable(
