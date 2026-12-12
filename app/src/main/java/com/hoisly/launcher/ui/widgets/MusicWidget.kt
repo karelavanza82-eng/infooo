@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,7 +50,13 @@ import com.hoisly.launcher.panels.control.NowPlaying
 import com.hoisly.launcher.panels.control.readNowPlaying
 import com.hoisly.launcher.panels.control.startQuietly
 import com.hoisly.launcher.ui.icon.IosIconPack
+import android.os.SystemClock
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,6 +64,11 @@ import kotlinx.coroutines.withContext
 
 /** What the Music widget shows: the current media session, and whether we may read sessions at all. */
 internal data class MusicState(val playing: NowPlaying? = null, val access: Boolean = false)
+
+internal enum class MusicControl { Previous, PlayPause, Next }
+
+/** A press on one of the three buttons; [stamp] makes two presses of the same button differ, so the bounce replays. */
+internal data class MusicPulse(val control: MusicControl, val stamp: Long)
 
 /**
  * Shared between the Music widget (which polls), its name under the widget and the home-screen
@@ -64,32 +78,67 @@ internal object MediaWidgetBridge {
     private val mutable = MutableStateFlow(MusicState())
     val state: StateFlow<MusicState> = mutable
 
+    /** Last button pressed: the widget bounces that button. */
+    val pulse = MutableStateFlow<MusicPulse?>(null)
+
+    /** The play/pause state we expect right after a press (until the player confirms), so the icon flips at once. */
+    val expectPlaying = MutableStateFlow<Pair<Boolean, Long>?>(null)
+
+    /** Asks the poll loop to read the session NOW instead of waiting for its next turn. */
+    private val kick = Channel<Unit>(Channel.CONFLATED)
+    suspend fun awaitKick(timeoutMs: Long) { withTimeoutOrNull(timeoutMs) { kick.receive() } }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     @Volatile
     private var appContext: Context? = null
 
     fun publish(context: Context, next: MusicState) {
         appContext = context.applicationContext
         val old = mutable.value
+        // The player answered: the real state replaces what we expected.
+        if (old.playing?.playing != next.playing?.playing) expectPlaying.value = null
         // Keep the old object while nothing changed, so the widget does not recompose for nothing.
         mutable.value = if (next.access == old.access && (next.playing?.sameAs(old.playing) ?: (old.playing == null))) old else next
     }
 
-    /** A tap at [x], [y] (0..1 over the widget): the play button toggles playback, anywhere else opens the player. */
+    /**
+     * A tap at [x], [y] (0..1 over the widget). The bottom row is `<`  play/pause  `>`; anywhere else opens the player.
+     * Square widget: the row spans the whole width. Wide widget: it sits in the right part, under the lyrics.
+     */
     fun onTap(x: Float, y: Float, wide: Boolean = false) {
         val context = appContext ?: return
         val current = mutable.value
         val playing = current.playing
-        when {
-            !current.access -> context.startQuietly(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            playing == null -> Unit
-            wide && x > WIDE_PLAY_ZONE && y < 0.62f -> playing.playPause()
-            !wide && x > PLAY_ZONE && y > PLAY_ZONE -> playing.playPause()
-            else -> playing.openPlayer(context)
-        }
+        if (!current.access) { context.startQuietly(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); return }
+        if (playing == null) return
+        val inRow = if (wide) x >= WIDE_ROW_START && y > ROW_TOP else y > ROW_TOP
+        if (!inRow) { playing.openPlayer(context); return }
+        val from = if (wide) WIDE_ROW_START else SQUARE_ROW_START
+        val to = if (wide) WIDE_ROW_END else SQUARE_ROW_END
+        val third = ((x - from) / (to - from) * 3f).toInt().coerceIn(0, 2)
+        press(MusicControl.entries[third], playing)
     }
 
-    private const val PLAY_ZONE = 0.58f
-    private const val WIDE_PLAY_ZONE = 0.80f
+    private fun press(control: MusicControl, playing: NowPlaying) {
+        pulse.value = MusicPulse(control, SystemClock.uptimeMillis())
+        when (control) {
+            MusicControl.Previous -> playing.previous()
+            MusicControl.Next -> playing.next()
+            MusicControl.PlayPause -> {
+                expectPlaying.value = !playing.playing to SystemClock.uptimeMillis()
+                playing.playPause()
+            }
+        }
+        // Read the session again right away and once more after the player had time to react: no waiting for the 1 s poll.
+        scope.launch { kick.trySend(Unit); delay(220); kick.trySend(Unit); delay(500); kick.trySend(Unit) }
+    }
+
+    private const val ROW_TOP = 0.74f
+    private const val SQUARE_ROW_START = 0.07f
+    private const val SQUARE_ROW_END = 0.93f
+    private const val WIDE_ROW_START = 0.49f
+    private const val WIDE_ROW_END = 0.965f
 }
 
 @Composable
@@ -101,14 +150,14 @@ internal fun rememberMusicState(): MusicState {
             val access = IslandAccess.read(context).notifications
             val playing = if (access) withContext(Dispatchers.Default) { readNowPlaying(context) } else null
             MediaWidgetBridge.publish(context, MusicState(playing, access))
-            delay(POLL_MS)
+            MediaWidgetBridge.awaitKick(POLL_MS)
         }
     }
     val state by MediaWidgetBridge.state.collectAsState()
     return state
 }
 
-private const val POLL_MS = 1000L
+private const val POLL_MS = 700L
 
 /** Name under the widget: the player's own name ("Spotify") while something plays, "Music" otherwise. */
 @Composable
@@ -137,72 +186,47 @@ private fun rememberPlayerIcon(packageName: String?): ImageBitmap? {
     return icon
 }
 
+/** Icon of the player app, for the little badge in the corner. */
+@Composable
+internal fun rememberPlayerBadge(packageName: String?): ImageBitmap? = rememberPlayerIcon(packageName)
+
 /**
- * Small "Now Playing" widget, like the Spotify widget of iOS: album art top-left, the player's
- * logo top-right, the song in bold and its artist under it, and a round play/pause button.
- * Taps are handled by the home screen (see [MediaWidgetBridge.onTap]).
+ * Square Now Playing widget: a BIG album cover that bounces when playback starts / stops, a vinyl record sliding out
+ * from behind it and spinning while the song plays, the song and artist, and a `<`  play/pause  `>` row.
+ * Taps are handled by the home screen (see [MediaWidgetBridge.onTap]); the whole widget is one tap target.
  */
 @Composable
 internal fun MusicWidget() {
     val music = rememberMusicState()
     val playing = music.playing
+    val ink = LocalWidgetForeground.current
+    val isPlaying = rememberEffectivePlaying(playing)
     val player = rememberPlayerIcon(playing?.packageName)
-    // Let WidgetBody paint the selected Light/Dark/Frosted/Liquid Glass material behind this content.
+
     Box(Modifier.fillMaxSize()) {
-        val art = playing?.artwork
-        Box(
-            Modifier
-                .padding(start = 14.dp, top = 14.dp)
-                .size(58.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color.White.copy(alpha = 0.10f))
-                .align(Alignment.TopStart),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(26.dp))
+        // Cover + vinyl, top-left. The record peeks out to the right while playing.
+        AlbumWithVinyl(
+            art = playing?.artwork,
+            trackKey = playing?.title,
+            playing = isPlaying,
+            coverSize = 80.dp,
+            modifier = Modifier.padding(start = 12.dp, top = 10.dp).align(Alignment.TopStart),
+        )
+        if (player != null) {
+            Image(player, null, Modifier.padding(top = 12.dp, end = 12.dp).size(22.dp).clip(CircleShape).align(Alignment.TopEnd))
         }
-        Box(
-            Modifier
-                .padding(top = 14.dp, end = 14.dp)
-                .size(24.dp)
-                .clip(CircleShape)
-                .align(Alignment.TopEnd),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (player != null) Image(player, null, Modifier.fillMaxSize())
-            else Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))
-        }
-        Row(
-            Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 12.dp, bottom = 14.dp),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = playing?.title ?: stringResource(if (music.access) R.string.widget_music_idle else R.string.widget_music_allow),
-                    color = LocalWidgetForeground.current, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 17.sp,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-                playing?.artist?.let {
-                    Text(it, color = LocalWidgetForeground.current.copy(alpha = 0.62f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            Box(
-                Modifier
-                    .padding(start = 6.dp)
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    // Translucent glass control: let the widget material and wallpaper show through.
-                    .background(Color.White.copy(alpha = 0.13f))
-                    .border(1.dp, Color.White.copy(alpha = 0.62f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (playing?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = null, tint = LocalWidgetForeground.current, modifier = Modifier.size(26.dp),
-                )
-            }
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
+            Text(
+                text = playing?.title ?: stringResource(if (music.access) R.string.widget_music_idle else R.string.widget_music_allow),
+                color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                playing?.artist.orEmpty(),
+                color = ink.copy(alpha = 0.62f), fontSize = 12.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(3.dp))
+            TransportRow(isPlaying, ink, enabled = playing != null, modifier = Modifier.fillMaxWidth().height(30.dp))
         }
     }
 }

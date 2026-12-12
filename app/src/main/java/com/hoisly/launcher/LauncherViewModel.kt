@@ -559,7 +559,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             if (WidgetKind.Weather in kinds || WidgetKind.SunProgress in kinds || WidgetKind.Prayer in kinds) weather.refreshIfStale()
         }
         viewModelScope.launch {
-            calendarEvents.value = if (WidgetKind.Calendar in kinds) CalendarEvents.upcoming(getApplication()) else emptyList()
+            calendarEvents.value = if (WidgetKind.Calendar in kinds || WidgetKind.Agenda in kinds) CalendarEvents.upcoming(getApplication(), limit = 4) else emptyList()
         }
     }
 

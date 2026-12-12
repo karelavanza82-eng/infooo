@@ -1,13 +1,11 @@
 package com.hoisly.launcher.ui.widgets
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,131 +13,80 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.akira.island.core.LyricLine
-import com.akira.island.lyrics.LyricsRepo
 import com.hoisly.launcher.R
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 
 /**
- * The long (4×2) Now Playing card: artwork, title and artist, a play/pause button and, under them, the lyrics of the
- * song. Synced lyrics follow the playback position (current line large, the next ones dimmer); lyrics without
- * timing show their first lines; while nothing is found only the song info is shown.
+ * The wide Now Playing card, after the "Vinyl Rolling Lyrics" widget: a big cover with a spinning record on the left; on the
+ * right the song, the lyrics rolling line by line (current line big and bright, the next ones fainter, a spring glide
+ * between them) and the `<`  play/pause  `>` row. Lyrics without timing show their first lines; with no lyrics the song
+ * info fills the space. The whole widget is one tap target (see [MediaWidgetBridge.onTap]).
  */
 @Composable
 internal fun MusicLyricsWidget() {
     val music = rememberMusicState()
     val playing = music.playing
-    val foreground = LocalWidgetForeground.current
+    val ink = LocalWidgetForeground.current
+    val isPlaying = rememberEffectivePlaying(playing)
+    val lyrics = rememberLyrics(playing)
+    val index = rememberLineIndex(playing, lyrics, active = isPlaying)
+    val player = rememberPlayerBadge(playing?.packageName)
 
-    // Lyrics are looked up once per song (cached by LyricsRepo), never on the main thread.
-    val lyrics by produceState<com.akira.island.lyrics.FoundLyrics?>(null, playing?.title, playing?.artist) {
-        value = null
-        val now = playing ?: return@produceState
-        value = withContext(Dispatchers.IO) {
-            runCatching { LyricsRepo.find(now.title, now.artist.orEmpty(), null, now.durationMs) }.getOrNull()
-        }
-    }
-
-    // Playback position, sampled a few times a second only while synced lyrics are on screen.
-    var position by remember { mutableStateOf(0L) }
-    val synced = lyrics?.synced == true
-    LaunchedEffect(playing?.title, synced, playing?.playing) {
-        while (synced) {
-            position = playing?.positionMs() ?: 0L
-            delay(350)
-        }
-    }
-
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.10f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                val art = playing?.artwork
-                if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                else Icon(Icons.Rounded.MusicNote, null, tint = foreground.copy(alpha = 0.55f), modifier = Modifier.size(24.dp))
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    playing?.title ?: stringResource(if (music.access) R.string.widget_music_idle else R.string.widget_music_allow),
-                    color = foreground, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                playing?.artist?.let {
-                    Text(it, color = foreground.copy(alpha = 0.62f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        AlbumWithVinyl(
+            art = playing?.artwork,
+            trackKey = playing?.title,
+            playing = isPlaying,
+            coverSize = 108.dp,
+            modifier = Modifier.align(Alignment.CenterVertically),
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        playing?.title ?: stringResource(if (music.access) R.string.widget_music_idle else R.string.widget_music_allow),
+                        color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 15.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    playing?.artist?.let {
+                        Text(it, color = ink.copy(alpha = 0.6f), fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (player != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Image(player, null, Modifier.size(20.dp).clip(CircleShape))
                 }
             }
-            Box(
-                Modifier.padding(start = 8.dp).size(40.dp).clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.13f))
-                    .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (playing?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    null, tint = foreground, modifier = Modifier.size(24.dp),
-                )
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                val found = lyrics
+                if (playing != null && found != null && found.lines.isNotEmpty()) {
+                    RollingLyrics(
+                        lines = found.lines,
+                        index = index,
+                        ink = ink,
+                        modifier = Modifier.fillMaxSize(),
+                        fontSize = 16.sp,
+                        slot = 36.dp,
+                        anchor = 0.30f,
+                    )
+                } else {
+                    Text(
+                        if (playing == null) "" else "♪",
+                        color = ink.copy(alpha = 0.5f), fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
-        }
-        Spacer(Modifier.height(10.dp))
-        val found = lyrics
-        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Center) {
-            val lines: List<Pair<String, Boolean>> = when {
-                playing == null || found == null || found.lines.isEmpty() -> emptyList()
-                found.synced -> syncedWindow(found.lines, position)
-                else -> found.lines.map { it.text }.filter { it.isNotBlank() }.take(3).mapIndexed { i, t -> t to (i == 0) }
-            }
-            if (lines.isEmpty()) {
-                Text(
-                    if (playing == null) "" else "♪",
-                    color = foreground.copy(alpha = 0.5f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                )
-            }
-            lines.forEach { (text, current) ->
-                Text(
-                    text,
-                    color = if (current) foreground else foreground.copy(alpha = 0.45f),
-                    fontSize = if (current) 17.sp else 14.sp,
-                    fontWeight = if (current) FontWeight.Bold else FontWeight.SemiBold,
-                    lineHeight = if (current) 21.sp else 18.sp,
-                    maxLines = if (current) 2 else 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
+            TransportRow(isPlaying, ink, enabled = playing != null, modifier = Modifier.fillMaxWidth().height(30.dp))
         }
     }
-}
-
-/** The line being sung and the next two (blank instrumental lines skipped); `true` marks the current one. */
-private fun syncedWindow(lines: List<LyricLine>, positionMs: Long): List<Pair<String, Boolean>> {
-    val index = lines.indexOfLast { it.timeMs <= positionMs + 150 }.coerceAtLeast(0)
-    val current = lines.getOrNull(index)?.text.orEmpty().ifBlank { "♪" }
-    val next = lines.drop(index + 1).map { it.text }.filter { it.isNotBlank() }.take(2)
-    return listOf(current to true) + next.map { it to false }
 }

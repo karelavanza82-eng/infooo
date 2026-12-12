@@ -108,6 +108,52 @@ object ShadeBackdrop {
         }.getOrDefault(small)
     }
 
+
+    // ---- Instant stand-in (no more black / sharp gap) -------------------------------------------------------------
+    /** Set by the service: true while Home (or nothing) is in front, so the wallpaper is what is really behind the shade. */
+    @Volatile var provisionalAllowed: () -> Boolean = { true }
+    @Volatile private var wallSmall: Bitmap? = null
+    @Volatile private var wallGlass: com.hoisly.launcher.ui.glass.GlassSource? = null
+    private var wallBackdropRadius = -1
+    private var wallBackdrop: ImageBitmap? = null
+
+    /** Prepared once per wallpaper (off the main thread): a small wallpaper copy + its glass source, ready to show at once. */
+    private var provId = -2
+    suspend fun prepareProvisional(ctx: Context) {
+        val id = runCatching { WallpaperBlur.wallpaperId(ctx) }.getOrDefault(-1)
+        if (wallSmall != null && id == provId) return
+        provId = id
+        val img = try { WallpaperBlur.loadPreview(ctx) } catch (_: Throwable) { null } ?: return
+        val soft = runCatching { img.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false) }.getOrNull() ?: return
+        val dm = android.content.res.Resources.getSystem().displayMetrics
+        val sw = (dm.widthPixels / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
+        val sh = (dm.heightPixels / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
+        wallSmall = runCatching { Bitmap.createScaledBitmap(soft, sw, sh, true) }.getOrNull()
+        // Blur it here, off the main thread, so showing it later costs nothing.
+        wallBackdropRadius = blurRadiusPx()
+        wallBackdrop = wallSmall?.let { w -> runCatching { WallpaperBlur.blurCopy(w, wallBackdropRadius).asImageBitmap() }.getOrNull() }
+        wallGlass = runCatching { WallpaperBlur.fromScreenshot(soft, deepFrost = true) }.getOrNull()
+        if (wallSmall !== soft) soft.recycle()
+    }
+
+    /**
+     * The shade is about to show and no picture exists yet: put the blurred wallpaper in place immediately. Over Home it is
+     * exactly what is behind, so nothing visibly changes when the real screenshot lands a moment later (it cross-fades in).
+     */
+    private fun showProvisional() {
+        if (!provisionalAllowed()) return
+        if (mutableBackdrop.value == null) {
+            val small = wallSmall
+            if (small != null) {
+                val r = blurRadiusPx()
+                val cached = if (wallBackdropRadius == r) wallBackdrop else null
+                val img = cached ?: runCatching { WallpaperBlur.blurCopy(small, r).asImageBitmap() }.getOrNull()
+                if (img != null) { wallBackdrop = img; wallBackdropRadius = r; mutableBackdrop.value = img }
+            }
+        }
+        if (mutableGlass.value == null) wallGlass?.let { mutableGlass.value = it }
+    }
+
     /** Blur slider moved: redo the blur of the current picture (off the main thread). */
     fun setBlurStrength(value: Float) {
         val v = value.coerceIn(0f, 1f)
@@ -121,6 +167,9 @@ object ShadeBackdrop {
     /** Forget the last screen when the shade closes, so the next open never shows a stale picture of an old app. */
     fun clear() {
         epoch++
+        captureSeq++
+        busy = false
+        lastRequest = 0L
         lastTiny = null
         lastSmall = null
         haveFull = false
@@ -132,6 +181,8 @@ object ShadeBackdrop {
     private val worker by lazy { Executors.newSingleThreadExecutor() }
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var busy = false
+    /** True while a backdrop request is running or waiting: the background app-snapshot loop must keep away from the shared screenshot slot. */
+    val requestPending: Boolean get() = busy || pendingRetry != null
     /** Bumped when the shade closes: a picture that arrives late (after the close) is dropped, never shown stale. */
     @Volatile private var epoch = 0
     private var lastRequest = 0L
@@ -162,8 +213,9 @@ object ShadeBackdrop {
         liveService = service
         if (liveActive) return
         liveActive = true
+        showProvisional()
         main.removeCallbacks(liveTick)
-        capture(service, retriesLeft = 3)
+        capture(service, retriesLeft = PRE_OPEN_RETRIES)
         main.postDelayed(liveTick, LIVE_INTERVAL_MS)
     }
 
@@ -171,6 +223,8 @@ object ShadeBackdrop {
         liveActive = false
         liveService = null
         main.removeCallbacks(liveTick)
+        pendingRetry?.let { main.removeCallbacks(it) }
+        pendingRetry = null
     }
 
     /** A different app came to the front: refresh at once instead of waiting for the next tick. */
@@ -182,7 +236,7 @@ object ShadeBackdrop {
         haveFull = false
         lastTiny = null
         lastRequest = 0L
-        capture(service, retriesLeft = 2)
+        capture(service, retriesLeft = 10)
     }
 
     /**
@@ -190,22 +244,45 @@ object ShadeBackdrop {
      * shade is visible. A refused shot (Android allows one every ~333 ms, and the app-picture loop may just have
      * used the slot) is retried instead of silently leaving the wallpaper on screen.
      */
-    fun sample(service: AccessibilityService) = capture(service, retriesLeft = 4, preOpen = true)
+    fun sample(service: AccessibilityService) {
+        showProvisional()
+        capture(service, retriesLeft = PRE_OPEN_RETRIES, preOpen = true)
+    }
 
     /** True once a picture of the WHOLE display (taken before the shade covers it) is the backdrop. */
     @Volatile private var haveFull = false
     /** Set by the service: how far the shade is open (0..1+). A whole-display shot is only allowed while it is still closed. */
     @Volatile var shadeExpansion: () -> Float = { 0f }
 
+    /** Only ONE retry can wait at a time. Before, every refused shot started its own retry chain and the chains collided. */
+    @Volatile private var pendingRetry: Runnable? = null
+    @Volatile private var busySince = 0L
+    /** Id of the newest shot: an old shot that answers late must not mark the slot free while a newer one is running (that made shots collide). */
+    @Volatile private var captureSeq = 0
+
+    private fun scheduleRetry(service: AccessibilityService, retriesLeft: Int, preOpen: Boolean, delayMs: Long = RETRY_MS) {
+        if (retriesLeft <= 0) return
+        pendingRetry?.let { main.removeCallbacks(it) }
+        val r = Runnable { pendingRetry = null; capture(service, retriesLeft - 1, preOpen) }
+        pendingRetry = r
+        main.postDelayed(r, delayMs)
+    }
+
     private fun capture(service: AccessibilityService, retriesLeft: Int, preOpen: Boolean = false) {
         if (!SCREENSHOTS_ENABLED) return
         val now = SystemClock.uptimeMillis()
+        // A shot that never called back must not block everything after it (that was a source of "late" backdrops).
+        if (busy && now - busySince > BUSY_TIMEOUT_MS) busy = false
+        // The newest request always wins: a pre-open request replaces a waiting live retry.
+        if (preOpen) { pendingRetry?.let { main.removeCallbacks(it) }; pendingRetry = null }
         if (busy || now - lastRequest < MIN_INTERVAL_MS) {
-            if (retriesLeft > 0) main.postDelayed({ capture(service, retriesLeft - 1, preOpen) }, RETRY_MS)
+            scheduleRetry(service, retriesLeft, preOpen)
             return
         }
         busy = true
+        busySince = now
         lastRequest = now
+        val myId = ++captureSeq
         val startedEpoch = epoch
         var usedWindow = false
         val callback = object : AccessibilityService.TakeScreenshotCallback {
@@ -216,13 +293,13 @@ object ShadeBackdrop {
                     val lum = runCatching { measure(result, usedWindow) }.onFailure { report("screenshot masuk tapi gagal diolah: ${it.javaClass.simpleName}") }.getOrNull()
                     if (lum != null) { mutable.value = lum; report("screenshot OK") }
                 }
-                busy = false
+                if (myId == captureSeq) busy = false
             }
 
             override fun onFailure(errorCode: Int) {
-                busy = false
+                if (myId == captureSeq) busy = false
                 report("screenshot ditolak Android (kode $errorCode)")
-                if (startedEpoch == epoch && retriesLeft > 0) main.postDelayed({ capture(service, retriesLeft - 1, preOpen) }, RETRY_MS)
+                if (startedEpoch == epoch) scheduleRetry(service, retriesLeft, preOpen)
             }
         }
         val started = runCatching {
@@ -235,9 +312,9 @@ object ShadeBackdrop {
             else throw IllegalStateException("no app window") // full-screen shots would contain the shade itself
         }.isSuccess
         if (!started) {
-            busy = false
+            if (myId == captureSeq) busy = false
             report("screenshot tidak bisa dimulai (tidak ada jendela app / layanan belum siap)")
-            if (retriesLeft > 0) main.postDelayed({ capture(service, retriesLeft - 1, preOpen) }, RETRY_MS)
+            scheduleRetry(service, retriesLeft, preOpen)
         }
     }
 
@@ -395,10 +472,14 @@ object ShadeBackdrop {
     private const val SNAPSHOT_DOWNSCALE = 4
     /** Strongest backdrop blur (slider at 100%), in dp of the real screen. */
     private const val BACKDROP_MAX_BLUR_DP = 72f
-    private const val MIN_INTERVAL_MS = 120L
-    private const val RETRY_MS = 120L
-    private const val GLASS_MIN_INTERVAL_MS = 700L
-    private const val LIVE_INTERVAL_MS = 350L
+    private const val MIN_INTERVAL_MS = 30L
+    private const val RETRY_MS = 30L
+    private const val GLASS_MIN_INTERVAL_MS = 250L
+    private const val LIVE_INTERVAL_MS = 340L
+    /** A request that never answered is treated as dead after this long, so it can never block the next one. */
+    private const val BUSY_TIMEOUT_MS = 450L
+    /** Retries are 30 ms apart now, so the count must cover Android's ~333 ms screenshot gap. */
+    private const val PRE_OPEN_RETRIES = 16
 }
 
 /** Text and chip colours for the notification side, picked from the backdrop. */

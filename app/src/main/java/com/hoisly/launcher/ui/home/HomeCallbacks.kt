@@ -74,8 +74,9 @@ internal fun widgetCallbacks(
         if (vm.editMode.value || entry !is WidgetEntry) return
         val environment = vm.widgetEnvironment.value
         when (entry.kind) {
-            WidgetKind.Clock, WidgetKind.DigitalClock -> actions.openClock()
-            WidgetKind.Calendar -> if (environment.calendarAllowed) actions.openCalendar() else actions.requestCalendarPermission()
+            // The whole widget opens the clock, wherever the finger lands (text, digits, ring).
+            WidgetKind.Clock, WidgetKind.DigitalClock, WidgetKind.BoldClock -> actions.openClock()
+            WidgetKind.Calendar, WidgetKind.Agenda -> if (environment.calendarAllowed) actions.openCalendar() else actions.requestCalendarPermission()
             WidgetKind.Weather -> actions.openWeatherSettings()
             WidgetKind.Photo -> if (entry.photo == null) actions.pickWidgetPhoto(entry.id) else actions.openWidgetPhoto(entry.id)
             WidgetKind.Battery -> actions.openBatterySettings()
@@ -90,6 +91,8 @@ internal fun widgetCallbacks(
     }
 
     override fun onLongPress(entry: PageWidgetEntry, bounds: Rect, pointer: Offset) {
+        // The clock widgets open their own settings on a long press; then the generic widget menu stays closed.
+        if (com.hoisly.launcher.ui.widgets.WidgetCustomizeBridge.consumeIfHandled(entry.id)) return
         vm.openMenu(entry, bounds, inDock = false)
         if (!onToday && vm.canArrange) drag.prepare(entry, DragSource.Page, bounds, pointer)
     }

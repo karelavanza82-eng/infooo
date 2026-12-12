@@ -18,13 +18,15 @@ enum class WidgetVisualStyle {
     FrostedDark, FrostedLight,
     /** Liquid (lens) glass, dark and light. */
     LiquidDark, LiquidLight,
+    /** Deep green "Forest" card (dark green gradient, soft mint ink). */
+    Forest,
 }
 
 /** Built-in widgets, each available in a few [sizes] (the order of the gallery pages). */
 enum class WidgetKind(val sizes: List<WidgetSize>) {
     Clock(listOf(WidgetSize.Small, WidgetSize.Medium)),
     /** The iOS Clock widget with big digits, a ring of ticks, a city code and the hour difference; second clock design next to [Clock]. */
-    DigitalClock(listOf(WidgetSize.Small)),
+    DigitalClock(listOf(WidgetSize.Small, WidgetSize.Medium)),
     BoldClock(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
     Calendar(listOf(WidgetSize.Small, WidgetSize.Medium)),
     Weather(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
@@ -33,6 +35,8 @@ enum class WidgetKind(val sizes: List<WidgetSize>) {
     Suggestions(listOf(WidgetSize.Small, WidgetSize.Medium)),
     /** Now Playing: the song of the active media session with a play/pause button. */
     Music(listOf(WidgetSize.Small, WidgetSize.Medium)),
+    /** iOS 27 style agenda: big weekday + day number and the next events as coloured pills (square or wide). */
+    Agenda(listOf(WidgetSize.Small, WidgetSize.Medium)),
     /** A short quote that changes every day; tap it to write your own text (offline). */
     Quote(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
     /** Live countdown to sunrise / sunset with the sun's path of today (offline, from the weather place). */
@@ -96,10 +100,13 @@ sealed interface WidgetTarget {
 
 /** Widgets shown on the Today page of a fresh install, like iOS27L (minus its ad). */
 val DEFAULT_TODAY_WIDGETS: List<WidgetItem> = listOf(
-    WidgetItem("widget-today-suggestions", WidgetKind.Suggestions, WidgetSize.Medium),
+    // The two iOS 27 designs sit where App Suggestions used to be; App Suggestions moved to the end.
+    WidgetItem("widget-today-digital-clock", WidgetKind.DigitalClock, WidgetSize.Small),
+    WidgetItem("widget-today-agenda", WidgetKind.Agenda, WidgetSize.Small),
     WidgetItem("widget-today-calendar", WidgetKind.Calendar, WidgetSize.Medium),
     WidgetItem("widget-today-clock", WidgetKind.Clock, WidgetSize.Small),
     WidgetItem("widget-today-battery", WidgetKind.Battery, WidgetSize.Small),
+    WidgetItem("widget-today-suggestions", WidgetKind.Suggestions, WidgetSize.Medium),
 )
 
 /** Widgets at the top of the first home page of a fresh install: Spotify-style Now Playing and Batteries side by side, like the reference iPhone. */

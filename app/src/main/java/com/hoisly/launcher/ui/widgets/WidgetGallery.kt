@@ -89,23 +89,26 @@ private val SheetShape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
 
 /** Widgets shown as big previews at the top of the gallery, like iOS27L. */
 private val Featured = listOf(
-    WidgetKind.Clock to WidgetSize.Small,
+    // The newest designs first: the iOS 27 clock, the agenda and the rolling-lyrics music card.
     WidgetKind.DigitalClock to WidgetSize.Small,
+    WidgetKind.Agenda to WidgetSize.Small,
+    WidgetKind.Music to WidgetSize.Small,
     WidgetKind.BoldClock to WidgetSize.Small,
+    WidgetKind.Clock to WidgetSize.Small,
     WidgetKind.Calendar to WidgetSize.Small,
     WidgetKind.Weather to WidgetSize.Small,
     WidgetKind.Photo to WidgetSize.Small,
-    WidgetKind.Music to WidgetSize.Small,
     WidgetKind.Battery to WidgetSize.Small,
-    WidgetKind.Suggestions to WidgetSize.Medium,
 )
 
 /**
  * Every widget, each as a live preview (not just a name with a generic icon): the featured ones first, then all the
- * others. A kind with a Small size shows that, otherwise its first size.
+ * others. A kind with a Small size shows that, otherwise its first size. App Suggestions no longer sits at the top: it
+ * comes last, after everything else (it can still be placed anywhere, like any other widget).
  */
 private val GalleryPreviews: List<Pair<WidgetKind, WidgetSize>> = Featured + WidgetKind.entries
     .filter { kind -> Featured.none { it.first == kind } }
+    .sortedBy { it == WidgetKind.Suggestions }
     .map { kind -> kind to (if (WidgetSize.Small in kind.sizes) WidgetSize.Small else kind.sizes.first()) }
 
 /**
@@ -396,11 +399,18 @@ internal fun GalleryRow(icon: @Composable () -> Unit, title: String, onClick: ()
 
 private fun previewEntry(kind: WidgetKind, size: WidgetSize, style: WidgetVisualStyle = WidgetVisualStyle.Dark, variant: Int = HIOSLY_1) = WidgetEntry("preview-${kind.name}-${size.name}-${style.name}-$variant", kind, size, photo = null, visualStyle = style, variant = variant)
 
+/** The four main looks first (Dark, Light, Forest, Glass), then the other glass / auto variants. */
+private val StyleOrder = listOf(
+    WidgetVisualStyle.Dark, WidgetVisualStyle.Light, WidgetVisualStyle.Forest, WidgetVisualStyle.LiquidGlass,
+    WidgetVisualStyle.Auto, WidgetVisualStyle.FrostedDark, WidgetVisualStyle.FrostedLight, WidgetVisualStyle.LiquidDark,
+    WidgetVisualStyle.LiquidLight,
+)
+
 @Composable
 private fun WidgetStylePicker(selected: WidgetVisualStyle, onSelect: (WidgetVisualStyle) -> Unit) {
     // Eight looks in two rows: the flat Light / Dark / Auto, then Frosted and Liquid glass in dark and light.
     Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WidgetVisualStyle.entries.chunked(4).forEach { row ->
+        StyleOrder.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { style ->
                     val active = selected == style
@@ -414,12 +424,13 @@ private fun WidgetStylePicker(selected: WidgetVisualStyle, onSelect: (WidgetVisu
                             when (style) {
                                 WidgetVisualStyle.Light -> "Light"
                                 WidgetVisualStyle.Dark -> "Dark"
-                                WidgetVisualStyle.LiquidGlass -> "Liquid"
+                                WidgetVisualStyle.LiquidGlass -> "Glass"
                                 WidgetVisualStyle.Auto -> "Otomatis"
                                 WidgetVisualStyle.FrostedDark -> "Frosted Gelap"
                                 WidgetVisualStyle.FrostedLight -> "Frosted Terang"
                                 WidgetVisualStyle.LiquidDark -> "Liquid Gelap"
                                 WidgetVisualStyle.LiquidLight -> "Liquid Terang"
+                                WidgetVisualStyle.Forest -> "Forest"
                             },
                             color = if (active) LocalAccent.current.onPrimary else Tokens.TextPrimary,
                             fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,

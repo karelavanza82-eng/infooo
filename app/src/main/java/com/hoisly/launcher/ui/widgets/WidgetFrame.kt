@@ -103,6 +103,7 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
             entry.visualStyle == WidgetVisualStyle.FrostedLight ||
             entry.visualStyle == WidgetVisualStyle.LiquidLight -> Color(0xFF17181C)
         // Auto: very light wallpapers get dark text, everything else white.
+        entry.visualStyle == WidgetVisualStyle.Forest -> ForestInk
         entry.visualStyle == WidgetVisualStyle.Auto && wallpaperTint.luminance() > 0.72f -> Color(0xFF17181C)
         else -> Color.White
     }
@@ -148,6 +149,7 @@ private fun WidgetContent(entry: WidgetEntry) {
         WidgetKind.Battery -> BatteryWidget()
         WidgetKind.Suggestions -> SuggestionsWidget(entry.size)
         WidgetKind.Music -> if (entry.size == WidgetSize.Small) MusicWidget() else MusicLyricsWidget()
+        WidgetKind.Agenda -> AgendaWidget(entry.size)
         WidgetKind.Quote -> QuoteWidget(entry.size, entry.quoteText, entry.quoteAuthor)
         WidgetKind.SunProgress -> SunProgressWidget(entry.size)
         WidgetKind.Prayer -> PrayerWidget(entry.size)
@@ -166,6 +168,8 @@ private fun Modifier.widgetBackground(entry: WidgetEntry, shape: ContinuousRound
     WidgetVisualStyle.FrostedLight -> glass(shape, tint = Color.White.copy(alpha = 0.55f))
     // Blurred glass whose tint is the wallpaper's main colour.
     WidgetVisualStyle.Auto -> glass(shape, tint = LocalWidgetTint.current.copy(alpha = 0.34f))
+    WidgetVisualStyle.Forest -> background(Brush.verticalGradient(listOf(Color(0xFF1F5238), Color(0xFF0D281C))), shape)
+        .shapeBorder(1.dp, Color(0xFFB8E6C8).copy(alpha = 0.14f), shape)
     WidgetVisualStyle.Light -> background(Color(0xFFF4F5F8), shape).shapeBorder(1.dp, Color.White.copy(alpha = 0.9f), shape)
     WidgetVisualStyle.Dark -> when (entry.kind) {
         WidgetKind.Suggestions -> glass(shape, tint = Color.White.copy(alpha = 0.06f))
@@ -182,6 +186,9 @@ private fun Modifier.widgetBackground(entry: WidgetEntry, shape: ContinuousRound
     }
     }
 }
+
+/** Soft mint ink of the Forest widget style. */
+internal val ForestInk = Color(0xFFE4F5EA)
 
 /** Main colour of the wallpaper, for the Auto widget style. */
 internal val LocalWidgetTint = androidx.compose.runtime.staticCompositionLocalOf { Color(0xFF3A3A44) }
@@ -228,6 +235,7 @@ val WidgetKind.titleRes: Int
         WidgetKind.Battery -> R.string.widget_battery
         WidgetKind.Suggestions -> R.string.widget_suggestions
         WidgetKind.Music -> R.string.widget_music
+        WidgetKind.Agenda -> R.string.widget_agenda
         WidgetKind.Quote -> R.string.widget_quote
         WidgetKind.SunProgress -> R.string.widget_sun
         WidgetKind.Prayer -> R.string.widget_prayer
@@ -244,6 +252,7 @@ val WidgetKind.descriptionRes: Int
         WidgetKind.Battery -> R.string.widget_battery_description
         WidgetKind.Suggestions -> R.string.widget_suggestions_description
         WidgetKind.Music -> R.string.widget_music_description
+        WidgetKind.Agenda -> R.string.widget_agenda_description
         WidgetKind.Quote -> R.string.widget_quote_description
         WidgetKind.SunProgress -> R.string.widget_sun_description
         WidgetKind.Prayer -> R.string.widget_prayer_description
@@ -275,6 +284,7 @@ private fun variantTitleRes1(kind: WidgetKind, size: WidgetSize): Int = when (ki
     WidgetKind.Battery -> R.string.widget_variant_status
     WidgetKind.Suggestions -> R.string.widget_variant_app_suggestion
     WidgetKind.Music -> R.string.widget_variant_music
+    WidgetKind.Agenda -> R.string.widget_variant_agenda
     WidgetKind.Quote -> R.string.widget_variant_quote
     WidgetKind.SunProgress -> R.string.widget_variant_sun
     WidgetKind.Prayer -> R.string.widget_variant_prayer

@@ -21,7 +21,17 @@ class NowPlaying(
     val packageName: String = controller.packageName,
     val durationMs: Long = controller.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L,
 ) {
-    fun positionMs(): Long = controller.playbackState?.position?.coerceAtLeast(0L) ?: 0L
+    /**
+     * Where the song really is NOW. The session only reports the position it had when it last updated, so while playing the
+     * time since that update is added; reading the raw value made synced lyrics lag behind the music.
+     */
+    fun positionMs(): Long {
+        val state = controller.playbackState ?: return 0L
+        val base = state.position.coerceAtLeast(0L)
+        if (state.state != PlaybackState.STATE_PLAYING) return base
+        val since = android.os.SystemClock.elapsedRealtime() - state.lastPositionUpdateTime
+        return (base + (since * state.playbackSpeed).toLong()).coerceAtLeast(0L)
+    }
 
     fun playPause() = if (playing) controller.transportControls.pause() else controller.transportControls.play()
     fun next() = controller.transportControls.skipToNext()

@@ -515,4 +515,9 @@
     <string name="widget_variant_digital_clock">Jam Digital</string>
     <string name="digital_clock_choose_city">Pilih kota</string>
     <string name="digital_clock_local">Zona waktu saya</string>
+    <string name="widget_agenda">Agenda</string>
+    <string name="widget_agenda_description">Big weekday and date with your next events as coloured pills. Square or wide. Tap anywhere to open the calendar.</string>
+    <string name="widget_variant_agenda">Agenda</string>
+    <string name="widget_agenda_empty">No events</string>
+    <string name="widget_style_forest">Forest</string>
 </resources>

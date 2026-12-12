@@ -40,7 +40,7 @@ class WidgetQuoteJsonTest {
     @Test
     fun digitalClockKeepsItsStyleAndOnlyComesSmall() {
         val clock = WidgetItem("d", WidgetKind.DigitalClock, WidgetSize.Small, visualStyle = WidgetVisualStyle.LiquidLight)
-        assertEquals(listOf(WidgetSize.Small), WidgetKind.DigitalClock.sizes)
+        assertEquals(listOf(WidgetSize.Small, WidgetSize.Medium), WidgetKind.DigitalClock.sizes)
         assertEquals(clock, layoutFromJson(layout(clock).toJson(), GridSpec.Default)!!.pages[0][0])
         // A size it does not come in falls back to the one it has.
         val wide = layout(clock).toJson().replace("\"size\":\"Small\"", "\"size\":\"Large\"")

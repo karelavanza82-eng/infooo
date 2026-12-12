@@ -162,7 +162,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         NotificationCenterPreferences.init(this)
         addNotificationCenterWindows()
         scope.launch { blurredWallpaper() } // warm the cache so the first open is instant
-        scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService) }
+        scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService); ShadeBackdrop.prepareProvisional(this@ShadeService) }
+        ShadeBackdrop.provisionalAllowed = { topPkg == null || topPkg == packageName }
         ShadeBackdrop.shadeExpansion = { if (::controller.isInitialized) controller.expansion.value else 0f }
         scope.launch { ControlCenterPreferences.state.collect { prefs ->
             if (!prefs.controlCenterEnabled && ::controller.isInitialized) controller.closeNow()
@@ -280,9 +281,9 @@ open class ShadeService : AccessibilityService(), TileHost {
         controller.close()
     }
 
-    private val SNAPSHOT_TICK_MS = 40L
+    private val SNAPSHOT_TICK_MS = 20L
     /** First picture of a freshly opened app, after it came to front. */
-    private val SNAPSHOT_FIRST_MS = 120L
+    private val SNAPSHOT_FIRST_MS = 30L
     /** Pictures come this fast while an app settles after opening, then every [SNAPSHOT_INTERVAL_MS]. */
     private val SNAPSHOT_BURST_MS = 3000L
     private val SNAPSHOT_BURST_INTERVAL_MS = 340L
@@ -461,7 +462,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         shadeTouchable = shown
         if (!shown) { shadeParams.blurBehindRadius = 0; ShadeBackdrop.stopLive(); ShadeBackdrop.clear() }
         else {
-            scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService) }
+            scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService); ShadeBackdrop.prepareProvisional(this@ShadeService) }
             ShadeBackdrop.startLive(this)
             // Instant stand-in picture (the app's last stored one) until the first live capture lands.
             // (no stored-picture stand-in any more: it was often the PREVIOUS app, which flashed before the real picture)
@@ -975,7 +976,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                 if (!store.enabled) { nextShotAt = now + SNAPSHOT_INTERVAL_MS; continue }
                 if (top == null || top == packageName || top == "com.android.systemui") { pendShot = null; pendPkg = null; nextShotAt = now + SNAPSHOT_TICK_MS; continue }
                 if (power?.isInteractive != true || keyguard?.isKeyguardLocked == true) { nextShotAt = now + SNAPSHOT_INTERVAL_MS; continue }
-                if (controller.isOpen || ShadeBackdrop.liveActive || switcherState.shown) { nextShotAt = now + SNAPSHOT_TICK_MS; continue }
+                if (controller.isOpen || ShadeBackdrop.liveActive || ShadeBackdrop.requestPending || switcherState.shown) { nextShotAt = now + SNAPSHOT_TICK_MS; continue }
                 // Android allows a screenshot only about every 333 ms.
                 nextShotAt = now + if (now < shotBurstUntil) SNAPSHOT_BURST_INTERVAL_MS else SNAPSHOT_INTERVAL_MS
                 val since = topSince

@@ -1,6 +1,5 @@
 package com.hoisly.launcher.ui.widgets
 
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -24,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -81,11 +79,10 @@ internal fun BoldClockWidget(entry: WidgetEntry) {
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 10.dp, vertical = 8.dp)
-            .pointerInput(entry.id) {
-                detectTapGestures(onLongPress = {
-                    draft = brightness
-                    settingsOpen = true
-                })
+            // Watches only (never consumes): a tap on the date or the digits reaches the home screen and opens the clock.
+            .passiveLongPress(entry.id, entry.id) {
+                draft = brightness
+                settingsOpen = true
             },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
