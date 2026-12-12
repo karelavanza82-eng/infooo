@@ -102,32 +102,23 @@ class ShadeController(
     }
 
     private fun animateTo(target: Float, velocity: Float, from: Float = -1f, smooth: Boolean = false) {
+        // Closing is instant, like the phone's own shade: no animation tail, no half-open panel left on screen.
+        // Swipe-up release, tap on empty space, back, fling: all end gone in the same frame.
+        if (target == 0f) { closeNow(); return }
         job?.cancel()
         dragValue = -1f
-        wantsOpen = target > 0f
-        if (target > 0f) show(true)
-        // Weighted, visibly bouncy spring: opening has a soft overshoot and settles naturally.
+        wantsOpen = true
+        show(true)
         val opening = target >= expansion.value
         val stiffness = if (opening) 320f else 290f
         job = scope.launch {
             if (from >= 0f) expansion.snapTo(from)
-            // Both finger release and programmatic open/close preserve spring continuity.
             val spec = if (smooth) {
-                // Programmatic open/close uses the same soft, weighted spring as a released drag.
-                spring<Float>(
-                    dampingRatio = if (opening) 0.82f else 0.86f,
-                    stiffness = if (opening) 340f else 300f,
-                    visibilityThreshold = 0.001f,
-                )
+                spring<Float>(dampingRatio = if (opening) 0.82f else 0.86f, stiffness = if (opening) 340f else 300f, visibilityThreshold = 0.001f)
             } else {
-                spring<Float>(
-                    dampingRatio = if (opening) 0.76f else 0.82f,
-                    stiffness = stiffness,
-                    visibilityThreshold = 0.001f,
-                )
+                spring<Float>(dampingRatio = if (opening) 0.76f else 0.82f, stiffness = stiffness, visibilityThreshold = 0.001f)
             }
             expansion.animateTo(target, spec, initialVelocity = velocity)
-            if (target == 0f) show(false)
         }
     }
 

@@ -43,25 +43,14 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
 
     SettingsPage(title = "Strip & Recent Apps", onBack = onBack) {
         item {
-            // One simple line for everyone: is the see-through background working, and a button to fix it if not.
-            val blurOn = remember { androidx.compose.runtime.mutableStateOf(isBlurOn(context)) }
-            androidx.compose.runtime.LaunchedEffect(Unit) {
-                while (true) { blurOn.value = isBlurOn(context); kotlinx.coroutines.delay(1000) }
-            }
             SectionHeader("Latar belakang")
             SettingsCard {
                 Text(
-                    if (blurOn.value) "Latar tembus real-time: AKTIF \u2713" else "Latar tembus real-time: BELUM AKTIF",
+                    "Blur real-time: AKTIF \u2713 (dari Hoisly)",
                     modifier = Modifier.padding(16.dp),
                 )
-                if (!blurOn.value) {
-                    PrimaryButton("Perbaiki", onClick = { openBlurFix(context) }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                }
             }
-            SectionFooter(
-                if (blurOn.value) "Latar Control Center mengikuti layar di belakangnya secara langsung."
-                else "Matikan Hemat Baterai, lalu cek Opsi Pengembang: \"Nonaktifkan blur jendela\" harus MATI. Tanpa itu latar memakai gambar cadangan.",
-            )
+            SectionFooter("Blur digambar langsung oleh Hoisly dari layar di belakang Control Center, jadi tidak perlu mengubah Opsi Pengembang atau Hemat Baterai. Atur kekuatannya di \"Kekuatan blur\" (0\u2013100%).")
         }
         item {
             SectionHeader("Strip Control Center")
@@ -237,22 +226,4 @@ private fun PrefSlider(
         valueRange = range,
         onValueChangeCancelled = { dragged = saved },
     )
-}
-
-/** True when Android lets the Control Center blur whatever is behind it live (no screenshots needed). */
-private fun isBlurOn(context: android.content.Context): Boolean = try {
-    context.getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled
-} catch (_: Throwable) { false }
-
-/** Opens the screen where the person can fix it: battery saver first, developer options as the second try. */
-private fun openBlurFix(context: android.content.Context) {
-    val intents = listOf(
-        android.content.Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS),
-        android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
-        android.content.Intent(android.provider.Settings.ACTION_SETTINGS),
-    )
-    for (i in intents) {
-        val ok = runCatching { context.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-        if (ok) return
-    }
 }

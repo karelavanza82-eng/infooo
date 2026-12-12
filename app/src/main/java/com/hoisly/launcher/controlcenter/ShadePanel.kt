@@ -138,7 +138,7 @@ private const val CONTENT_W = 291f
  * heart = the main layout, music = players, antenna = connectivity.
  */
 @Composable
-fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeService, blurEnabled: Boolean) {
+fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeService) {
     val ctx = LocalContext.current
     val launcherSettings by LauncherSettings.get(ctx).state.collectAsState()
     val requestedGlassMode = launcherSettings.effectiveGlassMode
@@ -255,47 +255,52 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             val pxPerU = with(LocalDensity.current) { 1.u.toPx() }
             // Darkness of the backdrop, set by the user (0 = clear .. 85% = dark). The glass on top
             // stays see-through at every value: only the dim behind it changes.
-            val scrimAlpha = if (ccPrefs.backgroundMode == 0) 0f else if (!blurEnabled && screenSnapshot == null && ccPrefs.blurIntensity > 0f) maxOf(ccPrefs.backgroundDim, 0.35f) else ccPrefs.backgroundDim
+            val scrimAlpha = if (ccPrefs.backgroundMode == 0) 0f else ccPrefs.backgroundDim
 
             // One backdrop for both sides (Control Center and notifications), so they look the same:
             // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
             Box(Modifier.fillMaxSize()) {
-                // The blur slider controls whether a backdrop exists as well as its strength:
-                // 0% means a fully transparent shade background (show the real app/wallpaper
-                // underneath), not a sharp wallpaper image. Above 0%, use Android's live
-                // cross-window blur when available, or blur the wallpaper fallback below.
-                // System blur on: the window itself blurs the live screen. System blur off: one picture of the screen (never the wallpaper).
-                val backdropImage: androidx.compose.ui.graphics.ImageBitmap? = if (blurEnabled) null else screenSnapshot
-                if (!blurEnabled && ccPrefs.blurIntensity > 0f && backdropImage != null) {
-                    // New pictures arrive many times a second. A normal cross-fade makes BOTH layers half transparent in
-                    // the middle, so the sharp screen shows through and the blur "blinks". Here the old picture stays fully
-                    // opaque underneath and the new one fades in on top: the blur never lets go.
-                    var base by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(backdropImage) }
+                // The blur is drawn by Hoisly itself: a live picture of whatever app is behind the shade, blurred with a
+                // RenderEffect. It never depends on Android's window blur, the "disable window blur" developer option,
+                // battery saver or a vendor ROM. 0% = fully clear (the real app shows through); 100% = very strong frost.
+                val backdropImage: androidx.compose.ui.graphics.ImageBitmap? = screenSnapshot
+                if (ccPrefs.blurIntensity > 0f && backdropImage != null) {
+                    // New pictures arrive several times a second. The old picture stays fully opaque underneath and the new
+                    // one fades in on top, so the blur never lets go (a plain cross-fade would flash the sharp screen).
+                    var base by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
                     var incoming by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
                     val incomingAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
+                    val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
                     LaunchedEffect(backdropImage) {
+                        if (base == null) {
+                            base = backdropImage
+                            reveal.animateTo(1f, tween(120))
+                            return@LaunchedEffect
+                        }
                         if (backdropImage == base) return@LaunchedEffect
                         incoming = backdropImage
                         incomingAlpha.snapTo(0f)
-                        incomingAlpha.animateTo(1f, tween(280))
+                        incomingAlpha.animateTo(1f, tween(260))
                         base = backdropImage
                         incoming = null
                     }
+                    // Slider 0..100% maps over the whole visible range (up to 72 dp of real blur), so every step shows.
+                    val blurRadius = (CC_BLUR_MAX_DP * ccPrefs.blurIntensity).dp
                     Box(
                         Modifier.fillMaxSize().graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
                             val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
-                            alpha = if (ccPrefs.backgroundMode == 1) backdropProgress else 0f
+                            alpha = if (ccPrefs.backgroundMode == 1) backdropProgress * reveal.value else 0f
                             compositingStrategy = CompositingStrategy.Offscreen
                         },
                     ) {
                         (base ?: backdropImage)?.let { img ->
-                            Image(img, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur((48f * ccPrefs.blurIntensity).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded))
+                            Image(img, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(blurRadius, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded))
                         }
                         incoming?.let { img ->
                             Image(
                                 img, null, contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().blur((48f * ccPrefs.blurIntensity).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded).graphicsLayer { alpha = incomingAlpha.value },
+                                modifier = Modifier.fillMaxSize().blur(blurRadius, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded).graphicsLayer { alpha = incomingAlpha.value },
                             )
                         }
                     }
@@ -862,3 +867,5 @@ private fun IosMainPage(
 
 // endregion
 
+/** Strongest backdrop blur (slider at 100%), in dp of the real screen. */
+private const val CC_BLUR_MAX_DP = 72f

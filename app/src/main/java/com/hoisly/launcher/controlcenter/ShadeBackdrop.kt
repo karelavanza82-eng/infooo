@@ -84,7 +84,8 @@ object ShadeBackdrop {
      * opening is used (with retries, see [sample]).
      */
     fun startLive(service: AccessibilityService) {
-        if (!LIVE_ENABLED) return
+        // Live capture needs Android 14+ (one WINDOW can be captured, so the shade never ends up in the picture).
+        if (!LIVE_ENABLED || Build.VERSION.SDK_INT < 34) return
         liveService = service
         if (liveActive) return
         liveActive = true
@@ -101,7 +102,7 @@ object ShadeBackdrop {
 
     /** A different app came to the front: refresh at once instead of waiting for the next tick. */
     fun refreshNow(service: AccessibilityService) {
-        if (!LIVE_ENABLED) return
+        if (!LIVE_ENABLED || Build.VERSION.SDK_INT < 34) return
         if (!liveActive) return
         lastRequest = 0L
         capture(service, retriesLeft = 2)
@@ -187,6 +188,7 @@ object ShadeBackdrop {
     }
 
     private var lastTiny: IntArray? = null
+    private var lastGlassAt = 0L
 
     /** Compares a tiny copy of [bmp] with the last published picture (true = the screen changed, or there was none). */
     private fun changedSinceLast(bmp: Bitmap): Boolean {
@@ -220,7 +222,11 @@ object ShadeBackdrop {
                 // again and again, which made the blur pulse.
                 val changed = changedSinceLast(soft)
                 // Keep a small live copy of the real screen for the no-window-blur fallback backdrop.
-                if (changed) runCatching { mutableGlass.value = com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(soft, deepFrost = true) }
+                val nowMs = SystemClock.uptimeMillis()
+                if (changed && (mutableGlass.value == null || nowMs - lastGlassAt > GLASS_MIN_INTERVAL_MS)) {
+                    lastGlassAt = nowMs
+                    runCatching { mutableGlass.value = com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(soft, deepFrost = true) }
+                }
                 if (changed) runCatching {
                     val sw = (soft.width / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
                     val sh = (soft.height / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
@@ -269,14 +275,15 @@ object ShadeBackdrop {
      * panel: no wallpaper, and no live picture swapping (that was what made the blur blink).
      */
     const val SCREENSHOTS_ENABLED = true
-    /** Continuous re-capture while the shade is open. OFF: it made the blur blink. */
-    const val LIVE_ENABLED = false
+    /** Continuous re-capture while the shade is open (Android 14+). Safe now: the panel layers new pictures over the old one, so nothing blinks. */
+    const val LIVE_ENABLED = true
     const val LIGHT_ABOVE = 0.60f
     private const val STEP = 24
-    private const val SNAPSHOT_DOWNSCALE = 8
+    private const val SNAPSHOT_DOWNSCALE = 4
     private const val MIN_INTERVAL_MS = 120L
     private const val RETRY_MS = 120L
-    private const val LIVE_INTERVAL_MS = 380L
+    private const val GLASS_MIN_INTERVAL_MS = 700L
+    private const val LIVE_INTERVAL_MS = 350L
 }
 
 /** Text and chip colours for the notification side, picked from the backdrop. */

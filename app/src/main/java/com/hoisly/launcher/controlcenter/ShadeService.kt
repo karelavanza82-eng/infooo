@@ -193,6 +193,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         scope.launch {
             snapshotFlow { controller.expansion.value }.collect { expansion ->
                 applyBlur(expansion)
+                if (::shadeRoot.isInitialized && shadeRoot.visibility == View.VISIBLE) setShadeTouchable(controller.wantsOpen)
                 updateHandle()
                 val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                 // Keep the custom status bar visible between the first and second landscape pulls.
@@ -429,7 +430,6 @@ open class ShadeService : AccessibilityService(), TileHost {
                     controller = controller,
                     tiles = tiles,
                     host = this@ShadeService,
-                    blurEnabled = blurEnabled,
                 )
             }
         }
@@ -450,9 +450,12 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (shown) openedAt = android.os.SystemClock.uptimeMillis()
         val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         shadeParams.flags = if (shown) shadeParams.flags and f.inv() else shadeParams.flags or f
+        shadeTouchable = shown
         if (!shown) { shadeParams.blurBehindRadius = 0; ShadeBackdrop.stopLive(); ShadeBackdrop.clear() }
         else {
             ShadeBackdrop.startLive(this)
+            // Instant stand-in picture (the app's last stored one) until the first live capture lands.
+            (frontPkg ?: topPkg)?.let { com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(it) }?.let { ShadeBackdrop.seed(it) }
             // If no fresh screenshot has arrived after a moment, show the app's last stored picture instead of the wallpaper.
             mainHandler.postDelayed({
                 if (controller.wantsOpen || controller.expansion.value > 0.01f) {
@@ -489,18 +492,23 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     private fun applyBlur(expansion: Float) {
-        if (shadeRoot.visibility != View.VISIBLE) return
-        // Live system blur of whatever is behind the shade. The Blur slider sets how strong it gets (100% = full blur).
-        // It ramps in over the first third of the pull in a few coarse steps (every change is a WindowManager round
-        // trip), then stays constant: nothing changes while the panel is open, so nothing can blink.
-        val prefs = ControlCenterPreferences.state.value
-        val max = (96 * resources.displayMetrics.density * prefs.blurIntensity).roundToInt()
-        val step = ((expansion / 0.33f).coerceIn(0f, 1f) * BLUR_STEPS).roundToInt()
-        val r = step * max / BLUR_STEPS
-        if (r != shadeParams.blurBehindRadius) {
-            shadeParams.blurBehindRadius = r
+        // The shade's blur is drawn inside ShadePanel from a live picture of the app behind it, so it works on every
+        // phone. The window itself never asks the system for blur (that depended on a developer option / battery saver).
+        if (shadeParams.blurBehindRadius != 0) {
+            shadeParams.blurBehindRadius = 0
             syncPanel()
         }
+    }
+
+    /** True while the shade window takes touches. A closing shade lets them through at once (no invisible overlay). */
+    private var shadeTouchable = false
+
+    private fun setShadeTouchable(on: Boolean) {
+        if (!::shadeParams.isInitialized || shadeTouchable == on) return
+        shadeTouchable = on
+        val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        shadeParams.flags = if (on) shadeParams.flags and f.inv() else shadeParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        syncPanel()
     }
 
     /** Full physical screen in pixels (system bars included), so a strip can reach the very edge of the bezel. */
