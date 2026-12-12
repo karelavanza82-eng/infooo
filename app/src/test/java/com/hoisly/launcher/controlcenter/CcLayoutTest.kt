@@ -30,21 +30,17 @@ class CcLayoutTest {
     }
 
     @Test
-    fun mainPageMatchesTheReference() {
+    fun mainPageMatchesTheIosControlCenterReference() {
         val main = CcPresets.get(CcLayout.Hiosly).items.filter { it.page == 0 }
-        // Left column: Wi-Fi, Bluetooth, Cellular, share, in that order.
-        val left = main.filter { it.kind == ItemKind.Pill && it.x == 34f && it.y < 340f }.sortedBy { it.y }.map { it.tile }
-        assertEquals(listOf("wifi", "bt", "cell", "quickshare"), left)
-        // Now Playing and both sliders sit in the right column.
-        assertEquals(1, main.count { it.kind == ItemKind.MediaCompact })
+        assertEquals(1, main.count { it.kind == ItemKind.Connectivity })
+        assertEquals(1, main.count { it.kind == ItemKind.MediaWide })
         assertEquals(1, main.count { it.kind == ItemKind.Brightness })
         assertEquals(1, main.count { it.kind == ItemKind.Volume })
-        // Four round shortcuts, then six wide tiles.
-        assertEquals(listOf("rotlock", "camera", "screenrecord", "qr"), main.filter { it.kind == ItemKind.Round }.map { it.tile })
-        assertEquals(
-            listOf("flashlight", "dnd", "shazam", "hotspot", "battery", "airplane"),
-            main.filter { it.kind == ItemKind.Pill && it.y >= 424f }.map { it.tile },
-        )
+        assertEquals(listOf("rotlock", "mirror", "flashlight", "timer", "calculator", "camera", "qr"),
+            main.filter { it.kind == ItemKind.Round }.map { it.tile })
+        assertEquals(listOf("dnd"), main.filter { it.kind == ItemKind.Pill }.map { it.tile })
+        assertTrue("the connectivity module is in the upper-left", main.any { it.kind == ItemKind.Connectivity && it.x == 34f && it.y == 60f })
+        assertTrue("the media card is in the upper-right", main.any { it.kind == ItemKind.MediaWide && it.x == 187f && it.y == 60f })
     }
 
     @Test
@@ -54,8 +50,8 @@ class CcLayoutTest {
         assertTrue(extra.isNotEmpty())
         assertTrue("page 1 ships with no tiles", extra.all { it.tile == null })
         // Defaults are only the page-0 tiles; the empty slots are room to add more later.
-        assertEquals(10, preset.defaults().highlight.size)
-        assertEquals(4, preset.defaults().grid.size)
+        assertEquals(1, preset.defaults().highlight.size)
+        assertEquals(7, preset.defaults().grid.size)
         assertTrue(preset.pillSlots > preset.defaults().highlight.size)
         assertTrue(preset.roundSlots > preset.defaults().grid.size)
     }

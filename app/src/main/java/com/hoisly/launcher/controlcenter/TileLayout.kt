@@ -129,6 +129,16 @@ object TileLayoutStore {
     private fun load(ctx: Context): TileLayout {
         val layout = current(ctx)
         val p = prefs(ctx)
+        // The old Hiosly preset used four connectivity pills and a different round-tile order.
+        // Clear that one-time saved assignment so the new iOS reference layout starts with the
+        // correct Focus / round controls instead of accidentally placing Wi-Fi in the Focus slot.
+        if (!p.getBoolean("ios26_reference_layout_migrated", false)) {
+            p.edit()
+                .remove("highlight_${layout.name}")
+                .remove("grid_${layout.name}")
+                .putBoolean("ios26_reference_layout_migrated", true)
+                .apply()
+        }
         val h = p.getString("highlight_${layout.name}", null)?.split(",")?.filter { it.isNotBlank() }
         val g = p.getString("grid_${layout.name}", null)?.split(",")?.filter { it.isNotBlank() }
         val preset = CcPresets.get(layout)

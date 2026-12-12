@@ -1,5 +1,23 @@
 package com.hoisly.launcher.controlcenter
 
+import java.util.Locale
+
+import java.util.Date
+
+import java.text.SimpleDateFormat
+
+import androidx.compose.ui.unit.sp
+
+import androidx.compose.ui.text.font.FontWeight
+
+import androidx.compose.material3.Text
+
+import androidx.compose.foundation.layout.padding
+
+import androidx.compose.foundation.layout.fillMaxWidth
+
+import androidx.compose.foundation.layout.Spacer
+
 import android.app.AlarmManager
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
@@ -209,5 +227,51 @@ private fun BatteryPill(s: StatusState, tint: Color) {
             }
             drawPath(bolt, tint)
         }
+    }
+}
+
+
+/**
+ * Compact status row drawn inside the Control Center while the real system status bar is hidden.
+ * Connectivity indicators stay on the left; battery and charging state stay on the right.
+ */
+@Composable
+fun ShadeStatusHeader(modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    var state by remember { mutableStateOf(StatusIcons.read(ctx)) }
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            now = System.currentTimeMillis()
+            state = StatusIcons.read(ctx)
+        }
+    }
+    val density = LocalDensity.current
+    val iconPx = with(density) { 16.dp.roundToPx() }
+    val tint = Color.White
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 34.dp, vertical = 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        state.mobileLevel?.let { level ->
+            StatusIcons.icon(ctx, "ic_mobile_${level}_4_bar", iconPx)?.let { bmp ->
+                Image(bmp, null, colorFilter = ColorFilter.tint(tint),
+                    modifier = Modifier.size(with(density) { bmp.width.toDp() }, with(density) { bmp.height.toDp() }))
+            }
+        }
+        state.wifiLevel?.let { level ->
+            StatusIcons.icon(ctx, "ic_wifi_$level", iconPx)?.let { bmp ->
+                Image(bmp, null, colorFilter = ColorFilter.tint(tint),
+                    modifier = Modifier.padding(start = 6.dp).size(with(density) { bmp.width.toDp() }, with(density) { bmp.height.toDp() }))
+            }
+        }
+        Text(
+            SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)),
+            color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 10.dp),
+        )
+        Spacer(Modifier.weight(1f))
+        BatteryPill(state, tint)
     }
 }

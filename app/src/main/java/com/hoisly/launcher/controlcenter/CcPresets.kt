@@ -48,32 +48,40 @@ object CcPresets {
     private const val R = 187f
 
     /**
-     * Copied from the reference control center:
-     *  - left: four wide tiles (Wi-Fi, Bluetooth, Cellular, share) next to Now Playing and the two sliders
-     *  - a row of four round shortcuts
-     *  - three rows of two wide tiles
-     * Page 1 is empty on purpose: everything the user adds with + lands there.
+     * iOS Control Center reference layout:
+     * - top: connectivity cluster at left and Now Playing card at right
+     * - middle: rotation lock + screen mirroring on the left, brightness + volume sliders on the right
+     * - lower: Focus pill, four round controls, then QR scanner
+     * The + button is always rendered on this main page by PresetCanvas.
      */
     private val hiosly = CcPreset(
-        CcLayout.Hiosly, "Tile lebar di kiri, musik dan dua slider di kanan, empat tombol bulat, lalu tile lebar", topButtons = true,
+        CcLayout.Hiosly, "Konektivitas dan musik di atas, slider vertikal, Focus, dan shortcut bulat", topButtons = true,
         items = listOf(
-            // ---- page 0 --------------------------------------------------------------
-            pill("wifi", L, 70f, 60f), pill("bt", L, 138f, 60f), pill("cell", L, 206f, 60f), pill("quickshare", L, 274f, 60f),
-            CcItem(ItemKind.MediaCompact, R, 70f, 138f, 138f),
-            CcItem(ItemKind.Brightness, R, 216f, 65f, 118f),
-            CcItem(ItemKind.Volume, R + 73f, 216f, 65f, 118f),
-            round("rotlock", 34f, 348f), round("camera", 110f, 348f), round("screenrecord", 187f, 348f), round("qr", 263f, 348f),
-            pill("flashlight", L, 424f), pill("dnd", R, 424f),
-            pill("shazam", L, 494f), pill("hotspot", R, 494f),
-            pill("battery", L, 564f), pill("airplane", R, 564f),
-            // ---- page 1: empty slots, filled from "Atur Control Center" (+) ---------------
+            // Top modules: 2x2 connectivity and Now Playing.
+            CcItem(ItemKind.Connectivity, L, 60f, 138f, 138f),
+            CcItem(ItemKind.MediaWide, R, 60f, 138f, 138f),
+
+            // Second band: two round controls on the left, vertical sliders on the right.
+            round("rotlock", L, 218f),
+            round("mirror", 110f, 218f),
+            CcItem(ItemKind.Brightness, R, 218f, 65f, 145f),
+            CcItem(ItemKind.Volume, 263f, 218f, 65f, 145f),
+
+            // Focus and the quick actions row, matching the reference order.
+            pill("dnd", L, 300f, 62f),
+            round("flashlight", L, 380f),
+            round("timer", 110f, 380f),
+            round("calculator", 187f, 380f),
+            round("camera", 263f, 380f),
+            round("qr", L, 456f),
+
+            // Extra shortcut page remains available for overflow; the main page owns the + button.
             round(null, 34f, 70f, 1), round(null, 110f, 70f, 1), round(null, 187f, 70f, 1), round(null, 263f, 70f, 1),
             round(null, 34f, 146f, 1), round(null, 110f, 146f, 1), round(null, 187f, 146f, 1), round(null, 263f, 146f, 1),
             round(null, 34f, 222f, 1), round(null, 110f, 222f, 1), round(null, 187f, 222f, 1), round(null, 263f, 222f, 1),
             round(null, 34f, 298f, 1), round(null, 110f, 298f, 1), round(null, 187f, 298f, 1), round(null, 263f, 298f, 1),
             pill(null, L, 382f, page = 1), pill(null, R, 382f, page = 1),
             pill(null, L, 452f, page = 1), pill(null, R, 452f, page = 1),
-            pill(null, L, 522f, page = 1), pill(null, R, 522f, page = 1),
         ),
     )
 

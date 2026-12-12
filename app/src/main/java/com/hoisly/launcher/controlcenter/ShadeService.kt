@@ -152,6 +152,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         // Notification Center over every app: added last so its strip and sheet sit above the other overlays.
         NotificationCenterPreferences.init(this)
         addNotificationCenterWindows()
+        addControlCenterSwipeWindow()
         scope.launch { blurredWallpaper() } // warm the cache so the first open is instant
         scope.launch { ControlCenterPreferences.state.collect { prefs ->
             if (!prefs.controlCenterEnabled && ::controller.isInitialized) controller.closeNow()
@@ -160,7 +161,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             if (::shadeRoot.isInitialized) applyBlur(controller.expansion.value)
         } }
 
-        scope.launch { NotificationCenterPreferences.state.collect { applyNcStripGeometry(); updateNcStrip() } }
+        scope.launch { NotificationCenterPreferences.state.collect { applyNcStripGeometry(); updateNcStrip(); updateControlCenterSwipe() } }
         scope.launch { LockScreenPreferences.state.collect { updateNcStrip() } }
         scope.launch {
             snapshotFlow { ncState.visible to ncState.active }.collect { (visible, active) ->
@@ -304,6 +305,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         try { wm.removeView(handle) } catch (_: Exception) {}
         try { wm.removeView(recents) } catch (_: Exception) {}
         try { wm.removeView(ncStrip) } catch (_: Exception) {}
+        try { wm.removeView(ccSwipe) } catch (_: Exception) {}
         try { wm.removeView(panelRoot) } catch (_: Exception) {}
         owner.destroy()
         scope.cancel()
@@ -368,6 +370,14 @@ open class ShadeService : AccessibilityService(), TileHost {
         for (flag in intArrayOf(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)) {
             val wanted = active.any { it.second.flags and flag == 0 }
             flags = if (wanted) flags and flag.inv() else flags or flag
+        }
+        // The shade owns its own status row. Hide Android's real status bar only while the
+        // Control Center is visible, then restore it as soon as the shade closes.
+        val shadeOwnsStatusBar = ::shadeRoot.isInitialized && shadeRoot.visibility == View.VISIBLE
+        flags = if (shadeOwnsStatusBar) {
+            flags or WindowManager.LayoutParams.FLAG_FULLSCREEN
+        } else {
+            flags and WindowManager.LayoutParams.FLAG_FULLSCREEN.inv()
         }
         panelParams.flags = flags
         panelParams.blurBehindRadius = active.maxOfOrNull { it.second.blurBehindRadius } ?: 0
@@ -728,6 +738,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         }
         updateRecents()
         updateNcStrip()
+        updateControlCenterSwipe()
     }
 
     // region recents strip
@@ -1223,6 +1234,8 @@ open class ShadeService : AccessibilityService(), TileHost {
     private lateinit var ncParams: WindowManager.LayoutParams
     private lateinit var ncStrip: View
     private lateinit var ncStripParams: WindowManager.LayoutParams
+    private lateinit var ccSwipe: View
+    private lateinit var ccSwipeParams: WindowManager.LayoutParams
     private var ncOpenedAt = 0L
     private var ncFrontPkg: String? = null
     /** True from the moment the strip claims a downward swipe until the finger lifts (the strip must not vanish meanwhile). */
@@ -1293,6 +1306,91 @@ open class ShadeService : AccessibilityService(), TileHost {
      * whatever app is in front (TikTok, a game, ...). Sensitivity comes from the Notification Center settings.
      * Taps and other swipes on the strip do nothing (a window cannot pass touches through), so it is kept thin.
      */
+    /**
+     * Right-half top swipe zone for Control Center. The matching Notification Center zone
+     * occupies only the left half, mirroring iOS: pull from left for notifications, right for CC.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun addControlCenterSwipeWindow() {
+        ccSwipe = View(this)
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        var downY = 0f
+        var fired = false
+        ccSwipe.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downY = event.rawY
+                    fired = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dy = event.rawY - downY
+                    if (!fired && dy > slop * 1.35f) {
+                        fired = true
+                        onHandleTap()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    fired = false
+                    true
+                }
+                else -> true
+            }
+        }
+        val screen = realScreen()
+        val half = screen.x / 2
+        val rightHandleClearance = (120f * resources.displayMetrics.density).roundToInt()
+        ccSwipeParams = WindowManager.LayoutParams(
+            (half - rightHandleClearance).coerceAtLeast(1),
+            (NotificationCenterPreferences.state.value.globalStripHeightDp * resources.displayMetrics.density).roundToInt(),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = half
+            title = "HoislyControlCenterSwipeZone"
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            fitInsetsTypes = 0
+        }
+        ccSwipe.visibility = View.GONE
+        wm.addView(ccSwipe, ccSwipeParams)
+        updateControlCenterSwipe()
+    }
+
+    private fun updateControlCenterSwipe() {
+        if (!::ccSwipe.isInitialized || !::controller.isInitialized) return
+        val halfWidth = (realScreen().x / 2).coerceAtLeast(1)
+        val clearance = (120f * resources.displayMetrics.density).roundToInt()
+        val swipeWidth = (halfWidth - clearance).coerceAtLeast(1)
+        if (ccSwipeParams.width != swipeWidth || ccSwipeParams.x != halfWidth) {
+            ccSwipeParams.width = swipeWidth
+            ccSwipeParams.x = halfWidth
+            try { wm.updateViewLayout(ccSwipe, ccSwipeParams) } catch (_: Exception) {}
+        }
+        val prefs = ControlCenterPreferences.state.value
+        val wantedHeight = (NotificationCenterPreferences.state.value.globalStripHeightDp * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+        if (ccSwipeParams.height != wantedHeight) {
+            ccSwipeParams.height = wantedHeight
+            try { wm.updateViewLayout(ccSwipe, ccSwipeParams) } catch (_: Exception) {}
+        }
+        val show = prefs.controlCenterEnabled && !keyguard.isKeyguardLocked &&
+            !controller.isOpen && controller.expansion.value < 0.01f && !ncVisible() &&
+            !stripsDisabledInLandscape()
+        val visibility = if (show) View.VISIBLE else View.GONE
+        if (ccSwipe.visibility != visibility) ccSwipe.visibility = visibility
+        if (::ccSwipeParams.isInitialized && ccSwipe.isAttachedToWindow) {
+            val flags = if (show) ccSwipeParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+                else ccSwipeParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            if (flags != ccSwipeParams.flags) {
+                ccSwipeParams.flags = flags
+                try { wm.updateViewLayout(ccSwipe, ccSwipeParams) } catch (_: Exception) {}
+            }
+        }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     private fun addNcStripWindow() {
         ncStrip = View(this)
@@ -1359,14 +1457,14 @@ open class ShadeService : AccessibilityService(), TileHost {
             true
         }
         ncStripParams = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, (NotificationCenterPreferences.state.value.globalStripHeightDp * resources.displayMetrics.density).roundToInt(),
+            (realScreen().x / 2).coerceAtLeast(1), (NotificationCenterPreferences.state.value.globalStripHeightDp * resources.displayMetrics.density).roundToInt(),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP
-            title = "OpNotificationCenterStrip"
+            gravity = Gravity.TOP or Gravity.START
+            title = "OpNotificationCenterStripLeft"
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             // Same as the other overlays (baseParams): sit at the real top edge, not below the status bar inset.
             fitInsetsTypes = 0
@@ -1407,6 +1505,11 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     private fun updateNcStrip() {
         if (!::ncStrip.isInitialized || !::ncState.isInitialized || !::controller.isInitialized) return
+        val halfWidth = (realScreen().x / 2).coerceAtLeast(1)
+        if (ncStripParams.width != halfWidth) {
+            ncStripParams.width = halfWidth
+            try { wm.updateViewLayout(ncStrip, ncStripParams) } catch (_: Exception) {}
+        }
         val allowed = ncStripAllowed()
         val vis = if (allowed || ncGestureActive) View.VISIBLE else View.GONE
         if (ncStrip.visibility != vis) ncStrip.visibility = vis
