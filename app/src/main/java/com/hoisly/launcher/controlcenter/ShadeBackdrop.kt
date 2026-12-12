@@ -177,6 +177,10 @@ object ShadeBackdrop {
     fun refreshNow(service: AccessibilityService) {
         if (!LIVE_ENABLED || Build.VERSION.SDK_INT < 34) return
         if (!liveActive) return
+        // A different app is in front: forget the old picture's bookkeeping so the new one is always published at once
+        // (a see-through Home shot must not be thrown away in favour of the previous app's picture).
+        haveFull = false
+        lastTiny = null
         lastRequest = 0L
         capture(service, retriesLeft = 2)
     }

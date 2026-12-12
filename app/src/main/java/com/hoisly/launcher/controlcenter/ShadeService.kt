@@ -464,11 +464,11 @@ open class ShadeService : AccessibilityService(), TileHost {
             scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService) }
             ShadeBackdrop.startLive(this)
             // Instant stand-in picture (the app's last stored one) until the first live capture lands.
-            (frontPkg ?: topPkg)?.let { com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(it) }?.let { ShadeBackdrop.seed(it) }
+            // (no stored-picture stand-in any more: it was often the PREVIOUS app, which flashed before the real picture)
             // If no fresh screenshot has arrived after a moment, show the app's last stored picture instead of the wallpaper.
             mainHandler.postDelayed({
                 if (controller.wantsOpen || controller.expansion.value > 0.01f) {
-                    (frontPkg ?: topPkg)?.let { com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(it) }?.let { ShadeBackdrop.seed(it) }
+                    // (no stored-picture stand-in any more: it was often the PREVIOUS app, which flashed before the real picture)
                 }
             }, 180L)
         }

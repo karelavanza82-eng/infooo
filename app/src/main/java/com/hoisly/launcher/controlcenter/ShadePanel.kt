@@ -141,8 +141,9 @@ private const val CONTENT_W = 291f
 fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeService) {
     val ctx = LocalContext.current
     val launcherSettings by LauncherSettings.get(ctx).state.collectAsState()
-    val requestedGlassMode = launcherSettings.effectiveGlassMode
-    val activeGlassMode = resolveGlassMode(requestedGlassMode, Build.VERSION.SDK_INT, isLiquidGlassReady())
+    // Control Center always uses the default (Frosted) glass: the Hiosly Liquid Glass switch no longer changes it
+    // (the liquid lens over a live backdrop caused glitches).
+    val activeGlassMode = GlassMode.Frosted
     val config = LocalConfiguration.current
     val palette = remember(config.uiMode, config.hashCode()) { ShadePalette.from(ctx) }
     val states by tiles.state.collectAsState()
@@ -286,7 +287,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         if (backdropImage == base) return@LaunchedEffect
                         incoming = backdropImage
                         incomingAlpha.snapTo(0f)
-                        incomingAlpha.animateTo(1f, tween(260))
+                        incomingAlpha.animateTo(1f, tween(120))
                         base = backdropImage
                         incoming = null
                     }

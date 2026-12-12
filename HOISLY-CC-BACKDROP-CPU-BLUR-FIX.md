@@ -47,3 +47,11 @@ File diubah: controlcenter/{ShadeBackdrop,ShadePanel,ShadeService}.kt, ui/glass/
 - Sekarang gambar blur CPU (buram 100%, menutup seluruh layar) selalu dipakai begitu ada. Blur jendela hanya penutup celah
   sebelum gambar ada, radius dibatasi 24 dp.
 - Real-time: gambar diperbarui terus (~3x per detik, Android 14+), tampil lewat cross-fade.
+
+## v16 — ganti app masih ketinggalan yang lama + tanpa Liquid Glass
+- Latar pengganti dari gambar tersimpan app (`seed`) dihapus: sering gambar app SEBELUMNYA, tampil dulu lalu bertabrakan
+  (kelip) dengan gambar asli. Sekarang hanya foto asli (blur jendela jadi penutup celah singkat).
+- Saat app di depan berganti (`refreshNow`), catatan gambar lama direset supaya foto baru selalu langsung dipakai
+  (termasuk Home yang transparan, yang di v14 bisa tertolak dan membuat gambar app lama menempel).
+- Cross-fade antar gambar dipercepat 260 ms -> 120 ms.
+- Control Center selalu memakai kaca default (Frosted). Saklar Liquid Glass Hiosly tidak lagi mengubah Control Center.
