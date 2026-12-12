@@ -109,7 +109,7 @@ private fun Content(onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Tambah shortcut", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text("Tambah shortcut", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "${layout.grid.size} / ${TileLayoutStore.MAX_GRID} tile terpakai",
                     color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp),

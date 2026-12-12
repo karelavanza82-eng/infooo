@@ -82,7 +82,8 @@ fun CoffeeCard(indo: Boolean, modifier: Modifier = Modifier) {
                 Spacer(Modifier.width(12.dp))
                 Text(
                     if (indo) "Bantu Mimin Punya PC Impian!" else "Help the Admin Get a Dream PC!",
-                    color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                    color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
                     modifier = Modifier.weight(1f),
                 )
                 Icon(

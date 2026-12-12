@@ -76,14 +76,13 @@ fun CheckUpdateTile(modifier: Modifier = Modifier, index: Int = 0) {
         is UpdateState.Error -> t("Gagal", "Failed")
     }
 
-    val cardShape = RoundedCornerShape(22.dp)
     Box(modifier) {
-        Row(
-            Modifier.fillMaxWidth()
-                .glass(cardShape, tint = Color.Black.copy(alpha = 0.19f), profile = GlassProfile.Tile)
-                .clip(cardShape)
-                .border(0.8.dp, Color.White.copy(alpha = 0.12f), cardShape)
-                .clickable {
+        SettingsCard {
+            NavRow(
+                icon = Icons.Rounded.SystemUpdate,
+                title = t("Cek pembaruan", "Check updates"),
+                value = value,
+                onClick = {
                     val current = state
                     if (current is UpdateState.Available) {
                         showDialog = true
@@ -91,23 +90,8 @@ fun CheckUpdateTile(modifier: Modifier = Modifier, index: Int = 0) {
                         userChecked = true
                         scope.launch { UpdateChecker.check(context.applicationContext, force = true) }
                     }
-                }
-                .padding(horizontal = 16.dp, vertical = 15.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier.size(46.dp).clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFF80B8FF).copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Color(0xFFB9D5F5), modifier = Modifier.size(25.dp))
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(t("Cek pembaruan", "Check updates"), color = Color.White, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                Text(value ?: t("Ketuk untuk cek", "Tap to check"), color = Color.White.copy(alpha = 0.68f), fontSize = 12.sp)
-            }
-            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.58f), modifier = Modifier.size(22.dp))
+                },
+            )
         }
 
     val release = (state as? UpdateState.Available)?.release

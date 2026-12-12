@@ -77,26 +77,22 @@ fun rememberGlassSource(): GlassSource? {
     return source
 }
 
-/**
- * Root of a Control Center screen. The activity window is transparent (wallpaper theme); only a
- * very light dim sits on top so white text stays readable on bright wallpapers.
- */
+/** Root of a Control Center screen: solid black like iOS Settings. */
 @Composable
 fun GlassScreen(content: @Composable () -> Unit) {
-    val source = rememberGlassSource()
     // Same glass look as the launcher: Liquid / Frosted, edge, refraction and blur on/off all follow the settings.
     val settings by LauncherSettings.get(LocalContext.current).state.collectAsState()
     CompositionLocalProvider(
         LocalPalette provides glassPalette(),
-        LocalGlassSource provides source.takeIf { settings.blurEffect },
+        LocalGlassSource provides null,
         LocalGlassStyle provides settings.glassStyle(),
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.16f))) { content() }
+        Box(Modifier.fillMaxSize().background(Color.Black)) { content() }
     }
 }
 
 fun Modifier.glassCard(radius: Dp = 28.dp, fill: Color = G.fill): Modifier =
-    this.glass(RoundedCornerShape(radius), fill, GlassProfile.Panel)
+    this.background(Color(0xFF1C1C1E), RoundedCornerShape(radius))
 
 fun Modifier.glassPill(fill: Color = G.fill): Modifier =
     this.glass(RoundedCornerShape(50), fill, GlassProfile.Button)
@@ -115,35 +111,6 @@ fun GlassCircle(tile: TileUi, size: Dp, modifier: Modifier = Modifier) {
         } else {
             Icon(tileIcon(tile), null, tint = if (on) tileAccent(tile.id) else Color.White, modifier = Modifier.size(size * 0.46f))
         }
-    }
-}
-
-/** Liquid-glass On/Off switch: a clear glass track, a brighter one when on, and a glass knob. */
-@Composable
-fun GlassToggle(on: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
-    val progress by animateFloatAsState(
-        if (on) 1f else 0f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium), label = "toggle",
-    )
-    val w = 56.dp
-    val h = 34.dp
-    val pad = 3.dp
-    val track = if (on) Color(0x80FFFFFF) else Color(0x26FFFFFF)
-    Box(
-        modifier
-            .size(w, h)
-            .glass(RoundedCornerShape(50), track, GlassProfile.Button)
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-                } else Modifier,
-            ),
-    ) {
-        Box(
-            Modifier
-                .offset(x = pad + (w - h) * progress, y = pad)
-                .size(h - pad * 2)
-                .glass(CircleShape, Color(0xCCFFFFFF), GlassProfile.SmallButton),
-        )
     }
 }
 

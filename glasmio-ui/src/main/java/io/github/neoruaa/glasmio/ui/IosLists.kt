@@ -274,9 +274,11 @@ fun GlasmioListRow(
             IosSheetText(
                 text,
                 modifier = if (showDisclosure || detail != null || trailing != null) Modifier.padding(end = 8.dp) else Modifier,
-                style = IosTypography.subheadline,
+                style = IosTypography.subheadline.copy(fontSize = 12.sp, lineHeight = 16.sp),
                 color = colors.secondaryContent,
                 role = IosSheetTextRole.Secondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -285,7 +287,7 @@ fun GlasmioListRow(
             IosSheetText(
                 title,
                 modifier = Modifier.fillMaxWidth(),
-                style = IosTypography.body,
+                style = IosTypography.body.copy(fontSize = 15.sp, lineHeight = 19.sp),
                 color = if (titleColor == Color.Unspecified) colors.content else titleColor,
                 useMaterial = titleColor == Color.Unspecified,
                 textAlign = titleAlignment,
@@ -341,12 +343,12 @@ fun GlasmioListRow(
         }
         Row(
             Modifier.weight(1f)
-                .then(if (subtitleContent == null) Modifier.fillMaxHeight() else Modifier.heightIn(min = 68.dp))
+                .then(if (subtitleContent == null) Modifier.fillMaxHeight() else Modifier.heightIn(min = 54.dp))
                 .glasmioGroupedListSeparator(colors.separator, visible = showTopSeparator)
                 .alpha(if (enabled) 1f else 0.4f),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f).padding(vertical = if (subtitleContent == null) 0.dp else 12.dp)) {
+            Column(Modifier.weight(1f).padding(vertical = if (subtitleContent == null) 0.dp else 8.dp)) {
                 titleContent()
                 subtitleContent?.invoke()
             }
@@ -355,7 +357,7 @@ fun GlasmioListRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 detail?.let {
-                    IosSheetText(it, style = IosTypography.body, color = colors.secondaryContent,
+                    IosSheetText(it, style = IosTypography.body.copy(fontSize = 14.sp), color = colors.secondaryContent,
                         role = IosSheetTextRole.Secondary, maxLines = 1)
                 }
                 trailing?.let { trailingContent ->
@@ -410,6 +412,8 @@ fun GlasmioGroupedTableFooter(text: String, modifier: Modifier = Modifier) {
         style = IosTypography.body.copy(fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = GlasmioTheme.letterSpacing((-0.08).sp)),
         color = LocalGlassColors.current.secondaryContent,
         role = IosSheetTextRole.Secondary,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 

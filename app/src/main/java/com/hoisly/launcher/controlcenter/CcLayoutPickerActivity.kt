@@ -58,7 +58,7 @@ private fun Picker() {
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Layout Control Center", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+        Text("Layout Control Center", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         Text(
             "Pilih tata letak. Hanya posisi tile yang berbeda, ikon dan warna aktif/nonaktif sama di semua layout. Perubahan langsung dipakai.",
             color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp,

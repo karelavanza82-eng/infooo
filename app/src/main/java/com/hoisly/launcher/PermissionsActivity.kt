@@ -6,6 +6,16 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.Info
+import com.hoisly.launcher.ui.settings.IosStandalone
+import com.hoisly.launcher.ui.settings.NavRow
+import com.hoisly.launcher.ui.settings.SectionFooter
+import com.hoisly.launcher.ui.settings.SectionGap
+import com.hoisly.launcher.ui.settings.SettingsCard
+import com.hoisly.launcher.ui.settings.SettingsPage
+import com.hoisly.launcher.ui.settings.SwitchRow
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -13,27 +23,9 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.akira.island.ui.Perms
 import com.hoisly.launcher.controlcenter.Shell
@@ -94,10 +86,10 @@ class PermissionsActivity : ComponentActivity() {
     }
 
     private fun items(): List<Item> = buildList {
-        add(Item("Izin dasar (lokasi, kamera, telepon, dll)", { runtimePermissions.all(::granted) }) {
+        add(Item("Izin dasar", { runtimePermissions.all(::granted) }) {
             runtimeRequest.launch(runtimePermissions.toTypedArray())
         })
-        add(Item("Akses semua file (wallpaper)", { Environment.isExternalStorageManager() }) {
+        add(Item("Akses semua file", { Environment.isExternalStorageManager() }) {
             open(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
         })
         add(Item("Tampil di atas aplikasi lain", { Settings.canDrawOverlays(this@PermissionsActivity) }) {
@@ -176,21 +168,25 @@ class PermissionsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                Surface(Modifier.fillMaxSize()) {
-                    val tick = refresh
-                    Column(
-                        Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text("Perizinan", style = MaterialTheme.typography.headlineMedium)
-                        Button(onClick = ::start, modifier = Modifier.fillMaxWidth()) { Text("Izinkan Semua") }
-                        items().forEach { item ->
-                            val done = tick >= 0 && item.done()
-                            Text((if (done) "✅ " else "⬜ ") + item.label)
+            IosStandalone {
+                val tick = refresh
+                SettingsPage(title = "Perizinan", onBack = { finish() }) {
+                    item {
+                        SettingsCard {
+                            NavRow(Icons.Rounded.DoneAll, "Izinkan Semua", ::start)
                         }
-                        Text("Kalau Aksesibilitas/Notifikasi terkunci: buka Info aplikasi → ⋮ → Izinkan setelan terbatas.")
-                        OutlinedButton(onClick = { Perms.openAppDetails(this@PermissionsActivity) }) { Text("Info aplikasi") }
+                        SectionGap()
+                        SettingsCard {
+                            items().forEach { item ->
+                                val done = tick >= 0 && item.done()
+                                SwitchRow(item.label, done, { on -> if (on) item.request() })
+                            }
+                        }
+                        SectionFooter("Terkunci? Info aplikasi → ⋮ → Izinkan setelan terbatas.")
+                        SettingsCard {
+                            NavRow(Icons.Rounded.Info, "Info aplikasi", { Perms.openAppDetails(this@PermissionsActivity) })
+                        }
+                        SectionGap()
                     }
                 }
             }

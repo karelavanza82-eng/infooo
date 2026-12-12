@@ -1,6 +1,9 @@
 package com.hoisly.launcher.ui.settings
 
 import android.content.Intent
+import android.os.Build
+import android.content.Context
+import android.app.ActivityManager
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -14,6 +17,10 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,80 +45,71 @@ private const val LINK_TIKTOK = "https://www.tiktok.com/@vnamry"
 private const val LINK_INSTAGRAM = "https://www.instagram.com/karelvnmry?jplx=MXR4djEzbDRvcXBrdw=="
 private const val LINK_WA_CHANNEL = "https://whatsapp.com/channel/0029Vb8vm7G2phHQlnSTo10T"
 
-/** One tappable profile row. The link is never shown: a tap opens it straight away. */
+private const val MODEL_NAME = "Hiosly"
+private const val MODEL_NUMBER = "HSL-27"
+private const val ROM_NUMBER = "MHSL3P/LA"
+
+/** Marketed RAM of this phone: the kernel reports a bit less than the box says, so round up. */
+private fun ramLabel(context: Context): String {
+    val info = ActivityManager.MemoryInfo()
+    context.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
+    val bytes = if (Build.VERSION.SDK_INT >= 34) info.advertisedMem else info.totalMem
+    return "${kotlin.math.ceil(bytes / 1_073_741_824.0).toInt()} GB"
+}
+
+/** iOS "About" row: label on the left, value on the right, always one line. */
 @Composable
-private fun SocialRow(label: String, url: String) {
-    val context = LocalContext.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                } catch (_: Exception) {
-                }
-            }
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        // The app's own mark in the single Hoisly settings accent (only the art's alpha is used, then tinted).
-        val accent = SettingsStyle.Tile.Gray
-        Box(
-            Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(accent.copy(alpha = .12f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ic_launcher_mono_art),
-                contentDescription = label,
-                contentScale = ContentScale.Fit,
-                colorFilter = ColorFilter.tint(accent),
-                // The art has wide empty margins: enlarge it so the mark fills the tile (the Box clips the rest).
-                modifier = Modifier.requiredSize(100.dp),
-            )
+private fun InfoRow(label: String, value: String, onClick: (() -> Unit)? = null) {
+    SettingsRow(onClick = onClick) {
+        RowTitle(label)
+        Spacer(Modifier.width(12.dp))
+        Text(
+            value, color = SettingsStyle.SecondaryText, fontSize = SettingsStyle.ValueSize,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
+        if (onClick != null) {
+            Spacer(Modifier.width(6.dp))
+            Chevron()
         }
-        Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
-/** Project credits and build information. */
+/** Device and project information, laid out like iOS Settings > General > About. */
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val indo = LocalConfiguration.current.locales[0].language.let { it == "in" || it == "id" }
+    fun t(id: String, en: String) = if (indo) id else en
+    val open = { url: String ->
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+        }
+    }
     SettingsPage(title = stringResource(R.string.row_about), onBack = onBack) {
         item {
             SettingsCard {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    AppLogo(size = 120.dp)
-                    Text("Hiosly", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold)
-                    Text(stringResource(R.string.about_description), color = Color.White.copy(alpha = 0.78f), fontSize = 17.sp, lineHeight = 24.sp, textAlign = TextAlign.Center)
-                    Text(stringResource(R.string.about_version), color = Color.White.copy(alpha = 0.68f), fontSize = 16.sp)
-                }
+                InfoRow(t("Nama Perangkat", "Device Name"), MODEL_NAME)
+                InfoRow(t("Versi Hiosly", "Hiosly Version"), stringResource(R.string.about_version).substringAfterLast(' '))
+                InfoRow(t("Nomor Model", "Model Number"), MODEL_NUMBER)
+                InfoRow(t("Nomor ROM", "ROM Number"), ROM_NUMBER)
+                InfoRow("RAM", remember { ramLabel(context) })
             }
-            Spacer(Modifier.height(24.dp))
+            SectionGap()
         }
         item {
             SettingsCard {
-                Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.about_developer), color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
-                    Text("Muhammadkarrel", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(14.dp))
-                    Text(stringResource(R.string.about_project_location), color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
-                    Text(stringResource(R.string.about_project_location_value), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                }
+                InfoRow(t("Pengembang", "Developer"), "Muhammadkarrel")
+                InfoRow(t("Dibuat di", "Made in"), t("Sragen, Jawa Tengah", "Sragen, Central Java"))
             }
+            SectionGap()
         }
         item {
-            Spacer(Modifier.height(24.dp))
             SettingsCard {
-                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                    SocialRow("TikTok", LINK_TIKTOK)
-                    SocialRow("Instagram", LINK_INSTAGRAM)
-                    SocialRow("Saluran WhatsApp", LINK_WA_CHANNEL)
-                }
+                InfoRow("TikTok", "@vnamry") { open(LINK_TIKTOK) }
+                InfoRow("Instagram", "@karelvnmry") { open(LINK_INSTAGRAM) }
+                InfoRow(t("Saluran WhatsApp", "WhatsApp Channel"), t("Ikuti", "Follow")) { open(LINK_WA_CHANNEL) }
             }
         }
     }

@@ -19,14 +19,14 @@ internal class Dest(
 @Composable
 internal fun mainDests(indo: Boolean, activity: (String) -> Unit, go: (SettingsRoute) -> Unit): List<Dest> = listOf(
     Dest("capsule.portrait", "Dynamic Island", pick(indo, "Aktivitas langsung dan kapsul", "Live activities and capsule")) { activity("com.akira.island.ui.MainActivity") },
-    Dest("slider.horizontal.3", pick(indo, "Pusat Kontrol", "Control Center"), pick(indo, "Panel kontrol, media, dan notifikasi", "Controls, media and notifications")) { activity("com.hoisly.launcher.controlcenter.ControlCenterSetupActivity") },
+    Dest("slider.horizontal.3", pick(indo, "Pusat Kontrol", "Control Center"), pick(indo, "Kontrol, media, notifikasi", "Controls, media and notifications")) { activity("com.hoisly.launcher.controlcenter.ControlCenterSetupActivity") },
     Dest("square.grid.2x2", pick(indo, "Tata letak Pusat Kontrol", "Control Center layout"), pick(indo, "Atur susunan tombol", "Arrange control tiles")) { activity("com.hoisly.launcher.controlcenter.CcLayoutPickerActivity") },
-    Dest("slider.horizontal.3", pick(indo, "Strip & Recent Apps", "Strips & Recent Apps"), pick(indo, "Atur strip Control Center dan aplikasi terbaru", "Configure Control Center and Recent Apps strips")) { go(SettingsRoute.ControlCenter) },
+    Dest("slider.horizontal.3", pick(indo, "Strip & Recent Apps", "Strips & Recent Apps"), pick(indo, "Strip dan aplikasi terbaru", "Configure Control Center and Recent Apps strips")) { go(SettingsRoute.ControlCenter) },
     Dest("lock", "Lock Screen", pick(indo, "Wallpaper, jam, widget, dan PIN", "Wallpaper, clock, widgets and PIN")) { go(SettingsRoute.LockScreen) },
     Dest("bell.badge", "Notification Center", pick(indo, "Panel notifikasi tarik ke bawah", "Pull-down notification panel")) { go(SettingsRoute.NotificationCenter) },
     Dest("keyboard", "Keyboard", pick(indo, "Pengaturan Hoisly Keyboard", "Hoisly Keyboard settings")) { go(SettingsRoute.Keyboard) },
     Dest("externaldrive", stringResource(R.string.backup_title), pick(indo, "Simpan dan pulihkan pengaturan", "Save and restore settings")) { go(SettingsRoute.Backup) },
-    Dest("square.on.square", "Preset Hoisly", pick(indo, "Simpan dan terapkan tampilan lengkap sekali tap", "Save and apply a full look in one tap")) { go(SettingsRoute.HomeSetups) },
+    Dest("square.on.square", "Preset Hoisly", pick(indo, "Terapkan tampilan sekali tap", "Save and apply a full look in one tap")) { go(SettingsRoute.HomeSetups) },
 )
 
 @Composable

@@ -82,13 +82,13 @@ object SettingsStyle {
     val Destructive = Tokens.Destructive
 
     val CardShape = ContinuousRoundedShape(26.dp)
-    val RowHeight = 52.dp
+    val RowHeight = 48.dp
     val RowPadding = 16.dp
     val IconTileSize = 30.dp
     val IconTileGap = 14.dp
-    val TitleSize = 17.sp
-    val ValueSize = 17.sp
-    val SubtitleSize = 15.sp
+    val TitleSize = 15.sp
+    val ValueSize = 14.sp
+    val SubtitleSize = 12.sp
 
     /** iOS system colors (dark appearance) for the icon tiles in front of rows. */
     object Tile {
@@ -304,7 +304,7 @@ fun RowTitle(text: String, modifier: Modifier = Modifier, color: Color = Color.W
         text = text,
         color = color,
         fontSize = SettingsStyle.TitleSize,
-        maxLines = 2,
+        maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier,
     )
@@ -330,7 +330,7 @@ fun SwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Uni
             RowTitle(title)
             if (description != null) {
                 Spacer(Modifier.height(2.dp))
-                Text(description, color = SettingsStyle.SecondaryText, fontSize = SettingsStyle.SubtitleSize, lineHeight = 20.sp)
+                Text(description, color = SettingsStyle.SecondaryText, fontSize = SettingsStyle.SubtitleSize, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.width(12.dp))

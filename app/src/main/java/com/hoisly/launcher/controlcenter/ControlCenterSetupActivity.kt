@@ -1,6 +1,21 @@
 package com.hoisly.launcher.controlcenter
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.OpenInFull
+import com.hoisly.launcher.ui.settings.IosStandalone
+import com.hoisly.launcher.ui.settings.NavRow
+import com.hoisly.launcher.ui.settings.SectionFooter
+import com.hoisly.launcher.ui.settings.SectionGap
+import com.hoisly.launcher.ui.settings.SectionHeader
+import com.hoisly.launcher.ui.settings.SettingsCard
+import com.hoisly.launcher.ui.settings.SettingsPage
+import com.hoisly.launcher.ui.settings.SwitchRow
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -10,34 +25,10 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -54,7 +45,7 @@ class ControlCenterSetupActivity : ComponentActivity() {
         applyDemoExtra(intent)
         try { Shizuku.addRequestPermissionResultListener(shizukuListener) } catch (_: Throwable) {}
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        setContent { GlassScreen { Screen(tick) } }
+        setContent { IosStandalone { Screen(tick) } }
     }
 
     // The setup screen is often already on top when the command arrives; handle it here too.
@@ -142,106 +133,70 @@ class ControlCenterSetupActivity : ComponentActivity() {
             ?.contains(NotifListener.component(ctx).flattenToString()) == true
         val shizuku = Shell.installedAndRunning()
 
-        Column(
-            Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text("Control Center Hiosly", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "Tarik turun dari status bar untuk membuka. Tarik lagi (atau pakai dua jari) untuk Control Center penuh.",
-                color = Color.White, fontSize = 14.sp,
-            )
-            if (AutoSetup.nextMissing(ctx) != null) {
-                Text(
-                    "Enable everything", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .glassPill(Color(0x40FFFFFF))
-                        .clickable { enableAll() }
-                        .padding(horizontal = 22.dp, vertical = 14.dp),
-                )
-                Text(
-                    if (Shell.available()) "Shizuku is allowed: everything is granted in one tap."
-                    else "Walks you through each system screen and returns here automatically. " +
-                        "Start and allow Shizuku to skip all of them.",
-                    color = Color.White, fontSize = 13.sp,
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Item("Accessibility service", "Catches the pull-down and draws the shade.", a11y) {
-                open(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-            }
-            Item("Notification access", "Shows, opens and clears notifications.", listener) {
-                open(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-            }
-            Item("Modify system settings", "Brightness slider and auto-rotate.", Settings.System.canWrite(ctx)) {
-                open(Settings.ACTION_MANAGE_WRITE_SETTINGS, pkgUri = true)
-            }
-            Item("Do Not Disturb access", "Do Not Disturb tile.", nm.isNotificationPolicyAccessGranted) {
-                open(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
-            }
-            Item(
-                "Location and nearby devices", "Wi-Fi network name and Bluetooth state.",
-                granted(Manifest.permission.ACCESS_FINE_LOCATION) && granted(Manifest.permission.BLUETOOTH_CONNECT),
-            ) {
-                requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.BLUETOOTH_CONNECT), 1)
-            }
-            Item(
-                "Secure settings (adb)", "Eye Comfort tile. Grant once: adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS",
-                granted(Manifest.permission.WRITE_SECURE_SETTINGS), null,
-            )
-            Item(
-                "Shizuku", if (!shizuku) "Optional. Install and start Shizuku to switch Wi-Fi, Bluetooth, mobile data, airplane mode, " +
-                    "dark mode and power saving directly. Without it those tiles open the system panel."
-                else "Lets tiles switch radios and modes directly.",
-                Shell.available(),
-            ) { if (shizuku) Shell.requestPermission() else open(Settings.ACTION_SETTINGS) }
-
-            if (Demo.enabled(ctx)) {
-                // Shown only while it's on, so sample notifications can't be left on by accident.
-                Item("Screenshot mode is on", "The shade shows sample notifications and neutral names. Tap to turn it off.", false) {
-                    Demo.set(ctx, false); this@ControlCenterSetupActivity.tick++
+        SettingsPage(title = "Pusat Kontrol", onBack = { finish() }) {
+            item {
+                SectionFooter("Tarik dari status bar untuk membuka.")
+                if (AutoSetup.nextMissing(ctx) != null) {
+                    SettingsCard {
+                        NavRow(Icons.Rounded.DoneAll, "Aktifkan semua", { enableAll() })
+                    }
                 }
+                SectionHeader("Izin")
+                SettingsCard {
+                    Item("Aksesibilitas", "Tangkap tarikan status bar", a11y) {
+                        open(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    }
+                    Item("Akses notifikasi", "Tampilkan dan hapus notifikasi", listener) {
+                        open(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                    }
+                    Item("Ubah setelan sistem", "Kecerahan dan rotasi otomatis", Settings.System.canWrite(ctx)) {
+                        open(Settings.ACTION_MANAGE_WRITE_SETTINGS, pkgUri = true)
+                    }
+                    Item("Jangan Ganggu", "Tombol Jangan Ganggu", nm.isNotificationPolicyAccessGranted) {
+                        open(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                    }
+                    Item(
+                        "Lokasi dan perangkat", "Nama Wi-Fi dan status Bluetooth",
+                        granted(Manifest.permission.ACCESS_FINE_LOCATION) && granted(Manifest.permission.BLUETOOTH_CONNECT),
+                    ) {
+                        requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.BLUETOOTH_CONNECT), 1)
+                    }
+                    // Only adb (or Shizuku) can grant this one: tapping copies the command.
+                    Item("Setelan aman (adb)", "Ketuk untuk salin perintah", granted(Manifest.permission.WRITE_SECURE_SETTINGS)) {
+                        getSystemService(ClipboardManager::class.java).setPrimaryClip(
+                            ClipData.newPlainText("adb", "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"),
+                        )
+                        Toast.makeText(ctx, "Perintah disalin", Toast.LENGTH_SHORT).show()
+                    }
+                    Item("Shizuku", "Opsional, kontrol radio langsung", Shell.available()) {
+                        if (shizuku) Shell.requestPermission() else open(Settings.ACTION_SETTINGS)
+                    }
+                }
+                SectionGap()
+                SettingsCard {
+                    if (Demo.enabled(ctx)) {
+                        // Shown only while it's on, so sample notifications can't be left on by accident.
+                        Item("Mode tangkapan layar", "Matikan notifikasi contoh", true, onOff = {
+                            Demo.set(ctx, false); this@ControlCenterSetupActivity.tick++
+                        }) {}
+                    }
+                    NavRow(Icons.Rounded.GridView, "Edit tombol", { startActivity(Intent(ctx, TileEditActivity::class.java)) })
+                    NavRow(Icons.Rounded.OpenInFull, "Buka Pusat Kontrol", { ShadeService.running?.let { finish(); it.openShade() } })
+                }
+                SectionGap()
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Edit tiles", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .glassPill()
-                    .clickable { startActivity(Intent(ctx, TileEditActivity::class.java)) }
-                    .padding(horizontal = 22.dp, vertical = 12.dp),
-            )
-            Text(
-                "Open shade", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .glassPill(Color(0x40FFFFFF))
-                    .clickable { ShadeService.running?.let { finish(); it.openShade() } }
-                    .padding(horizontal = 22.dp, vertical = 12.dp),
-            )
         }
     }
 
+    /** One line of title, one of description and the liquid-glass switch. */
     @Composable
-    private fun Item(title: String, sub: String, ok: Boolean, onFix: (() -> Unit)?) {
-        val fix = if (!ok) onFix else null
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .glassCard(28.dp)
-                .then(if (fix != null) Modifier.clickable { fix() } else Modifier)
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text(sub, color = Color.White, fontSize = 13.sp)
-            }
-            Spacer(Modifier.size(12.dp))
-            GlassToggle(on = ok, onClick = fix)
-        }
+    private fun Item(title: String, sub: String, ok: Boolean, onOff: (() -> Unit)? = null, onFix: () -> Unit) {
+        SwitchRow(
+            title = title,
+            description = sub,
+            checked = ok,
+            // Permissions are revoked in the system screens, so an enabled switch only changes if onOff is given.
+            onCheckedChange = { on -> if (on) onFix() else onOff?.invoke() },
+        )
     }
 }
