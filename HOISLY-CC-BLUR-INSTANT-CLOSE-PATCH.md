@@ -18,8 +18,20 @@ Versi app tetap 2.2.1. Hanya Control Center (+ halaman notifikasi di dalam panel
 - Sumber kaca tile ikut diperbarui (dibatasi 1x per 0,7 dtk).
 
 ## Tutup instan, tanpa overlay transparan sisa
-- Tutup SUPER INSTAN (seperti CC bawaan HP): lepas swipe-up, tap area kosong, back, fling → langsung hilang dalam 1 frame (closeNow), tanpa animasi.
+- Tutup normal ~0,2 dtk (spring critically-damped, tanpa pantulan/ekor). closeNow() tetap instan untuk layar mati dan buka sistem shade.
 - Begitu penutupan dimulai, jendela shade langsung NOT_TOUCHABLE: sentuhan langsung tembus ke app,
   jadi swipe berikutnya tidak menangkap panel setengah-terbuka dan tidak memunculkan CC lagi.
 
 Build belum diverifikasi di sini (tanpa akses Gradle/jaringan): jalankan GitHub Actions dulu.
+
+## v7 — perbaikan latar masih tajam
+- Bug di fade-in backdrop: animasi muncul ikut restart tiap gambar baru masuk (tiap ~0,35 dtk), sehingga alpha backdrop
+  tersangkut setengah transparan dan app asli yang tajam tembus. Fade-in sekarang efek tersendiri (sekali saja).
+
+## v8 — area swipe hilang-hilangan
+- Tutup instan memakai closeNow(); bila tarikan pendek dilepas saat expansion belum berubah, tidak ada event yang
+  menampilkan strip swipe lagi. Sekarang setiap penutupan (dan setShadeShown) memanggil updateHandle() sehingga
+  strip/area swipe selalu kembali.
+
+## v9 — gabungan
+- Animasi tutup kembali normal 0,2 dtk; jendela langsung tembus sentuhan saat penutupan dimulai; area swipe selalu kembali (updateHandle); fix blur v7 ikut.

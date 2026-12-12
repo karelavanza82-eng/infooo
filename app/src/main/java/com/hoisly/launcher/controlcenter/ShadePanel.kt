@@ -271,10 +271,12 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     var incoming by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
                     val incomingAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
                     val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
+                    // The fade-in has its own effect: pictures arrive every ~0.35 s, and restarting it with each picture left
+                    // the backdrop stuck half transparent, so the sharp app showed through (looked like "no blur").
+                    LaunchedEffect(Unit) { reveal.animateTo(1f, tween(120)) }
                     LaunchedEffect(backdropImage) {
                         if (base == null) {
                             base = backdropImage
-                            reveal.animateTo(1f, tween(120))
                             return@LaunchedEffect
                         }
                         if (backdropImage == base) return@LaunchedEffect

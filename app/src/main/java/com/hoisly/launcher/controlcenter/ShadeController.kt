@@ -97,30 +97,38 @@ class ShadeController(
         dragValue = -1f
         job = scope.launch {
             expansion.snapTo(0f)
-            show(false)
+            if (shown) show(false) else onShownChange(false)
         }
     }
 
     private fun animateTo(target: Float, velocity: Float, from: Float = -1f, smooth: Boolean = false) {
-        // Closing is instant, like the phone's own shade: no animation tail, no half-open panel left on screen.
-        // Swipe-up release, tap on empty space, back, fling: all end gone in the same frame.
-        if (target == 0f) { closeNow(); return }
         job?.cancel()
         dragValue = -1f
-        wantsOpen = true
-        show(true)
+        wantsOpen = target > 0f
+        if (target > 0f) show(true)
         val opening = target >= expansion.value
         val stiffness = if (opening) 320f else 290f
         job = scope.launch {
             if (from >= 0f) expansion.snapTo(from)
-            val spec = if (smooth) {
-                spring<Float>(dampingRatio = if (opening) 0.82f else 0.86f, stiffness = if (opening) 340f else 300f, visibilityThreshold = 0.001f)
-            } else {
-                spring<Float>(dampingRatio = if (opening) 0.76f else 0.82f, stiffness = stiffness, visibilityThreshold = 0.001f)
+            val spec = when {
+                // Closing: normal-looking, about 0.2 s, critically damped (no bounce, no long tail). The window already
+                // lets touches through the moment the close starts, so nothing underneath is blocked meanwhile.
+                target == 0f -> spring<Float>(dampingRatio = 1f, stiffness = CLOSE_STIFFNESS, visibilityThreshold = CLOSE_THRESHOLD)
+                smooth -> spring<Float>(dampingRatio = 0.82f, stiffness = 340f, visibilityThreshold = 0.001f)
+                else -> spring<Float>(dampingRatio = 0.76f, stiffness = stiffness, visibilityThreshold = 0.001f)
             }
             expansion.animateTo(target, spec, initialVelocity = velocity)
+            if (target == 0f) {
+                expansion.snapTo(0f)
+                show(false)
+            }
         }
     }
 
     fun isSettled(): Boolean = !expansion.isRunning && abs(expansion.value - expansion.value.roundToInt()) < 0.001f
+
+    private companion object {
+        const val CLOSE_STIFFNESS = 900f
+        const val CLOSE_THRESHOLD = 0.02f
+    }
 }

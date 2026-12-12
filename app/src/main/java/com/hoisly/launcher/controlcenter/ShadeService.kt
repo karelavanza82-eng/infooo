@@ -469,6 +469,9 @@ open class ShadeService : AccessibilityService(), TileHost {
         shadeParams.preferredRefreshRate = if (shown) maxRefreshRate else 0f
         setFrameRateVote(shadeRoot, if (shown) maxRefreshRate else View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT)
         syncPanel()
+        // The swipe / tap strips follow wantsOpen + expansion. A close that ends with the expansion unchanged (a short pull
+        // released at once) fires no expansion event, so refresh them here: they must always come back.
+        updateHandle()
 
         refreshJob?.cancel()
         if (shown) {
