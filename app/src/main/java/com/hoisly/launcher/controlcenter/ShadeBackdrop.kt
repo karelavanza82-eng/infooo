@@ -406,10 +406,6 @@ object ShadeBackdrop {
                 if (changed && !fromWindow) haveFull = true
                 // Keep a small live copy of the real screen for the no-window-blur fallback backdrop.
                 val nowMs = SystemClock.uptimeMillis()
-                if (changed && (mutableGlass.value == null || nowMs - lastGlassAt > GLASS_MIN_INTERVAL_MS)) {
-                    lastGlassAt = nowMs
-                    runCatching { mutableGlass.value = com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(soft, deepFrost = true) }
-                }
                 if (changed) runCatching {
                     val sw = (soft.width / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
                     val sh = (soft.height / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
@@ -421,6 +417,10 @@ object ShadeBackdrop {
                         mutableSnapshot.value = smallBmp.asImageBitmap()
                         mutableBackdrop.value = blurred
                     }
+                }
+                if (changed && (mutableGlass.value == null || nowMs - lastGlassAt > GLASS_MIN_INTERVAL_MS)) {
+                    lastGlassAt = nowMs
+                    runCatching { mutableGlass.value = com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(soft, deepFrost = true) }
                 }
                 val w = soft.width
                 val h = soft.height

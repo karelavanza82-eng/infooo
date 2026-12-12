@@ -644,12 +644,13 @@ class MainActivity : ComponentActivity(), LauncherActions {
 
     override fun openWidgetPhoto(widgetId: String) {
         // Open the widget's own photo in the gallery/viewer: no searching in the gallery afterwards.
-        val file = com.hoisly.launcher.data.WidgetPhotos.file(this, widgetId)
+        val video = com.hoisly.launcher.data.WidgetPhotos.video(this, widgetId)
+        val file = video.takeIf { it.isFile } ?: com.hoisly.launcher.data.WidgetPhotos.file(this, widgetId)
         if (!file.exists()) return pickWidgetPhoto(widgetId)
         val opened = runCatching {
             val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
             val view = Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "image/jpeg")
+                .setDataAndType(uri, if (file == video) "video/mp4" else "image/jpeg")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
             view.clipData = android.content.ClipData.newRawUri("photo", uri)
             startActivity(view)
@@ -659,7 +660,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
 
     override fun pickWidgetPhoto(widgetId: String) {
         pendingPhotoWidget = widgetId
-        pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
     }
 
     override fun addAppWidget(info: AppWidgetProviderInfo, target: WidgetTarget) {

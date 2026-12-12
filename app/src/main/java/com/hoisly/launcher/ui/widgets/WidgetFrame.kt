@@ -63,7 +63,7 @@ val WidgetSize.designSize: DpSize
     }
 
 /** Corner radius at [designSize]; it scales with the widget. */
-private val WidgetRadius = 22.dp
+internal val WidgetRadius = 22.dp
 
 /** Live data that widgets show. Provided once by the home screen. */
 @Immutable

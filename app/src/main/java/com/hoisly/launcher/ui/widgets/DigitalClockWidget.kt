@@ -20,6 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.PathMeasure
+import com.hoisly.launcher.ui.shape.ContinuousRoundedShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -38,13 +42,10 @@ import com.hoisly.launcher.data.WidgetEntry
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sin
 
 /*
  * "Digital Clock": the iOS 27 clock widget (KWGT preset by artfree), rebuilt natively.
@@ -165,27 +166,40 @@ private const val TICK_SPACING = 0.0672f
 private const val RING_INSET = 0.050f
 private const val TICK_LENGTH = 0.046f
 private const val TICK_WIDTH = 0.0165f
-private const val RING_CORNER = 0.19f
 private const val TICK_ALPHA = 0.60f
 private const val DIGIT_CAP = 0.711f
 private const val LABEL_ALPHA = 0.40f
 
 private fun DrawScope.drawTickRing(ink: Color) {
     val side = min(size.width, size.height)
-    val halfW = size.width * 0.5f - side * RING_INSET
-    val halfH = size.height * 0.5f - side * RING_INSET
-    val radius = side * RING_CORNER
+    val inset = side * RING_INSET
     val length = side * TICK_LENGTH
     val stroke = side * TICK_WIDTH
-    val ring = RoundedRing(halfW, halfH, radius)
-    val count = max(24, (ring.perimeter / (side * TICK_SPACING)).roundToInt())
+    // The same continuous curve as the card, moved inwards: the ticks stay parallel to the edge, corners included.
+    val shape = ContinuousRoundedShape((WidgetRadius.toPx() - inset).coerceAtLeast(0f).toDp())
+    val outline = shape.createOutline(Size(size.width - 2 * inset, size.height - 2 * inset), layoutDirection, this) as Outline.Generic
+    val measure = PathMeasure().apply { setPath(outline.path, false) }
+    val total = measure.length
+    if (total <= 0f) return
+    // Start at the top middle and use a multiple of 4, so all four sides mirror each other.
+    val top = Offset(size.width / 2f - inset, 0f)
+    var start = 0f
+    var best = Float.MAX_VALUE
+    for (k in 0 until 1440) {
+        val d = total * k / 1440f
+        val distance = (measure.getPosition(d) - top).getDistanceSquared()
+        if (distance < best) { best = distance; start = d }
+    }
+    val count = max(6, (total / (side * TICK_SPACING) / 4f).roundToInt()) * 4
     for (i in 0 until count) {
-        val p = ring.at(ring.perimeter * i / count)
-        val outer = Offset(center.x + p.x, center.y + p.y)
-        val inner = Offset(outer.x - p.nx * length, outer.y - p.ny * length)
-        // The ticks fade a little towards the top, like the preset's glass card.
+        val d = (start + total * i / count) % total
+        val outer = measure.getPosition(d) + Offset(inset, inset)
+        val tangent = measure.getTangent(d)
+        var normal = Offset(-tangent.y, tangent.x) / tangent.getDistance().coerceAtLeast(0.0001f)
+        val toCenter = center - outer
+        if (normal.x * toCenter.x + normal.y * toCenter.y < 0f) normal = -normal
         val fade = 0.72f + 0.28f * ((outer.y / size.height).coerceIn(0f, 1f))
-        drawLine(ink.copy(alpha = TICK_ALPHA * fade), outer, inner, strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(ink.copy(alpha = TICK_ALPHA * fade), outer, outer + normal * length, strokeWidth = stroke, cap = StrokeCap.Round)
     }
 }
 
@@ -205,51 +219,6 @@ private fun DrawScope.drawClock(measurer: TextMeasurer, ink: Color, code: String
     if (code != null) {
         val label = measurer.measure(code, TextStyle(fontFamily = LabelFont, fontWeight = FontWeight.Bold, fontSize = (h * 0.074f).toSp(), letterSpacing = (h * 0.006f).toSp(), color = ink.copy(alpha = LABEL_ALPHA)))
         drawText(label, topLeft = Offset(center.x - label.size.width / 2f, h * 0.5f - digitHeight / 2f - label.size.height * 1.25f))
-    }
-}
-
-/**
- * A rounded rectangle of half sides [halfW] x [halfH] centred on the origin, walked clockwise from the middle of the top
- * edge. [at] gives the point at a distance along it and the outward unit normal there.
- */
-private class RoundedRing(private val halfW: Float, private val halfH: Float, private val radius: Float) {
-    class Point(val x: Float, val y: Float, val nx: Float, val ny: Float)
-
-    private val sx = (halfW - radius).coerceAtLeast(0f)
-    private val sy = (halfH - radius).coerceAtLeast(0f)
-    private val arc = (PI.toFloat() / 2f) * radius
-
-    /** Clockwise pieces from the top middle: half top, arc, right, arc, bottom, arc, left, arc, half top. */
-    private val lengths = floatArrayOf(sx, arc, 2 * sy, arc, 2 * sx, arc, 2 * sy, arc, sx)
-    val perimeter: Float = lengths.sum()
-
-    fun at(distance: Float): Point {
-        var d = distance
-        for (piece in lengths.indices) {
-            if (d <= lengths[piece] || piece == lengths.lastIndex) return pointOn(piece, d.coerceIn(0f, lengths[piece]))
-            d -= lengths[piece]
-        }
-        return Point(0f, -halfH, 0f, -1f)
-    }
-
-    private fun pointOn(piece: Int, d: Float): Point = when (piece) {
-        0 -> Point(d, -halfH, 0f, -1f)
-        1 -> corner(sx, -sy, -90f, d)
-        2 -> Point(halfW, -sy + d, 1f, 0f)
-        3 -> corner(sx, sy, 0f, d)
-        4 -> Point(sx - d, halfH, 0f, 1f)
-        5 -> corner(-sx, sy, 90f, d)
-        6 -> Point(-halfW, sy - d, -1f, 0f)
-        7 -> corner(-sx, -sy, 180f, d)
-        else -> Point(-sx + d, -halfH, 0f, -1f)
-    }
-
-    /** A point [d] along the quarter circle round ([cx], [cy]) that starts at [startDegrees] (0 = pointing right, clockwise). */
-    private fun corner(cx: Float, cy: Float, startDegrees: Float, d: Float): Point {
-        val a = Math.toRadians((startDegrees + d / radius * 180f / PI.toFloat()).toDouble())
-        val nx = cos(a).toFloat()
-        val ny = sin(a).toFloat()
-        return Point(cx + nx * radius, cy + ny * radius, nx, ny)
     }
 }
 

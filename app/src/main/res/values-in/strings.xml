@@ -150,7 +150,8 @@
     <string name="stack_take_out">Move to Home Screen</string>
     <string name="stack_remove_widget">Remove from Stack</string>
     <string name="stack_reorder">Reorder</string>
-    <string name="widget_choose_photo">Choose Photo</string>
+    <string name="widget_choose_photo">Pilih Foto atau Video</string>
+    <string name="widget_media_failed">File tidak bisa dipakai (video maksimal 100 MB)</string>
     <string name="widget_clock">Clock</string>
     <string name="widget_calendar">Calendar</string>
     <string name="widget_weather">Weather</string>

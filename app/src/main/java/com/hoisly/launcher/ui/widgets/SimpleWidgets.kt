@@ -139,7 +139,13 @@ internal fun PhotoWidget(entry: WidgetEntry) {
     }
     val photo = image
     if (photo != null) {
-        Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        // The photo (or a video's first frame) stays underneath, so there is never a blank card while the video starts.
+        Box(Modifier.fillMaxSize()) {
+            Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            val video = remember(entry.id, entry.photo, generation) { WidgetPhotos.video(context, entry.id).takeIf { it.isFile } }
+            // Only real placed widgets play; the gallery previews have no photo stamp.
+            if (video != null && entry.photo != null) WidgetVideo(video, entry.photo)
+        }
         return
     }
     Column(

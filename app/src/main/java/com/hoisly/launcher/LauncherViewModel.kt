@@ -16,6 +16,7 @@ import com.hoisly.launcher.data.CalendarEvents
 import com.hoisly.launcher.data.WeatherRepository
 import com.hoisly.launcher.data.WidgetItem
 import com.hoisly.launcher.data.WidgetKind
+import com.hoisly.launcher.R
 import com.hoisly.launcher.data.WidgetPhotos
 import com.hoisly.launcher.data.WidgetSize
 import com.hoisly.launcher.data.WidgetVisualStyle
@@ -517,7 +518,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Stores the picked image for a photo widget and shows it. */
     fun setWidgetPhoto(id: String, image: Uri) {
         viewModelScope.launch {
-            if (!WidgetPhotos.import(getApplication(), id, image)) return@launch
+            if (!WidgetPhotos.import(getApplication(), id, image)) {
+                android.widget.Toast.makeText(getApplication(), R.string.widget_media_failed, android.widget.Toast.LENGTH_LONG).show()
+                return@launch
+            }
             // A new picture in a placed widget doesn't move anything, so a locked layout allows it.
             writer.sync { current ->
                 val widget = current.findWidget(id) as? WidgetItem ?: return@sync current

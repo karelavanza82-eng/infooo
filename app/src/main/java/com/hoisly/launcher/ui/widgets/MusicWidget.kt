@@ -3,6 +3,17 @@ package com.hoisly.launcher.ui.widgets
 import android.content.Context
 import android.provider.Settings
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.os.Build
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -102,22 +113,19 @@ internal object MediaWidgetBridge {
         mutable.value = if (next.access == old.access && (next.playing?.sameAs(old.playing) ?: (old.playing == null))) old else next
     }
 
-    /**
-     * A tap at [x], [y] (0..1 over the widget). The bottom row is `<`  play/pause  `>`; anywhere else opens the player.
-     * Square widget: the row spans the whole width. Wide widget: it sits in the right part, under the lyrics.
-     */
+    /** A tap at [x], [y] (0..1 over the widget): on the Pause / Play button it toggles, anywhere else opens the player. */
     fun onTap(x: Float, y: Float, wide: Boolean = false) {
         val context = appContext ?: return
         val current = mutable.value
         val playing = current.playing
         if (!current.access) { context.startQuietly(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); return }
         if (playing == null) return
-        val inRow = if (wide) x >= WIDE_ROW_START && y > ROW_TOP else y > ROW_TOP
-        if (!inRow) { playing.openPlayer(context); return }
-        val from = if (wide) WIDE_ROW_START else SQUARE_ROW_START
-        val to = if (wide) WIDE_ROW_END else SQUARE_ROW_END
-        val third = ((x - from) / (to - from) * 3f).toInt().coerceIn(0, 2)
-        press(MusicControl.entries[third], playing)
+        val onButton = when {
+            wide -> x in 0.43f..0.75f && y in 0.62f..0.94f
+            playing.packageName == SPOTIFY -> x > 0.64f && y > 0.66f
+            else -> x < 0.66f && y > 0.70f
+        }
+        if (onButton) press(MusicControl.PlayPause, playing) else playing.openPlayer(context)
     }
 
     private fun press(control: MusicControl, playing: NowPlaying) {
@@ -133,12 +141,6 @@ internal object MediaWidgetBridge {
         // Read the session again right away and once more after the player had time to react: no waiting for the 1 s poll.
         scope.launch { kick.trySend(Unit); delay(220); kick.trySend(Unit); delay(500); kick.trySend(Unit) }
     }
-
-    private const val ROW_TOP = 0.74f
-    private const val SQUARE_ROW_START = 0.07f
-    private const val SQUARE_ROW_END = 0.93f
-    private const val WIDE_ROW_START = 0.49f
-    private const val WIDE_ROW_END = 0.965f
 }
 
 @Composable
@@ -186,14 +188,85 @@ private fun rememberPlayerIcon(packageName: String?): ImageBitmap? {
     return icon
 }
 
-/** Icon of the player app, for the little badge in the corner. */
+internal const val SPOTIFY = "com.spotify.music"
+
+/** The player's own one-colour icon (Android 13+ themed icon), or null when the app has none. */
 @Composable
-internal fun rememberPlayerBadge(packageName: String?): ImageBitmap? = rememberPlayerIcon(packageName)
+private fun rememberMonochromeIcon(packageName: String?): ImageBitmap? {
+    val context = LocalContext.current
+    val icon by produceState<ImageBitmap?>(null, packageName) {
+        value = if (packageName == null || Build.VERSION.SDK_INT < 33) null else withContext(Dispatchers.Default) {
+            runCatching {
+                val adaptive = context.packageManager.getApplicationIcon(packageName) as? AdaptiveIconDrawable
+                adaptive?.monochrome?.mutate()?.let { layer ->
+                    val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+                    // Adaptive layers carry a margin: draw larger than the bitmap so the glyph fills it.
+                    layer.setBounds(-24, -24, 120, 120)
+                    layer.draw(Canvas(bitmap))
+                    bitmap.asImageBitmap()
+                }
+            }.getOrNull()
+        }
+    }
+    return icon
+}
+
+@Composable
+private fun PlayerMark(packageName: String?, ink: Color, modifier: Modifier) {
+    val mono = rememberMonochromeIcon(packageName)
+    val color = if (packageName == SPOTIFY) rememberPlayerIcon(packageName) else null
+    when {
+        mono != null -> Image(mono, null, modifier.size(22.dp), colorFilter = ColorFilter.tint(ink))
+        color != null -> Image(color, null, modifier.size(20.dp).clip(CircleShape))
+        else -> Icon(Icons.Rounded.MusicNote, null, tint = ink, modifier = modifier.size(22.dp))
+    }
+}
+
+@Composable
+private fun Cover(art: ImageBitmap?, size: Dp, corner: Dp, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(corner)
+    Box(modifier.size(size).clip(shape).background(Color.White.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+        Crossfade(targetState = art, animationSpec = tween(250), label = "cover") { image ->
+            if (image != null) Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(size * 0.4f))
+            }
+        }
+    }
+}
+
+/** The "II Pause" capsule of the iOS Music widget. */
+@Composable
+private fun PausePill(playing: Boolean, ink: Color, width: Dp, height: Dp) {
+    Row(
+        Modifier.size(width, height).background(ink.copy(alpha = 0.14f), CircleShape),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = ink, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(3.dp))
+        Text(if (playing) "Pause" else "Play", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun SongText(music: MusicState, ink: Color, titleSize: TextUnit, artistSize: TextUnit, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            music.playing?.title ?: stringResource(if (music.access) R.string.widget_music_idle else R.string.widget_music_allow),
+            color = ink, fontSize = titleSize, lineHeight = titleSize * 1.18f, fontWeight = FontWeight.Bold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            music.playing?.artist.orEmpty(), color = ink.copy(alpha = 0.62f), fontSize = artistSize, lineHeight = artistSize * 1.18f,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
 
 /**
- * Square Now Playing widget: a BIG album cover that bounces when playback starts / stops, a vinyl record sliding out
- * from behind it and spinning while the song plays, the song and artist, and a `<`  play/pause  `>` row.
- * Taps are handled by the home screen (see [MediaWidgetBridge.onTap]); the whole widget is one tap target.
+ * Square Now Playing widget, two iOS layouts. Spotify: big cover, its mark top right, song bottom left, round white
+ * play button bottom right. Every other player (Apple Music style): small cover, note top right, song, Pause capsule.
  */
 @Composable
 internal fun MusicWidget() {
@@ -201,32 +274,55 @@ internal fun MusicWidget() {
     val playing = music.playing
     val ink = LocalWidgetForeground.current
     val isPlaying = rememberEffectivePlaying(playing)
-    val player = rememberPlayerIcon(playing?.packageName)
 
-    Box(Modifier.fillMaxSize()) {
-        // Cover + vinyl, top-left. The record peeks out to the right while playing.
-        AlbumWithVinyl(
-            art = playing?.artwork,
-            trackKey = playing?.title,
-            playing = isPlaying,
-            coverSize = 80.dp,
-            modifier = Modifier.padding(start = 12.dp, top = 10.dp).align(Alignment.TopStart),
-        )
-        if (player != null) {
-            Image(player, null, Modifier.padding(top = 12.dp, end = 12.dp).size(22.dp).clip(CircleShape).align(Alignment.TopEnd))
+    if (playing?.packageName == SPOTIFY) {
+        Box(Modifier.fillMaxSize().padding(15.dp)) {
+            Cover(playing.artwork, 95.dp, 7.dp)
+            PlayerMark(playing.packageName, ink, Modifier.align(Alignment.TopEnd))
+            SongText(music, ink, 14.sp, 13.sp, Modifier.align(Alignment.BottomStart).padding(end = 46.dp))
+            Box(
+                Modifier.align(Alignment.BottomEnd).size(38.dp).background(ink, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null,
+                    tint = if (ink.luminance() > 0.5f) Color(0xFF55565C) else Color.White, modifier = Modifier.size(26.dp),
+                )
+            }
         }
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
-            Text(
-                text = playing?.title ?: stringResource(if (music.access) R.string.widget_music_idle else R.string.widget_music_allow),
-                color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                playing?.artist.orEmpty(),
-                color = ink.copy(alpha = 0.62f), fontSize = 12.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(3.dp))
-            TransportRow(isPlaying, ink, enabled = playing != null, modifier = Modifier.fillMaxWidth().height(30.dp))
+    } else {
+        Box(Modifier.fillMaxSize().padding(17.dp)) {
+            Cover(playing?.artwork, 64.dp, 6.dp)
+            PlayerMark(playing?.packageName, ink, Modifier.align(Alignment.TopEnd))
+            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
+                SongText(music, ink, 14.sp, 14.sp)
+                Spacer(Modifier.height(7.dp))
+                PausePill(isPlaying, ink, 88.dp, 27.dp)
+            }
         }
+    }
+}
+
+/** Wide iOS Music widget: large cover on the left; "NOW PLAYING", song, artist and Pause capsule on the right. */
+@Composable
+internal fun MusicWideWidget() {
+    val music = rememberMusicState()
+    val playing = music.playing
+    val ink = LocalWidgetForeground.current
+    val isPlaying = rememberEffectivePlaying(playing)
+
+    Box(Modifier.fillMaxSize().padding(18.dp)) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Cover(playing?.artwork, 134.dp, 8.dp)
+            Spacer(Modifier.width(17.dp))
+            Column(Modifier.weight(1f).padding(top = 16.dp)) {
+                Text("NOW PLAYING", color = ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, lineHeight = 14.sp, maxLines = 1)
+                Spacer(Modifier.height(5.dp))
+                SongText(music, ink, 17.sp, 17.sp)
+                Spacer(Modifier.height(10.dp))
+                PausePill(isPlaying, ink, 92.dp, 31.dp)
+            }
+        }
+        PlayerMark(playing?.packageName, ink, Modifier.align(Alignment.TopEnd))
     }
 }

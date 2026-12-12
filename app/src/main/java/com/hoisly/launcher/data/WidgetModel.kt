@@ -36,7 +36,7 @@ enum class WidgetKind(val sizes: List<WidgetSize>) {
     /** Now Playing: the song of the active media session with a play/pause button. */
     Music(listOf(WidgetSize.Small, WidgetSize.Medium)),
     /** iOS 27 style agenda: big weekday + day number and the next events as coloured pills (square or wide). */
-    Agenda(listOf(WidgetSize.Small, WidgetSize.Medium)),
+    Agenda(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
     /** A short quote that changes every day; tap it to write your own text (offline). */
     Quote(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
     /** Live countdown to sunrise / sunset with the sun's path of today (offline, from the weather place). */

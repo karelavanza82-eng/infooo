@@ -268,6 +268,23 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 // CPU blur (ShadeBackdrop.backdrop). It never depends on RenderEffect, Android's window blur, the "disable window blur" developer option,
                 // battery saver or a vendor ROM. 0% = fully clear (the real app shows through); 100% = very strong frost.
                 val backdropImage: androidx.compose.ui.graphics.ImageBitmap? = blurredBackdrop
+                // Until the blurred picture is ready, a dark stand-in covers the app so its text never collides with the
+                // tiles. It starts after 0.08 so the screenshot taken before opening stays clean.
+                val wantsBlur = ccPrefs.backgroundMode != 0 && ccPrefs.blurIntensity > 0f
+                val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
+                LaunchedEffect(backdropImage == null) {
+                    if (backdropImage == null) reveal.snapTo(0f) else reveal.animateTo(1f, tween(150))
+                }
+                val standIn by remember { derivedStateOf { reveal.value < 1f } }
+                if (wantsBlur && standIn) Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val expansion = controller.expansion.value.coerceIn(0f, 2f)
+                            alpha = (if (landscape) frac(expansion, 1.0f, 1.3f) else frac(expansion, 0.08f, 0.3f)) * 0.92f
+                        }
+                        .background(Color(0xFF17181C)),
+                )
                 // Mode 0 ("Jernih") stays clear; Glass and Solid both blur everything around the tiles.
                 if (ccPrefs.backgroundMode != 0 && ccPrefs.blurIntensity > 0f && backdropImage != null) {
                     // New pictures arrive several times a second. The old picture stays fully opaque underneath and the new
@@ -275,10 +292,6 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     var base by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
                     var incoming by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
                     val incomingAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
-                    val reveal = remember { androidx.compose.animation.core.Animatable(1f) }
-                    // The fade-in has its own effect: pictures arrive every ~0.35 s, and restarting it with each picture left
-                    // the backdrop stuck half transparent, so the sharp app showed through (looked like "no blur").
-                    LaunchedEffect(Unit) { reveal.animateTo(1f, tween(30)) }
                     LaunchedEffect(backdropImage) {
                         if (base == null) {
                             base = backdropImage
