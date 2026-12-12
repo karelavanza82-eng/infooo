@@ -310,19 +310,63 @@ object WallpaperBlur {
         return small
     }
 
+    /**
+     * Blurred copy of [src] made on the CPU (three box passes, radius in [src] pixels ~ gaussian sigma). Independent of
+     * RenderEffect / window blur, so the result is blurred on every phone. Blocking: call it from a worker thread.
+     *
+     * The result is always fully opaque. A screenshot of one window has see-through holes where that window drew
+     * nothing (bars, overlays, edges); blurring those as-is left them transparent, so the sharp app showed through at the
+     * screen edges. Colours are blurred premultiplied, so a hole is filled with the blurred colours around it.
+     */
+    fun blurCopy(src: Bitmap, radius: Int): Bitmap {
+        val w = src.width
+        val h = src.height
+        val px = IntArray(w * h)
+        src.getPixels(px, 0, w, 0, 0, w, h)
+        for (i in px.indices) {
+            val p = px[i]
+            val a = p ushr 24
+            val r = ((p shr 16) and 0xFF) * a / 255
+            val g = ((p shr 8) and 0xFF) * a / 255
+            val b = (p and 0xFF) * a / 255
+            px[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        if (radius > 0) blurPixels(px, w, h, radius, 3)
+        for (i in px.indices) {
+            val p = px[i]
+            val a = p ushr 24
+            px[i] = if (a < 4) {
+                0xFF111113.toInt()
+            } else {
+                val r = (((p shr 16) and 0xFF) * 255 / a).coerceAtMost(255)
+                val g = (((p shr 8) and 0xFF) * 255 / a).coerceAtMost(255)
+                val b = ((p and 0xFF) * 255 / a).coerceAtMost(255)
+                (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+            }
+        }
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        out.setPixels(px, 0, w, 0, 0, w, h)
+        return out
+    }
+
     /** Three box blur passes approximate a gaussian. Cheap because the bitmap is tiny. Returns the blurred pixels. */
     private fun boxBlur(bitmap: Bitmap, radius: Int, passes: Int): IntArray {
         val w = bitmap.width
         val h = bitmap.height
         val src = IntArray(w * h)
-        val tmp = IntArray(w * h)
         bitmap.getPixels(src, 0, w, 0, 0, w, h)
+        blurPixels(src, w, h, radius, passes)
+        bitmap.setPixels(src, 0, w, 0, 0, w, h)
+        return src
+    }
+
+    /** In-place box blur of raw ARGB pixels (every channel averaged independently). */
+    private fun blurPixels(src: IntArray, w: Int, h: Int, radius: Int, passes: Int) {
+        val tmp = IntArray(w * h)
         repeat(passes) {
             blurLine(src, tmp, w, h, radius, horizontal = true)
             blurLine(tmp, src, w, h, radius, horizontal = false)
         }
-        bitmap.setPixels(src, 0, w, 0, 0, w, h)
-        return src
     }
 
     private fun blurLine(input: IntArray, output: IntArray, w: Int, h: Int, r: Int, horizontal: Boolean) {

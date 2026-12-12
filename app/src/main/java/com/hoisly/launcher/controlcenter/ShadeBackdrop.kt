@@ -48,12 +48,85 @@ object ShadeBackdrop {
     private val mutableGlass = MutableStateFlow<com.hoisly.launcher.ui.glass.GlassSource?>(null)
     val glassSource: StateFlow<com.hoisly.launcher.ui.glass.GlassSource?> = mutableGlass
 
+    /**
+     * The shade backdrop, ALREADY blurred on the CPU from the same screenshot (strength follows the Control Center
+     * blur slider). Drawing this picture is what blurs the area around the tiles, so it no longer depends on
+     * RenderEffect / Modifier.blur, which could silently draw the screen sharp. Null until a picture exists.
+     */
+    private val mutableBackdrop = MutableStateFlow<ImageBitmap?>(null)
+    val backdrop: StateFlow<ImageBitmap?> = mutableBackdrop
+
+    /** Sharp 1/4-size copy of the last picture, kept so the blur can be redone when the slider moves. */
+    @Volatile private var lastSmall: Bitmap? = null
+
+    /** True while the system blurs the live app behind the shade every frame (real time); then the drawn picture is not needed. */
+    val windowBlur = MutableStateFlow(false)
+
+    /** Diagnostics shown in Control Center settings: whether the phone allows window blur, and what the last screenshot did. */
+    val crossBlurAllowed = MutableStateFlow(false)
+    val status = MutableStateFlow("belum ada screenshot")
+    private fun report(msg: String) {
+        status.value = msg
+        android.util.Log.w("HoislyBackdrop", msg)
+    }
+    @Volatile private var blurStrength = 0.72f
+
+    /** Blur radius, in pixels of the 1/4-size copy, that matches the slider (0..1) over 0..[BACKDROP_MAX_BLUR_DP] dp. */
+    private fun blurRadiusPx(): Int {
+        val density = android.content.res.Resources.getSystem().displayMetrics.density
+        return (BACKDROP_MAX_BLUR_DP * blurStrength * density / SNAPSHOT_DOWNSCALE).toInt().coerceIn(1, 60)
+    }
+
+    private fun blurBackdrop(small: Bitmap): ImageBitmap? =
+        runCatching { WallpaperBlur.blurCopy(withWallpaper(small), blurRadiusPx()).asImageBitmap() }.getOrNull()
+
+    /**
+     * Over Home (and any window that draws nothing in places) the window screenshot is mostly see-through: the system draws
+     * the wallpaper BEHIND the window, so it is not in the picture. Lay the screenshot over the wallpaper first, so those
+     * holes show the wallpaper (blurred) instead of nothing, and the real, sharp Home no longer shows through.
+     */
+    @Volatile private var wallBase: Bitmap? = null
+    private var wallBaseId = -1
+
+    suspend fun cacheWallpaperBase(ctx: Context) {
+        val id = runCatching { WallpaperBlur.wallpaperId(ctx) }.getOrDefault(-1)
+        if (wallBase != null && id == wallBaseId) return
+        val img = try { WallpaperBlur.loadPreview(ctx) } catch (_: Throwable) { null } ?: return
+        val soft = runCatching { img.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false) }.getOrNull() ?: return
+        wallBase = soft
+        wallBaseId = id
+    }
+
+    private fun withWallpaper(small: Bitmap): Bitmap {
+        val wall = wallBase ?: return small
+        return runCatching {
+            val out = Bitmap.createBitmap(small.width, small.height, Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(out)
+            canvas.drawBitmap(wall, null, Rect(0, 0, out.width, out.height), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+            canvas.drawBitmap(small, 0f, 0f, null)
+            out
+        }.getOrDefault(small)
+    }
+
+    /** Blur slider moved: redo the blur of the current picture (off the main thread). */
+    fun setBlurStrength(value: Float) {
+        val v = value.coerceIn(0f, 1f)
+        if (kotlin.math.abs(v - blurStrength) < 0.005f) return
+        blurStrength = v
+        val small = lastSmall ?: return
+        val e = epoch
+        worker.execute { blurBackdrop(small)?.let { if (e == epoch) mutableBackdrop.value = it } }
+    }
+
     /** Forget the last screen when the shade closes, so the next open never shows a stale picture of an old app. */
     fun clear() {
         epoch++
         lastTiny = null
+        lastSmall = null
+        haveFull = false
         mutableSnapshot.value = null
         mutableGlass.value = null
+        mutableBackdrop.value = null
     }
 
     private val worker by lazy { Executors.newSingleThreadExecutor() }
@@ -113,42 +186,54 @@ object ShadeBackdrop {
      * shade is visible. A refused shot (Android allows one every ~333 ms, and the app-picture loop may just have
      * used the slot) is retried instead of silently leaving the wallpaper on screen.
      */
-    fun sample(service: AccessibilityService) = capture(service, retriesLeft = 4)
+    fun sample(service: AccessibilityService) = capture(service, retriesLeft = 4, preOpen = true)
 
-    private fun capture(service: AccessibilityService, retriesLeft: Int) {
+    /** True once a picture of the WHOLE display (taken before the shade covers it) is the backdrop. */
+    @Volatile private var haveFull = false
+    /** Set by the service: how far the shade is open (0..1+). A whole-display shot is only allowed while it is still closed. */
+    @Volatile var shadeExpansion: () -> Float = { 0f }
+
+    private fun capture(service: AccessibilityService, retriesLeft: Int, preOpen: Boolean = false) {
         if (!SCREENSHOTS_ENABLED) return
         val now = SystemClock.uptimeMillis()
         if (busy || now - lastRequest < MIN_INTERVAL_MS) {
-            if (retriesLeft > 0) main.postDelayed({ capture(service, retriesLeft - 1) }, RETRY_MS)
+            if (retriesLeft > 0) main.postDelayed({ capture(service, retriesLeft - 1, preOpen) }, RETRY_MS)
             return
         }
         busy = true
         lastRequest = now
         val startedEpoch = epoch
+        var usedWindow = false
         val callback = object : AccessibilityService.TakeScreenshotCallback {
             override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
                 if (startedEpoch != epoch) {
                     runCatching { result.hardwareBuffer.close() }
                 } else {
-                    runCatching { measure(result) }.getOrNull()?.let { mutable.value = it }
+                    val lum = runCatching { measure(result, usedWindow) }.onFailure { report("screenshot masuk tapi gagal diolah: ${it.javaClass.simpleName}") }.getOrNull()
+                    if (lum != null) { mutable.value = lum; report("screenshot OK") }
                 }
                 busy = false
             }
 
             override fun onFailure(errorCode: Int) {
                 busy = false
-                if (startedEpoch == epoch && retriesLeft > 0) main.postDelayed({ capture(service, retriesLeft - 1) }, RETRY_MS)
+                report("screenshot ditolak Android (kode $errorCode)")
+                if (startedEpoch == epoch && retriesLeft > 0) main.postDelayed({ capture(service, retriesLeft - 1, preOpen) }, RETRY_MS)
             }
         }
         val started = runCatching {
-            val windowId = if (Build.VERSION.SDK_INT >= 34) topAppWindowId(service) else -1
-            if (Build.VERSION.SDK_INT >= 34 && windowId >= 0) service.takeScreenshotOfWindow(windowId, worker, callback)
-            else if (!liveActive) service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, callback)
+            // Before the shade shows, shoot the WHOLE display: over Home a single-window shot is nearly empty (the wallpaper
+            // is drawn by the system behind the window), over other apps it also keeps the bars and overlays.
+            val wholeDisplayOk = preOpen && shadeExpansion() < 0.08f
+            val windowId = if (Build.VERSION.SDK_INT >= 34 && !wholeDisplayOk) topAppWindowId(service) else -1
+            if (Build.VERSION.SDK_INT >= 34 && windowId >= 0) { usedWindow = true; service.takeScreenshotOfWindow(windowId, worker, callback) }
+            else if (!liveActive || wholeDisplayOk) service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, callback)
             else throw IllegalStateException("no app window") // full-screen shots would contain the shade itself
         }.isSuccess
         if (!started) {
             busy = false
-            if (retriesLeft > 0) main.postDelayed({ capture(service, retriesLeft - 1) }, RETRY_MS)
+            report("screenshot tidak bisa dimulai (tidak ada jendela app / layanan belum siap)")
+            if (retriesLeft > 0) main.postDelayed({ capture(service, retriesLeft - 1, preOpen) }, RETRY_MS)
         }
     }
 
@@ -174,8 +259,14 @@ object ShadeBackdrop {
                 val soft = image.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false) ?: return@execute
                 try {
                     val glass = com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(soft, deepFrost = true)
-                    val small = Bitmap.createScaledBitmap(soft, (soft.width / SNAPSHOT_DOWNSCALE).coerceAtLeast(1), (soft.height / SNAPSHOT_DOWNSCALE).coerceAtLeast(1), true).asImageBitmap()
-                    if (e == epoch && mutableSnapshot.value == null) { mutableGlass.value = glass; mutableSnapshot.value = small }
+                    val smallBmp = Bitmap.createScaledBitmap(soft, (soft.width / SNAPSHOT_DOWNSCALE).coerceAtLeast(1), (soft.height / SNAPSHOT_DOWNSCALE).coerceAtLeast(1), true)
+                    val blurred = blurBackdrop(smallBmp)
+                    if (e == epoch && mutableSnapshot.value == null) {
+                        lastSmall = smallBmp
+                        mutableGlass.value = glass
+                        mutableSnapshot.value = smallBmp.asImageBitmap()
+                        mutableBackdrop.value = blurred
+                    }
                 } finally { soft.recycle() }
             }
         }
@@ -211,7 +302,15 @@ object ShadeBackdrop {
         return true
     }
 
-    private fun measure(result: AccessibilityService.ScreenshotResult): Float {
+    /** Share (0..1) of clearly opaque pixels, judged on a tiny copy. */
+    private fun opaqueShare(bmp: Bitmap): Float {
+        val w = 24; val h = 40
+        val px = IntArray(w * h)
+        Bitmap.createScaledBitmap(bmp, w, h, true).getPixels(px, 0, w, 0, 0, w, h)
+        return px.count { (it ushr 24) >= 240 }.toFloat() / px.size
+    }
+
+    private fun measure(result: AccessibilityService.ScreenshotResult, fromWindow: Boolean): Float {
         val buffer = result.hardwareBuffer
         try {
             val hardware = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace) ?: error("no bitmap")
@@ -220,7 +319,10 @@ object ShadeBackdrop {
             try {
                 // Only publish a new backdrop when the screen really changed: identical pictures used to be swapped in
                 // again and again, which made the blur pulse.
-                val changed = changedSinceLast(soft)
+                // A one-window shot that is mostly see-through (Home, launchers) must not replace a good whole-display picture.
+                val skipPublish = fromWindow && haveFull && opaqueShare(soft) < 0.85f
+                val changed = if (skipPublish) false else changedSinceLast(soft)
+                if (changed && !fromWindow) haveFull = true
                 // Keep a small live copy of the real screen for the no-window-blur fallback backdrop.
                 val nowMs = SystemClock.uptimeMillis()
                 if (changed && (mutableGlass.value == null || nowMs - lastGlassAt > GLASS_MIN_INTERVAL_MS)) {
@@ -230,7 +332,14 @@ object ShadeBackdrop {
                 if (changed) runCatching {
                     val sw = (soft.width / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
                     val sh = (soft.height / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
-                    mutableSnapshot.value = Bitmap.createScaledBitmap(soft, sw, sh, true).asImageBitmap()
+                    val smallBmp = Bitmap.createScaledBitmap(soft, sw, sh, true)
+                    val e = epoch
+                    val blurred = blurBackdrop(smallBmp)
+                    if (e == epoch) {
+                        lastSmall = smallBmp
+                        mutableSnapshot.value = smallBmp.asImageBitmap()
+                        mutableBackdrop.value = blurred
+                    }
                 }
                 val w = soft.width
                 val h = soft.height
@@ -280,6 +389,8 @@ object ShadeBackdrop {
     const val LIGHT_ABOVE = 0.60f
     private const val STEP = 24
     private const val SNAPSHOT_DOWNSCALE = 4
+    /** Strongest backdrop blur (slider at 100%), in dp of the real screen. */
+    private const val BACKDROP_MAX_BLUR_DP = 72f
     private const val MIN_INTERVAL_MS = 120L
     private const val RETRY_MS = 120L
     private const val GLASS_MIN_INTERVAL_MS = 700L

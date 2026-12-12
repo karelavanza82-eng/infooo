@@ -116,7 +116,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     private var blurEnabled: Boolean
         get() = blurState.value
         set(v) { blurState.value = v }
-    private val blurListener = java.util.function.Consumer<Boolean> { on -> blurEnabled = on }
+    private val blurListener = java.util.function.Consumer<Boolean> { on -> blurEnabled = on; ShadeBackdrop.crossBlurAllowed.value = on; if (::shadeRoot.isInitialized) applyBlur(controller.expansion.value) }
     private var refreshJob: Job? = null
 
     override val context: Context get() = this
@@ -137,6 +137,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         owner.start()
         tiles = TileRepository(this)
         blurEnabled = wm.isCrossWindowBlurEnabled
+        ShadeBackdrop.crossBlurAllowed.value = blurEnabled
         try { wm.addCrossWindowBlurEnabledListener(mainExecutor, blurListener) } catch (_: Throwable) {}
 
         val dm = resources.displayMetrics
@@ -161,6 +162,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         NotificationCenterPreferences.init(this)
         addNotificationCenterWindows()
         scope.launch { blurredWallpaper() } // warm the cache so the first open is instant
+        scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService) }
+        ShadeBackdrop.shadeExpansion = { if (::controller.isInitialized) controller.expansion.value else 0f }
         scope.launch { ControlCenterPreferences.state.collect { prefs ->
             if (!prefs.controlCenterEnabled && ::controller.isInitialized) controller.closeNow()
             applyHandleGeometry()
@@ -169,6 +172,9 @@ open class ShadeService : AccessibilityService(), TileHost {
             updateCcSwipe()
             if (::shadeRoot.isInitialized) applyBlur(controller.expansion.value)
         } }
+
+        // Backdrop picture arrived or was cleared: switch the window-blur gap filler on or off.
+        scope.launch { ShadeBackdrop.backdrop.collect { if (::shadeRoot.isInitialized) applyBlur(controller.expansion.value) } }
 
         scope.launch { NotificationCenterPreferences.state.collect { applyNcStripGeometry(); updateNcStrip() } }
         scope.launch { LockScreenPreferences.state.collect { updateNcStrip() } }
@@ -290,6 +296,8 @@ open class ShadeService : AccessibilityService(), TileHost {
     /** Covers the dismiss loop in takeOverFromSystemShade, which runs for about 1.5 s. */
     private val REFOCUS_GRACE_MS = 1600L
     private val BLUR_STEPS = 10
+    /** Strongest system window blur (slider at 100%) used for the real-time backdrop. */
+    private val WINDOW_BLUR_MAX_DP = 24f
     /** The strips are usable again once a closing panel is below this expansion (no waiting for the spring to end). */
     private val STRIP_BACK_AT = 0.3f
     /** How far the Control Center follows a finger on its swipe strip (1 = pixel for pixel). */
@@ -453,6 +461,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         shadeTouchable = shown
         if (!shown) { shadeParams.blurBehindRadius = 0; ShadeBackdrop.stopLive(); ShadeBackdrop.clear() }
         else {
+            scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService) }
             ShadeBackdrop.startLive(this)
             // Instant stand-in picture (the app's last stored one) until the first live capture lands.
             (frontPkg ?: topPkg)?.let { com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(it) }?.let { ShadeBackdrop.seed(it) }
@@ -464,6 +473,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             }, 180L)
         }
         shadeRoot.visibility = if (shown) View.VISIBLE else View.GONE
+        if (shown) applyBlur(controller.expansion.value)
         // Pixel's adaptive refresh rate maps the "high" category to 90 Hz on this panel,
         // so ask for the panel's full 120 Hz explicitly while the shade is on screen.
         shadeParams.preferredRefreshRate = if (shown) maxRefreshRate else 0f
@@ -495,10 +505,20 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     private fun applyBlur(expansion: Float) {
-        // The shade's blur is drawn inside ShadePanel from a live picture of the app behind it, so it works on every
-        // phone. The window itself never asks the system for blur (that depended on a developer option / battery saver).
-        if (shadeParams.blurBehindRadius != 0) {
-            shadeParams.blurBehindRadius = 0
+        // The backdrop is the CPU-blurred picture drawn by ShadePanel: it is opaque and covers the WHOLE screen at every
+        // strength (the system's window blur left the screen edges sharp at high strengths). Window blur is only a
+        // stop-gap, with a capped radius, for the moments before that picture exists.
+        val prefs = ControlCenterPreferences.state.value
+        val gap = blurEnabled && prefs.backgroundMode != 0 && prefs.blurIntensity > 0f && ShadeBackdrop.backdrop.value == null
+        if (ShadeBackdrop.windowBlur.value != gap) ShadeBackdrop.windowBlur.value = gap
+        val target = if (gap) {
+            val steps = (expansion / 0.4f).coerceIn(0f, 1f) * BLUR_STEPS
+            (WINDOW_BLUR_MAX_DP * prefs.blurIntensity * resources.displayMetrics.density * (steps.roundToInt().toFloat() / BLUR_STEPS)).roundToInt()
+        } else 0
+        // Also re-sync when the real panel window is out of step (it only follows the shade while the shade is visible).
+        val panelOut = ::panelParams.isInitialized && ::shadeRoot.isInitialized && shadeRoot.visibility == View.VISIBLE && panelParams.blurBehindRadius != target
+        if (shadeParams.blurBehindRadius != target || panelOut) {
+            shadeParams.blurBehindRadius = target
             syncPanel()
         }
     }

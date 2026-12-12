@@ -169,6 +169,9 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
+            val diagStatus by ShadeBackdrop.status.collectAsState()
+            val diagCross by ShadeBackdrop.crossBlurAllowed.collectAsState()
+            SectionFooter("Diagnostik blur: Android ${android.os.Build.VERSION.SDK_INT} · blur jendela sistem ${if (diagCross) "AKTIF" else "MATI (diizinkan HP? cek Opsi Pengembang / Hemat Baterai)"} · ${diagStatus}")
             SectionFooter("Perubahan strip disimpan otomatis dan langsung diterapkan oleh layanan Control Center.")
         }
         item {
