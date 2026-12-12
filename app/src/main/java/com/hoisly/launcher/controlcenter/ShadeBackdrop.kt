@@ -84,7 +84,7 @@ object ShadeBackdrop {
      * opening is used (with retries, see [sample]).
      */
     fun startLive(service: AccessibilityService) {
-        if (!SCREENSHOTS_ENABLED) return
+        if (!LIVE_ENABLED) return
         liveService = service
         if (liveActive) return
         liveActive = true
@@ -101,7 +101,7 @@ object ShadeBackdrop {
 
     /** A different app came to the front: refresh at once instead of waiting for the next tick. */
     fun refreshNow(service: AccessibilityService) {
-        if (!SCREENSHOTS_ENABLED) return
+        if (!LIVE_ENABLED) return
         if (!liveActive) return
         lastRequest = 0L
         capture(service, retriesLeft = 2)
@@ -264,10 +264,13 @@ object ShadeBackdrop {
     }
 
     /**
-     * Screenshots of the screen behind the shade are OFF: the backdrop is the system's own live window blur only
-     * (FLAG_BLUR_BEHIND), which follows whatever is behind every frame and cannot flicker or go stale.
+     * Backdrop = the system's live window blur (FLAG_BLUR_BEHIND) whenever the phone allows it. When it does NOT
+     * (many phones switch it off), ONE picture of the screen is taken just before the shade opens and blurred by the
+     * panel: no wallpaper, and no live picture swapping (that was what made the blur blink).
      */
-    const val SCREENSHOTS_ENABLED = false
+    const val SCREENSHOTS_ENABLED = true
+    /** Continuous re-capture while the shade is open. OFF: it made the blur blink. */
+    const val LIVE_ENABLED = false
     const val LIGHT_ABOVE = 0.60f
     private const val STEP = 24
     private const val SNAPSHOT_DOWNSCALE = 8

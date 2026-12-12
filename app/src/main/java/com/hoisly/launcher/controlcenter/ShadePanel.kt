@@ -217,7 +217,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val screenGlass by ShadeBackdrop.glassSource.collectAsState()
     // The wallpaper fallback gets the same deep-frosted body, so tile interiors are blurred in every case.
     val frostedWallpaper: GlassSource? = null
-    val glassSource: GlassSource? = null
+    // Tile glass (frosted inside + reflection) comes from the ONE picture of the real screen taken before opening, never from the
+    // wallpaper, and it is not swapped while the panel is open. No picture yet = plain see-through tiles.
+    val glassSource: GlassSource? = screenGlass
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -253,7 +255,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             val pxPerU = with(LocalDensity.current) { 1.u.toPx() }
             // Darkness of the backdrop, set by the user (0 = clear .. 85% = dark). The glass on top
             // stays see-through at every value: only the dim behind it changes.
-            val scrimAlpha = if (!blurEnabled && ccPrefs.blurIntensity > 0f) maxOf(ccPrefs.backgroundDim, 0.45f) else if (ccPrefs.backgroundMode == 0) 0f else ccPrefs.backgroundDim
+            val scrimAlpha = if (ccPrefs.backgroundMode == 0) 0f else if (!blurEnabled && screenSnapshot == null && ccPrefs.blurIntensity > 0f) maxOf(ccPrefs.backgroundDim, 0.35f) else ccPrefs.backgroundDim
 
             // One backdrop for both sides (Control Center and notifications), so they look the same:
             // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
@@ -262,7 +264,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 // 0% means a fully transparent shade background (show the real app/wallpaper
                 // underneath), not a sharp wallpaper image. Above 0%, use Android's live
                 // cross-window blur when available, or blur the wallpaper fallback below.
-                val backdropImage: androidx.compose.ui.graphics.ImageBitmap? = null // screenshots / wallpaper backdrop are off: live window blur only
+                // System blur on: the window itself blurs the live screen. System blur off: one picture of the screen (never the wallpaper).
+                val backdropImage: androidx.compose.ui.graphics.ImageBitmap? = if (blurEnabled) null else screenSnapshot
                 if (!blurEnabled && ccPrefs.blurIntensity > 0f && backdropImage != null) {
                     // New pictures arrive many times a second. A normal cross-fade makes BOTH layers half transparent in
                     // the middle, so the sharp screen shows through and the blur "blinks". Here the old picture stays fully
@@ -287,12 +290,12 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         },
                     ) {
                         (base ?: backdropImage)?.let { img ->
-                            Image(img, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur((24f * ccPrefs.blurIntensity).dp))
+                            Image(img, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur((48f * ccPrefs.blurIntensity).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded))
                         }
                         incoming?.let { img ->
                             Image(
                                 img, null, contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().blur((24f * ccPrefs.blurIntensity).dp).graphicsLayer { alpha = incomingAlpha.value },
+                                modifier = Modifier.fillMaxSize().blur((48f * ccPrefs.blurIntensity).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded).graphicsLayer { alpha = incomingAlpha.value },
                             )
                         }
                     }
