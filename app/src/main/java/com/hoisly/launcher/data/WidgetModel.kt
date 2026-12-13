@@ -12,6 +12,10 @@ enum class WidgetSize(val span: Span) {
     Tall(Span(1, 2)),
     /** Two cells wide, four high. */
     TallLarge(Span(2, 4)),
+    /** Low and short: two cells wide, one high ("Rendah"). */
+    Pill(Span(2, 1)),
+    /** Low and long: four cells wide, one high ("Panjang"). */
+    Strip(Span(4, 1)),
 }
 
 /** Visual version selected independently for each placed widget. */
@@ -36,8 +40,8 @@ enum class WidgetKind(val sizes: List<WidgetSize>) {
     DigitalClock(listOf(WidgetSize.Small, WidgetSize.Medium)),
     BoldClock(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
     Calendar(listOf(WidgetSize.Small, WidgetSize.Medium)),
-    Weather(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large, WidgetSize.Tall)),
-    Photo(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
+    Weather(listOf(WidgetSize.Small, WidgetSize.Pill, WidgetSize.Strip, WidgetSize.Medium, WidgetSize.Tall, WidgetSize.TallLarge, WidgetSize.Large)),
+    Photo(listOf(WidgetSize.Small, WidgetSize.Pill, WidgetSize.Strip, WidgetSize.Medium, WidgetSize.Tall, WidgetSize.TallLarge, WidgetSize.Large)),
     Battery(listOf(WidgetSize.Small, WidgetSize.Tall)),
     Suggestions(listOf(WidgetSize.Small, WidgetSize.Medium)),
     /** Now Playing: the song of the active media session with a play/pause button. */

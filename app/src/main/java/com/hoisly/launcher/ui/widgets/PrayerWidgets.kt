@@ -156,7 +156,7 @@ internal fun PrayerWidget(size: WidgetSize) {
             Spacer(Modifier.width(16.dp))
             PrayerList(rows, nextIndex, passedCount, accent, 14, formatter, Modifier.width(150.dp).fillMaxHeight())
         }
-        WidgetSize.Large, WidgetSize.Tall, WidgetSize.TallLarge -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
+        WidgetSize.Large, WidgetSize.Tall, WidgetSize.TallLarge, WidgetSize.Pill, WidgetSize.Strip -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
             LocationHeader(solar.placeName, 18)
             Spacer(Modifier.height(10.dp))
             divider()

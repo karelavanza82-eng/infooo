@@ -163,11 +163,11 @@ fun Modifier.glassShine(shape: Shape, strength: Float = 1f): Modifier = this.dra
     clipPath(path) {
         // soft inner glow hugging the edge
         drawPath(path, Brush.linearGradient(
-            0f to Color.White.copy(alpha = 0.34f * strength),
-            0.5f to Color.White.copy(alpha = 0.04f * strength),
-            1f to Color.White.copy(alpha = 0.22f * strength),
+            0f to Color.White.copy(alpha = 0.16f * strength),
+            0.5f to Color.White.copy(alpha = 0.02f * strength),
+            1f to Color.White.copy(alpha = 0.10f * strength),
             start = Offset.Zero, end = Offset(size.width, size.height),
-        ), style = androidx.compose.ui.graphics.drawscope.Stroke(w * 5f))
+        ), style = androidx.compose.ui.graphics.drawscope.Stroke(w * 3f))
         // specular band on the upper part
         drawRect(
             Brush.verticalGradient(0f to Color.White.copy(alpha = 0.16f * strength), 1f to Color.Transparent, endY = size.height * 0.42f),

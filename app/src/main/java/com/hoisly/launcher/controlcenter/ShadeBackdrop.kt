@@ -298,6 +298,7 @@ object ShadeBackdrop {
         lastService = service
         if (liveActive) return
         liveActive = true
+        freshSinceOpen = false
         openStamp = SystemClock.uptimeMillis()
         prefetchTask?.let { main.removeCallbacks(it) }; prefetchTask = null
         showProvisional()
@@ -323,6 +324,7 @@ object ShadeBackdrop {
         haveFull = false
         lastTiny = null
         lastRequest = 0L
+        freshSinceOpen = false
         capture(service, retriesLeft = 10)
     }
 
@@ -450,6 +452,12 @@ object ShadeBackdrop {
     private var lastGlassAt = 0L
     /** When the shade started to open: the tile glass is not swapped during the opening animation (one look, no flicker). */
     @Volatile private var openStamp = 0L
+    /**
+     * False from the moment the shade starts opening until the FIRST fresh picture that differs from the kept one lands.
+     * The kept picture can be of the previous screen (scrolled app, other Home page), so the tile glass must not wait
+     * out [OPEN_GLASS_LOCK_MS] with it: the first real change swaps it in at once, later swaps keep the lock (no flicker).
+     */
+    @Volatile private var freshSinceOpen = true
 
     /** Compares a tiny copy of [bmp] with the last published picture (true = the screen changed, or there was none). */
     private fun changedSinceLast(bmp: Bitmap): Boolean {
@@ -507,7 +515,9 @@ object ShadeBackdrop {
                         mutableBackdrop.value = blurred
                     }
                 }
-                if (changed && (mutableGlass.value == null || (nowMs - lastGlassAt > GLASS_MIN_INTERVAL_MS && (!liveActive || nowMs - openStamp > OPEN_GLASS_LOCK_MS)))) {
+                val firstFresh = changed && liveActive && !freshSinceOpen
+                if (changed && (mutableGlass.value == null || firstFresh || (nowMs - lastGlassAt > GLASS_MIN_INTERVAL_MS && (!liveActive || nowMs - openStamp > OPEN_GLASS_LOCK_MS)))) {
+                    if (firstFresh) freshSinceOpen = true
                     lastGlassAt = nowMs
                     runCatching { mutableGlass.value = com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(soft, deepFrost = true) }
                 }

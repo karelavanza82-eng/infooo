@@ -268,15 +268,17 @@ private fun WidgetSizeRow(widget: PageWidgetEntry, sizes: List<Span>, available:
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = if (sizes.size > 4) 4.dp else 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
+        // Up to seven sizes (short, long, wide, tall...): the buttons share the menu width instead of overflowing it.
         sizes.forEach { size ->
             val current = size == widget.span
             val enabled = !current && available(size)
             Box(
                 Modifier
-                    .size(46.dp, 38.dp)
+                    .weight(1f)
+                    .height(38.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (current) Color.White.copy(alpha = 0.16f) else Color.Transparent)
                     .clickable(enabled = enabled) { onResize(size) },

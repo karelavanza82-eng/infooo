@@ -87,6 +87,35 @@ internal fun WeatherWidget(size: WidgetSize) {
                 Temperature(forecast.temperature, weather.fahrenheit, if (size == WidgetSize.Tall) 32.sp else 52.sp)
                 HighLow(forecast, weather.fahrenheit, if (size == WidgetSize.Tall) 11.sp else 16.sp)
             }
+            // Low sizes: one row with the city, glyph and temperature (Pill), plus the high / low (Strip).
+            WidgetSize.Pill -> Row(
+                Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    PlaceName(weather.place?.name.orEmpty(), 14.sp)
+                    HighLow(forecast, weather.fahrenheit, 12.sp)
+                }
+                WeatherGlyph(forecast.condition, forecast.isDay, 24.dp)
+                Spacer(Modifier.width(8.dp))
+                Temperature(forecast.temperature, weather.fahrenheit, 34.sp)
+            }
+            WidgetSize.Strip -> Row(
+                Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    PlaceName(weather.place?.name.orEmpty(), 17.sp)
+                    ConditionText(forecast.condition, 14.sp)
+                }
+                HighLow(forecast, weather.fahrenheit, 15.sp)
+                Spacer(Modifier.width(14.dp))
+                WeatherGlyph(forecast.condition, forecast.isDay, 28.dp)
+                Spacer(Modifier.width(8.dp))
+                Temperature(forecast.temperature, weather.fahrenheit, 40.sp)
+            }
             WidgetSize.Large -> Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 14.dp)) {
                 HeaderRow(weather, forecast)
                 Spacer(Modifier.height(14.dp))

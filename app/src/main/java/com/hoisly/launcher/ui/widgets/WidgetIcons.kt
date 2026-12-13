@@ -95,18 +95,25 @@ internal fun GlyphTile(icon: androidx.compose.ui.graphics.vector.ImageVector, si
 fun WidgetSizeGlyph(span: Span, color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(26.dp)) {
         val stroke = 2.dp.toPx()
-        // 2×2 → 16×16 dp, 4×2 → 24×15, 4×4 → 21×23, 4×1 → 24×9: proportional, kept inside the button.
-        val w = (if (span.columns >= 4) 24.dp else 16.dp).toPx().let { if (span.columns >= 4 && span.rows >= 4) 21.dp.toPx() else it }
+        // 2×2 → 16×16 dp, 4×2 → 24×15, 4×4 → 21×23, 4×1 → 24×9, 2×1 → 16×9, 1×2 → 11×22, 2×4 → 16×23:
+        // proportional, kept inside the button (the tall 1×2 pill is narrow, not square).
+        val w = when {
+            span.columns >= 4 && span.rows >= 4 -> 21.dp.toPx()
+            span.columns >= 4 -> 24.dp.toPx()
+            span.columns == 1 -> 11.dp.toPx()
+            else -> 16.dp.toPx()
+        }
         val h = when {
             span.rows >= 4 -> 23.dp.toPx()
             span.rows == 1 -> 9.dp.toPx()
+            span.columns == 1 -> 22.dp.toPx()
             span.columns >= 4 -> 15.dp.toPx()
             else -> 16.dp.toPx()
         }
         val topLeft = Offset((this.size.width - w) / 2, (this.size.height - h) / 2)
         drawRoundRect(color, topLeft, Size(w, h), CornerRadius(4.dp.toPx()), style = Stroke(stroke))
         val dot = 3.dp.toPx()
-        drawRoundRect(color, topLeft + Offset(dot, dot), Size(dot * 1.6f, dot), CornerRadius(1.dp.toPx()))
+        if (span.rows > 1 || span.columns > 1) drawRoundRect(color, topLeft + Offset(dot, dot), Size(minOf(dot * 1.6f, w - dot * 2f).coerceAtLeast(1f), dot), CornerRadius(1.dp.toPx()))
         if (span.rows >= 4) {
             for (i in 1..3) {
                 val y = topLeft.y + h * (0.35f + i * 0.15f)

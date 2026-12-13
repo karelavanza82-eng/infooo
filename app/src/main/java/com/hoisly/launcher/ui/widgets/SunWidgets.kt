@@ -241,7 +241,7 @@ internal fun SunProgressWidget(size: WidgetSize) {
                 }
             }
         }
-        WidgetSize.Large, WidgetSize.Tall, WidgetSize.TallLarge -> Column(Modifier.fillMaxSize()) {
+        WidgetSize.Large, WidgetSize.Tall, WidgetSize.TallLarge, WidgetSize.Pill, WidgetSize.Strip -> Column(Modifier.fillMaxSize()) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp)) {
                 header()
                 Text(countdown, color = fg, fontSize = 60.sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 68.sp)

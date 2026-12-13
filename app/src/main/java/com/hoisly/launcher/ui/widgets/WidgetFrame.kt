@@ -63,6 +63,8 @@ val WidgetSize.designSize: DpSize
         WidgetSize.Large -> DpSize(364.dp, 382.dp)
         WidgetSize.Tall -> DpSize(82.dp, 170.dp)
         WidgetSize.TallLarge -> DpSize(170.dp, 364.dp)
+        WidgetSize.Pill -> DpSize(170.dp, 82.dp)
+        WidgetSize.Strip -> DpSize(364.dp, 82.dp)
     }
 
 /** Corner radius at [designSize]; it scales with the widget. */
@@ -339,13 +341,13 @@ private fun variantTitleRes1(kind: WidgetKind, size: WidgetSize): Int = when (ki
         WidgetSize.Small -> R.string.widget_variant_weather_snapshot
         WidgetSize.Medium -> R.string.widget_variant_hourly
         WidgetSize.Large -> R.string.widget_variant_full_forecast
-        WidgetSize.Tall, WidgetSize.TallLarge -> R.string.widget_variant_weather_snapshot
+        WidgetSize.Tall, WidgetSize.TallLarge, WidgetSize.Pill, WidgetSize.Strip -> R.string.widget_variant_weather_snapshot
     }
     WidgetKind.Photo -> when (size) {
         WidgetSize.Small -> R.string.widget_variant_photo_small
         WidgetSize.Medium -> R.string.widget_variant_photo_medium
         WidgetSize.Large -> R.string.widget_variant_photo_large
-        WidgetSize.Tall, WidgetSize.TallLarge -> R.string.widget_variant_photo_small
+        WidgetSize.Tall, WidgetSize.TallLarge, WidgetSize.Pill, WidgetSize.Strip -> R.string.widget_variant_photo_small
     }
     WidgetKind.Battery -> R.string.widget_variant_status
     WidgetKind.Suggestions -> R.string.widget_variant_app_suggestion
