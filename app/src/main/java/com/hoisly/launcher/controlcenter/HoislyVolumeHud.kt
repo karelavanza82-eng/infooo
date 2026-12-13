@@ -7,162 +7,320 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
+import android.hardware.display.DisplayManager
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Hoisly's own iOS-style volume HUD: a slim vertical pill at the left edge that widens with a speaker icon on a
- * volume-key press, then shrinks to a thin bar and fades out. Portrait and landscape. It is fixed on purpose
- * (no settings, nothing to customise), so it stays light: one plain View, no Compose.
+ * Hoisly's own iOS-style volume HUD. One fixed design, nothing to customise (light on purpose: one plain View).
+ *
+ *  - A volume key press pops up a big pill; after a moment it shrinks by itself to a thin flat bar that STAYS.
+ *  - Holding the key keeps changing the volume (no repeated tapping needed).
+ *  - The pill (big or thin) can be dragged with a finger once it is on screen.
+ *  - Portrait: vertical, left edge, exactly centred on the real screen height. Landscape: horizontal, top centre.
+ *  - Every size is a share of the real screen, so it fits every phone.
  */
 class HoislyVolumeHud(private val context: Context, private val wm: WindowManager) {
-    private val handler = Handler(Looper.getMainLooper())
-    private var view: HudView? = null
+    private val ui = Handler(Looper.getMainLooper())
+    private val repeater = Handler(Looper.getMainLooper())
     private val audio get() = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val displays get() = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+    private var view: HudView? = null
+    private var stream = AudioManager.STREAM_MUSIC
+    private var heldDir = 0
+    private var heldSince = 0L
 
-    /** Handles a hardware volume key. Returns true when consumed (the system panel must not also appear). */
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) {}
+        override fun onDisplayRemoved(displayId: Int) {}
+        override fun onDisplayChanged(displayId: Int) { relayout() }
+    }
+
+    /** Hardware volume key. Returns true when consumed (the system volume panel must not also appear). */
     fun onKey(event: KeyEvent): Boolean {
         val code = event.keyCode
         if (code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN) return false
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            val stream = when (audio.mode) {
-                AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION -> AudioManager.STREAM_VOICE_CALL
-                AudioManager.MODE_RINGTONE -> AudioManager.STREAM_RING
-                else -> AudioManager.STREAM_MUSIC
+        val dir = if (code == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
+                stream = when (audio.mode) {
+                    AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION -> AudioManager.STREAM_VOICE_CALL
+                    AudioManager.MODE_RINGTONE -> AudioManager.STREAM_RING
+                    else -> AudioManager.STREAM_MUSIC
+                }
+                step(dir)
+                // Holding the key keeps going: our own repeat, so it works the same on every ROM.
+                heldDir = dir
+                heldSince = SystemClock.uptimeMillis()
+                repeater.removeCallbacksAndMessages(null)
+                repeater.postDelayed(repeat, FIRST_REPEAT_MS)
             }
-            runCatching {
-                audio.adjustStreamVolume(
-                    stream,
-                    if (code == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
-                    0,
-                )
-            }
-            show(audio.getStreamVolume(stream).toFloat() / audio.getStreamMaxVolume(stream).coerceAtLeast(1))
+            KeyEvent.ACTION_UP -> stopRepeat()
         }
         return true
     }
 
-    private fun show(level: Float) {
-        val v = view ?: HudView(context).also { hud ->
-            val p = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                PixelFormat.TRANSLUCENT,
-            )
-            p.gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            p.x = (10 * context.resources.displayMetrics.density).roundToInt()
-            runCatching { wm.addView(hud, p) }
-            view = hud
+    private val repeat = object : Runnable {
+        override fun run() {
+            if (heldDir == 0 || SystemClock.uptimeMillis() - heldSince > MAX_HOLD_MS) { stopRepeat(); return }
+            step(heldDir)
+            repeater.postDelayed(this, REPEAT_MS)
         }
-        v.requestLayout()
-        v.setLevel(level)
+    }
+
+    private fun stopRepeat() {
+        heldDir = 0
+        repeater.removeCallbacksAndMessages(null)
+    }
+
+    private fun step(dir: Int) {
+        runCatching { audio.adjustStreamVolume(stream, dir, 0) }
+        show()
+    }
+
+    private fun currentLevel(): Float =
+        audio.getStreamVolume(stream).toFloat() / audio.getStreamMaxVolume(stream).coerceAtLeast(1)
+
+    /** Finger on the pill: [frac] 0..1 along the bar. */
+    private fun setFromTouch(frac: Float) {
+        val max = audio.getStreamMaxVolume(stream).coerceAtLeast(1)
+        runCatching { audio.setStreamVolume(stream, (frac.coerceIn(0f, 1f) * max).roundToInt(), 0) }
+        view?.setLevel(currentLevel())
+    }
+
+    private fun screen(): Pair<Int, Int> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val b = wm.maximumWindowMetrics.bounds
+            if (b.width() > 0 && b.height() > 0) return b.width() to b.height()
+        }
+        val dm = context.resources.displayMetrics
+        return dm.widthPixels to dm.heightPixels
+    }
+
+    /** Geometry from the REAL screen: every size is a share of it, so it fits any phone. */
+    private fun geometry(): Geometry {
+        val (w, h) = screen()
+        val landscape = w > h
+        val shortSide = min(w, h).toFloat()
+        return if (landscape) {
+            val len = w * 0.40f
+            Geometry(true, len, shortSide * 0.095f, shortSide * 0.02f, (w - len) / 2f, h * 0.06f)
+        } else {
+            val len = h * 0.22f
+            Geometry(false, len, shortSide * 0.11f, shortSide * 0.022f, w * 0.026f, (h - len) / 2f)
+        }
+    }
+
+    private class Geometry(val landscape: Boolean, val length: Float, val thick: Float, val thin: Float, val x: Float, val y: Float)
+
+    private fun params(g: Geometry, expandedWindow: Boolean): WindowManager.LayoutParams {
+        // The thin state keeps a little extra touch width so a finger can still grab it.
+        val cross = if (expandedWindow) g.thick else maxOf(g.thin * 3f, 22f * context.resources.displayMetrics.density)
+        val wPx = (if (g.landscape) g.length else cross).roundToInt()
+        val hPx = (if (g.landscape) cross else g.length).roundToInt()
+        return WindowManager.LayoutParams(
+            wPx, hPx,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).also {
+            it.gravity = Gravity.TOP or Gravity.START
+            it.x = g.x.roundToInt()
+            it.y = g.y.roundToInt()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        }
+    }
+
+    private var expandedWindow = true
+
+    private fun ensureView(): HudView {
+        view?.let { return it }
+        val g = geometry()
+        val hud = HudView(context, object : HudView.Host {
+            override fun onTouchLevel(frac: Float) = setFromTouch(frac)
+            override fun onTouchState(down: Boolean) {
+                ui.removeCallbacksAndMessages(null)
+                if (down) { expandWindow(true); view?.expand() }
+                else scheduleCollapse()
+            }
+            override fun onCollapsed() { expandWindow(false) }
+        })
+        hud.configure(g.landscape, g.thick, g.thin)
+        expandedWindow = true
+        runCatching { wm.addView(hud, params(g, true)) }
+        runCatching { displays.registerDisplayListener(displayListener, ui) }
+        view = hud
+        return hud
+    }
+
+    private fun expandWindow(on: Boolean) {
+        val v = view ?: return
+        if (expandedWindow == on) return
+        expandedWindow = on
+        runCatching { wm.updateViewLayout(v, params(geometry(), on)) }
+    }
+
+    private fun relayout() {
+        val v = view ?: return
+        val g = geometry()
+        v.configure(g.landscape, g.thick, g.thin)
+        runCatching { wm.updateViewLayout(v, params(g, expandedWindow)) }
+    }
+
+    private fun scheduleCollapse() {
+        ui.removeCallbacksAndMessages(null)
+        ui.postDelayed({ view?.collapse() }, EXPANDED_MS)
+    }
+
+    private fun show() {
+        val v = ensureView()
+        expandWindow(true)
+        v.setLevel(currentLevel())
         v.expand()
-        handler.removeCallbacksAndMessages(null)
-        handler.postDelayed({ v.collapse() }, EXPANDED_MS)
-        handler.postDelayed({ v.fadeOut { remove() } }, EXPANDED_MS + COLLAPSED_MS)
+        scheduleCollapse()
     }
 
     fun remove() {
-        handler.removeCallbacksAndMessages(null)
+        stopRepeat()
+        ui.removeCallbacksAndMessages(null)
+        runCatching { displays.unregisterDisplayListener(displayListener) }
         view?.let { runCatching { wm.removeView(it) } }
         view = null
     }
 
-    private class HudView(context: Context) : View(context) {
-        private val d = context.resources.displayMetrics.density
-        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
-        private val back = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66808088 }
-        private val icon = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2B2B2E.toInt() }
-        private val iconStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF2B2B2E.toInt(); style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = 2f * d
+    private class HudView(context: Context, private val host: Host) : View(context) {
+        interface Host {
+            fun onTouchLevel(frac: Float)
+            fun onTouchState(down: Boolean)
+            fun onCollapsed()
         }
+
+        private val d = context.resources.displayMetrics.density
+        private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x73787880 }
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFAFFFFFF.toInt() }
+        private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val inkStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+        private val clip = Path()
         private val rect = RectF()
         private val speaker = Path()
+        private var landscape = false
+        private var thick = 0f
+        private var thin = 0f
         private var level = 0f
-        private var shown = 0f      // animated level
-        private var wide = 0f       // 1 = expanded pill, 0 = thin bar
+        private var shown = 0f
+        private var wide = 1f          // 1 = big pill, 0 = thin bar
         private var anim: ValueAnimator? = null
         private var levelAnim: ValueAnimator? = null
+        private var touching = false
 
-        // Landscape has little height: the pill adapts to the current screen every time it is measured.
-        override fun onMeasure(w: Int, h: Int) {
-            val dm = resources.displayMetrics
-            val barH = minOf(170f * d, dm.heightPixels * 0.5f)
-            setMeasuredDimension((44f * d).roundToInt(), barH.roundToInt())
+        fun configure(landscape: Boolean, thick: Float, thin: Float) {
+            this.landscape = landscape; this.thick = thick; this.thin = thin
+            inkStroke.strokeWidth = thick * 0.045f
+            invalidate()
         }
 
         fun setLevel(v: Float) {
             level = v.coerceIn(0f, 1f)
             levelAnim?.cancel()
             levelAnim = ValueAnimator.ofFloat(shown, level).apply {
-                duration = 140; interpolator = DecelerateInterpolator()
+                duration = 90; interpolator = DecelerateInterpolator()
                 addUpdateListener { shown = it.animatedValue as Float; invalidate() }
                 start()
             }
         }
 
-        fun expand() { alpha = 1f; animateWide(1f, 220) }
-        fun collapse() { animateWide(0f, 260) }
-        fun fadeOut(done: () -> Unit) {
-            animate().alpha(0f).setDuration(220).withEndAction(done).start()
+        fun expand() = animateWide(1f, 220, null)
+
+        fun collapse() {
+            if (touching) return
+            animateWide(0f, 300) { host.onCollapsed() }
         }
 
-        private fun animateWide(to: Float, ms: Long) {
-            animate().cancel()
+        private fun animateWide(to: Float, ms: Long, end: (() -> Unit)?) {
             anim?.cancel()
             anim = ValueAnimator.ofFloat(wide, to).apply {
                 duration = ms; interpolator = DecelerateInterpolator()
                 addUpdateListener { wide = it.animatedValue as Float; invalidate() }
+                if (end != null) addListener(object : android.animation.AnimatorListenerAdapter() {
+                    private var cancelled = false
+                    override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
+                    override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled) end() }
+                })
                 start()
             }
         }
 
-        override fun onDraw(c: Canvas) {
-            val w = width.toFloat(); val h = height.toFloat()
-            val barW = (7f + 37f * wide) * d
-            val left = 0f
-            rect.set(left, 0f, left + barW, h)
-            val r = barW / 2f
-            val save = c.save()
-            val clip = Path().apply { addRoundRect(rect, r, r, Path.Direction.CW) }
-            c.clipPath(clip)
-            c.drawRoundRect(rect, r, r, back)
-            val fh = h * shown
-            c.drawRect(left, h - fh, left + barW, h, fill)
-            c.restoreToCount(save)
-            if (wide > 0.5f) drawSpeaker(c, left + barW / 2f, h - 24f * d, (wide - 0.5f) * 2f)
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { touching = true; host.onTouchState(true); push(e) }
+                MotionEvent.ACTION_MOVE -> push(e)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { touching = false; host.onTouchState(false) }
+            }
+            return true
         }
 
-        private fun drawSpeaker(c: Canvas, cx: Float, cy: Float, a: Float) {
-            val s = d
-            icon.alpha = (255 * a).toInt(); iconStroke.alpha = (255 * a).toInt()
+        private fun push(e: MotionEvent) {
+            val frac = if (landscape) e.x / width.coerceAtLeast(1) else 1f - e.y / height.coerceAtLeast(1)
+            host.onTouchLevel(frac)
+        }
+
+        override fun onDraw(c: Canvas) {
+            val t = thin + (thick - thin) * wide
+            val w = width.toFloat(); val h = height.toFloat()
+            if (landscape) rect.set(0f, 0f, w, t) else rect.set(0f, 0f, t, h)
+            val r = t / 2f
+            clip.reset(); clip.addRoundRect(rect, r, r, Path.Direction.CW)
+            val save = c.save()
+            c.clipPath(clip)
+            c.drawRect(rect, track)
+            if (landscape) c.drawRect(0f, 0f, w * shown, t, fill) else c.drawRect(0f, h * (1f - shown), t, h, fill)
+            c.restoreToCount(save)
+            val a = ((wide - 0.5f) * 2f).coerceIn(0f, 1f)
+            if (a > 0f) {
+                val cx = if (landscape) thick * 0.62f else t / 2f
+                val cy = if (landscape) t / 2f else h - thick * 0.62f
+                val covered = if (landscape) w * shown > cx + thick * 0.3f else h * shown > thick * 0.62f + thick * 0.3f
+                drawSpeaker(c, cx, cy, thick / 44f, a, if (covered) 0xFF2B2B2E.toInt() else 0xFFFFFFFF.toInt())
+            }
+        }
+
+        private fun drawSpeaker(c: Canvas, cx: Float, cy: Float, s: Float, a: Float, color: Int) {
+            val u = thick / 44f
+            ink.color = color; ink.alpha = (255 * a).toInt()
+            inkStroke.color = color; inkStroke.alpha = (255 * a).toInt()
             speaker.reset()
-            speaker.moveTo(cx - 8 * s, cy - 3 * s); speaker.lineTo(cx - 4 * s, cy - 3 * s)
-            speaker.lineTo(cx + 1 * s, cy - 8 * s); speaker.lineTo(cx + 1 * s, cy + 8 * s)
-            speaker.lineTo(cx - 4 * s, cy + 3 * s); speaker.lineTo(cx - 8 * s, cy + 3 * s); speaker.close()
-            c.drawPath(speaker, icon)
+            speaker.moveTo(cx - 8 * u, cy - 3 * u); speaker.lineTo(cx - 4 * u, cy - 3 * u)
+            speaker.lineTo(cx + 1 * u, cy - 8 * u); speaker.lineTo(cx + 1 * u, cy + 8 * u)
+            speaker.lineTo(cx - 4 * u, cy + 3 * u); speaker.lineTo(cx - 8 * u, cy + 3 * u); speaker.close()
+            c.drawPath(speaker, ink)
             if (level <= 0.001f) {
-                c.drawLine(cx + 4 * s, cy - 3 * s, cx + 9 * s, cy + 3 * s, iconStroke)
-                c.drawLine(cx + 9 * s, cy - 3 * s, cx + 4 * s, cy + 3 * s, iconStroke)
+                c.drawLine(cx + 4 * u, cy - 3 * u, cx + 9 * u, cy + 3 * u, inkStroke)
+                c.drawLine(cx + 9 * u, cy - 3 * u, cx + 4 * u, cy + 3 * u, inkStroke)
             } else {
-                val arc = RectF(cx - 3 * s, cy - 5 * s, cx + 7 * s, cy + 5 * s)
-                c.drawArc(arc, -50f, 100f, false, iconStroke)
-                if (level > 0.5f) c.drawArc(RectF(cx - 6 * s, cy - 9 * s, cx + 10 * s, cy + 9 * s), -50f, 100f, false, iconStroke)
+                c.drawArc(RectF(cx - 3 * u, cy - 5 * u, cx + 7 * u, cy + 5 * u), -50f, 100f, false, inkStroke)
+                if (level > 0.5f) c.drawArc(RectF(cx - 6 * u, cy - 9 * u, cx + 10 * u, cy + 9 * u), -50f, 100f, false, inkStroke)
             }
         }
     }
 
     private companion object {
-        const val EXPANDED_MS = 1800L
-        const val COLLAPSED_MS = 1200L
+        const val EXPANDED_MS = 2000L
+        const val FIRST_REPEAT_MS = 380L
+        const val REPEAT_MS = 70L
+        const val MAX_HOLD_MS = 12000L
     }
 }

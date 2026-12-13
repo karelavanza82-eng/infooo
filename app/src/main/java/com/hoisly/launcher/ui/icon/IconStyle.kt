@@ -77,8 +77,21 @@ fun iconCacheKey(appKey: String, version: Int, customStamp: Long?, sizePx: Int, 
     return "$appKey~$version$custom/$sizePx${spec.suffix(spec.styleFor(customStamp != null))}"
 }
 
+/**
+ * Glass colour of auto icon-pack mode, taken from the wallpaper's REAL colour: a black wallpaper gives black glass,
+ * a grey one grey glass; only a clearly coloured, bright wallpaper gives a coloured tint. (Forcing full brightness,
+ * as [tintColor] does for Tinted icons, turned a black wallpaper's faint hue into bright green.)
+ */
+internal fun autoPackTint(wallpaper: Int): Int {
+    val hsv = rgbToHsv(wallpaper)
+    val v = hsv[2]
+    // Colourfulness fades in with brightness: dark or grey wallpapers stay neutral.
+    val vis = ((v - 0.12f) / 0.30f).coerceIn(0f, 1f)
+    val s = if (hsv[1] < 0.12f) 0f else (hsv[1] * 0.75f * vis).coerceIn(0f, 0.6f)
+    return hsvToRgb(hsv[0], s, v.coerceIn(0.06f, 1f))
+}
+
 /** Soft, frosted look of auto icon-pack colour. */
-private const val AUTO_PACK_SATURATION = 0.55f
 private const val AUTO_PACK_AMOUNT = 0.85f
 
 /** What the launcher knows about the wallpaper: [color] is `null` when it has none (e.g. some live wallpapers). */
@@ -106,7 +119,7 @@ fun SettingsState.iconSpec(baseSizePx: Int, nightMode: Boolean, wallpaper: Wallp
     }
     val packColor = if (autoPack) {
         val wp = (wallpaper ?: return null).color ?: DEFAULT_ICON_TINT
-        PackColor(0f, 1f, 0f, tintColor(wp, AUTO_PACK_SATURATION), AUTO_PACK_AMOUNT)
+        PackColor(0f, 1f, 0f, autoPackTint(wp), AUTO_PACK_AMOUNT)
     } else PackColor.None
     return IconSpec((baseSizePx * iconScale).roundToInt(), iconCorner, style, tintCustomIcons, iconEdge, packColor)
 }

@@ -73,6 +73,12 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                     checked = value.swipeEnabled,
                     onCheckedChange = { v -> save { it.copy(swipeEnabled = v) } },
                 )
+                SwitchRow(
+                    title = "Volume Hoisly",
+                    description = "Tampilan volume bergaya iOS. Tekan tombol volume untuk memunculkannya, lalu geser dengan jari untuk mengatur. Matikan untuk memakai volume bawaan HP.",
+                    checked = value.volumeHudEnabled,
+                    onCheckedChange = { v -> save { it.copy(volumeHudEnabled = v) } },
+                )
                 if (value.swipeEnabled) {
                     PrefSlider("Tinggi area swipe", value.swipeHeight, ControlCenterPreferences.MIN_SWIPE_HEIGHT..ControlCenterPreferences.MAX_SWIPE_HEIGHT, { "${it.roundToInt()} dp" }) { v -> save { it.copy(swipeHeight = v) } }
                     PrefSlider("Lebar area swipe", value.swipeWidth, 0.3f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(swipeWidth = v) } }

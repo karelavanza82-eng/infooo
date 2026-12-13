@@ -118,6 +118,7 @@ object ShadeBackdrop {
     private var wallBackdrop: ImageBitmap? = null
     /** Median brightness of the wallpaper copy: lets the shade pick light/dark tone on the very first frame. */
     @Volatile private var wallLum = -1f
+    @Volatile private var measuredOnce = false
 
     private fun medianLuminance(bmp: Bitmap): Float {
         val w = 24; val h = 40
@@ -162,7 +163,9 @@ object ShadeBackdrop {
     private fun showProvisional() {
         if (!provisionalAllowed()) return
         // Tone first: text/tile colours must be right on the first frame, not flip after the screenshot lands.
-        if (wallLum >= 0f && mutableBackdrop.value == null) mutable.value = wallLum
+        // Once a real screenshot has been measured, keep that tone (the wallpaper alone reads darker than the home screen,
+        // which flipped the tiles dark -> light a moment later: the black flash).
+        if (!measuredOnce && wallLum >= 0f && mutableBackdrop.value == null) mutable.value = wallLum
         if (mutableBackdrop.value == null) {
             val small = wallSmall
             if (small != null) {
@@ -172,7 +175,8 @@ object ShadeBackdrop {
                 if (img != null) { wallBackdrop = img; wallBackdropRadius = r; mutableBackdrop.value = img }
             }
         }
-        if (mutableGlass.value == null) wallGlass?.let { mutableGlass.value = it }
+        // No wallpaper-derived glass here: its tone differed from the real screenshot's and drew the tiles dark first.
+        // Tiles use the light frosted veil until the real glass source lands.
     }
 
     /** Blur slider moved: redo the blur of the current picture (off the main thread). */
@@ -312,7 +316,7 @@ object ShadeBackdrop {
                     runCatching { result.hardwareBuffer.close() }
                 } else {
                     val lum = runCatching { measure(result, usedWindow) }.onFailure { report("screenshot masuk tapi gagal diolah: ${it.javaClass.simpleName}") }.getOrNull()
-                    if (lum != null) { mutable.value = lum; report("screenshot OK") }
+                    if (lum != null) { mutable.value = lum; measuredOnce = true; report("screenshot OK") }
                 }
                 if (myId == captureSeq) busy = false
             }

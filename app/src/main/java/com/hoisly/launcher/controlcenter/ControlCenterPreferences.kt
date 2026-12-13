@@ -61,6 +61,8 @@ data class ControlCenterPreferences(
     val swipeWidth: Float = DEFAULT_SWIPE_WIDTH,
     /** Tint the swipe zone so its place can be seen while adjusting it. */
     val swipeShowZone: Boolean = false,
+    /** Hoisly's own iOS-style volume HUD (portrait: left edge, landscape: top centre). */
+    val volumeHudEnabled: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_DIM = 0.10f
@@ -117,6 +119,7 @@ data class ControlCenterPreferences(
                 swipeHeight = p.getFloat("swipe_height", DEFAULT_SWIPE_HEIGHT).coerceIn(MIN_SWIPE_HEIGHT, MAX_SWIPE_HEIGHT),
                 swipeWidth = p.getFloat("swipe_width", DEFAULT_SWIPE_WIDTH).coerceIn(0.3f, 1f),
                 swipeShowZone = p.getBoolean("swipe_show_zone", false),
+                volumeHudEnabled = p.getBoolean("volume_hud_enabled", true),
             )
             initialized = true
         }
@@ -176,6 +179,7 @@ data class ControlCenterPreferences(
                 .putFloat("swipe_height", next.swipeHeight)
                 .putFloat("swipe_width", next.swipeWidth)
                 .putBoolean("swipe_show_zone", next.swipeShowZone)
+                .putBoolean("volume_hud_enabled", next.volumeHudEnabled)
                 .apply()
         }
 

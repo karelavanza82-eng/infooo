@@ -167,6 +167,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         ShadeBackdrop.shadeExpansion = { if (::controller.isInitialized) controller.expansion.value else 0f }
         scope.launch { ControlCenterPreferences.state.collect { prefs ->
             if (!prefs.controlCenterEnabled && ::controller.isInitialized) controller.closeNow()
+            if (!prefs.volumeHudEnabled) volumeHud.remove()
             applyHandleGeometry()
             applyCcSwipeGeometry()
             updateHandle()
@@ -309,7 +310,12 @@ open class ShadeService : AccessibilityService(), TileHost {
     // Hoisly's own fixed iOS-style volume HUD (portrait + landscape); the hardware volume keys are consumed here.
     private val volumeHud by lazy { HoislyVolumeHud(this, getSystemService(WindowManager::class.java)) }
 
-    override fun onKeyEvent(event: android.view.KeyEvent): Boolean = volumeHud.onKey(event) || super.onKeyEvent(event)
+    override fun onKeyEvent(event: android.view.KeyEvent): Boolean {
+        ControlCenterPreferences.init(this)
+        val on = ControlCenterPreferences.state.value.volumeHudEnabled
+        if (!on) { volumeHud.remove(); return super.onKeyEvent(event) }
+        return volumeHud.onKey(event) || super.onKeyEvent(event)
+    }
 
     private val rotationListener = object : android.hardware.display.DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {}

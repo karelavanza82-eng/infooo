@@ -56,6 +56,17 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 14
 
+      # The debug APK is NOT optimised (Compose debug builds are very slow). Install THIS one for daily use.
+      - name: Build release APK (optimised, smooth)
+        run: ./gradlew :app:assembleRelease --stacktrace
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hoisly-Launcher-RELEASE-smooth
+          path: app/build/outputs/apk/release/*.apk
+          retention-days: 14
+
       - name: Upload test and lint reports
         if: always()
         uses: actions/upload-artifact@v4

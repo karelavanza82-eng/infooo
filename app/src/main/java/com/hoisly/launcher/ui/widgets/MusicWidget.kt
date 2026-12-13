@@ -162,7 +162,8 @@ internal fun rememberMusicState(): MusicState {
             val access = IslandAccess.read(context).notifications
             val playing = if (access) withContext(Dispatchers.Default) { readNowPlaying(context) } else null
             MediaWidgetBridge.publish(context, MusicState(playing, access))
-            MediaWidgetBridge.awaitKick(POLL_MS)
+            // Nothing playing: poll rarely (a kick still wakes the loop at once); playing: keep the progress fresh.
+            MediaWidgetBridge.awaitKick(if (playing == null) IDLE_POLL_MS else POLL_MS)
         }
     }
     val state by MediaWidgetBridge.state.collectAsState()
@@ -170,6 +171,7 @@ internal fun rememberMusicState(): MusicState {
 }
 
 private const val POLL_MS = 700L
+private const val IDLE_POLL_MS = 3000L
 
 /** Name under the widget: the player's own name ("Spotify") while something plays, "Music" otherwise. */
 @Composable
