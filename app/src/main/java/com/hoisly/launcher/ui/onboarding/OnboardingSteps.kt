@@ -2,9 +2,10 @@ package com.hoisly.launcher.ui.onboarding
 
 /**
  * Screens of the first-run setup, in the order they are shown: the order of an iPhone's Setup Assistant
- * (hello, language, data & privacy, the system permissions, looks, and "Welcome" last).
+ * (hello, language, data & privacy, the system permissions, "Setting Up" while the factory Home Screen is
+ * installed, and "Welcome" last).
  */
-enum class OnboardingStep { Hello, Language, Privacy, DefaultHome, WallpaperAccess, Appearance, Welcome }
+enum class OnboardingStep { Hello, Language, Privacy, DefaultHome, WallpaperAccess, Preparing, Welcome }
 
 /**
  * [Full] is the first-run setup. [FinishSetup] is opened from Settings and only repeats the
@@ -44,11 +45,13 @@ fun onboardingSteps(state: SetupSystemState, mode: OnboardingMode): List<Onboard
 fun nextStep(current: OnboardingStep, steps: List<OnboardingStep>): OnboardingStep? = steps.firstOrNull { it > current }
 
 /**
- * The step "back" returns to, or `null` when back leaves the flow. Hello is never replayed and
- * Language is the first screen back can reach (like the first list of an iPhone's setup).
+ * The step "back" returns to, or `null` when back leaves the flow. Hello is never replayed, Language is the
+ * first screen back can reach (like the first list of an iPhone's setup), and once the Home Screen is being
+ * installed ([OnboardingStep.Preparing], then Welcome) there is no way back, like "Welcome to iPhone".
  */
 fun previousStep(current: OnboardingStep, steps: List<OnboardingStep>): OnboardingStep? =
-    if (current <= OnboardingStep.Language) null else steps.lastOrNull { it < current && it != OnboardingStep.Hello }
+    if (current <= OnboardingStep.Language || current >= OnboardingStep.Preparing) null
+    else steps.lastOrNull { it < current && it != OnboardingStep.Hello }
 
 /**
  * Where to be after the steps were recomputed, e.g. back from the system dialog: the same step
