@@ -5,3 +5,9 @@
 - Glass: liquid glass Hoisly TIDAK diubah. Glow tebal hanya di Control Center (glassShine, dicache per ukuran).
 - Preset menyimpan semua pref (grid, margin, ikon, glass, dll) + layout + foto widget + wallpaper.
 Belum di-compile (tidak ada jaringan untuk Gradle); jalankan GitHub Actions dulu.
+
+## Update: grid ala iOS
+- Widget kembali persegi (tidak dipaksa memanjang). Jarak baris default ("Jarak baris" = 15) sekarang = mode iOS: sel kotak (jarak baris = jarak kolom), jadi widget 2x2 persegi sekaligus pas dengan ikon di sampingnya, widget medium/large juga proporsional iOS. Angka lain = manual.
+
+## Update: tombol "Auto Grid iOS"
+Pengaturan > Grid: tombol "Auto Grid iOS" mengisi sekaligus 4 kolom x 6 baris, margin samping 3% lebar layar, jarak atas default, sel kotak (jarak baris 15 = mode iOS). Saat "Terapkan" juga mengembalikan ukuran ikon 64dp (100%), teks 12sp, jarak ikon-teks 6dp, label tampil, dan menghapus ukuran khusus Home/Dock/Folder.

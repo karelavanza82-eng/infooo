@@ -77,11 +77,14 @@ fun GridSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val preview = remember(apps, settings, layout, draft.grid) { vm.gridPreview(apps, settings, draft.grid) }
     val fits = preview != null
     val update: (GridDraft) -> Unit = { edited = it }
+    // "Auto Grid iOS": also resets icon size, label size and label gap on Apply (the grid part shows live in the preview).
+    var iosPending by remember { mutableStateOf(false) }
+    val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
 
     SettingsPage(
         title = stringResource(R.string.row_grid),
         onBack = onBack,
-        action = { ResetAction { update(GridDraft(GridSpec.Default, GridMargins.Default, WidgetGridPrefs())) } },
+        action = { ResetAction { iosPending = false; update(GridDraft(GridSpec.Default, GridMargins.Default, WidgetGridPrefs())) } },
     ) {
         item {
             val shape = ContinuousRoundedShape(34.dp)
@@ -98,6 +101,23 @@ fun GridSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             }
         }
         item { Spacer(Modifier.height(20.dp)) }
+        item {
+            PrimaryButton(
+                "Auto Grid iOS",
+                onClick = {
+                    // iPhone proportions: 4 columns x 6 rows, side margin 3% of the width, default top, square cells (row gap 15 = iOS mode).
+                    val side = (screenWidthDp * 0.03f).roundToInt().coerceIn(8, 20).dp
+                    update(GridDraft(GridSpec.home(4, 6), GridMargins(side, Tokens.GridTopPadding, 0.dp, Tokens.GridRowGapDefault), WidgetGridPrefs()))
+                    iosPending = true
+                },
+            )
+            Text(
+                "Kolom 4 x baris 6, margin samping, ukuran ikon 64 dp, teks 12 sp, jarak ikon-teks 6 dp, sel kotak. Widget dan ikon ikut satu grid. Tekan Terapkan untuk menyimpan.",
+                color = Color.White.copy(alpha = .6f),
+                fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            )
+        }
 
         // Icons: columns and rows of the grid, their own sides, distance from the status bar and row gap.
         item {
@@ -124,9 +144,14 @@ fun GridSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             Spacer(Modifier.height(24.dp))
             PrimaryButton(
                 stringResource(R.string.grid_apply),
-                enabled = fits && draft != saved,
+                enabled = fits && (draft != saved || iosPending),
                 onClick = {
-                    scope.launch { if (vm.applyGrid(draft.grid, draft.margins, GridAlignment.Top, draft.widgets)) onBack() }
+                    scope.launch {
+                        if (vm.applyGrid(draft.grid, draft.margins, GridAlignment.Top, draft.widgets)) {
+                            if (iosPending) vm.resetToIosLook()
+                            onBack()
+                        }
+                    }
                 },
             )
         }

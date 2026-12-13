@@ -135,6 +135,22 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
 
+    /** Part of "Auto Grid iOS": icon size, label size, label gap and names back to the iPhone look, with no per-area overrides. */
+    fun resetToIosLook() {
+        settings.update {
+            it.copy(
+                iconScale = 1f,
+                customTextSize = false,
+                textScale = 1f,
+                labelSpacing = 6f,
+                showLabels = true,
+                homeStyle = com.hoisly.launcher.settings.AreaStyle.Inherit,
+                dockStyle = com.hoisly.launcher.settings.AreaStyle.Inherit,
+                folderStyle = com.hoisly.launcher.settings.AreaStyle.Inherit,
+            )
+        }
+    }
+
     fun refreshHomeSetups() {
         // Previews are drawn live from each preset's stored layout (and its own wallpaper), so no thumbnails are rebuilt here.
         viewModelScope.launch(Dispatchers.IO) { homeSetups.value = homeSetupStore.all(layoutStore.legacyGrid()) }
