@@ -128,6 +128,16 @@ internal object MediaWidgetBridge {
         if (onButton) press(MusicControl.PlayPause, playing) else playing.openPlayer(context)
     }
 
+    /** Album card: its round button sits bottom right (a tall pill has none: any tap toggles). */
+    fun onTapAlbum(x: Float, y: Float, tall: Boolean = false) {
+        val context = appContext ?: return
+        val current = mutable.value
+        val playing = current.playing
+        if (!current.access) { context.startQuietly(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); return }
+        if (playing == null) return
+        if (tall || (x > 0.62f && y > 0.62f)) press(MusicControl.PlayPause, playing) else playing.openPlayer(context)
+    }
+
     private fun press(control: MusicControl, playing: NowPlaying) {
         pulse.value = MusicPulse(control, SystemClock.uptimeMillis())
         when (control) {

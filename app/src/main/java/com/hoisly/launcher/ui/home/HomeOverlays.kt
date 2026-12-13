@@ -202,12 +202,21 @@ internal fun HomeOverlays(
         actions = remember(vm) { stackEditorActions(vm) },
     )
 
+    val editedWidget = quoteEdit?.let { id ->
+        (state.pages.flatten() + state.today).filterIsInstance<PageWidgetEntry>().flattenForManagement()
+            .filterIsInstance<WidgetEntry>().firstOrNull { it.id == id }
+    }
     QuoteEditDialog(
-        entry = quoteEdit?.let { id ->
-            (state.pages.flatten() + state.today).filterIsInstance<PageWidgetEntry>().flattenForManagement()
-                .filterIsInstance<WidgetEntry>().firstOrNull { it.id == id }
-        },
+        entry = editedWidget?.takeIf { it.kind == WidgetKind.Quote },
         onSave = { text, author -> quoteEdit?.let { id -> vm.setWidgetQuote(id, text, author) } },
+        onDismiss = { vm.quoteEdit.value = null },
+    )
+    // Countdown widgets keep their whole setting as one encoded string in the quote text field.
+    RefEditDialog(
+        entry = editedWidget?.takeIf { it.kind == WidgetKind.Countdown || it.kind == WidgetKind.CountdownList },
+        onPickPhoto = { id -> actions.pickWidgetPhoto(id) },
+        onRemovePhoto = vm::clearWidgetPhoto,
+        onSave = { encoded -> quoteEdit?.let { id -> vm.setWidgetQuote(id, encoded, null) } },
         onDismiss = { vm.quoteEdit.value = null },
     )
 

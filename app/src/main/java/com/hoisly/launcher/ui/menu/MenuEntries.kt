@@ -1,5 +1,7 @@
 package com.hoisly.launcher.ui.menu
 
+import com.hoisly.launcher.ui.widgets.supportsTextColor
+import com.hoisly.launcher.data.WidgetTextColor
 import android.content.pm.ShortcutInfo
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddBox
@@ -178,6 +180,16 @@ internal fun widgetEntries(widget: PageWidgetEntry, hidden: Set<MenuAction>, loc
         MenuItem(stringResource(R.string.widget_choose_photo), MenuIcon.Vector(Icons.Outlined.Image)) {
             actions.pickPhoto(shown.id)
         }.takeIf { shown is WidgetEntry && shown.kind == WidgetKind.Photo },
+        (shown as? WidgetEntry)?.takeIf { it.kind.supportsTextColor }?.let { widgetEntry ->
+            val choice = when (widgetEntry.textColor) {
+                WidgetTextColor.Default -> R.string.ref_text_default
+                WidgetTextColor.Wallpaper -> R.string.ref_text_wallpaper
+                WidgetTextColor.Colorful -> R.string.ref_text_colorful
+            }
+            MenuItem("${stringResource(R.string.ref_edit_text)}: ${stringResource(choice)}", MenuIcon.Vector(Icons.Outlined.Edit)) {
+                actions.cycleTextColor(widgetEntry.id)
+            }
+        },
         MenuItem(stringResource(R.string.menu_edit_home), MenuIcon.Vector(Icons.Outlined.Apps)) { onEditHome() }
             .takeIf { MenuAction.EditHome !in hidden && !locked },
         MenuItem(stringResource(if (stack != null) R.string.stack_remove else R.string.widget_remove), MenuIcon.MinusCircle, destructive = true) {

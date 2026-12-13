@@ -105,7 +105,9 @@ internal fun MusicPageLarge(media: List<MediaItem>, host: ShadeService) {
                 Text("Hiosly Control Center", color = Color.White.copy(alpha = 0.55f), fontSize = 12.us, fontFamily = Op.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(item?.title ?: "Not Playing", color = Color.White, fontSize = 19.us, fontFamily = Op.Display, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(item?.artist.orEmpty(), color = Color.White.copy(alpha = 0.65f), fontSize = 14.us, fontFamily = Op.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(14.u))
+                // Fixed height: this column scrolls, so the lyrics cannot take "the rest".
+                CcLyricsPane(item, Modifier.height(72.u).fillMaxWidth().padding(top = 6.u))
+                Spacer(Modifier.height(6.u))
                 SeekRow(item)
                 Spacer(Modifier.height(8.u))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -189,7 +191,8 @@ fun TallMediaContent(item: MediaItem?, modifier: Modifier) {
                 item?.artist.orEmpty(), color = Color.White.copy(alpha = 0.6f), fontSize = 15.us, fontFamily = Op.Body,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.weight(1f))
+            // Animated lyrics under the artist name, filling the free space above the seek bar.
+            CcLyricsPane(item, Modifier.weight(1f).fillMaxWidth().padding(top = 8.u, bottom = 4.u))
             SeekRow(item)
             Spacer(Modifier.height(6.u))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {

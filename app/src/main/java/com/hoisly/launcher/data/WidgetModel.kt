@@ -8,6 +8,10 @@ enum class WidgetSize(val span: Span) {
     Small(Span(2, 2)),
     Medium(Span(4, 2)),
     Large(Span(4, 4)),
+    /** Tall pill, one cell wide and two high (the blue reference home screen). */
+    Tall(Span(1, 2)),
+    /** Two cells wide, four high. */
+    TallLarge(Span(2, 4)),
 }
 
 /** Visual version selected independently for each placed widget. */
@@ -22,6 +26,9 @@ enum class WidgetVisualStyle {
     Forest,
 }
 
+/** Text colour of a widget: its own ink, the wallpaper's colour, or an accent colour per widget kind. */
+enum class WidgetTextColor { Default, Wallpaper, Colorful }
+
 /** Built-in widgets, each available in a few [sizes] (the order of the gallery pages). */
 enum class WidgetKind(val sizes: List<WidgetSize>) {
     Clock(listOf(WidgetSize.Small, WidgetSize.Medium)),
@@ -29,9 +36,9 @@ enum class WidgetKind(val sizes: List<WidgetSize>) {
     DigitalClock(listOf(WidgetSize.Small, WidgetSize.Medium)),
     BoldClock(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
     Calendar(listOf(WidgetSize.Small, WidgetSize.Medium)),
-    Weather(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
+    Weather(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large, WidgetSize.Tall)),
     Photo(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
-    Battery(listOf(WidgetSize.Small)),
+    Battery(listOf(WidgetSize.Small, WidgetSize.Tall)),
     Suggestions(listOf(WidgetSize.Small, WidgetSize.Medium)),
     /** Now Playing: the song of the active media session with a play/pause button. */
     Music(listOf(WidgetSize.Small, WidgetSize.Medium)),
@@ -42,7 +49,17 @@ enum class WidgetKind(val sizes: List<WidgetSize>) {
     /** Live countdown to sunrise / sunset with the sun's path of today (offline, from the weather place). */
     SunProgress(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
     /** Today's prayer times with a live countdown to the next one (offline, from the weather place). */
-    Prayer(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large));
+    Prayer(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
+    /** Reference widgets: days passed / until, age in years, year / month / day progress; set with the edit dialog. */
+    Countdown(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Tall, WidgetSize.TallLarge)),
+    /** Battery rings of the phone and connected Bluetooth devices (phone, earbuds, case, Bluetooth). */
+    DeviceBattery(listOf(WidgetSize.Medium, WidgetSize.Small, WidgetSize.Tall)),
+    /** Big weekday + month + day number card. */
+    DateBig(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Tall)),
+    /** Album cover of the current song with title and a play button (replaces the memory-photo card). */
+    AlbumArt(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large, WidgetSize.Tall)),
+    /** Three countdowns stacked in one card. */
+    CountdownList(listOf(WidgetSize.Medium));
 
     /** Sizes of the design (kept per widget in the layout as [WidgetItem.variant]; there is one design left). */
     @Suppress("UNUSED_PARAMETER")
@@ -75,6 +92,7 @@ data class WidgetItem(
     val quoteText: String? = null,
     /** Author line of a [WidgetKind.Quote] widget with its own text. */
     val quoteAuthor: String? = null,
+    val textColor: WidgetTextColor = WidgetTextColor.Default,
 ) : PageWidget {
     override val span: Span get() = size.span
 }

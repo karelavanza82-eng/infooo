@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.widgets
 
+import com.hoisly.launcher.data.WidgetTextColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.material3.Text
@@ -60,6 +61,8 @@ val WidgetSize.designSize: DpSize
         WidgetSize.Small -> DpSize(170.dp, 170.dp)
         WidgetSize.Medium -> DpSize(364.dp, 170.dp)
         WidgetSize.Large -> DpSize(364.dp, 382.dp)
+        WidgetSize.Tall -> DpSize(82.dp, 170.dp)
+        WidgetSize.TallLarge -> DpSize(170.dp, 364.dp)
     }
 
 /** Corner radius at [designSize]; it scales with the widget. */
@@ -109,6 +112,23 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
         entry.visualStyle == WidgetVisualStyle.Forest -> ForestInk
         entry.visualStyle == WidgetVisualStyle.Auto && wallpaperTint.luminance() > 0.72f -> Color(0xFF17181C)
         else -> Color.White
+    }.let { own ->
+        // Optional text colour of the older widgets (long-press menu).
+        val onDark = own.luminance() > 0.5f
+        when (entry.textColor) {
+            WidgetTextColor.Default -> own
+            WidgetTextColor.Wallpaper -> readableInk(wallpaperTint, onDark)
+            WidgetTextColor.Colorful -> readableInk(ColorfulInks[entry.kind.ordinal % ColorfulInks.size], onDark)
+        }
+    }
+    val photoContext = LocalContext.current
+    val photoGeneration = com.hoisly.launcher.data.WidgetPhotos.generation
+    val transparentPhoto by androidx.compose.runtime.produceState(
+        entry.kind == WidgetKind.Photo && entry.photo != null && com.hoisly.launcher.data.WidgetPhotos.cached(entry.id)?.hasAlpha() == true,
+        entry.id, entry.photo, photoGeneration,
+    ) {
+        value = entry.kind == WidgetKind.Photo && entry.photo != null &&
+            com.hoisly.launcher.data.WidgetPhotos.load(photoContext, entry.id)?.hasAlpha() == true
     }
     CompositionLocalProvider(LocalGlassStyle provides widgetGlass, LocalWidgetForeground provides foreground, LocalWidgetTint provides wallpaperTint) {
         BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
@@ -124,6 +144,8 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
                             entry.kind == WidgetKind.BoldClock -> Modifier
                             // A photo card covers its whole area: a live glass shader behind it only adds tearing
                             // while a Smart Stack slides, so it gets a plain clip.
+                            // A transparent PNG gets no card at all: no clip, no background, no border, so no edges show.
+                            entry.kind == WidgetKind.Photo && entry.photo != null && transparentPhoto -> Modifier
                             entry.kind == WidgetKind.Photo && entry.photo != null -> Modifier.clip(shape)
                             else -> Modifier.widgetBackground(entry, shape).clip(shape)
                         },
@@ -149,19 +171,29 @@ private fun WidgetContent(entry: WidgetEntry) {
         WidgetKind.Calendar -> if (entry.size == WidgetSize.Small) MonthWidget() else UpNextWidget()
         WidgetKind.Weather -> WeatherWidget(entry.size)
         WidgetKind.Photo -> PhotoWidget(entry)
-        WidgetKind.Battery -> BatteryWidget()
+        WidgetKind.Battery -> if (entry.size == WidgetSize.Tall) TallBatteryWidget() else BatteryWidget()
         WidgetKind.Suggestions -> SuggestionsWidget(entry.size)
         WidgetKind.Music -> if (entry.size == WidgetSize.Small) MusicWidget() else MusicLyricsWidget()
         WidgetKind.Agenda -> AgendaWidget(entry.size)
         WidgetKind.Quote -> QuoteWidget(entry.size, entry.quoteText, entry.quoteAuthor)
         WidgetKind.SunProgress -> SunProgressWidget(entry.size)
         WidgetKind.Prayer -> PrayerWidget(entry.size)
+        WidgetKind.Countdown -> CountdownWidget(entry)
+        WidgetKind.DeviceBattery -> DeviceBatteryWidget(entry.size)
+        WidgetKind.DateBig -> DateBigWidget(entry.size)
+        WidgetKind.AlbumArt -> AlbumArtWidget(entry.size)
+        WidgetKind.CountdownList -> CountdownListWidget(entry)
     }
 }
 
 @Composable
 private fun Modifier.widgetBackground(entry: WidgetEntry, shape: ContinuousRoundedShape): Modifier = when {
     entry.kind == WidgetKind.BoldClock -> this
+    // Countdown palettes are solid cards like the reference; "follow widget style" falls through to the normal styles.
+    (entry.kind == WidgetKind.Countdown || entry.kind == WidgetKind.CountdownList) && refPaletteBackground(entry) != null ->
+        background(refPaletteBackground(entry)!!, shape).shapeBorder(1.dp, Color.White.copy(alpha = 0.10f), shape)
+    // Album art covers the whole card.
+    entry.kind == WidgetKind.AlbumArt -> background(Color(0xFF1C1C1E), shape)
     else -> when (entry.visualStyle) {
     WidgetVisualStyle.LiquidGlass -> glass(shape, tint = Color.White.copy(alpha = 0.018f))
     // Dark / light versions of the two glass materials: same glass, a dark or a light veil on top.
@@ -189,6 +221,13 @@ private fun Modifier.widgetBackground(entry: WidgetEntry, shape: ContinuousRound
     }
     }
 }
+
+/** Accent inks of [WidgetTextColor.Colorful], one per widget kind. */
+private val ColorfulInks = listOf(Color(0xFFD7F34A), Color(0xFFFF7ACB), Color(0xFF5AD7FF), Color(0xFFFFB347), Color(0xFFB794FF), Color(0xFF5CE08A))
+
+/** Widgets whose texts follow [LocalWidgetForeground]; the countdowns have their own choice in their editor. */
+internal val WidgetKind.supportsTextColor: Boolean
+    get() = this !in setOf(WidgetKind.Photo, WidgetKind.AlbumArt, WidgetKind.BoldClock, WidgetKind.Countdown, WidgetKind.CountdownList)
 
 /** Soft mint ink of the Forest widget style. */
 internal val ForestInk = Color(0xFFE4F5EA)
@@ -242,6 +281,11 @@ val WidgetKind.titleRes: Int
         WidgetKind.Quote -> R.string.widget_quote
         WidgetKind.SunProgress -> R.string.widget_sun
         WidgetKind.Prayer -> R.string.widget_prayer
+        WidgetKind.Countdown -> R.string.widget_countdown
+        WidgetKind.DeviceBattery -> R.string.widget_device_battery
+        WidgetKind.DateBig -> R.string.widget_date_big
+        WidgetKind.AlbumArt -> R.string.widget_album_art
+        WidgetKind.CountdownList -> R.string.widget_countdown_list
     }
 
 val WidgetKind.descriptionRes: Int
@@ -259,6 +303,11 @@ val WidgetKind.descriptionRes: Int
         WidgetKind.Quote -> R.string.widget_quote_description
         WidgetKind.SunProgress -> R.string.widget_sun_description
         WidgetKind.Prayer -> R.string.widget_prayer_description
+        WidgetKind.Countdown -> R.string.widget_countdown_description
+        WidgetKind.DeviceBattery -> R.string.widget_device_battery_description
+        WidgetKind.DateBig -> R.string.widget_date_big_description
+        WidgetKind.AlbumArt -> R.string.widget_album_art_description
+        WidgetKind.CountdownList -> R.string.widget_countdown_list_description
     }
 
 /** Name of one size variant, e.g. "World Clock" or "Hourly Outlook". [variant] is kept for old call sites (one design left). */
@@ -278,11 +327,13 @@ private fun variantTitleRes1(kind: WidgetKind, size: WidgetSize): Int = when (ki
         WidgetSize.Small -> R.string.widget_variant_weather_snapshot
         WidgetSize.Medium -> R.string.widget_variant_hourly
         WidgetSize.Large -> R.string.widget_variant_full_forecast
+        WidgetSize.Tall, WidgetSize.TallLarge -> R.string.widget_variant_weather_snapshot
     }
     WidgetKind.Photo -> when (size) {
         WidgetSize.Small -> R.string.widget_variant_photo_small
         WidgetSize.Medium -> R.string.widget_variant_photo_medium
         WidgetSize.Large -> R.string.widget_variant_photo_large
+        WidgetSize.Tall, WidgetSize.TallLarge -> R.string.widget_variant_photo_small
     }
     WidgetKind.Battery -> R.string.widget_variant_status
     WidgetKind.Suggestions -> R.string.widget_variant_app_suggestion
@@ -291,6 +342,11 @@ private fun variantTitleRes1(kind: WidgetKind, size: WidgetSize): Int = when (ki
     WidgetKind.Quote -> R.string.widget_variant_quote
     WidgetKind.SunProgress -> R.string.widget_variant_sun
     WidgetKind.Prayer -> R.string.widget_variant_prayer
+    WidgetKind.Countdown -> R.string.widget_countdown
+    WidgetKind.DeviceBattery -> R.string.widget_device_battery
+    WidgetKind.DateBig -> R.string.widget_date_big
+    WidgetKind.AlbumArt -> R.string.widget_album_art
+    WidgetKind.CountdownList -> R.string.widget_countdown_list
 }
 
 // endregion

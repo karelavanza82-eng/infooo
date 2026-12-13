@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -117,6 +118,26 @@ internal fun BatteryWidget() {
     }
 }
 
+/** Tall pill (1x2): the ring with the phone glyph on top, the charge below, like the blue reference home screen. */
+@Composable
+internal fun TallBatteryWidget() {
+    val battery = rememberBattery()
+    val color = if (battery.level <= LOW_BATTERY && !battery.charging) BatteryRed else BatteryGreen
+    Column(Modifier.fillMaxSize().padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+        Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val stroke = 6.dp.toPx()
+                val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+                val topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2)
+                drawArc(RingTrack, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
+                drawArc(color, -90f, 360f * battery.level / 100f, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+            }
+            Icon(Icons.Rounded.Smartphone, null, tint = LocalWidgetForeground.current.copy(alpha = 0.85f), modifier = Modifier.size(24.dp))
+        }
+        Text("${battery.level}%", color = LocalWidgetForeground.current, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
 private const val LOW_BATTERY = 20
 
 // endregion
@@ -141,7 +162,9 @@ internal fun PhotoWidget(entry: WidgetEntry) {
     if (photo != null) {
         // The photo (or a video's first frame) stays underneath, so there is never a blank card while the video starts.
         Box(Modifier.fillMaxSize()) {
-            Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            // Transparent pictures are fitted whole (never cropped) on nothing: no card, no edges.
+            val transparent = remember(photo) { photo.asAndroidBitmap().hasAlpha() }
+            Image(photo, contentDescription = null, contentScale = if (transparent) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
             val video = remember(entry.id, entry.photo, generation) { WidgetPhotos.video(context, entry.id).takeIf { it.isFile } }
             // Only real placed widgets play; the gallery previews have no photo stamp.
             if (video != null && entry.photo != null) WidgetVideo(video, entry.photo)

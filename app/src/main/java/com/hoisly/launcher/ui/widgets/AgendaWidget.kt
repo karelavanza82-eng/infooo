@@ -115,7 +115,7 @@ internal fun AgendaWidget(size: WidgetSize) {
                 Column(Modifier.width(126.dp).fillMaxHeight()) { header(72.sp) }
                 list(Modifier.weight(1f).fillMaxHeight(), 3)
             }
-            WidgetSize.Large -> Column(Modifier.fillMaxSize().padding(20.dp)) {
+            WidgetSize.Large, WidgetSize.Tall, WidgetSize.TallLarge -> Column(Modifier.fillMaxSize().padding(20.dp)) {
                 header(64.sp)
                 Spacer(Modifier.height(10.dp))
                 list(Modifier.fillMaxWidth().weight(1f), 6)

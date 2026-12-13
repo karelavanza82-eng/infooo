@@ -76,6 +76,7 @@ private fun itemToJson(item: HomeItem): JSONObject = when (item) {
         .apply { item.photo?.let { put("photo", it) } }
         .apply { item.quoteText?.let { put("quoteText", it) } }
         .apply { item.quoteAuthor?.let { put("quoteAuthor", it) } }
+        .apply { if (item.textColor != WidgetTextColor.Default) put("textColor", item.textColor.name) }
     is AppWidgetItem -> JSONObject()
         .put("appwidget", item.id)
         .put("widgetId", item.appWidgetId)
@@ -117,6 +118,7 @@ private fun JSONArray.toItems(): List<HomeItem> = List(length()) { i ->
                 HIOSLY_1,
                 obj.optString("quoteText").takeIf { obj.has("quoteText") && it.isNotBlank() },
                 obj.optString("quoteAuthor").takeIf { obj.has("quoteAuthor") && it.isNotBlank() },
+                WidgetTextColor.entries.firstOrNull { it.name == obj.optString("textColor") } ?: WidgetTextColor.Default,
             ).let { w -> if (w.size in kind.sizesFor(w.variant)) w else w.copy(size = kind.sizesFor(w.variant).first()) }
         }
         obj.has("appwidget") -> AppWidgetItem(

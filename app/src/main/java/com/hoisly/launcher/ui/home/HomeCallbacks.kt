@@ -76,14 +76,16 @@ internal fun widgetCallbacks(
         when (entry.kind) {
             // The whole widget opens the clock, wherever the finger lands (text, digits, ring).
             WidgetKind.Clock, WidgetKind.DigitalClock, WidgetKind.BoldClock -> actions.openClock()
-            WidgetKind.Calendar, WidgetKind.Agenda -> if (environment.calendarAllowed) actions.openCalendar() else actions.requestCalendarPermission()
+            WidgetKind.Calendar, WidgetKind.Agenda, WidgetKind.DateBig -> if (environment.calendarAllowed) actions.openCalendar() else actions.requestCalendarPermission()
             WidgetKind.Weather -> actions.openWeatherSettings()
             WidgetKind.Photo -> if (entry.photo == null) actions.pickWidgetPhoto(entry.id) else actions.openWidgetPhoto(entry.id)
-            WidgetKind.Battery -> actions.openBatterySettings()
+            WidgetKind.Battery, WidgetKind.DeviceBattery -> actions.openBatterySettings()
             WidgetKind.Music -> MediaWidgetBridge.onTap(position.x, position.y, wide = entry.size != WidgetSize.Small)
             WidgetKind.Suggestions -> suggestionAt(entry, environment.suggestions, position)?.let { actions.launch(it, bounds) }
             // Tap a quote to write your own text.
-            WidgetKind.Quote -> vm.quoteEdit.value = entry.id
+            WidgetKind.Quote, WidgetKind.Countdown, WidgetKind.CountdownList -> vm.quoteEdit.value = entry.id
+            // Album card: the round button toggles play / pause, anywhere else opens the player.
+            WidgetKind.AlbumArt -> MediaWidgetBridge.onTapAlbum(position.x, position.y, tall = entry.size == WidgetSize.Tall)
             // These two use the weather place: without one, a tap opens the place settings.
             WidgetKind.SunProgress, WidgetKind.Prayer -> if (environment.weather.place == null) actions.openWeatherSettings()
             else -> Unit
@@ -126,6 +128,11 @@ internal fun widgetMenuActions(vm: LauncherViewModel, actions: LauncherActions):
         widget !is WidgetStackEntry || widget.items.all { span in sizes(it) }
 
     override fun editStack(id: String) = vm.stacks.openEditor(id)
+
+    override fun cycleTextColor(id: String) {
+        vm.closeMenu()
+        vm.cycleWidgetTextColor(id)
+    }
 }
 
 internal fun stackEditorActions(vm: LauncherViewModel): StackEditorActions = object : StackEditorActions {

@@ -76,6 +76,17 @@ internal fun WeatherWidget(size: WidgetSize) {
                 Spacer(Modifier.weight(1f))
                 HourlyRow(forecast, weather.fahrenheit)
             }
+            // Tall pill (blue reference): city, sun/cloud glyph, big temperature, high / low.
+            WidgetSize.Tall, WidgetSize.TallLarge -> Column(
+                Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                PlaceName(weather.place?.name.orEmpty(), if (size == WidgetSize.Tall) 14.sp else 18.sp)
+                WeatherGlyph(forecast.condition, forecast.isDay, if (size == WidgetSize.Tall) 30.dp else 44.dp)
+                Temperature(forecast.temperature, weather.fahrenheit, if (size == WidgetSize.Tall) 32.sp else 52.sp)
+                HighLow(forecast, weather.fahrenheit, if (size == WidgetSize.Tall) 11.sp else 16.sp)
+            }
             WidgetSize.Large -> Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 14.dp)) {
                 HeaderRow(weather, forecast)
                 Spacer(Modifier.height(14.dp))

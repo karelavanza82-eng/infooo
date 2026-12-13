@@ -5,7 +5,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Timelapse
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.NearMe
@@ -61,6 +65,11 @@ fun KindIcon(kind: WidgetKind, size: Dp) {
         WidgetKind.Quote -> GlyphTile(Icons.Rounded.FormatQuote, size, Color(0xFF6A1B9A), Color.White)
         WidgetKind.SunProgress -> GlyphTile(Icons.Rounded.WbSunny, size, Color(0xFF3D5A80), Color(0xFFFFD60A))
         WidgetKind.Prayer -> GlyphTile(Icons.Rounded.NearMe, size, Color(0xFF2E6B50), Color.White)
+        WidgetKind.Countdown -> GlyphTile(Icons.Rounded.Timelapse, size, Color(0xFF0A6CFF), Color.White)
+        WidgetKind.DeviceBattery -> GlyphTile(Icons.Rounded.Headphones, size, Color(0xFF30D158), Color.White)
+        WidgetKind.DateBig -> GlyphTile(Icons.Rounded.Today, size, Color.White, Color(0xFFFF453A))
+        WidgetKind.CountdownList -> GlyphTile(Icons.Rounded.Timelapse, size, Color(0xFF0A6CFF), Color.White)
+        WidgetKind.AlbumArt -> GlyphTile(Icons.Rounded.Album, size, Color(0xFF9AA82A), Color.White)
         else -> GlyphTile(Icons.Rounded.Apps, size, Color(0xFF455A64), Color.White)
     }
 }

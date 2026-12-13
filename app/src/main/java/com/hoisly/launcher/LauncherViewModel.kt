@@ -1,5 +1,6 @@
 package com.hoisly.launcher
 
+import com.hoisly.launcher.data.WidgetTextColor
 import com.hoisly.launcher.ui.home.AppTransition
 import com.hoisly.launcher.ui.home.AppTransitionPhase
 import com.hoisly.launcher.ui.home.iconSurfaceColor
@@ -527,6 +528,28 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 val widget = current.findWidget(id) as? WidgetItem ?: return@sync current
                 current.updateWidget(widget.copy(photo = System.currentTimeMillis()), dockCapacity)
             }
+        }
+    }
+
+    /** Next text colour of a widget; it moves nothing, so a locked layout allows it. */
+    fun cycleWidgetTextColor(id: String) {
+        viewModelScope.launch {
+            writer.sync { current ->
+                val widget = current.findWidget(id) as? WidgetItem ?: return@sync current
+                val all = WidgetTextColor.entries
+                current.updateWidget(widget.copy(textColor = all[(widget.textColor.ordinal + 1) % all.size]), dockCapacity)
+            }
+        }
+    }
+
+    /** Removes the chosen photo of a widget. */
+    fun clearWidgetPhoto(id: String) {
+        viewModelScope.launch {
+            writer.sync { current ->
+                val widget = current.findWidget(id) as? WidgetItem ?: return@sync current
+                current.updateWidget(widget.copy(photo = null), dockCapacity)
+            }
+            WidgetPhotos.delete(getApplication(), id)
         }
     }
 

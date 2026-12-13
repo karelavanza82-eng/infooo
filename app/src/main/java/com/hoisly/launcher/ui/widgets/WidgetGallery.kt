@@ -99,6 +99,10 @@ private val Featured = listOf(
     WidgetKind.Weather to WidgetSize.Small,
     WidgetKind.Photo to WidgetSize.Small,
     WidgetKind.Battery to WidgetSize.Small,
+    WidgetKind.Countdown to WidgetSize.Small,
+    WidgetKind.DeviceBattery to WidgetSize.Medium,
+    WidgetKind.DateBig to WidgetSize.Small,
+    WidgetKind.AlbumArt to WidgetSize.Small,
 )
 
 /**

@@ -91,7 +91,13 @@ object WidgetPhotos {
             }
             val target = file(context, widgetId)
             target.parentFile?.mkdirs()
-            val saved = target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            // A picture with really transparent pixels keeps them: it is stored as PNG (in the same file, decoders go by the
+            // content, not the name), so the widget can draw it with no card around it. Everything else stays a small JPEG.
+            val transparent = bitmap.hasAlpha() && hasTransparentPixels(bitmap)
+            if (!transparent && bitmap.hasAlpha()) runCatching { bitmap.setHasAlpha(false) }
+            val saved = target.outputStream().use {
+                if (transparent) bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) else bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it)
+            }
             if (saved) {
                 bitmapCache.put(widgetId, bitmap)
                 video(context, widgetId).delete()
@@ -99,6 +105,10 @@ object WidgetPhotos {
             saved
         }.getOrDefault(false)
     }
+
+    /** True when some sampled pixel is clearly see-through (an opaque PNG is stored as JPEG). */
+    private fun hasTransparentPixels(bitmap: Bitmap): Boolean =
+        hasClearPixel(bitmap.width, bitmap.height) { x, y -> bitmap.getPixel(x, y) ushr 24 }
 
     /** The decoded photo if it is already in memory (no disk, no suspension): lets a card draw it on its first frame. */
     fun cached(widgetId: String): Bitmap? = bitmapCache.get(widgetId)
@@ -127,4 +137,14 @@ object WidgetPhotos {
         file(context, widgetId).delete()
         video(context, widgetId).delete()
     }
+}
+
+/** Samples a 48 x 48 grid (edges included) and reports whether any [alphaAt] value is clearly below opaque. */
+internal fun hasClearPixel(width: Int, height: Int, alphaAt: (x: Int, y: Int) -> Int): Boolean {
+    if (width <= 0 || height <= 0) return false
+    val steps = 48
+    for (iy in 0 until steps) for (ix in 0 until steps) {
+        if (alphaAt((ix * (width - 1)) / (steps - 1), (iy * (height - 1)) / (steps - 1)) < 250) return true
+    }
+    return false
 }
