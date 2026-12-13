@@ -533,7 +533,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         val gap = blurEnabled && prefs.backgroundMode != 0 && prefs.blurIntensity > 0f && ShadeBackdrop.backdrop.value == null
         if (ShadeBackdrop.windowBlur.value != gap) ShadeBackdrop.windowBlur.value = gap
         val target = if (gap) {
-            val steps = (expansion / 0.03f).coerceIn(0f, 1f) * BLUR_STEPS
+            val steps = (expansion / 0.4f).coerceIn(0f, 1f) * BLUR_STEPS
             (WINDOW_BLUR_MAX_DP * prefs.blurIntensity * resources.displayMetrics.density * (steps.roundToInt().toFloat() / BLUR_STEPS)).roundToInt()
         } else 0
         // Also re-sync when the real panel window is out of step (it only follows the shade while the shade is visible).

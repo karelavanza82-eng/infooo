@@ -56,6 +56,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.boundsInRoot
@@ -148,33 +149,36 @@ private fun shadeGlassTint(fill: Color): Color {
  * glow just inside it and a faint specular band at the top. Drawn over the content so it works on top of both the
  * Liquid lens and the Frosted body.
  */
-fun Modifier.glassShine(shape: Shape, strength: Float = 1f): Modifier = this.drawWithContent {
-    drawContent()
+fun Modifier.glassShine(shape: Shape, strength: Float = 1f): Modifier = this.drawWithCache {
+    // Control Center ONLY (the launcher's Liquid Glass renderer is untouched). Everything is built once per size, not per frame,
+    // so the thicker glow costs nothing while the shade moves.
     val outline = shape.createOutline(size, layoutDirection, this)
     val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
-    val w = 1.2.dp.toPx()
+    val w = 1.8.dp.toPx()
     val diagonal = Brush.linearGradient(
-        0f to Color.White.copy(alpha = 0.90f * strength),
-        0.30f to Color.White.copy(alpha = 0.20f * strength),
-        0.65f to Color.White.copy(alpha = 0.08f * strength),
-        1f to Color.White.copy(alpha = 0.60f * strength),
+        0f to Color.White.copy(alpha = 0.95f * strength),
+        0.30f to Color.White.copy(alpha = 0.28f * strength),
+        0.65f to Color.White.copy(alpha = 0.12f * strength),
+        1f to Color.White.copy(alpha = 0.75f * strength),
         start = Offset.Zero, end = Offset(size.width, size.height),
     )
-    clipPath(path) {
-        // soft inner glow hugging the edge
-        drawPath(path, Brush.linearGradient(
-            0f to Color.White.copy(alpha = 0.16f * strength),
-            0.5f to Color.White.copy(alpha = 0.02f * strength),
-            1f to Color.White.copy(alpha = 0.10f * strength),
-            start = Offset.Zero, end = Offset(size.width, size.height),
-        ), style = androidx.compose.ui.graphics.drawscope.Stroke(w * 3f))
-        // specular band on the upper part
-        drawRect(
-            Brush.verticalGradient(0f to Color.White.copy(alpha = 0.16f * strength), 1f to Color.Transparent, endY = size.height * 0.42f),
-            size = Size(size.width, size.height * 0.42f),
-        )
+    val glow = Brush.linearGradient(
+        0f to Color.White.copy(alpha = 0.34f * strength),
+        0.5f to Color.White.copy(alpha = 0.05f * strength),
+        1f to Color.White.copy(alpha = 0.26f * strength),
+        start = Offset.Zero, end = Offset(size.width, size.height),
+    )
+    val band = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.20f * strength), 1f to Color.Transparent, endY = size.height * 0.42f)
+    val glowStroke = androidx.compose.ui.graphics.drawscope.Stroke(w * 5f)
+    val edgeStroke = androidx.compose.ui.graphics.drawscope.Stroke(w)
+    onDrawWithContent {
+        drawContent()
+        clipPath(path) {
+            drawPath(path, glow, style = glowStroke)
+            drawRect(band, size = Size(size.width, size.height * 0.42f))
+        }
+        drawPath(path, diagonal, style = edgeStroke)
     }
-    drawPath(path, diagonal, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
 }
 
 /** True inside the Control Center shade: surfaces are frosted (no Liquid lens, no wallpaper sampling). */

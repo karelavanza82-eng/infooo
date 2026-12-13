@@ -36,20 +36,20 @@ object LiquidGlassTokens {
     const val EdgeClarity: Float = 0.8f
 
     /** Brightness of the specular rim on the side facing the light. */
-    const val HighlightStrength: Float = 1.7f
+    const val HighlightStrength: Float = 1.0f
     /** How far the specular rim reaches into the glass from its edge. */
-    val HighlightWidth: Dp = 3.5.dp
+    val HighlightWidth: Dp = 1.5.dp
     /** Strength of the rim on the side away from the light, relative to the lit side. */
-    const val ReflexRatio: Float = 0.8f
+    const val ReflexRatio: Float = 0.55f
     /** Part of the rim that runs around the whole contour, whatever the light direction. */
-    const val HighlightAmbient: Float = 0.32f
+    const val HighlightAmbient: Float = 0.12f
     /** Sharpness of the specular rim around the light direction: higher is a shorter arc. */
     const val SpecularFalloff: Float = 2f
     /** Light comes from the upper left, like on iOS; the tilt sensor swings it from here. */
     const val LightBaseDegrees: Float = -35f
 
     /** Soft glow of the bevel towards the light: thick glass gathers light. */
-    const val RimGlow: Float = 0.24f
+    const val RimGlow: Float = 0.10f
 
     /** Shadow under the glass, so it floats above the wallpaper. */
     val ShadowRadius: Dp = 10.dp
