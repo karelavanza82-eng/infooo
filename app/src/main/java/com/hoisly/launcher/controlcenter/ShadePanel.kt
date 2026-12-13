@@ -210,8 +210,13 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         val px = if (id != 0) ctx.resources.getDimensionPixelSize(id) else 0
         (if (px > 0) px / ctx.resources.displayMetrics.density else 26f).coerceIn(20f, 56f)
     }
-    // Tile glass is a translucent frosted veil over the live, window-blurred screen: no picture is sampled for it.
-    val glassSource: GlassSource? = null
+    // With window blur the tiles are a translucent frosted veil over the live, blurred screen. Without it (over Home) the
+    // wallpaper is the bait: it is drawn blurred behind the shade and the tile glass is made from it, so they stay in sync.
+    val wallpaperFallback by ShadeBackdrop.wallpaperFallback.collectAsState()
+    val wallpaperImage by ShadeBackdrop.wallpaperBackdrop.collectAsState()
+    val wallpaperGlass by ShadeBackdrop.wallpaperGlass.collectAsState()
+    LaunchedEffect(ccPrefs.blurIntensity) { ShadeBackdrop.setBlurStrength(ccPrefs.blurIntensity) }
+    val glassSource: GlassSource? = if (wallpaperFallback) wallpaperGlass else null
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -254,6 +259,18 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // One backdrop for both sides (Control Center and notifications), so they look the same:
             // the system real-time blur of what is behind, plus the dim.
             Box(Modifier.fillMaxSize()) {
+                // Wallpaper bait: only while Home is in front and the phone cannot blur windows. Never over an app.
+                val bait = wallpaperImage
+                if (wallpaperFallback && bait != null) {
+                    Image(
+                        bait, null, contentScale = ContentScale.Crop,
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            val expansion = controller.expansion.value.coerceIn(0f, 2f)
+                            alpha = if (landscape) frac(expansion, 1.0f, 1.2f) else frac(expansion, 0f, 0.14f)
+                        },
+                    )
+                }
                 Box(
                     Modifier
                         .fillMaxSize()

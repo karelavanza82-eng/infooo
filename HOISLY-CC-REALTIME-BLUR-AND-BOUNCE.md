@@ -32,3 +32,7 @@
 ## Not verified
 - Not built or run here (no Gradle / Android SDK in this environment). Run `./gradlew :app:assembleDebug` first.
 - Tile glass no longer samples a screenshot: tiles are a translucent frosted veil over the live blurred screen.
+
+## Wallpaper bait (Home only)
+- Window blur off + Home (or Hoisly) in front: the blurred wallpaper is drawn behind the shade and the tile glass is made from it.
+- Over any other app it is never drawn. With working window blur it is not drawn either.

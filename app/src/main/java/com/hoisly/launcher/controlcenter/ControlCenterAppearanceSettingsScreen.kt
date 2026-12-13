@@ -44,13 +44,17 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
     SettingsPage(title = "Strip & Recent Apps", onBack = onBack) {
         item {
             SectionHeader("Latar belakang")
+            val blurOn by ShadeBackdrop.crossBlurAllowed.collectAsState()
             SettingsCard {
                 Text(
-                    "Blur real-time: AKTIF \u2713 (dari Hoisly)",
+                    if (blurOn) "Blur real-time: AKTIF \u2713 (blur jendela sistem)" else "Blur real-time: MATI \u2717 (HP melarang blur jendela)",
                     modifier = Modifier.padding(16.dp),
                 )
             }
-            SectionFooter("Blur digambar langsung oleh Hoisly dari layar di belakang Control Center, jadi tidak perlu mengubah Opsi Pengembang atau Hemat Baterai. Atur kekuatannya di \"Kekuatan blur\" (0\u2013100%).")
+            SectionFooter(
+                if (blurOn) "Layar di belakang Control Center diblur langsung oleh sistem, tanpa screenshot. Atur kekuatannya di \"Kekuatan blur\" (0\u2013100%)."
+                else "Android sedang tidak mengizinkan blur jendela (hemat baterai, mode performa, atau opsi pengembang). Di beranda, wallpaper diblur sebagai pengganti. Di dalam aplikasi hanya ada lapisan gelap. Aktifkan lewat Shizuku atau adb: settings put global disable_window_blurs 0",
+            )
         }
         item {
             SectionHeader("Strip Control Center")

@@ -163,6 +163,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         NotificationCenterPreferences.init(this)
         addNotificationCenterWindows()
         scope.launch { blurredWallpaper() } // warm the cache so the first open is instant
+        scope.launch { ShadeBackdrop.prepareWallpaper(this@ShadeService) }
         scope.launch { ControlCenterPreferences.state.collect { prefs ->
             if (!prefs.controlCenterEnabled && ::controller.isInitialized) controller.closeNow()
             if (!prefs.volumeHudEnabled) volumeHud.remove()
@@ -468,7 +469,10 @@ open class ShadeService : AccessibilityService(), TileHost {
         shadeParams.flags = if (shown) shadeParams.flags and f.inv() else shadeParams.flags or f
         shadeTouchable = shown
         if (!shown) shadeParams.blurBehindRadius = 0
-        else if (!blurEnabled) scope.launch { allowSystemWindowBlur() }
+        else {
+            scope.launch { ShadeBackdrop.prepareWallpaper(this@ShadeService) }
+            if (!blurEnabled) scope.launch { allowSystemWindowBlur() }
+        }
         shadeRoot.visibility = if (shown) View.VISIBLE else View.GONE
         if (shown) applyBlur(controller.expansion.value)
         // Pixel's adaptive refresh rate maps the "high" category to 90 Hz on this panel,
@@ -525,6 +529,10 @@ open class ShadeService : AccessibilityService(), TileHost {
         val prefs = ControlCenterPreferences.state.value
         val wanted = blurEnabled && prefs.backgroundMode != 0 && prefs.blurIntensity > 0f
         if (ShadeBackdrop.windowBlur.value != wanted) ShadeBackdrop.windowBlur.value = wanted
+        // Wallpaper bait: only over Home (nothing or Hoisly in front) and only when the phone cannot blur windows.
+        val overHome = topPkg == null || topPkg == packageName
+        val bait = !blurEnabled && prefs.backgroundMode != 0 && prefs.blurIntensity > 0f && overHome
+        if (ShadeBackdrop.wallpaperFallback.value != bait) ShadeBackdrop.wallpaperFallback.value = bait
         val target = if (wanted) {
             val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             // Portrait: the blur grows over the first part of the pull. Landscape: stage 1 is only the status bar (no blur yet).
