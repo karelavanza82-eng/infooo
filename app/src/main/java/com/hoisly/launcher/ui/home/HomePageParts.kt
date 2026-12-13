@@ -125,7 +125,7 @@ internal fun PageContent(
         val grid = geometry ?: return false
         val p = origin + local
         val inside = p.x >= grid.origin.x && p.y >= grid.origin.y &&
-            p.x < grid.origin.x + grid.cellWidth * grid.columns && p.y < grid.origin.y + grid.cellHeight * grid.rows
+            p.x < grid.origin.x + grid.cellWidth * grid.columns && p.y < grid.origin.y + grid.cellHeight * grid.rows + maxOf(grid.rowShift, 0f)
         if (!inside) return false
         val spans = currentEntries.map { it.span }
         return itemAtCell(spans, packCells(spans, grid.grid, currentEntries.map { currentCells[it.id] }), grid.cellAt(p), grid.grid) != null

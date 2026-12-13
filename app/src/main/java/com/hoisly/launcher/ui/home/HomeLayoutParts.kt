@@ -121,23 +121,37 @@ fun IconGrid(
             val iconPx = with(density) { frame.iconSize.toPx() }
             val widthPx = cellWidthPx * grid.columns
             var originInWindow by remember { mutableStateOf(Offset.Zero) }
+            // Widgets take several cells; apps flow around them (see packCells).
+            val spans = entries.map { it.span }
+            val preferred = entries.map { cells[it.id] }
+            val placed = remember(spans, grid, preferred) { packCells(spans, grid, preferred) }
+            // Gap under the widgets = the "Bottom" margin. Rows are taller when the row gap grows, which would also push the
+            // icons away from the widgets, so that part is taken back: only "Bottom" decides this gap.
+            val widgetRows = spans.indices.maxOfOrNull { i ->
+                val c = placed[i]
+                if (c != null && spans[i] != Span.One) grid.rowOf(c) + spans[i].rows else 0
+            } ?: 0
+            val rowGap = margins.rowGap
+            val shiftPx = if (rowGap == null || widgetRows == 0 || widgetRows >= grid.rows) 0f else {
+                val base = with(density) {
+                    (metrics.iconSize + (if (frame.showLabels) metrics.labelBlock else 0.dp) + Tokens.GridRowGapDefault).toPx()
+                }
+                with(density) { margins.bottom.toPx() } - widgetRows * (cellHeightPx - base)
+            }
+            val shiftFrom = if (shiftPx == 0f) Int.MAX_VALUE else widgetRows
             Box(
                 Modifier
                     .padding(start = frame.side, top = frame.top)
-                    .size(frame.width, frame.height)
+                    .size(frame.width, frame.height + with(density) { maxOf(shiftPx, 0f).toDp() })
                     .onGloballyPositioned { coordinates ->
                         originInWindow = coordinates.positionInWindow()
-                        onGeometry?.invoke(GridGeometry(originInWindow, cellWidthPx, cellHeightPx, grid, iconPx, rtl))
+                        onGeometry?.invoke(GridGeometry(originInWindow, cellWidthPx, cellHeightPx, grid, iconPx, rtl, shiftFrom, shiftPx))
                     },
             ) {
                 fun slotOffset(cell: Int) = IntOffset(
                     (grid.columnOf(cell) * cellWidthPx).roundToInt(),
-                    (grid.rowOf(cell) * cellHeightPx).roundToInt(),
+                    (grid.rowOf(cell) * cellHeightPx + if (grid.rowOf(cell) >= shiftFrom) shiftPx else 0f).roundToInt(),
                 )
-                // Widgets take several cells; apps flow around them (see packCells).
-                val spans = entries.map { it.span }
-                val preferred = entries.map { cells[it.id] }
-                val placed = remember(spans, grid, preferred) { packCells(spans, grid, preferred) }
                 entries.forEachIndexed { index, entry ->
                     val cell = placed[index] ?: return@forEachIndexed
                     val span = spans[index]

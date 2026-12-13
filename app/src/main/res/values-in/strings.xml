@@ -228,7 +228,7 @@
     <string name="grid_section_margins">Margin</string>
     <string name="grid_margin_side">Samping</string>
     <string name="grid_margin_top">Atas</string>
-    <string name="grid_margin_bottom">Bawah</string>
+    <string name="grid_margin_bottom">Bawah (jarak widget ke ikon)</string>
     <string name="grid_row_gap">Jarak antar baris</string>
     <string name="grid_alignment">Posisi vertikal</string>
     <string name="grid_align_top">Atas</string>

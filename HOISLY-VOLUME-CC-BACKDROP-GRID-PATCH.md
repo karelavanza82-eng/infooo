@@ -14,3 +14,6 @@ Belum dikompilasi. Build lewat GitHub Actions.
 - controlcenter/A11yKeeper.kt (baru): aksesibilitas yg mati karena "clear all" (force-stop) dinyalakan lagi otomatis saat
   Hiosly start/resume (tekan Home). Butuh: adb shell pm grant com.hoisly.launcher android.permission.WRITE_SECURE_SETTINGS (sekali).
   Hook: IslandApp.onCreate, MainActivity.onResume, ShadeService.onServiceConnected/onDestroy.
+- v33 grid: "Jarak antar baris" kini benar-benar dp (tidak lagi dipotong tinggi layar, sebelumnya 180 = sama saja).
+  "Bawah" = jarak widget -> ikon di bawahnya saja (tidak lagi mengurangi tinggi baris). Perubahan jarak antar baris tidak
+  menggeser jarak widget-ikon (dikompensasi). Files: GridMetrics, GridGeometry, HomeLayoutParts, HomePageParts, strings en/in.

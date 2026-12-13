@@ -17,14 +17,28 @@ data class GridGeometry(
     val grid: GridSpec,
     val iconSize: Float,
     val rtl: Boolean = false,
+    /** Rows from this one on are moved down by [rowShift] px: the gap between the widgets and the icons below them. */
+    val rowShiftFrom: Int = Int.MAX_VALUE,
+    val rowShift: Float = 0f,
 ) {
+    /** Window y of the top of [row]. */
+    fun rowTop(row: Int): Float = origin.y + row * cellHeight + if (row >= rowShiftFrom) rowShift else 0f
+
+    /** y inside the grid with the widget gap taken out, so hit tests can keep dividing by [cellHeight]. */
+    private fun plainY(y: Float): Float {
+        val local = y - origin.y
+        if (rowShiftFrom == Int.MAX_VALUE || rowShift == 0f) return local
+        val boundary = rowShiftFrom * cellHeight
+        return if (local >= boundary + rowShift) local - rowShift else minOf(local, boundary)
+    }
+
     val columns: Int get() = grid.columns
     val rows: Int get() = grid.rows
 
     /** The logical cell under [p], clamped to the grid. */
     fun cellAt(p: Offset): Int {
         val visual = ((p.x - origin.x) / cellWidth).toInt().coerceIn(0, columns - 1)
-        val row = ((p.y - origin.y) / cellHeight).toInt().coerceIn(0, rows - 1)
+        val row = (plainY(p.y) / cellHeight).toInt().coerceIn(0, rows - 1)
         return grid.cell(row, if (rtl) columns - 1 - visual else visual)
     }
 
@@ -35,7 +49,7 @@ data class GridGeometry(
      */
     fun footprintCell(topLeft: Offset, span: Span): Int {
         val visual = ((topLeft.x - origin.x) / cellWidth + 0.5f).toInt().coerceIn(0, (columns - span.columns).coerceAtLeast(0))
-        val row = ((topLeft.y - origin.y) / cellHeight + 0.5f).toInt().coerceIn(0, (rows - span.rows).coerceAtLeast(0))
+        val row = (plainY(topLeft.y) / cellHeight + 0.5f).toInt().coerceIn(0, (rows - span.rows).coerceAtLeast(0))
         return grid.cell(row, if (rtl) columns - span.columns - visual else visual)
     }
 
@@ -49,12 +63,12 @@ data class GridGeometry(
     /** Center of a [span] footprint starting at [cell]. */
     fun footprintCenter(cell: Int, span: Span): Offset = Offset(
         footprintLeft(cell, span) + span.columns * cellWidth / 2,
-        origin.y + (grid.rowOf(cell) + span.rows / 2f) * cellHeight,
+        rowTop(grid.rowOf(cell)) + span.rows / 2f * cellHeight,
     )
 
     /** Center of the icon drawn in [cell] (icons sit at the top center of their cell). */
     fun iconCenter(cell: Int): Offset = Offset(
         footprintLeft(cell) + cellWidth / 2,
-        origin.y + grid.rowOf(cell) * cellHeight + iconSize / 2,
+        rowTop(grid.rowOf(cell)) + iconSize / 2,
     )
 }

@@ -237,7 +237,7 @@
     <string name="grid_section_margins">Margins</string>
     <string name="grid_margin_side">Sides</string>
     <string name="grid_margin_top">Top</string>
-    <string name="grid_margin_bottom">Bottom</string>
+    <string name="grid_margin_bottom">Bottom (gap under widgets)</string>
     <string name="grid_row_gap">Row gap</string>
     <string name="grid_alignment">Vertical position</string>
     <string name="grid_align_top">Top</string>

@@ -87,19 +87,22 @@ fun gridFrame(
     val height = max(area.height, 0.dp)
     val side = margins.side.coerceIn(0.dp, max((width - Tokens.MinCellSize * grid.columns) / 2, 0.dp))
     // Top and bottom give way in proportion, so the rows keep at least a touch target each.
-    val vertical = margins.top + margins.bottom
+    // The bottom margin is the gap under the widgets (see HomeLayoutParts), not height taken from the rows.
+    val vertical = margins.top
     val room = max(height - Tokens.MinCellSize * grid.rows, 0.dp)
     val shrink = if (vertical > room && vertical > 0.dp) room / vertical else 1f
     val top = margins.top * shrink
-    val bottom = margins.bottom * shrink
+    val bottom = 0.dp
     val cellWidth = (width - side * 2) / grid.columns
     val available = max(height - top - bottom, 0.dp)
     // Bigger icons need taller cells; the cap moves with them.
     // Own row gap: a cell is the icon, its name and the gap; without one the old cap applies (folders).
     val cellCap = margins.rowGap?.let { metrics.iconSize + (if (metrics.showLabels) metrics.labelBlock else 0.dp) + it }
         ?: max(maxCellHeight + (metrics.iconSize - Tokens.IconSize), 0.dp)
-    val cellHeight = min(available / grid.rows, cellCap)
-    val free = available - cellHeight * grid.rows
+    // With an own row gap the rows are exactly icon + name + gap, whatever the screen height: the slider always does something
+    // (rows that no longer fit are simply further down). Without one (folders) the old fit-to-height rule stays.
+    val cellHeight = if (margins.rowGap != null) cellCap else min(available / grid.rows, cellCap)
+    val free = max(available - cellHeight * grid.rows, 0.dp)
     val offset = when (alignment) {
         GridAlignment.Top -> 0.dp
         GridAlignment.Center -> free / 2
