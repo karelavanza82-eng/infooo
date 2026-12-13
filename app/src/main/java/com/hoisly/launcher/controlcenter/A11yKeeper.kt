@@ -1,0 +1,56 @@
+package com.hoisly.launcher.controlcenter
+
+import android.Manifest
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+import android.provider.Settings
+import androidx.core.content.edit
+
+/**
+ * Keeps Hoisly's accessibility service on.
+ *
+ * "Clear all" in Recents on many phones FORCE-STOPS the app, and Android then switches its accessibility service off in
+ * Settings. Nothing can run in a force-stopped app, so it can't be prevented, but it can be undone at once: pressing Home
+ * starts Hoisly (the launcher) again, and if the service was on before, it is written back into the enabled list.
+ *
+ * Needs WRITE_SECURE_SETTINGS, granted once over adb (or Shizuku):
+ *   adb shell pm grant com.hoisly.launcher android.permission.WRITE_SECURE_SETTINGS
+ *
+ * "Was on before" = the service connected and was not switched off by the person: a normal switch-off calls onDestroy,
+ * a force-stop does not, so [markStopped] is only called from onDestroy and the flag survives a force-stop.
+ */
+object A11yKeeper {
+    private const val PREFS = "a11y_keeper"
+    private const val KEY_WANT = "want_on"
+    private val SERVICE = "com.akira.island.service.IslandService"
+
+    fun markRunning(ctx: Context) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(KEY_WANT, true) }
+    }
+
+    /** Called from the service's onDestroy: the system (or the person) turned it off normally. */
+    fun markStopped(ctx: Context) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(KEY_WANT, false) }
+    }
+
+    fun canRestore(ctx: Context): Boolean =
+        ctx.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+
+    /** Puts the service back in the enabled list if it was on and got switched off behind our back. Safe to call often. */
+    fun restoreIfNeeded(ctx: Context): Boolean = runCatching {
+        val app = ctx.applicationContext
+        if (!app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_WANT, false)) return false
+        if (!canRestore(app)) return false
+        val component = ComponentName(app.packageName, SERVICE)
+        val full = component.flattenToString()
+        val short = component.flattenToShortString()
+        val cur = Settings.Secure.getString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+        val parts = cur.split(':').filter { it.isNotBlank() }
+        if (parts.any { it == full || it == short }) return false
+        // Append: other accessibility services the person uses stay enabled.
+        Settings.Secure.putString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, (parts + short).joinToString(":"))
+        Settings.Secure.putInt(app.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+        true
+    }.getOrDefault(false)
+}
