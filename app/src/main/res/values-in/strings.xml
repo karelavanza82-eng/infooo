@@ -573,8 +573,6 @@
     <string name="version_title">Versi</string>
     <string name="license_title">Lisensi Sumber Terbuka</string>
     <string name="onboarding_hello_hint">Geser ke atas untuk memulai</string>
-    <string name="onboarding_preparing_title">Menyiapkan Layar Utama</string>
-    <string name="onboarding_preparing_body">Memasang wallpaper, ikon, dan tata letak. Hanya sebentar.</string>
     <string name="onboarding_back">Kembali</string>
     <string name="onboarding_privacy_title">Data &amp; Privasi</string>
     <string name="onboarding_privacy_body">Hoisly menyimpan tata letak, ikon, dan pengaturan Anda di perangkat ini. Hoisly hanya online untuk fitur yang Anda aktifkan, seperti cuaca dan pengecekan pembaruan.</string>

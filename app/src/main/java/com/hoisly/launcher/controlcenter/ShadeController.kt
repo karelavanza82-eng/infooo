@@ -1,7 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -31,17 +30,6 @@ class ShadeController(
     private val onShownChange: (Boolean) -> Unit,
 ) {
     val expansion = Animatable(0f)
-
-    /**
-     * Entrance bounce of the panel: starts at 1 when an open begins (tap, shortcut or release of a pull) and
-     * springs down to 0 with a light damping, so it swings through zero a few times. The panel adds it to its
-     * scale and offset, which makes it land with a bounce. It never touches [expansion], so everything that
-     * follows the expansion (backdrop, stages, pages) is unaffected. 0 while closed, closing and dragging.
-     */
-    val kick = Animatable(0f)
-
-    /** Counts openings: every time an open starts it goes up by one, so the tiles replay their own bouncy entrance. */
-    val openPulse = mutableIntStateOf(0)
     private var job: Job? = null
     private var shown = false
     // Drag positions are applied by coroutines that may be cancelled before they run,
@@ -117,7 +105,6 @@ class ShadeController(
         job?.cancel()
         dragValue = -1f
         job = scope.launch {
-            kick.snapTo(0f)
             expansion.snapTo(0f)
             if (shown) show(false) else onShownChange(false)
         }
@@ -139,15 +126,6 @@ class ShadeController(
                 smooth -> spring<Float>(dampingRatio = 0.82f, stiffness = 340f, visibilityThreshold = 0.001f)
                 else -> spring<Float>(dampingRatio = 0.76f, stiffness = stiffness, visibilityThreshold = 0.001f)
             }
-            if (opening && target > 0f) {
-                // The farther the panel already is (a pull released near the top), the smaller the bounce.
-                val start = (1f - expansion.value.coerceIn(0f, 1f)) * 0.85f + 0.15f
-                kick.snapTo(start)
-                openPulse.intValue = openPulse.intValue + 1
-                launch { kick.animateTo(0f, spring<Float>(dampingRatio = KICK_DAMPING, stiffness = KICK_STIFFNESS, visibilityThreshold = 0.002f)) }
-            } else if (target == 0f) {
-                kick.snapTo(0f)
-            }
             expansion.animateTo(target, spec, initialVelocity = velocity)
             if (target == 0f) {
                 expansion.snapTo(0f)
@@ -159,9 +137,6 @@ class ShadeController(
     fun isSettled(): Boolean = !expansion.isRunning && abs(expansion.value - expansion.value.roundToInt()) < 0.001f
 
     private companion object {
-        /** Low damping = several visible swings; the stiffness sets how fast they are (about 0.4 s per swing). */
-        const val KICK_DAMPING = 0.30f
-        const val KICK_STIFFNESS = 240f
         const val CLOSE_STIFFNESS = 900f
         const val CLOSE_THRESHOLD = 0.02f
     }

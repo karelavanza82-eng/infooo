@@ -228,8 +228,6 @@
     <string name="onboarding_appearance_body">It changes every icon on your Home Screen.</string>
     <string name="onboarding_get_started">Get Started</string>
     <string name="onboarding_hello_hint">Swipe up to begin</string>
-    <string name="onboarding_preparing_title">Setting Up Your Home Screen</string>
-    <string name="onboarding_preparing_body">Installing the wallpaper, icons and layout. This only takes a moment.</string>
     <string name="onboarding_back">Back</string>
     <string name="onboarding_privacy_title">Data &amp; Privacy</string>
     <string name="onboarding_privacy_body">Hoisly keeps your layout, icons and settings on this device. It goes online only for features you turn on, like weather and update checks.</string>

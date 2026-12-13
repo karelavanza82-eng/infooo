@@ -219,8 +219,6 @@
     <string name="onboarding_appearance_body">Меняет все иконки на рабочем столе.</string>
     <string name="onboarding_get_started">Начать</string>
     <string name="onboarding_hello_hint">Проведите вверх, чтобы начать</string>
-    <string name="onboarding_preparing_title">Настройка главного экрана</string>
-    <string name="onboarding_preparing_body">Устанавливаем обои, значки и расположение. Это займёт всего мгновение.</string>
     <string name="onboarding_back">Назад</string>
     <string name="onboarding_privacy_title">Данные и конфиденциальность</string>
     <string name="onboarding_privacy_body">Hoisly хранит раскладку, значки и настройки на этом устройстве. Выход в интернет — только для включённых вами функций, таких как погода и проверка обновлений.</string>

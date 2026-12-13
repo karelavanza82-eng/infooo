@@ -312,9 +312,9 @@ internal fun ConnectivityPageList(states: Map<String, TileUi>, tiles: TileReposi
         return
     }
     Column(Modifier.offset(LEFT_PAD.u, 47.u).width(CONTENT_WIDTH.u), verticalArrangement = Arrangement.spacedBy(10.u)) {
-        CONNECTIVITY_IDS.forEachIndexed { index, id ->
-            val s = states[id] ?: return@forEachIndexed
-            ConnectivityRow(id, s, tiles, host, Modifier.fillMaxWidth().height(58.u).tileBounce(index, 1))
+        CONNECTIVITY_IDS.forEach { id ->
+            val s = states[id] ?: return@forEach
+            ConnectivityRow(id, s, tiles, host, Modifier.fillMaxWidth().height(58.u))
         }
     }
 }
@@ -382,7 +382,7 @@ private fun ConnectivityGridLandscape(states: Map<String, TileUi>, tiles: TileRe
             val s = states[id] ?: return@forEachIndexed
             Box(Modifier.offset((x0 + (i % cols) * (w + gap)).dp, (y0 + (i / cols) * (h + gap)).dp).size(w.dp, h.dp)) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalUnit provides h / 58f) {
-                    ConnectivityRow(id, s, tiles, host, Modifier.fillMaxSize().tileBounce(i, 1))
+                    ConnectivityRow(id, s, tiles, host, Modifier.fillMaxSize())
                 }
             }
         }

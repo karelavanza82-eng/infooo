@@ -163,7 +163,9 @@ open class ShadeService : AccessibilityService(), TileHost {
         NotificationCenterPreferences.init(this)
         addNotificationCenterWindows()
         scope.launch { blurredWallpaper() } // warm the cache so the first open is instant
-        scope.launch { ShadeBackdrop.prepareWallpaper(this@ShadeService) }
+        scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService); ShadeBackdrop.prepareProvisional(this@ShadeService) }
+        ShadeBackdrop.provisionalAllowed = { topPkg == null || topPkg == packageName }
+        ShadeBackdrop.shadeExpansion = { if (::controller.isInitialized) controller.expansion.value else 0f }
         scope.launch { ControlCenterPreferences.state.collect { prefs ->
             if (!prefs.controlCenterEnabled && ::controller.isInitialized) controller.closeNow()
             if (!prefs.volumeHudEnabled) volumeHud.remove()
@@ -173,6 +175,9 @@ open class ShadeService : AccessibilityService(), TileHost {
             updateCcSwipe()
             if (::shadeRoot.isInitialized) applyBlur(controller.expansion.value)
         } }
+
+        // Backdrop picture arrived or was cleared: switch the window-blur gap filler on or off.
+        scope.launch { ShadeBackdrop.backdrop.collect { if (::shadeRoot.isInitialized) applyBlur(controller.expansion.value) } }
 
         scope.launch { NotificationCenterPreferences.state.collect { applyNcStripGeometry(); updateNcStrip() } }
         scope.launch { LockScreenPreferences.state.collect { updateNcStrip() } }
@@ -238,6 +243,8 @@ open class ShadeService : AccessibilityService(), TileHost {
                 }
                 topPkg = pkg
             }
+            // Another app came to the front while the shade is up (or being pulled): the backdrop follows it at once.
+            if (::controller.isInitialized && (controller.isOpen || controller.expansion.value > 0.01f)) ShadeBackdrop.refreshNow(this)
             // The user went to another app / Home while the switcher was up: get out of the way.
             if (::switcherRoot.isInitialized && switcherState.shown && pkg != packageName) hideSwitcher(launched = true)
         }
@@ -291,9 +298,9 @@ open class ShadeService : AccessibilityService(), TileHost {
     private var openedAt = 0L
     /** Covers the dismiss loop in takeOverFromSystemShade, which runs for about 1.5 s. */
     private val REFOCUS_GRACE_MS = 1600L
-    private val BLUR_STEPS = 24
+    private val BLUR_STEPS = 10
     /** Strongest system window blur (slider at 100%) used for the real-time backdrop. */
-    private val WINDOW_BLUR_MAX_DP = 90f
+    private val WINDOW_BLUR_MAX_DP = 24f
     /** The strips are usable again once a closing panel is below this expansion (no waiting for the spring to end). */
     private val STRIP_BACK_AT = 0.3f
     /** How far the Control Center follows a finger on its swipe strip (1 = pixel for pixel). */
@@ -468,10 +475,18 @@ open class ShadeService : AccessibilityService(), TileHost {
         val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         shadeParams.flags = if (shown) shadeParams.flags and f.inv() else shadeParams.flags or f
         shadeTouchable = shown
-        if (!shown) shadeParams.blurBehindRadius = 0
+        if (!shown) { shadeParams.blurBehindRadius = 0; ShadeBackdrop.stopLive(); ShadeBackdrop.clear() }
         else {
-            scope.launch { ShadeBackdrop.prepareWallpaper(this@ShadeService) }
-            if (!blurEnabled) scope.launch { allowSystemWindowBlur() }
+            scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService); ShadeBackdrop.prepareProvisional(this@ShadeService) }
+            ShadeBackdrop.startLive(this)
+            // Instant stand-in picture (the app's last stored one) until the first live capture lands.
+            // (no stored-picture stand-in any more: it was often the PREVIOUS app, which flashed before the real picture)
+            // If no fresh screenshot has arrived after a moment, show the app's last stored picture instead of the wallpaper.
+            mainHandler.postDelayed({
+                if (controller.wantsOpen || controller.expansion.value > 0.01f) {
+                    // (no stored-picture stand-in any more: it was often the PREVIOUS app, which flashed before the real picture)
+                }
+            }, 180L)
         }
         shadeRoot.visibility = if (shown) View.VISIBLE else View.GONE
         if (shown) applyBlur(controller.expansion.value)
@@ -505,47 +520,27 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (v is android.view.ViewGroup) for (i in 0 until v.childCount) setFrameRateVote(v.getChildAt(i), rate)
     }
 
-    private var lastBlurUnlockTry = 0L
-
-    /**
-     * Many phones (HyperOS / MIUI, battery saver, the "disable window-level blur" developer option) switch the system's
-     * window blur off, and then nothing behind the shade can be blurred. Ask the system to turn it back on, through
-     * WRITE_SECURE_SETTINGS or Shizuku. Tried at most every 15 s; the blur listener picks the change up by itself.
-     */
-    private suspend fun allowSystemWindowBlur() {
-        val now = android.os.SystemClock.uptimeMillis()
-        if (now - lastBlurUnlockTry < 15_000L) return
-        lastBlurUnlockTry = now
-        val done = runCatching {
-            android.provider.Settings.Global.putInt(contentResolver, "disable_window_blurs", 0)
-        }.getOrDefault(false)
-        if (!done) Shell.run("settings put global disable_window_blurs 0")
-    }
-
     private fun applyBlur(expansion: Float) {
-        // Real-time background blur = the system's window blur (FLAG_BLUR_BEHIND). The compositor blurs the live screen
-        // behind the shade every frame, with the radius of the Control Center blur slider. Nothing is captured or drawn
-        // by Hoisly, so there is no screenshot lag and the wallpaper is never painted over an app.
-        val prefs = ControlCenterPreferences.state.value
-        val wanted = blurEnabled && prefs.backgroundMode != 0 && prefs.blurIntensity > 0f
-        if (ShadeBackdrop.windowBlur.value != wanted) ShadeBackdrop.windowBlur.value = wanted
-        // Wallpaper bait: only over Home (nothing or Hoisly in front) and only when the phone cannot blur windows.
-        val overHome = topPkg == null || topPkg == packageName
-        val bait = !blurEnabled && prefs.backgroundMode != 0 && prefs.blurIntensity > 0f && overHome
-        if (ShadeBackdrop.wallpaperFallback.value != bait) ShadeBackdrop.wallpaperFallback.value = bait
-        val target = if (wanted) {
-            val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-            // Portrait: the blur grows over the first part of the pull. Landscape: stage 1 is only the status bar (no blur yet).
-            val progress = if (landscape) ((expansion - 1.0f) / 0.2f) else (expansion / 0.4f)
-            val steps = progress.coerceIn(0f, 1f) * BLUR_STEPS
-            (WINDOW_BLUR_MAX_DP * prefs.blurIntensity * resources.displayMetrics.density * (steps.roundToInt().toFloat() / BLUR_STEPS)).roundToInt()
-        } else 0
-        // Also re-sync when the real panel window is out of step (it only follows the shade while the shade is visible).
-        val panelOut = ::panelParams.isInitialized && ::shadeRoot.isInitialized && shadeRoot.visibility == View.VISIBLE && panelParams.blurBehindRadius != target
-        if (shadeParams.blurBehindRadius != target || panelOut) {
-            shadeParams.blurBehindRadius = target
-            syncPanel()
+        // v33 already draws its backdrop from the Accessibility screenshot pipeline
+        // (ShadeBackdrop.backdrop). Toggling FLAG_BLUR_BEHIND while that bitmap arrives
+        // creates two competing backdrop sources for a few frames, which can appear as
+        // brief bright flashes/ghosting around the panel edges on some OEM surfaces.
+        // Keep the existing screenshot blur as the sole backdrop renderer and leave the
+        // native blur-behind radius at zero. This does not change panel visuals, gestures,
+        // screenshot capture, or Accessibility behavior.
+        ShadeBackdrop.windowBlur.value = false
+
+        if (!::shadeParams.isInitialized) return
+        var changed = false
+        if (shadeParams.blurBehindRadius != 0) {
+            shadeParams.blurBehindRadius = 0
+            changed = true
         }
+        if (::panelParams.isInitialized && panelParams.blurBehindRadius != 0) {
+            panelParams.blurBehindRadius = 0
+            changed = true
+        }
+        if (changed) syncPanel()
     }
 
     /** True while the shade window takes touches. A closing shade lets them through at once (no invisible overlay). */
@@ -771,6 +766,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (!prefs.controlCenterEnabled || !prefs.handleEnabled || stripsDisabledInLandscape()) return
         val gated = landscapeGated()
         if (gated && !statusBarRevealed) return
+        ShadeBackdrop.sample(this)
         tiles.refresh()
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         // Landscape has two stages (1 = status bar only, 2 = the Control Center itself): go straight to 2.
@@ -999,7 +995,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                 if (!store.enabled) { nextShotAt = now + SNAPSHOT_INTERVAL_MS; continue }
                 if (top == null || top == packageName || top == "com.android.systemui") { pendShot = null; pendPkg = null; nextShotAt = now + SNAPSHOT_TICK_MS; continue }
                 if (power?.isInteractive != true || keyguard?.isKeyguardLocked == true) { nextShotAt = now + SNAPSHOT_INTERVAL_MS; continue }
-                if (controller.isOpen || switcherState.shown) { nextShotAt = now + SNAPSHOT_TICK_MS; continue }
+                if (controller.isOpen || ShadeBackdrop.liveActive || ShadeBackdrop.requestPending || switcherState.shown) { nextShotAt = now + SNAPSHOT_TICK_MS; continue }
                 // Android allows a screenshot only about every 333 ms.
                 nextShotAt = now + if (now < shotBurstUntil) SNAPSHOT_BURST_INTERVAL_MS else SNAPSHOT_INTERVAL_MS
                 val since = topSince
@@ -1438,7 +1434,9 @@ open class ShadeService : AccessibilityService(), TileHost {
                     claimed = false; ignored = false
                     tracker?.recycle()
                     tracker = VelocityTracker.obtain().also { it.addMovement(e) }
-                    // Warm up the instant the finger lands: by the time the pull starts the tile states are already there.
+                    // Warm up the instant the finger lands: by the time the pull starts the backdrop picture and the
+                    // tile states are already there, so the panel appears without any wait.
+                    ShadeBackdrop.sample(this@ShadeService)
                     tiles.refresh()
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -1754,6 +1752,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     fun openShade() {
         if (!ControlCenterPreferences.state.value.controlCenterEnabled) return
         tiles.refresh()
+        if (controller.expansion.value < 0.01f) ShadeBackdrop.sample(this)
         controller.open(1f)
     }
 

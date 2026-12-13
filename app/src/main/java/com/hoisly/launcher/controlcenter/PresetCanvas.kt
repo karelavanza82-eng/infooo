@@ -82,15 +82,15 @@ internal fun PresetCanvas(
                     val ui = id?.let { states[it] }
                     if (id != null && ui != null) {
                         if (item.kind == ItemKind.Pill) {
-                            IosPill(ui, { actions.onTile(id) }, { actions.onLongTile(id) }, Modifier.at(item.x, item.y, item.w, item.h).tileBounce(index, page))
+                            IosPill(ui, { actions.onTile(id) }, { actions.onLongTile(id) }, Modifier.at(item.x, item.y, item.w, item.h))
                         } else {
-                            IosCircle(ui, item.w.u, { actions.onTile(id) }, { actions.onLongTile(id) }, Modifier.offset(item.x.u, item.y.u).tileBounce(index, page))
+                            IosCircle(ui, item.w.u, { actions.onTile(id) }, { actions.onLongTile(id) }, Modifier.offset(item.x.u, item.y.u))
                         }
                     }
                 }
-                ItemKind.Connectivity -> ConnectivityCluster(states, actions, Modifier.at(item.x, item.y, item.w, item.h).tileBounce(index, page))
-                ItemKind.MediaWide -> IosMediaCard(media, host, Modifier.at(item.x, item.y, item.w, item.h).tileBounce(index, page))
-                ItemKind.MediaCompact -> IosMediaCompact(media, host, Modifier.at(item.x, item.y, item.w, item.h).tileBounce(index, page))
+                ItemKind.Connectivity -> ConnectivityCluster(states, actions, Modifier.at(item.x, item.y, item.w, item.h))
+                ItemKind.MediaWide -> IosMediaCard(media, host, Modifier.at(item.x, item.y, item.w, item.h))
+                ItemKind.MediaCompact -> IosMediaCompact(media, host, Modifier.at(item.x, item.y, item.w, item.h))
                 ItemKind.Brightness, ItemKind.Volume -> Unit // drawn together below
             }
         }
@@ -98,8 +98,8 @@ internal fun PresetCanvas(
         val v = preset.items.firstOrNull { it.kind == ItemKind.Volume && it.page == page }
         if (b != null && v != null) {
             Sliders(
-                brightnessModifier = Modifier.at(b.x, b.y, b.w, b.h).tileBounce(preset.items.size, page),
-                volumeModifier = Modifier.at(v.x, v.y, v.w, v.h).tileBounce(preset.items.size + 1, page),
+                brightnessModifier = Modifier.at(b.x, b.y, b.w, b.h),
+                volumeModifier = Modifier.at(v.x, v.y, v.w, v.h),
                 preview = !liveSliders,
                 heightU = b.h,
             )

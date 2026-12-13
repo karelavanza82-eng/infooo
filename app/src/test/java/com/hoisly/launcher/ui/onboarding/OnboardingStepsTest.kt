@@ -2,11 +2,11 @@ package com.hoisly.launcher.ui.onboarding
 
 import com.hoisly.launcher.ui.onboarding.OnboardingMode.FinishSetup
 import com.hoisly.launcher.ui.onboarding.OnboardingMode.Full
+import com.hoisly.launcher.ui.onboarding.OnboardingStep.Appearance
 import com.hoisly.launcher.ui.onboarding.OnboardingStep.DefaultHome
 import com.hoisly.launcher.ui.onboarding.OnboardingStep.Hello
 import com.hoisly.launcher.ui.onboarding.OnboardingStep.Privacy
 import com.hoisly.launcher.ui.onboarding.OnboardingStep.Language
-import com.hoisly.launcher.ui.onboarding.OnboardingStep.Preparing
 import com.hoisly.launcher.ui.onboarding.OnboardingStep.WallpaperAccess
 import com.hoisly.launcher.ui.onboarding.OnboardingStep.Welcome
 import org.junit.Assert.assertEquals
@@ -35,8 +35,9 @@ class OnboardingStepsTest {
         val steps = onboardingSteps(fresh.copy(isDefaultHome = true), Full)
         assertEquals(Privacy, nextStep(Language, steps))
         assertEquals(WallpaperAccess, nextStep(Privacy, steps))
-        assertEquals(Preparing, nextStep(WallpaperAccess, steps))
-        assertEquals(Welcome, nextStep(Preparing, steps))
+        assertEquals(Appearance, nextStep(WallpaperAccess, steps))
+        assertEquals(Welcome, nextStep(Appearance, steps))
+        assertEquals(WallpaperAccess, previousStep(Appearance, steps))
         assertEquals(Privacy, previousStep(WallpaperAccess, steps))
         assertEquals(Language, previousStep(Privacy, steps))
         assertNull(nextStep(Welcome, steps))
@@ -47,18 +48,6 @@ class OnboardingStepsTest {
         val steps = onboardingSteps(fresh, Full)
         assertNull(previousStep(Language, steps))
         assertNull(previousStep(Hello, steps))
-    }
-
-    @Test
-    fun noWayBackOnceTheHomeScreenIsBeingInstalled() {
-        val steps = onboardingSteps(fresh, Full)
-        assertNull(previousStep(Preparing, steps))
-        assertNull(previousStep(Welcome, steps))
-    }
-
-    @Test
-    fun finishSetupNeverShowsTheFactoryInstall() {
-        assertFalse(Preparing in onboardingSteps(fresh, FinishSetup))
     }
 
     @Test
@@ -75,7 +64,7 @@ class OnboardingStepsTest {
         val refused = onboardingSteps(fresh, Full)
         assertEquals(DefaultHome, resolveStep(DefaultHome, refused))
         val accessGiven = onboardingSteps(fresh.copy(hasWallpaperAccess = true), Full)
-        assertEquals(Preparing, resolveStep(WallpaperAccess, accessGiven))
+        assertEquals(Appearance, resolveStep(WallpaperAccess, accessGiven))
     }
 
     @Test

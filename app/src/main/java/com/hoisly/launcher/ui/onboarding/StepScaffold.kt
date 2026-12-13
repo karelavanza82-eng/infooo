@@ -1,9 +1,5 @@
 package com.hoisly.launcher.ui.onboarding
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,8 +7,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,13 +23,12 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -58,89 +52,56 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hoisly.launcher.ui.theme.LocalAccent
 import com.hoisly.launcher.R
 import com.hoisly.launcher.ui.settings.SettingsStyle
 import com.hoisly.launcher.ui.shape.SquircleShape
-import com.hoisly.launcher.ui.theme.LocalAccent
-import kotlinx.coroutines.delay
 
 /** Sizes and colors of the setup screens (iOS Setup Assistant proportions). */
 internal object OnboardingStyle {
-    /** Setup Assistant is black: the factory wallpaper only appears once the Home Screen is installed. */
+    /** Behind the wallpaper while it decodes. */
     val Background = Color.Black
-    val SideMargin = 28.dp
-    val BottomMargin = 18.dp
-    val ButtonHeight = 54.dp
+    val SideMargin = 24.dp
+    val BottomMargin = 16.dp
+    val ButtonHeight = 50.dp
     val LinkHeight = 44.dp
     val BackHeight = 44.dp
-    val GlyphTile = 88.dp
-    val GlyphSize = 46.dp
+    val GlyphSize = 64.dp
     val LogoSize = 96.dp
-    val HeaderTop = 28.dp
-    val WelcomeTitleSize = 38.sp
-    val TitleSize = 32.sp
+    val HeaderTop = 32.dp
+    val WelcomeTitleSize = 34.sp
+    val TitleSize = 30.sp
     val BodySize = 17.sp
-    /** Gold of the factory wallpaper, used for the soft light behind Hello and Welcome. */
-    val Gold = Color(0xFFD9BE72)
-    val GoldDeep = Color(0xFF9A7324)
-    /** Press feedback of the buttons: shrinks a little and springs back. */
-    const val PRESS_SCALE = 0.965f
-    /** Spring of the content that rises into place when a step appears. */
-    const val REVEAL_DAMPING = 0.74f
-    const val REVEAL_STIFFNESS = 170f
-    const val REVEAL_STAGGER_MS = 70L
+    /** Darkening of the filled button while pressed. */
+    val PressedScrim = Color.Black.copy(alpha = 0.22f)
+    /** Wallpaper darkening: light while "hello" is written, deeper once there is text to read. */
+    const val DIM_HELLO = 0.22f
+    const val DIM_STEPS = 0.50f
+    const val DIM_MS = 700
 }
 
 /**
- * The setup's one fixed backdrop, under every step. Black with a soft gold light (the colour of the factory
- * wallpaper); once the Home Screen is installed [wallpaper] fades the real wallpaper in, which is the look
- * the phone will have the moment Get Started is tapped. The steps slide over it and stay transparent.
- *
- * All values are read in the draw phase: animating them never recomposes.
+ * The setup's one fixed backdrop: the HD wallpaper, under every step. The steps slide over it and stay
+ * transparent, so nothing is repainted or cross-faded between screens (like the iPhone's setup).
  */
 @Composable
-internal fun OnboardingBackground(glow: () -> Float, wallpaper: () -> Float, modifier: Modifier = Modifier) {
+internal fun OnboardingBackground(dim: () -> Float, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().background(OnboardingStyle.Background)) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    val g = glow().coerceIn(0f, 1f)
-                    if (g <= 0f) return@drawBehind
-                    drawRect(
-                        Brush.radialGradient(
-                            listOf(OnboardingStyle.Gold.copy(alpha = 0.42f * g), Color.Transparent),
-                            center = Offset(size.width * 0.5f, size.height * 0.02f),
-                            radius = size.maxDimension * 0.62f,
-                        ),
-                    )
-                    drawRect(
-                        Brush.radialGradient(
-                            listOf(OnboardingStyle.GoldDeep.copy(alpha = 0.30f * g), Color.Transparent),
-                            center = Offset(size.width * 0.9f, size.height * 0.98f),
-                            radius = size.maxDimension * 0.55f,
-                        ),
-                    )
-                },
-        )
         Image(
             painterResource(R.drawable.onboarding_wallpaper),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = wallpaper().coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxSize(),
         )
-        // Keeps the white text readable over the bright wallpaper once it is shown.
+        // Read in the draw phase: animating the dim only redraws this layer.
         Box(
             Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    val w = wallpaper().coerceIn(0f, 1f)
-                    if (w <= 0f) return@drawBehind
+                    val d = dim()
                     drawRect(
                         Brush.verticalGradient(
-                            listOf(Color.Black.copy(alpha = 0.22f * w), Color.Black.copy(alpha = 0.55f * w)),
+                            listOf(Color.Black.copy(alpha = d * 0.7f), Color.Black.copy(alpha = (d * 1.25f).coerceAtMost(0.8f))),
                         ),
                     )
                 },
@@ -154,9 +115,8 @@ private const val ICON_LAYER_RATIO = 108f / 72f
 /**
  * Common frame of a setup step: "Back" at the top left (when there is a step to go back to), a glyph or
  * live preview ([header]), title, one line of why, optional [body], then the main button with an optional
- * "Not Now" link under it. Header, title, subtitle and body rise into place one after another with a soft
- * spring. The middle scrolls (large font scales); the buttons stay above the navigation bar.
- * Transparent: the backdrop is drawn once behind the whole flow by [OnboardingBackground].
+ * "Not Now" link under it. The middle scrolls (large font scales); the buttons stay above the navigation bar.
+ * Transparent: the wallpaper is drawn once behind the whole flow by [OnboardingBackground].
  */
 @Composable
 internal fun StepScaffold(
@@ -186,45 +146,18 @@ internal fun StepScaffold(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(OnboardingStyle.HeaderTop))
-            Box(Modifier.reveal(0), contentAlignment = Alignment.Center) { header() }
-            Spacer(Modifier.height(26.dp))
-            StepTitle(title, modifier = Modifier.reveal(1))
+            header()
+            Spacer(Modifier.height(24.dp))
+            StepTitle(title)
             if (subtitle != null) {
                 Spacer(Modifier.height(12.dp))
-                Text(
-                    subtitle,
-                    color = SettingsStyle.SecondaryText,
-                    fontSize = OnboardingStyle.BodySize,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.reveal(2),
-                )
+                Text(subtitle, color = SettingsStyle.SecondaryText, fontSize = OnboardingStyle.BodySize, textAlign = TextAlign.Center)
             }
             Spacer(Modifier.height(28.dp))
-            Column(Modifier.fillMaxWidth().reveal(3), horizontalAlignment = Alignment.CenterHorizontally) { body() }
+            body()
             Spacer(Modifier.height(24.dp))
         }
         BottomButtons(primaryText, onPrimary, primaryEnabled = primaryEnabled, secondaryText = secondaryText, onSecondary = onSecondary)
-    }
-}
-
-/**
- * Rises into place (alpha + a short rise that springs a little past its spot) [index] beats after the step
- * appeared. One-shot: nothing keeps running once it settles.
- */
-@Composable
-internal fun Modifier.reveal(index: Int, rise: Dp = 30.dp): Modifier {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        delay(index * OnboardingStyle.REVEAL_STAGGER_MS + 60L)
-        progress.animateTo(
-            1f,
-            spring(OnboardingStyle.REVEAL_DAMPING, OnboardingStyle.REVEAL_STIFFNESS, visibilityThreshold = 0.002f),
-        )
-    }
-    return graphicsLayer {
-        val p = progress.value
-        alpha = (p * 1.8f).coerceIn(0f, 1f)
-        translationY = (1f - p) * rise.toPx()
     }
 }
 
@@ -234,7 +167,7 @@ internal fun StepTitle(text: String, modifier: Modifier = Modifier, size: TextUn
         text,
         color = Color.White,
         fontSize = size,
-        lineHeight = size * 1.14f,
+        lineHeight = size * 1.15f,
         fontWeight = FontWeight.Bold,
         textAlign = TextAlign.Center,
         modifier = modifier,
@@ -266,30 +199,21 @@ internal fun BottomButtons(
     }
 }
 
-/** iOS filled button: full width, capsule, accent colour; it presses in and springs back. */
+/** iOS filled button: full width, capsule, accent color, darkens while pressed. */
 @Composable
 internal fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        if (pressed) OnboardingStyle.PRESS_SCALE else 1f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "primaryPress",
-    )
     Box(
         modifier
             .fillMaxWidth()
             .heightIn(min = OnboardingStyle.ButtonHeight)
-            .graphicsLayer {
-                alpha = if (enabled) 1f else 0.4f
-                scaleX = scale
-                scaleY = scale
-            }
+            .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .clip(CircleShape)
             .background(LocalAccent.current.primary)
             .drawWithContent {
                 drawContent()
-                if (pressed) drawRect(Color.Black.copy(alpha = 0.18f))
+                if (pressed) drawRect(OnboardingStyle.PressedScrim)
             }
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -342,22 +266,10 @@ internal fun BackButton(onBack: (() -> Unit)?) {
     }
 }
 
-/**
- * Big glyph on top of a step: a white symbol on a coloured squircle tile, like the large icons of the
- * iOS setup screens.
- */
+/** Large accent glyph on top of a step, like the SF Symbols of the iOS setup screens. */
 @Composable
 internal fun StepGlyph(icon: ImageVector) {
-    val accent = LocalAccent.current.primary
-    Box(
-        Modifier
-            .size(OnboardingStyle.GlyphTile)
-            .clip(SquircleShape)
-            .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.95f), accent.copy(alpha = 0.62f)))),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(OnboardingStyle.GlyphSize))
-    }
+    Icon(icon, contentDescription = null, tint = LocalAccent.current.primary, modifier = Modifier.size(OnboardingStyle.GlyphSize))
 }
 
 /** The app icon artwork (its full-bleed foreground layer) in the squircle of home screen icons. */

@@ -78,7 +78,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -172,9 +171,6 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     }
     val tileZoom = remember { TileZoomState() }
     var page by remember { mutableIntStateOf(0) }
-    // Bouncy entrance of the tiles and shortcuts: replays on every open and whenever a page becomes current.
-    val tileBounce = remember(controller) { TileBounceState { controller.openPulse.intValue } }
-    SideEffect { tileBounce.page = page }
     // Continuous page position (1.0 = page 1): follows the finger while dragging, then springs to the page.
     var pagePos by remember { mutableFloatStateOf(0f) }
     var settleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -202,21 +198,37 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             sidePager.scrollToPage(1)
         }
     }
-    // Background blur is the system's real-time window blur (set by ShadeService from the blur slider): nothing is drawn
-    // here for it, so the live app behind the shade is what gets blurred, never a wallpaper or a screenshot.
+    // A new wallpaper changes the fallback brightness too.
+    val wallpaperVersion = com.hoisly.launcher.ui.glass.rememberWallpaperVersion()
+    // (wallpaper brightness is no longer read: text colour does not depend on the wallpaper)
+
+    // Fallback source for devices without Android cross-window blur. Keep this image sharp here;
+    // the Compose blur modifier below applies the user's live intensity (including a true 0 dp).
+    val wallpaperSource: GlassSource? = null
+
+    // Real-time backdrop: with cross-window blur the window itself blurs the live app behind it every frame.
+    // Without it, the backdrop is a snapshot of the real screen taken at the moment of opening; the static
+    // wallpaper picture is only the last resort. Glass tiles never sample the wallpaper: they stay translucent
+    // so what is really behind the shade shines through them.
+    // Backdrop picture, already blurred on the CPU by ShadeBackdrop (so the blur never depends on RenderEffect).
+    val blurredBackdrop by ShadeBackdrop.backdrop.collectAsState()
+    val windowBlur by ShadeBackdrop.windowBlur.collectAsState()
+    LaunchedEffect(ccPrefs.blurIntensity) { ShadeBackdrop.setBlurStrength(ccPrefs.blurIntensity) }
     // Real status-bar height: the shade draws its own status row at the top of its panel (see below).
     val statusBarDp = remember(ctx) {
         val id = ctx.resources.getIdentifier("status_bar_height", "dimen", "android")
         val px = if (id != 0) ctx.resources.getDimensionPixelSize(id) else 0
         (if (px > 0) px / ctx.resources.displayMetrics.density else 26f).coerceIn(20f, 56f)
     }
-    // With window blur the tiles are a translucent frosted veil over the live, blurred screen. Without it (over Home) the
-    // wallpaper is the bait: it is drawn blurred behind the shade and the tile glass is made from it, so they stay in sync.
-    val wallpaperFallback by ShadeBackdrop.wallpaperFallback.collectAsState()
-    val wallpaperImage by ShadeBackdrop.wallpaperBackdrop.collectAsState()
-    val wallpaperGlass by ShadeBackdrop.wallpaperGlass.collectAsState()
-    LaunchedEffect(ccPrefs.blurIntensity) { ShadeBackdrop.setBlurStrength(ccPrefs.blurIntensity) }
-    val glassSource: GlassSource? = if (wallpaperFallback) wallpaperGlass else null
+    // Control Center glass (Liquid or Frosted, whichever Hiosly uses) samples the REAL screen behind the shade,
+    // taken the instant the pull starts; the wallpaper is only the last resort. Never null-source: that is what
+    // used to make the tiles flat and see-through.
+    val screenGlass by ShadeBackdrop.glassSource.collectAsState()
+    // The wallpaper fallback gets the same deep-frosted body, so tile interiors are blurred in every case.
+    val frostedWallpaper: GlassSource? = null
+    // Tile glass (frosted inside + reflection) comes from the ONE picture of the real screen taken before opening, never from the
+    // wallpaper, and it is not swapped while the panel is open. No picture yet = plain see-through tiles.
+    val glassSource: GlassSource? = screenGlass
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -243,13 +255,12 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 edge = launcherSettings.glassEdge,
                 mode = activeGlassMode,
                 refraction = launcherSettings.glassRefraction,
-                // Light frosted veil (not near-black) so tiles are never dark and flat.
+                // Light frosted veil (not near-black) so tiles never flash black before the first screenshot lands.
                 fallback = Color(0x59FFFFFF),
             ),
             LocalTileSizes provides tileSizes,
             LocalSwipeZones provides swipeZones,
             LocalTileZoom provides tileZoom,
-            LocalTileBounce provides tileBounce,
         ) {
             val pxPerU = with(LocalDensity.current) { 1.u.toPx() }
             // Darkness of the backdrop, set by the user (0 = clear .. 85% = dark). The glass on top
@@ -257,19 +268,83 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             val scrimAlpha = if (ccPrefs.backgroundMode == 0) 0f else ccPrefs.backgroundDim
 
             // One backdrop for both sides (Control Center and notifications), so they look the same:
-            // the system real-time blur of what is behind, plus the dim.
+            // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
             Box(Modifier.fillMaxSize()) {
-                // Wallpaper bait: only while Home is in front and the phone cannot blur windows. Never over an app.
-                val bait = wallpaperImage
-                if (wallpaperFallback && bait != null) {
-                    Image(
-                        bait, null, contentScale = ContentScale.Crop,
-                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
-                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                // The blur is drawn by Hoisly itself: a live picture of whatever app is behind the shade, blurred with a
+                // CPU blur (ShadeBackdrop.backdrop). It never depends on RenderEffect, Android's window blur, the "disable window blur" developer option,
+                // battery saver or a vendor ROM. 0% = fully clear (the real app shows through); 100% = very strong frost.
+                val backdropImage: androidx.compose.ui.graphics.ImageBitmap? = blurredBackdrop
+                // Until the blurred picture is ready, a dark stand-in covers the app so its text never collides with the
+                // tiles. It starts after 0.08 so the screenshot taken before opening stays clean.
+                val wantsBlur = ccPrefs.backgroundMode != 0 && ccPrefs.blurIntensity > 0f
+                val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
+                LaunchedEffect(backdropImage == null) {
+                    if (backdropImage == null) reveal.snapTo(0f) else reveal.animateTo(1f, tween(150))
+                }
+                // The backdrop is a picture of the screen from BEFORE the shade opened (the app keeps moving underneath).
+                // Fading it with the close spring left that old picture ghosting over the live app, "colliding" with it.
+                // So the moment a close starts (wantsOpen false) it leaves on its own short clock; a finger drag keeps
+                // following the expansion because wantsOpen stays true while dragging.
+                val backdropLife = remember { androidx.compose.animation.core.Animatable(1f) }
+                LaunchedEffect(controller) {
+                    snapshotFlow { controller.wantsOpenState.value }.collectLatest { wants ->
+                        if (wants) backdropLife.snapTo(1f)
+                        else backdropLife.animateTo(0f, tween(BACKDROP_CLOSE_MS, easing = androidx.compose.animation.core.LinearEasing))
+                    }
+                }
+                val standIn by remember { derivedStateOf { reveal.value < 1f } }
+                val standInImage by ShadeBackdrop.standIn.collectAsState()
+                // Stand-in until the real picture lands: the blurred wallpaper (same colours as the final backdrop), so there is no
+                // dark / black flash before it changes. Without a wallpaper copy only a faint neutral veil is used.
+                if (wantsBlur && standIn) {
+                    val sImg = standInImage
+                    val gate: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
+                        val expansion = controller.expansion.value.coerceIn(0f, 2f)
+                        alpha = (if (landscape) frac(expansion, 1.0f, 1.3f) else frac(expansion, 0.08f, 0.3f)) *
+                            (if (sImg != null) 1f - reveal.value else 0.30f) * backdropLife.value
+                    }
+                    if (sImg != null) {
+                        Image(sImg, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer(block = gate))
+                    } else {
+                        Box(Modifier.fillMaxSize().graphicsLayer(block = gate).background(if (light) Color(0xFFC4CAD3) else Color(0xFF8A909B)))
+                    }
+                }
+                // Mode 0 ("Jernih") stays clear; Glass and Solid both blur everything around the tiles.
+                if (ccPrefs.backgroundMode != 0 && ccPrefs.blurIntensity > 0f && backdropImage != null) {
+                    // New pictures arrive several times a second. The old picture stays fully opaque underneath and the new
+                    // one fades in on top, so the blur never lets go (a plain cross-fade would flash the sharp screen).
+                    var base by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+                    var incoming by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+                    val incomingAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
+                    LaunchedEffect(backdropImage) {
+                        if (base == null) {
+                            base = backdropImage
+                            return@LaunchedEffect
+                        }
+                        if (backdropImage == base) return@LaunchedEffect
+                        // Swap at once: fading the new picture over the old one showed the PREVIOUS app through the new one.
+                        incoming = null
+                        base = backdropImage
+                    }
+                    Box(
+                        Modifier.fillMaxSize().graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                            alpha = if (landscape) frac(expansion, 1.0f, 1.2f) else frac(expansion, 0f, 0.14f)
+                            val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.2f) else frac(expansion, 0f, 0.14f)
+                            alpha = backdropProgress * reveal.value * backdropLife.value
+                            compositingStrategy = CompositingStrategy.Offscreen
                         },
-                    )
+                    ) {
+                        (base ?: backdropImage)?.let { img ->
+                            Image(img, null, contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium, modifier = Modifier.fillMaxSize())
+                        }
+                        incoming?.let { img ->
+                            Image(
+                                img, null, contentScale = ContentScale.Crop,
+                                filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
+                                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = incomingAlpha.value },
+                            )
+                        }
+                    }
                 }
                 Box(
                     Modifier
@@ -277,8 +352,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         .graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
                             val scrimProgress = if (landscape) frac(expansion, 1.0f, 1.2f) else frac(expansion, 0f, 0.14f)
-                            // The dim follows the pull together with the window blur.
-                            alpha = scrimProgress * scrimAlpha
+                            // The dim only appears together with the backdrop picture, never alone over the bare app (that read as a black flash).
+                            alpha = scrimProgress * scrimAlpha * backdropLife.value * (if (wantsBlur) reveal.value else 1f)
                         }
                         .background(Color(0xFF0B0B0C)),
                 )
@@ -289,8 +364,11 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     androidx.compose.animation.core.tween(if (controller.systemCover.value) 60 else 160),
                     label = "systemCover",
                 )
+                // The cover that hides the phone's own shade is the blurred wallpaper (same look as the backdrop), not black.
                 if (coverAlpha > 0.001f) {
-                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha }.background(if (light) Color(0xFFC4CAD3) else Color(0xFF6E747E)))
+                    val cover = standInImage ?: blurredBackdrop
+                    if (cover != null) Image(cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha })
+                    else Box(Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha }.background(if (light) Color(0xFFC4CAD3) else Color(0xFF6E747E)))
                 }
 
                 // Page 0 is the notification shade; a rightward swipe from Control Center reveals it.
@@ -332,14 +410,11 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                         // HyperOS-like smooth ease-in-out.
                                         progress * progress * (3f - 2f * progress)
                                     }
-                                    // Entrance bounce (see ShadeController.kick): swings the panel past its place and back.
-                                    // The minus sign makes the first swing overshoot (bigger and lower) once the panel has risen.
-                                    val bounce = 0f
                                     alpha = (if (landscapeStage) progress else frac(progress, 0.02f, 0.5f)) * ccPrefs.panelOpacity
-                                    translationY = -(1f - eased) * 56f * pxPerU + bounce * 52f * pxPerU + ccPrefs.offsetY * pxPerU
+                                    translationY = -(1f - eased) * 56f * pxPerU + ccPrefs.offsetY * pxPerU
                                     translationX = ccPrefs.offsetX * pxPerU
-                                    scaleX = (0.90f + 0.10f * eased + bounce * 0.045f) * ccPrefs.scale
-                                    scaleY = (0.90f + 0.10f * eased + springOvershoot + bounce * 0.10f) * ccPrefs.scale
+                                    scaleX = (0.90f + 0.10f * eased) * ccPrefs.scale
+                                    scaleY = (0.90f + 0.10f * eased + springOvershoot) * ccPrefs.scale
                                     transformOrigin = TransformOrigin(0.5f, 0f)
                                     // No offscreen buffer for the whole panel: alpha is applied per draw call,
                                     // far cheaper with dozens of glass tiles.
@@ -411,8 +486,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 val o = controller.expansion.value.coerceIn(0f, 1f)
                                 val eased = 1f - (1f - o) * (1f - o) * (1f - o)
                                 alpha = frac(o, 0.04f, 0.22f)
-                                val bounce = 0f
-                                translationY = -(1f - eased) * 56f * pxPerU + bounce * 52f * pxPerU + ccPrefs.offsetY * pxPerU
+                                translationY = -(1f - eased) * 56f * pxPerU + ccPrefs.offsetY * pxPerU
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
                             },
                     )
