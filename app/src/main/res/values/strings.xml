@@ -595,7 +595,7 @@
     <string name="widget_agenda_empty">No events</string>
     <string name="widget_style_forest">Forest</string>
     <string name="grid_section_widgets">Widgets</string>
-    <string name="grid_section_icons">Icons</string>
+    <string name="grid_section_icons">Grid: icons &amp; widgets (one setting)</string>
     <string name="grid_from_status_bar">Distance from status bar</string>
     <string name="grid_widget_gap">Gap between widgets</string>
     <string name="grid_widget_row_height">Widget row height</string>

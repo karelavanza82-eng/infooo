@@ -304,12 +304,8 @@ class LauncherSettings private constructor(context: Context) {
         gridAlignment = prefs.getString(KEY_GRID_ALIGNMENT, null)
             ?.let { name -> GridAlignment.entries.firstOrNull { it.name == name } }
             ?: Defaults.gridAlignment,
-        widgetGrid = WidgetGridPrefs(
-            side = prefs.getFloat(KEY_WGRID_SIDE, -1f).takeIf { it >= 0f }?.dp,
-            top = prefs.getFloat(KEY_WGRID_TOP, -1f).takeIf { it >= 0f }?.dp,
-            gap = prefs.getFloat(KEY_WGRID_GAP, 0f).dp,
-            rowHeight = prefs.getFloat(KEY_WGRID_ROW_HEIGHT, -1f).takeIf { it >= 0f }?.dp,
-        ),
+        // Widgets follow the icon grid (one setting); the old separate widget_grid_* values are ignored.
+        widgetGrid = WidgetGridPrefs(),
         layoutLocked = prefs.getBoolean(KEY_LAYOUT_LOCKED, Defaults.layoutLocked),
         pageTransition = prefs.getString(KEY_TRANSITION, null)
             ?.let { name -> PageTransition.entries.firstOrNull { it.name == name } }

@@ -349,7 +349,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     Box(
                         Modifier.fillMaxSize().graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                            val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.2f) else maxOf(frac(expansion, 0f, 0.14f), frac(controller.entrance.value, 0f, 0.22f))
+                            val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.2f) else maxOf(frac(expansion, 0f, 0.012f), frac(controller.entrance.value, 0f, 0.02f))
                             alpha = backdropProgress * reveal.value * backdropLife.value
                             compositingStrategy = CompositingStrategy.Offscreen
                         },
@@ -371,7 +371,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         .fillMaxSize()
                         .graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                            val scrimProgress = if (landscape) frac(expansion, 1.0f, 1.2f) else maxOf(frac(expansion, 0f, 0.14f), frac(controller.entrance.value, 0f, 0.22f))
+                            val scrimProgress = if (landscape) frac(expansion, 1.0f, 1.2f) else maxOf(frac(expansion, 0f, 0.012f), frac(controller.entrance.value, 0f, 0.02f))
                             // The dim only appears together with the backdrop picture, never alone over the bare app (that read as a black flash).
                             alpha = scrimProgress * scrimAlpha * backdropLife.value * (if (wantsBlur) reveal.value else 1f)
                         }

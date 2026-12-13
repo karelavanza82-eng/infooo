@@ -99,39 +99,6 @@ fun GridSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         }
         item { Spacer(Modifier.height(20.dp)) }
 
-        // Widgets: their own sides, distance from the status bar, gap between widgets, row height, gap down to the icons.
-        item {
-            FoldCard(stringResource(R.string.grid_section_widgets)) {
-                MarginRow(stringResource(R.string.grid_margin_side), draft.widgets.side ?: draft.margins.side, Tokens.GridSideMarginMax) {
-                    update(draft.copy(widgets = draft.widgets.copy(side = it)))
-                }
-                MarginRow(stringResource(R.string.grid_from_status_bar), draft.widgets.top ?: draft.margins.top, Tokens.GridVerticalMarginMax) {
-                    update(draft.copy(widgets = draft.widgets.copy(top = it)))
-                }
-                MarginRow(stringResource(R.string.grid_widget_gap), draft.widgets.gap, WidgetGridPrefs.MAX_GAP) {
-                    update(draft.copy(widgets = draft.widgets.copy(gap = it)))
-                }
-                // 0 = automatic (the height of an icon row); from the minimum up it is the row height in dp.
-                val auto = stringResource(R.string.grid_auto)
-                val rowHeight = draft.widgets.rowHeight
-                SliderRow(
-                    title = stringResource(R.string.grid_widget_row_height),
-                    value = rowHeight?.value ?: 0f,
-                    valueText = rowHeight?.let { "${it.value.roundToInt()} dp" } ?: auto,
-                    onValueChange = { v ->
-                        val next = if (v < WidgetGridPrefs.MIN_ROW_HEIGHT.value) null else v.roundToInt().dp
-                        update(draft.copy(widgets = draft.widgets.copy(rowHeight = next)))
-                    },
-                    onValueChangeFinished = {},
-                    valueRange = 0f..WidgetGridPrefs.MAX_ROW_HEIGHT.value,
-                )
-                MarginRow(stringResource(R.string.grid_widgets_to_icons), draft.margins.bottom, Tokens.GridVerticalMarginMax) {
-                    update(draft.copy(margins = draft.margins.copy(bottom = it)))
-                }
-            }
-        }
-        item { Spacer(Modifier.height(14.dp)) }
-
         // Icons: columns and rows of the grid, their own sides, distance from the status bar and row gap.
         item {
             FoldCard(stringResource(R.string.grid_section_icons)) {
@@ -183,7 +150,7 @@ fun GridSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
 /** A card that is folded by default; its title row has an arrow that opens it (like the status bar settings). */
 @Composable
 private fun FoldCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    var open by rememberSaveable(title) { mutableStateOf(false) }
+    var open by rememberSaveable(title) { mutableStateOf(true) }
     val rotation by animateFloatAsState(if (open) 180f else 0f, tween(280), label = "gridArrow")
     SettingsCard {
         Row(

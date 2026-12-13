@@ -78,7 +78,9 @@ fun widgetBodySize(slot: DpSize, span: Span, square: Boolean, iconSize: Dp, with
     }
     val width = slot.width - sideInset * 2
     val height = slot.height - labelSpace
-    return if (square) min(width, height).let { DpSize(it, it) } else DpSize(width, height)
+    // On the Home grid a widget fills its cells exactly (icon edge to icon edge, top of the first row to the bottom of the
+    // last row's icon), like the icons around it. Only the Today page ([slotInset]) keeps small widgets square.
+    return if (square && slotInset != null) min(width, height).let { DpSize(it, it) } else DpSize(width, height)
 }
 
 /** Built-in small widgets are square, like iOS; everything else fills its cells. */

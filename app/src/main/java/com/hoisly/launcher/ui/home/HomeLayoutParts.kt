@@ -136,7 +136,8 @@ fun IconGrid(
             val rowGap = margins.rowGap
             // Widgets have their own grid settings: side margin, distance from the status bar, gap between widgets and row height.
             // The cells (hit tests, drops) stay the icons' cells; only where a widget is drawn changes. All null / zero = as before.
-            val ownWidgets = header == null && rowGap != null
+            // Widgets and icons are ONE grid: same sides, same top, same row pitch. Nothing separate is read any more.
+            val ownWidgets = false
             val widgetSide = (if (ownWidgets) widgetGrid.side else null)?.coerceIn(0.dp, maxOf((area.width - Tokens.MinCellSize * grid.columns) / 2, 0.dp)) ?: frame.side
             val gridWidth = area.width - frame.side * 2
             val widgetScale = if (gridWidth > 0.dp) ((area.width - widgetSide * 2) / gridWidth).coerceAtLeast(0.2f) else 1f
@@ -148,9 +149,7 @@ fun IconGrid(
                 (widgetGrid.rowHeight ?: (metrics.iconSize + (if (frame.showLabels) metrics.labelBlock else 0.dp) + Tokens.GridRowGapDefault)).toPx()
             }
             // Icon rows under the widgets start right below them (plus the "widgets to icons" gap), whatever the icons' row gap is.
-            val shiftPx = if (rowGap == null || widgetRows == 0 || widgetRows >= grid.rows) 0f else {
-                with(density) { margins.bottom.toPx() } + widgetDyPx + widgetRows * (widgetRowPx - cellHeightPx)
-            }
+            val shiftPx = 0f
             val shiftFrom = if (shiftPx == 0f) Int.MAX_VALUE else widgetRows
             Box(
                 Modifier

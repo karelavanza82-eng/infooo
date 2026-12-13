@@ -579,7 +579,7 @@
     <string name="bold_clock_font">Font</string>
     <string name="bold_clock_style_liquid">Liquid Glass</string>
     <string name="grid_section_widgets">Widget</string>
-    <string name="grid_section_icons">Ikon</string>
+    <string name="grid_section_icons">Grid: ikon &amp; widget (satu pengaturan)</string>
     <string name="grid_from_status_bar">Jarak dari status bar</string>
     <string name="grid_widget_gap">Jarak antar widget</string>
     <string name="grid_widget_row_height">Tinggi baris widget</string>
