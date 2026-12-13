@@ -1,0 +1,18 @@
+# Hand-written baseline profile: pre-compiles the launcher, Compose and the Control Center on install, so the first
+# swipes, opens and animations run compiled instead of interpreted (less jank, faster start). Release builds only.
+HSPLcom/hoisly/launcher/**->**(**)**
+HSPLcom/akira/island/**->**(**)**
+HSPLio/github/neoruaa/glasmio/**->**(**)**
+HSPLandroidx/compose/runtime/**->**(**)**
+HSPLandroidx/compose/ui/**->**(**)**
+HSPLandroidx/compose/foundation/**->**(**)**
+HSPLandroidx/compose/animation/**->**(**)**
+HSPLandroidx/compose/material3/**->**(**)**
+HSPLandroidx/lifecycle/**->**(**)**
+HSPLkotlinx/coroutines/**->**(**)**
+Lcom/hoisly/launcher/**;
+Lcom/akira/island/**;
+Landroidx/compose/runtime/**;
+Landroidx/compose/ui/**;
+Landroidx/compose/foundation/**;
+Landroidx/compose/animation/**;
