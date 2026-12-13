@@ -116,6 +116,20 @@ object ShadeBackdrop {
     @Volatile private var wallGlass: com.hoisly.launcher.ui.glass.GlassSource? = null
     private var wallBackdropRadius = -1
     private var wallBackdrop: ImageBitmap? = null
+    /** Median brightness of the wallpaper copy: lets the shade pick light/dark tone on the very first frame. */
+    @Volatile private var wallLum = -1f
+
+    private fun medianLuminance(bmp: Bitmap): Float {
+        val w = 24; val h = 40
+        val px = IntArray(w * h)
+        Bitmap.createScaledBitmap(bmp, w, h, true).getPixels(px, 0, w, 0, 0, w, h)
+        val l = FloatArray(px.size) {
+            val p = px[it]
+            (0.2126f * ((p shr 16) and 255) + 0.7152f * ((p shr 8) and 255) + 0.0722f * (p and 255)) / 255f
+        }
+        l.sort()
+        return l[l.size / 2]
+    }
 
     /** Prepared once per wallpaper (off the main thread): a small wallpaper copy + its glass source, ready to show at once. */
     private var provId = -2
@@ -129,6 +143,7 @@ object ShadeBackdrop {
         val sw = (dm.widthPixels / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
         val sh = (dm.heightPixels / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
         wallSmall = runCatching { Bitmap.createScaledBitmap(soft, sw, sh, true) }.getOrNull()
+        wallLum = wallSmall?.let { runCatching { medianLuminance(it) }.getOrDefault(-1f) } ?: -1f
         // Blur it here, off the main thread, so showing it later costs nothing.
         wallBackdropRadius = blurRadiusPx()
         wallBackdrop = wallSmall?.let { w -> runCatching { WallpaperBlur.blurCopy(w, wallBackdropRadius).asImageBitmap() }.getOrNull() }
@@ -142,6 +157,8 @@ object ShadeBackdrop {
      */
     private fun showProvisional() {
         if (!provisionalAllowed()) return
+        // Tone first: text/tile colours must be right on the first frame, not flip after the screenshot lands.
+        if (wallLum >= 0f && mutableBackdrop.value == null) mutable.value = wallLum
         if (mutableBackdrop.value == null) {
             val small = wallSmall
             if (small != null) {

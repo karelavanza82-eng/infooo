@@ -107,6 +107,11 @@ class LauncherSettings private constructor(context: Context) {
             putBoolean(KEY_ICON_TINT_WALLPAPER, next.iconTintFromWallpaper)
             putInt(KEY_ICON_TINT_COLOR, next.iconTintColor)
             putFloat(KEY_ICON_TINT_SATURATION, next.iconTintSaturation)
+            putFloat(KEY_PACK_HUE, next.packHue)
+            putFloat(KEY_PACK_SAT, next.packSaturation)
+            putFloat(KEY_PACK_BRIGHT, next.packBrightness)
+            putInt(KEY_PACK_TINT, next.packTintColor)
+            putFloat(KEY_PACK_TINT_AMOUNT, next.packTintAmount)
             putBoolean(KEY_TINT_CUSTOM_ICONS, next.tintCustomIcons)
             putBoolean(KEY_ICON_EDGE, next.iconEdge)
             putString(KEY_BADGES, next.badges.name)
@@ -324,6 +329,11 @@ class LauncherSettings private constructor(context: Context) {
         iconTintFromWallpaper = prefs.getBoolean(KEY_ICON_TINT_WALLPAPER, Defaults.iconTintFromWallpaper),
         iconTintColor = prefs.getInt(KEY_ICON_TINT_COLOR, Defaults.iconTintColor),
         iconTintSaturation = prefs.getFloat(KEY_ICON_TINT_SATURATION, Defaults.iconTintSaturation),
+        packHue = prefs.getFloat(KEY_PACK_HUE, Defaults.packHue),
+        packSaturation = prefs.getFloat(KEY_PACK_SAT, Defaults.packSaturation),
+        packBrightness = prefs.getFloat(KEY_PACK_BRIGHT, Defaults.packBrightness),
+        packTintColor = prefs.getInt(KEY_PACK_TINT, Defaults.packTintColor),
+        packTintAmount = prefs.getFloat(KEY_PACK_TINT_AMOUNT, Defaults.packTintAmount),
         tintCustomIcons = prefs.getBoolean(KEY_TINT_CUSTOM_ICONS, Defaults.tintCustomIcons),
         iconEdge = prefs.getBoolean(KEY_ICON_EDGE, Defaults.iconEdge),
         badges = BadgeStyle.fromStored(prefs.getString(KEY_BADGES, null)),
@@ -474,6 +484,11 @@ class LauncherSettings private constructor(context: Context) {
         private const val KEY_ICON_TINT_WALLPAPER = "icon_tint_wallpaper"
         private const val KEY_ICON_TINT_COLOR = "icon_tint_color"
         private const val KEY_ICON_TINT_SATURATION = "icon_tint_saturation"
+        private const val KEY_PACK_HUE = "pack_color_hue"
+        private const val KEY_PACK_SAT = "pack_color_saturation"
+        private const val KEY_PACK_BRIGHT = "pack_color_brightness"
+        private const val KEY_PACK_TINT = "pack_color_tint"
+        private const val KEY_PACK_TINT_AMOUNT = "pack_color_tint_amount"
         private const val KEY_TINT_CUSTOM_ICONS = "tint_custom_icons"
         private const val KEY_ICON_EDGE = "icon_edge"
         private const val KEY_BADGES = "notification_badges"
@@ -506,6 +521,7 @@ class LauncherSettings private constructor(context: Context) {
             KEY_HOME_BLUR, KEY_HOME_BLUR_RADIUS, KEY_MENU_DIM,
             KEY_ICON_SCALE, KEY_ICON_CORNER, KEY_SHOW_LABELS, KEY_ICON_APPEARANCE,
             KEY_ICON_TINT_WALLPAPER, KEY_ICON_TINT_COLOR, KEY_ICON_TINT_SATURATION, KEY_TINT_CUSTOM_ICONS, KEY_ICON_EDGE,
+            KEY_PACK_HUE, KEY_PACK_SAT, KEY_PACK_BRIGHT, KEY_PACK_TINT, KEY_PACK_TINT_AMOUNT,
             KEY_BADGES, KEY_BADGE_COLOR, KEY_SHOW_DOCK, KEY_DOCK_SLOTS, KEY_DOCK_BACKGROUND, KEY_SHOW_PILL, KEY_DYNAMIC_COLOR,
             KEY_WALLPAPER_DIM, KEY_SETTINGS_TEXT_SCALE, KEY_SETTINGS_DIM,
         )

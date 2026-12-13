@@ -56,6 +56,8 @@ data class IconSpec(
     val styleCustomIcons: Boolean,
     /** The glass edge highlight along the icon outline. */
     val edge: Boolean,
+    /** Colour adjustment of icon-pack (APK) icons; part of the cache key. */
+    val packColor: PackColor = PackColor.None,
 ) {
     /** Style of one icon: custom icons may opt out of Dark and Tinted. */
     fun styleFor(custom: Boolean): IconStyle = if (custom && !styleCustomIcons) IconStyle.Plain else style
@@ -63,7 +65,7 @@ data class IconSpec(
     /** Cache keys made for this spec end with one of these. */
     fun keySuffixes(): Set<String> = setOf(suffix(style), suffix(IconStyle.Plain))
 
-    internal fun suffix(style: IconStyle): String = "#$sizePx#$corner#${if (edge) "e" else ""}${style.key}"
+    internal fun suffix(style: IconStyle): String = "#$sizePx#$corner#${if (edge) "e" else ""}${style.key}${packColor.key}"
 }
 
 /**
@@ -95,7 +97,8 @@ fun SettingsState.iconSpec(baseSizePx: Int, nightMode: Boolean, wallpaper: Wallp
         }
         else -> IconStyle.Plain
     }
-    return IconSpec((baseSizePx * iconScale).roundToInt(), iconCorner, style, tintCustomIcons, iconEdge)
+    val packColor = PackColor(packHue, packSaturation, packBrightness, packTintColor, packTintAmount)
+    return IconSpec((baseSizePx * iconScale).roundToInt(), iconCorner, style, tintCustomIcons, iconEdge, packColor)
 }
 
 // region Tint color

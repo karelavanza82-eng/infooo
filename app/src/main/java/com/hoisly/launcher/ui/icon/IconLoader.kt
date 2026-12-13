@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
@@ -207,8 +208,16 @@ class IconLoader(
                         ?: IosIconPack.whiten(own(app.info.getIcon(density), spec.copy(style = IconStyle.Plain, edge = false)), variant)
                     else -> IosIconPack.load(resources, app.packageName, sizePx) ?: own(app.info.getIcon(density), spec)
                 }
-            if (!mappingFailed && liveSuffixes.any(key::contains)) cache.put(key, icon)
-            icon
+            // The colour adjustment covers EVERY icon while a third-party pack is selected: pack art, apps the pack
+            // does not have (their own icon), and icons the user replaced one by one.
+            val result = if (external && !spec.packColor.isNone) {
+                runCatching {
+                    val src = icon.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
+                    applyPackColor(src, spec.packColor).asImageBitmap()
+                }.getOrDefault(icon)
+            } else icon
+            if (!mappingFailed && liveSuffixes.any(key::contains)) cache.put(key, result)
+            result
         }
     }
 

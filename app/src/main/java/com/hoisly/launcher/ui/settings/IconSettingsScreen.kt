@@ -63,6 +63,10 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
     var scale by remember(settings.iconScale) { mutableFloatStateOf(settings.iconScale) }
     var corner by remember(settings.iconCorner) { mutableFloatStateOf(settings.iconCorner) }
     var saturation by remember(settings.iconTintSaturation) { mutableFloatStateOf(settings.iconTintSaturation) }
+    var packHue by remember(settings.packHue) { mutableFloatStateOf(settings.packHue) }
+    var packSat by remember(settings.packSaturation) { mutableFloatStateOf(settings.packSaturation) }
+    var packBright by remember(settings.packBrightness) { mutableFloatStateOf(settings.packBrightness) }
+    var packAmount by remember(settings.packTintAmount) { mutableFloatStateOf(settings.packTintAmount) }
     val apps = sampleApps(vm, 3)
 
     SettingsPage(
@@ -80,6 +84,11 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
                         iconTintFromWallpaper = Defaults.iconTintFromWallpaper,
                         iconTintColor = Defaults.iconTintColor,
                         iconTintSaturation = Defaults.iconTintSaturation,
+                        packHue = Defaults.packHue,
+                        packSaturation = Defaults.packSaturation,
+                        packBrightness = Defaults.packBrightness,
+                        packTintColor = Defaults.packTintColor,
+                        packTintAmount = Defaults.packTintAmount,
                         tintCustomIcons = Defaults.tintCustomIcons,
                         iconEdge = Defaults.iconEdge,
                     )
@@ -140,6 +149,59 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
                     onClick = { showIconPackPicker = true },
                     value = iconPackName(context, settings.iconPackPackage),
                 )
+            }
+        }
+        // Colour of icons from an installed icon pack (APK): the pack's own art is fixed, so it is recoloured here.
+        if (settings.iconPackPackage != null && IosIconPack.Variant.fromId(settings.iconPackPackage) == null) {
+            item { SectionHeader("Warna icon pack") }
+            item {
+                SettingsCard {
+                    PackTintSwatches(
+                        color = settings.packTintColor,
+                        active = settings.packTintAmount > 0f,
+                        onNone = { packAmount = 0f; vm.settings.update { it.copy(packTintAmount = 0f) } },
+                        onColor = { c ->
+                            val amount = if (settings.packTintAmount > 0f) settings.packTintAmount else 1f
+                            packAmount = amount
+                            vm.settings.update { it.copy(packTintColor = c, packTintAmount = amount) }
+                        },
+                    )
+                    SliderRow(
+                        title = "Kekuatan warna",
+                        value = packAmount,
+                        valueText = percent(packAmount),
+                        onValueChange = { packAmount = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(packTintAmount = packAmount) } },
+                        valueRange = 0f..1f,
+                    )
+                    SliderRow(
+                        title = "Hue",
+                        value = packHue,
+                        valueText = "${packHue.toInt()}°",
+                        onValueChange = { packHue = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(packHue = packHue) } },
+                        valueRange = -180f..180f,
+                    )
+                    SliderRow(
+                        title = "Saturasi",
+                        value = packSat,
+                        valueText = percent(packSat),
+                        onValueChange = { packSat = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(packSaturation = packSat) } },
+                        valueRange = 0f..2f,
+                    )
+                    SliderRow(
+                        title = "Kecerahan",
+                        value = packBright,
+                        valueText = "${(packBright * 100).toInt()}%",
+                        onValueChange = { packBright = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(packBrightness = packBright) } },
+                        valueRange = -0.5f..0.5f,
+                    )
+                }
+            }
+            item {
+                SectionFooter("Pilih warna lalu atur kekuatannya: icon hitam jadi kaca berwarna, glyph putih tetap putih. Hue/Saturasi cocok untuk pack yang berwarna.")
             }
         }
         item { SectionHeader(stringResource(R.string.icons_section_areas)) }
@@ -226,6 +288,25 @@ private fun TintSwatches(fromWallpaper: Boolean, color: Int, onWallpaper: () -> 
         }
         ICON_TINT_PALETTE.forEach { swatch ->
             Swatch(Color(swatch), !fromWallpaper && color == swatch, null, onClick = { onColor(swatch) })
+        }
+    }
+}
+
+/** "No tint" followed by the palette; the selected colour has a ring. */
+@Composable
+private fun PackTintSwatches(color: Int, active: Boolean, onNone: () -> Unit, onColor: (Int) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Swatch(Color.DarkGray, !active, "Tanpa warna", onNone) {
+            Text("✕", color = Color.White)
+        }
+        ICON_TINT_PALETTE.forEach { swatch ->
+            Swatch(Color(swatch), active && color == swatch, null, onClick = { onColor(swatch) })
         }
     }
 }

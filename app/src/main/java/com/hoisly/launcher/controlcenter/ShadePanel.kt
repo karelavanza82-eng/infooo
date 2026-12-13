@@ -255,7 +255,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 edge = launcherSettings.glassEdge,
                 mode = activeGlassMode,
                 refraction = launcherSettings.glassRefraction,
-                fallback = Color(0xFF26262A).copy(alpha = 0.86f),
+                // Light frosted veil (not near-black) so tiles never flash black before the first screenshot lands.
+                fallback = Color(0x59FFFFFF),
             ),
             LocalTileSizes provides tileSizes,
             LocalSwipeZones provides swipeZones,
@@ -297,9 +298,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         .fillMaxSize()
                         .graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                            alpha = (if (landscape) frac(expansion, 1.0f, 1.3f) else frac(expansion, 0.08f, 0.3f)) * 0.92f * backdropLife.value
+                            alpha = (if (landscape) frac(expansion, 1.0f, 1.3f) else frac(expansion, 0.08f, 0.3f)) * 0.70f * backdropLife.value
                         }
-                        .background(Color(0xFF17181C)),
+                        .background(if (light) Color(0xFFC4CAD3) else Color(0xFF2A2C31)),
                 )
                 // Mode 0 ("Jernih") stays clear; Glass and Solid both blur everything around the tiles.
                 if (ccPrefs.backgroundMode != 0 && ccPrefs.blurIntensity > 0f && backdropImage != null) {
