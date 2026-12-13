@@ -468,6 +468,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         shadeParams.flags = if (shown) shadeParams.flags and f.inv() else shadeParams.flags or f
         shadeTouchable = shown
         if (!shown) shadeParams.blurBehindRadius = 0
+        else if (!blurEnabled) scope.launch { allowSystemWindowBlur() }
         shadeRoot.visibility = if (shown) View.VISIBLE else View.GONE
         if (shown) applyBlur(controller.expansion.value)
         // Pixel's adaptive refresh rate maps the "high" category to 90 Hz on this panel,
@@ -498,6 +499,23 @@ open class ShadeService : AccessibilityService(), TileHost {
     private fun setFrameRateVote(v: View, rate: Float) {
         if (Build.VERSION.SDK_INT >= 35) v.requestedFrameRate = rate
         if (v is android.view.ViewGroup) for (i in 0 until v.childCount) setFrameRateVote(v.getChildAt(i), rate)
+    }
+
+    private var lastBlurUnlockTry = 0L
+
+    /**
+     * Many phones (HyperOS / MIUI, battery saver, the "disable window-level blur" developer option) switch the system's
+     * window blur off, and then nothing behind the shade can be blurred. Ask the system to turn it back on, through
+     * WRITE_SECURE_SETTINGS or Shizuku. Tried at most every 15 s; the blur listener picks the change up by itself.
+     */
+    private suspend fun allowSystemWindowBlur() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastBlurUnlockTry < 15_000L) return
+        lastBlurUnlockTry = now
+        val done = runCatching {
+            android.provider.Settings.Global.putInt(contentResolver, "disable_window_blurs", 0)
+        }.getOrDefault(false)
+        if (!done) Shell.run("settings put global disable_window_blurs 0")
     }
 
     private fun applyBlur(expansion: Float) {

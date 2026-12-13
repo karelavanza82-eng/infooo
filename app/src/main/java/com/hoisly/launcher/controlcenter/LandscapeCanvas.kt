@@ -69,11 +69,9 @@ internal fun LandscapeMain(
             val start = 0.035f * (col + row)
             val t = ((progress() - start) / 0.55f).coerceIn(0f, 1f)
             val e = 1f - (1f - t) * (1f - t) * (1f - t)
-            // Ease-out-back: the block swings a little past its size and settles (bouncy, not flat).
-            val back = 1f + 2.70158f * (t - 1f) * (t - 1f) * (t - 1f) + 1.70158f * (t - 1f) * (t - 1f)
             alpha = e
-            scaleX = 0.70f + 0.30f * back
-            scaleY = 0.70f + 0.30f * back
+            scaleX = 0.86f + 0.14f * e
+            scaleY = 0.86f + 0.14f * e
             transformOrigin = TransformOrigin(0.5f, 0.3f)
             compositingStrategy = CompositingStrategy.ModulateAlpha
         }

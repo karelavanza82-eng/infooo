@@ -17,7 +17,11 @@
 - Needs the phone to allow window blur (not battery saver, "Disable window-level blur" developer option off).
   The settings footer shows "blur jendela sistem AKTIF / MATI".
 
-## Bouncy shortcuts / tiles
+## Tile entrance (changed: fade-in only, no bounce)
+- The tile entrance is now a plain 220 ms fade-in (tiny stagger). The panel's own bounce (`kick`) is switched off too.
+- On open, if system window blur is off, the service tries `settings put global disable_window_blurs 0` (WRITE_SECURE_SETTINGS or Shizuku).
+
+## (old notes) Bouncy shortcuts / tiles
 - New `TileBounce.kt`: `Modifier.tileBounce(order, pageId)`. Each tile springs in (scale 0.45 -> overshoot -> 1, small rise,
   fade-in), staggered 26 ms per tile, damping 0.34 (several visible bounces).
 - Replays on every open of the Control Center (`ShadeController.openPulse`) and whenever a page becomes current

@@ -317,7 +317,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     }
                                     // Entrance bounce (see ShadeController.kick): swings the panel past its place and back.
                                     // The minus sign makes the first swing overshoot (bigger and lower) once the panel has risen.
-                                    val bounce = -controller.kick.value * (if (ccPrefs.animationStyle == 0) 1f else 0.4f)
+                                    val bounce = 0f
                                     alpha = (if (landscapeStage) progress else frac(progress, 0.02f, 0.5f)) * ccPrefs.panelOpacity
                                     translationY = -(1f - eased) * 56f * pxPerU + bounce * 52f * pxPerU + ccPrefs.offsetY * pxPerU
                                     translationX = ccPrefs.offsetX * pxPerU
@@ -394,7 +394,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 val o = controller.expansion.value.coerceIn(0f, 1f)
                                 val eased = 1f - (1f - o) * (1f - o) * (1f - o)
                                 alpha = frac(o, 0.04f, 0.22f)
-                                val bounce = -controller.kick.value * (if (ccPrefs.animationStyle == 0) 1f else 0.4f)
+                                val bounce = 0f
                                 translationY = -(1f - eased) * 56f * pxPerU + bounce * 52f * pxPerU + ccPrefs.offsetY * pxPerU
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
                             },
