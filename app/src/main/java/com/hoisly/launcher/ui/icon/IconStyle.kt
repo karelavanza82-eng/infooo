@@ -77,6 +77,10 @@ fun iconCacheKey(appKey: String, version: Int, customStamp: Long?, sizePx: Int, 
     return "$appKey~$version$custom/$sizePx${spec.suffix(spec.styleFor(customStamp != null))}"
 }
 
+/** Soft, frosted look of auto icon-pack colour. */
+private const val AUTO_PACK_SATURATION = 0.55f
+private const val AUTO_PACK_AMOUNT = 0.85f
+
 /** What the launcher knows about the wallpaper: [color] is `null` when it has none (e.g. some live wallpapers). */
 data class WallpaperTint(val color: Int?)
 
@@ -85,6 +89,9 @@ data class WallpaperTint(val color: Int?)
  * still loading ([wallpaper] is `null`) and the icons depend on it, so nothing is rendered twice.
  */
 fun SettingsState.iconSpec(baseSizePx: Int, nightMode: Boolean, wallpaper: WallpaperTint?): IconSpec? {
+    // Icon pack (APK) in auto mode: frosted glass in the wallpaper colour, followed live.
+    val autoPack = packAuto && iconPackPackage != null &&
+        com.hoisly.launcher.ui.icon.IosIconPack.Variant.fromId(iconPackPackage) == null
     val style = when (iconAppearance.effective(nightMode)) {
         IconAppearance.Dark -> IconStyle.Dark
         IconAppearance.Tinted -> {
@@ -97,7 +104,10 @@ fun SettingsState.iconSpec(baseSizePx: Int, nightMode: Boolean, wallpaper: Wallp
         }
         else -> IconStyle.Plain
     }
-    val packColor = PackColor(packHue, packSaturation, packBrightness, packTintColor, packTintAmount)
+    val packColor = if (autoPack) {
+        val wp = (wallpaper ?: return null).color ?: DEFAULT_ICON_TINT
+        PackColor(0f, 1f, 0f, tintColor(wp, AUTO_PACK_SATURATION), AUTO_PACK_AMOUNT)
+    } else PackColor.None
     return IconSpec((baseSizePx * iconScale).roundToInt(), iconCorner, style, tintCustomIcons, iconEdge, packColor)
 }
 

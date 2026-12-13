@@ -293,15 +293,22 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     }
                 }
                 val standIn by remember { derivedStateOf { reveal.value < 1f } }
-                if (wantsBlur && standIn) Box(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                            alpha = (if (landscape) frac(expansion, 1.0f, 1.3f) else frac(expansion, 0.08f, 0.3f)) * 0.70f * backdropLife.value
-                        }
-                        .background(if (light) Color(0xFFC4CAD3) else Color(0xFF2A2C31)),
-                )
+                val standInImage by ShadeBackdrop.standIn.collectAsState()
+                // Stand-in until the real picture lands: the blurred wallpaper (same colours as the final backdrop), so there is no
+                // dark / black flash before it changes. Without a wallpaper copy only a faint neutral veil is used.
+                if (wantsBlur && standIn) {
+                    val sImg = standInImage
+                    val gate: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
+                        val expansion = controller.expansion.value.coerceIn(0f, 2f)
+                        alpha = (if (landscape) frac(expansion, 1.0f, 1.3f) else frac(expansion, 0.08f, 0.3f)) *
+                            (if (sImg != null) 1f - reveal.value else 0.30f) * backdropLife.value
+                    }
+                    if (sImg != null) {
+                        Image(sImg, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer(block = gate))
+                    } else {
+                        Box(Modifier.fillMaxSize().graphicsLayer(block = gate).background(if (light) Color(0xFFC4CAD3) else Color(0xFF8A909B)))
+                    }
+                }
                 // Mode 0 ("Jernih") stays clear; Glass and Solid both blur everything around the tiles.
                 if (ccPrefs.backgroundMode != 0 && ccPrefs.blurIntensity > 0f && backdropImage != null) {
                     // New pictures arrive several times a second. The old picture stays fully opaque underneath and the new
@@ -347,7 +354,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         .graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
                             val scrimProgress = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
-                            alpha = scrimProgress * scrimAlpha * backdropLife.value
+                            // The dim only appears together with the backdrop picture, never alone over the bare app (that read as a black flash).
+                            alpha = scrimProgress * scrimAlpha * backdropLife.value * (if (wantsBlur) reveal.value else 1f)
                         }
                         .background(Color(0xFF0B0B0C)),
                 )
@@ -358,7 +366,12 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     androidx.compose.animation.core.tween(if (controller.systemCover.value) 60 else 160),
                     label = "systemCover",
                 )
-                if (coverAlpha > 0.001f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha }.background(Color.Black))
+                // The cover that hides the phone's own shade is the blurred wallpaper (same look as the backdrop), not black.
+                if (coverAlpha > 0.001f) {
+                    val cover = standInImage ?: blurredBackdrop
+                    if (cover != null) Image(cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha })
+                    else Box(Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha }.background(if (light) Color(0xFFC4CAD3) else Color(0xFF6E747E)))
+                }
 
                 // Page 0 is the notification shade; a rightward swipe from Control Center reveals it.
                 val zoomBlur by androidx.compose.animation.core.animateDpAsState(if (tileZoom.request != null) 16.dp else 0.dp, tween(220), label = "zoomBlur")

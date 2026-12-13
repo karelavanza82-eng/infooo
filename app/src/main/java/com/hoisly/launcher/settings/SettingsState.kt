@@ -132,6 +132,8 @@ data class SettingsState(
     val packBrightness: Float = 0f,
     val packTintColor: Int = com.hoisly.launcher.ui.icon.DEFAULT_PACK_TINT,
     val packTintAmount: Float = 0f,
+    /** Icon-pack icons become frosted glass in the wallpaper's colour, live; no manual colour settings. */
+    val packAuto: Boolean = true,
     /** Whether Dark and Tinted also restyle custom icons picked by the user. */
     val tintCustomIcons: Boolean = true,
     /** The glass edge highlight (as on the dock and menus) along every app icon, in every appearance. */

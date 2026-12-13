@@ -89,6 +89,7 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
                         packBrightness = Defaults.packBrightness,
                         packTintColor = Defaults.packTintColor,
                         packTintAmount = Defaults.packTintAmount,
+                        packAuto = Defaults.packAuto,
                         tintCustomIcons = Defaults.tintCustomIcons,
                         iconEdge = Defaults.iconEdge,
                     )
@@ -156,52 +157,13 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
             item { SectionHeader("Warna icon pack") }
             item {
                 SettingsCard {
-                    PackTintSwatches(
-                        color = settings.packTintColor,
-                        active = settings.packTintAmount > 0f,
-                        onNone = { packAmount = 0f; vm.settings.update { it.copy(packTintAmount = 0f) } },
-                        onColor = { c ->
-                            val amount = if (settings.packTintAmount > 0f) settings.packTintAmount else 1f
-                            packAmount = amount
-                            vm.settings.update { it.copy(packTintColor = c, packTintAmount = amount) }
-                        },
-                    )
-                    SliderRow(
-                        title = "Kekuatan warna",
-                        value = packAmount,
-                        valueText = percent(packAmount),
-                        onValueChange = { packAmount = it },
-                        onValueChangeFinished = { vm.settings.update { it.copy(packTintAmount = packAmount) } },
-                        valueRange = 0f..1f,
-                    )
-                    SliderRow(
-                        title = "Hue",
-                        value = packHue,
-                        valueText = "${packHue.toInt()}°",
-                        onValueChange = { packHue = it },
-                        onValueChangeFinished = { vm.settings.update { it.copy(packHue = packHue) } },
-                        valueRange = -180f..180f,
-                    )
-                    SliderRow(
-                        title = "Saturasi",
-                        value = packSat,
-                        valueText = percent(packSat),
-                        onValueChange = { packSat = it },
-                        onValueChangeFinished = { vm.settings.update { it.copy(packSaturation = packSat) } },
-                        valueRange = 0f..2f,
-                    )
-                    SliderRow(
-                        title = "Kecerahan",
-                        value = packBright,
-                        valueText = "${(packBright * 100).toInt()}%",
-                        onValueChange = { packBright = it },
-                        onValueChangeFinished = { vm.settings.update { it.copy(packBrightness = packBright) } },
-                        valueRange = -0.5f..0.5f,
-                    )
+                    SwitchRow("Otomatis", settings.packAuto, onCheckedChange = { value ->
+                        vm.settings.update { it.copy(packAuto = value) }
+                    })
                 }
             }
             item {
-                SectionFooter("Pilih warna lalu atur kekuatannya: icon hitam jadi kaca berwarna, glyph putih tetap putih. Hue/Saturasi cocok untuk pack yang berwarna.")
+                SectionFooter("Warna icon mengikuti wallpaper secara real time, seperti kaca frosted. Tanpa pengaturan warna manual.")
             }
         }
         item { SectionHeader(stringResource(R.string.icons_section_areas)) }

@@ -306,6 +306,11 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     override fun onInterrupt() {}
 
+    // Hoisly's own fixed iOS-style volume HUD (portrait + landscape); the hardware volume keys are consumed here.
+    private val volumeHud by lazy { HoislyVolumeHud(this, getSystemService(WindowManager::class.java)) }
+
+    override fun onKeyEvent(event: android.view.KeyEvent): Boolean = volumeHud.onKey(event) || super.onKeyEvent(event)
+
     private val rotationListener = object : android.hardware.display.DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {}
         override fun onDisplayRemoved(displayId: Int) {}
@@ -335,6 +340,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     override fun onDestroy() {
+        runCatching { volumeHud.remove() }
         com.hoisly.launcher.statusbar.StatusBarStore.setControlCenterShown(false)
         try { wm.removeCrossWindowBlurEnabledListener(blurListener) } catch (_: Throwable) {}
         try { wm.removeView(ccSwipe) } catch (_: Exception) {}

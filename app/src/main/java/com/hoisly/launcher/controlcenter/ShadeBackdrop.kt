@@ -133,6 +133,9 @@ object ShadeBackdrop {
 
     /** Prepared once per wallpaper (off the main thread): a small wallpaper copy + its glass source, ready to show at once. */
     private var provId = -2
+    private val mutableStandIn = MutableStateFlow<ImageBitmap?>(null)
+    /** Blurred wallpaper used as stand-in until the real screenshot lands: never a black / dark flat colour. */
+    val standIn: StateFlow<ImageBitmap?> = mutableStandIn
     suspend fun prepareProvisional(ctx: Context) {
         val id = runCatching { WallpaperBlur.wallpaperId(ctx) }.getOrDefault(-1)
         if (wallSmall != null && id == provId) return
@@ -148,6 +151,7 @@ object ShadeBackdrop {
         wallBackdropRadius = blurRadiusPx()
         wallBackdrop = wallSmall?.let { w -> runCatching { WallpaperBlur.blurCopy(w, wallBackdropRadius).asImageBitmap() }.getOrNull() }
         wallGlass = runCatching { WallpaperBlur.fromScreenshot(soft, deepFrost = true) }.getOrNull()
+        mutableStandIn.value = wallBackdrop
         if (wallSmall !== soft) soft.recycle()
     }
 
