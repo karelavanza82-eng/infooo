@@ -62,6 +62,8 @@ data class SettingsState(
     /** Space around the home grid; the grid size itself is saved with the layout (see LayoutData.grid). */
     val gridMargins: GridMargins = GridMargins.Default,
     val gridAlignment: GridAlignment = GridAlignment.Top,
+    /** Margins, gap and row height of the widgets, apart from the icons' [gridMargins]. */
+    val widgetGrid: WidgetGridPrefs = WidgetGridPrefs(),
     /** Turns off moving, adding and removing things on the Home Screen; apps still open and pages still swipe. */
     val layoutLocked: Boolean = false,
     val pageTransition: PageTransition = PageTransition.Default,
@@ -253,6 +255,7 @@ data class SettingsState(
         closeAnimationStyle = closeAnimationStyle.coerceIn(0, CLOSE_STYLE_MAX),
         labelSpacing = if (labelSpacing.isNaN()) 6f else labelSpacing.coerceIn(MIN_LABEL_SPACING, MAX_LABEL_SPACING),
         gridMargins = gridMargins.sanitized(),
+        widgetGrid = widgetGrid.sanitized(),
         homeStyle = homeStyle.sanitized(),
         dockStyle = dockStyle.sanitized(),
         folderStyle = folderStyle.sanitized(),

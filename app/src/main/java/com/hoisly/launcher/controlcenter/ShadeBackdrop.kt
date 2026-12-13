@@ -298,6 +298,7 @@ object ShadeBackdrop {
         lastService = service
         if (liveActive) return
         liveActive = true
+        beginOpening()
         freshSinceOpen = false
         openStamp = SystemClock.uptimeMillis()
         prefetchTask?.let { main.removeCallbacks(it) }; prefetchTask = null
@@ -334,6 +335,7 @@ object ShadeBackdrop {
      * used the slot) is retried instead of silently leaving the wallpaper on screen.
      */
     fun sample(service: AccessibilityService) {
+        if (shadeExpansion() < 0.08f) beginOpening()
         showProvisional()
         capture(service, retriesLeft = PRE_OPEN_RETRIES, preOpen = true)
     }
@@ -381,6 +383,8 @@ object ShadeBackdrop {
                 } else {
                     val lum = runCatching { measure(result, usedWindow) }.onFailure { report("screenshot masuk tapi gagal diolah: ${it.javaClass.simpleName}") }.getOrNull()
                     if (lum != null) { mutable.value = lum; measuredOnce = true; report("screenshot OK") }
+                    // Only a shot STARTED after the shade began to open counts as the fresh picture.
+                    if (lum != null && myId > freshAfterSeq) markFresh()
                 }
                 if (myId == captureSeq) busy = false
             }
@@ -458,6 +462,27 @@ object ShadeBackdrop {
      * out [OPEN_GLASS_LOCK_MS] with it: the first real change swaps it in at once, later swaps keep the lock (no flicker).
      */
     @Volatile private var freshSinceOpen = true
+
+    /**
+     * False from the moment the shade starts to open until a picture taken AFTER that moment has landed (or [FRESH_MAX_WAIT_MS]
+     * passed, e.g. Android refused the shot). While false the panel draws no backdrop and no tile glass from older pictures: the
+     * kept picture of the previous screen and the wallpaper stand-in used to flash for a moment and "collide" with the real app.
+     */
+    val fresh = kotlinx.coroutines.flow.MutableStateFlow(true)
+    @Volatile private var freshAfterSeq = 0
+    private val freshTimeout = Runnable { fresh.value = true }
+
+    private fun beginOpening() {
+        freshAfterSeq = captureSeq
+        fresh.value = false
+        main.removeCallbacks(freshTimeout)
+        main.postDelayed(freshTimeout, FRESH_MAX_WAIT_MS)
+    }
+
+    private fun markFresh() {
+        main.removeCallbacks(freshTimeout)
+        fresh.value = true
+    }
 
     /** Compares a tiny copy of [bmp] with the last published picture (true = the screen changed, or there was none). */
     private fun changedSinceLast(bmp: Bitmap): Boolean {
@@ -582,6 +607,8 @@ object ShadeBackdrop {
     private const val BUSY_TIMEOUT_MS = 450L
     /** Retries are 30 ms apart now, so the count must cover Android's ~333 ms screenshot gap. */
     private const val PRE_OPEN_RETRIES = 16
+    /** Longest the backdrop waits for a fresh picture before the panel shows whatever it has. */
+    private const val FRESH_MAX_WAIT_MS = 450L
 }
 
 /** Text and chip colours for the notification side, picked from the backdrop. */

@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.home
 
+import com.hoisly.launcher.settings.GridAlignment
 import com.hoisly.launcher.ui.widgets.PageWidgetBody
 import com.hoisly.launcher.data.PageWidgetEntry
 import androidx.compose.foundation.Image
@@ -118,7 +119,8 @@ fun HomePreview(
                             grid = state.grid,
                             metrics = homeMetrics,
                             margins = prefs.gridMargins,
-                            alignment = prefs.gridAlignment,
+                            alignment = GridAlignment.Top,
+                            widgetGrid = prefs.widgetGrid,
                             cells = state.cells,
                             modifier = Modifier.padding(bottom = prefs.bottomBarHeight(dockMetrics.labelBlock)),
                         ) { entry, slot -> StaticIcon(entry, slot) }

@@ -612,4 +612,11 @@
     <string name="widget_variant_agenda">Agenda</string>
     <string name="widget_agenda_empty">No events</string>
     <string name="widget_style_forest">Forest</string>
+    <string name="grid_section_widgets">Widgets</string>
+    <string name="grid_section_icons">Icons</string>
+    <string name="grid_from_status_bar">Distance from status bar</string>
+    <string name="grid_widget_gap">Gap between widgets</string>
+    <string name="grid_widget_row_height">Widget row height</string>
+    <string name="grid_auto">Auto</string>
+    <string name="grid_widgets_to_icons">Gap from widgets to icons</string>
 </resources>

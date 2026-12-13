@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.home
 
+import com.hoisly.launcher.settings.GridAlignment
 import com.hoisly.launcher.ui.shape.shapeBorder
 import com.hoisly.launcher.ui.widgets.PageWidgetBody
 import com.hoisly.launcher.data.PageWidgetEntry
@@ -162,7 +163,9 @@ internal fun PageContent(
             grid = grid,
             metrics = metrics,
             margins = settings.gridMargins,
-            alignment = settings.gridAlignment,
+            // The vertical position (top / middle / bottom) is gone from the settings: the grid always starts at its top margin.
+            alignment = GridAlignment.Top,
+            widgetGrid = settings.widgetGrid,
             cells = cells,
             header = if (showGlassPrompt) ({ GlassPrompt(onGlassPrompt) }) else null,
             onGeometry = {

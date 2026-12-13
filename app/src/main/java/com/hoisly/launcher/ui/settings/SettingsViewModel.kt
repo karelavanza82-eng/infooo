@@ -31,6 +31,7 @@ import com.hoisly.launcher.data.LayoutData
 import com.hoisly.launcher.data.withGrid
 import com.hoisly.launcher.settings.GridAlignment
 import com.hoisly.launcher.settings.GridMargins
+import com.hoisly.launcher.settings.WidgetGridPrefs
 import com.hoisly.launcher.settings.LauncherSettings
 import com.hoisly.launcher.settings.SettingsState
 import com.hoisly.launcher.ui.glass.GlassSource
@@ -123,12 +124,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
      * the layout (grid and cells in the same file), the margins one settings update.
      * Returns false and changes nothing when an item doesn't fit [grid].
      */
-    suspend fun applyGrid(grid: GridSpec, margins: GridMargins, alignment: GridAlignment): Boolean {
+    suspend fun applyGrid(grid: GridSpec, margins: GridMargins, alignment: GridAlignment, widgetGrid: WidgetGridPrefs): Boolean {
         val prefs = settings.state.value
         val change = layoutRepository.changeGrid(grid) { currentLayout(repository.apps.value, prefs) }
         if (change is GridChange.Blocked) return false
-        if (margins != prefs.gridMargins || alignment != prefs.gridAlignment) {
-            settings.update { it.copy(gridMargins = margins, gridAlignment = alignment) }
+        if (margins != prefs.gridMargins || alignment != prefs.gridAlignment || widgetGrid != prefs.widgetGrid) {
+            settings.update { it.copy(gridMargins = margins, gridAlignment = alignment, widgetGrid = widgetGrid) }
         }
         return true
     }

@@ -79,6 +79,10 @@ class LauncherSettings private constructor(context: Context) {
             putFloat(KEY_GRID_BOTTOM, next.gridMargins.bottom.value)
             putFloat(KEY_GRID_ROW_GAP, (next.gridMargins.rowGap ?: Tokens.GridRowGapDefault).value)
             putString(KEY_GRID_ALIGNMENT, next.gridAlignment.name)
+            putFloat(KEY_WGRID_SIDE, next.widgetGrid.side?.value ?: -1f)
+            putFloat(KEY_WGRID_TOP, next.widgetGrid.top?.value ?: -1f)
+            putFloat(KEY_WGRID_GAP, next.widgetGrid.gap.value)
+            putFloat(KEY_WGRID_ROW_HEIGHT, next.widgetGrid.rowHeight?.value ?: -1f)
             putBoolean(KEY_LAYOUT_LOCKED, next.layoutLocked)
             putString(KEY_TRANSITION, next.pageTransition.name)
             putBoolean(KEY_OPEN_ANIM, next.openCloseAnimation)
@@ -300,6 +304,12 @@ class LauncherSettings private constructor(context: Context) {
         gridAlignment = prefs.getString(KEY_GRID_ALIGNMENT, null)
             ?.let { name -> GridAlignment.entries.firstOrNull { it.name == name } }
             ?: Defaults.gridAlignment,
+        widgetGrid = WidgetGridPrefs(
+            side = prefs.getFloat(KEY_WGRID_SIDE, -1f).takeIf { it >= 0f }?.dp,
+            top = prefs.getFloat(KEY_WGRID_TOP, -1f).takeIf { it >= 0f }?.dp,
+            gap = prefs.getFloat(KEY_WGRID_GAP, 0f).dp,
+            rowHeight = prefs.getFloat(KEY_WGRID_ROW_HEIGHT, -1f).takeIf { it >= 0f }?.dp,
+        ),
         layoutLocked = prefs.getBoolean(KEY_LAYOUT_LOCKED, Defaults.layoutLocked),
         pageTransition = prefs.getString(KEY_TRANSITION, null)
             ?.let { name -> PageTransition.entries.firstOrNull { it.name == name } }
@@ -457,6 +467,10 @@ class LauncherSettings private constructor(context: Context) {
         private const val KEY_GRID_BOTTOM = "grid_margin_bottom"
         private const val KEY_GRID_ROW_GAP = "grid_row_gap"
         private const val KEY_GRID_ALIGNMENT = "grid_alignment"
+        private const val KEY_WGRID_SIDE = "widget_grid_side"
+        private const val KEY_WGRID_TOP = "widget_grid_top"
+        private const val KEY_WGRID_GAP = "widget_grid_gap"
+        private const val KEY_WGRID_ROW_HEIGHT = "widget_grid_row_height"
         private const val KEY_LAYOUT_LOCKED = "layout_locked"
         private const val KEY_TRANSITION = "page_transition"
         private const val KEY_OPEN_ANIM = "open_close_animation"
@@ -523,6 +537,7 @@ class LauncherSettings private constructor(context: Context) {
         private val LOOK_KEYS: Set<String> = setOf(
             KEY_BLUR, KEY_CUSTOM_TEXT, KEY_TEXT_SCALE, KEY_LABEL_SPACING,
             KEY_GRID_SIDE, KEY_GRID_TOP, KEY_GRID_BOTTOM, KEY_GRID_ROW_GAP, KEY_GRID_ALIGNMENT,
+            KEY_WGRID_SIDE, KEY_WGRID_TOP, KEY_WGRID_GAP, KEY_WGRID_ROW_HEIGHT,
             KEY_TRANSITION, KEY_OPEN_ANIM, KEY_OPEN_ANIM_STYLE, KEY_CLOSE_ANIM_STYLE, KEY_RESUME_ANIM, KEY_ANIMATION_SPEED, KEY_UNLOCK_SPRING, KEY_NOTIFICATION_SPRING,
             KEY_GLASS_TINT, KEY_GLASS_EDGE, KEY_GLASS_MODE, KEY_PERFORMANCE_MODE, KEY_GLASS_REFRACTION, KEY_GLASS_TILT,
             KEY_HOME_BLUR, KEY_HOME_BLUR_RADIUS, KEY_MENU_DIM,

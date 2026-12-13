@@ -54,6 +54,7 @@ import com.hoisly.launcher.data.FolderEntry
 import com.hoisly.launcher.data.GridSpec
 import com.hoisly.launcher.settings.GridAlignment
 import com.hoisly.launcher.settings.GridMargins
+import com.hoisly.launcher.settings.WidgetGridPrefs
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.DpSize
@@ -97,6 +98,7 @@ fun IconGrid(
     modifier: Modifier = Modifier,
     margins: GridMargins = GridMargins.Default,
     alignment: GridAlignment = GridAlignment.Top,
+    widgetGrid: WidgetGridPrefs = WidgetGridPrefs(),
     header: (@Composable () -> Unit)? = null,
     onGeometry: ((GridGeometry) -> Unit)? = null,
     dropOrigin: (String) -> Offset? = { null },
@@ -132,11 +134,22 @@ fun IconGrid(
                 if (c != null && spans[i] != Span.One) grid.rowOf(c) + spans[i].rows else 0
             } ?: 0
             val rowGap = margins.rowGap
+            // Widgets have their own grid settings: side margin, distance from the status bar, gap between widgets and row height.
+            // The cells (hit tests, drops) stay the icons' cells; only where a widget is drawn changes. All null / zero = as before.
+            val ownWidgets = header == null && rowGap != null
+            val widgetSide = (if (ownWidgets) widgetGrid.side else null)?.coerceIn(0.dp, maxOf((area.width - Tokens.MinCellSize * grid.columns) / 2, 0.dp)) ?: frame.side
+            val gridWidth = area.width - frame.side * 2
+            val widgetScale = if (gridWidth > 0.dp) ((area.width - widgetSide * 2) / gridWidth).coerceAtLeast(0.2f) else 1f
+            val widgetDxPx = with(density) { (widgetSide - frame.side).toPx() }
+            val widgetDyPx = if (ownWidgets) with(density) { ((widgetGrid.top ?: frame.top) - frame.top).toPx() } else 0f
+            val widgetGap = if (ownWidgets) widgetGrid.gap else 0.dp
+            val widgetGapPx = with(density) { widgetGap.toPx() }
+            val widgetRowPx = if (!ownWidgets) cellHeightPx else with(density) {
+                (widgetGrid.rowHeight ?: (metrics.iconSize + (if (frame.showLabels) metrics.labelBlock else 0.dp) + Tokens.GridRowGapDefault)).toPx()
+            }
+            // Icon rows under the widgets start right below them (plus the "widgets to icons" gap), whatever the icons' row gap is.
             val shiftPx = if (rowGap == null || widgetRows == 0 || widgetRows >= grid.rows) 0f else {
-                val base = with(density) {
-                    (metrics.iconSize + (if (frame.showLabels) metrics.labelBlock else 0.dp) + Tokens.GridRowGapDefault).toPx()
-                }
-                with(density) { margins.bottom.toPx() } - widgetRows * (cellHeightPx - base)
+                with(density) { margins.bottom.toPx() } + widgetDyPx + widgetRows * (widgetRowPx - cellHeightPx)
             }
             val shiftFrom = if (shiftPx == 0f) Int.MAX_VALUE else widgetRows
             Box(
@@ -155,16 +168,23 @@ fun IconGrid(
                 entries.forEachIndexed { index, entry ->
                     val cell = placed[index] ?: return@forEachIndexed
                     val span = spans[index]
+                    val isWidget = span != Span.One
                     key(entry.id) {
                         AnimatedSlot(
-                            target = slotOffset(cell),
+                            target = if (!isWidget) slotOffset(cell) else IntOffset(
+                                (widgetDxPx + grid.columnOf(cell) * cellWidthPx * widgetScale + widgetGapPx / 2).roundToInt(),
+                                (widgetDyPx + grid.rowOf(cell) * widgetRowPx + widgetGapPx / 2).roundToInt(),
+                            ),
                             initial = dropOrigin(entry.id)?.let { origin ->
                                 // The released icon's top-left → this slot's start (offsets mirror in RTL).
                                 val left = origin.x - originInWindow.x - (cellWidthPx - iconPx) / 2
                                 val x = if (rtl) widthPx - left - cellWidthPx * span.columns else left
                                 IntOffset(x.roundToInt(), (origin.y - originInWindow.y).roundToInt())
                             },
-                            modifier = Modifier.size(frame.cellWidth * span.columns, frame.cellHeight * span.rows),
+                            modifier = if (!isWidget) Modifier.size(frame.cellWidth * span.columns, frame.cellHeight * span.rows) else Modifier.size(
+                                (frame.cellWidth * (span.columns * widgetScale) - widgetGap).coerceAtLeast(1.dp),
+                                (with(density) { (widgetRowPx * span.rows).toDp() } - widgetGap).coerceAtLeast(1.dp),
+                            ),
                             // An icon shrinks back around its own center; a widget around its card.
                             pivot = if (span == Span.One) TransformOrigin(0.5f, iconPx / 2 / cellHeightPx) else TransformOrigin.Center,
                         ) { item(entry, slot) }

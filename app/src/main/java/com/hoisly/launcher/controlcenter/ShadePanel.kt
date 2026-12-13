@@ -127,6 +127,9 @@ import com.hoisly.launcher.ui.glass.isLiquidGlassReady
 import com.hoisly.launcher.settings.LauncherSettings
 import android.os.Build
 
+/** The blurred wallpaper that used to cover the app until the first picture landed: it flashed as a different background, so it is off. */
+private const val SHOW_WALLPAPER_STAND_IN = false
+
 /** How long the blurred backdrop takes to disappear once a close has started. */
 private const val BACKDROP_CLOSE_MS = 70
 
@@ -211,7 +214,10 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     // wallpaper picture is only the last resort. Glass tiles never sample the wallpaper: they stay translucent
     // so what is really behind the shade shines through them.
     // Backdrop picture, already blurred on the CPU by ShadeBackdrop (so the blur never depends on RenderEffect).
-    val blurredBackdrop by ShadeBackdrop.backdrop.collectAsState()
+    val rawBackdrop by ShadeBackdrop.backdrop.collectAsState()
+    // Nothing older than the opening is drawn: no kept picture of the previous screen, no wallpaper splash (see ShadeBackdrop.fresh).
+    val backdropFresh by ShadeBackdrop.fresh.collectAsState()
+    val blurredBackdrop = if (backdropFresh) rawBackdrop else null
     val windowBlur by ShadeBackdrop.windowBlur.collectAsState()
     LaunchedEffect(ccPrefs.blurIntensity) { ShadeBackdrop.setBlurStrength(ccPrefs.blurIntensity) }
     // Real status-bar height: the shade draws its own status row at the top of its panel (see below).
@@ -223,7 +229,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     // Control Center glass (Liquid or Frosted, whichever Hiosly uses) samples the REAL screen behind the shade,
     // taken the instant the pull starts; the wallpaper is only the last resort. Never null-source: that is what
     // used to make the tiles flat and see-through.
-    val screenGlass by ShadeBackdrop.glassSource.collectAsState()
+    val rawScreenGlass by ShadeBackdrop.glassSource.collectAsState()
+    val screenGlass = if (backdropFresh) rawScreenGlass else null
     // The wallpaper fallback gets the same deep-frosted body, so tile interiors are blurred in every case.
     val frostedWallpaper: GlassSource? = null
     // Tile glass (frosted inside + reflection) comes from the ONE picture of the real screen taken before opening, never from the
@@ -300,7 +307,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 val standInImage by ShadeBackdrop.standIn.collectAsState()
                 // Stand-in until the real picture lands: the blurred wallpaper (same colours as the final backdrop), so there is no
                 // dark / black flash before it changes. Without a wallpaper copy only a faint neutral veil is used.
-                if (wantsBlur && standIn) {
+                if (SHOW_WALLPAPER_STAND_IN && wantsBlur && standIn) {
                     val sImg = standInImage
                     val gate: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
                         val expansion = controller.expansion.value.coerceIn(0f, 2f)
@@ -379,7 +386,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 )
                 // The cover that hides the phone's own shade is the blurred wallpaper (same look as the backdrop), not black.
                 if (coverAlpha > 0.001f) {
-                    val cover = standInImage ?: blurredBackdrop
+                    val cover = standInImage ?: rawBackdrop
                     if (cover != null) Image(cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha })
                     else Box(Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha }.background(if (light) Color(0xFFC4CAD3) else Color(0xFF6E747E)))
                 }

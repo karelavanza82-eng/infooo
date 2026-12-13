@@ -26,6 +26,30 @@ data class GridMargins(val side: Dp, val top: Dp, val bottom: Dp, val rowGap: Dp
     }
 }
 
+/**
+ * The widgets' own grid settings, apart from the icons' ([GridMargins]). A null [side], [top] or [rowHeight] follows the
+ * icon grid (how it always was), so old installs look the same until someone changes them.
+ *
+ * @param side space left and right of the widgets.
+ * @param top distance of the first widget from the status bar (the top of the home area).
+ * @param gap space between one widget and the next (and the widgets' edges), taken out of each widget.
+ * @param rowHeight height of one widget row; null = icon + name + the default row gap.
+ */
+data class WidgetGridPrefs(val side: Dp? = null, val top: Dp? = null, val gap: Dp = 0.dp, val rowHeight: Dp? = null) {
+    fun sanitized(): WidgetGridPrefs = WidgetGridPrefs(
+        side = side?.takeUnless { it.value.isNaN() }?.coerceIn(0.dp, Tokens.GridSideMarginMax),
+        top = top?.takeUnless { it.value.isNaN() }?.coerceIn(0.dp, Tokens.GridVerticalMarginMax),
+        gap = if (gap.value.isNaN()) 0.dp else gap.coerceIn(0.dp, MAX_GAP),
+        rowHeight = rowHeight?.takeUnless { it.value.isNaN() }?.coerceIn(MIN_ROW_HEIGHT, MAX_ROW_HEIGHT),
+    )
+
+    companion object {
+        val MAX_GAP = 40.dp
+        val MIN_ROW_HEIGHT = 40.dp
+        val MAX_ROW_HEIGHT = 200.dp
+    }
+}
+
 private fun Dp.safe(fallback: Dp): Dp = if (value.isNaN()) fallback else this
 
 /** Parts of the Home Screen whose icons can have their own size. */
