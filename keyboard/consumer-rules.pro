@@ -1,1 +1,0 @@
-# Hoisly Keyboard consumer rules
