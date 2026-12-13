@@ -40,18 +40,24 @@ import com.hoisly.launcher.data.WidgetSize
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.TextStyle as JavaTextStyle
-import java.util.Date
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.TextUnit
 
 /*
- * "Agenda": today's date plus the events of the coming weeks, read from the phone calendar by itself (holidays,
- * birthdays, meetings). Nothing is typed in by hand. Each row: date, colour bar, title and when.
+ * "Agenda" (iOS 27 Calendar Events): red weekday, very large day number, then each event as a tinted block with a
+ * colour bar, its title and its time. Events are read from the phone calendar by itself.
  */
 
 private val SfBold = FontFamily(Font(R.font.ios_sf_bold, FontWeight.Bold))
 private val SfRegular = FontFamily(Font(R.font.ios_sf_regular, FontWeight.Normal))
 private val WeekdayRed = Color(0xFFFF453A)
 private const val AGENDA_DAYS = 45
-private val RowHeight = 34.dp
 
 /** All-day events are stored as UTC midnight, timed events as real instants. */
 private fun firstDay(event: CalendarEvent): LocalDate =
@@ -69,7 +75,6 @@ internal fun AgendaWidget(size: WidgetSize) {
     val ink = LocalWidgetForeground.current
     val environment = LocalWidgetEnvironment.current
     val weekday = date.dayOfWeek.getDisplayName(JavaTextStyle.FULL, locale).uppercase(locale)
-    val month = date.month.getDisplayName(JavaTextStyle.FULL, locale).uppercase(locale)
     // Re-read every minute, so a new or edited event shows up without touching the widget.
     val loaded by produceState(emptyList<CalendarEvent>(), now, environment.calendarAllowed) {
         value = CalendarEvents.upcoming(context, limit = 40, days = AGENDA_DAYS)
@@ -77,7 +82,7 @@ internal fun AgendaWidget(size: WidgetSize) {
     val events = loaded.filter { !lastDay(it).isBefore(date) }
 
     val list: @Composable (Modifier, Int) -> Unit = { modifier, rows ->
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
             when {
                 !environment.calendarAllowed -> Text(
                     stringResource(R.string.calendar_no_permission), color = ink.copy(alpha = 0.8f),
@@ -87,56 +92,67 @@ internal fun AgendaWidget(size: WidgetSize) {
                     stringResource(R.string.widget_agenda_empty), color = ink.copy(alpha = 0.55f),
                     fontSize = 14.sp, fontFamily = SfBold,
                 )
-                else -> events.take(rows).forEach { EventRow(it, date) }
+                else -> events.take(rows).forEach { EventBlock(it, date) }
             }
         }
     }
 
-    val header: @Composable () -> Unit = {
-        Text(weekday, color = WeekdayRed, fontSize = 13.sp, fontFamily = SfBold, maxLines = 1)
-        Text(date.dayOfMonth.toString(), color = ink, fontSize = 44.sp, fontFamily = SfRegular, fontWeight = FontWeight.Light, lineHeight = 46.sp)
-        Text(month, color = ink.copy(alpha = 0.55f), fontSize = 11.sp, fontFamily = SfBold, maxLines = 1)
+    val header: @Composable (TextUnit) -> Unit = { daySize ->
+        Text(weekday, color = WeekdayRed, fontSize = 14.sp, lineHeight = 17.sp, fontFamily = SfBold, maxLines = 1)
+        Text(date.dayOfMonth.toString(), color = ink, fontSize = daySize, lineHeight = daySize * 1.06f, fontFamily = SfBold, maxLines = 1)
     }
 
-    when (size) {
-        WidgetSize.Small -> Column(Modifier.fillMaxSize().padding(14.dp)) {
-            Text("$weekday ${date.dayOfMonth}", color = WeekdayRed, fontSize = 13.sp, fontFamily = SfBold, maxLines = 1)
-            Spacer(Modifier.height(8.dp))
-            list(Modifier.fillMaxWidth().weight(1f), 3)
-        }
-        WidgetSize.Medium -> Row(Modifier.fillMaxSize().padding(14.dp)) {
-            Column(Modifier.width(96.dp).fillMaxHeight()) { header() }
-            list(Modifier.weight(1f).fillMaxHeight(), 4)
-        }
-        WidgetSize.Large -> Column(Modifier.fillMaxSize().padding(18.dp)) {
-            header()
-            Spacer(Modifier.height(10.dp))
-            list(Modifier.fillMaxWidth().weight(1f), 6)
+    // The card is a fixed design size, so the system font size must not push the blocks out of it.
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, 1f)) {
+        when (size) {
+            WidgetSize.Small -> Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
+                header(42.sp)
+                Spacer(Modifier.height(6.dp))
+                list(Modifier.fillMaxWidth().weight(1f), 2)
+            }
+            WidgetSize.Medium -> Row(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 18.dp)) {
+                Column(Modifier.width(126.dp).fillMaxHeight()) { header(72.sp) }
+                list(Modifier.weight(1f).fillMaxHeight(), 3)
+            }
+            WidgetSize.Large -> Column(Modifier.fillMaxSize().padding(20.dp)) {
+                header(64.sp)
+                Spacer(Modifier.height(10.dp))
+                list(Modifier.fillMaxWidth().weight(1f), 6)
+            }
         }
     }
 }
 
-/** The event's colour made readable on the current card: lighter on dark cards, a bit deeper on light ones. */
 @Composable
-private fun readable(event: CalendarEvent): Color {
+private fun EventBlock(event: CalendarEvent, today: LocalDate) {
+    val context = LocalContext.current
+    val onDark = LocalWidgetForeground.current.luminance() > 0.5f
     val base = Color(event.color or 0xFF000000.toInt())
-    return if (LocalWidgetForeground.current.luminance() > 0.5f) lerp(base, Color.White, 0.28f) else lerp(base, Color.Black, 0.22f)
-}
-
-@Composable
-private fun EventRow(event: CalendarEvent, today: LocalDate) {
-    val ink = LocalWidgetForeground.current
-    val locale = currentLocale()
+    val titleColor = if (onDark) lerp(base, Color.White, 0.18f) else lerp(base, Color.Black, 0.45f)
+    val timeColor = if (onDark) base.copy(alpha = 0.8f) else lerp(base, Color.Black, 0.12f).copy(alpha = 0.75f)
     val day = maxOf(firstDay(event), today)
-    val shortDay = day.format(DateTimeFormatter.ofPattern("EEE", locale))
-    val time = if (event.allDay) "" else " · " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(Date(event.begin))
-    val dayLabel = day.format(DateTimeFormatter.ofPattern("d MMM", locale))
-    Row(Modifier.fillMaxWidth().height(RowHeight), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(3.dp).height(28.dp).background(readable(event), RoundedCornerShape(2.dp)))
-        Spacer(Modifier.width(7.dp))
-        Column(Modifier.weight(1f)) {
-            Text(event.title, color = ink, fontSize = 13.sp, lineHeight = 15.sp, fontFamily = SfBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("$shortDay, $dayLabel$time", color = ink.copy(alpha = 0.6f), fontSize = 11.sp, lineHeight = 13.sp, fontFamily = SfBold, maxLines = 1)
-        }
+    val pattern = if (android.text.format.DateFormat.is24HourFormat(context)) "H:mm" else "h:mm"
+    val clock = DateTimeFormatter.ofPattern(pattern, currentLocale()).withZone(ZoneId.systemDefault())
+    val time = if (event.allDay) stringResource(R.string.calendar_all_day)
+    else clock.format(Instant.ofEpochMilli(event.begin)) + "-" + clock.format(Instant.ofEpochMilli(event.end))
+    val whenText = if (day == today) time
+    else day.format(DateTimeFormatter.ofPattern("d MMM", currentLocale())) + if (event.allDay) "" else " · $time"
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .height(35.dp)
+            .background(base.copy(alpha = if (onDark) 0.18f else 0.12f), RoundedCornerShape(3.dp))
+            .drawBehind {
+                drawRoundRect(
+                    base, topLeft = Offset(1.dp.toPx(), 2.dp.toPx()),
+                    size = Size(3.dp.toPx(), size.height - 4.dp.toPx()), cornerRadius = CornerRadius(1.5.dp.toPx()),
+                )
+            }
+            .padding(start = 9.dp, end = 4.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(event.title, color = titleColor, fontSize = 14.sp, lineHeight = 16.sp, fontFamily = SfBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(whenText, color = timeColor, fontSize = 12.sp, lineHeight = 15.sp, fontFamily = SfBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

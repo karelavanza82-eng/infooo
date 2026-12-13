@@ -217,6 +217,10 @@
     <string name="onboarding_appearance_title">Elige el aspecto de los iconos</string>
     <string name="onboarding_appearance_body">Cambia todos los iconos de tu pantalla de inicio.</string>
     <string name="onboarding_get_started">Empezar</string>
+    <string name="onboarding_hello_hint">Desliza hacia arriba para empezar</string>
+    <string name="onboarding_back">Atrás</string>
+    <string name="onboarding_privacy_title">Datos y privacidad</string>
+    <string name="onboarding_privacy_body">Hoisly guarda tu diseño, iconos y ajustes en este dispositivo. Solo se conecta a internet para las funciones que actives, como el tiempo y la búsqueda de actualizaciones.</string>
     <string name="finish_setup_title">Finalizar configuración</string>
     <string name="grid_columns">Columnas</string>
     <string name="grid_rows">Filas</string>

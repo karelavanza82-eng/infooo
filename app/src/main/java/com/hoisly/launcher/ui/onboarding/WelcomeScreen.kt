@@ -2,7 +2,6 @@ package com.hoisly.launcher.ui.onboarding
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,9 +28,12 @@ private const val APPEAR_FIRST_DELAY_MS = 150
 private const val APPEAR_STAGGER_MS = 220
 private val AppearRise = 24.dp
 
-/** "Welcome to Hoisly Launcher": the logo, the title and Continue appear one after another. */
+/**
+ * "Welcome to Hoisly Launcher", the last screen (like "Welcome to iPhone"): the logo, the title and Get Started
+ * appear one after another over the wallpaper. [onContinue] ends the setup.
+ */
 @Composable
-internal fun WelcomeScreen(onContinue: () -> Unit) {
+internal fun WelcomeScreen(onContinue: () -> Unit, onBack: (() -> Unit)? = null) {
     // Icon, title, button. One-shot animations; nothing keeps running once they settle.
     val appear = remember { List(3) { Animatable(0f) } }
     LaunchedEffect(Unit) {
@@ -50,10 +52,10 @@ internal fun WelcomeScreen(onContinue: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(OnboardingStyle.Background)
             .windowInsetsPadding(WindowInsets.statusBars),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        BackButton(onBack)
         Spacer(Modifier.weight(1f))
         AppLogo(Modifier.appearing(0))
         Spacer(Modifier.height(32.dp))
@@ -67,6 +69,6 @@ internal fun WelcomeScreen(onContinue: () -> Unit) {
                 .padding(horizontal = OnboardingStyle.SideMargin),
         )
         Spacer(Modifier.weight(1.4f))
-        BottomButtons(stringResource(R.string.onboarding_continue), onContinue, modifier = Modifier.appearing(2))
+        BottomButtons(stringResource(R.string.onboarding_get_started), onContinue, modifier = Modifier.appearing(2))
     }
 }

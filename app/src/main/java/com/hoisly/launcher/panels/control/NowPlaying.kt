@@ -53,7 +53,7 @@ class NowPlaying(
     /** Same song, state and player: a poll that finds this keeps the old object (and its controller). */
     fun sameAs(other: NowPlaying?): Boolean = other != null &&
         title == other.title && artist == other.artist && playing == other.playing &&
-        packageName == other.packageName && (artwork == null) == (other.artwork == null)
+        packageName == other.packageName && durationMs == other.durationMs && (artwork == null) == (other.artwork == null)
 }
 
 /**

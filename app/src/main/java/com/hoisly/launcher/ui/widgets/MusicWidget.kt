@@ -121,7 +121,7 @@ internal object MediaWidgetBridge {
         if (!current.access) { context.startQuietly(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); return }
         if (playing == null) return
         val onButton = when {
-            wide -> x in 0.43f..0.75f && y in 0.62f..0.94f
+            wide -> x < 0.33f && y < 0.69f // the album cover
             playing.packageName == SPOTIFY -> x > 0.64f && y > 0.66f
             else -> x < 0.66f && y > 0.70f
         }
@@ -212,7 +212,7 @@ private fun rememberMonochromeIcon(packageName: String?): ImageBitmap? {
 }
 
 @Composable
-private fun PlayerMark(packageName: String?, ink: Color, modifier: Modifier) {
+internal fun PlayerMark(packageName: String?, ink: Color, modifier: Modifier) {
     val mono = rememberMonochromeIcon(packageName)
     val color = if (packageName == SPOTIFY) rememberPlayerIcon(packageName) else null
     when {
@@ -223,7 +223,7 @@ private fun PlayerMark(packageName: String?, ink: Color, modifier: Modifier) {
 }
 
 @Composable
-private fun Cover(art: ImageBitmap?, size: Dp, corner: Dp, modifier: Modifier = Modifier) {
+internal fun Cover(art: ImageBitmap?, size: Dp, corner: Dp, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(corner)
     Box(modifier.size(size).clip(shape).background(Color.White.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
         Crossfade(targetState = art, animationSpec = tween(250), label = "cover") { image ->
@@ -300,29 +300,5 @@ internal fun MusicWidget() {
                 PausePill(isPlaying, ink, 88.dp, 27.dp)
             }
         }
-    }
-}
-
-/** Wide iOS Music widget: large cover on the left; "NOW PLAYING", song, artist and Pause capsule on the right. */
-@Composable
-internal fun MusicWideWidget() {
-    val music = rememberMusicState()
-    val playing = music.playing
-    val ink = LocalWidgetForeground.current
-    val isPlaying = rememberEffectivePlaying(playing)
-
-    Box(Modifier.fillMaxSize().padding(18.dp)) {
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            Cover(playing?.artwork, 134.dp, 8.dp)
-            Spacer(Modifier.width(17.dp))
-            Column(Modifier.weight(1f).padding(top = 16.dp)) {
-                Text("NOW PLAYING", color = ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, lineHeight = 14.sp, maxLines = 1)
-                Spacer(Modifier.height(5.dp))
-                SongText(music, ink, 17.sp, 17.sp)
-                Spacer(Modifier.height(10.dp))
-                PausePill(isPlaying, ink, 92.dp, 31.dp)
-            }
-        }
-        PlayerMark(playing?.packageName, ink, Modifier.align(Alignment.TopEnd))
     }
 }

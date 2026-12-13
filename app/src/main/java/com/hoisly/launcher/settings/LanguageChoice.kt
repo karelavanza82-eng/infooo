@@ -21,6 +21,7 @@ val FLAG_REGIONS: Map<String, String> = mapOf(
     "kk" to "KZ",
     "tr" to "TR",
     "sr" to "RS",
+    "id" to "ID",
 )
 
 /** Language subtag of a BCP 47 tag: "pt-BR" → "pt". */

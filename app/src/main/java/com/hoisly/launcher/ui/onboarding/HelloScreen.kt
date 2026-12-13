@@ -4,19 +4,25 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Modifier
@@ -39,24 +45,31 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hoisly.launcher.R
 import kotlinx.coroutines.delay
 
 /** Writing speed: a gentle start and a long soft landing, like a pen settling. */
 private val WriteEasing = CubicBezierEasing(0.42f, 0f, 0.3f, 1f)
 private const val WRITE_MS = 2600
-private const val HOLD_MS = 700
+/** Nobody swiped: the word is left on screen this long (after it is written), then the flow moves on by itself. */
+private const val IDLE_MS = 6000L
+private const val HINT_DELAY_MS = 500L
+private const val HINT_FADE_MS = 700
 private const val EXIT_MS = 650
+private val SwipeUpDistance = 64.dp
 private const val EXIT_SCALE = 0.06f
 private val ExitBlur = 18.dp
 private val SideMargin = 40.dp
 
 /**
- * The handwritten "hello" of the first launch: the white stroke of `onboarding_hello` is written
- * along its length, rests, then fades out (alpha, scale, blur) before [onFinished].
- * A tap anywhere finishes right away. Every duration follows the animator duration scale; with
- * animations off the finished word is shown and [onFinished] is called at once.
+ * The handwritten "hello" of the first launch, over the wallpaper: the white stroke of `onboarding_hello` is
+ * written along its length, "swipe up to begin" appears under it, and a swipe up (or a tap) makes the word fade
+ * out (alpha, scale, blur) before [onFinished]. Left alone it moves on after a few seconds. Every duration
+ * follows the animator duration scale; with animations off the finished word is shown and [onFinished] is
+ * called at once. Transparent: the wallpaper is the flow's own backdrop.
  */
 @Composable
 internal fun HelloScreen(onFinished: () -> Unit) {
@@ -66,17 +79,29 @@ internal fun HelloScreen(onFinished: () -> Unit) {
     val path = remember(stroke) { stroke.pathData.toPath() }
     val measure = remember(path) { PathMeasure().apply { setPath(path, forceClosed = false) } }
     val written = remember { Animatable(0f) }
+    val hint = remember { Animatable(0f) }
     val exit = remember { Animatable(0f) }
+    var leaving by remember { mutableStateOf(false) }
 
+    // Writing, then the hint, then waiting for the swipe; `leaving` is raised by the gestures or by the idle timeout.
     LaunchedEffect(Unit) {
         val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
         if (scale == 0f) {
             written.snapTo(1f)
+            leaving = true
         } else {
             written.animateTo(1f, tween(WRITE_MS, easing = WriteEasing))
-            delay((HOLD_MS * scale).toLong())
-            exit.animateTo(1f, tween(EXIT_MS, easing = FastOutSlowInEasing))
+            delay((HINT_DELAY_MS * scale).toLong())
+            hint.animateTo(1f, tween(HINT_FADE_MS))
+            delay((IDLE_MS * scale).toLong())
+            leaving = true
         }
+    }
+    // Leaving: the word dissolves, then the next step takes over (once).
+    LaunchedEffect(leaving) {
+        if (!leaving) return@LaunchedEffect
+        val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+        if (scale == 0f) exit.snapTo(1f) else exit.animateTo(1f, tween(EXIT_MS, easing = FastOutSlowInEasing))
         finish()
     }
 
@@ -84,8 +109,17 @@ internal fun HelloScreen(onFinished: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(OnboardingStyle.Background)
-            .pointerInput(Unit) { detectTapGestures { finish() } }
+            .pointerInput(Unit) { detectTapGestures { leaving = true } }
+            .pointerInput(Unit) {
+                var travelled = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { travelled = 0f },
+                    onVerticalDrag = { _, dy ->
+                        travelled += dy
+                        if (travelled < -SwipeUpDistance.toPx()) leaving = true
+                    },
+                )
+            }
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
@@ -117,6 +151,17 @@ internal fun HelloScreen(onFinished: () -> Unit) {
                         }
                     }
                 },
+        )
+        Text(
+            stringResource(R.string.onboarding_hello_hint),
+            color = Color.White.copy(alpha = 0.9f),
+            fontSize = 17.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(bottom = 48.dp)
+                .graphicsLayer { alpha = hint.value * (1f - exit.value) },
         )
     }
 }

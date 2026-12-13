@@ -81,6 +81,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -124,6 +126,9 @@ import com.hoisly.launcher.ui.glass.resolveGlassMode
 import com.hoisly.launcher.ui.glass.isLiquidGlassReady
 import com.hoisly.launcher.settings.LauncherSettings
 import android.os.Build
+
+/** How long the blurred backdrop takes to disappear once a close has started. */
+private const val BACKDROP_CLOSE_MS = 70
 
 private fun frac(v: Float, start: Float, end: Float) = ((v - start) / (end - start)).coerceIn(0f, 1f)
 
@@ -275,13 +280,24 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 LaunchedEffect(backdropImage == null) {
                     if (backdropImage == null) reveal.snapTo(0f) else reveal.animateTo(1f, tween(150))
                 }
+                // The backdrop is a picture of the screen from BEFORE the shade opened (the app keeps moving underneath).
+                // Fading it with the close spring left that old picture ghosting over the live app, "colliding" with it.
+                // So the moment a close starts (wantsOpen false) it leaves on its own short clock; a finger drag keeps
+                // following the expansion because wantsOpen stays true while dragging.
+                val backdropLife = remember { androidx.compose.animation.core.Animatable(1f) }
+                LaunchedEffect(controller) {
+                    snapshotFlow { controller.wantsOpenState.value }.collectLatest { wants ->
+                        if (wants) backdropLife.snapTo(1f)
+                        else backdropLife.animateTo(0f, tween(BACKDROP_CLOSE_MS, easing = androidx.compose.animation.core.LinearEasing))
+                    }
+                }
                 val standIn by remember { derivedStateOf { reveal.value < 1f } }
                 if (wantsBlur && standIn) Box(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                            alpha = (if (landscape) frac(expansion, 1.0f, 1.3f) else frac(expansion, 0.08f, 0.3f)) * 0.92f
+                            alpha = (if (landscape) frac(expansion, 1.0f, 1.3f) else frac(expansion, 0.08f, 0.3f)) * 0.92f * backdropLife.value
                         }
                         .background(Color(0xFF17181C)),
                 )
@@ -308,7 +324,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         Modifier.fillMaxSize().graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
                             val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
-                            alpha = backdropProgress * reveal.value
+                            alpha = backdropProgress * reveal.value * backdropLife.value
                             compositingStrategy = CompositingStrategy.Offscreen
                         },
                     ) {
@@ -330,7 +346,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         .graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
                             val scrimProgress = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
-                            alpha = scrimProgress * scrimAlpha
+                            alpha = scrimProgress * scrimAlpha * backdropLife.value
                         }
                         .background(Color(0xFF0B0B0C)),
                 )

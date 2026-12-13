@@ -216,6 +216,10 @@
     <string name="onboarding_appearance_title">Escolha o aspeto dos ícones</string>
     <string name="onboarding_appearance_body">Altera todos os ícones do ecrã inicial.</string>
     <string name="onboarding_get_started">Começar</string>
+    <string name="onboarding_hello_hint">Deslize para cima para começar</string>
+    <string name="onboarding_back">Voltar</string>
+    <string name="onboarding_privacy_title">Dados e privacidade</string>
+    <string name="onboarding_privacy_body">O Hoisly guarda seu layout, ícones e ajustes neste dispositivo. Ele só se conecta à internet para os recursos que você ativar, como clima e verificação de atualizações.</string>
     <string name="finish_setup_title">Concluir configuração</string>
 
     <!-- Settings: screen grid, icon sizes by area, layout lock -->

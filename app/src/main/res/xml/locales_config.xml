@@ -16,4 +16,5 @@
     <locale android:name="kk" />
     <locale android:name="tr" />
     <locale android:name="sr" />
+    <locale android:name="id" />
 </locale-config>

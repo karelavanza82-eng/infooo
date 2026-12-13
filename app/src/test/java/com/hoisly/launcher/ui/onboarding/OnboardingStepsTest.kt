@@ -5,6 +5,7 @@ import com.hoisly.launcher.ui.onboarding.OnboardingMode.Full
 import com.hoisly.launcher.ui.onboarding.OnboardingStep.Appearance
 import com.hoisly.launcher.ui.onboarding.OnboardingStep.DefaultHome
 import com.hoisly.launcher.ui.onboarding.OnboardingStep.Hello
+import com.hoisly.launcher.ui.onboarding.OnboardingStep.Privacy
 import com.hoisly.launcher.ui.onboarding.OnboardingStep.Language
 import com.hoisly.launcher.ui.onboarding.OnboardingStep.WallpaperAccess
 import com.hoisly.launcher.ui.onboarding.OnboardingStep.Welcome
@@ -31,20 +32,29 @@ class OnboardingStepsTest {
 
     @Test
     fun forwardAndBackSkipMissingSteps() {
-        val steps = onboardingSteps(fresh.copy(isDefaultHome = true, ), Full)
-        assertEquals(WallpaperAccess, nextStep(Language, steps))
+        val steps = onboardingSteps(fresh.copy(isDefaultHome = true), Full)
+        assertEquals(Privacy, nextStep(Language, steps))
+        assertEquals(WallpaperAccess, nextStep(Privacy, steps))
         assertEquals(Appearance, nextStep(WallpaperAccess, steps))
+        assertEquals(Welcome, nextStep(Appearance, steps))
         assertEquals(WallpaperAccess, previousStep(Appearance, steps))
-        assertEquals(Language, previousStep(WallpaperAccess, steps))
-        assertEquals(Welcome, previousStep(Language, steps))
-        assertNull(nextStep(Appearance, steps))
+        assertEquals(Privacy, previousStep(WallpaperAccess, steps))
+        assertEquals(Language, previousStep(Privacy, steps))
+        assertNull(nextStep(Welcome, steps))
     }
 
     @Test
-    fun backLeavesTheFlowOnWelcomeAndHello() {
+    fun backLeavesTheFlowOnLanguageAndHello() {
         val steps = onboardingSteps(fresh, Full)
-        assertNull(previousStep(Welcome, steps))
+        assertNull(previousStep(Language, steps))
         assertNull(previousStep(Hello, steps))
+    }
+
+    @Test
+    fun welcomeIsTheLastStepAndHelloTheFirst() {
+        val steps = onboardingSteps(fresh, Full)
+        assertEquals(Hello, steps.first())
+        assertEquals(Welcome, steps.last())
     }
 
     @Test
@@ -71,18 +81,5 @@ class OnboardingStepsTest {
         val steps = onboardingSteps(fresh.copy(isDefaultHome = true, hasWallpaperAccess = true), FinishSetup)
         assertNull(resolveStep(WallpaperAccess, steps))
         assertNull(previousStep(DefaultHome, onboardingSteps(fresh, FinishSetup)))
-    }
-
-
-    @Test
-    fun progressCountsShownStepsAndStaysStable() {
-        val all = onboardingSteps(fresh, Full)
-        assertNull(stepProgress(Welcome, all, emptySet()))
-        assertEquals(StepProgress(1, 4), stepProgress(Language, all, setOf(Language)))
-        // Home role granted: the step left the list but was shown, so the total stays.
-        val after = onboardingSteps(fresh.copy(isDefaultHome = true), Full)
-        assertEquals(StepProgress(3, 4), stepProgress(WallpaperAccess, after, setOf(Language, DefaultHome, WallpaperAccess)))
-        // Never shown (already default home): not counted.
-        assertEquals(StepProgress(2, 3), stepProgress(WallpaperAccess, after, setOf(Language, WallpaperAccess)))
     }
 }

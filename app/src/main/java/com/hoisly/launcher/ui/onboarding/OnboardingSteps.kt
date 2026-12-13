@@ -1,7 +1,10 @@
 package com.hoisly.launcher.ui.onboarding
 
-/** Screens of the first-run setup, in the order they are shown. */
-enum class OnboardingStep { Hello, Welcome, Language, DefaultHome, WallpaperAccess, Appearance }
+/**
+ * Screens of the first-run setup, in the order they are shown: the order of an iPhone's Setup Assistant
+ * (hello, language, data & privacy, the system permissions, looks, and "Welcome" last).
+ */
+enum class OnboardingStep { Hello, Language, Privacy, DefaultHome, WallpaperAccess, Appearance, Welcome }
 
 /**
  * [Full] is the first-run setup. [FinishSetup] is opened from Settings and only repeats the
@@ -16,11 +19,6 @@ data class SetupSystemState(
     val homeRoleAvailable: Boolean,
     val hasWallpaperAccess: Boolean,
 )
-
-/** Position of a step among the steps with a progress bar, 1-based. */
-data class StepProgress(val position: Int, val total: Int) {
-    val fraction: Float get() = position.toFloat() / total
-}
 
 private val SetupSystemState.needsDefaultHome: Boolean get() = !isDefaultHome && homeRoleAvailable
 
@@ -47,10 +45,10 @@ fun nextStep(current: OnboardingStep, steps: List<OnboardingStep>): OnboardingSt
 
 /**
  * The step "back" returns to, or `null` when back leaves the flow. Hello is never replayed and
- * Welcome is the first screen back can reach.
+ * Language is the first screen back can reach (like the first list of an iPhone's setup).
  */
 fun previousStep(current: OnboardingStep, steps: List<OnboardingStep>): OnboardingStep? =
-    if (current <= OnboardingStep.Welcome) null else steps.lastOrNull { it < current && it != OnboardingStep.Hello }
+    if (current <= OnboardingStep.Language) null else steps.lastOrNull { it < current && it != OnboardingStep.Hello }
 
 /**
  * Where to be after the steps were recomputed, e.g. back from the system dialog: the same step
@@ -58,14 +56,3 @@ fun previousStep(current: OnboardingStep, steps: List<OnboardingStep>): Onboardi
  */
 fun resolveStep(current: OnboardingStep, steps: List<OnboardingStep>): OnboardingStep? =
     if (current in steps) current else nextStep(current, steps)
-
-
-/**
- * Progress of [current] over the steps that are or were shown ([shown]), so finishing a step
- * (which then leaves [steps]) doesn't make the bar jump back. Hello and Welcome have no bar.
- */
-fun stepProgress(current: OnboardingStep, steps: List<OnboardingStep>, shown: Set<OnboardingStep>): StepProgress? {
-    if (current <= OnboardingStep.Welcome) return null
-    val counted = (steps + shown + current).filter { it > OnboardingStep.Welcome }.distinct().sorted()
-    return StepProgress(counted.indexOf(current) + 1, counted.size)
-}

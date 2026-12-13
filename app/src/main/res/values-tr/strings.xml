@@ -216,6 +216,10 @@
     <string name="onboarding_appearance_title">Simge görünümünü seçin</string>
     <string name="onboarding_appearance_body">Ana ekranınızdaki tüm simgeler değişir.</string>
     <string name="onboarding_get_started">Başla</string>
+    <string name="onboarding_hello_hint">Başlamak için yukarı kaydırın</string>
+    <string name="onboarding_back">Geri</string>
+    <string name="onboarding_privacy_title">Veri ve Gizlilik</string>
+    <string name="onboarding_privacy_body">Hoisly düzeninizi, simgelerinizi ve ayarlarınızı bu cihazda tutar. Yalnızca hava durumu ve güncelleme denetimi gibi açtığınız özellikler için çevrimiçi olur.</string>
     <string name="finish_setup_title">Kurulumu tamamla</string>
 
     <!-- Settings: screen grid, icon sizes by area, layout lock -->

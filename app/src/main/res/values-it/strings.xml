@@ -217,6 +217,10 @@
     <string name="onboarding_appearance_title">Scegli l’aspetto delle icone</string>
     <string name="onboarding_appearance_body">Cambia tutte le icone della schermata Home.</string>
     <string name="onboarding_get_started">Inizia</string>
+    <string name="onboarding_hello_hint">Scorri verso l’alto per iniziare</string>
+    <string name="onboarding_back">Indietro</string>
+    <string name="onboarding_privacy_title">Dati e privacy</string>
+    <string name="onboarding_privacy_body">Hoisly conserva disposizione, icone e impostazioni su questo dispositivo. Si connette a internet solo per le funzioni che attivi, come il meteo e il controllo degli aggiornamenti.</string>
     <string name="finish_setup_title">Completa configurazione</string>
 
     <!-- Settings: screen grid, icon sizes by area, layout lock -->

@@ -218,6 +218,10 @@
     <string name="onboarding_appearance_title">Wybierz wygląd ikon</string>
     <string name="onboarding_appearance_body">Zmienia każdą ikonę na ekranie głównym.</string>
     <string name="onboarding_get_started">Rozpocznij</string>
+    <string name="onboarding_hello_hint">Przesuń w górę, aby rozpocząć</string>
+    <string name="onboarding_back">Wstecz</string>
+    <string name="onboarding_privacy_title">Dane i prywatność</string>
+    <string name="onboarding_privacy_body">Hoisly przechowuje układ, ikony i ustawienia na tym urządzeniu. Łączy się z internetem tylko dla włączonych przez Ciebie funkcji, takich jak pogoda i sprawdzanie aktualizacji.</string>
     <string name="finish_setup_title">Dokończ konfigurację</string>
 
     <!-- Settings: screen grid, icon sizes by area, layout lock -->

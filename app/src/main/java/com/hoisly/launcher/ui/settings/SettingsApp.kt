@@ -1,5 +1,7 @@
 package com.hoisly.launcher.ui.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
@@ -78,12 +80,20 @@ fun SettingsApp(vm: SettingsViewModel, actions: SettingsActions, initialRoute: S
     ) { current ->
         when (current.last()) {
             SettingsRoute.Main -> MainSettingsScreen(vm, actions, navigate)
-            SettingsRoute.Language -> LanguageStep(
-                progress = null,
-                onSelect = actions::setAppLanguage,
-                onContinue = back,
-                primaryText = stringResource(R.string.action_done),
-            )
+            // The setup steps are transparent (the wallpaper is drawn once under the whole flow), so here the page
+            // gets its own solid black behind it.
+            SettingsRoute.Language -> androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier
+                    .fillMaxSize()
+                    .background(androidx.compose.ui.graphics.Color.Black),
+            ) {
+                LanguageStep(
+                    onSelect = actions::setAppLanguage,
+                    onContinue = back,
+                    primaryText = stringResource(R.string.action_done),
+                    onBack = back,
+                )
+            }
             SettingsRoute.General -> GeneralSettingsScreen(vm, actions, back)
             SettingsRoute.Grid -> GridSettingsScreen(vm, back)
             SettingsRoute.Transition -> TransitionSettingsScreen(vm, back)

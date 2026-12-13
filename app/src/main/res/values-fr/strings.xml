@@ -217,6 +217,10 @@
     <string name="onboarding_appearance_title">Choisissez le style des icônes</string>
     <string name="onboarding_appearance_body">Cela modifie toutes les icônes de votre écran d’accueil.</string>
     <string name="onboarding_get_started">Commencer</string>
+    <string name="onboarding_hello_hint">Balayez vers le haut pour commencer</string>
+    <string name="onboarding_back">Retour</string>
+    <string name="onboarding_privacy_title">Données et confidentialité</string>
+    <string name="onboarding_privacy_body">Hoisly conserve votre disposition, vos icônes et vos réglages sur cet appareil. Il ne se connecte à Internet que pour les fonctions que vous activez, comme la météo et la recherche de mises à jour.</string>
     <string name="finish_setup_title">Terminer la configuration</string>
     <string name="grid_columns">Colonnes</string>
     <string name="grid_rows">Rangées</string>

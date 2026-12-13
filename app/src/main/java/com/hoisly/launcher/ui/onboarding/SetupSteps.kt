@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,9 +28,9 @@ private const val PREVIEW_APPS = 4
  * the activity resumes); after a refusal it stays here and can be skipped.
  */
 @Composable
-internal fun DefaultHomeStep(progress: StepProgress?, onRequest: () -> Unit, onSkip: () -> Unit) {
+internal fun DefaultHomeStep(onRequest: () -> Unit, onSkip: () -> Unit, onBack: (() -> Unit)? = null) {
     StepScaffold(
-        progress = progress,
+        onBack = onBack,
         title = stringResource(R.string.onboarding_home_title),
         subtitle = stringResource(R.string.onboarding_home_body),
         primaryText = stringResource(R.string.onboarding_home_action),
@@ -40,11 +41,27 @@ internal fun DefaultHomeStep(progress: StepProgress?, onRequest: () -> Unit, onS
     )
 }
 
+/**
+ * "Data & Privacy", the iPhone setup's second screen: what Hoisly keeps and when it goes online. Plain
+ * information with one button; nothing is asked and nothing is changed here.
+ */
+@Composable
+internal fun PrivacyStep(onContinue: () -> Unit, onBack: (() -> Unit)? = null) {
+    StepScaffold(
+        onBack = onBack,
+        title = stringResource(R.string.onboarding_privacy_title),
+        subtitle = stringResource(R.string.onboarding_privacy_body),
+        primaryText = stringResource(R.string.onboarding_continue),
+        onPrimary = onContinue,
+        header = { StepGlyph(Icons.Rounded.Lock) },
+    )
+}
+
 /** Opens the system "All files access" screen; without it the glass keeps its flat fallback. */
 @Composable
-internal fun WallpaperAccessStep(progress: StepProgress?, onRequest: () -> Unit, onSkip: () -> Unit) {
+internal fun WallpaperAccessStep(onRequest: () -> Unit, onSkip: () -> Unit, onBack: (() -> Unit)? = null) {
     StepScaffold(
-        progress = progress,
+        onBack = onBack,
         title = stringResource(R.string.onboarding_wallpaper_title),
         subtitle = stringResource(R.string.onboarding_wallpaper_body),
         primaryText = stringResource(R.string.onboarding_wallpaper_action),
@@ -56,18 +73,18 @@ internal fun WallpaperAccessStep(progress: StepProgress?, onRequest: () -> Unit,
 }
 
 /**
- * Last step: icon look with a live row of the user's own icons. The choice is saved on tap (the
- * same setting as Settings › Icons), so Get Started is the only button.
+ * Icon look with a live row of the user's own icons. The choice is saved on tap (the same setting as
+ * Settings › Icons), so Continue is the only button.
  */
 @Composable
-internal fun AppearanceStep(vm: SettingsViewModel, progress: StepProgress?, onNext: () -> Unit) {
+internal fun AppearanceStep(vm: SettingsViewModel, onNext: () -> Unit, onBack: (() -> Unit)? = null) {
     val settings by vm.settings.state.collectAsStateWithLifecycle()
     val apps = sampleApps(vm, PREVIEW_APPS)
     StepScaffold(
-        progress = progress,
+        onBack = onBack,
         title = stringResource(R.string.onboarding_appearance_title),
         subtitle = stringResource(R.string.onboarding_appearance_body),
-        primaryText = stringResource(R.string.onboarding_get_started),
+        primaryText = stringResource(R.string.onboarding_continue),
         onPrimary = onNext,
         header = { SettingsCard { IconPreviewRow(apps, settings) } },
     ) {

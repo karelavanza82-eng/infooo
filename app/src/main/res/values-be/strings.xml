@@ -218,6 +218,10 @@
     <string name="onboarding_appearance_title">Выберыце выгляд значкоў</string>
     <string name="onboarding_appearance_body">Гэта зменіць кожны значок на галоўным экране.</string>
     <string name="onboarding_get_started">Пачаць</string>
+    <string name="onboarding_hello_hint">Правядзіце ўверх, каб пачаць</string>
+    <string name="onboarding_back">Назад</string>
+    <string name="onboarding_privacy_title">Даныя і прыватнасць</string>
+    <string name="onboarding_privacy_body">Hoisly захоўвае раскладку, значкі і налады на гэтай прыладзе. Выхад у інтэрнэт — толькі для ўключаных вамі функцый, такіх як надвор’е і праверка абнаўленняў.</string>
     <string name="finish_setup_title">Завяршыць наладжванне</string>
 
     <!-- Settings: screen grid, icon sizes by area, layout lock -->

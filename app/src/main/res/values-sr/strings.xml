@@ -217,6 +217,10 @@
     <string name="onboarding_appearance_title">Изаберите изглед икона</string>
     <string name="onboarding_appearance_body">Мења сваку икону на почетном екрану.</string>
     <string name="onboarding_get_started">Почни</string>
+    <string name="onboarding_hello_hint">Превуците нагоре да бисте почели</string>
+    <string name="onboarding_back">Назад</string>
+    <string name="onboarding_privacy_title">Подаци и приватност</string>
+    <string name="onboarding_privacy_body">Hoisly чува ваш распоред, иконе и подешавања на овом уређају. На интернет се повезује само због функција које укључите, као што су време и провера ажурирања.</string>
     <string name="finish_setup_title">Доврши подешавање</string>
 
     <!-- Settings: screen grid, icon sizes by area, layout lock -->

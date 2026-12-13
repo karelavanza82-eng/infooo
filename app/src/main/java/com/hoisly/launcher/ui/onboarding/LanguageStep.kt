@@ -59,6 +59,7 @@ internal val FLAG_DRAWABLES: Map<String, Int> = mapOf(
     "KZ" to R.drawable.flag_kz,
     "TR" to R.drawable.flag_tr,
     "RS" to R.drawable.flag_rs,
+    "ID" to R.drawable.flag_id,
 )
 
 private val FlagSize = 30.dp
@@ -69,10 +70,10 @@ private val FlagSize = 30.dp
  */
 @Composable
 internal fun LanguageStep(
-    progress: StepProgress?,
     onSelect: (String?) -> Unit,
     onContinue: () -> Unit,
     primaryText: String = stringResource(R.string.onboarding_continue),
+    onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -84,8 +85,8 @@ internal fun LanguageStep(
     val selected = tapped ?: selectedLanguage(supported, override, systemTags)
 
     StepScaffold(
-        progress = progress,
         title = stringResource(R.string.onboarding_language_title),
+        onBack = onBack,
         primaryText = primaryText,
         onPrimary = onContinue,
         header = { StepGlyph(Icons.Rounded.Language) },

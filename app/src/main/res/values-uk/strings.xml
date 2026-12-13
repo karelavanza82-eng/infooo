@@ -218,6 +218,10 @@
     <string name="onboarding_appearance_title">Виберіть вигляд піктограм</string>
     <string name="onboarding_appearance_body">Це змінить кожну піктограму на головному екрані.</string>
     <string name="onboarding_get_started">Почати</string>
+    <string name="onboarding_hello_hint">Проведіть вгору, щоб почати</string>
+    <string name="onboarding_back">Назад</string>
+    <string name="onboarding_privacy_title">Дані та конфіденційність</string>
+    <string name="onboarding_privacy_body">Hoisly зберігає розкладку, значки та налаштування на цьому пристрої. Доступ до інтернету — лише для ввімкнених вами функцій, як-от погода й перевірка оновлень.</string>
     <string name="finish_setup_title">Завершити налаштування</string>
 
     <!-- Settings: screen grid, icon sizes by area, layout lock -->

@@ -1,10 +1,12 @@
 package com.hoisly.launcher.ui.widgets
 
 import android.text.format.DateFormat
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.draw.CacheDrawScope
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,9 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.PathMeasure
-import com.hoisly.launcher.ui.shape.ContinuousRoundedShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -43,13 +42,15 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.math.abs
-import kotlin.math.roundToInt
-import kotlin.math.max
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.math.min
 
 /*
  * "Digital Clock": the iOS 27 clock widget (KWGT preset by artfree), rebuilt natively.
- *   - a ring of short ticks that follows the rounded edge of the card,
+ *   - 60 ticks round the card that point at the centre and fade as a seconds sweep,
  *   - huge, tall, condensed digits (the preset's own font, SF Pro Compressed Soft) with round colon dots,
  *   - nothing else: the city code only shows when a city other than the phone's own is picked.
  * Square (Small) and wide (Medium): the ring and the digits stretch to the card. The card itself (Dark, Light, Forest,
@@ -86,27 +87,28 @@ internal fun DigitalClockWidget(entry: WidgetEntry) {
     val prefs = remember { context.getSharedPreferences("digital_clock_widget", 0) }
     var zoneId by remember(entry.id) { mutableStateOf(prefs.getString("${entry.id}_zone", LOCAL).orEmpty()) }
     var pickerOpen by remember(entry.id) { mutableStateOf(false) }
-    val now = rememberNow(15_000)
+    val now = rememberNow(50)
     val measurer = rememberTextMeasurer()
     val ink = LocalWidgetForeground.current
     val is24 = remember { DateFormat.is24HourFormat(context) }
 
-    Canvas(
+    Spacer(
         Modifier
             .fillMaxSize()
             // Watches only: a tap on the digits or the ring still reaches the home screen and opens the clock.
-            .passiveLongPress(entry.id, entry.id) { pickerOpen = true },
-    ) {
-        val zone = zoneId.takeIf { it.isNotEmpty() }?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
-        val time = ZonedDateTime.ofInstant(Instant.ofEpochMilli(now.value), zone)
-        drawTickRing(ink)
-        drawClock(
-            measurer = measurer,
-            ink = ink,
-            code = if (zoneId.isEmpty()) null else cityCode(zone),
-            time = clockText(time, is24),
-        )
-    }
+            .passiveLongPress(entry.id, entry.id) { pickerOpen = true }
+            .drawWithCache {
+                val ticks = buildTicks()
+                onDrawBehind {
+                    // The time is read while drawing only: the sweep redraws without recomposing.
+                    val zone = zoneId.takeIf { it.isNotEmpty() }?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
+                    val millis = now.value
+                    val time = ZonedDateTime.ofInstant(Instant.ofEpochMilli(millis), zone)
+                    drawTickRing(ticks, ink, (millis % 60_000L) / 1000f)
+                    drawClock(measurer, ink, if (zoneId.isEmpty()) null else cityCode(zone), clockText(time, is24))
+                }
+            },
+    )
 
     if (pickerOpen) {
         AlertDialog(
@@ -161,60 +163,81 @@ private fun offsetText(nowMillis: Long, zone: ZoneId): String {
 
 // region Drawing
 
-/** Tick spacing along the edge, as a share of the card's short side (60 ticks round a square card). */
-private const val TICK_SPACING = 0.0672f
-private const val RING_INSET = 0.050f
-private const val TICK_LENGTH = 0.046f
-private const val TICK_WIDTH = 0.0165f
-private const val TICK_ALPHA = 0.60f
-private const val DIGIT_CAP = 0.711f
+/** Geometry measured on the reference widget, as shares of the card's short side. */
+private const val TICKS = 60
+/* The tick centres sit on a rounded square 0.43 of the side away from the middle, with a small corner. */
+private const val RING_INSET = 0.070f
+private const val RING_CORNER = 0.055f
+/** Line length without its round caps: with them a tick is 0.048 of the side. */
+private const val TICK_LENGTH = 0.031f
+private const val TICK_WIDTH = 0.017f
+private const val TICK_MIN_ALPHA = 0.04f
+private const val DIGIT_HEIGHT = 0.357f
 private const val LABEL_ALPHA = 0.40f
 
-private fun DrawScope.drawTickRing(ink: Color) {
+/* sfpro_compressed_soft: the digits are 0.975 em tall and their middle sits 0.229 em above the baseline. */
+private const val DIGIT_EM = 0.975f
+private const val DIGIT_MIDDLE_EM = 0.229f
+
+private class Tick(val outer: Offset, val inner: Offset)
+
+/** 60 ticks, one every 6 degrees from 12 o'clock, each pointing at the centre. Solved exactly, no path sampling. */
+private fun CacheDrawScope.buildTicks(): List<Tick> {
     val side = min(size.width, size.height)
-    val inset = side * RING_INSET
-    val length = side * TICK_LENGTH
-    val stroke = side * TICK_WIDTH
-    // The same continuous curve as the card, moved inwards: the ticks stay parallel to the edge, corners included.
-    val shape = ContinuousRoundedShape((WidgetRadius.toPx() - inset).coerceAtLeast(0f).toDp())
-    val outline = shape.createOutline(Size(size.width - 2 * inset, size.height - 2 * inset), layoutDirection, this) as Outline.Generic
-    val measure = PathMeasure().apply { setPath(outline.path, false) }
-    val total = measure.length
-    if (total <= 0f) return
-    // Start at the top middle and use a multiple of 4, so all four sides mirror each other.
-    val top = Offset(size.width / 2f - inset, 0f)
-    var start = 0f
-    var best = Float.MAX_VALUE
-    for (k in 0 until 1440) {
-        val d = total * k / 1440f
-        val distance = (measure.getPosition(d) - top).getDistanceSquared()
-        if (distance < best) { best = distance; start = d }
+    val halfW = size.width / 2f - side * RING_INSET
+    val halfH = size.height / 2f - side * RING_INSET
+    val corner = side * RING_CORNER
+    val middle = Offset(size.width / 2f, size.height / 2f)
+    return List(TICKS) { i ->
+        val angle = 2.0 * PI * i / TICKS
+        // Angles are taken in "square" space, so a wide card gets the same ring, stretched.
+        val raw = Offset((sin(angle) * size.width).toFloat(), (-cos(angle) * size.height).toFloat())
+        val direction = raw / raw.getDistance()
+        val x = abs(direction.x)
+        val y = abs(direction.y)
+        var t = min(halfW / x.coerceAtLeast(0.0001f), halfH / y.coerceAtLeast(0.0001f))
+        val cornerX = halfW - corner
+        val cornerY = halfH - corner
+        if (t * x > cornerX && t * y > cornerY) {
+            // The ray ends on the corner's arc.
+            val along = x * cornerX + y * cornerY
+            val discriminant = along * along - (cornerX * cornerX + cornerY * cornerY - corner * corner)
+            t = along + sqrt(discriminant.coerceAtLeast(0f))
+        }
+        val half = side * TICK_LENGTH / 2f
+        Tick(middle + direction * (t + half), middle + direction * (t - half))
     }
-    val count = max(6, (total / (side * TICK_SPACING) / 4f).roundToInt()) * 4
-    for (i in 0 until count) {
-        val d = (start + total * i / count) % total
-        val outer = measure.getPosition(d) + Offset(inset, inset)
-        val tangent = measure.getTangent(d)
-        var normal = Offset(-tangent.y, tangent.x) / tangent.getDistance().coerceAtLeast(0.0001f)
-        val toCenter = center - outer
-        if (normal.x * toCenter.x + normal.y * toCenter.y < 0f) normal = -normal
-        val fade = 0.72f + 0.28f * ((outer.y / size.height).coerceIn(0f, 1f))
-        drawLine(ink.copy(alpha = TICK_ALPHA * fade), outer, outer + normal * length, strokeWidth = stroke, cap = StrokeCap.Round)
+}
+
+/**
+ * The seconds sweep of the reference: the tick the second hand just passed is solid and the ones behind it fade out
+ * over one minute. The next tick fades in during the last second before it is reached, so nothing jumps.
+ */
+private fun DrawScope.drawTickRing(ticks: List<Tick>, ink: Color, second: Float) {
+    val stroke = min(size.width, size.height) * TICK_WIDTH
+    ticks.forEachIndexed { i, tick ->
+        val age = (second - i + TICKS) % TICKS
+        val alpha = if (age > TICKS - 1) {
+            TICK_MIN_ALPHA + (1f - TICK_MIN_ALPHA) * (age - (TICKS - 1))
+        } else {
+            1f - (1f - TICK_MIN_ALPHA) * (age / (TICKS - 1))
+        }
+        drawLine(ink.copy(alpha = ink.alpha * alpha), tick.outer, tick.inner, strokeWidth = stroke, cap = StrokeCap.Round)
     }
 }
 
 private fun DrawScope.drawClock(measurer: TextMeasurer, ink: Color, code: String?, time: String) {
     val h = size.height
     val w = size.width
-    // Digit height: tall in the square card, a little taller still in the wide one; shrunk only if the width runs out.
-    var digitHeight = h * if (w > h * 1.4f) 0.56f else 0.46f
-    var layout = measurer.measure(time, TextStyle(fontFamily = TimeFont, fontWeight = FontWeight.Bold, fontSize = (digitHeight / DIGIT_CAP).toSp(), color = ink))
-    val maxWidth = w * 0.80f
+    var digitHeight = h * if (w > h * 1.4f) 0.44f else DIGIT_HEIGHT
+    fun measure() = measurer.measure(time, TextStyle(fontFamily = TimeFont, fontWeight = FontWeight.Bold, fontSize = (digitHeight / DIGIT_EM).toSp(), color = ink))
+    var layout = measure()
+    val maxWidth = w * 0.68f
     if (layout.size.width > maxWidth) {
         digitHeight *= maxWidth / layout.size.width
-        layout = measurer.measure(time, TextStyle(fontFamily = TimeFont, fontWeight = FontWeight.Bold, fontSize = (digitHeight / DIGIT_CAP).toSp(), color = ink))
+        layout = measure()
     }
-    val baseline = h * 0.5f + digitHeight / 2f
+    val baseline = h * 0.5f + DIGIT_MIDDLE_EM * digitHeight / DIGIT_EM
     drawText(layout, topLeft = Offset(center.x - layout.size.width / 2f, baseline - layout.firstBaseline))
     if (code != null) {
         val label = measurer.measure(code, TextStyle(fontFamily = LabelFont, fontWeight = FontWeight.Bold, fontSize = (h * 0.074f).toSp(), letterSpacing = (h * 0.006f).toSp(), color = ink.copy(alpha = LABEL_ALPHA)))

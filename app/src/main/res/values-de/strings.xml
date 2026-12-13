@@ -215,6 +215,10 @@
     <string name="onboarding_appearance_title">Symboldarstellung auswählen</string>
     <string name="onboarding_appearance_body">Ändert alle Symbole auf deinem Startbildschirm.</string>
     <string name="onboarding_get_started">Loslegen</string>
+    <string name="onboarding_hello_hint">Zum Starten nach oben wischen</string>
+    <string name="onboarding_back">Zurück</string>
+    <string name="onboarding_privacy_title">Daten &amp; Datenschutz</string>
+    <string name="onboarding_privacy_body">Hoisly speichert Layout, Symbole und Einstellungen auf diesem Gerät. Es geht nur für Funktionen online, die du aktivierst, etwa Wetter und die Suche nach Updates.</string>
     <string name="finish_setup_title">Einrichtung abschließen</string>
 
     <!-- Settings: screen grid, icon sizes by area, layout lock -->

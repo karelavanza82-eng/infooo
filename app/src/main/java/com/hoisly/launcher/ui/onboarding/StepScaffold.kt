@@ -1,7 +1,5 @@
 package com.hoisly.launcher.ui.onboarding
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,6 +23,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -35,11 +36,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -58,40 +59,73 @@ import com.hoisly.launcher.ui.shape.SquircleShape
 
 /** Sizes and colors of the setup screens (iOS Setup Assistant proportions). */
 internal object OnboardingStyle {
+    /** Behind the wallpaper while it decodes. */
     val Background = Color.Black
     val SideMargin = 24.dp
     val BottomMargin = 16.dp
     val ButtonHeight = 50.dp
     val LinkHeight = 44.dp
-    val ProgressHeight = 4.dp
-    val ProgressTrack = Color.White.copy(alpha = 0.16f)
+    val BackHeight = 44.dp
     val GlyphSize = 64.dp
     val LogoSize = 96.dp
-    val HeaderTop = 48.dp
+    val HeaderTop = 32.dp
     val WelcomeTitleSize = 34.sp
     val TitleSize = 30.sp
     val BodySize = 17.sp
     /** Darkening of the filled button while pressed. */
     val PressedScrim = Color.Black.copy(alpha = 0.22f)
-    const val PROGRESS_MS = 300
+    /** Wallpaper darkening: light while "hello" is written, deeper once there is text to read. */
+    const val DIM_HELLO = 0.22f
+    const val DIM_STEPS = 0.50f
+    const val DIM_MS = 700
+}
+
+/**
+ * The setup's one fixed backdrop: the HD wallpaper, under every step. The steps slide over it and stay
+ * transparent, so nothing is repainted or cross-faded between screens (like the iPhone's setup).
+ */
+@Composable
+internal fun OnboardingBackground(dim: () -> Float, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize().background(OnboardingStyle.Background)) {
+        Image(
+            painterResource(R.drawable.onboarding_wallpaper),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        // Read in the draw phase: animating the dim only redraws this layer.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    val d = dim()
+                    drawRect(
+                        Brush.verticalGradient(
+                            listOf(Color.Black.copy(alpha = d * 0.7f), Color.Black.copy(alpha = (d * 1.25f).coerceAtMost(0.8f))),
+                        ),
+                    )
+                },
+        )
+    }
 }
 
 /** The adaptive icon layer is 108dp, of which the middle 72dp is visible. */
 private const val ICON_LAYER_RATIO = 108f / 72f
 
 /**
- * Common frame of a setup step: progress bar, a glyph or live preview ([header]), title, one
- * line of why, optional [body], then the main button with an optional "Not Now" link under it.
- * The middle scrolls (large font scales); the buttons stay above the navigation bar.
+ * Common frame of a setup step: "Back" at the top left (when there is a step to go back to), a glyph or
+ * live preview ([header]), title, one line of why, optional [body], then the main button with an optional
+ * "Not Now" link under it. The middle scrolls (large font scales); the buttons stay above the navigation bar.
+ * Transparent: the wallpaper is drawn once behind the whole flow by [OnboardingBackground].
  */
 @Composable
 internal fun StepScaffold(
-    progress: StepProgress?,
     title: String,
     primaryText: String,
     onPrimary: () -> Unit,
     header: @Composable () -> Unit,
     subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
     primaryEnabled: Boolean = true,
     secondaryText: String? = null,
     onSecondary: () -> Unit = {},
@@ -100,10 +134,9 @@ internal fun StepScaffold(
     Column(
         Modifier
             .fillMaxSize()
-            .background(OnboardingStyle.Background)
             .windowInsetsPadding(WindowInsets.statusBars),
     ) {
-        StepProgressBar(progress)
+        BackButton(onBack)
         Column(
             Modifier
                 .weight(1f)
@@ -211,25 +244,26 @@ internal fun TextLinkButton(text: String, onClick: () -> Unit) {
     }
 }
 
-/** Thin bar over the steps that are actually shown; keeps its height when hidden so nothing jumps. */
+/** iOS "‹ Back" at the top left. Keeps its height when hidden so the first screen lines up with the rest. */
 @Composable
-private fun StepProgressBar(progress: StepProgress?) {
-    val fraction by animateFloatAsState(progress?.fraction ?: 0f, tween(OnboardingStyle.PROGRESS_MS), label = "setupProgress")
-    val description = progress?.let { stringResource(R.string.onboarding_progress, it.position, it.total) }
-    Spacer(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = OnboardingStyle.SideMargin, vertical = 12.dp)
-            .height(OnboardingStyle.ProgressHeight)
-            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
-            .drawBehind {
-                if (progress == null) return@drawBehind
-                val radius = CornerRadius(size.height / 2)
-                drawRoundRect(OnboardingStyle.ProgressTrack, cornerRadius = radius)
-                // Read in the draw phase: the animation only redraws the bar.
-                drawRoundRect(Color.White, size = Size(size.width * fraction, size.height), cornerRadius = radius)
-            },
-    )
+internal fun BackButton(onBack: (() -> Unit)?) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(Modifier.fillMaxWidth().height(OnboardingStyle.BackHeight), contentAlignment = Alignment.CenterStart) {
+        if (onBack == null) return@Box
+        Row(
+            Modifier
+                .padding(start = 8.dp)
+                .heightIn(min = OnboardingStyle.BackHeight)
+                .clickable(interaction, indication = null, role = Role.Button, onClick = onBack)
+                .padding(horizontal = 8.dp)
+                .graphicsLayer { alpha = if (pressed) 0.4f else 1f },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.ChevronLeft, contentDescription = null, tint = LocalAccent.current.primary, modifier = Modifier.size(28.dp))
+            Text(stringResource(R.string.onboarding_back), color = LocalAccent.current.primary, fontSize = OnboardingStyle.BodySize)
+        }
+    }
 }
 
 /** Large accent glyph on top of a step, like the SF Symbols of the iOS setup screens. */

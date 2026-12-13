@@ -10,7 +10,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 /** Resource contracts that compilation alone does not enforce. */
 class TranslationResourcesTest {
     private val res = File("src/main/res")
-    private val languages = listOf("pl", "uk", "be", "es", "fr", "it", "de", "b+zh+Hans", "ja", "pt", "kk", "tr", "sr")
+    private val languages = listOf("pl", "uk", "be", "es", "fr", "it", "de", "b+zh+Hans", "ja", "pt", "kk", "tr", "sr", "in")
     private val placeholder = Regex("%(?:[0-9]+\\$)?[ds]")
 
     @Test
@@ -45,7 +45,7 @@ class TranslationResourcesTest {
             val quantities = List(items.length) { (items.item(it) as Element).getAttribute("quantity") }.toSet()
             val required = when (language) {
                 "pl", "uk", "be" -> setOf("one", "few", "many", "other")
-                "b+zh+Hans", "ja" -> setOf("other")
+                "b+zh+Hans", "ja", "in" -> setOf("other")
                 "de", "kk", "tr" -> setOf("one", "other")
                 "sr" -> setOf("one", "few", "other")
                 else -> setOf("one", "many", "other")

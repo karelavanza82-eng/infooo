@@ -214,6 +214,10 @@
     <string name="onboarding_appearance_title">アイコンの外観を選択</string>
     <string name="onboarding_appearance_body">ホーム画面のすべてのアイコンに適用されます。</string>
     <string name="onboarding_get_started">始める</string>
+    <string name="onboarding_hello_hint">上にスワイプして開始</string>
+    <string name="onboarding_back">戻る</string>
+    <string name="onboarding_privacy_title">データとプライバシー</string>
+    <string name="onboarding_privacy_body">Hoisly はレイアウト、アイコン、設定をこのデバイスに保存します。天気やアップデートの確認など、オンにした機能のときだけインターネットに接続します。</string>
     <string name="finish_setup_title">設定を完了する</string>
 
     <!-- Settings: screen grid, icon sizes by area, layout lock -->

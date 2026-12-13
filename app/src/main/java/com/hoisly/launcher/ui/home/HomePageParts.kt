@@ -64,6 +64,8 @@ import com.hoisly.launcher.data.AppEntry
 import com.hoisly.launcher.data.FolderEntry
 import com.hoisly.launcher.data.HomeEntry
 import com.hoisly.launcher.data.WidgetEntry
+import com.hoisly.launcher.data.WidgetKind
+import com.hoisly.launcher.ui.widgets.ClockWidgetRadius
 import com.hoisly.launcher.ui.widgets.WidgetBody
 import androidx.compose.ui.unit.DpSize
 import com.hoisly.launcher.data.PlaceholderEntry
@@ -234,7 +236,7 @@ internal fun DraggedIcon(drag: DragController) {
     val lift = remember(session) { Animatable(1f) }
     LaunchedEffect(lift) { lift.animateTo(Motion.LIFT_SCALE, Motion.pop()) }
     val iconCorner = LocalSettingsState.current.iconCorner
-    val shape = if (session.entry is PageWidgetEntry) ContinuousRoundedShape(Tokens.WidgetRadius) else IconShape(iconCorner)
+    val shape = if (session.entry is PageWidgetEntry) ContinuousRoundedShape(if ((session.entry as? WidgetEntry)?.kind == WidgetKind.DigitalClock) ClockWidgetRadius else Tokens.WidgetRadius) else IconShape(iconCorner)
     Box(
         Modifier
             .offset {

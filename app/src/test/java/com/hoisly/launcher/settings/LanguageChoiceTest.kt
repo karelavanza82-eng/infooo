@@ -9,7 +9,7 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 class LanguageChoiceTest {
-    private val supported = listOf("en", "ru", "pl", "uk", "be", "es", "fr", "it", "de", "zh-Hans", "ja", "pt", "kk", "tr", "sr")
+    private val supported = listOf("en", "ru", "pl", "uk", "be", "es", "fr", "it", "de", "zh-Hans", "ja", "pt", "kk", "tr", "sr", "id")
 
     @Test
     fun defaultFollowsFirstSupportedSystemLanguage() {
@@ -51,7 +51,7 @@ class LanguageChoiceTest {
     fun addedLanguagesMatchRegionalTagsAndKeepExplicitChoices() {
         val regions = mapOf("pl" to "PL", "uk" to "UA", "be" to "BY", "es" to "ES", "fr" to "FR", "it" to "IT",
             "de" to "DE", "zh-Hans" to "CN", "ja" to "JP", "pt" to "PT",
-            "kk" to "KZ", "tr" to "TR", "sr" to "RS")
+            "kk" to "KZ", "tr" to "TR", "sr" to "RS", "id" to "ID")
         regions.forEach { (language, region) ->
             val tag = "$language-$region"
             assertEquals(language, defaultLanguage(supported, listOf("ko-KR", tag)))
@@ -78,12 +78,12 @@ class LanguageChoiceTest {
         val configured = List(nodes.length) {
             nodes.item(it).attributes.getNamedItemNS("http://schemas.android.com/apk/res/android", "name").nodeValue
         }.toSet()
-        // values-in and values-pt-rBR are partial overlays, not complete
-        // languages offered in Hoisly's per-app language picker.
+        // values-pt-rBR is a partial overlay, not a language of its own; values-in is Indonesian ("id" in a
+        // BCP 47 tag, "in" in a resource qualifier) and is complete.
         val translated = res.listFiles().orEmpty()
             .filter {
                 it.name.startsWith("values-") &&
-                    it.name !in setOf("values-in", "values-pt-rBR") &&
+                    it.name != "values-pt-rBR" &&
                     File(it, "strings.xml").exists()
             }
             .map { qualifierToTag(it.name.removePrefix("values-")) }
@@ -94,5 +94,5 @@ class LanguageChoiceTest {
 
     /** "ru" → "ru", "pt-rBR" → "pt-BR", "b+sr+Latn" → "sr-Latn". */
     private fun qualifierToTag(qualifier: String): String =
-        if (qualifier.startsWith("b+")) qualifier.removePrefix("b+").replace('+', '-') else qualifier.replace("-r", "-")
+        if (qualifier == "in") "id" else if (qualifier.startsWith("b+")) qualifier.removePrefix("b+").replace('+', '-') else qualifier.replace("-r", "-")
 }

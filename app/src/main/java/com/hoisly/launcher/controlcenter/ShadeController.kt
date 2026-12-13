@@ -44,7 +44,16 @@ class ShadeController(
      * for that before coming back. They follow this instead, so they are usable again right away.
      */
     @Volatile var wantsOpen: Boolean = false
-        private set
+        private set(value) {
+            field = value
+            wantsOpenState.value = value
+        }
+
+    /**
+     * Compose-observable twin of [wantsOpen]. The panel watches it to pull the blurred backdrop out the moment a
+     * close starts, instead of letting the old picture ride the close spring down over the live app.
+     */
+    val wantsOpenState = mutableStateOf(false)
 
     /**
      * True for a split second while we take over from SystemUI's own shade (it was started by the same

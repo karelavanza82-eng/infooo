@@ -65,6 +65,9 @@ val WidgetSize.designSize: DpSize
 /** Corner radius at [designSize]; it scales with the widget. */
 internal val WidgetRadius = 22.dp
 
+/** The clock's rounder corner, fitted to its reference widget. */
+internal val ClockWidgetRadius = 29.dp
+
 /** Live data that widgets show. Provided once by the home screen. */
 @Immutable
 data class WidgetEnvironment(
@@ -112,7 +115,7 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
             val design = entry.size.designSize
             val scale = min(maxWidth / design.width.value, maxHeight / design.height.value).value
             val canvas = DpSize(maxWidth / scale, maxHeight / scale)
-            val shape = ContinuousRoundedShape(WidgetRadius * scale)
+            val shape = ContinuousRoundedShape((if (entry.kind == WidgetKind.DigitalClock) ClockWidgetRadius else WidgetRadius) * scale)
             Box(
                 Modifier
                     .fillMaxSize()

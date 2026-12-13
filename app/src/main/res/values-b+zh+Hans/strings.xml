@@ -214,6 +214,10 @@
     <string name="onboarding_appearance_title">选择图标外观</string>
     <string name="onboarding_appearance_body">这会更改主屏幕上所有图标的外观。</string>
     <string name="onboarding_get_started">开始使用</string>
+    <string name="onboarding_hello_hint">向上轻扫以开始</string>
+    <string name="onboarding_back">返回</string>
+    <string name="onboarding_privacy_title">数据与隐私</string>
+    <string name="onboarding_privacy_body">Hoisly 将你的布局、图标和设置保存在此设备上。仅在你开启天气、检查更新等功能时才会联网。</string>
     <string name="finish_setup_title">完成设置</string>
 
     <!-- Settings: screen grid, icon sizes by area, layout lock -->
