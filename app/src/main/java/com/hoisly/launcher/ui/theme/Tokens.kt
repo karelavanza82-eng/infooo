@@ -10,13 +10,13 @@ object Tokens {
     val IconSize = 64.dp
     const val IconCornerRatio = 0.225f
     /** Default margins of the home grid, and the largest ones offered in settings. */
-    val GridSidePadding = 15.dp
+    val GridSidePadding = 14.dp
     /** The grid sits lower than a plain grid, like the iPhone home screen under its widgets row. */
-    val GridTopPadding = 48.dp
+    val GridTopPadding = 20.dp
     val GridSideMarginMax = 100.dp
     val GridVerticalMarginMax = 100.dp
     /** Tallest a grid cell may get at the default icon size, so icons don't drift apart on a sparse grid. */
-    val MaxCellHeight = 102.dp
+    val MaxCellHeight = 97.dp
     /** Smallest cell the grid keeps whatever the margins: a touch target. */
     val MinCellSize = 48.dp
     /** Smallest space between two icons side by side, and the smallest icon a narrow cell may draw. */

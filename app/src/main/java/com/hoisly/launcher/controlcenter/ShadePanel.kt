@@ -322,16 +322,14 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                             return@LaunchedEffect
                         }
                         if (backdropImage == base) return@LaunchedEffect
-                        incoming = backdropImage
-                        incomingAlpha.snapTo(0f)
-                        incomingAlpha.animateTo(1f, tween(45))
-                        base = backdropImage
+                        // Swap at once: fading the new picture over the old one showed the PREVIOUS app through the new one.
                         incoming = null
+                        base = backdropImage
                     }
                     Box(
                         Modifier.fillMaxSize().graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                            val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
+                            val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.2f) else frac(expansion, 0f, 0.14f)
                             alpha = backdropProgress * reveal.value * backdropLife.value
                             compositingStrategy = CompositingStrategy.Offscreen
                         },
@@ -353,7 +351,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         .fillMaxSize()
                         .graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                            val scrimProgress = if (landscape) frac(expansion, 1.0f, 1.45f) else frac(expansion, 0f, 0.4f)
+                            val scrimProgress = if (landscape) frac(expansion, 1.0f, 1.2f) else frac(expansion, 0f, 0.14f)
                             // The dim only appears together with the backdrop picture, never alone over the bare app (that read as a black flash).
                             alpha = scrimProgress * scrimAlpha * backdropLife.value * (if (wantsBlur) reveal.value else 1f)
                         }

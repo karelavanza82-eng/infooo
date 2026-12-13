@@ -59,7 +59,7 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
                     AudioManager.MODE_RINGTONE -> AudioManager.STREAM_RING
                     else -> AudioManager.STREAM_MUSIC
                 }
-                step(dir)
+                step(dir, true)
                 // Holding the key keeps going: our own repeat, so it works the same on every ROM.
                 heldDir = dir
                 heldSince = SystemClock.uptimeMillis()
@@ -74,7 +74,7 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
     private val repeat = object : Runnable {
         override fun run() {
             if (heldDir == 0 || SystemClock.uptimeMillis() - heldSince > MAX_HOLD_MS) { stopRepeat(); return }
-            step(heldDir)
+            step(heldDir, false)
             repeater.postDelayed(this, REPEAT_MS)
         }
     }
@@ -84,9 +84,9 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
         repeater.removeCallbacksAndMessages(null)
     }
 
-    private fun step(dir: Int) {
+    private fun step(dir: Int, newPress: Boolean) {
         runCatching { audio.adjustStreamVolume(stream, dir, 0) }
-        show()
+        show(newPress)
     }
 
     private fun currentLevel(): Float =
@@ -94,9 +94,12 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
 
     /** Finger on the pill: [frac] 0..1 along the bar. */
     private fun setFromTouch(frac: Float) {
+        val f = frac.coerceIn(0f, 1f)
         val max = audio.getStreamMaxVolume(stream).coerceAtLeast(1)
-        runCatching { audio.setStreamVolume(stream, (frac.coerceIn(0f, 1f) * max).roundToInt(), 0) }
-        view?.setLevel(currentLevel())
+        val step = (f * max).roundToInt()
+        if (step != audio.getStreamVolume(stream)) runCatching { audio.setStreamVolume(stream, step, 0) }
+        // The bar follows the finger continuously (not the 15 audio steps) so dragging is smooth, never jumpy.
+        view?.setLevelDirect(f)
     }
 
     private fun screen(): Pair<Int, Int> {
@@ -155,9 +158,10 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
             override fun onTouchState(down: Boolean) {
                 ui.removeCallbacksAndMessages(null)
                 if (down) { expandWindow(true); view?.expand() }
-                else scheduleCollapse()
+                else scheduleHide()
             }
             override fun onCollapsed() { expandWindow(false) }
+            override fun onGone() { dismissWindow() }
         })
         hud.configure(g.landscape, g.thick, g.thin)
         expandedWindow = true
@@ -181,17 +185,36 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
         runCatching { wm.updateViewLayout(v, params(g, expandedWindow)) }
     }
 
-    private fun scheduleCollapse() {
+    /** Every interaction restarts the countdown: after a short idle the HUD fades away completely. */
+    private fun scheduleHide() {
         ui.removeCallbacksAndMessages(null)
-        ui.postDelayed({ view?.collapse() }, EXPANDED_MS)
+        ui.postDelayed({ view?.hide() }, IDLE_MS)
     }
 
-    private fun show() {
+    /**
+     * Press 1 -> big pill. Press 2 (while visible) -> shrinks to the thin bar.
+     * Further presses keep the thin bar and change the volume. No press for IDLE_MS -> disappears.
+     */
+    private fun show(newPress: Boolean) {
+        val existing = view
         val v = ensureView()
         expandWindow(true)
-        v.setLevel(currentLevel())
-        v.expand()
-        scheduleCollapse()
+        if (existing == null || !v.isShowing()) {
+            v.setLevelDirect(currentLevel())
+            v.appear()                      // first press: big pill
+        } else {
+            v.setLevel(currentLevel())
+            if (newPress) v.shrink()        // second press: thin bar (holding the key does not count again)
+        }
+        scheduleHide()
+    }
+
+    /** Fully removes the HUD window once it has faded out (nothing stays on screen). */
+    private fun dismissWindow() {
+        view?.let { runCatching { wm.removeView(it) } }
+        view = null
+        expandedWindow = true
+        runCatching { displays.unregisterDisplayListener(displayListener) }
     }
 
     fun remove() {
@@ -207,6 +230,7 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
             fun onTouchLevel(frac: Float)
             fun onTouchState(down: Boolean)
             fun onCollapsed()
+            fun onGone()
         }
 
         private val d = context.resources.displayMetrics.density
@@ -226,6 +250,45 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
         private var anim: ValueAnimator? = null
         private var levelAnim: ValueAnimator? = null
         private var touching = false
+        private var alphaAnim: ValueAnimator? = null
+        private var visibleState = false
+
+        fun isShowing() = visibleState
+
+        fun appear() {
+            visibleState = true
+            alphaAnim?.cancel(); alpha = 0f
+            alphaAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 160; interpolator = DecelerateInterpolator()
+                addUpdateListener { alpha = it.animatedValue as Float }
+                start()
+            }
+            wide = 1f; invalidate()
+        }
+
+        fun shrink() { alphaAnim?.cancel(); alpha = 1f; animateWide(0f, 300) { host.onCollapsed() } }
+
+        fun hide() {
+            if (touching) return
+            visibleState = false
+            alphaAnim?.cancel()
+            alphaAnim = ValueAnimator.ofFloat(alpha, 0f).apply {
+                duration = 260
+                addUpdateListener { alpha = it.animatedValue as Float }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    private var cancelled = false
+                    override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
+                    override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled) host.onGone() }
+                })
+                start()
+            }
+        }
+
+        /** Follows the finger 1:1 - no easing, so a drag is perfectly even. */
+        fun setLevelDirect(v: Float) {
+            levelAnim?.cancel()
+            level = v.coerceIn(0f, 1f); shown = level; invalidate()
+        }
 
         fun configure(landscape: Boolean, thick: Float, thin: Float) {
             this.landscape = landscape; this.thick = thick; this.thin = thin
@@ -243,12 +306,7 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
             }
         }
 
-        fun expand() = animateWide(1f, 220, null)
-
-        fun collapse() {
-            if (touching) return
-            animateWide(0f, 300) { host.onCollapsed() }
-        }
+        fun expand() { alphaAnim?.cancel(); alpha = 1f; visibleState = true; animateWide(1f, 220, null) }
 
         private fun animateWide(to: Float, ms: Long, end: (() -> Unit)?) {
             anim?.cancel()
@@ -318,7 +376,7 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
     }
 
     private companion object {
-        const val EXPANDED_MS = 2000L
+        const val IDLE_MS = 2500L
         const val FIRST_REPEAT_MS = 380L
         const val REPEAT_MS = 70L
         const val MAX_HOLD_MS = 12000L
