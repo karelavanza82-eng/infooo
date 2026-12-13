@@ -499,11 +499,11 @@ object ShadeBackdrop {
     private const val BACKDROP_MAX_BLUR_DP = 72f
     private const val MIN_INTERVAL_MS = 30L
     private const val RETRY_MS = 30L
-    private const val GLASS_MIN_INTERVAL_MS = 250L
-    private const val LIVE_INTERVAL_MS = 340L
+    private const val GLASS_MIN_INTERVAL_MS = 30L
+    private const val LIVE_INTERVAL_MS = 30L
     /** A request that never answered is treated as dead after this long, so it can never block the next one. */
-    private const val BUSY_TIMEOUT_MS = 450L
-    /** Retries are 30 ms apart now, so the count must cover Android's ~333 ms screenshot gap. */
+    private const val BUSY_TIMEOUT_MS = 30L
+    /** Experimental fast-refresh timings: all screenshot/glass intervals are set to 30 ms. */
     private const val PRE_OPEN_RETRIES = 16
 }
 
