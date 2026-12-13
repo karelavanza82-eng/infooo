@@ -92,6 +92,7 @@ internal enum class RefMode(@StringRes val labelRes: Int) {
 }
 
 /** [STYLE] = use the widget's own Light / Dark / Glass style; the others are the solid cards of the reference. */
+// New countdowns start on STYLE so the Liquid / Frosted / Dark / Light choice of the gallery actually shows; a solid colour is opt-in.
 internal enum class RefPalette(@StringRes val labelRes: Int, val bg: Color?) {
     STYLE(R.string.ref_palette_style, null),
     WHITE(R.string.ref_palette_white, Color(0xFFFFFFFF)),
@@ -121,7 +122,7 @@ internal data class RefConfig(
     private fun clean(value: String) = value.replace('|', ' ').replace('\n', ' ')
 
     companion object {
-        fun default(): RefConfig = RefConfig("Work from home", LocalDate.now().toEpochDay() - 239, RefMode.PASSED, RefPalette.WHITE, RefText.DEFAULT, "🏡")
+        fun default(): RefConfig = RefConfig("Work from home", LocalDate.now().toEpochDay() - 239, RefMode.PASSED, RefPalette.STYLE, RefText.DEFAULT, "🏡")
 
         /** [keepBlank] is for the editor, where the title may be empty while typing. */
         fun parse(raw: String?, keepBlank: Boolean = false): RefConfig {

@@ -87,12 +87,16 @@ private fun CcLyricMessage(text: String) {
 private fun rememberCcLineIndex(item: MediaItem, lyrics: FoundLyrics): Int {
     val index = remember(lyrics) { mutableIntStateOf(-1) }
     var line by index
-    LaunchedEffect(lyrics, item.key, item.playing, item.positionTime) {
+    // Always read the newest player state inside the loop (seek, pause, resume), never the one the effect started with.
+    val latest by androidx.compose.runtime.rememberUpdatedState(item)
+    LaunchedEffect(lyrics, item.key) {
         if (!lyrics.synced) return@LaunchedEffect
         while (true) {
-            val position = item.positionAt(SystemClock.elapsedRealtime()) + CC_LYRIC_LEAD_MS
-            line = lyrics.lines.indexOfLast { it.timeMs <= position }
-            delay(80)
+            val now = latest
+            val position = now.positionAt(SystemClock.elapsedRealtime()) + CC_LYRIC_LEAD_MS
+            val next = lyrics.lines.indexOfLast { it.timeMs <= position }
+            if (next != line) line = next
+            delay(40)
         }
     }
     return line

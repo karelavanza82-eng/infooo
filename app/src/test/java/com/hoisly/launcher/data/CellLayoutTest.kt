@@ -125,14 +125,23 @@ class CellLayoutTest {
         assertEquals(listOf(chat), docked.dock)
     }
     @Test
+    fun addingAWidgetUsesFreeRoomAndLeavesIconsWhereTheyAre() {
+        val layout = move(LayoutData(listOf(listOf(chat)), emptyList()), chat, 0, 0)
+        val added = layout.addWidget(google, WidgetTarget.Page(0))
+        // The icon keeps its exact cell; the 4x1 widget takes the first free full-width row below it.
+        assertEquals(0, added.cells[chat.id])
+        assertEquals(4, added.cells[google.id])
+    }
+
+    @Test
     fun addingAndResizingWidgetReservesItsFootprintBeforeExistingApps() {
         val layout = move(LayoutData(listOf(listOf(chat)), emptyList()), chat, 0, 0)
         val added = layout.addWidget(google, WidgetTarget.Page(0))
-        assertEquals(0, added.cells[google.id])
-        assertEquals(4, added.cells[chat.id])
+        assertEquals(4, added.cells[google.id])
+        assertEquals(0, added.cells[chat.id])
         val resized = added.updateWidget(google.copy(span = Span(4, 2)), 24)
-        assertEquals(0, resized.cells[google.id])
-        assertEquals(8, resized.cells[chat.id])
+        assertEquals(4, resized.cells[google.id])
+        assertEquals(0, resized.cells[chat.id])
         assertEquals(added.allAppKeys(), resized.allAppKeys())
     }
 

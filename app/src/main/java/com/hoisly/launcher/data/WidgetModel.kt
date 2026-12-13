@@ -162,14 +162,20 @@ fun appWidgetSpans(default: Span, resizable: Boolean, min: Span, max: Span?, gri
         .sortedWith(compareBy({ it.columns * it.rows }, { it.columns }))
 }
 
-/** Adds a widget at the top of a home page (pushing the rest down, like iOS) or at the end of Today. */
+/** Adds a widget in the first free area of a home page (nothing moves), or at the top pushing the rest down when the page is full; at the end of Today. */
 fun LayoutData.addWidget(widget: PageWidget, target: WidgetTarget, dockCapacity: Int = DEFAULT_DOCK_CAPACITY): LayoutData =
     when (target) {
         WidgetTarget.Today -> copy(today = today + widget)
         // A widget bigger than the grid can't be placed; it is not added rather than hidden.
         is WidgetTarget.Page -> if (!grid.fits(widget.span)) this else {
-            if (cells.isNotEmpty()) {
-                moveToCell(widget, DropPosition.PageCell(target.page.coerceIn(0, pages.size), 0), dockCapacity)
+            val pageIndex = target.page.coerceIn(0, pages.size)
+            // Free room first: the widget goes into an empty area and nothing else moves. Only a full page falls back to
+            // taking the top and pushing the rest down.
+            val free = firstFreeCell(pageIndex, widget.span)
+            if (free != null) {
+                moveToCell(widget, DropPosition.PageCell(pageIndex, free), dockCapacity)
+            } else if (cells.isNotEmpty()) {
+                moveToCell(widget, DropPosition.PageCell(pageIndex, 0), dockCapacity)
             } else {
                 val pages = pages.toMutableList()
                 val index = target.page.coerceIn(0, pages.size)

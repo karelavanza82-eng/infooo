@@ -163,9 +163,10 @@ internal fun PhotoWidget(entry: WidgetEntry) {
         // The photo (or a video's first frame) stays underneath, so there is never a blank card while the video starts.
         Box(Modifier.fillMaxSize()) {
             // Transparent pictures are fitted whole (never cropped) on nothing: no card, no edges.
-            val transparent = remember(photo) { photo.asAndroidBitmap().hasAlpha() }
-            Image(photo, contentDescription = null, contentScale = if (transparent) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
             val video = remember(entry.id, entry.photo, generation) { WidgetPhotos.video(context, entry.id).takeIf { it.isFile } }
+            // A video is never a cut-out: it fills the rounded card edge to edge (centre crop).
+            val transparent = remember(photo, video) { video == null && photo.asAndroidBitmap().hasAlpha() }
+            Image(photo, contentDescription = null, contentScale = if (transparent) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
             // Only real placed widgets play; the gallery previews have no photo stamp.
             if (video != null && entry.photo != null) WidgetVideo(video, entry.photo)
         }

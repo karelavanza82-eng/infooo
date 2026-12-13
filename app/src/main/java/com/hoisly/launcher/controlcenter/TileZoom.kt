@@ -169,8 +169,17 @@ fun TileZoomOverlay(state: TileZoomState) {
                     ZoomKind.Media -> {
                         // The big music tile (the one the old music page used to show). Works with nothing playing too.
                         // Provided null so a long-press inside cannot open another zoom.
+                        // The player is LIVE: req.media is only the item at the moment of the long press, so it is looked up
+                        // again in the repo on every change. Without this play/pause, the seek position and the lyrics froze at
+                        // that moment and only caught up after leaving the zoom.
+                        val liveItems by MediaRepo.items.collectAsState()
+                        val opened = req.media
+                        val live = liveItems.firstOrNull { opened != null && it.key == opened.key }
+                            ?: liveItems.firstOrNull { opened != null && it.token == opened.token }
+                            ?: liveItems.firstOrNull()
+                            ?: opened
                         androidx.compose.runtime.CompositionLocalProvider(LocalTileZoom provides null) {
-                            TallMediaContent(req.media, Modifier.fillMaxSize())
+                            TallMediaContent(live, Modifier.fillMaxSize())
                         }
                     }
                     ZoomKind.Tile -> if (spec != null && tile != null) {

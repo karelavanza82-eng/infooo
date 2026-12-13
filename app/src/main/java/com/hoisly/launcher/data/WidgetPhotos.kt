@@ -65,6 +65,9 @@ object WidgetPhotos {
             val poster = Bitmap.createScaledBitmap(
                 frame, (frame.width * factor).toInt().coerceAtLeast(1), (frame.height * factor).toInt().coerceAtLeast(1), true,
             )
+            // A video frame is always opaque. Without this the ARGB bitmap reports hasAlpha() and the widget treated the
+            // video as a transparent cut-out: no rounded corners, fitted (not filled) with black bars at the sides.
+            runCatching { poster.setHasAlpha(false) }
             if (!temp.renameTo(target)) return false
             val saved = file(context, widgetId).outputStream().use { poster.compress(Bitmap.CompressFormat.JPEG, 90, it) }
             if (saved) bitmapCache.put(widgetId, poster)

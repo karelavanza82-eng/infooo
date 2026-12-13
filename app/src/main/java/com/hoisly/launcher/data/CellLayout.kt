@@ -32,3 +32,23 @@ internal fun LayoutData.moveToCell(item: HomeItem, position: DropPosition.PageCe
         cells = rest.cells + (item.id to boundedCell(position.cell, item.span, grid)),
     ).normalized(dockCapacity)
 }
+
+/**
+ * First free spot on [page] where [span] fits WITHOUT touching anything that is already there, or null when the page has no
+ * such room. A spot aligned to the widget's width is preferred (a small widget sits on the left or right half, like iOS);
+ * any other free spot is the second choice. Existing icons, folders and widgets keep their exact cells.
+ */
+internal fun LayoutData.firstFreeCell(page: Int, span: Span): Int? {
+    if (!grid.fits(span)) return null
+    val resolved = withPageCells()
+    val items = resolved.pages.getOrNull(page) ?: return grid.cell(0, 0)
+    val occupancy = Occupancy(grid)
+    items.forEach { item -> resolved.cells[item.id]?.let { occupancy.occupy(it, item.span) } }
+    for (row in 0..(grid.rows - span.rows)) for (col in 0..(grid.columns - span.columns)) {
+        if (col % span.columns == 0 && occupancy.fits(row, col, span)) return grid.cell(row, col)
+    }
+    for (row in 0..(grid.rows - span.rows)) for (col in 0..(grid.columns - span.columns)) {
+        if (occupancy.fits(row, col, span)) return grid.cell(row, col)
+    }
+    return null
+}

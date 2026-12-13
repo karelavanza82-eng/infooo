@@ -123,11 +123,16 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
     }
     val photoContext = LocalContext.current
     val photoGeneration = com.hoisly.launcher.data.WidgetPhotos.generation
+    // Only a still picture with really transparent pixels is a "no background" cut-out. A video never is: it always
+    // gets the rounded card and fills it edge to edge.
     val transparentPhoto by androidx.compose.runtime.produceState(
-        entry.kind == WidgetKind.Photo && entry.photo != null && com.hoisly.launcher.data.WidgetPhotos.cached(entry.id)?.hasAlpha() == true,
+        entry.kind == WidgetKind.Photo && entry.photo != null &&
+            !com.hoisly.launcher.data.WidgetPhotos.video(photoContext, entry.id).isFile &&
+            com.hoisly.launcher.data.WidgetPhotos.cached(entry.id)?.hasAlpha() == true,
         entry.id, entry.photo, photoGeneration,
     ) {
         value = entry.kind == WidgetKind.Photo && entry.photo != null &&
+            !com.hoisly.launcher.data.WidgetPhotos.video(photoContext, entry.id).isFile &&
             com.hoisly.launcher.data.WidgetPhotos.load(photoContext, entry.id)?.hasAlpha() == true
     }
     CompositionLocalProvider(LocalGlassStyle provides widgetGlass, LocalWidgetForeground provides foreground, LocalWidgetTint provides wallpaperTint) {

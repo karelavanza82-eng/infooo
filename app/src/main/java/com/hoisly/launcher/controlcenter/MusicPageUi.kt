@@ -152,6 +152,12 @@ fun TallMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
 fun TallMediaContent(item: MediaItem?, modifier: Modifier) {
     val ctx = LocalContext.current
     val enabled = item != null
+    // Play/pause answers at once (optimistic) and then follows the real player state. The command is decided from what
+    // is SHOWN, so a second tap always does the opposite of the first, even before the app reports back.
+    var optimisticPlaying by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(item?.key, item?.state) { optimisticPlaying = null }
+    LaunchedEffect(optimisticPlaying) { if (optimisticPlaying != null) { delay(1500); optimisticPlaying = null } }
+    val shownPlaying = optimisticPlaying ?: (item?.playing == true)
     run {
         Column(modifier) {
             // Artwork. Tanpa cover selalu tampil gambar watermark (not musik besar), jadi tidak pernah kosong.
@@ -199,8 +205,12 @@ fun TallMediaContent(item: MediaItem?, modifier: Modifier) {
                 TallButton(Icons.Rounded.FastRewind, enabled && item!!.has(android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {
                     item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.PREV) }
                 }
-                TallButton(if (item?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, enabled, big = true) {
-                    item?.let { MediaRepo.command(it.token, if (it.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY) }
+                TallButton(if (shownPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, enabled, big = true) {
+                    item?.let {
+                        val wantPlay = !shownPlaying
+                        optimisticPlaying = wantPlay
+                        MediaRepo.command(it.token, if (wantPlay) MediaRepo.Cmd.PLAY else MediaRepo.Cmd.PAUSE)
+                    }
                 }
                 TallButton(Icons.Rounded.FastForward, enabled && item!!.has(android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT)) {
                     item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.NEXT) }
