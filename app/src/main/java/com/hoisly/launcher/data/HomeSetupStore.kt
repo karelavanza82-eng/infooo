@@ -34,6 +34,8 @@ class HomeSetupStore(context: Context) {
         val settings: Map<String, Any>? = null,
         /** The wallpaper the preset was saved with (raw image file), or null for presets saved before wallpapers were kept. */
         val wallpaperPath: String? = null,
+        /** Imported QR setups change layout/appearance only and must leave the receiver's personal assets untouched. */
+        val preserveAssets: Boolean = false,
     ) {
         val isFull: Boolean get() = settings != null
         val hasWallpaper: Boolean get() = wallpaperPath != null
@@ -48,7 +50,8 @@ class HomeSetupStore(context: Context) {
                 Setup(json.getString("id"), json.getString("name"), layout, json.optLong("savedAt"), File(directory, "${json.getString("id")}.jpg").takeIf { it.isFile }?.absolutePath, json.optInt("previewVersion", 0),
                     File(directory, "${json.getString("id")}.png").takeIf { it.isFile }?.absolutePath,
                     json.optString("settingsBackup").takeIf { it.isNotEmpty() }?.let { BackupCodec.decode(it)?.settings },
-                    File(assetDir(json.getString("id")), WALLPAPER_FILE).takeIf { it.isFile }?.absolutePath)
+                    File(assetDir(json.getString("id")), WALLPAPER_FILE).takeIf { it.isFile }?.absolutePath,
+                    json.optBoolean("preserveAssets", false))
             }.getOrNull()
         }.sortedByDescending { it.savedAt }
 
@@ -126,11 +129,13 @@ class HomeSetupStore(context: Context) {
     }
 
     /**
-     * Puts the preset's widget photos and custom icons back in place (replacing the current ones) so that the
-     * layout and settings applied right after find their pictures. Call before applying layout and settings.
+     * Puts a locally saved preset's widget photos and custom icons back in place. Imported QR presets set
+     * preserveAssets and intentionally leave the receiver's personal media untouched.
      */
     @Synchronized
     fun restoreAssets(id: String) {
+        val metadata = File(directory, "$id.setup")
+        if (runCatching { JSONObject(metadata.readText()).optBoolean("preserveAssets", false) }.getOrDefault(false)) return
         val root = assetDir(id)
         if (!root.isDirectory) return
         fun restore(from: File, to: File) {
@@ -158,6 +163,41 @@ class HomeSetupStore(context: Context) {
         temp.writeText(JSONObject(file.readText()).put("name", clean).toString())
         if (!temp.renameTo(file)) { temp.delete(); return false }
         return true
+    }
+
+    /** Files of a saved preset that a QR share carries: widget photos and custom icons. */
+    @Synchronized
+    fun assetFiles(id: String, sub: String): List<File> = File(assetDir(id), sub).listFiles { f -> f.isFile }.orEmpty().toList()
+
+    /** Imports a preset received through a QR code as a new saved preset. Returns its id, or null when its layout is unreadable. */
+    @Synchronized
+    fun importShared(shared: PresetShare.Shared, legacyGrid: GridSpec): String? {
+        val layout = layoutFromJson(shared.layoutJson, legacyGrid)?.let(PresetShare::shareSafeLayout) ?: return null
+        val taken = all(legacyGrid).map { it.name.lowercase() }.toSet()
+        var name = shared.name.take(40)
+        if (name.lowercase() in taken) {
+            var n = 2
+            while ("${shared.name.take(34)} ($n)".lowercase() in taken) n++
+            name = "${shared.name.take(34)} ($n)"
+        }
+        val id = UUID.randomUUID().toString()
+        val temp = File(directory, "$id.tmp")
+        try {
+            // Shared presets intentionally carry no personal widget photos, wallpaper or custom icon files.
+            // preserveAssets makes applying the imported layout leave the receiver's current assets untouched.
+            temp.writeText(JSONObject()
+                .put("id", id).put("name", name).put("savedAt", System.currentTimeMillis())
+                .put("previewVersion", 0).put("hasScreenshot", false).put("preserveAssets", true)
+                .put("layout", layout.toJson())
+                .put("settingsBackup", BackupCodec.encode(PresetShare.safeSettings(shared.settings), null, System.currentTimeMillis()))
+                .toString())
+            check(temp.renameTo(File(directory, "$id.setup"))) { "Unable to save imported preset" }
+            return id
+        } catch (error: Throwable) {
+            assetDir(id).deleteRecursively()
+            temp.delete()
+            throw error
+        }
     }
 
     @Synchronized

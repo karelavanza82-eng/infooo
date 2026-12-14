@@ -64,6 +64,26 @@ class IconStyleTest {
     }
 
     @Test
+    fun thirdPartyApkIconPackUsesOneTintForEveryPackAndFallbackIcon() {
+        val state = SettingsState(
+            iconPackPackage = "com.example.thirdparty.icons",
+            iconAppearance = IconAppearance.Tinted,
+            iconTintFromWallpaper = false,
+            iconTintColor = 0xFF3568D4.toInt(),
+            iconTintSaturation = 0.9f,
+            packAuto = false,
+            packTintAmount = 1f,
+        )
+        val spec = spec(state)
+        // Third-party artwork is rendered plain and receives the same duotone afterwards;
+        // this also covers apps missing from appfilter.xml and custom replacement icons.
+        assertEquals(IconStyle.Plain, spec.style)
+        assertEquals(1f, spec.packColor.tintAmount)
+        assertEquals(tintColor(state.iconTintColor, state.iconTintSaturation), spec.packColor.tint)
+        assertNotEquals(spec.keySuffixes(), spec(state.copy(iconTintColor = 0xFFFF0000.toInt())).keySuffixes())
+    }
+
+    @Test
     fun cacheKeyChangesWithEverythingBakedIntoTheBitmap() {
         val base = spec(SettingsState())
         val key = cacheKey(APP, 0, null, base)
