@@ -189,15 +189,11 @@ internal fun widgetEntries(widget: PageWidgetEntry, hidden: Set<MenuAction>, loc
         MenuItem("Hapus latar foto / video", MenuIcon.Vector(Icons.Outlined.Image), destructive = true) {
             actions.clearPhoto(shown.id)
         }.takeIf { shown is WidgetEntry && shown.kind.supportsMediaBackground && shown.photo != null },
-        (shown as? WidgetEntry)?.takeIf { it.kind.supportsTextColor }?.let { widgetEntry ->
-            val choice = when (widgetEntry.textColor) {
-                WidgetTextColor.Default -> R.string.ref_text_default
-                WidgetTextColor.Wallpaper -> R.string.ref_text_wallpaper
-                WidgetTextColor.Colorful -> R.string.ref_text_colorful
-            }
-            MenuItem("${stringResource(R.string.ref_edit_text)}: ${stringResource(choice)}", MenuIcon.Vector(Icons.Outlined.Edit)) {
-                actions.cycleTextColor(widgetEntry.id)
-            }
+        (shown as? WidgetEntry)?.let { widgetEntry ->
+            MenuItem("Ubah warna widget", MenuIcon.Vector(Icons.Outlined.Edit)) { actions.editColors(widgetEntry.id) }
+        },
+        (shown as? WidgetEntry)?.takeIf { it.kind == com.hoisly.launcher.data.WidgetKind.DigitalClock }?.let { widgetEntry ->
+            MenuItem(stringResource(R.string.digital_clock_choose_city), MenuIcon.Vector(Icons.Outlined.Edit)) { actions.chooseCity(widgetEntry.id) }
         },
         MenuItem(stringResource(R.string.menu_edit_home), MenuIcon.Vector(Icons.Outlined.Apps)) { onEditHome() }
             .takeIf { MenuAction.EditHome !in hidden && !locked },

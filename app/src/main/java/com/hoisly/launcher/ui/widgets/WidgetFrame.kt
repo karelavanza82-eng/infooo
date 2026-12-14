@@ -86,6 +86,8 @@ val LocalWidgetEnvironment = compositionLocalOf { WidgetEnvironment() }
 
 /** Foreground color follows the selected per-widget Light/Dark appearance. */
 val LocalWidgetForeground = compositionLocalOf { Color.White }
+/** Text colour picked in the colour panel; null = the widget's own. */
+internal val LocalCustomInk = compositionLocalOf<Color?> { null }
 
 /**
  * A widget's card filling the size given by [modifier]. The content is laid out on a canvas
@@ -107,7 +109,9 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
         else -> currentGlass
     }
     val hasMedia = entry.kind.supportsMediaBackground && entry.photo != null
-    val foreground = when {
+    WidgetColors.load(LocalContext.current)
+    val customText = WidgetColors.text(entry.id)
+    val foreground = customText ?: when {
         // Over a photo / video the text is white (like the reference widget over the leopard picture).
         hasMedia -> Color.White
         entry.visualStyle == WidgetVisualStyle.Light ||
@@ -141,7 +145,7 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
             !com.hoisly.launcher.data.WidgetPhotos.video(photoContext, entry.id).isFile &&
             com.hoisly.launcher.data.WidgetPhotos.load(photoContext, entry.id)?.hasAlpha() == true
     }
-    CompositionLocalProvider(LocalGlassStyle provides widgetGlass, LocalWidgetForeground provides foreground, LocalWidgetTint provides wallpaperTint) {
+    CompositionLocalProvider(LocalGlassStyle provides widgetGlass, LocalWidgetForeground provides foreground, LocalWidgetTint provides wallpaperTint, LocalCustomInk provides customText) {
         BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
             val design = entry.size.designSize
             val scale = min(maxWidth / design.width.value, maxHeight / design.height.value).value
@@ -202,6 +206,8 @@ private fun WidgetContent(entry: WidgetEntry) {
 
 @Composable
 private fun Modifier.widgetBackground(entry: WidgetEntry, shape: ContinuousRoundedShape): Modifier = when {
+    // A colour picked in the colour panel wins over every style.
+    WidgetColors.card(entry.id) != null -> background(WidgetColors.card(entry.id)!!, shape)
     entry.kind == WidgetKind.BoldClock -> this
     // Countdown palettes are solid cards like the reference; "follow widget style" falls through to the normal styles.
     (entry.kind == WidgetKind.Countdown || entry.kind == WidgetKind.CountdownList) && refPaletteBackground(entry) != null ->

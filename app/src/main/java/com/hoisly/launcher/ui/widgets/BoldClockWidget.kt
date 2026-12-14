@@ -122,7 +122,13 @@ internal fun BoldClockWidget(entry: WidgetEntry) {
                 }) { Text(stringResource(R.string.action_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { settingsOpen = false }) { Text(stringResource(R.string.action_cancel)) }
+                Row {
+                    TextButton(onClick = {
+                        settingsOpen = false
+                        WidgetColors.editing = entry.id
+                    }) { Text("Ubah warna") }
+                    TextButton(onClick = { settingsOpen = false }) { Text(stringResource(R.string.action_cancel)) }
+                }
             },
         )
     }

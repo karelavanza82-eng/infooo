@@ -260,6 +260,8 @@ interface WidgetMenuActions {
     fun clearPhoto(id: String) {}
     fun editStack(id: String)
     fun cycleTextColor(id: String)
+    fun editColors(id: String)
+    fun chooseCity(id: String)
 }
 
 /** One button per size; the current one is highlighted, unavailable ones are dimmed. */

@@ -206,6 +206,7 @@ internal fun HomeOverlays(
         (state.pages.flatten() + state.today).filterIsInstance<PageWidgetEntry>().flattenForManagement()
             .filterIsInstance<WidgetEntry>().firstOrNull { it.id == id }
     }
+    com.hoisly.launcher.ui.widgets.WidgetColorPanel()
     QuoteEditDialog(
         entry = editedWidget?.takeIf { it.kind == WidgetKind.Quote },
         onSave = { text, author -> quoteEdit?.let { id -> vm.setWidgetQuote(id, text, author) } },

@@ -96,7 +96,6 @@ internal fun DigitalClockWidget(entry: WidgetEntry) {
         Modifier
             .fillMaxSize()
             // Watches only: a tap on the digits or the ring still reaches the home screen and opens the clock.
-            .passiveLongPress(entry.id, entry.id) { pickerOpen = true }
             .drawWithCache {
                 val ticks = buildTicks()
                 onDrawBehind {
@@ -109,6 +108,11 @@ internal fun DigitalClockWidget(entry: WidgetEntry) {
                 }
             },
     )
+
+    if (WidgetColors.cityRequest == entry.id) {
+        WidgetColors.cityRequest = null
+        pickerOpen = true
+    }
 
     if (pickerOpen) {
         AlertDialog(

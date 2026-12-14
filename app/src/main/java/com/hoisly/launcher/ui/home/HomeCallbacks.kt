@@ -134,6 +134,16 @@ internal fun widgetMenuActions(vm: LauncherViewModel, actions: LauncherActions):
 
     override fun editStack(id: String) = vm.stacks.openEditor(id)
 
+    override fun editColors(id: String) {
+        vm.closeMenu()
+        com.hoisly.launcher.ui.widgets.WidgetColors.editing = id
+    }
+
+    override fun chooseCity(id: String) {
+        vm.closeMenu()
+        com.hoisly.launcher.ui.widgets.WidgetColors.cityRequest = id
+    }
+
     override fun cycleTextColor(id: String) {
         vm.closeMenu()
         vm.cycleWidgetTextColor(id)
