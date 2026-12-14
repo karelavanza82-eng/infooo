@@ -285,7 +285,8 @@ internal fun CountdownWidget(entry: WidgetEntry) {
     val onDark = overImage || (cfg.palette.bg?.let { it.luminance() < 0.5f } ?: (LocalWidgetForeground.current.luminance() > 0.5f))
     val base = if (overImage) Color.White
         else cfg.palette.bg?.let { if (onDark) Color.White else Color(0xFF111113) } ?: LocalWidgetForeground.current
-    val ink = LocalCustomInk.current ?: refInk(cfg, base, onDark)
+    val customInk = LocalCustomInk.current
+    val ink: RefInk = if (customInk != null) RefInk(customInk, customInk, customInk.copy(alpha = 0.55f)) else refInk(cfg, base, onDark)
     if (overImage) {
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF3A3A3C), Color(0xFF111113))))) {
             photo?.let {
