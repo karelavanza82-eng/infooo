@@ -97,8 +97,24 @@ data class WidgetItem(
     /** Author line of a [WidgetKind.Quote] widget with its own text. */
     val quoteAuthor: String? = null,
     val textColor: WidgetTextColor = WidgetTextColor.Default,
+    /**
+     * Free footprint set by dragging the widget's edge handles in edit mode; null = the preset [size]. [size] then holds
+     * the preset whose shape is closest, so the widget still picks the right design for its content.
+     */
+    val customSpan: Span? = null,
 ) : PageWidget {
-    override val span: Span get() = size.span
+    override val span: Span get() = customSpan ?: size.span
+}
+
+/** The preset of [kind] whose footprint is closest to [span] (by shape first, then by area), for choosing a design. */
+fun WidgetKind.nearestSize(span: Span): WidgetSize {
+    val ratio = span.columns.toFloat() / span.rows
+    val area = span.columns * span.rows
+    return sizes.minByOrNull { size ->
+        val r = size.span.columns.toFloat() / size.span.rows
+        val a = size.span.columns * size.span.rows
+        kotlin.math.abs(kotlin.math.ln(r / ratio)) * 2f + kotlin.math.abs(kotlin.math.ln(a.toFloat() / area)) * 0.6f
+    } ?: sizes.first()
 }
 
 /**

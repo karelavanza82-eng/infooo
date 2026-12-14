@@ -773,6 +773,8 @@ private fun NotificationCenterContent(
     val subjectLayer by rememberNotificationCenterSubject(ownWallpaper = ncLook.wallpaperVersion > 0L)
     val battery = rememberBattery(context)
     val preset = LockPreset.from(prefs.preset)
+    // Black / white / automatic clock colour (see Settings > Lock Screen).
+    val clockInk = remember(prefs.clockTint, wallpaper) { resolveLockClockTint(prefs.clockTint, wallpaper) }
     val weather = rememberLockWeather()
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
@@ -820,10 +822,10 @@ private fun NotificationCenterContent(
           ) {
             Spacer(Modifier.height((if (landscape) 4.dp else 8.dp) + islandClearance + prefs.clockOffsetY.coerceAtLeast(0f).dp))
             if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
-                Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.Lock, null, tint = clockInk, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.height(6.dp))
                 if (prefs.showDate) {
-                    LockDate(dateText, fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_date))
+                    LockDate(dateText, fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_date), ink = clockInk)
                     Spacer(Modifier.height(4.dp))
                 }
                 if (prefs.clockStyle == "minimal") {
@@ -832,7 +834,7 @@ private fun NotificationCenterContent(
                         prefs.clockBrightness,
                         Modifier.fillMaxWidth().height(if (landscape) 96.dp else 124.dp).padding(vertical = 8.dp).then(clockModifier),
                         fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock),
-                        tint = lockClockTint(prefs.clockTint),
+                        tint = clockInk,
                     )
                 } else {
                     val clockHeight = if (landscape) 150.dp
@@ -843,7 +845,7 @@ private fun NotificationCenterContent(
                             .height(clockHeight)
                             .then(clockModifier),
                         fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock),
-                        tint = lockClockTint(prefs.clockTint),
+                        tint = clockInk,
                     )
                 }
                 Spacer(Modifier.height(if (landscape) 4.dp else 14.dp))

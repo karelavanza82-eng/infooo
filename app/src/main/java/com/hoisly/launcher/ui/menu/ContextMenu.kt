@@ -160,8 +160,7 @@ fun ContextMenuOverlay(
 
         // Decide the side before measuring, because the item order depends on it.
         val estimatedHeightPx = with(density) {
-            entries.size * Tokens.MenuItemHeight.roundToPx() + 2 * Tokens.MenuVerticalPadding.roundToPx() +
-                if (widget != null) SizeRowHeight.roundToPx() else 0
+            entries.size * Tokens.MenuItemHeight.roundToPx() + 2 * Tokens.MenuVerticalPadding.roundToPx()
         }
         val gapPx = with(density) { 12.dp.roundToPx() }
         val above = bounds.bottom + gapPx + estimatedHeightPx > screenHeightPx - bottomInsetPx
@@ -188,13 +187,8 @@ fun ContextMenuOverlay(
                 MenuCard(
                     entries = if (above) entries.asReversed() else entries,
                     repository = repository,
-                    header = widget?.takeIf { !settings.layoutLocked }?.let { w -> widgetActions.sizes(w).takeIf { it.size > 1 } }?.let { sizes ->
-                        {
-                            WidgetSizeRow(widget, sizes, available = { widgetActions.isSizeAvailable(widget, it) }) { span ->
-                                widgetActions.resize(widget.id, span)
-                            }
-                        }
-                    },
+                    // Widgets are no longer resized from this menu: in edit mode their edge handles stretch them freely.
+                    header = null,
                     modifier = Modifier.graphicsLayer {
                         val p = progress.value
                         val scale = 0.5f + 0.5f * p

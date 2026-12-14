@@ -24,7 +24,7 @@ data class WidgetStack(
 val PageWidget.stackSize: WidgetSize?
     get() = when (this) {
         is WidgetStack -> null
-        is WidgetItem -> size
+        is WidgetItem -> if (customSpan != null) null else size
         is AppWidgetItem -> WidgetSize.entries.firstOrNull { it.span == span }
     }
 
@@ -86,7 +86,7 @@ fun WidgetStack.resizedTo(newSize: WidgetSize, supports: (PageWidget, WidgetSize
 }
 
 private fun PageWidget.withSize(size: WidgetSize): PageWidget = when (this) {
-    is WidgetItem -> copy(size = size)
+    is WidgetItem -> copy(size = size, customSpan = null)
     is AppWidgetItem -> copy(span = size.span)
     is WidgetStack -> this
 }
@@ -106,7 +106,7 @@ fun smartStack(id: String, size: WidgetSize): WidgetStack =
 val PageWidgetEntry.stackSize: WidgetSize?
     get() = when (this) {
         is WidgetStackEntry -> null
-        is WidgetEntry -> size
+        is WidgetEntry -> if (customSpan != null) null else size
         is AppWidgetEntry -> WidgetSize.entries.firstOrNull { it.span == span }
     }
 

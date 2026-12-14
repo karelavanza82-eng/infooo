@@ -105,6 +105,8 @@ internal fun widgetCallbacks(
 
     override fun onRemove(entry: PageWidgetEntry) = vm.removeWidget(entry.id)
 
+    override fun onResize(entry: PageWidgetEntry, span: Span) = vm.resizeWidget(entry.id, span)
+
     override fun onStackSettled(stackId: String, index: Int) = vm.stacks.show(stackId, index)
 }
 

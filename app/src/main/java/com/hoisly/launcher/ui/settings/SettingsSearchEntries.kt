@@ -82,6 +82,8 @@ internal fun settingsSearchEntries(
             "app library perpustakaan aplikasi kategori") { navigate(SettingsRoute.AppLibrary) },
         entry("cloud.sun", stringResource(R.string.widget_weather), pick(indo, "Sumber dan tampilan cuaca", "Weather source and appearance"), T.Cyan,
             "cuaca weather suhu lokasi") { navigate(SettingsRoute.Weather) },
+        entry("paintpalette", pick(indo, "Warna ikon & widget", "Icon & widget colors"), pick(indo, "Terang, gelap, otomatis, berwarna", "Light, dark, automatic, tinted"), T.Purple,
+            "warna ikon icon widget ubah warna terang gelap otomatis berwarna tinted customize sesuaikan") { navigate(SettingsRoute.ColorLook) },
         entry("sparkles", stringResource(R.string.row_glass), pick(indo, "Liquid Glass, Frosted Glass, dan blur", "Liquid Glass, Frosted Glass and blur"), T.Teal,
             "glass kaca blur liquid frosted transparan") { navigate(SettingsRoute.Glass) },
         entry("antenna.radiowaves.left.and.right", stringResource(R.string.statusbar_title), pick(indo, "Ikon dan tampilan status bar", "Status bar icons and appearance"), T.Blue,

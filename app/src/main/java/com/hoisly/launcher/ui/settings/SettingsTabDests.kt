@@ -46,6 +46,7 @@ internal fun appearanceDests(
     onDynamicColor: (Boolean) -> Unit,
     go: (SettingsRoute) -> Unit,
 ): List<Dest> = listOf(
+    Dest("paintpalette", pick(indo, "Warna ikon & widget", "Icon & widget colors"), pick(indo, "Terang, gelap, otomatis, berwarna", "Light, dark, automatic, tinted")) { go(SettingsRoute.ColorLook) },
     Dest("sparkles", stringResource(R.string.row_glass), pick(indo, "Liquid Glass, Frosted Glass, dan blur", "Liquid Glass, Frosted Glass and blur")) { go(SettingsRoute.Glass) },
     Dest(
         "paintpalette", stringResource(R.string.row_dynamic_color), pick(indo, "Warna antarmuka", "Interface colors"),

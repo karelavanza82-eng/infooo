@@ -12,7 +12,9 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -139,6 +141,24 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                 )
             }
             SectionFooter("Status terakhir: $status\n\nKalau lockscreen tidak muncul saat layar menyala, aktifkan izin \"tampil di atas aplikasi lain\" dan pastikan layanan Aksesibilitas Hoisly menyala.")
+        }
+        item {
+            SettingsCard {
+                // Three choices only: black, white, or automatic (black on a bright wallpaper, white on a dark one).
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    androidx.compose.material3.Text("Warna jam Lock Screen", fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(10.dp))
+                    SegmentedControl(
+                        options = listOf("Putih", "Hitam", "Otomatis"),
+                        selectedIndex = when (prefs.clockTint) { "black" -> 1; "auto" -> 2; else -> 0 },
+                        onSelect = { index ->
+                            val tint = when (index) { 1 -> "black"; 2 -> "auto"; else -> "white" }
+                            LockScreenPreferences.update(context) { it.copy(clockTint = tint) }
+                        },
+                    )
+                }
+            }
+            SectionFooter("Otomatis: jam hitam di wallpaper terang, putih di wallpaper gelap. Tanggal dan ikon gembok ikut berubah.")
         }
         item {
             SettingsCard {

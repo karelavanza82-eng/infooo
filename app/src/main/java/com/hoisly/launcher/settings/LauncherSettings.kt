@@ -113,6 +113,9 @@ class LauncherSettings private constructor(context: Context) {
             putBoolean(KEY_ICON_TINT_WALLPAPER, next.iconTintFromWallpaper)
             putInt(KEY_ICON_TINT_COLOR, next.iconTintColor)
             putFloat(KEY_ICON_TINT_SATURATION, next.iconTintSaturation)
+            putString(KEY_WIDGET_LOOK, next.widgetLook.name)
+            putInt(KEY_WIDGET_TINT_COLOR, next.widgetTintColor)
+            putFloat(KEY_WIDGET_TINT_SATURATION, next.widgetTintSaturation)
             putFloat(KEY_PACK_HUE, next.packHue)
             putFloat(KEY_PACK_SAT, next.packSaturation)
             putFloat(KEY_PACK_BRIGHT, next.packBrightness)
@@ -339,6 +342,9 @@ class LauncherSettings private constructor(context: Context) {
         iconTintFromWallpaper = prefs.getBoolean(KEY_ICON_TINT_WALLPAPER, Defaults.iconTintFromWallpaper),
         iconTintColor = prefs.getInt(KEY_ICON_TINT_COLOR, Defaults.iconTintColor),
         iconTintSaturation = prefs.getFloat(KEY_ICON_TINT_SATURATION, Defaults.iconTintSaturation),
+        widgetLook = WidgetLook.fromStored(prefs.getString(KEY_WIDGET_LOOK, null)),
+        widgetTintColor = prefs.getInt(KEY_WIDGET_TINT_COLOR, Defaults.widgetTintColor),
+        widgetTintSaturation = prefs.getFloat(KEY_WIDGET_TINT_SATURATION, Defaults.widgetTintSaturation),
         packHue = prefs.getFloat(KEY_PACK_HUE, Defaults.packHue),
         packSaturation = prefs.getFloat(KEY_PACK_SAT, Defaults.packSaturation),
         packBrightness = prefs.getFloat(KEY_PACK_BRIGHT, Defaults.packBrightness),
@@ -500,6 +506,9 @@ class LauncherSettings private constructor(context: Context) {
         private const val KEY_ICON_TINT_WALLPAPER = "icon_tint_wallpaper"
         private const val KEY_ICON_TINT_COLOR = "icon_tint_color"
         private const val KEY_ICON_TINT_SATURATION = "icon_tint_saturation"
+        private const val KEY_WIDGET_LOOK = "widget_look"
+        private const val KEY_WIDGET_TINT_COLOR = "widget_tint_color"
+        private const val KEY_WIDGET_TINT_SATURATION = "widget_tint_saturation"
         private const val KEY_PACK_HUE = "pack_color_hue"
         private const val KEY_PACK_SAT = "pack_color_saturation"
         private const val KEY_PACK_BRIGHT = "pack_color_brightness"
@@ -538,7 +547,7 @@ class LauncherSettings private constructor(context: Context) {
             KEY_GLASS_TINT, KEY_GLASS_EDGE, KEY_GLASS_MODE, KEY_PERFORMANCE_MODE, KEY_GLASS_REFRACTION, KEY_GLASS_TILT,
             KEY_HOME_BLUR, KEY_HOME_BLUR_RADIUS, KEY_MENU_DIM,
             KEY_ICON_SCALE, KEY_ICON_CORNER, KEY_SHOW_LABELS, KEY_ICON_APPEARANCE,
-            KEY_ICON_TINT_WALLPAPER, KEY_ICON_TINT_COLOR, KEY_ICON_TINT_SATURATION, KEY_TINT_CUSTOM_ICONS, KEY_ICON_EDGE,
+            KEY_ICON_TINT_WALLPAPER, KEY_ICON_TINT_COLOR, KEY_ICON_TINT_SATURATION, KEY_WIDGET_LOOK, KEY_WIDGET_TINT_COLOR, KEY_WIDGET_TINT_SATURATION, KEY_TINT_CUSTOM_ICONS, KEY_ICON_EDGE,
             KEY_PACK_HUE, KEY_PACK_SAT, KEY_PACK_BRIGHT, KEY_PACK_TINT, KEY_PACK_TINT_AMOUNT, KEY_PACK_AUTO,
             KEY_BADGES, KEY_BADGE_COLOR, KEY_SHOW_DOCK, KEY_DOCK_SLOTS, KEY_DOCK_BACKGROUND, KEY_SHOW_PILL, KEY_DYNAMIC_COLOR,
             KEY_WALLPAPER_DIM, KEY_SETTINGS_TEXT_SCALE, KEY_SETTINGS_DIM,
