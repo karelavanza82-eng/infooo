@@ -16,6 +16,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.UnfoldMore
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.collectAsState
+import com.hoisly.launcher.data.HomePresets
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
@@ -28,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
@@ -148,7 +154,16 @@ private fun TopButton(icon: ImageVector, description: String, x: Float, onClick:
 internal fun IosPill(ui: TileUi, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier) {
     val on = ui.active && !ui.stateless
     val text = if (on) G.ink else Color.White
-    val sub = ui.detail ?: if (ui.stateless) null else if (ui.active) "On" else "Off"
+    // The Focus pill: like the reference it only says "Focus" with a <> button; the applied preset's name is its small line.
+    val focusState = if (ui.id == "dnd") LocalFocusPresets.current else null
+    val presetList by HomePresets.presets.collectAsState()
+    val activeId by HomePresets.activeId.collectAsState()
+    if (focusState != null) {
+        val appCtx = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.runtime.LaunchedEffect(Unit) { HomePresets.refresh(appCtx) }
+    }
+    val sub = if (focusState != null) presetList.firstOrNull { it.id == activeId }?.name
+        else ui.detail ?: if (ui.stateless) null else if (ui.active) "On" else "Off"
     GlassButton(modifier, RoundedCornerShape(50), if (on) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
         Row(Modifier.fillMaxSize().padding(start = 10.u, end = 10.u), verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -168,6 +183,16 @@ internal fun IosPill(ui: TileUi, onClick: () -> Unit, onLongClick: () -> Unit, m
                         sub, color = text.copy(alpha = 0.55f), fontSize = 11.us, lineHeight = 13.us,
                         fontFamily = Op.Body, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
+                }
+            }
+            if (focusState != null) {
+                // The <> : opens the preset list (saved looks), not the Do Not Disturb switch.
+                Box(
+                    Modifier.size(32.u).clip(CircleShape)
+                        .clickable(remember { MutableInteractionSource() }, indication = null) { focusState.show() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.UnfoldMore, "Preset", tint = text.copy(alpha = 0.8f), modifier = Modifier.size(20.u))
                 }
             }
         }
@@ -233,7 +258,12 @@ private fun ClusterButton(
 /** The 2x2 connectivity block: airplane, hotspot, a big Wi-Fi button and four small ones. */
 @Composable
 internal fun ConnectivityCluster(states: Map<String, TileUi>, actions: PresetActions, modifier: Modifier) {
-    Box(modifier.glass(RoundedCornerShape(36.u), G.fill, GlassProfile.Panel)) {
+    val expand = LocalConnectivityExpand.current
+    Box(
+        modifier.glass(RoundedCornerShape(36.u), G.fill, GlassProfile.Panel)
+            // Long-press on the block itself (not on a button inside it) opens the big connectivity view of the video.
+            .pointerInput(expand) { if (expand != null) detectTapGestures(onLongPress = { expand.show() }) },
+    ) {
         ClusterButton(states, actions, "airplane", 14f, 14f, 48f, 26f)
         ClusterButton(states, actions, "hotspot", 76f, 14f, 48f, 26f)
         ClusterButton(states, actions, "wifi", 13f, 74f, 50f, 29f)

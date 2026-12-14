@@ -145,6 +145,21 @@ class HomeSetupStore(context: Context) {
         restore(File(root, "icons"), liveIcons)
     }
 
+
+    /** Renames a saved preset in place (same id, same files). False when the name is empty, taken, or the preset is gone. */
+    @Synchronized
+    fun rename(id: String, newName: String, legacyGrid: GridSpec): Boolean {
+        val clean = newName.trim().take(40)
+        if (clean.isEmpty()) return false
+        if (all(legacyGrid).any { it.id != id && it.name.equals(clean, ignoreCase = true) }) return false
+        val file = File(directory, "$id.setup")
+        if (!file.isFile) return false
+        val temp = File(directory, "$id.rename.tmp")
+        temp.writeText(JSONObject(file.readText()).put("name", clean).toString())
+        if (!temp.renameTo(file)) { temp.delete(); return false }
+        return true
+    }
+
     @Synchronized
     fun delete(id: String, legacyGrid: GridSpec): List<Setup> {
         assetDir(id).deleteRecursively()

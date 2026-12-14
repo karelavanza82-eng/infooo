@@ -173,6 +173,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         }
     }
     val tileZoom = remember { TileZoomState() }
+    val focusPresets = remember { FocusPresetState() }
+    val connExpand = remember { ConnectivityExpandState() }
     var page by remember { mutableIntStateOf(0) }
     // Continuous page position (1.0 = page 1): follows the finger while dragging, then springs to the page.
     var pagePos by remember { mutableFloatStateOf(0f) }
@@ -271,6 +273,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             LocalTileSizes provides tileSizes,
             LocalSwipeZones provides swipeZones,
             LocalTileZoom provides tileZoom,
+            LocalFocusPresets provides focusPresets,
+            LocalConnectivityExpand provides connExpand,
         ) {
             val pxPerU = with(LocalDensity.current) { 1.u.toPx() }
             // Darkness of the backdrop, set by the user (0 = clear .. 85% = dark). The glass on top
@@ -521,6 +525,16 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 // Long-press on any tile: it zooms into its own glass panel (above the pages, below nothing).
                 TileZoomOverlay(tileZoom)
                 LaunchedEffect(closed) { if (closed) tileZoom.close() }
+                // The <> of the Focus pill: the list of saved presets (looks), above the pages.
+                FocusPresetOverlay(
+                    focusPresets, states["dnd"],
+                    onDnd = { tiles.byId("dnd")?.let { tiles.click(it, host) } },
+                    host = host,
+                )
+                LaunchedEffect(closed) { if (closed) focusPresets.close() }
+                // Long-press on the connectivity block: the big Airplane / Wi-Fi / Quick Share / Mobile Data / Bluetooth view.
+                ConnectivityExpandedOverlay(connExpand, states, tiles, host)
+                LaunchedEffect(closed) { if (closed) connExpand.close() }
             }
         }
     }

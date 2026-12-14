@@ -109,6 +109,7 @@
         <!-- "Tambah shortcut": opened by the + tile in the Control Center grid. Transparent window over the wallpaper. -->
         <activity android:name="com.hoisly.launcher.controlcenter.AddShortcutActivity" android:exported="false" android:theme="@style/Theme.Hoisly.Settings" android:excludeFromRecents="true" android:taskAffinity="" android:label="@string/cc_title" />
         <activity android:name="com.hoisly.launcher.controlcenter.ReplyActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />
+        <activity android:name="com.hoisly.launcher.controlcenter.PresetNameActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />
         <!-- Control Center: notification list and media players shown in the shade. -->
         <receiver android:name="com.hoisly.launcher.controlcenter.A11yBootReceiver" android:exported="true" android:directBootAware="false">
             <intent-filter>

@@ -68,6 +68,16 @@ import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.layout.ContentScale
 import android.media.session.PlaybackState
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.vector.ImageVector
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** What a tile hands to the zoom panel when it is long-pressed. */
@@ -125,7 +135,7 @@ fun TileZoomOverlay(state: TileZoomState) {
         val narrow = req.kind == ZoomKind.Brightness || req.kind == ZoomKind.Volume
         val cardW = minOf(screenW * if (narrow) 0.72f else 0.88f, with(density) { (if (narrow) 300.dp else 360.dp).toPx() })
         val wantedH = when (req.kind) {
-            ZoomKind.Brightness, ZoomKind.Volume -> 470.dp
+            ZoomKind.Brightness, ZoomKind.Volume -> 560.dp
             ZoomKind.Media -> 580.dp   // the big (tall) music tile: artwork, title, seek bar, transport, volume
             ZoomKind.Tile -> when (tile?.id) { "bt", "wifi" -> 420.dp; "flashlight" -> 380.dp; else -> 300.dp }
         }
@@ -236,6 +246,28 @@ private fun ZoomPillButton(label: String, on: Boolean, onClick: () -> Unit) {
     )
 }
 
+/** Round switch with a label under it (and a small state line): the toggles under the big sliders in the reference video. */
+@Composable
+private fun ZoomToggle(label: String, on: Boolean, icon: ImageVector, sub: String? = null, onClick: () -> Unit) {
+    Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(52.dp).glass(CircleShape, if (on) G.white else G.fillDeep, GlassProfile.Button)
+                .clickable(remember { MutableInteractionSource() }, null, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, tint = if (on) G.ink else Color.White, modifier = Modifier.size(26.dp))
+        }
+        Text(
+            label, color = Color.White, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 6.dp),
+        )
+        Text(
+            sub ?: if (on) "On" else "Off", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp, maxLines = 1,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+    }
+}
+
 /** Big vertical brightness slider with the auto-brightness switch, like the reference video. */
 @Composable
 private fun ColumnScope.BrightnessBody(ctx: Context) {
@@ -255,8 +287,24 @@ private fun ColumnScope.BrightnessBody(ctx: Context) {
         fillColor = Color.White.copy(alpha = 0.7f), idleTint = Color.White.copy(alpha = 0.8f),
         heightU = 230f, iconDp = 30f,
     )
-    ZoomPillButton(if (auto) "Kecerahan otomatis: nyala" else "Kecerahan otomatis: mati", auto) {
-        auto = !auto; Brightness.setAuto(ctx, auto)
+    // Like the reference video: three round switches under the big slider.
+    val scope = rememberCoroutineScope()
+    val darkTile = remember { DarkModeTile() }
+    val eyeTile = remember { EyeComfortTile() }
+    var dark by remember { mutableStateOf(darkTile.read(ctx).active) }
+    var eye by remember { mutableStateOf(eyeTile.read(ctx).active) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        ZoomToggle("Dark Mode", dark, Icons.Rounded.Contrast) {
+            val host = ShadeService.running ?: return@ZoomToggle
+            scope.launch { darkTile.click(host); dark = darkTile.read(ctx).active }
+        }
+        ZoomToggle("Eye Comfort", eye, Icons.Rounded.Visibility) {
+            val host = ShadeService.running ?: return@ZoomToggle
+            scope.launch { eyeTile.click(host); eye = eyeTile.read(ctx).active }
+        }
+        ZoomToggle("Adaptive Brightness", auto, Icons.Rounded.BrightnessAuto) {
+            auto = !auto; Brightness.setAuto(ctx, auto)
+        }
     }
     if (!canWrite) {
         Text("Izin ubah pengaturan sistem belum diberikan, slider tidak bisa mengubah kecerahan.", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, lineHeight = 16.sp)
@@ -282,8 +330,34 @@ private fun ColumnScope.VolumeBody(ctx: Context) {
         fillColor = Color.White.copy(alpha = 0.7f), idleTint = Color.White.copy(alpha = 0.8f),
         heightU = 230f, iconDp = 30f,
     )
-    ZoomPillButton(if (muted) "Mode senyap: nyala" else "Mode senyap: mati", muted) {
-        MediaVolume.toggleMute(ctx); muted = MediaVolume.isMuted(ctx)
+    // Like the reference video: Media Output (opens the system output picker) and Sound Mode (sound -> vibrate -> silent).
+    val am = remember { ctx.getSystemService(android.media.AudioManager::class.java) }
+    var ringer by remember { mutableStateOf(am.ringerMode) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        ZoomToggle("Media Output", false, Icons.Rounded.Cast, sub = "This Phone") {
+            ShadeService.running?.launch(settingsIntent(android.provider.Settings.Panel.ACTION_VOLUME))
+        }
+        ZoomToggle(
+            "Sound Mode", ringer != android.media.AudioManager.RINGER_MODE_NORMAL,
+            when (ringer) {
+                android.media.AudioManager.RINGER_MODE_VIBRATE -> Icons.Rounded.Vibration
+                android.media.AudioManager.RINGER_MODE_SILENT -> Icons.Rounded.NotificationsOff
+                else -> Icons.Rounded.NotificationsActive
+            },
+            sub = when (ringer) {
+                android.media.AudioManager.RINGER_MODE_VIBRATE -> "Vibrate"
+                android.media.AudioManager.RINGER_MODE_SILENT -> "Silent"
+                else -> "Sound"
+            },
+        ) {
+            val next = when (ringer) {
+                android.media.AudioManager.RINGER_MODE_NORMAL -> android.media.AudioManager.RINGER_MODE_VIBRATE
+                android.media.AudioManager.RINGER_MODE_VIBRATE -> android.media.AudioManager.RINGER_MODE_SILENT
+                else -> android.media.AudioManager.RINGER_MODE_NORMAL
+            }
+            runCatching { am.ringerMode = next }
+            ringer = am.ringerMode
+        }
     }
 }
 
