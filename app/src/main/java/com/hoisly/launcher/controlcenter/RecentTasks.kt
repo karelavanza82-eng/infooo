@@ -189,6 +189,23 @@ object RecentTasks {
         }
     }
 
+    /**
+     * Packages that "Clear all" must never close: Hoisly itself (removing its task can take the accessibility service
+     * down with it), Shizuku, and every other app whose accessibility service is switched on.
+     */
+    fun protectedPackages(context: Context): Set<String> {
+        val out = HashSet<String>()
+        out += context.packageName
+        out += "moe.shizuku.privileged.api"
+        runCatching {
+            val enabled = android.provider.Settings.Secure.getString(
+                context.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            ).orEmpty()
+            enabled.split(':').forEach { ComponentName.unflattenFromString(it)?.packageName?.let(out::add) }
+        }
+        return out
+    }
+
     /** Swipe-away: removes the task from Recents and closes it. */
     suspend fun remove(taskId: Int): Boolean = withContext(Dispatchers.IO) {
         try {

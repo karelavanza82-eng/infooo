@@ -25,7 +25,11 @@ private const val VIDEO_MAX_BYTES = 100L * 1024 * 1024
 object WidgetPhotos {
     // Keep decoded photos in memory while Smart Stack pages move in/out of composition.
     // This prevents a blank/placeholder frame and repeated disk decoding during fast swipes.
-    private val bitmapCache = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
+    // 16 MB held only ~3 photos of 1080 px, so with many photo widgets every swipe decoded from disk again (stutter).
+    // Now a share of the app's memory (32..96 MB); photos are decoded as hardware bitmaps (GPU memory, no upload on 1st frame).
+    private val cacheBytes: Int =
+        (Runtime.getRuntime().maxMemory() / 6).coerceIn(32L * 1024 * 1024, 96L * 1024 * 1024).toInt()
+    private val bitmapCache = object : LruCache<String, Bitmap>(cacheBytes) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
 
@@ -118,8 +122,22 @@ object WidgetPhotos {
 
     suspend fun load(context: Context, widgetId: String): Bitmap? = withContext(Dispatchers.IO) {
         bitmapCache.get(widgetId) ?: file(context, widgetId).takeIf { it.exists() }?.let { image ->
-            BitmapFactory.decodeFile(image.path)?.also { bitmapCache.put(widgetId, it) }
+            decodeForDisplay(image)?.also { bitmapCache.put(widgetId, it) }
         }
+    }
+
+    /** Hardware bitmap when possible (fast to draw, off the Java heap); plain decode as a fallback. */
+    private fun decodeForDisplay(image: File): Bitmap? = try {
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(image)) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_HARDWARE
+            val longest = max(info.size.width, info.size.height)
+            if (longest > PHOTO_MAX_SIDE) {
+                val factor = PHOTO_MAX_SIDE.toFloat() / longest
+                decoder.setTargetSize((info.size.width * factor).toInt(), (info.size.height * factor).toInt())
+            }
+        }
+    } catch (_: Throwable) {
+        BitmapFactory.decodeFile(image.path)
     }
 
     /**

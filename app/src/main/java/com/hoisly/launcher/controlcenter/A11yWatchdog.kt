@@ -68,6 +68,23 @@ done
         }
     }
 
+    /**
+     * Writes the service back RIGHT NOW (and again after 1.5 s and 4 s, because a phone's cleaner may switch it off a moment
+     * after "Clear all"). Runs in a Shizuku process, so it still works when Hoisly's own process was killed meanwhile.
+     */
+    fun restoreNow(ctx: Context, service: String) {
+        val pkg = ctx.packageName
+        scope.launch {
+            if (!Shell.available()) return@launch
+            val s = "$pkg/$service"
+            val fix = "CUR=${'$'}(settings get secure enabled_accessibility_services); " +
+                "case \"${'$'}CUR\" in *$s*) ;; null|'') settings put secure enabled_accessibility_services $s ;; " +
+                "*) settings put secure enabled_accessibility_services \"${'$'}CUR:$s\" ;; esac; " +
+                "settings put secure accessibility_enabled 1"
+            Shell.run("$fix; (sleep 1.5; $fix; sleep 2.5; $fix) >/dev/null 2>&1 &")
+        }
+    }
+
     fun stop() {
         scope.launch { Shell.run("touch $OFF; [ -f $PID ] && kill ${'$'}(cat $PID) 2>/dev/null; rm -f $PID") }
     }

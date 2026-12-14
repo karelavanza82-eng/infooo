@@ -72,6 +72,16 @@ object A11yKeeper {
         A11yWatchdog.start(app, SERVICE)
     }
 
+    /** Call right after something that may take the service down (Clear all): ensures watchdog and re-enables at once. */
+    fun restoreSoon(ctx: Context) {
+        val app = ctx.applicationContext
+        if (!forceKeep(app)) return
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(KEY_WANT, true) }
+        restoreIfNeeded(app)
+        A11yWatchdog.start(app, SERVICE)
+        A11yWatchdog.restoreNow(app, SERVICE)
+    }
+
     fun canRestore(ctx: Context): Boolean =
         ctx.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 

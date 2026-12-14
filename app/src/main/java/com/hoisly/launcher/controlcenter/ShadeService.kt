@@ -1140,11 +1140,19 @@ open class ShadeService : AccessibilityService(), TileHost {
                     onOpen = ::openTask,
                     onRemove = { t ->
                         // The app's opening picture is kept on purpose: the next open still animates with it.
-                        scope.launch { RecentTasks.remove(t.taskId) }
+                        if (t.packageName !in RecentTasks.protectedPackages(this@ShadeService)) {
+                            scope.launch { RecentTasks.remove(t.taskId) }
+                        }
                     },
                     onClearAll = {
-                        val ids = switcherState.tasks.map { it.taskId }
-                        scope.launch { ids.forEach { RecentTasks.remove(it) } }
+                        // Never close Hoisly itself, Shizuku or other accessibility apps: that is what switched the service off.
+                        val keep = RecentTasks.protectedPackages(this@ShadeService)
+                        val ids = switcherState.tasks.filter { it.packageName !in keep }.map { it.taskId }
+                        A11yKeeper.restoreSoon(this@ShadeService) // also queues delayed restores that survive a process kill
+                        scope.launch {
+                            ids.forEach { RecentTasks.remove(it); delay(30L) }
+                            A11yKeeper.restoreSoon(this@ShadeService)
+                        }
                     },
                     onClose = { hideSwitcher() },
                     onHidden = ::finishHidingSwitcher,

@@ -99,12 +99,14 @@ fun gridFrame(
     // Own row gap: a cell is the icon, its name and the gap; without one the old cap applies (folders).
     // Default row gap = "iOS": every cell is SQUARE (row pitch = column pitch, like iOS), so a 2x2 widget is a true square that
     // ends exactly on the icons next to it, and wide / large widgets keep iOS proportions. Any other row gap is manual.
-    val iosSquare = margins.rowGap == Tokens.GridRowGapDefault
-    // iOS mode: the row pitch depends ONLY on the screen (column pitch, or the free height / rows), never on the icon size or the
-    // names, so shrinking icons or hiding labels leaves every row exactly where it was (and the gap above the search pill too).
-    val cellCap = if (iosSquare) max(Tokens.MinCellSize, min(cellWidth, available / grid.rows))
-        else margins.rowGap?.let { metrics.iconSize + (if (metrics.showLabels) metrics.labelBlock else 0.dp) + it }
-        ?: max(maxCellHeight + (metrics.iconSize - Tokens.IconSize), 0.dp)
+    // ONE continuous scale: the row pitch is the iOS pitch (square cell) plus (rowGap - default). So 15 = iOS, 16 = exactly 1dp more,
+    // 14 = exactly 1dp less. (Before, 15 was a special switch to another formula, so 15 -> 16 jumped by many dp.)
+    // The pitch depends ONLY on the screen, never on icon size or names; it only grows past that when icon + name would overlap.
+    val iosPitch = max(Tokens.MinCellSize, min(cellWidth, available / grid.rows))
+    val cellCap = margins.rowGap?.let { gap ->
+        val content = metrics.iconSize + (if (metrics.showLabels) metrics.labelBlock else 0.dp)
+        max(iosPitch + (gap - Tokens.GridRowGapDefault), content)
+    } ?: max(maxCellHeight + (metrics.iconSize - Tokens.IconSize), 0.dp)
     // With an own row gap the rows are exactly icon + name + gap, whatever the screen height: the slider always does something
     // (rows that no longer fit are simply further down). Without one (folders) the old fit-to-height rule stays.
     val cellHeight = if (margins.rowGap != null) cellCap else min(available / grid.rows, cellCap)
