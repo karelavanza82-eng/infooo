@@ -11,3 +11,10 @@ Belum di-compile (tidak ada jaringan untuk Gradle); jalankan GitHub Actions dulu
 
 ## Update: tombol "Auto Grid iOS"
 Pengaturan > Grid: tombol "Auto Grid iOS" mengisi sekaligus 4 kolom x 6 baris, margin samping 3% lebar layar, jarak atas default, sel kotak (jarak baris 15 = mode iOS). Saat "Terapkan" juga mengembalikan ukuran ikon 64dp (100%), teks 12sp, jarak ikon-teks 6dp, label tampil, dan menghapus ukuran khusus Home/Dock/Folder.
+
+## Update: baris tetap di tempat (mode iOS)
+Jarak antar baris di mode iOS sekarang hanya bergantung pada layar (lebar kolom), tidak lagi pada ukuran ikon atau tampil/sembunyi nama app. Mengecilkan ikon atau menyembunyikan label tidak menggeser posisi baris maupun jarak ke "Cari".
+
+## Update: Control Center
+- Kaca: rim tipis + glow dalam tipis + tint tile 0,24 / tombol 0,32 (versi rombakan terakhir dipakai lagi).
+- Blur latar: gambar blur yang sudah tersimpan langsung dipakai sejak frame pertama swipe (dulu ditahan sampai screenshot baru mendarat, hingga 450 ms, jadi awalnya tidak transparan). Gambar baru lalu melebur halus ke yang lama, tanpa wallpaper pengganti.

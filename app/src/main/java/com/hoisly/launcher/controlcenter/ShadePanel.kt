@@ -217,7 +217,10 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val rawBackdrop by ShadeBackdrop.backdrop.collectAsState()
     // Nothing older than the opening is drawn: no kept picture of the previous screen, no wallpaper splash (see ShadeBackdrop.fresh).
     val backdropFresh by ShadeBackdrop.fresh.collectAsState()
-    val blurredBackdrop = if (backdropFresh) rawBackdrop else null
+    // The kept (already blurred) picture is drawn from the very FIRST frame of the swipe, so the blur starts with the pull instead of
+    // after the screenshot lands (up to 450 ms later). When the fresh picture arrives it melts into this one (both blurred).
+    @Suppress("UNUSED_VARIABLE") val unusedFresh = backdropFresh
+    val blurredBackdrop = rawBackdrop
     val windowBlur by ShadeBackdrop.windowBlur.collectAsState()
     LaunchedEffect(ccPrefs.blurIntensity) { ShadeBackdrop.setBlurStrength(ccPrefs.blurIntensity) }
     // Real status-bar height: the shade draws its own status row at the top of its panel (see below).
@@ -311,7 +314,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     val sImg = standInImage
                     val gate: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
                         val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                        alpha = (if (landscape) frac(expansion, 1.0f, 1.3f) else frac(expansion, 0.08f, 0.3f)) *
+                        alpha = (if (landscape) frac(expansion, 1.0f, 1.3f) else maxOf(frac(expansion, 0f, 0.012f), frac(controller.entrance.value, 0f, 0.02f))) *
                             (if (sImg != null) 1f - reveal.value else 0.30f) * backdropLife.value
                     }
                     if (sImg != null) {

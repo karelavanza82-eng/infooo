@@ -138,8 +138,8 @@ private fun shadeGlassTint(fill: Color): Color {
     if (fill == Color.Unspecified) return fill
     return when {
         fill == G.white -> Color.White.copy(alpha = 0.86f)          // active: milky white glass
-        fill == G.fillDeep -> Color.White.copy(alpha = 0.26f)       // buttons inside a panel
-        fill == G.fill -> Color.White.copy(alpha = 0.18f)           // idle tile: frosted veil over the blur
+        fill == G.fillDeep -> Color.White.copy(alpha = 0.32f)       // buttons inside a panel
+        fill == G.fill -> Color.White.copy(alpha = 0.24f)           // idle tile: frosted veil over the blur
         else -> fill.copy(alpha = fill.alpha.coerceAtLeast(0.18f))
     }
 }
@@ -150,32 +150,32 @@ private fun shadeGlassTint(fill: Color): Color {
  * Liquid lens and the Frosted body.
  */
 fun Modifier.glassShine(shape: Shape, strength: Float = 1f): Modifier = this.drawWithCache {
-    // Control Center ONLY (the launcher's Liquid Glass renderer is untouched). Everything is built once per size, not per frame,
-    // so the thicker glow costs nothing while the shade moves.
+    // Control Center ONLY (the launcher's Liquid Glass renderer is untouched). Like the iOS 26 reference: ONE thin bright rim that
+    // is strongest top-left and bottom-right, a very narrow soft glow just inside it, and a faint highlight at the top. No thick ring.
     val outline = shape.createOutline(size, layoutDirection, this)
     val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
-    val w = 1.8.dp.toPx()
+    val w = 1.2.dp.toPx()
     val diagonal = Brush.linearGradient(
-        0f to Color.White.copy(alpha = 0.95f * strength),
-        0.30f to Color.White.copy(alpha = 0.28f * strength),
-        0.65f to Color.White.copy(alpha = 0.12f * strength),
-        1f to Color.White.copy(alpha = 0.75f * strength),
+        0f to Color.White.copy(alpha = 0.85f * strength),
+        0.35f to Color.White.copy(alpha = 0.16f * strength),
+        0.65f to Color.White.copy(alpha = 0.10f * strength),
+        1f to Color.White.copy(alpha = 0.55f * strength),
         start = Offset.Zero, end = Offset(size.width, size.height),
     )
     val glow = Brush.linearGradient(
-        0f to Color.White.copy(alpha = 0.34f * strength),
-        0.5f to Color.White.copy(alpha = 0.05f * strength),
-        1f to Color.White.copy(alpha = 0.26f * strength),
+        0f to Color.White.copy(alpha = 0.16f * strength),
+        0.5f to Color.White.copy(alpha = 0.02f * strength),
+        1f to Color.White.copy(alpha = 0.12f * strength),
         start = Offset.Zero, end = Offset(size.width, size.height),
     )
-    val band = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.20f * strength), 1f to Color.Transparent, endY = size.height * 0.42f)
-    val glowStroke = androidx.compose.ui.graphics.drawscope.Stroke(w * 5f)
+    val band = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.09f * strength), 1f to Color.Transparent, endY = size.height * 0.35f)
+    val glowStroke = androidx.compose.ui.graphics.drawscope.Stroke(w * 3f)
     val edgeStroke = androidx.compose.ui.graphics.drawscope.Stroke(w)
     onDrawWithContent {
         drawContent()
         clipPath(path) {
             drawPath(path, glow, style = glowStroke)
-            drawRect(band, size = Size(size.width, size.height * 0.42f))
+            drawRect(band, size = Size(size.width, size.height * 0.35f))
         }
         drawPath(path, diagonal, style = edgeStroke)
     }

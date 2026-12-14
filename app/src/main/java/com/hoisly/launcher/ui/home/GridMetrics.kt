@@ -100,8 +100,9 @@ fun gridFrame(
     // Default row gap = "iOS": every cell is SQUARE (row pitch = column pitch, like iOS), so a 2x2 widget is a true square that
     // ends exactly on the icons next to it, and wide / large widgets keep iOS proportions. Any other row gap is manual.
     val iosSquare = margins.rowGap == Tokens.GridRowGapDefault
-    val needed = metrics.iconSize + (if (metrics.showLabels) metrics.labelBlock else 0.dp) + 4.dp
-    val cellCap = if (iosSquare) max(needed, min(cellWidth, available / grid.rows))
+    // iOS mode: the row pitch depends ONLY on the screen (column pitch, or the free height / rows), never on the icon size or the
+    // names, so shrinking icons or hiding labels leaves every row exactly where it was (and the gap above the search pill too).
+    val cellCap = if (iosSquare) max(Tokens.MinCellSize, min(cellWidth, available / grid.rows))
         else margins.rowGap?.let { metrics.iconSize + (if (metrics.showLabels) metrics.labelBlock else 0.dp) + it }
         ?: max(maxCellHeight + (metrics.iconSize - Tokens.IconSize), 0.dp)
     // With an own row gap the rows are exactly icon + name + gap, whatever the screen height: the slider always does something
