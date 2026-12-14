@@ -1010,19 +1010,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                 if (topPkg != top || topSince != since) { pendShot = null; pendPkg = null; continue }
                 // The ring (used by closing) keeps its old behaviour.
                 store.put(small)
-                val before = pendShot
-                // The app's picture is refreshed all the time: every usable picture replaces the older one, so the next
-                // open shows the app as it was LAST seen (scrolled, on its last page), not its first page.
-                // The first picture is stored at once (so even a quick visit has one); after that a picture is only stored
-                // when it is steady (same as the one before), so a page that is still moving is never kept.
-                if (!store.hasFor(top)) {
-                    store.putFor(top, small)
-                } else if (before != null && pendPkg == top && android.os.SystemClock.uptimeMillis() - since >= SPLASH_FALLBACK_MS) {
-                    // Not during the first 0.9 s after the app came to front: that is its splash / opening motion, which must
-                    // never replace the picture of the app's real last page.
-                    val steady = withContext(kotlinx.coroutines.Dispatchers.Default) { looksSame(before, small) }
-                    if (steady) store.putFor(top, small)
-                }
+                // The per-app opening picture is no longer kept: opening always uses the plain Hoisly card.
                 pendShot = small; pendPkg = top
               } catch (c: kotlinx.coroutines.CancellationException) {
                 throw c

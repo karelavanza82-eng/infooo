@@ -29,11 +29,11 @@ import androidx.compose.ui.unit.IntSize
  */
 object LaunchFx {
     /**
-     * Switch for the live open. `false` = the old "animation first, app after" path: Home's own surface starts moving
+     * Switch for the live open (now ON: the app loads together with the Hoisly animation, no waiting for it to finish). `false` = the old "animation first, app after" path: Home's own surface starts moving
      * in the very frame of the tap (no screenshot, no overlay window to build first), also for rapid repeated taps.
      * The live open needed ~0.3-0.5 s of preparation before the first moving frame, which felt like a freeze.
      */
-    @Volatile var enabled: Boolean = false
+    @Volatile var enabled: Boolean = true
 
     class Model(
         val style: Int,

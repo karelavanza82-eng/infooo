@@ -165,7 +165,9 @@ fun HomeWidget(
     }
 
     BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
-        val body = widgetBodySize(DpSize(maxWidth, maxHeight), entry.span, entry.isSquare, slot.iconSize, showLabel, slotInset)
+        val slotMaxWidth = maxWidth
+        val slotMaxHeight = maxHeight
+        val body = widgetBodySize(DpSize(slotMaxWidth, slotMaxHeight), entry.span, entry.isSquare, slot.iconSize, showLabel, slotInset)
         Column(
             Modifier
                 .trackWindowBounds(originHolder)
@@ -220,8 +222,8 @@ fun HomeWidget(
                 if (editMode && draggable && (entry is WidgetEntry || entry is AppWidgetEntry)) {
                     ResizeHandles(
                         span = entry.span,
-                        cellWidth = maxWidth / entry.span.columns,
-                        cellHeight = maxHeight / entry.span.rows,
+                        cellWidth = slotMaxWidth / entry.span.columns,
+                        cellHeight = slotMaxHeight / entry.span.rows,
                         bodyWidth = body.width,
                         bodyHeight = body.height,
                         onResize = { next ->
