@@ -377,6 +377,7 @@
     <string name="badges_off">Off</string>
     <string name="badges_number">Number</string>
     <string name="badges_dot">Dot</string>
+    <string name="badges_custom">Custom per app</string>
     <string name="badges_access">Notification Access</string>
     <string name="badges_connect">Reconnect</string>
     <plurals name="icon_badge_description">

@@ -33,7 +33,7 @@ enum class OrientationLock {
 
 /** Notification counts on app icons: off, the number in a red circle, or just a red dot. */
 enum class BadgeStyle {
-    Off, Number, Dot;
+    Off, Number, Dot, Custom;
 
     companion object {
         fun fromStored(name: String?): BadgeStyle = entries.firstOrNull { it.name == name } ?: Number
@@ -128,12 +128,6 @@ data class SettingsState(
     val iconTintColor: Int = DEFAULT_ICON_TINT,
     /** Saturation of the tint, 0 (white) to 1 (vivid). */
     val iconTintSaturation: Float = DEFAULT_TINT_SATURATION,
-    /** Look of ALL widgets (Customize sheet): [WidgetLook.Own] keeps the style chosen per widget. */
-    val widgetLook: WidgetLook = WidgetLook.Own,
-    /** Opaque ARGB colour of [WidgetLook.Tinted] widgets. */
-    val widgetTintColor: Int = DEFAULT_ICON_TINT,
-    /** Strength of the widget tint, 0 (white) to 1 (vivid). */
-    val widgetTintSaturation: Float = DEFAULT_TINT_SATURATION,
     /** Colour adjustment of icons from an installed icon pack (hue / saturation / brightness / tint). */
     val packHue: Float = 0f,
     val packSaturation: Float = 1f,
@@ -273,8 +267,6 @@ data class SettingsState(
         iconScale = iconScale.coerceIn(MIN_ICON_SCALE, MAX_ICON_SCALE),
         iconCorner = iconCorner.coerceIn(0f, MAX_ICON_CORNER),
         iconTintColor = iconTintColor or OPAQUE,
-        widgetTintColor = widgetTintColor or OPAQUE,
-        widgetTintSaturation = if (widgetTintSaturation.isNaN()) DEFAULT_TINT_SATURATION else widgetTintSaturation.coerceIn(0f, 1f),
         packHue = if (packHue.isNaN()) 0f else packHue.coerceIn(-180f, 180f),
         packSaturation = if (packSaturation.isNaN()) 1f else packSaturation.coerceIn(0f, 2f),
         packBrightness = if (packBrightness.isNaN()) 0f else packBrightness.coerceIn(-0.5f, 0.5f),
@@ -322,17 +314,5 @@ data class SettingsState(
 
         /** Vertical margin above and below the page pill. */
         val PILL_MARGIN: Dp = 10.dp
-    }
-}
-
-/**
- * How every widget looks, set in the Customize sheet. [Own] = each widget keeps its own style (long-press menu);
- * the others override it: light card, dark card, light/dark following the system, or a card in one chosen colour.
- */
-enum class WidgetLook {
-    Own, Light, Dark, Auto, Tinted;
-
-    companion object {
-        fun fromStored(name: String?): WidgetLook = entries.firstOrNull { it.name == name } ?: Own
     }
 }

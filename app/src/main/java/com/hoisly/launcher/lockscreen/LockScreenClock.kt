@@ -210,38 +210,6 @@ fun adaptiveLockClockTint(wallpaper: ImageBitmap?): Color {
     }.getOrDefault(Color.White)
 }
 
-/**
- * "auto" clock colour: pure black on a bright wallpaper, pure white on a dark one. Only the upper part of the picture
- * counts, because that is where the clock sits.
- */
-fun autoBlackWhiteClockTint(wallpaper: ImageBitmap?): Color {
-    if (wallpaper == null || wallpaper.width <= 0 || wallpaper.height <= 0) return Color.White
-    return runCatching {
-        val h = (wallpaper.height * 0.45f).toInt().coerceAtLeast(1)
-        val pixels = wallpaper.toPixelMap(0, 0, wallpaper.width, h)
-        var sum = 0.0
-        var count = 0
-        val stepX = (wallpaper.width / 24).coerceAtLeast(1)
-        val stepY = (h / 16).coerceAtLeast(1)
-        var y = 0
-        while (y < h) {
-            var x = 0
-            while (x < wallpaper.width) {
-                val c = pixels[x, y]
-                sum += .2126 * c.red + .7152 * c.green + .0722 * c.blue
-                count++
-                x += stepX
-            }
-            y += stepY
-        }
-        if (count > 0 && sum / count > 0.56) Color(0xFF08090B) else Color.White
-    }.getOrDefault(Color.White)
-}
-
-/** The ink of the lock screen clock: "auto" follows [wallpaper], everything else is a fixed colour. */
-fun resolveLockClockTint(id: String, wallpaper: ImageBitmap?): Color =
-    if (id == "auto") autoBlackWhiteClockTint(wallpaper) else lockClockTint(id)
-
 fun lockClockTint(id: String): Color = when (id) {
     "black" -> Color(0xFF08090B)
     "ice" -> Color(0xFFFFD85F)
@@ -259,12 +227,12 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 
 /** "Senin, 2 Nov" above the clock, SF Pro Rounded, white at 74 % like the preset. */
 @Composable
-fun LockDate(text: String, modifier: Modifier = Modifier, fontRes: Int = R.font.hoisly_lock_date, ink: Color = Color.White) {
+fun LockDate(text: String, modifier: Modifier = Modifier, fontRes: Int = R.font.hoisly_lock_date) {
     val selectedFont = remember(fontRes) { FontFamily(Font(fontRes)) }
     Text(
         text,
         modifier = modifier,
-        color = ink.copy(alpha = 0.74f),
+        color = Color.White.copy(alpha = 0.74f),
         style = TextStyle(fontFamily = selectedFont, fontSize = 20.sp, textAlign = TextAlign.Center),
         maxLines = 1,
     )

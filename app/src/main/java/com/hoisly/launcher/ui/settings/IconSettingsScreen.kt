@@ -18,6 +18,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +49,7 @@ import android.content.pm.PackageManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hoisly.launcher.R
 import com.hoisly.launcher.island.IslandAccess
+import com.hoisly.launcher.island.CustomBadgeStore
 import com.hoisly.launcher.settings.IconArea
 import com.hoisly.launcher.settings.SettingsState
 import com.hoisly.launcher.ui.icon.ICON_TINT_PALETTE
@@ -56,6 +65,9 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
     val grants by IslandAccess.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showIconPackPicker by remember { mutableStateOf(false) }
+    var showCustomBadgeEditor by remember { mutableStateOf(false) }
+    val installedApps by vm.repository.apps.collectAsStateWithLifecycle()
+    val customBadgeCounts by CustomBadgeStore.counts.collectAsStateWithLifecycle()
     // Settings search ("icon pack"): land straight on the picker.
     val deepLink = SettingsDeepLink.pending
     LaunchedEffect(deepLink) { if (SettingsDeepLink.consume(SettingsDeepLink.ICON_PACK)) showIconPackPicker = true }
@@ -175,6 +187,7 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
                     settings.badges, grants, actions,
                     color = settings.badgeColor,
                     onColor = { c -> vm.settings.update { it.copy(badgeColor = c) } },
+                    onEditCustom = { showCustomBadgeEditor = true },
                 ) { style -> vm.settings.update { it.copy(badges = style) } }
             }
         }
@@ -222,6 +235,39 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
             onDismiss = { showIconPackPicker = false },
         )
     }
+    if (showCustomBadgeEditor) {
+        AlertDialog(
+            onDismissRequest = { showCustomBadgeEditor = false },
+            title = { Text("Custom notification badges") },
+            text = {
+                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                    Text("Atur angka untuk setiap aplikasi. Kosongkan kolom untuk kembali memakai jumlah notifikasi asli.", color = Color.White.copy(alpha = 0.72f))
+                    Spacer(Modifier.height(12.dp))
+                    installedApps.distinctBy { it.badgeKey }.sortedBy { it.label.lowercase() }.forEach { app ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(app.label, color = Color.White)
+                                Text(app.packageName, color = Color.White.copy(alpha = 0.52f), style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                            }
+                            OutlinedTextField(
+                                value = customBadgeCounts[app.badgeKey]?.toString().orEmpty(),
+                                onValueChange = { raw ->
+                                    val digits = raw.filter(Char::isDigit).take(9)
+                                    CustomBadgeStore.set(context, app.badgeKey, digits.toLongOrNull())
+                                },
+                                modifier = Modifier.width(112.dp),
+                                singleLine = true,
+                                placeholder = { Text("Auto") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCustomBadgeEditor = false }) { Text("Selesai") } },
+        )
+    }
+
 }
 
 /** Name of the selected pack for the row: a bundled look, an installed pack's label or the default. */

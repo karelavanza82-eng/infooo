@@ -259,7 +259,7 @@ const val MIN_CLOCK_HEIGHT_FRACTION = 0.18f
 const val MAX_CLOCK_HEIGHT_FRACTION = 0.55f
 const val DEFAULT_CLOCK_HEIGHT_FRACTION = 0.36f
 const val DEFAULT_CLOCK_TINT = "white"
-val CLOCK_TINTS = setOf("white", "black", "auto", "ice", "mint", "blue", "violet", "amber", "pink", "rose", "rainbow")
+val CLOCK_TINTS = setOf("white", "black", "ice", "mint", "blue", "violet", "amber", "pink", "rose", "rainbow")
 
 /** Notification Center swipe zone on Home (dp from the top edge). The default sits just under the status bar. */
 const val MIN_NC_ZONE_TOP_DP = 24f

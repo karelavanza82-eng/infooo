@@ -80,12 +80,16 @@ fun BadgeRows(
     actions: SettingsActions,
     color: com.hoisly.launcher.settings.BadgeColor = com.hoisly.launcher.settings.BadgeColor.Red,
     onColor: (com.hoisly.launcher.settings.BadgeColor) -> Unit = {},
+    onEditCustom: () -> Unit = {},
     onSelect: (BadgeStyle) -> Unit,
 ) {
     BadgeStyle.entries.forEach { style ->
         CheckRow(stringResource(style.labelRes), selected == style, onClick = { onSelect(style) })
     }
     if (selected == BadgeStyle.Off) return
+    if (selected == BadgeStyle.Custom) {
+        NavRow(Icons.Rounded.Notifications, "Edit jumlah per aplikasi", onEditCustom, tileColor = SettingsStyle.Tile.Red)
+    }
     // Colour of the badge box: classic red, or the system colour of the wallpaper (the number is darker than the box).
     CheckRow("Warna badge: Merah", color == com.hoisly.launcher.settings.BadgeColor.Red, onClick = { onColor(com.hoisly.launcher.settings.BadgeColor.Red) })
     CheckRow("Warna badge: Sistem (ikut wallpaper)", color == com.hoisly.launcher.settings.BadgeColor.System, onClick = { onColor(com.hoisly.launcher.settings.BadgeColor.System) })
@@ -101,6 +105,7 @@ private val BadgeStyle.labelRes: Int
         BadgeStyle.Off -> R.string.badges_off
         BadgeStyle.Number -> R.string.badges_number
         BadgeStyle.Dot -> R.string.badges_dot
+        BadgeStyle.Custom -> R.string.badges_custom
     }
 
 private val IconAppearance.labelRes: Int

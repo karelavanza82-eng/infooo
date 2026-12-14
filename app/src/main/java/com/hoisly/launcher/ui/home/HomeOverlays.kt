@@ -99,13 +99,7 @@ internal fun HomeOverlays(
         EditTopBar(
             onDone = vm::exitEditMode,
             onAddWidget = vm::openWidgetGallery,
-            // Edit > Customize opens Hoisly settings straight on "Warna ikon & widget" (Terang / Gelap / Otomatis / Berwarna).
-            onCustomize = {
-                toastContext.startActivity(
-                    android.content.Intent(toastContext, com.hoisly.launcher.SettingsActivity::class.java)
-                        .putExtra(com.hoisly.launcher.SettingsActivity.EXTRA_ROUTE, com.hoisly.launcher.SettingsActivity.ROUTE_COLORS),
-                )
-            },
+            onCustomize = actions::openSettings,
             onWallpapers = actions::openWallpaperPicker,
             onManageWidgets = vm::openWidgetManager,
             onRemoveEmptyPages = vm::removeEmptyPages,

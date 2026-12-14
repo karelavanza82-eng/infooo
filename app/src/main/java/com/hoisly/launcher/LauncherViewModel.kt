@@ -30,7 +30,6 @@ import com.hoisly.launcher.data.updateWidget
 import com.hoisly.launcher.data.PageWidget
 import com.hoisly.launcher.data.WidgetStack
 import com.hoisly.launcher.data.resizedTo
-import com.hoisly.launcher.data.nearestSize
 import com.hoisly.launcher.data.smartStack
 import com.hoisly.launcher.ui.widgets.WidgetEnvironment
 import android.content.pm.ShortcutInfo
@@ -473,23 +472,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (!placed) appWidgets.deleteId(appWidgetId)
     }
 
-    /**
-     * New size in cells. A built-in or hosted widget takes any footprint that fits the grid (dragged with the edge
-     * handles in edit mode); a built-in one keeps the closest preset to choose its design. A stack only takes a size
-     * all its widgets take.
-     */
+    /** New size in cells; built-in widgets only take their own sizes, a stack only one all its widgets take. */
     fun resizeWidget(id: String, span: Span) {
         closeMenu()
         writer.arrange { current ->
-            val grid = current.grid
-            val target = Span(span.columns.coerceIn(1, grid.columns), span.rows.coerceIn(1, grid.rows))
             val resized = when (val widget = current.findWidget(id)) {
-                is WidgetItem -> {
-                    val preset = widget.kind.sizesFor(widget.variant).firstOrNull { it.span == target }
-                    if (preset != null) widget.copy(size = preset, customSpan = null)
-                    else widget.copy(size = widget.kind.nearestSize(target), customSpan = target)
-                }
-                is AppWidgetItem -> widget.copy(span = target)
+                is WidgetItem -> widget.kind.sizesFor(widget.variant).firstOrNull { it.span == span }?.let { widget.copy(size = it) }
+                is AppWidgetItem -> widget.copy(span = span)
                 is WidgetStack -> WidgetSize.entries.firstOrNull { it.span == span }?.let { widget.resizedTo(it, ::supportsSize) }
                 null -> null
             } ?: return@arrange current

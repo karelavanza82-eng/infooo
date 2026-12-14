@@ -77,7 +77,6 @@ private fun itemToJson(item: HomeItem): JSONObject = when (item) {
         .apply { item.quoteText?.let { put("quoteText", it) } }
         .apply { item.quoteAuthor?.let { put("quoteAuthor", it) } }
         .apply { if (item.textColor != WidgetTextColor.Default) put("textColor", item.textColor.name) }
-        .apply { item.customSpan?.let { put("cols", it.columns); put("rows", it.rows) } }
     is AppWidgetItem -> JSONObject()
         .put("appwidget", item.id)
         .put("widgetId", item.appWidgetId)
@@ -121,13 +120,6 @@ private fun JSONArray.toItems(): List<HomeItem> = List(length()) { i ->
                 obj.optString("quoteAuthor").takeIf { obj.has("quoteAuthor") && it.isNotBlank() },
                 WidgetTextColor.entries.firstOrNull { it.name == obj.optString("textColor") } ?: WidgetTextColor.Default,
             ).let { w -> if (w.size in kind.sizesFor(w.variant)) w else w.copy(size = kind.sizesFor(w.variant).first()) }
-                // A widget stretched by hand keeps its own footprint (cols x rows); the preset only picks its design.
-                .let { w ->
-                    if (!obj.has("cols") || !obj.has("rows")) w else {
-                        val span = Span(obj.optInt("cols", 1).coerceIn(1, MAX_WIDGET_SPAN), obj.optInt("rows", 1).coerceIn(1, MAX_WIDGET_SPAN))
-                        if (span == w.size.span) w else w.copy(size = kind.nearestSize(span), customSpan = span)
-                    }
-                }
         }
         obj.has("appwidget") -> AppWidgetItem(
             obj.getString("appwidget"),

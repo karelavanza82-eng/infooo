@@ -1,14 +1,5 @@
 package com.hoisly.launcher.ui.home
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Color
-import kotlin.math.roundToInt
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -69,8 +60,6 @@ interface WidgetCallbacks {
     fun onRemove(entry: PageWidgetEntry)
     /** The user swiped stack [stackId] to the widget at [index]. */
     fun onStackSettled(stackId: String, index: Int)
-    /** Edit mode: the widget's edge handles were dragged to a new footprint of [span] cells. */
-    fun onResize(entry: PageWidgetEntry, span: Span) {}
 }
 
 /**
@@ -93,7 +82,7 @@ fun widgetBodySize(slot: DpSize, span: Span, square: Boolean, iconSize: Dp, with
 }
 
 /** Built-in small widgets are square, like iOS; everything else fills its cells. */
-val PageWidgetEntry.isSquare: Boolean get() = this is WidgetEntry && size == WidgetSize.Small && customSpan == null
+val PageWidgetEntry.isSquare: Boolean get() = this is WidgetEntry && size == WidgetSize.Small
 
 /**
  * A widget on a home screen page or the Today page. Normal mode: tap acts, long-press
@@ -165,9 +154,7 @@ fun HomeWidget(
     }
 
     BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
-        val slotMaxWidth = maxWidth
-        val slotMaxHeight = maxHeight
-        val body = widgetBodySize(DpSize(slotMaxWidth, slotMaxHeight), entry.span, entry.isSquare, slot.iconSize, showLabel, slotInset)
+        val body = widgetBodySize(DpSize(maxWidth, maxHeight), entry.span, entry.isSquare, slot.iconSize, showLabel, slotInset)
         Column(
             Modifier
                 .trackWindowBounds(originHolder)
@@ -218,20 +205,6 @@ fun HomeWidget(
                 }
                 // Our own gesture layer; over another app's widget (and a stack, which has its own) only in edit mode.
                 if (entry is WidgetEntry || editMode) Box(Modifier.matchParentSize().then(gestures))
-                // Thick handles on the right edge, the bottom edge and the corner: drag to stretch the widget over the grid.
-                if (editMode && draggable && (entry is WidgetEntry || entry is AppWidgetEntry)) {
-                    ResizeHandles(
-                        span = entry.span,
-                        cellWidth = slotMaxWidth / entry.span.columns,
-                        cellHeight = slotMaxHeight / entry.span.rows,
-                        bodyWidth = body.width,
-                        bodyHeight = body.height,
-                        onResize = { next ->
-                            haptic.performHapticFeedback(Haptics.Lift)
-                            currentCallbacks.onResize(currentEntry, next)
-                        },
-                    )
-                }
                 if (editMode) {
                     RemoveBadge(
                         onClick = { callbacks.onRemove(entry) },
@@ -259,114 +232,5 @@ internal fun widgetLabel(entry: PageWidgetEntry): String = when (entry) {
     is AppWidgetEntry -> {
         val context = LocalContext.current
         remember(entry.provider) { AppWidgets.get(context).providerLabel(entry.provider) }.orEmpty()
-    }
-}
-
-/**
- * Edit-mode resize handles of a widget: a thick bar on the right edge (width), one on the bottom edge (height) and a
- * round one on the corner (both). While a handle is dragged an outline shows the footprint it would take, snapped to
- * whole grid cells; the widget is resized when the finger lifts.
- */
-@Composable
-private fun BoxScope.ResizeHandles(
-    span: Span,
-    cellWidth: Dp,
-    cellHeight: Dp,
-    bodyWidth: Dp,
-    bodyHeight: Dp,
-    onResize: (Span) -> Unit,
-) {
-    val density = LocalDensity.current
-    val currentSpan by rememberUpdatedState(span)
-    val currentOnResize by rememberUpdatedState(onResize)
-    val cellWidthPx = with(density) { cellWidth.toPx() }.coerceAtLeast(1f)
-    val cellHeightPx = with(density) { cellHeight.toPx() }.coerceAtLeast(1f)
-    var preview by remember { mutableStateOf<Span?>(null) }
-
-    fun spanFor(total: Offset, horizontal: Boolean, vertical: Boolean): Span = Span(
-        if (horizontal) (currentSpan.columns + (total.x / cellWidthPx).roundToInt()).coerceAtLeast(1) else currentSpan.columns,
-        if (vertical) (currentSpan.rows + (total.y / cellHeightPx).roundToInt()).coerceAtLeast(1) else currentSpan.rows,
-    )
-
-    // Outline of the footprint the drag would give.
-    preview?.let { next ->
-        if (next != span) {
-            val width = (bodyWidth + cellWidth * (next.columns - span.columns)).coerceAtLeast(24.dp)
-            val height = (bodyHeight + cellHeight * (next.rows - span.rows)).coerceAtLeast(24.dp)
-            Box(
-                Modifier
-                    .align(Alignment.TopStart)
-                    .requiredSize(width, height)
-                    .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
-                    .border(2.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(22.dp)),
-            )
-        }
-    }
-
-    val barLong = (minOf(bodyHeight, bodyWidth) * 0.4f).coerceIn(18.dp, 52.dp)
-    // Right edge.
-    ResizeBar(
-        Modifier.align(Alignment.CenterEnd).offset(x = (-2).dp),
-        hitWidth = 30.dp, hitHeight = (barLong + 24.dp), barWidth = 6.dp, barHeight = barLong,
-        onDrag = { total -> preview = spanFor(total, horizontal = true, vertical = false) },
-        onEnd = { val p = preview; preview = null; if (p != null && p != currentSpan) currentOnResize(p) },
-        onCancel = { preview = null },
-    )
-    // Bottom edge.
-    ResizeBar(
-        Modifier.align(Alignment.BottomCenter).offset(y = (-2).dp),
-        hitWidth = (barLong + 24.dp), hitHeight = 30.dp, barWidth = barLong, barHeight = 6.dp,
-        onDrag = { total -> preview = spanFor(total, horizontal = false, vertical = true) },
-        onEnd = { val p = preview; preview = null; if (p != null && p != currentSpan) currentOnResize(p) },
-        onCancel = { preview = null },
-    )
-    // Corner: both at once.
-    ResizeBar(
-        Modifier.align(Alignment.BottomEnd).offset(x = (-2).dp, y = (-2).dp),
-        hitWidth = 34.dp, hitHeight = 34.dp, barWidth = 14.dp, barHeight = 14.dp,
-        onDrag = { total -> preview = spanFor(total, horizontal = true, vertical = true) },
-        onEnd = { val p = preview; preview = null; if (p != null && p != currentSpan) currentOnResize(p) },
-        onCancel = { preview = null },
-    )
-}
-
-/** One handle: a rounded white bar of [barWidth] x [barHeight] centred in a larger touch area. */
-@Composable
-private fun ResizeBar(
-    modifier: Modifier,
-    hitWidth: Dp,
-    hitHeight: Dp,
-    barWidth: Dp,
-    barHeight: Dp,
-    onDrag: (Offset) -> Unit,
-    onEnd: () -> Unit,
-    onCancel: () -> Unit,
-) {
-    val currentOnDrag by rememberUpdatedState(onDrag)
-    val currentOnEnd by rememberUpdatedState(onEnd)
-    val currentOnCancel by rememberUpdatedState(onCancel)
-    Box(
-        modifier
-            .size(hitWidth, hitHeight)
-            .pointerInput(Unit) {
-                var total = Offset.Zero
-                detectDragGestures(
-                    onDragStart = { total = Offset.Zero },
-                    onDrag = { change, amount ->
-                        change.consume()
-                        total += amount
-                        currentOnDrag(total)
-                    },
-                    onDragEnd = { currentOnEnd() },
-                    onDragCancel = { currentOnCancel() },
-                )
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(barWidth, barHeight)
-                .background(Color.White.copy(alpha = 0.92f), CircleShape),
-        )
     }
 }

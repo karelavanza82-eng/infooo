@@ -1,10 +1,6 @@
 package com.hoisly.launcher.ui.widgets
 
 import com.hoisly.launcher.data.WidgetTextColor
-import androidx.compose.foundation.isSystemInDarkTheme
-import com.hoisly.launcher.settings.LocalSettingsState
-import com.hoisly.launcher.settings.WidgetLook
-import com.hoisly.launcher.ui.icon.tintColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.material3.Text
@@ -98,27 +94,7 @@ val LocalWidgetForeground = compositionLocalOf { Color.White }
  */
 @Composable
 fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
-    // The Customize sheet can override the look of every widget (light / dark / automatic / one colour).
-    val settings = LocalSettingsState.current
-    val night = isSystemInDarkTheme()
-    val look = settings.widgetLook
-    val shown = when (look) {
-        WidgetLook.Own -> entry
-        WidgetLook.Light -> entry.copy(visualStyle = WidgetVisualStyle.FrostedLight)
-        WidgetLook.Dark, WidgetLook.Tinted -> entry.copy(visualStyle = WidgetVisualStyle.FrostedDark)
-        WidgetLook.Auto -> entry.copy(visualStyle = if (night) WidgetVisualStyle.FrostedDark else WidgetVisualStyle.FrostedLight)
-    }
-    val lookTint = if (look == WidgetLook.Tinted) Color(tintColor(settings.widgetTintColor, settings.widgetTintSaturation)) else null
-    CompositionLocalProvider(LocalWidgetLookTint provides lookTint) { WidgetBodyImpl(shown, modifier) }
-}
-
-/** Colour of the card while [WidgetLook.Tinted] is on, null otherwise. */
-internal val LocalWidgetLookTint = androidx.compose.runtime.staticCompositionLocalOf<Color?> { null }
-
-@Composable
-private fun WidgetBodyImpl(entry: WidgetEntry, modifier: Modifier = Modifier) {
     val currentGlass = LocalGlassStyle.current
-    val lookTint = LocalWidgetLookTint.current
     val wallpaperTint = rememberWallpaperTint()
     val widgetGlass = when (entry.visualStyle) {
         WidgetVisualStyle.LiquidGlass, WidgetVisualStyle.LiquidDark, WidgetVisualStyle.LiquidLight -> currentGlass.copy(
@@ -134,8 +110,6 @@ private fun WidgetBodyImpl(entry: WidgetEntry, modifier: Modifier = Modifier) {
     val foreground = when {
         // Over a photo / video the text is white (like the reference widget over the leopard picture).
         hasMedia -> Color.White
-        // A tinted card: dark ink on a light colour, white ink on a deep one.
-        lookTint != null -> if (lookTint.luminance() > 0.62f) Color(0xFF17181C) else Color.White
         entry.visualStyle == WidgetVisualStyle.Light ||
             entry.visualStyle == WidgetVisualStyle.FrostedLight ||
             entry.visualStyle == WidgetVisualStyle.LiquidLight -> Color(0xFF17181C)
@@ -227,17 +201,13 @@ private fun WidgetContent(entry: WidgetEntry) {
 }
 
 @Composable
-private fun Modifier.widgetBackground(entry: WidgetEntry, shape: ContinuousRoundedShape): Modifier {
-    val lookTint = LocalWidgetLookTint.current
-    return when {
+private fun Modifier.widgetBackground(entry: WidgetEntry, shape: ContinuousRoundedShape): Modifier = when {
     entry.kind == WidgetKind.BoldClock -> this
     // Countdown palettes are solid cards like the reference; "follow widget style" falls through to the normal styles.
     (entry.kind == WidgetKind.Countdown || entry.kind == WidgetKind.CountdownList) && refPaletteBackground(entry) != null ->
         background(refPaletteBackground(entry)!!, shape).shapeBorder(1.dp, Color.White.copy(alpha = 0.10f), shape)
     // Album art covers the whole card.
     entry.kind == WidgetKind.AlbumArt -> background(Color(0xFF1C1C1E), shape)
-    // Customize sheet > Widgets > Berwarna: frosted glass in the chosen colour.
-    lookTint != null -> glass(shape, tint = lookTint.copy(alpha = 0.62f))
     else -> when (entry.visualStyle) {
     WidgetVisualStyle.LiquidGlass -> glass(shape, tint = Color.White.copy(alpha = 0.018f))
     // Dark / light versions of the two glass materials: same glass, a dark or a light veil on top.
@@ -262,7 +232,6 @@ private fun Modifier.widgetBackground(entry: WidgetEntry, shape: ContinuousRound
         WidgetKind.SunProgress -> background(sunSkyBrush(), shape).shapeBorder(1.dp, WidgetStroke, shape)
         WidgetKind.Prayer -> background(prayerBrush(), shape).shapeBorder(1.dp, PrayerStroke, shape)
         else -> background(Tokens.WidgetBackground, shape).shapeBorder(1.dp, WidgetStroke, shape)
-    }
     }
     }
 }

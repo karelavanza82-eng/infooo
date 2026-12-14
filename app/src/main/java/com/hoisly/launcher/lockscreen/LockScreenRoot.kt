@@ -175,8 +175,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val notifications by NotifListener.items.collectAsState()
     val wallpaper by rememberLockWallpaper(prefs.wallpaperUri)
     val adaptiveClockTint = remember(wallpaper) { adaptiveLockClockTint(wallpaper) }
-    // Black / white / automatic (follows the wallpaper), chosen in Settings > Lock Screen.
-    val clockInk = remember(prefs.clockTint, wallpaper) { resolveLockClockTint(prefs.clockTint, wallpaper) }
     // Depth effect (manual): the clock's rectangle on screen and the transparent PNG the user picked.
     var clockBounds by remember { mutableStateOf(Rect.Zero) }
     val subjectLayer by rememberSubjectLayer()
@@ -453,10 +451,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 // and the date. Whatever the device reports, the block starts at least LOCK_TOP_SAFE_DP from the top.
                 Spacer(Modifier.height(8.dp + islandClearance + prefs.clockOffsetY.dp))
                 if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
-                    Icon(Icons.Rounded.Lock, null, tint = clockInk, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.height(6.dp))
                     if (prefs.showDate) {
-                        LockDate(dateText, ink = clockInk, fontRes = when (prefs.clockFont) {
+                        LockDate(dateText, fontRes = when (prefs.clockFont) {
                             "sf" -> R.font.lock_sf_ui
                             "rothe" -> R.font.lock_rothefight
                             "disclaimer" -> R.font.lock_disclaimer
@@ -478,7 +476,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 "hy" -> R.font.lock_hywenhei
                                 else -> R.font.hoisly_lock_clock
                             },
-                            tint = clockInk,
+                            tint = lockClockTint(prefs.clockTint),
                         )
                     } else {
                         GlassClock(
@@ -492,7 +490,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 "hy" -> R.font.lock_hywenhei
                                 else -> R.font.hoisly_lock_clock
                             },
-                            tint = clockInk,
+                            tint = lockClockTint(prefs.clockTint),
                         )
                     }
                     Spacer(Modifier.height(14.dp))

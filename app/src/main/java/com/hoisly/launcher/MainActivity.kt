@@ -57,6 +57,7 @@ import kotlinx.coroutines.isActive
 import androidx.activity.compose.setContent
 import com.hoisly.launcher.data.AppInfo
 import com.hoisly.launcher.island.NotificationBadgeFeed
+import com.hoisly.launcher.island.CustomBadgeStore
 import com.hoisly.launcher.settings.AppLanguage
 import com.hoisly.launcher.settings.BadgeStyle
 import com.hoisly.launcher.statusbar.StatusBarStore
@@ -138,6 +139,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
         super.onCreate(savedInstanceState)
         pendingPhotoWidget = savedInstanceState?.getString(KEY_PENDING_PHOTO)
         StatusBarStore.init(this)
+        CustomBadgeStore.load(this)
         pendingWidget = savedInstanceState?.let(PendingAppWidget::restore)
 
         val iconSizePx = (Tokens.IconSize.value * resources.displayMetrics.density).roundToInt()
@@ -150,7 +152,9 @@ class MainActivity : ComponentActivity(), LauncherActions {
             val settings by vm.settings.state.collectAsStateWithLifecycle()
             val editMode by vm.editMode.collectAsStateWithLifecycle()
             // Not read here: each icon reads its own count from it (see BadgeSource).
-            val badgeCounts = NotificationBadgeFeed.counts.collectAsStateWithLifecycle()
+            val badgeCounts = combine(NotificationBadgeFeed.counts, CustomBadgeStore.counts, vm.settings.state) { actual, custom, prefs ->
+                if (prefs.badges == BadgeStyle.Custom) actual + custom else actual
+            }.collectAsStateWithLifecycle(initialValue = emptyMap())
             // Snapshot state: the system-colour badge follows the wallpaper when it changes.
             val badgeWallpaper = iconLoader.wallpaperColor
             val badges = remember(badgeCounts, settings.badges, settings.badgeColor, badgeWallpaper) {
@@ -405,9 +409,16 @@ class MainActivity : ComponentActivity(), LauncherActions {
                 return@launch
             }
 
-            // No screenshot of the app any more: the card is always the plain Hoisly card (icon colour + icon), so a warm app
-            // no longer looks "already open" before it really is. The app loads WHILE this card animates (live open below).
-            val livePicture: androidx.compose.ui.graphics.ImageBitmap? = null
+            // The real app's last picture (if it was seen before): the card is the app itself, not a coloured card,
+            // so a warm app (still in Recents) opens straight into its content with no blue/colour phase.
+            // Hoisly's own picture first; else the system's task picture (Shizuku, apps in Recents that Hoisly never saw).
+            // Only a portrait picture fits the portrait card (an app last used in landscape gets the plain card).
+            // Hoisly keeps the app's own picture (taken the first time its home page was up) even after the app left
+            // Recents, so every later open animates with the same picture and never waits for the app to load again.
+            // An app seen for the first time has no picture yet: it opens with the icon-coloured Hoisly card.
+            // Never wait for the system's picture here (it cost up to 0.3 s between the tap and the first moving frame).
+            val livePicture = com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(app.packageName)
+                ?.takeIf { it.height > it.width }
             if (replace) vm.switchAppTransition(bounds, icon, livePicture) else vm.beginAppTransition(bounds, icon, livePicture)
             // LIVE OPEN: start the app now and let it load while the animation plays above it (accessibility overlay).
             val fxService = com.hoisly.launcher.controlcenter.ShadeService.running
@@ -721,8 +732,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
         const val KEY_PENDING_PHOTO = "pending_photo_widget"
         /** An opened app that left Home in front for this long is treated as not started, so a new tap animates at once. */
         private const val STALE_OPEN_MS = 1500L
-        /** The app starts in the same frame as the opening card (on an IO thread, so a cold start cannot freeze the card). */
-        private const val CARD_HEAD_START_MS = 0L
+        /** The opening card moves this long before the app is started, so a cold start cannot freeze its first frames. */
+        private const val CARD_HEAD_START_MS = 30L
         /** Time for Home to repaint without the tapped icon before its picture is taken (about 1-2 frames). */
         private const val LIVE_HOME_FRAME_MS = 24L
     }
