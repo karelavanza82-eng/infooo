@@ -17,7 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -85,25 +86,36 @@ fun FocusPresetOverlay(state: FocusPresetState, dnd: TileUi?, onDnd: () -> Unit,
     val activeId by HomePresets.activeId.collectAsState()
     var menuFor by remember { mutableStateOf<HomeSetupStore.Setup?>(null) }
     var busyId by remember { mutableStateOf<String?>(null) }
-    val progress = remember { Animatable(0f) }
+    val fade = remember { Animatable(0f) }
+    val spread = remember { Animatable(0f) }
     LaunchedEffect(Unit) { HomePresets.refresh(ctx) }
-    LaunchedEffect(Unit) { progress.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 420f)) }
+    // First every row appears stacked on top of each other, then they fan out into the list (a little spring at the end).
+    LaunchedEffect(Unit) {
+        fade.animateTo(1f, tween(160))
+        delay(70)
+        spread.animateTo(1f, spring(dampingRatio = 0.74f, stiffness = 230f))
+    }
+    val pitchPx = with(androidx.compose.ui.platform.LocalDensity.current) { 79.u.toPx() }
+    val rowCount = presets.size + 1
+    fun stackFx(index: Int): Modifier = Modifier.graphicsLayer {
+        val e = spread.value
+        translationY = -(index - (rowCount - 1) / 2f) * pitchPx * (1f - e)
+        val sc = 0.9f + 0.1f * e.coerceAtMost(1f)
+        scaleX = sc; scaleY = sc
+    }
 
     fun toast(text: String) = Toast.makeText(ctx.applicationContext, text, Toast.LENGTH_SHORT).show()
     fun report(r: HomePresets.Result) = toast(when (r) { is HomePresets.Result.Ok -> r.message; is HomePresets.Result.Fail -> r.message })
 
     Box(
         Modifier.fillMaxSize()
-            .graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }
-            .background(Color.Black.copy(alpha = 0.40f))
+            .graphicsLayer { alpha = fade.value.coerceIn(0f, 1f) }
+            .background(Color.Black.copy(alpha = 0.45f))
             .pointerInput(Unit) { detectTapGestures { if (menuFor != null) menuFor = null else state.close() } },
         contentAlignment = Alignment.Center,
     ) {
         LazyColumn(
-            Modifier.fillMaxSize().graphicsLayer {
-                val s = 0.94f + 0.06f * progress.value
-                scaleX = s; scaleY = s
-            },
+            Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 110.u, bottom = 150.u),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.u, Alignment.CenterVertically),
@@ -112,10 +124,10 @@ fun FocusPresetOverlay(state: FocusPresetState, dnd: TileUi?, onDnd: () -> Unit,
                 val dndOn = dnd?.active == true
                 PresetRow(
                     icon = Icons.Rounded.Bedtime, title = "Do Not Disturb", subtitle = if (dndOn) "On" else "Silence all notifications",
-                    on = dndOn, onClick = onDnd, onMore = null,
+                    on = dndOn, onClick = onDnd, onMore = null, modifier = stackFx(0),
                 )
             }
-            items(presets, key = { it.id }) { setup ->
+            itemsIndexed(presets, key = { _, p -> p.id }) { index, setup ->
                 val on = setup.id == activeId
                 PresetRow(
                     icon = iconFor(setup.id), title = setup.name, subtitle = if (busyId == setup.id) "..." else if (on) "On" else null,
@@ -134,7 +146,7 @@ fun FocusPresetOverlay(state: FocusPresetState, dnd: TileUi?, onDnd: () -> Unit,
                             }
                         }
                     },
-                    onMore = { menuFor = setup },
+                    onMore = { menuFor = setup }, modifier = stackFx(index + 1),
                 )
             }
             if (presets.isEmpty()) {
@@ -201,9 +213,9 @@ private fun MenuItem(text: String, destructive: Boolean = false, onClick: () -> 
 
 /** One stadium of the list: glyph on the left, name (and a small state line) centred, "..." on the right. */
 @Composable
-private fun PresetRow(icon: ImageVector, title: String, subtitle: String?, on: Boolean, onClick: () -> Unit, onMore: (() -> Unit)?) {
+private fun PresetRow(icon: ImageVector, title: String, subtitle: String?, on: Boolean, onClick: () -> Unit, onMore: (() -> Unit)?, modifier: Modifier = Modifier) {
     val text = if (on) G.ink else Color.White
-    GlassButton(Modifier.width(279.u).height(67.u), RoundedCornerShape(50), if (on) G.white else G.fill, onClick) {
+    GlassButton(modifier.width(279.u).height(67.u), RoundedCornerShape(50), if (on) G.white else G.fill, onClick) {
         Box(Modifier.fillMaxSize()) {
             Icon(
                 icon, null, tint = if (on) Color(0xFFB08D57) else Color.White,

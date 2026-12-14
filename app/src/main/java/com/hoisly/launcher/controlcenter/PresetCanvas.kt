@@ -156,13 +156,7 @@ internal fun IosPill(ui: TileUi, onClick: () -> Unit, onLongClick: () -> Unit, m
     val text = if (on) G.ink else Color.White
     // The Focus pill: like the reference it only says "Focus" with a <> button; the applied preset's name is its small line.
     val focusState = if (ui.id == "dnd") LocalFocusPresets.current else null
-    val presetList by HomePresets.presets.collectAsState()
-    val activeId by HomePresets.activeId.collectAsState()
-    if (focusState != null) {
-        val appCtx = androidx.compose.ui.platform.LocalContext.current
-        androidx.compose.runtime.LaunchedEffect(Unit) { HomePresets.refresh(appCtx) }
-    }
-    val sub = if (focusState != null) presetList.firstOrNull { it.id == activeId }?.name
+    val sub = if (focusState != null) null
         else ui.detail ?: if (ui.stateless) null else if (ui.active) "On" else "Off"
     GlassButton(modifier, RoundedCornerShape(50), if (on) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
         Row(Modifier.fillMaxSize().padding(start = 10.u, end = 10.u), verticalAlignment = Alignment.CenterVertically) {
@@ -176,7 +170,7 @@ internal fun IosPill(ui: TileUi, onClick: () -> Unit, onLongClick: () -> Unit, m
             Column(Modifier.weight(1f).padding(start = 9.u), verticalArrangement = Arrangement.Center) {
                 Text(
                     ui.label, color = text, fontSize = 13.us, lineHeight = 15.us, fontFamily = Op.Body,
-                    fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.SemiBold, maxLines = if (focusState != null) 1 else 2, overflow = TextOverflow.Ellipsis,
                 )
                 if (sub != null) {
                     Text(
@@ -188,11 +182,11 @@ internal fun IosPill(ui: TileUi, onClick: () -> Unit, onLongClick: () -> Unit, m
             if (focusState != null) {
                 // The <> : opens the preset list (saved looks), not the Do Not Disturb switch.
                 Box(
-                    Modifier.size(32.u).clip(CircleShape)
+                    Modifier.size(26.u).clip(CircleShape)
                         .clickable(remember { MutableInteractionSource() }, indication = null) { focusState.show() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.UnfoldMore, "Preset", tint = text.copy(alpha = 0.8f), modifier = Modifier.size(20.u))
+                    Icon(Icons.Rounded.UnfoldMore, "Preset", tint = text.copy(alpha = 0.8f), modifier = Modifier.size(18.u))
                 }
             }
         }
@@ -261,8 +255,8 @@ internal fun ConnectivityCluster(states: Map<String, TileUi>, actions: PresetAct
     val expand = LocalConnectivityExpand.current
     Box(
         modifier.glass(RoundedCornerShape(36.u), G.fill, GlassProfile.Panel)
-            // Long-press on the block itself (not on a button inside it) opens the big connectivity view of the video.
-            .pointerInput(expand) { if (expand != null) detectTapGestures(onLongPress = { expand.show() }) },
+            // Tapping the block itself (not on a button inside it) opens the big connectivity view of the video.
+            .pointerInput(expand) { if (expand != null) detectTapGestures(onTap = { expand.show() }) },
     ) {
         ClusterButton(states, actions, "airplane", 14f, 14f, 48f, 26f)
         ClusterButton(states, actions, "hotspot", 76f, 14f, 48f, 26f)

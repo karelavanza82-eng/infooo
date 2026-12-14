@@ -133,7 +133,7 @@ fun TileZoomOverlay(state: TileZoomState) {
         val screenW = with(density) { maxWidth.toPx() }
         val screenH = with(density) { maxHeight.toPx() }
         val narrow = req.kind == ZoomKind.Brightness || req.kind == ZoomKind.Volume
-        val cardW = minOf(screenW * if (narrow) 0.72f else 0.88f, with(density) { (if (narrow) 300.dp else 360.dp).toPx() })
+        val cardW = minOf(screenW * if (narrow) 0.72f else 0.88f, with(density) { (if (narrow) 320.dp else 360.dp).toPx() })
         val wantedH = when (req.kind) {
             ZoomKind.Brightness, ZoomKind.Volume -> 560.dp
             ZoomKind.Media -> 580.dp   // the big (tall) music tile: artwork, title, seek bar, transport, volume
@@ -164,13 +164,15 @@ fun TileZoomOverlay(state: TileZoomState) {
                     alpha = (p * 4f).coerceIn(0f, 1f)
                 }
                 .size(with(density) { cardW.toDp() }, with(density) { cardH.toDp() })
-                // Opaque glass: the body is the blurred / refracted backdrop, so nothing behind the card shows through.
-                .glass(RoundedCornerShape(34.dp), G.fillDeep, GlassProfile.Panel)
-                .glassShine(RoundedCornerShape(34.dp))
+                // Normal controls get a glass card; the big brightness / volume sliders float with NO box, like the video.
+                .then(
+                    if (narrow) Modifier
+                    else Modifier.glass(RoundedCornerShape(34.dp), G.fillDeep, GlassProfile.Panel).glassShine(RoundedCornerShape(34.dp)),
+                )
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
             Column(
-                Modifier.fillMaxSize().padding(22.dp).alpha(((progress.value - 0.35f) / 0.65f).coerceIn(0f, 1f)),
+                Modifier.fillMaxSize().padding(if (narrow) 0.dp else 22.dp).alpha(((progress.value - 0.35f) / 0.65f).coerceIn(0f, 1f)),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 when (req.kind) {
@@ -249,7 +251,7 @@ private fun ZoomPillButton(label: String, on: Boolean, onClick: () -> Unit) {
 /** Round switch with a label under it (and a small state line): the toggles under the big sliders in the reference video. */
 @Composable
 private fun ZoomToggle(label: String, on: Boolean, icon: ImageVector, sub: String? = null, onClick: () -> Unit) {
-    Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.size(52.dp).glass(CircleShape, if (on) G.white else G.fillDeep, GlassProfile.Button)
                 .clickable(remember { MutableInteractionSource() }, null, onClick = onClick),
@@ -274,8 +276,6 @@ private fun ColumnScope.BrightnessBody(ctx: Context) {
     var bright by remember { mutableFloatStateOf(Brightness.read(ctx)) }
     var auto by remember { mutableStateOf(Brightness.isAuto(ctx)) }
     val canWrite = remember { Brightness.canWrite(ctx) }
-    Text("Kecerahan", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterHorizontally))
-    Text("${(bright * 100).roundToInt()}%", color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
     VerticalSlider(
         value = bright,
         onValueChange = { bright = it; Brightness.write(ctx, it) },
@@ -316,8 +316,6 @@ private fun ColumnScope.BrightnessBody(ctx: Context) {
 private fun ColumnScope.VolumeBody(ctx: Context) {
     var vol by remember { mutableFloatStateOf(MediaVolume.read(ctx)) }
     var muted by remember { mutableStateOf(MediaVolume.isMuted(ctx)) }
-    Text("Volume", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterHorizontally))
-    Text(if (muted) "Senyap" else "${(vol * 100).roundToInt()}%", color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
     VerticalSlider(
         value = if (muted) 0f else vol,
         onValueChange = { vol = it; muted = false; MediaVolume.write(ctx, it) },

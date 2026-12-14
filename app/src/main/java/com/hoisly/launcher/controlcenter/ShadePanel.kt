@@ -85,6 +85,7 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
@@ -175,6 +176,11 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val tileZoom = remember { TileZoomState() }
     val focusPresets = remember { FocusPresetState() }
     val connExpand = remember { ConnectivityExpandState() }
+    // While any overlay (zoom card, preset list, big connectivity view) is open, the Control Center behind it is really blurred.
+    val overlayOpen = focusPresets.open || connExpand.open || tileZoom.request != null
+    val overlayBlur by androidx.compose.animation.core.animateDpAsState(
+        if (overlayOpen) 26.dp else 0.dp, androidx.compose.animation.core.tween(240), label = "overlayBlur",
+    )
     var page by remember { mutableIntStateOf(0) }
     // Continuous page position (1.0 = page 1): follows the finger while dragging, then springs to the page.
     var pagePos by remember { mutableFloatStateOf(0f) }
@@ -473,7 +479,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                             ) {
                                 // Clip both outgoing and incoming page layers to the panel viewport.
                                 // This prevents page transitions from drawing outside the panel and looking cropped/overlapped.
-                                Box(Modifier.fillMaxSize().clipToBounds()) {
+                                Box(Modifier.fillMaxSize().clipToBounds().then(if (overlayBlur > 0.dp) Modifier.blur(overlayBlur) else Modifier)) {
                                   // Only the pages touched by the motion are composed: the one on screen and,
                                   // while dragging or settling, its neighbour. Each follows pagePos with a
                                   // slide, a slight shrink and a fade, so the swipe shows an effect under the finger.
