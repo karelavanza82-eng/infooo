@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.compose.ui.window.DialogWindowProvider
 import com.hoisly.launcher.settings.SettingsState
 import kotlin.math.roundToInt
 
