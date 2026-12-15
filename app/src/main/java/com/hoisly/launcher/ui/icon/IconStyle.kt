@@ -163,17 +163,13 @@ private const val ACHROMATIC = 0.08f
 internal const val MIN_TINT_LUMA = 0.45f
 
 /**
- * Final tint: the hue of [base] at [saturation] (0 = white, 1 = vivid), at full brightness and
- * lightened if needed to stay readable on the dark backdrop. A hue-less base gives white.
+ * Final tint: preserve the selected hue and value from [base], while applying the requested saturation.
+ * This allows genuinely deep navy/near-black shades instead of lifting every tint into pastel colours.
  */
 fun tintColor(base: Int, saturation: Float): Int {
     val hsv = rgbToHsv(base)
     val s = if (hsv[1] < ACHROMATIC) 0f else saturation.coerceIn(0f, 1f)
-    val color = hsvToRgb(hsv[0], s, 1f)
-    val luma = luma(color)
-    if (luma >= MIN_TINT_LUMA) return color
-    // Mix toward white just enough to reach the minimum luminance (luma is linear in the mix).
-    return mix(color, WHITE, (MIN_TINT_LUMA - luma) / (1f - luma))
+    return hsvToRgb(hsv[0], s, hsv[2].coerceIn(0.08f, 1f))
 }
 
 /** Hue in degrees 0..360, saturation and value 0..1. */

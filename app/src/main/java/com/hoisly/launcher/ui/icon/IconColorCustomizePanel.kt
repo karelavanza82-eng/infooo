@@ -9,8 +9,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Brightness6
-import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -42,16 +46,15 @@ internal fun IconColorCustomizePanel(
 ) {
     var darkPanel by remember { mutableStateOf(false) }
     var textTab by remember { mutableStateOf(false) }
+    var showPalette by remember { mutableStateOf(false) }
     val ink = if (darkPanel) Color.White else Color(0xFF303034)
     val hsv = remember(settings.iconTintColor) { FloatArray(3).also { android.graphics.Color.colorToHSV(settings.iconTintColor, it) } }
     var hue by remember(settings.iconTintColor) { mutableFloatStateOf(hsv[0] / 360f) }
-    var shade by remember(settings.iconTintColor, settings.iconTintSaturation) {
-        mutableFloatStateOf((settings.iconTintSaturation.coerceIn(0f, 1f)))
-    }
-    fun selectedColor(): Int = android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, shade.coerceIn(0f, 1f), 1f))
-    fun setTint(color: Int, saturation: Float = settings.iconTintSaturation) {
+    var shade by remember(settings.iconTintColor) { mutableFloatStateOf(hsv[2].coerceIn(0.08f, 1f)) }
+    fun selectedColor(): Int = android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, 1f, shade.coerceIn(0.08f, 1f)))
+    fun setTint(color: Int) {
         onUpdate { it.copy(iconAppearance = IconAppearance.Tinted, iconTintFromWallpaper = false,
-            iconTintColor = color, iconTintSaturation = saturation.coerceIn(0f, 1f),
+            iconTintColor = color, iconTintSaturation = 1f,
             packTintColor = color, packTintAmount = 1f, packAuto = false, tintCustomIcons = true) }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -75,40 +78,33 @@ internal fun IconColorCustomizePanel(
                                 .clickable { textTab = index == 1 }.padding(horizontal = 18.dp, vertical = 8.dp))
                     }
                 }
-                Icon(Icons.Rounded.Colorize, "Pilih warna", tint = ink, modifier = Modifier.size(26.dp))
+                Icon(Icons.Rounded.Edit, "Pilih warna", tint = ink, modifier = Modifier.size(26.dp).clickable { showPalette = !showPalette })
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                AppearanceTile("Terang", Color(0xFF328DE8), Color.White, ink,
+                AppearanceTile("Terang", Icons.Rounded.LightMode, Color(0xFF328DE8), Color.White, ink,
                     settings.iconAppearance == IconAppearance.Default) {
                     onUpdate { it.copy(iconAppearance = IconAppearance.Default, packAuto = false, packTintAmount = 0f) }
                 }
-                AppearanceTile("Gelap", Color(0xFF111113), Color.White, ink,
+                AppearanceTile("Gelap", Icons.Rounded.DarkMode, Color(0xFF111113), Color.White, ink,
                     settings.iconAppearance == IconAppearance.Dark) {
                     onUpdate { it.copy(iconAppearance = IconAppearance.Dark, packAuto = false, packTintAmount = 0f) }
                 }
-                AppearanceTile("Bawaan", Color(0xFF8E8E93), Color.White, ink,
+                AppearanceTile("Bawaan", Icons.Rounded.RestartAlt, Color(0xFF8E8E93), Color.White, ink,
                     settings.iconAppearance == IconAppearance.Default && !settings.packAuto) {
                     onUpdate { it.copy(iconAppearance = IconAppearance.Default, packAuto = false, packTintAmount = 0f) }
                 }
-                AppearanceTile("Berwarna", Color(0xFF111113), Color(selectedColor()), ink,
+                AppearanceTile("Berwarna", Icons.Rounded.Palette, Color(0xFF111113), Color(selectedColor()), ink,
                     settings.iconAppearance == IconAppearance.Tinted) { setTint(selectedColor()) }
             }
-            key(textTab) {
-                if (!textTab) {
-                    HueSlider(hue, Color(selectedColor())) { value ->
-                        hue = value
-                        setTint(android.graphics.Color.HSVToColor(floatArrayOf(value * 360f, shade, 1f)))
-                    }
-                } else {
-                    HueSlider(shade, Color(selectedColor()), listOf(Color.White, Color(selectedColor()), Color.Black)) { value ->
-                        shade = value
-                        setTint(android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, value, 1f)), value)
-                    }
-                }
-                HueSlider(settings.iconTintSaturation, Color(selectedColor()), listOf(Color.Gray, Color(selectedColor()), Color.White)) { value ->
-                    shade = value
-                    setTint(selectedColor(), value)
-                }
+            HueSlider(hue, Color(selectedColor()), List(25) { Color.hsv(it * 15f, 1f, 1f) }) { nextHue ->
+                hue = nextHue
+                setTint(selectedColor())
+            }
+            HueSlider((shade - 0.08f) / 0.92f, Color(selectedColor()), listOf(
+                Color.Black, Color(android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, 1f, 0.55f))), Color.White
+            )) { nextValue ->
+                shade = 0.08f + nextValue * 0.92f
+                setTint(selectedColor())
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Apps, null, tint = ink, modifier = Modifier.size(16.dp))
@@ -117,13 +113,28 @@ internal fun IconColorCustomizePanel(
             }
         }
     }
+    if (showPalette) {
+        Dialog(onDismissRequest = { showPalette = false }) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(if (darkPanel) Color(0xFF202024) else Color(0xFFF4F2F6)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Pilih warna ikon", color = ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                val colors = listOf(0xFF071B49, 0xFF102B63, 0xFF111827, 0xFF202020, 0xFF4A1020, 0xFF5A2415, 0xFF24451F, 0xFF07534E, 0xFF163B62, 0xFF3B1768, 0xFF8A2630, 0xFFB3B3B8).map { it.toInt() }
+                colors.chunked(4).forEach { line ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        line.forEach { color -> Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(12.dp)).background(Color(color)).clickable {
+                            val selected = FloatArray(3); android.graphics.Color.colorToHSV(color, selected); hue = selected[0] / 360f; shade = selected[2].coerceAtLeast(0.08f); setTint(color); showPalette = false
+                        }) }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
-private fun AppearanceTile(label: String, bg: Color, glyph: Color, ink: Color, selected: Boolean, onClick: () -> Unit) {
+private fun AppearanceTile(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, bg: Color, glyph: Color, ink: Color, selected: Boolean, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp).clickable(onClick = onClick)) {
         Box(Modifier.size(62.dp).clip(RoundedCornerShape(15.dp)).background(bg), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Apps, null, tint = glyph, modifier = Modifier.size(39.dp))
+            Icon(icon, label, tint = glyph, modifier = Modifier.size(36.dp))
             if (selected) Canvas(Modifier.fillMaxSize()) { drawRoundRect(Color.White, cornerRadius = CornerRadius(15.dp.toPx()), style = Stroke(2.dp.toPx())) }
         }
         Spacer(Modifier.height(6.dp))

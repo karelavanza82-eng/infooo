@@ -93,7 +93,7 @@ private fun duotone(tint: Int, amount: Float): ColorMatrix {
     return ColorMatrix(FloatArray(20) { identity[it] * (1f - amount) + d[it] * amount })
 }
 
-private const val SHADOW = 0.50f
+private const val SHADOW = 0.12f
 
 /** Returns [src] recoloured by [color]. [src] may be recycled; use the returned bitmap. */
 internal fun applyPackColor(src: Bitmap, color: PackColor): Bitmap {
