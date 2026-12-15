@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -210,7 +211,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.withTransformInset(
 ) {
     val sx = ((size.width - inset * 2f) / size.width).coerceAtLeast(0.1f)
     val sy = ((size.height - inset * 2f) / size.height).coerceAtLeast(0.1f)
-    androidx.compose.ui.graphics.drawscope.withTransform({
+    withTransform({
         translate(inset, inset)
         scale(sx, sy, Offset.Zero)
     }) { draw(path) }
