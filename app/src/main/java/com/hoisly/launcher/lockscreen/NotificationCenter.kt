@@ -48,7 +48,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -825,8 +824,6 @@ private fun NotificationCenterContent(
           ) {
             Spacer(Modifier.height((if (landscape) 4.dp else 8.dp) + islandClearance + prefs.clockOffsetY.coerceAtLeast(0f).dp))
             if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
-                Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.height(6.dp))
                 if (prefs.showDate) {
                     LockDate(dateText, fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_date))
                     Spacer(Modifier.height(4.dp))

@@ -37,7 +37,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -521,8 +520,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 // and the date. Whatever the device reports, the block starts at least LOCK_TOP_SAFE_DP from the top.
                 Spacer(Modifier.height(8.dp + islandClearance + prefs.clockOffsetY.dp))
                 if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
-                    Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.height(6.dp))
                     if (prefs.showDate) {
                         LockDate(dateText, modifier = Modifier.onGloballyPositioned { c ->
                             val r = c.boundsInRoot(); if (r != dateBounds) dateBounds = r

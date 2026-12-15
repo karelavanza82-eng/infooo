@@ -81,12 +81,29 @@ fun ConnectivityExpandedOverlay(state: ConnectivityExpandState, states: Map<Stri
             .background(Color.Black.copy(alpha = 0.32f))
             .pointerInput(Unit) { detectTapGestures { state.close() } },
     ) {
-        Column(
+        ConnectivityBigColumn(
+            states, tiles, host,
             Modifier.align(Alignment.TopCenter).padding(top = 92.u).width(CC_CONTENT_W.u)
                 .graphicsLayer {
                     val s = 0.95f + 0.05f * progress.value
                     scaleX = s; scaleY = s
                 },
+        )
+    }
+}
+
+/**
+ * The connectivity layout of the reference photo: Airplane Mode pill, Wi-Fi + Quick Share squares, Cellular Data +
+ * Bluetooth squares, then Personal Hotspot, VPN and NFC pills. Used by the connectivity PAGE and by the long-press view.
+ */
+@Composable
+internal fun ConnectivityBigColumn(states: Map<String, TileUi>, tiles: TileRepository, host: ShadeService, modifier: Modifier) {
+    val ctx = LocalContext.current
+    val click: (String) -> Unit = { id -> tiles.byId(id)?.let { tiles.click(it, host) } }
+    val long: (String) -> Unit = { id -> tiles.byId(id)?.longClick(host) }
+    run {
+        Column(
+            modifier,
             verticalArrangement = Arrangement.spacedBy(12.u),
         ) {
             states["airplane"]?.let { IosPill(it, { click("airplane") }, { long("airplane") }, Modifier.width(CC_CONTENT_W.u).height(56.u)) }

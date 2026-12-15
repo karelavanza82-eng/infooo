@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
@@ -220,7 +219,6 @@ fun PresetHeader(preset: LockPreset, dateText: String, onUnlock: () -> Unit, pre
         else -> Color(0xFFE9E4D0)
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(24.dp).clickable(onClick = onUnlock))
         if (prefs.showDate) {
             Spacer(Modifier.height(8.dp))
             Text(dateText, color = color, maxLines = 1,

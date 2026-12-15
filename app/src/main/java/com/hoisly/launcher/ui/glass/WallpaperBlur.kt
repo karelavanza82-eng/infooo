@@ -67,7 +67,7 @@ object WallpaperBlur {
      * Control Center glass: blur radius (in [PREVIEW_DOWNSCALE]d pixels, ~27 screen px, three passes) of the flat middle
      * of Liquid glass. Strong enough that nothing behind a tile can be recognised; only the rim stays sharp.
      */
-    private const val CC_FROST_RADIUS = 9
+    private const val CC_FROST_RADIUS = 12
 
     /** Saturation boost of the blurred copy; Liquid glass applies it to the sharp copy too. */
     const val SATURATION: Float = 1.6f
@@ -161,7 +161,10 @@ object WallpaperBlur {
         val body = if (isLiquidGlassSupported(Build.VERSION.SDK_INT)) {
             if (deepFrost) renderBodyFromSharp(sharp, CC_FROST_RADIUS, 256) else renderBodyFromSharp(sharp)
         } else null
-        GlassSource(small.asImageBitmap(), DOWNSCALE, sharp, PREVIEW_DOWNSCALE, luminance, body)
+        // Control Center (deepFrost): the rim refracts the SAME blurred picture as the body, so nothing behind a tile is
+        // ever see-through or recognisable, not even at the edge of the lens.
+        val rim = if (deepFrost && body != null) body else sharp
+        GlassSource(small.asImageBitmap(), DOWNSCALE, rim, PREVIEW_DOWNSCALE, luminance, body)
     }.getOrNull()
 
     /**
@@ -173,7 +176,7 @@ object WallpaperBlur {
         val sharp = source.sharp ?: return source
         if (!isLiquidGlassSupported(Build.VERSION.SDK_INT)) return source
         val body = renderBodyFromSharp(sharp, CC_FROST_RADIUS, 256) ?: return source
-        return GlassSource(source.image, source.downscale, sharp, source.sharpDownscale, source.luminance, body)
+        return GlassSource(source.image, source.downscale, body, source.sharpDownscale, source.luminance, body)
     }
 
     /** Build the Liquid body from the same wallpaper frame as [sharp], avoiding a second

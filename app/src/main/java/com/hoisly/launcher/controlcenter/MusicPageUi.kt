@@ -311,12 +311,8 @@ internal fun ConnectivityPageList(states: Map<String, TileUi>, tiles: TileReposi
         ConnectivityGridLandscape(states, tiles, host)
         return
     }
-    Column(Modifier.offset(LEFT_PAD.u, 47.u).width(CONTENT_WIDTH.u), verticalArrangement = Arrangement.spacedBy(10.u)) {
-        CONNECTIVITY_IDS.forEach { id ->
-            val s = states[id] ?: return@forEach
-            ConnectivityRow(id, s, tiles, host, Modifier.fillMaxWidth().height(58.u))
-        }
-    }
+    // Same layout as the reference photo: Airplane pill, Wi-Fi + Quick Share, Cellular Data + Bluetooth, Hotspot, VPN, NFC.
+    ConnectivityBigColumn(states, tiles, host, Modifier.offset(LEFT_PAD.u, 32.u).width(CONTENT_WIDTH.u))
 }
 
 /** One wide pill; sized by [modifier]. Everything inside is in `u`, so a scoped [LocalUnit] scales it. */
