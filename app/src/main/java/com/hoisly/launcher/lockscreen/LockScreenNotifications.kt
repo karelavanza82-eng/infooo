@@ -6,6 +6,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +66,7 @@ fun LockFeed(
     listState: LazyListState = rememberLazyListState(),
     notificationStyle: String = "glass",
     onMusicExpand: (() -> Unit)? = null,
+    onSwipeUp: (() -> Unit)? = null,
     musicArtAlpha: Float = 1f,
     onMusicArtBounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
 ) {
@@ -72,7 +75,15 @@ fun LockFeed(
         state = listState,
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer { clip = false },
+            .graphicsLayer { clip = false }
+            .pointerInput(onSwipeUp, expanded) {
+                var total = 0f
+                detectVerticalDragGestures(
+                    onDragEnd = { if (total < -42.dp.toPx()) onSwipeUp?.invoke(); total = 0f },
+                    onDragCancel = { total = 0f },
+                    onVerticalDrag = { change, amount -> total += amount },
+                )
+            },
         contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
         flingBehavior = androidx.compose.foundation.gestures.ScrollableDefaults.flingBehavior(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -84,22 +95,15 @@ fun LockFeed(
             }
         }
         if (notifications.isEmpty()) return@LazyColumn
-        if (false) {
+        if (!expanded) {
             item(key = "stack") {
                 CollapsedStack(notifications, onExpand = { onExpandedChange(true) }, compact = notificationStyle == "compact", modifier = Modifier.animateItem().scrollEdgeEffect(listState, "stack"))
             }
         } else {
-            if (false) {
-                item(key = "header") {
-                    Row(Modifier.fillMaxWidth().animateItem().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Notification Center", color = Color.White, modifier = Modifier.weight(1f), style = TextStyle(fontFamily = LockRoundedFont, fontSize = 17.sp))
-                        Text(
-                            "Show less", color = Color.White,
-                            modifier = Modifier.wallpaperGlass(RoundedCornerShape(50), tint = Color.White.copy(alpha = 0.12f))
-                                .clickable { onExpandedChange(false) }.padding(horizontal = 12.dp, vertical = 5.dp),
-                            style = TextStyle(fontFamily = LockRoundedFont, fontSize = 12.sp),
-                        )
-                    }
+            item(key = "header") {
+                Row(Modifier.fillMaxWidth().animateItem().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Notification Center", color = Color.White, modifier = Modifier.weight(1f), style = TextStyle(fontFamily = LockRoundedFont, fontSize = 19.sp, fontWeight = FontWeight.SemiBold))
+                    Text("Show less", color = Color.White, modifier = Modifier.wallpaperGlass(RoundedCornerShape(50), tint = Color.White.copy(alpha = 0.15f)).clickable { onExpandedChange(false) }.padding(horizontal = 14.dp, vertical = 7.dp), style = TextStyle(fontFamily = LockRoundedFont, fontSize = 14.sp))
                 }
             }
             items(notifications, key = { it.key }, contentType = { "notif" }) { n ->
@@ -157,24 +161,24 @@ fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: ((
     Row(
         modifier.fillMaxWidth().then(cardSurface)
             .clickable { if (onClick != null) onClick() else runCatching { item.contentIntent?.send() } }
-            .padding(horizontal = if (compact) 10.dp else 13.dp, vertical = if (compact) 7.dp else 11.dp),
+            .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 9.dp else 14.dp),
         verticalAlignment = Alignment.Top,
     ) {
         val icon = item.appIcon
-        if (icon != null) Image(icon, null, Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)))
-        else Box(Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = 0.25f)))
-        Spacer(Modifier.width(11.dp))
+        if (icon != null) Image(icon, null, Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)))
+        else Box(Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)).background(Color.White.copy(alpha = 0.25f)))
+        Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     item.title.ifBlank { item.header.ifBlank { "Notification" } }, color = Color.White, modifier = Modifier.weight(1f),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.width(6.dp))
-                Text(relativeTime(item.time), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+                Text(relativeTime(item.time), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
             }
             val body = item.text.ifBlank { item.header }
-            if (body.isNotBlank()) Text(body, color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (body.isNotBlank()) Text(body, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, lineHeight = 19.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (extraCount > 0) Text("$extraCount more notifications", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
         }
     }

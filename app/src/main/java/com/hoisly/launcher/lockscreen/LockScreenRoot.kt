@@ -600,11 +600,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 }
                 LockFeed(
                     media = if (prefs.showMusic) media else null,
-                    notifications = if (prefs.showNotifications) notifications else emptyList(),
+                    notifications = if (prefs.showNotifications && (media?.playing != true || expanded)) notifications else emptyList(),
                     expanded = expanded,
                     notificationStyle = prefs.notificationStyle,
                     onExpandedChange = { expanded = it },
                     onMusicExpand = { musicFull = !musicFull },
+                    onSwipeUp = { if (prefs.showNotifications && notifications.isNotEmpty()) expanded = true },
                     musicArtAlpha = 1f - musicT.value,
                     onMusicArtBounds = { r -> if (r != musicArtBounds && musicT.value == 0f) musicArtBounds = r },
                     modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
