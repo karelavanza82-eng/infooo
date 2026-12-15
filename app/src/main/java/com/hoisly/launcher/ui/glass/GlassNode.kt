@@ -38,6 +38,7 @@ internal class GlassNode(
     private var tint: Color,
     private var stroke: Color,
     private var profile: GlassProfile,
+    private var solidTint: Boolean = false,
 ) : DelegatingNode(),
     DrawModifierNode,
     GlobalPositionAwareModifierNode,
@@ -78,7 +79,14 @@ internal class GlassNode(
         syncTouchNode()
     }
 
-    fun update(shape: Shape, tint: Color, stroke: Color, profile: GlassProfile) {
+    private fun tintScale(style: GlassStyle): Float =
+        if (solidTint) 1f else (style.tintAlpha / Tokens.GlassTint.alpha).coerceIn(0f, 4.0f)
+
+    fun update(shape: Shape, tint: Color, stroke: Color, profile: GlassProfile, solidTint: Boolean = false) {
+        if (solidTint != this.solidTint) {
+            this.solidTint = solidTint
+            toneValid = false
+        }
         if (shape != this.shape) {
             this.shape = shape
             outlineValid = false
@@ -147,7 +155,7 @@ internal class GlassNode(
 
         // Frosted, or the flat tint without a wallpaper.
         val color = if (tint.isSpecified) {
-            val globalScale = (style.tintAlpha / Tokens.GlassTint.alpha).coerceIn(0f, 4.0f)
+            val globalScale = tintScale(style)
             tint.copy(alpha = (tint.alpha * globalScale).coerceIn(0f, 1f))
         } else Color.White.copy(alpha = style.tintAlpha)
         with(frosted) {
@@ -201,7 +209,7 @@ internal class GlassNode(
         if (tint.isSpecified) {
             // Per-surface hue/opacity remains available, but the global Hiosly glass-opacity
             // control scales every surface consistently instead of being bypassed by a tint.
-            val globalScale = (style.tintAlpha / Tokens.GlassTint.alpha).coerceIn(0f, 4.0f)
+            val globalScale = tintScale(style)
             fixedTone(tint.red, tint.green, tint.blue, (tint.alpha * globalScale).coerceIn(0f, 1f), luminance, frame.tone)
         } else {
             glassTone(luminance, style.tintAlpha, frame.tone)

@@ -223,15 +223,12 @@ internal fun ConnectivityButton(
     fallbackIcon: ImageVector = Icons.Rounded.Wifi,
 ) {
     val on = ui != null && ui.active && !ui.stateless
-    // iOS 26: an active connectivity button is filled with its own colour (blue Wi-Fi, ...) and keeps a white glyph.
-    GlassButton(modifier.size(size), CircleShape, offFill, onClick, onLongClick = onLongClick, zoom = ui?.let { TileZoomSpec(it, onClick, onLongClick) }) {
-        if (on && ui != null) {
-            Box(Modifier.fillMaxSize().clip(CircleShape).background(tileAccent(ui.id).copy(alpha = 0.94f)))
-        }
+    // Active = white glass with the tile's coloured glyph, exactly like every other tile (never a coloured or dark fill).
+    GlassButton(modifier.size(size), CircleShape, if (on) G.white else offFill, onClick, onLongClick = onLongClick, zoom = ui?.let { TileZoomSpec(it, onClick, onLongClick) }) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(
                 if (ui != null) tileIcon(ui) else fallbackIcon, null,
-                tint = Color.White,
+                tint = if (on && ui != null) tileAccent(ui.id) else Color.White,
                 modifier = Modifier.size(iconSize),
             )
         }

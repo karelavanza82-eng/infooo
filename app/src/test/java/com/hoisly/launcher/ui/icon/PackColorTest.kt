@@ -30,4 +30,36 @@ class PackColorTest {
         assertEquals(0.5f, s.packBrightness)
         assertEquals(0f, s.packTintAmount)
     }
+
+    /** 100x100 icon: rounded-ish dark tile (corners transparent), grey glyph square in the middle. */
+    private fun darkTileWithGreyGlyph(): IntArray {
+        val s = 100
+        val px = IntArray(s * s)
+        for (y in 0 until s) for (x in 0 until s) {
+            val corner = (x < 6 || x >= 94) && (y < 6 || y >= 94)
+            px[y * s + x] = if (corner) 0 else 0xFF101012.toInt()
+        }
+        for (y in 38 until 62) for (x in 38 until 62) px[y * s + x] = 0xFF8E8E93.toInt()
+        return px
+    }
+
+    @Test
+    fun tintRecoloursOnlyTheTileAndKeepsTheGlyph() {
+        val px = darkTileWithGreyGlyph()
+        assertTrue(recolorTile(px, 100, 100, 0xFFFF0000.toInt(), 1f))
+        val tile = px[20 * 100 + 20]
+        val r = (tile shr 16) and 0xFF; val g = (tile shr 8) and 0xFF; val b = tile and 0xFF
+        assertTrue("tile must be clearly red, was #${Integer.toHexString(tile)}", r > 180 && g < 60 && b < 60)
+        assertEquals(0xFF8E8E93.toInt(), px[50 * 100 + 50])
+        assertEquals(0, px[1 * 100 + 1])
+    }
+
+    @Test
+    fun iconWithoutATileIsLeftAlone() {
+        val px = IntArray(100 * 100)
+        for (y in 40 until 60) for (x in 40 until 60) px[y * 100 + x] = 0xFFFFFFFF.toInt()
+        val copy = px.copyOf()
+        assertFalse(recolorTile(px, 100, 100, 0xFFFF0000.toInt(), 1f))
+        assertTrue(px.contentEquals(copy))
+    }
 }

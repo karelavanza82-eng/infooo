@@ -86,17 +86,20 @@ fun Modifier.glass(
     tint: Color = Color.Unspecified,
     stroke: Color = Tokens.GlassStroke,
     profile: GlassProfile = GlassProfile.Panel,
-): Modifier = this then GlassElement(shape, tint, stroke, profile)
+    /** True: [tint] is used exactly as given and is NOT scaled by the global glass-opacity setting (active white tiles). */
+    solidTint: Boolean = false,
+): Modifier = this then GlassElement(shape, tint, stroke, profile, solidTint)
 
 private data class GlassElement(
     val shape: Shape,
     val tint: Color,
     val stroke: Color,
     val profile: GlassProfile,
+    val solidTint: Boolean,
 ) : ModifierNodeElement<GlassNode>() {
-    override fun create(): GlassNode = GlassNode(shape, tint, stroke, profile)
+    override fun create(): GlassNode = GlassNode(shape, tint, stroke, profile, solidTint)
 
-    override fun update(node: GlassNode) = node.update(shape, tint, stroke, profile)
+    override fun update(node: GlassNode) = node.update(shape, tint, stroke, profile, solidTint)
 
     override fun InspectorInfo.inspectableProperties() {
         name = "glass"
@@ -104,6 +107,7 @@ private data class GlassElement(
         properties["tint"] = tint
         properties["stroke"] = stroke
         properties["profile"] = profile
+        properties["solidTint"] = solidTint
     }
 }
 
