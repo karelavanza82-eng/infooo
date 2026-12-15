@@ -192,6 +192,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val scope = rememberCoroutineScope()
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
+    var musicFull by remember { mutableStateOf(false) }
+    val musicT = remember { Animatable(0f) }
+    var musicArtBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    var musicBlur by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    LaunchedEffect(musicFull) { musicT.animateTo(if (musicFull) 1f else 0f, spring(dampingRatio = 0.82f, stiffness = 260f)) }
+    LaunchedEffect(musicFull, wallpaper) {
+        val src = wallpaper
+        if (musicFull && src != null && musicBlur == null) musicBlur = withContext(Dispatchers.Default) { blurForGlass(src) }
+    }
     var aodActive by remember { mutableStateOf(false) }
     LaunchedEffect(prefs.aodEnabled) {
         if (!prefs.aodEnabled) aodActive = false
@@ -293,6 +302,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         SimpleDateFormat("EEEE", Locale.getDefault()).format(Date()).replaceFirstChar { it.titlecase(Locale.getDefault()) }
     }
     val media = mediaList.firstOrNull { it.playing } ?: mediaList.firstOrNull()
+    LaunchedEffect(media?.playing) { if (media == null || !media.playing) musicFull = false }
     val unlockThresholdPx = with(LocalDensity.current) { 115.dp.toPx() }
     // iOS: the clock steps back (smaller) while the notification list is spread open.
 
@@ -509,6 +519,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - glassK * 0.8f }.background(Brush.verticalGradient(
                 0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
             )))
+            musicBlur?.let { blurred ->
+                if (musicT.value > 0.001f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = musicT.value.coerceIn(0f, 1f) }) {
+                    Image(blurred, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)))
+                }
+            }
             Column(
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)
                     .graphicsLayer {
@@ -528,7 +544,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 Spacer(Modifier.height(8.dp + islandClearance + prefs.clockOffsetY.dp))
                 if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                     if (prefs.showDate) {
-                        LockDate(dateText, modifier = Modifier.onGloballyPositioned { c ->
+                        LockDate(dateText, modifier = Modifier.graphicsLayer { alpha = 1f - musicT.value.coerceIn(0f, 1f) }.onGloballyPositioned { c ->
                             val r = c.boundsInRoot(); if (r != dateBounds) dateBounds = r
                         }, fontRes = when (prefs.clockFont) {
                             "sf" -> R.font.lock_sf_ui
@@ -543,7 +559,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         GlassClock(
                             clock.text,
                             prefs.clockBrightness,
-                            Modifier.fillMaxWidth().height(124.dp).padding(vertical = 8.dp)
+                            Modifier.fillMaxWidth().height(124.dp).padding(vertical = 8.dp).graphicsLayer { alpha = 1f - musicT.value.coerceIn(0f, 1f) }
                                 .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
                             fontRes = when (prefs.clockFont) {
                                 "sf" -> R.font.lock_sf_ui
@@ -557,7 +573,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     } else {
                         // The slot keeps the old height (so everything below stays where it was) and only grows when the clock does.
                         Box(
-                            Modifier.fillMaxWidth().height(with(clockDensity) { maxOf(clockBaseHpx, clockSize.second).toDp() }),
+                            Modifier.fillMaxWidth().height(with(clockDensity) { maxOf(clockBaseHpx, clockSize.second).toDp() }).graphicsLayer { alpha = 1f - musicT.value.coerceIn(0f, 1f) },
                             contentAlignment = Alignment.TopCenter,
                         ) {
                             GlassClock(
@@ -588,6 +604,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     expanded = expanded,
                     notificationStyle = prefs.notificationStyle,
                     onExpandedChange = { expanded = it },
+                    onMusicExpand = { musicFull = !musicFull },
+                    musicArtAlpha = 1f - musicT.value,
+                    onMusicArtBounds = { r -> if (r != musicArtBounds && musicT.value == 0f) musicArtBounds = r },
                     modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                 )
                 if (preset == LockPreset.IOS_GLASS) {
@@ -626,7 +645,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // behind it. Only inside the clock's own rectangle (widgets and notifications stay in front). It fades out
             // as soon as the sheet is pulled up and during the unlock animation, so it never follows the swipe.
             val layer = subjectLayer
-            if (prefs.clockDepth && layer != null && !clockBounds.isEmpty) {
+            if (prefs.clockDepth && layer != null && !clockBounds.isEmpty && musicT.value < 0.01f) {
                 val fadeDistance = with(LocalDensity.current) { 24.dp.toPx() }
                 SubjectLayerForeground(
                     layer,
@@ -635,6 +654,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     offsetY = 0f,
                 )
             }
+            LockMusicFull(musicT.value, media, musicArtBounds, clock.text, dateText, onClose = { musicFull = false }, modifier = Modifier.fillMaxSize())
             if (editMode) {
                 LockEditOverlay(
                     dateBounds = dateBounds,

@@ -63,37 +63,33 @@ fun LockFeed(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     notificationStyle: String = "glass",
+    onMusicExpand: (() -> Unit)? = null,
+    musicArtAlpha: Float = 1f,
+    onMusicArtBounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
 ) {
     val fadePx = 28.dp
     LazyColumn(
         state = listState,
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                val edge = fadePx.toPx()
-                drawRect(
-                    Brush.verticalGradient(0f to Color.Transparent, (edge / size.height).coerceIn(0f, 1f) to Color.Black, startY = 0f, endY = size.height),
-                    blendMode = BlendMode.DstIn,
-                )
-            },
-        contentPadding = PaddingValues(top = 6.dp, bottom = 10.dp),
+            .graphicsLayer { clip = false },
+        contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
+        flingBehavior = androidx.compose.foundation.gestures.ScrollableDefaults.flingBehavior(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (media != null && media.playing) {
             // Like the preset: the music widget exists only while something is playing, and fades.
-            item(key = "music") {
-                LockMusicWidget(media, Modifier.animateItem().scrollEdgeEffect(listState, "music"))
+            item(key = "music", contentType = "music") {
+                LockMusicWidget(media, Modifier.animateItem().scrollEdgeEffect(listState, "music"), onArtClick = onMusicExpand, artAlpha = musicArtAlpha, onArtBounds = onMusicArtBounds)
             }
         }
         if (notifications.isEmpty()) return@LazyColumn
-        if (!expanded && notifications.size > 1) {
+        if (false) {
             item(key = "stack") {
                 CollapsedStack(notifications, onExpand = { onExpandedChange(true) }, compact = notificationStyle == "compact", modifier = Modifier.animateItem().scrollEdgeEffect(listState, "stack"))
             }
         } else {
-            if (notifications.size > 1) {
+            if (false) {
                 item(key = "header") {
                     Row(Modifier.fillMaxWidth().animateItem().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Notification Center", color = Color.White, modifier = Modifier.weight(1f), style = TextStyle(fontFamily = LockRoundedFont, fontSize = 17.sp))
@@ -106,7 +102,7 @@ fun LockFeed(
                     }
                 }
             }
-            items(notifications, key = { it.key }) { n ->
+            items(notifications, key = { it.key }, contentType = { "notif" }) { n ->
                 NotificationCard(n, Modifier.animateItem(fadeInSpec = spring(stiffness = Spring.StiffnessMediumLow)).scrollEdgeEffect(listState, n.key), compact = notificationStyle == "compact")
             }
         }
@@ -116,13 +112,13 @@ fun LockFeed(
 /** iOS: a card shrinks and fades as it scrolls under the top edge of the list. */
 private fun Modifier.scrollEdgeEffect(state: LazyListState, key: Any): Modifier = graphicsLayer {
     val info = state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return@graphicsLayer
-    val start = state.layoutInfo.viewportStartOffset
-    val hidden = (start - info.offset).toFloat()
+    val hidden = (state.layoutInfo.viewportStartOffset - info.offset).toFloat()
     if (hidden > 0f && info.size > 0) {
-        val t = (hidden / info.size).coerceIn(0f, 1f)
-        val s = 1f - 0.12f * t
+        val t = (hidden / (info.size * 0.8f)).coerceIn(0f, 1f)
+        val s = 1f - 0.10f * t
         scaleX = s; scaleY = s
-        alpha = 1f - t
+        alpha = 1f - t * t
+        translationY = hidden * 0.18f
         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
     }
 }

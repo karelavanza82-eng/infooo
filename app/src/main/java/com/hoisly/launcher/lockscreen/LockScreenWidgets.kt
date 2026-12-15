@@ -53,6 +53,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
@@ -189,7 +190,7 @@ fun DeviceBatteryWidget(level: Int, charging: Boolean, modifier: Modifier = Modi
 
 /** The preset's glass music widget: cover, title/artist, app note icon, progress with times, transport. */
 @Composable
-fun LockMusicWidget(item: MediaItem, modifier: Modifier = Modifier) {
+fun LockMusicWidget(item: MediaItem, modifier: Modifier = Modifier, onArtClick: (() -> Unit)? = null, artAlpha: Float = 1f, onArtBounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null) {
     var now by remember(item.key) { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(item.key, item.playing) {
         while (item.playing) { now = SystemClock.elapsedRealtime(); delay(1000L) }
@@ -204,7 +205,7 @@ fun LockMusicWidget(item: MediaItem, modifier: Modifier = Modifier) {
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(54.dp).clip(RoundedCornerShape(13.dp)).background(Color.White.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(54.dp).onGloballyPositioned { onArtBounds?.invoke(it.boundsInRoot()) }.graphicsLayer { alpha = artAlpha }.clip(RoundedCornerShape(13.dp)).background(Color.White.copy(alpha = 0.16f)).clickable(enabled = onArtClick != null) { onArtClick?.invoke() }, contentAlignment = Alignment.Center) {
                 val art = item.art
                 if (art != null) Image(art, null, Modifier.size(54.dp), contentScale = ContentScale.Crop)
                 else Image(painterResource(R.drawable.lock_ic_music), null, Modifier.size(26.dp))
@@ -268,7 +269,7 @@ fun LockBatteryStrip(level: Int, charging: Boolean, modifier: Modifier = Modifie
         level in 0..19 -> Color(0xFFFF453A)
         else -> ink
     }
-    Column(modifier.width(150.dp)) {
+    Column(modifier.width(112.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IPhoneGlyph(ink, Modifier.size(17.dp))
             Spacer(Modifier.width(6.dp))
