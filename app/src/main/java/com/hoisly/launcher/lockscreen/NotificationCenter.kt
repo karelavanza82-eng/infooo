@@ -806,6 +806,7 @@ private fun NotificationCenterContent(
     val ncClockColor = WidgetColors.text(LOCK_CLOCK_COLOR_ID) ?: lockClockTint(lockPrefs.clockTint)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val screenHeight = maxHeight
+        val ncMaxWidth = maxWidth
         // The wallpaper and its dark gradient are drawn by NotificationCenterSheet, under the glass plate (see there).
         // The header (lock icon, date, clock / preset) and the lower part (feed + controls) are written once and placed
         // either one above the other (portrait) or side by side (landscape).
@@ -846,12 +847,12 @@ private fun NotificationCenterContent(
                     val ncFontId = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock)
                     val ncInk = rememberClockInk(clock.text, ncFontId, lockPrefs.clockWeight)
                     val ncDensity = LocalDensity.current
-                    val ncBaseW = with(ncDensity) { (maxWidth * (if (landscape) 0.9f else DEFAULT_CLOCK_WIDTH_FRACTION)).toPx() }
+                    val ncBaseW = with(ncDensity) { (ncMaxWidth * (if (landscape) 0.9f else DEFAULT_CLOCK_WIDTH_FRACTION)).toPx() }
                     val ncBaseH = with(ncDensity) { clockHeight.toPx() }
                     val ncSize = LockClockLayout.size(
                         ncBaseW, ncBaseH, ncInk.first, ncInk.second,
                         lockPrefs.clockStretchX, lockPrefs.clockStretchY,
-                        with(ncDensity) { maxWidth.toPx() }, with(ncDensity) { screenHeight.toPx() * 0.62f },
+                        with(ncDensity) { ncMaxWidth.toPx() }, with(ncDensity) { screenHeight.toPx() * 0.62f },
                     )
                     Box(Modifier.fillMaxWidth().height(with(ncDensity) { maxOf(ncBaseH, ncSize.second).toDp() }), contentAlignment = Alignment.TopCenter) {
                         GlassClock(
