@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import com.hoisly.launcher.ui.glass.GlassProfile
+import com.hoisly.launcher.ui.glass.glass
 
 /** Id under which the lock-screen clock keeps its colour (edit mode of the lock screen). */
 internal const val LOCK_CLOCK_COLOR_ID = "lock_clock"
@@ -116,8 +118,13 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
             Modifier
                 .fillMaxWidth()
                 .padding(6.dp)
-                .clip(RoundedCornerShape(36.dp))
-                .background(if (darkPanel) Color(0xE61C1C1E) else Color(0xE6E5E1E6))
+                // Keep the editor itself as real frosted/liquid glass: wallpaper blur and
+                // translucency come from the shared glass renderer, not an opaque panel fill.
+                .glass(
+                    RoundedCornerShape(36.dp),
+                    tint = if (darkPanel) Color(0x55303034) else Color(0x55F2F1F5),
+                    profile = GlassProfile.Panel,
+                )
                 .padding(horizontal = 22.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {

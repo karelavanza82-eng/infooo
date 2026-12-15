@@ -28,13 +28,7 @@ internal fun AodClockOnly(
     screenHeight: Dp,
     topClearance: Dp,
 ) {
-    val clockFont = when (prefs.clockFont) {
-        "sf" -> R.font.lock_sf_ui
-        "rothe" -> R.font.lock_rothefight
-        "disclaimer" -> R.font.lock_disclaimer
-        "hy" -> R.font.lock_hywenhei
-        else -> R.font.hoisly_lock_clock
-    }
+    val clockFont = lockClockFontRes(prefs.clockFont)
     val dateFont = when (prefs.clockFont) {
         "sf" -> R.font.lock_sf_ui
         "rothe" -> R.font.lock_rothefight

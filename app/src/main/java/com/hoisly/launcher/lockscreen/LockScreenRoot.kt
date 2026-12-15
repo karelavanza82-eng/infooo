@@ -365,13 +365,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // Clock geometry. Default (stretch 1 x 1) = exactly the old look: the font's digits fitted into the default box.
             // The finger-resize stretches that ink in width / height; the thickness only changes the strokes of the same font.
             val clockDensity = LocalDensity.current
-            val clockFontRes = when (prefs.clockFont) {
-                "sf" -> R.font.lock_sf_ui
-                "rothe" -> R.font.lock_rothefight
-                "disclaimer" -> R.font.lock_disclaimer
-                "hy" -> R.font.lock_hywenhei
-                else -> R.font.hoisly_lock_clock
-            }
+            val clockFontRes = lockClockFontRes(prefs.clockFont)
             val clockWeight = liveWeight ?: prefs.clockWeight
             val clockStretch = liveStretch ?: (prefs.clockStretchX to prefs.clockStretchY)
             val clockInk = rememberClockInk(clock.text, clockFontRes, clockWeight)
@@ -519,13 +513,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             prefs.clockBrightness,
                             Modifier.fillMaxWidth().height(124.dp).padding(vertical = 8.dp)
                                 .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
-                            fontRes = when (prefs.clockFont) {
-                                "sf" -> R.font.lock_sf_ui
-                                "rothe" -> R.font.lock_rothefight
-                                "disclaimer" -> R.font.lock_disclaimer
-                                "hy" -> R.font.lock_hywenhei
-                                else -> R.font.hoisly_lock_clock
-                            },
+                            fontRes = clockFontRes,
                             tint = lockClockTint(prefs.clockTint),
                         )
                     } else {
@@ -638,6 +626,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         LockClockPanelExtras(
                             ink = ink,
                             weight = clockWeight,
+                            font = prefs.clockFont,
+                            onFontChange = { selected -> LockScreenPreferences.update(context) { it.copy(clockFont = selected) } },
                             onWeightChange = { liveWeight = it },
                             onWeightDone = {
                                 val w = liveWeight

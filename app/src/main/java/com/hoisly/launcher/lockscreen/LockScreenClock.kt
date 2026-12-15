@@ -132,12 +132,39 @@ fun GlassClock(
     }
 }
 
+// Android system typeface aliases used by the Lock Screen clock picker. These affect only the lock-screen clock.
+internal const val LOCK_FONT_SAMSUNG = -7101 // clean One UI-inspired sans (system sans)
+internal const val LOCK_FONT_CONDENSED = -7102
+internal const val LOCK_FONT_ROUNDED = -7103
+internal const val LOCK_FONT_LIGHT = -7104
+internal const val LOCK_FONT_HEAVY = -7105
+
+internal fun lockClockFontRes(id: String): Int = when (id) {
+    "sf" -> R.font.lock_sf_ui
+    "rothe" -> R.font.lock_rothefight
+    "disclaimer" -> R.font.lock_disclaimer
+    "hy" -> R.font.lock_hywenhei
+    "samsung" -> LOCK_FONT_SAMSUNG
+    "condensed" -> LOCK_FONT_CONDENSED
+    "rounded" -> LOCK_FONT_ROUNDED
+    "light" -> LOCK_FONT_LIGHT
+    "heavy" -> LOCK_FONT_HEAVY
+    else -> R.font.hoisly_lock_clock
+}
+
 @Composable
 private fun rememberClockTypeface(fontRes: Int): android.graphics.Typeface {
     val context = LocalContext.current
     return remember(fontRes) {
-        runCatching { ResourcesCompat.getFont(context, fontRes) }.getOrNull()
-            ?: android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+        when (fontRes) {
+            LOCK_FONT_SAMSUNG -> android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+            LOCK_FONT_CONDENSED -> android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL)
+            LOCK_FONT_ROUNDED -> android.graphics.Typeface.create("sans-serif-rounded", android.graphics.Typeface.NORMAL)
+            LOCK_FONT_LIGHT -> android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
+            LOCK_FONT_HEAVY -> android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL)
+            else -> runCatching { ResourcesCompat.getFont(context, fontRes) }.getOrNull()
+                ?: android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+        }
     }
 }
 
@@ -263,6 +290,8 @@ fun adaptiveLockClockTint(wallpaper: ImageBitmap?): Color {
 }
 
 fun lockClockTint(id: String): Color = when (id) {
+    // The default iOS raised-glass finish: neutral silver-grey, not pure white.
+    "white" -> Color(0xFFC4C5C8)
     "black" -> Color(0xFF08090B)
     "ice" -> Color(0xFFFFD85F)
     "mint" -> Color(0xFFE86FB7)
