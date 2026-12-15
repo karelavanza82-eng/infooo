@@ -78,7 +78,6 @@ internal fun HomeOverlays(
     val editingStack by vm.stacks.editing.collectAsStateWithLifecycle()
 
     var savePresetOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var iconCustomizeOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val presetMessage by vm.presetMessage.collectAsStateWithLifecycle()
     val toastContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(presetMessage) {
@@ -100,7 +99,7 @@ internal fun HomeOverlays(
         EditTopBar(
             onDone = vm::exitEditMode,
             onAddWidget = vm::openWidgetGallery,
-            onCustomize = { iconCustomizeOpen = true },
+            onCustomize = {},
             onWallpapers = actions::openWallpaperPicker,
             onManageWidgets = vm::openWidgetManager,
             onRemoveEmptyPages = vm::removeEmptyPages,
@@ -208,13 +207,6 @@ internal fun HomeOverlays(
             .filterIsInstance<WidgetEntry>().firstOrNull { it.id == id }
     }
     com.hoisly.launcher.ui.widgets.WidgetColorPanel()
-    if (iconCustomizeOpen) {
-        com.hoisly.launcher.ui.icon.IconColorCustomizePanel(
-            settings = LocalSettingsState.current,
-            onUpdate = { transform -> vm.settings.update(transform) },
-            onDismiss = { iconCustomizeOpen = false },
-        )
-    }
     QuoteEditDialog(
         entry = editedWidget?.takeIf { it.kind == WidgetKind.Quote },
         onSave = { text, author -> quoteEdit?.let { id -> vm.setWidgetQuote(id, text, author) } },

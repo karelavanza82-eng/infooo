@@ -144,7 +144,6 @@ private fun EditMenu(
             .padding(vertical = Tokens.MenuVerticalPadding),
     ) {
         EditMenuRow(Icons.Rounded.Widgets, stringResource(R.string.edit_add_widget), onAddWidget)
-        EditMenuRow(Icons.Rounded.Tune, stringResource(R.string.edit_customize), onCustomize)
         EditMenuRow(Icons.Rounded.Wallpaper, stringResource(R.string.edit_wallpapers), onWallpapers)
         EditMenuRow(Icons.Rounded.DeleteSweep, stringResource(R.string.edit_manage_widgets), onManageWidgets)
         EditMenuRow(Icons.Rounded.DeleteSweep, stringResource(R.string.edit_remove_empty_pages), onRemoveEmptyPages)

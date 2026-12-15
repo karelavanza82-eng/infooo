@@ -266,12 +266,14 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             LocalPanelRadius provides ccPrefs.panelCornerRadius,
             LocalShadeLight provides light,
             // Control Center follows the same global Hoisly glass mode as the launcher and lock screen.
-            LocalCcFrost provides (activeGlassMode == GlassMode.Frosted),
+            // Reference look = frosted blur with ONE thin rim: no refracting lens bevel (it showed up as layered rings).
+            LocalCcFrost provides true,
             LocalGlassSource provides glassSource,
             LocalGlassStyle provides GlassStyle(
                 tintAlpha = launcherSettings.glassTint,
-                edge = launcherSettings.glassEdge,
-                mode = activeGlassMode,
+                // The shade draws its own single rim (glassShine); the renderer's edge would be a second line.
+                edge = false,
+                mode = GlassMode.Frosted,
                 refraction = launcherSettings.glassRefraction,
                 // Light frosted veil (not near-black) so tiles never flash black before the first screenshot lands.
                 fallback = Color(0x59FFFFFF),

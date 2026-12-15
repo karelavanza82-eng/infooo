@@ -99,40 +99,77 @@ internal fun applyPackColor(src: Bitmap, color: PackColor): Bitmap {
 }
 
 /** Pixels whose colour is this close (0..1, max channel difference) to the tile colour are fully recoloured. */
-private const val TILE_NEAR = 0.16f
+private const val TILE_NEAR = 0.10f
 /** Beyond this distance a pixel is glyph and is left untouched; in between it blends. */
-private const val TILE_FAR = 0.38f
+private const val TILE_FAR = 0.26f
+/** Alpha from which a pixel counts as part of the icon body (translucent glass tiles included). */
+private const val BODY_ALPHA = 90
 
 /**
- * Recolours the tile of an icon in place and returns true if the icon has a tile. The tile colour is the per-channel
- * median of up to 12 samples taken just inside the corners and edges of the icon's opaque box. The glyph (anything
- * clearly different from that colour) keeps its pixels. The tile keeps a little of its own light and shade
- * (gloss, gradient) so it does not turn into a flat sticker.
+ * Recolours the TILE of an icon in place (never the glyph) and returns true if the icon has a tile.
+ *
+ * The tile is the dominant colour cluster of the icon (so it works for opaque and translucent glass tiles, with a
+ * glyph over the corners or not). An icon only counts as tiled when its body fills most of its square box and the
+ * corners carry the tile colour; bare glyphs, round shapes and full-art icons (clock, camera) are left alone.
+ * Everything clearly different from the tile colour is the glyph and keeps its own pixels; the soft edge between
+ * the two blends. The tile keeps a little of its own gloss / gradient.
  */
 internal fun recolorTile(px: IntArray, w: Int, h: Int, tint: Int, amount: Float): Boolean {
-    if (w != h) return false
-    val box = opaqueBounds(px, w) ?: return false
+    if (w != h || amount <= 0f) return false
+    val box = opaqueBounds(px, w, BODY_ALPHA) ?: return false
     val bw = box.right - box.left; val bh = box.bottom - box.top
     if (bw < w / 2 || bh < h / 2) return false
-    fun at(fx: Float, fy: Float): Int {
+    val aspect = bw.toFloat() / bh
+    if (aspect < 0.85f || aspect > 1.18f) return false
+
+    // 3-bit-per-channel histogram of the body; the dominant cell (with its neighbours) is the tile colour.
+    val cnt = IntArray(512); val sr = LongArray(512); val sg = LongArray(512); val sb = LongArray(512)
+    var body = 0
+    for (p in px) {
+        if ((p ushr 24) < BODY_ALPHA) continue
+        val r = (p shr 16) and 0xFF; val g = (p shr 8) and 0xFF; val b = p and 0xFF
+        val k = ((r shr 5) shl 6) or ((g shr 5) shl 3) or (b shr 5)
+        cnt[k]++; sr[k] += r.toLong(); sg[k] += g.toLong(); sb[k] += b.toLong(); body++
+    }
+    // A tile fills its box (a rounded square covers ~95%, a circle 78%, a glyph far less).
+    if (body < bw * bh * 0.85f) return false
+    var best = -1; var bestSum = 0
+    for (r in 0..7) for (g in 0..7) for (b in 0..7) {
+        var sum = 0
+        for (dr in -1..1) for (dg in -1..1) for (db in -1..1) {
+            val rr = r + dr; val gg = g + dg; val bb = b + db
+            if (rr in 0..7 && gg in 0..7 && bb in 0..7) sum += cnt[(rr shl 6) or (gg shl 3) or bb]
+        }
+        if (sum > bestSum) { bestSum = sum; best = (r shl 6) or (g shl 3) or b }
+    }
+    if (best < 0 || bestSum < body * 0.35f) return false
+    var n = 0L; var tr0 = 0L; var tg0 = 0L; var tb0 = 0L
+    val br0 = best shr 6; val bg0 = (best shr 3) and 7; val bb0 = best and 7
+    for (dr in -1..1) for (dg in -1..1) for (db in -1..1) {
+        val rr = br0 + dr; val gg = bg0 + dg; val bb = bb0 + db
+        if (rr in 0..7 && gg in 0..7 && bb in 0..7) {
+            val k = (rr shl 6) or (gg shl 3) or bb
+            n += cnt[k]; tr0 += sr[k]; tg0 += sg[k]; tb0 += sb[k]
+        }
+    }
+    if (n == 0L) return false
+    val br = tr0 / n / 255f; val bg = tg0 / n / 255f; val bb = tb0 / n / 255f
+
+    fun dist(p: Int): Float = maxOf(
+        kotlin.math.abs(((p shr 16) and 0xFF) / 255f - br),
+        kotlin.math.abs(((p shr 8) and 0xFF) / 255f - bg),
+        kotlin.math.abs((p and 0xFF) / 255f - bb),
+    )
+    // The corners of the box must carry the tile colour (otherwise the art runs to the edge: not a plain tile).
+    var cornerHits = 0
+    for ((fx, fy) in listOf(0.13f to 0.13f, 0.87f to 0.13f, 0.13f to 0.87f, 0.87f to 0.87f)) {
         val x = (box.left + fx * (bw - 1)).toInt().coerceIn(0, w - 1)
         val y = (box.top + fy * (bh - 1)).toInt().coerceIn(0, h - 1)
-        return px[y * w + x]
+        val p = px[y * w + x]
+        if ((p ushr 24) >= BODY_ALPHA && dist(p) < TILE_FAR) cornerHits++
     }
-    val probes = listOf(
-        0.14f to 0.14f, 0.86f to 0.14f, 0.14f to 0.86f, 0.86f to 0.86f,
-        0.5f to 0.05f, 0.5f to 0.95f, 0.05f to 0.5f, 0.95f to 0.5f,
-        0.3f to 0.08f, 0.7f to 0.92f, 0.08f to 0.7f, 0.92f to 0.3f,
-    )
-    val samples = probes.map { (fx, fy) -> at(fx, fy) }.filter { (it ushr 24) >= TILE_ALPHA }
-    // A tile fills the corners. A bare glyph or a round shape has transparent corners: leave it alone.
-    val corners = listOf(0.12f to 0.12f, 0.88f to 0.12f, 0.12f to 0.88f, 0.88f to 0.88f)
-        .count { (fx, fy) -> (at(fx, fy) ushr 24) >= TILE_ALPHA }
-    if (corners < 3 || samples.size < 6) return false
-    fun median(sel: (Int) -> Int): Float = samples.map(sel).sorted()[samples.size / 2] / 255f
-    val br = median { (it shr 16) and 0xFF }
-    val bg = median { (it shr 8) and 0xFF }
-    val bb = median { it and 0xFF }
+    if (cornerHits < 3) return false
+
     val tr = ((tint shr 16) and 0xFF) / 255f
     val tg = ((tint shr 8) and 0xFF) / 255f
     val tb = (tint and 0xFF) / 255f
@@ -144,13 +181,11 @@ internal fun recolorTile(px: IntArray, w: Int, h: Int, tint: Int, amount: Float)
         val r = ((p shr 16) and 0xFF) / 255f
         val g = ((p shr 8) and 0xFF) / 255f
         val b = (p and 0xFF) / 255f
-        val dist = maxOf(kotlin.math.abs(r - br), kotlin.math.abs(g - bg), kotlin.math.abs(b - bb))
-        val t = ((TILE_FAR - dist) / (TILE_FAR - TILE_NEAR)).coerceIn(0f, 1f)
+        val t = ((TILE_FAR - dist(p)) / (TILE_FAR - TILE_NEAR)).coerceIn(0f, 1f)
         val weight = t * t * (3f - 2f * t) * amount
         if (weight <= 0f) continue
-        // Keep the tile's own gloss / gradient: lighter-than-base pixels lighten the tint, darker ones darken it.
         val lum = 0.2126f * r + 0.7152f * g + 0.0722f * b
-        val shade = (1f + (lum - baseLum) * 1.1f).coerceIn(0.7f, 1.35f)
+        val shade = (1f + (lum - baseLum) * 0.8f).coerceIn(0.8f, 1.25f)
         val nr = (tr * shade).coerceIn(0f, 1f)
         val ng = (tg * shade).coerceIn(0f, 1f)
         val nb = (tb * shade).coerceIn(0f, 1f)
@@ -163,5 +198,3 @@ internal fun recolorTile(px: IntArray, w: Int, h: Int, tint: Int, amount: Float)
     }
     return true
 }
-
-private const val TILE_ALPHA = 200

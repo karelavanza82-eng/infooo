@@ -14,3 +14,13 @@
 - Icon tanpa tile (glyph polos / bentuk bulat) tidak diubah.
 
 Belum dikompilasi di sini (tidak ada akses Gradle). Jalankan GitHub Actions / build sebelum install.
+
+## v48.5
+- Tile icon pack: warna tile = cluster warna dominan icon (bukan sampel pojok), jadi tile kaca/transparan juga berubah.
+  Ambang glyph diperketat supaya logo tidak ikut berwarna. Icon tanpa tile/full-art tidak disentuh.
+- Control Center: hapus pita/garis gelap tambahan; kembali ke SATU rim tipis + frosted. Edge renderer dimatikan di shade
+  supaya tidak dobel garis.
+
+## v48.6
+- Pewarnaan icon DIHAPUS: menu "Customize" di edit mode dan panel warna icon dicabut, warna icon pack (tile) dimatikan.
+  Icon pack tampil dengan warna aslinya. Control Center tidak berubah.

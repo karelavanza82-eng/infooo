@@ -80,7 +80,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -155,66 +154,36 @@ private fun shadeGlassTint(fill: Color): Color {
  * Liquid lens and the Frosted body.
  */
 fun Modifier.glassShine(shape: Shape, strength: Float = 1f): Modifier = this.drawWithCache {
-    // Control Center ONLY. Matches the iOS 26 reference: a crisp bright rim (strongest top-left and bottom-right),
-    // a refraction band just inside it (light bent at the lens edge: brighter outside, a faint dark seam inside),
-    // and a curved specular reflection along the top.
+    // Control Center ONLY. Like the reference photo: ONE thin bright rim (strongest top-left and bottom-right),
+    // a very narrow soft glow just inside it and a faint specular at the top. No bands, no second ring.
     val outline = shape.createOutline(size, layoutDirection, this)
     val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
-    val unit = 1.dp.toPx()
+    val w = 1.1.dp.toPx()
     val diagonalEnd = Offset(size.width, size.height)
     val rim = Brush.linearGradient(
-        0f to Color.White.copy(alpha = 0.95f * strength),
-        0.30f to Color.White.copy(alpha = 0.30f * strength),
-        0.62f to Color.White.copy(alpha = 0.22f * strength),
-        1f to Color.White.copy(alpha = 0.80f * strength),
+        0f to Color.White.copy(alpha = 0.80f * strength),
+        0.35f to Color.White.copy(alpha = 0.22f * strength),
+        0.65f to Color.White.copy(alpha = 0.16f * strength),
+        1f to Color.White.copy(alpha = 0.60f * strength),
         start = Offset.Zero, end = diagonalEnd,
     )
-    val lensBand = Brush.linearGradient(
-        0f to Color.White.copy(alpha = 0.34f * strength),
-        0.5f to Color.White.copy(alpha = 0.07f * strength),
-        1f to Color.White.copy(alpha = 0.28f * strength),
-        start = Offset.Zero, end = diagonalEnd,
-    )
-    val seam = Brush.linearGradient(
-        0f to Color.Black.copy(alpha = 0.10f * strength),
-        1f to Color.Black.copy(alpha = 0.16f * strength),
-        start = Offset.Zero, end = diagonalEnd,
-    )
-    val topSpecular = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = 0.22f * strength),
-        1f to Color.Transparent,
-        endY = size.height * 0.45f,
-    )
-    val bottomGlow = Brush.verticalGradient(
-        0f to Color.Transparent,
+    val glow = Brush.linearGradient(
+        0f to Color.White.copy(alpha = 0.14f * strength),
+        0.5f to Color.White.copy(alpha = 0.02f * strength),
         1f to Color.White.copy(alpha = 0.10f * strength),
-        startY = size.height * 0.65f, endY = size.height,
+        start = Offset.Zero, end = diagonalEnd,
     )
-    val edgeStroke = androidx.compose.ui.graphics.drawscope.Stroke(1.6f * unit)
-    val bandStroke = androidx.compose.ui.graphics.drawscope.Stroke(9f * unit)
-    val seamStroke = androidx.compose.ui.graphics.drawscope.Stroke(2.5f * unit)
+    val band = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.08f * strength), 1f to Color.Transparent, endY = size.height * 0.35f)
+    val glowStroke = androidx.compose.ui.graphics.drawscope.Stroke(w * 3f)
+    val edgeStroke = androidx.compose.ui.graphics.drawscope.Stroke(w)
     onDrawWithContent {
         drawContent()
         clipPath(path) {
-            drawPath(path, lensBand, style = bandStroke)
-            drawRect(topSpecular, size = Size(size.width, size.height * 0.45f))
-            drawRect(bottomGlow, topLeft = Offset(0f, size.height * 0.65f), size = Size(size.width, size.height * 0.35f))
-            // The faint dark seam sits just inside the bright band: it is what makes the edge read as thick glass.
-            withTransformInset(path, 5.5f * unit) { drawPath(it, seam, style = seamStroke) }
+            drawPath(path, glow, style = glowStroke)
+            drawRect(band, size = Size(size.width, size.height * 0.35f))
         }
         drawPath(path, rim, style = edgeStroke)
     }
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.withTransformInset(
-    path: androidx.compose.ui.graphics.Path, inset: Float, draw: (androidx.compose.ui.graphics.Path) -> Unit,
-) {
-    val sx = ((size.width - inset * 2f) / size.width).coerceAtLeast(0.1f)
-    val sy = ((size.height - inset * 2f) / size.height).coerceAtLeast(0.1f)
-    withTransform({
-        translate(inset, inset)
-        scale(sx, sy, Offset.Zero)
-    }) { draw(path) }
 }
 
 /** True inside the Control Center shade: surfaces are frosted (no Liquid lens, no wallpaper sampling). */

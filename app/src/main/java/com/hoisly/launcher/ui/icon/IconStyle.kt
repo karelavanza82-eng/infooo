@@ -121,17 +121,8 @@ fun SettingsState.iconSpec(baseSizePx: Int, nightMode: Boolean, wallpaper: Wallp
     // drawable too (including icons supplied by the pack and fallback app icons). The loader
     // applies this duotone after resolving the source drawable, so no app is skipped.
     val externalPack = iconPackPackage != null && IosIconPack.Variant.fromId(iconPackPackage) == null
-    val packColor = when {
-        externalPack && iconAppearance.effective(nightMode) == IconAppearance.Tinted -> {
-            val base = if (iconTintFromWallpaper) (wallpaper ?: return null).color ?: DEFAULT_ICON_TINT else iconTintColor
-            PackColor(0f, 1f, 0f, tintColor(base, iconTintSaturation), 1f)
-        }
-        autoPack -> {
-            val wp = (wallpaper ?: return null).color ?: DEFAULT_ICON_TINT
-            PackColor(0f, 1f, 0f, autoPackTint(wp), AUTO_PACK_AMOUNT)
-        }
-        else -> PackColor.None
-    }
+    // Icon colouring was removed: icon packs are always shown with their own colours.
+    val packColor = PackColor.None
     // External icon-pack assets are colour-adjusted once, after source resolution in IconLoader.
     // Keep their base render plain here to avoid double tinting; this includes pack artwork,
     // missing-pack fallbacks and user-selected custom icon images.
