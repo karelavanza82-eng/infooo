@@ -193,10 +193,18 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
     var musicFull by remember { mutableStateOf(false) }
+    var musicNotificationsVisible by remember { mutableStateOf(false) }
     val musicT = remember { Animatable(0f) }
     var musicArtBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     var musicBlur by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-    LaunchedEffect(musicFull) { musicT.animateTo(if (musicFull) 1f else 0f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = 340f)) }
+    // Shared-element transition: the mini cover grows into the full player while the
+    // clock/date lift away. A slightly softer spring avoids the abrupt snap of the old preset.
+    LaunchedEffect(musicFull) {
+        musicT.animateTo(
+            if (musicFull) 1f else 0f,
+            spring(dampingRatio = 0.86f, stiffness = 245f),
+        )
+    }
     LaunchedEffect(musicFull, wallpaper) {
         val src = wallpaper
         if (musicFull && src != null && musicBlur == null) musicBlur = withContext(Dispatchers.Default) { blurForGlass(src) }
@@ -302,8 +310,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         SimpleDateFormat("EEEE", Locale.getDefault()).format(Date()).replaceFirstChar { it.titlecase(Locale.getDefault()) }
     }
     val media = mediaList.firstOrNull { it.playing } ?: mediaList.firstOrNull()
-    LaunchedEffect(media?.playing) { if (media == null || !media.playing) musicFull = false }
+    LaunchedEffect(media?.playing, notifications.size) {
+        if (media == null || !media.playing) { musicFull = false; musicNotificationsVisible = false }
+        if (notifications.isEmpty()) musicNotificationsVisible = false
+    }
     val unlockThresholdPx = with(LocalDensity.current) { 115.dp.toPx() }
+    val revealThresholdPx = with(LocalDensity.current) { 38.dp.toPx() }
     // iOS: the clock steps back (smaller) while the notification list is spread open.
 
     val lockGlassSource = remember(wallpaper, backdrop.blurred, activeGlassMode, launcherSettings.blurEffect) {
@@ -356,11 +368,21 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
                         onDragEnd = {
-                            if (dragDistance > unlockThresholdPx) { requestUnlock(); dragDistance = 0f }
-                            else scope.launch {
-                                // Not far enough: the lock sheet springs back down like iOS.
-                                settle.snapTo(dragDistance); dragDistance = 0f
-                                settle.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = 420f))
+                            val pulled = dragDistance
+                            if (pulled > unlockThresholdPx) {
+                                requestUnlock(); dragDistance = 0f
+                            } else {
+                                // When music is playing, a short upward swipe anywhere on the lock
+                                // screen reveals the notification stack. It does not require tapping
+                                // the music tile or notification text. A longer swipe still unlocks.
+                                if (pulled > revealThresholdPx && media?.playing == true && notifications.isNotEmpty()) {
+                                    musicNotificationsVisible = true
+                                    expanded = false
+                                }
+                                scope.launch {
+                                    settle.snapTo(pulled); dragDistance = 0f
+                                    settle.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = 420f))
+                                }
                             }
                         },
                         onDragCancel = { scope.launch { settle.snapTo(dragDistance); dragDistance = 0f; settle.animateTo(0f, spring(stiffness = 420f)) } },
@@ -415,9 +437,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val clockInk = rememberClockInk(clock.text, clockFontRes, clockWeight)
             val clockMaxWpx = with(clockDensity) { maxWidth.toPx() }
             val clockMaxHpx = with(clockDensity) { screenHeight.toPx() * 0.62f }
-            val clockBaseWpx = clockMaxWpx * DEFAULT_CLOCK_WIDTH_FRACTION
+            val clockBaseWpx = clockMaxWpx * maxOf(DEFAULT_CLOCK_WIDTH_FRACTION, 0.96f)
             val clockBaseHpx = with(clockDensity) {
-                (screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION * (if (expanded) (0.24f / 0.36f) else 1f)).toPx()
+                (screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f * (if (expanded) (0.24f / 0.36f) else 1f)).toPx()
             }
             val clockFit = LockClockLayout.fit(clockBaseWpx, clockBaseHpx, clockInk.first, clockInk.second)
             val clockSize = LockClockLayout.size(
@@ -541,10 +563,16 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 // Only the height changes: the clock keeps its size and shape, it is just lowered (see settings).
                 // The Dynamic Island overlay hangs below the status bar on most phones and used to cover the lock icon
                 // and the date. Whatever the device reports, the block starts at least LOCK_TOP_SAFE_DP from the top.
-                Spacer(Modifier.height(8.dp + islandClearance + prefs.clockOffsetY.dp))
+                Spacer(Modifier.height(5.dp + islandClearance + prefs.clockOffsetY.dp))
                 if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                     if (prefs.showDate) {
-                        LockDate(dateText, modifier = Modifier.graphicsLayer { alpha = 1f - musicT.value.coerceIn(0f, 1f) }.onGloballyPositioned { c ->
+                        LockDate(dateText, modifier = Modifier.graphicsLayer {
+                            val t = musicT.value.coerceIn(0f, 1f)
+                            alpha = 1f - t
+                            translationY = -36.dp.toPx() * t
+                            scaleX = 1f - 0.035f * t
+                            scaleY = 1f - 0.035f * t
+                        }.onGloballyPositioned { c ->
                             val r = c.boundsInRoot(); if (r != dateBounds) dateBounds = r
                         }, fontRes = when (prefs.clockFont) {
                             "sf" -> R.font.lock_sf_ui
@@ -559,7 +587,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         GlassClock(
                             clock.text,
                             prefs.clockBrightness,
-                            Modifier.fillMaxWidth().height(124.dp).padding(vertical = 8.dp).graphicsLayer { alpha = 1f - musicT.value.coerceIn(0f, 1f) }
+                            Modifier.fillMaxWidth().height(124.dp).padding(vertical = 8.dp).graphicsLayer {
+                                val t = musicT.value.coerceIn(0f, 1f)
+                                alpha = 1f - t
+                                translationY = -54.dp.toPx() * t
+                                scaleX = 1f - 0.045f * t
+                                scaleY = 1f - 0.045f * t
+                            }
                                 .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
                             fontRes = when (prefs.clockFont) {
                                 "sf" -> R.font.lock_sf_ui
@@ -573,7 +607,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     } else {
                         // The slot keeps the old height (so everything below stays where it was) and only grows when the clock does.
                         Box(
-                            Modifier.fillMaxWidth().height(with(clockDensity) { maxOf(clockBaseHpx, clockSize.second).toDp() }).graphicsLayer { alpha = 1f - musicT.value.coerceIn(0f, 1f) },
+                            Modifier.fillMaxWidth().height(with(clockDensity) { maxOf(clockBaseHpx, clockSize.second).toDp() }).graphicsLayer {
+                                val t = musicT.value.coerceIn(0f, 1f)
+                                alpha = 1f - t
+                                translationY = -72.dp.toPx() * t
+                                scaleX = 1f - 0.055f * t
+                                scaleY = 1f - 0.055f * t
+                            },
                             contentAlignment = Alignment.TopCenter,
                         ) {
                             GlassClock(
@@ -588,7 +628,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             )
                         }
                     }
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(8.dp))
                 } else {
                     PresetHeader(preset, presetDate, requestUnlock, prefs)
                     Spacer(Modifier.height(6.dp))
@@ -603,11 +643,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     notifications = if (prefs.showNotifications) notifications else emptyList(),
                     expanded = expanded,
                     notificationStyle = prefs.notificationStyle,
+                    revealNotificationsDuringMusic = musicNotificationsVisible,
                     onExpandedChange = { expanded = it },
                     onMusicExpand = { musicFull = !musicFull },
                     musicArtAlpha = 1f - musicT.value,
                     onMusicArtBounds = { r -> if (r != musicArtBounds && musicT.value == 0f) musicArtBounds = r },
-                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                    modifier = Modifier.weight(1f).padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 2.dp),
                 )
                 if (preset == LockPreset.IOS_GLASS) {
                     LockBottomControls(

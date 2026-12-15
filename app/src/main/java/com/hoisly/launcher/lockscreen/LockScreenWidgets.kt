@@ -198,45 +198,50 @@ fun LockMusicWidget(item: MediaItem, modifier: Modifier = Modifier, onArtClick: 
     val duration = item.duration.coerceAtLeast(0L)
     val position = item.positionAt(now).coerceIn(0L, if (duration > 0) duration else Long.MAX_VALUE)
     val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    val shape = RoundedCornerShape(30.dp)
+    val shape = RoundedCornerShape(25.dp)
+    // Compact reference-style mini player: artwork and metadata stay on one line;
+    // transport controls remain real MediaSession actions.
     Column(
-        modifier.fillMaxWidth().wallpaperGlass(shape, tint = Color.White.copy(alpha = 0.06f), border = Color.White.copy(alpha = 0.34f))
-            .clickable { runCatching { item.openIntent?.send() } }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier.fillMaxWidth()
+            .wallpaperGlass(shape, tint = Color.White.copy(alpha = 0.075f), border = Color.White.copy(alpha = 0.30f))
+            .padding(horizontal = 13.dp, vertical = 11.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(54.dp).onGloballyPositioned { onArtBounds?.invoke(it.boundsInRoot()) }.graphicsLayer { alpha = artAlpha }.clip(RoundedCornerShape(13.dp)).background(Color.White.copy(alpha = 0.16f)).clickable(enabled = onArtClick != null) { onArtClick?.invoke() }, contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(58.dp).onGloballyPositioned { onArtBounds?.invoke(it.boundsInRoot()) }
+                    .graphicsLayer { alpha = artAlpha }.clip(RoundedCornerShape(14.dp))
+                    .background(Color.White.copy(alpha = 0.16f))
+                    .clickable(enabled = onArtClick != null) { onArtClick?.invoke() },
+                contentAlignment = Alignment.Center,
+            ) {
                 val art = item.art
-                if (art != null) Image(art, null, Modifier.size(54.dp), contentScale = ContentScale.Crop)
-                else Image(painterResource(R.drawable.lock_ic_music), null, Modifier.size(26.dp))
+                if (art != null) Image(art, null, Modifier.size(58.dp), contentScale = ContentScale.Crop)
+                else Image(painterResource(R.drawable.lock_ic_music), null, Modifier.size(27.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(item.title.ifBlank { "Now Playing" }, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = LockSfBold, fontSize = 15.sp))
-                Text(item.artist.ifBlank { item.pkg }, color = Color(0x9DFAFAFA), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = LockSfBold, fontSize = 13.sp))
+                Text(item.title.ifBlank { "Now Playing" }, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(fontFamily = LockSfBold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
+                Spacer(Modifier.height(3.dp))
+                Text(item.artist.ifBlank { item.pkg }, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(fontFamily = LockSfRegular, fontSize = 12.sp))
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f))) {
+                    Box(Modifier.fillMaxWidth(fraction).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.92f)))
+                }
             }
-            Image(painterResource(R.drawable.lock_ic_music), null, Modifier.size(width = 20.dp, height = 23.dp).padding(start = 4.dp))
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(mediaTime(position), color = Color.White.copy(alpha = 0.75f), style = TextStyle(fontFamily = LockSfBold, fontSize = 10.sp))
-            Box(Modifier.weight(1f).padding(horizontal = 9.dp).height(5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f))) {
-                Box(Modifier.fillMaxWidth(fraction).height(5.dp).clip(CircleShape).background(Color.White))
-            }
-            Text("-" + mediaTime((duration - position).coerceAtLeast(0L)), color = Color.White.copy(alpha = 0.75f), style = TextStyle(fontFamily = LockSfBold, fontSize = 10.sp))
-        }
-        Spacer(Modifier.height(6.dp))
-        // Liquid Fake layout: star on the left, transport in the middle, AirPlay on the right.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.StarBorder, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(start = 6.dp).size(26.dp))
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(38.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                Transport(Icons.Rounded.FastRewind, 30.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.PREV) }
-                Transport(if (item.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 38.dp) {
+            Spacer(Modifier.width(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Transport(Icons.Rounded.FastRewind, 21.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.PREV) }
+                Transport(if (item.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 25.dp) {
                     MediaRepo.command(item.token, if (item.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY)
                 }
-                Transport(Icons.Rounded.FastForward, 30.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.NEXT) }
+                Transport(Icons.Rounded.FastForward, 21.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.NEXT) }
             }
-            Icon(Icons.Rounded.Airplay, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(end = 6.dp).size(26.dp))
+        }
+        Row(Modifier.fillMaxWidth().padding(start = 70.dp, top = 4.dp, end = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(mediaTime(position), color = Color.White.copy(alpha = 0.62f), fontSize = 9.sp)
+            Text("-${mediaTime((duration - position).coerceAtLeast(0L))}", color = Color.White.copy(alpha = 0.62f), fontSize = 9.sp)
         }
     }
 }

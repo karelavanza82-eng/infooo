@@ -70,32 +70,16 @@ fun LockFeed(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     notificationStyle: String = "glass",
+    revealNotificationsDuringMusic: Boolean = false,
     onMusicExpand: (() -> Unit)? = null,
     musicArtAlpha: Float = 1f,
     onMusicArtBounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
 ) {
-    var musicNotificationsVisible by remember(media?.key) { mutableStateOf(false) }
-    LaunchedEffect(media?.playing, media?.key) {
-        if (media?.playing != true) musicNotificationsVisible = false
-    }
     LazyColumn(
         state = listState,
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer { clip = false }
-            .pointerInput(media?.playing, expanded, musicNotificationsVisible) {
-                if (media?.playing == true && !expanded && !musicNotificationsVisible && notifications.isNotEmpty()) {
-                    var dragTotal = 0f
-                    detectVerticalDragGestures(
-                        onVerticalDrag = { change, amount ->
-                            dragTotal += amount
-                            change.consume()
-                        },
-                        onDragEnd = { if (dragTotal < -72.dp.toPx()) musicNotificationsVisible = true },
-                        onDragCancel = { dragTotal = 0f },
-                    )
-                }
-            },
+            .graphicsLayer { clip = false },
         contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
         flingBehavior = androidx.compose.foundation.gestures.ScrollableDefaults.flingBehavior(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -103,13 +87,25 @@ fun LockFeed(
         if (media != null && media.playing) {
             // Like the preset: the music widget exists only while something is playing, and fades.
             item(key = "music", contentType = "music") {
-                LockMusicWidget(media, Modifier.animateItem().scrollEdgeEffect(listState, "music"), onArtClick = onMusicExpand, artAlpha = musicArtAlpha, onArtBounds = onMusicArtBounds)
+                LockMusicWidget(
+                    media,
+                    Modifier.animateItem().scrollEdgeEffect(listState, "music").graphicsLayer {
+                        alpha = musicArtAlpha.coerceIn(0f, 1f)
+                        val t = 1f - alpha
+                        scaleX = 1f - 0.025f * t
+                        scaleY = 1f - 0.025f * t
+                        translationY = -18.dp.toPx() * t
+                    },
+                    onArtClick = onMusicExpand,
+                    artAlpha = musicArtAlpha,
+                    onArtBounds = onMusicArtBounds,
+                )
             }
         }
         if (notifications.isEmpty()) return@LazyColumn
         // During playback, keep notifications hidden until an upward swipe. The first swipe
         // reveals the collapsed stack; tapping that stack opens the full Notification Center.
-        if (media?.playing == true && !expanded && !musicNotificationsVisible) return@LazyColumn
+        if (media?.playing == true && !expanded && !revealNotificationsDuringMusic) return@LazyColumn
         if (!expanded) {
             item(key = "stack", contentType = "notification-stack") {
                 CollapsedStack(
@@ -155,21 +151,27 @@ private fun Modifier.scrollEdgeEffect(state: LazyListState, key: Any): Modifier 
 @Composable
 private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, compact: Boolean, modifier: Modifier = Modifier) {
     val behind = (items.size - 1).coerceAtMost(3)
-    Box(modifier.fillMaxWidth().padding(bottom = (behind * 9).dp).clickable(onClick = onExpand)) {
-        // Ghost cards under the top one, each a bit narrower and lower, like the iOS stack.
+    // Real notification cards are layered, not empty decorative plates. The newest card
+    // stays in front while the next two cards visibly peek out underneath it.
+    Box(modifier.fillMaxWidth().padding(bottom = (behind * 17).dp).clickable(onClick = onExpand)) {
         for (i in behind downTo 1) {
+            val index = i.coerceAtMost(items.lastIndex)
             Box(
-                Modifier.matchParentSize()
+                Modifier.fillMaxWidth()
                     .graphicsLayer {
-                        translationY = (i * 8).dp.toPx()
-                        val s = 1f - 0.045f * i
-                        scaleX = s
-                        alpha = 0.70f - 0.10f * i
-                    }
-                    .wallpaperGlass(CardShape, tint = Color.Black.copy(alpha = 0.12f + 0.025f * i), border = Color.White.copy(alpha = 0.14f)),
-            )
+                        translationY = (i * 17).dp.toPx()
+                        rotationZ = 0.18f * i
+                        val scale = 1f - 0.028f * i
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = 0.92f - 0.105f * i
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                    },
+            ) {
+                NotificationCard(items[index], compact = compact)
+            }
         }
-        NotificationCard(items.first(), onClick = onExpand, extraCount = items.size - 1, compact = compact)
+        NotificationCard(items.first(), onClick = onExpand, extraCount = (items.size - 1).coerceAtLeast(0), compact = compact)
     }
 }
 

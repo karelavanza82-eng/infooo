@@ -3,6 +3,7 @@ package com.hoisly.launcher.lockscreen
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +42,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -78,7 +80,16 @@ fun LockMusicFull(
     }
     val density = LocalDensity.current
     BoxWithConstraints(
-        modifier.fillMaxSize().clickable(
+        modifier.fillMaxSize()
+            .pointerInput(Unit) {
+                var pull = 0f
+                detectVerticalDragGestures(
+                    onVerticalDrag = { _, amount -> if (amount > 0f) pull += amount },
+                    onDragEnd = { if (pull > 72.dp.toPx()) onClose(); pull = 0f },
+                    onDragCancel = { pull = 0f },
+                )
+            }
+            .clickable(
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
             enabled = t > 0.5f,
@@ -87,9 +98,12 @@ fun LockMusicFull(
     ) {
         val screenW = with(density) { maxWidth.toPx() }
         val margin = with(density) { 22.dp.toPx() }
-        val topY = with(density) { 104.dp.toPx() }
-        val gap = with(density) { 16.dp.toPx() }
-        val bigSize = minOf(screenW - 2 * margin, smallArt.top - topY - gap).coerceAtLeast(smallArt.width)
+        val topY = with(density) { 94.dp.toPx() }
+        val gap = with(density) { 14.dp.toPx() }
+        // Expanded artwork is sized from the available screen, not from the old mini-player
+        // position. This lets the album cover become the dominant visual in the reference.
+        val screenH = with(density) { maxHeight.toPx() }
+        val bigSize = minOf(screenW - 2 * margin, screenH * 0.46f).coerceAtLeast(smallArt.width)
         val bigX = (screenW - bigSize) / 2f
         val x = lerpF(smallArt.left, bigX, t)
         val y = lerpF(smallArt.top, topY, t)
@@ -121,9 +135,11 @@ fun LockMusicFull(
 
         // The expanded player content fades/slides in after the cover reaches its large position.
         Column(
-            Modifier.offset { IntOffset(0, (y + size + with(density) { 22.dp.toPx() }).toInt()) }
-                .fillMaxWidth().padding(horizontal = 34.dp)
-                .graphicsLayer { this.alpha = alpha; translationY = (1f - alpha) * 18.dp.toPx() },
+            Modifier.offset { IntOffset(0, (y + size + with(density) { gap.toInt() }).toInt()) }
+                .fillMaxWidth().padding(horizontal = 22.dp)
+                .graphicsLayer { this.alpha = alpha; translationY = (1f - alpha) * 28.dp.toPx() }
+                .wallpaperGlass(RoundedCornerShape(30.dp), tint = Color.Black.copy(alpha = 0.12f), border = Color.White.copy(alpha = 0.26f))
+                .padding(horizontal = 22.dp, vertical = 21.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(item.title.ifBlank { "Now Playing" }, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -131,7 +147,7 @@ fun LockMusicFull(
             Spacer(Modifier.height(5.dp))
             Text(item.artist.ifBlank { item.pkg }, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center, style = TextStyle(fontFamily = LockSfBold, fontSize = 16.sp))
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(17.dp))
             val duration = item.duration.coerceAtLeast(0L)
             val position = item.positionAt(now).coerceIn(0L, if (duration > 0L) duration else Long.MAX_VALUE)
             val fraction = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
@@ -142,7 +158,7 @@ fun LockMusicFull(
                 }
                 Text("-${playerTime((duration - position).coerceAtLeast(0L))}", color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp)
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 PlayerControl(Icons.Rounded.FastRewind, 32.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.PREV) }
                 PlayerControl(if (item.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 54.dp, prominent = true) {
