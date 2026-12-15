@@ -68,6 +68,11 @@ data class LockScreenPreferences(
     val ncZoneHeightDp: Float = DEFAULT_NC_ZONE_HEIGHT_DP,
     /** Draw a faint guide over the swipe zone on Home while the user is adjusting it. */
     val ncShowGuide: Boolean = false,
+    /** Edit mode (double tap on the home bar): thickness of the clock digits. -1 = thinnest, 0 = the font as it is, 1 = boldest. */
+    val clockWeight: Float = 0f,
+    /** Edit mode: finger-resized clock. 1 = the original size; width and height are stretched independently. */
+    val clockStretchX: Float = 1f,
+    val clockStretchY: Float = 1f,
 ) {
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
@@ -75,6 +80,9 @@ data class LockScreenPreferences(
         clockWidthFraction = clockWidthFraction.coerceIn(MIN_CLOCK_WIDTH_FRACTION, MAX_CLOCK_WIDTH_FRACTION),
         clockHeightFraction = clockHeightFraction.coerceIn(MIN_CLOCK_HEIGHT_FRACTION, MAX_CLOCK_HEIGHT_FRACTION),
         clockTint = clockTint.takeIf { it in CLOCK_TINTS } ?: DEFAULT_CLOCK_TINT,
+        clockWeight = clockWeight.coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT),
+        clockStretchX = clockStretchX.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
+        clockStretchY = clockStretchY.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         preset = LockPreset.from(preset).id,
         ownerName = ownerName.take(MAX_LOCK_TEXT),
         bannerText = bannerText.take(MAX_LOCK_TEXT),
@@ -120,6 +128,9 @@ data class LockScreenPreferences(
         private const val KEY_NC_ZONE_TOP = "nc_zone_top_dp_v1"
         private const val KEY_NC_ZONE_HEIGHT = "nc_zone_height_dp_v1"
         private const val KEY_NC_GUIDE = "nc_show_guide_v1"
+        private const val KEY_CLOCK_WEIGHT = "clock_weight_v1"
+        private const val KEY_CLOCK_STRETCH_X = "clock_stretch_x_v1"
+        private const val KEY_CLOCK_STRETCH_Y = "clock_stretch_y_v1"
         private const val LEGACY_KEY_PIN_HASH = "hoisly_pin_hash"
 
         private val mutable = MutableStateFlow(LockScreenPreferences())
@@ -179,6 +190,9 @@ data class LockScreenPreferences(
                 ncZoneTopDp = p.getFloat(KEY_NC_ZONE_TOP, d.ncZoneTopDp),
                 ncZoneHeightDp = p.getFloat(KEY_NC_ZONE_HEIGHT, d.ncZoneHeightDp),
                 ncShowGuide = p.getBoolean(KEY_NC_GUIDE, d.ncShowGuide),
+                clockWeight = p.getFloat(KEY_CLOCK_WEIGHT, d.clockWeight),
+                clockStretchX = p.getFloat(KEY_CLOCK_STRETCH_X, d.clockStretchX),
+                clockStretchY = p.getFloat(KEY_CLOCK_STRETCH_Y, d.clockStretchY),
             ).normalized()
             // The Hoisly-only PIN was removed: drop any stored hash.
             if (p.contains(LEGACY_KEY_PIN_HASH) || p.contains(LEGACY_KEY_SHIZUKU_LOCK)) {
@@ -235,6 +249,9 @@ data class LockScreenPreferences(
                 .putFloat(KEY_NC_ZONE_TOP, n.ncZoneTopDp)
                 .putFloat(KEY_NC_ZONE_HEIGHT, n.ncZoneHeightDp)
                 .putBoolean(KEY_NC_GUIDE, n.ncShowGuide)
+                .putFloat(KEY_CLOCK_WEIGHT, n.clockWeight)
+                .putFloat(KEY_CLOCK_STRETCH_X, n.clockStretchX)
+                .putFloat(KEY_CLOCK_STRETCH_Y, n.clockStretchY)
                 .apply()
         }
     }
@@ -259,6 +276,12 @@ const val MIN_CLOCK_HEIGHT_FRACTION = 0.18f
 const val MAX_CLOCK_HEIGHT_FRACTION = 0.55f
 const val DEFAULT_CLOCK_HEIGHT_FRACTION = 0.36f
 const val DEFAULT_CLOCK_TINT = "white"
+
+/** Edit-mode clock: thickness of the digits (-1 thin .. 1 bold) and the finger-resize stretch range. */
+const val MIN_CLOCK_WEIGHT = -1f
+const val MAX_CLOCK_WEIGHT = 1f
+const val MIN_CLOCK_STRETCH = 0.35f
+const val MAX_CLOCK_STRETCH = 1.6f
 val CLOCK_TINTS = setOf("white", "black", "ice", "mint", "blue", "violet", "amber", "pink", "rose", "rainbow")
 
 /** Notification Center swipe zone on Home (dp from the top edge). The default sits just under the status bar. */

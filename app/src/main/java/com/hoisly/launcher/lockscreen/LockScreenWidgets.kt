@@ -12,6 +12,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +48,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -319,15 +324,25 @@ fun LockBottomControls(
     shortcutApp1: String = "",
     shortcutApp2: String = "",
     showBattery: Boolean = true,
+    /** Double tap on the home bar: opens the lock-screen edit mode. */
+    onHomeBarDoubleTap: () -> Unit = {},
+    /** Where the widget (left) and the shortcut / hello widget (right) are on screen, for the edit-mode frames. */
+    onWidgetsBounds: (Rect) -> Unit = {},
+    onShortcutsBounds: (Rect) -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 22.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom,
         ) {
-            if (showBattery) LockBatteryStrip(batteryLevel, charging) else Spacer(Modifier)
-            if (showHello) LockHelloWidget(Modifier.padding(end = 4.dp, bottom = 2.dp))
-            else LockAppShortcuts(onOpenApp, app1 = shortcutApp1, app2 = shortcutApp2)
+            if (showBattery) LockBatteryStrip(batteryLevel, charging, Modifier.onGloballyPositioned { onWidgetsBounds(it.boundsInRoot()) })
+            else Spacer(Modifier)
+            if (showHello) LockHelloWidget(Modifier.padding(end = 4.dp, bottom = 2.dp).onGloballyPositioned { onShortcutsBounds(it.boundsInRoot()) })
+            else LockAppShortcuts(
+                onOpenApp,
+                modifier = Modifier.onGloballyPositioned { onShortcutsBounds(it.boundsInRoot()) },
+                app1 = shortcutApp1, app2 = shortcutApp2,
+            )
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -342,9 +357,14 @@ fun LockBottomControls(
             }
             RoundGlassButton(R.drawable.lock_ic_camera, lit = false, onClick = onCamera)
         }
-        Spacer(Modifier.height(14.dp))
-        Box(Modifier.width(120.dp).height(5.dp).clip(CircleShape).background(Color.White))
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(5.dp))
+        // The bar is only 5 dp thick, so the double tap is caught on a taller strip around it (same total height as before).
+        Box(
+            Modifier.width(220.dp).height(20.dp).pointerInput(Unit) { detectTapGestures(onDoubleTap = { onHomeBarDoubleTap() }) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.width(120.dp).height(5.dp).clip(CircleShape).background(Color.White))
+        }
     }
 }
 

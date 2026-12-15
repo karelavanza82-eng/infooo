@@ -64,6 +64,7 @@ internal fun AodClockOnly(
                     fontRes = clockFont,
                     tint = Color.White,
                     aod = true,
+                    weight = prefs.clockWeight,
                 )
             } else {
                 GlassClock(
@@ -73,6 +74,7 @@ internal fun AodClockOnly(
                     fontRes = clockFont,
                     tint = Color.White,
                     aod = true,
+                    weight = prefs.clockWeight,
                 )
             }
         }

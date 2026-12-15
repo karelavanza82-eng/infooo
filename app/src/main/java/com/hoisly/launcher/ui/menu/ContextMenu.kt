@@ -222,9 +222,9 @@ fun ContextMenuOverlay(
 
 /** Solid list with no dividers, a soft edge highlight and large continuous corners, like iOS27L. */
 @Composable
-private fun MenuCard(
+internal fun MenuCard(
     entries: List<MenuItem>,
-    repository: AppRepository,
+    repository: AppRepository?,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
 ) {
@@ -291,7 +291,7 @@ private fun WidgetSizeRow(widget: PageWidgetEntry, sizes: List<Span>, available:
 }
 
 @Composable
-private fun MenuRow(item: MenuItem, repository: AppRepository) {
+private fun MenuRow(item: MenuItem, repository: AppRepository?) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val color = when {
@@ -311,7 +311,7 @@ private fun MenuRow(item: MenuItem, repository: AppRepository) {
         Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
             when (val icon = item.icon) {
                 is MenuIcon.Vector -> Icon(icon.image, null, tint = color, modifier = Modifier.size(22.dp))
-                is MenuIcon.Shortcut -> ShortcutIcon(icon.shortcut, repository)
+                is MenuIcon.Shortcut -> if (repository != null) ShortcutIcon(icon.shortcut, repository)
                 MenuIcon.MinusCircle -> MinusCircleIcon(color)
             }
         }

@@ -34,6 +34,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 
+/** Id under which the lock-screen clock keeps its colour (edit mode of the lock screen). */
+internal const val LOCK_CLOCK_COLOR_ID = "lock_clock"
+
 /** Own card and text colour of each placed widget, stored by widget id. Changes show on the home screen at once. */
 internal object WidgetColors {
     /** Widget whose colour panel is open. */
@@ -70,17 +73,18 @@ internal object WidgetColors {
 
 /** iOS-style colour panel at the bottom of the home screen; tap outside to close. */
 @Composable
-internal fun WidgetColorPanel() {
-    val id = WidgetColors.editing ?: return
+internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}) {
+    val id = forId ?: WidgetColors.editing ?: return
     val context = LocalContext.current
     val wallpaper = rememberWallpaperTint()
-    var textTarget by remember(id) { mutableStateOf(false) }
+    // The lock-screen clock has no card, only its digits take a colour: open straight on the text tab.
+    var textTarget by remember(id) { mutableStateOf(id == LOCK_CLOCK_COLOR_ID) }
     var darkPanel by remember(id) { mutableStateOf(false) }
     val ink = if (darkPanel) Color.White else Color(0xFF3A3A3C)
 
     fun close() {
         WidgetColors.save(context, id)
-        WidgetColors.editing = null
+        if (forId != null) onClose() else WidgetColors.editing = null
     }
 
     Dialog(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false)) {

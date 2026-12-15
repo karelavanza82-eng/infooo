@@ -65,24 +65,13 @@ fun GlassClock(
     fontRes: Int = R.font.hoisly_lock_clock,
     tint: Color = Color.White,
     aod: Boolean = false,
+    /** -1 = thinnest .. 0 = the font as it is .. 1 = boldest. Same typeface, only the outline is grown / eroded. */
+    weight: Float = 0f,
+    /** True: the digits fill the box exactly (width and height stretched independently) instead of keeping the font's proportions. */
+    stretch: Boolean = false,
 ) {
-    val context = LocalContext.current
-    val typeface = remember(fontRes) {
-        runCatching { ResourcesCompat.getFont(context, fontRes) }.getOrNull()
-            ?: android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
-    }
-    val outline = remember(text, typeface) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.typeface = typeface
-            textSize = 1000f
-        }
-        val path = Path()
-        paint.getTextPath(text, 0, text.length, 0f, 0f, path)
-        val bounds = RectF()
-        @Suppress("DEPRECATION")
-        path.computeBounds(bounds, true)
-        path to bounds
-    }
+    val typeface = rememberClockTypeface(fontRes)
+    val outline = remember(text, typeface, weight) { clockOutline(typeface, text, weight) }
     val b = brightness.coerceIn(0f, 1f)
     // The same decision the rest of Hoisly uses: Liquid only when asked for AND supported, else Frosted.
     val style = LocalGlassStyle.current
@@ -98,11 +87,20 @@ fun GlassClock(
                     if (bounds.width() <= 0f || bounds.height() <= 0f || size.width <= 0f || size.height <= 0f) {
                         return@drawWithCache onDrawWithContent { drawContent() }
                     }
-                    val scale = min(size.width / bounds.width(), size.height / bounds.height())
-                    val dx = (size.width - bounds.width() * scale) / 2f - bounds.left * scale
-                    val dy = -bounds.top * scale
+                    val scaleX: Float
+                    val scaleY: Float
+                    if (stretch) {
+                        scaleX = size.width / bounds.width()
+                        scaleY = size.height / bounds.height()
+                    } else {
+                        val uniform = min(size.width / bounds.width(), size.height / bounds.height())
+                        scaleX = uniform
+                        scaleY = uniform
+                    }
+                    val dx = if (stretch) -bounds.left * scaleX else (size.width - bounds.width() * scaleX) / 2f - bounds.left * scaleX
+                    val dy = -bounds.top * scaleY
                     val glyph = Path(outline.first).apply {
-                        transform(Matrix().apply { setScale(scale, scale); postTranslate(dx, dy) })
+                        transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) })
                     }
                     val clip = glyph.asComposePath()
                     val pad = 18.dp.toPx().toInt()
@@ -131,6 +129,60 @@ fun GlassClock(
                     ),
                 ),
         )
+    }
+}
+
+@Composable
+private fun rememberClockTypeface(fontRes: Int): android.graphics.Typeface {
+    val context = LocalContext.current
+    return remember(fontRes) {
+        runCatching { ResourcesCompat.getFont(context, fontRes) }.getOrNull()
+            ?: android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+    }
+}
+
+/**
+ * Outline of [text] in [typeface] at 1000 px, with its ink bounds. [weight] only changes the thickness of the strokes:
+ * above 0 the outline is grown by a stroked copy of itself (union), below 0 it is eroded (difference), so the SAME
+ * font is used and nothing but the boldness changes.
+ */
+internal fun clockOutline(typeface: android.graphics.Typeface, text: String, weight: Float): Pair<Path, RectF> {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.typeface = typeface
+        textSize = 1000f
+    }
+    val path = Path()
+    paint.getTextPath(text, 0, text.length, 0f, 0f, path)
+    val w = weight.coerceIn(-1f, 1f)
+    if (kotlin.math.abs(w) > 0.01f) {
+        val half = if (w > 0f) w * CLOCK_BOLD_HALF_STROKE else -w * CLOCK_THIN_HALF_STROKE
+        val stroker = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = half * 2f
+            strokeJoin = Paint.Join.ROUND
+            strokeCap = Paint.Cap.ROUND
+        }
+        val ring = Path()
+        stroker.getFillPath(path, ring)
+        path.op(ring, if (w > 0f) Path.Op.UNION else Path.Op.DIFFERENCE)
+    }
+    val bounds = RectF()
+    @Suppress("DEPRECATION")
+    path.computeBounds(bounds, true)
+    return path to bounds
+}
+
+/** Half stroke (px at 1000 px text size) added / removed at full weight. The digit stems are about 22 px thick. */
+private const val CLOCK_BOLD_HALF_STROKE = 13f
+private const val CLOCK_THIN_HALF_STROKE = 8f
+
+/** Width and height (px at 1000 px text size) of the ink of [text]; the lock screen sizes the clock box from it. */
+@Composable
+fun rememberClockInk(text: String, fontRes: Int, weight: Float): Pair<Float, Float> {
+    val typeface = rememberClockTypeface(fontRes)
+    return remember(text, typeface, weight) {
+        val bounds = clockOutline(typeface, text, weight).second
+        bounds.width() to bounds.height()
     }
 }
 
