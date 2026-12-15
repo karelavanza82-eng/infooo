@@ -77,6 +77,8 @@ data class LockScreenPreferences(
     val clockDepth: Boolean = false,
     /** Edit mode (tap the left widget): info | ring_battery | ring_storage | ring_day. */
     val lockWidgetKind: String = "info",
+    /** glass (Liquid Fake preset: see-through frosted digits) or silver (polished silver digits). */
+    val clockLook: String = "glass",
 ) {
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
@@ -87,6 +89,7 @@ data class LockScreenPreferences(
         clockWeight = clockWeight.coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT),
         clockStretchX = clockStretchX.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         clockStretchY = clockStretchY.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
+        clockLook = clockLook.takeIf { it in setOf("glass", "silver") } ?: "glass",
         lockWidgetKind = lockWidgetKind.takeIf { it in setOf("info", "ring_battery", "ring_storage", "ring_day") } ?: "info",
         preset = LockPreset.from(preset).id,
         ownerName = ownerName.take(MAX_LOCK_TEXT),
@@ -138,6 +141,7 @@ data class LockScreenPreferences(
         private const val KEY_CLOCK_STRETCH_Y = "clock_stretch_y_v1"
         private const val KEY_CLOCK_DEPTH = "clock_depth_v1"
         private const val KEY_WIDGET_KIND = "lock_widget_kind_v1"
+        private const val KEY_CLOCK_LOOK = "clock_look_v1"
         private const val LEGACY_KEY_PIN_HASH = "hoisly_pin_hash"
 
         private val mutable = MutableStateFlow(LockScreenPreferences())
@@ -202,6 +206,7 @@ data class LockScreenPreferences(
                 clockStretchY = p.getFloat(KEY_CLOCK_STRETCH_Y, d.clockStretchY),
                 clockDepth = p.getBoolean(KEY_CLOCK_DEPTH, d.clockDepth),
                 lockWidgetKind = p.getString(KEY_WIDGET_KIND, d.lockWidgetKind) ?: d.lockWidgetKind,
+                clockLook = p.getString(KEY_CLOCK_LOOK, d.clockLook) ?: d.clockLook,
             ).normalized()
             // The Hoisly-only PIN was removed: drop any stored hash.
             if (p.contains(LEGACY_KEY_PIN_HASH) || p.contains(LEGACY_KEY_SHIZUKU_LOCK)) {
@@ -263,6 +268,7 @@ data class LockScreenPreferences(
                 .putFloat(KEY_CLOCK_STRETCH_Y, n.clockStretchY)
                 .putBoolean(KEY_CLOCK_DEPTH, n.clockDepth)
                 .putString(KEY_WIDGET_KIND, n.lockWidgetKind)
+                .putString(KEY_CLOCK_LOOK, n.clockLook)
                 .apply()
         }
     }

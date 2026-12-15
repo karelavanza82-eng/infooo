@@ -839,6 +839,7 @@ private fun NotificationCenterContent(
                         fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock),
                         tint = ncClockColor,
                         weight = lockPrefs.clockWeight,
+                        silver = lockPrefs.clockLook == "silver",
                     )
                 } else {
                     val clockHeight = if (landscape) 150.dp
@@ -863,6 +864,7 @@ private fun NotificationCenterContent(
                             tint = ncClockColor,
                             weight = lockPrefs.clockWeight,
                             stretch = true,
+                            silver = lockPrefs.clockLook == "silver",
                         )
                     }
                 }

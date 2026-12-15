@@ -33,6 +33,8 @@ import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Airplay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -195,9 +197,9 @@ fun LockMusicWidget(item: MediaItem, modifier: Modifier = Modifier) {
     val duration = item.duration.coerceAtLeast(0L)
     val position = item.positionAt(now).coerceIn(0L, if (duration > 0) duration else Long.MAX_VALUE)
     val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(30.dp)
     Column(
-        modifier.fillMaxWidth().wallpaperGlass(shape, tint = Color.White.copy(alpha = 0.10f), border = Color.White.copy(alpha = 0.30f))
+        modifier.fillMaxWidth().wallpaperGlass(shape, tint = Color.White.copy(alpha = 0.06f), border = Color.White.copy(alpha = 0.34f))
             .clickable { runCatching { item.openIntent?.send() } }
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
@@ -223,12 +225,17 @@ fun LockMusicWidget(item: MediaItem, modifier: Modifier = Modifier) {
             Text("-" + mediaTime((duration - position).coerceAtLeast(0L)), color = Color.White.copy(alpha = 0.75f), style = TextStyle(fontFamily = LockSfBold, fontSize = 10.sp))
         }
         Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(38.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-            Transport(Icons.Rounded.FastRewind, 30.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.PREV) }
-            Transport(if (item.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 38.dp) {
-                MediaRepo.command(item.token, if (item.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY)
+        // Liquid Fake layout: star on the left, transport in the middle, AirPlay on the right.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.StarBorder, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(start = 6.dp).size(26.dp))
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(38.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                Transport(Icons.Rounded.FastRewind, 30.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.PREV) }
+                Transport(if (item.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 38.dp) {
+                    MediaRepo.command(item.token, if (item.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY)
+                }
+                Transport(Icons.Rounded.FastForward, 30.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.NEXT) }
             }
-            Transport(Icons.Rounded.FastForward, 30.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.NEXT) }
+            Icon(Icons.Rounded.Airplay, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(end = 6.dp).size(26.dp))
         }
     }
 }
@@ -428,8 +435,8 @@ internal fun RoundGlassButton(icon: Int, lit: Boolean, onClick: () -> Unit) {
             // remain clearly visible even on a pale wallpaper.
             .wallpaperGlass(
                 CircleShape,
-                tint = Color.Black.copy(alpha = if (lit) 0.48f else 0.34f),
-                border = Color.White.copy(alpha = 0.24f),
+                tint = Color.White.copy(alpha = if (lit) 0.22f else 0.07f),
+                border = Color.White.copy(alpha = 0.34f),
             )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,

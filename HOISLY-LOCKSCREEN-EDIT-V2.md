@@ -10,3 +10,7 @@ Menu PNG manual di Settings Hoisly (Lock Screen dan Notification Center) dihapus
 Notification Center ikut: warna, ketebalan, ukuran jam, warna date, jenis widget, dan depth effect.
 File baru/ubah: LockScreenEditor, LockScreenRoot, LockScreenClock, LockScreenWidgets, LockScreenLogos, LockScreenSubjectLayer,
 NotificationCenter, LockScreenPreferences, WidgetColors, build.gradle.kts, AndroidManifest.xml.
+
+## v49d: tampilan preset "Liquid Fake Beta 4"
+File .klck terkunci (layout terenkripsi), jadi tampilan ditiru dari thumbnail: jam kaca transparan, kartu musik dengan bintang/AirPlay,
+tombol bawah bulat transparan bergaris putih. Gaya jam bisa diganti Kaca/Silver di tile jam. Tile kustomisasi tetap tile Hoisly.

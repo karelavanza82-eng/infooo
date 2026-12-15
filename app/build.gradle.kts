@@ -128,6 +128,7 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
     // Automatic subject cut-out for the lock-screen depth effect (model is downloaded by Google Play services).
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+    implementation("com.google.android.gms:play-services-base:18.5.0")
     implementation("androidx.camera:camera-core:1.4.2")
     implementation("androidx.camera:camera-camera2:1.4.2")
     implementation("androidx.camera:camera-lifecycle:1.4.2")

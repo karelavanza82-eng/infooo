@@ -227,6 +227,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     var depthTileOpen by remember { mutableStateOf(false) }
     var depthBusy by remember { mutableStateOf(false) }
     var depthFailed by remember { mutableStateOf(false) }
+    var depthError by remember { mutableStateOf("") }
     var dateBounds by remember { mutableStateOf(Rect.Zero) }
     var widgetsBounds by remember { mutableStateOf(Rect.Zero) }
     var shortcutsBounds by remember { mutableStateOf(Rect.Zero) }
@@ -250,6 +251,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val ok = LockSubjectCutout.generate(context, wp.asAndroidBitmap())
             depthBusy = false
             depthFailed = !ok
+            depthError = LockSubjectCutout.lastError
             if (!ok) LockScreenPreferences.update(context) { it.copy(clockDepth = false) }
         }
     }
@@ -562,6 +564,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 tint = clockColor,
                                 weight = clockWeight,
                                 stretch = true,
+                                silver = prefs.clockLook == "silver",
                             )
                         }
                     }
@@ -644,7 +647,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                             val density = LocalDensity.current
                             LockDepthTile(
-                                enabled = prefs.clockDepth, busy = depthBusy, failed = depthFailed,
+                                enabled = prefs.clockDepth, busy = depthBusy, failed = depthFailed, error = depthError,
                                 onToggle = {
                                     depthFailed = false
                                     LockScreenPreferences.update(context) { it.copy(clockDepth = !it.clockDepth) }
@@ -674,6 +677,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     onClose = { colorPanelOpen = false },
                     extra = { ink ->
                         LockClockPanelExtras(
+                            look = prefs.clockLook,
+                            onLook = { l -> LockScreenPreferences.update(context) { it.copy(clockLook = l) } },
                             ink = ink,
                             weight = clockWeight,
                             onWeightChange = { liveWeight = it },

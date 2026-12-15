@@ -71,6 +71,8 @@ fun GlassClock(
     weight: Float = 0f,
     /** True: the digits fill the box exactly (width and height stretched independently) instead of keeping the font's proportions. */
     stretch: Boolean = false,
+    /** true = polished silver body; false = see-through frosted glass like the "Liquid Fake" preset. */
+    silver: Boolean = true,
 ) {
     val typeface = rememberClockTypeface(fontRes)
     val outline = remember(text, typeface, weight) { clockOutline(typeface, text, weight) }
@@ -82,6 +84,7 @@ fun GlassClock(
     // the body, the silver stays faintly visible underneath, and the relief (blur, bevel, shadow) is untouched.
     val custom = tint.takeIf { it.isSpecified && it != Color.White }
     val cache = remember { ClockReliefCache() }
+    val silverLook = silver
     // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
     // show up as a hard line on the numerals, so inside the clock the rim and refraction are switched off;
     // the bevel below is drawn along the real digit outline instead.
@@ -122,7 +125,7 @@ fun GlassClock(
                     }
                     val clip = cache.clip!!
                     val relief = cache.relief!!
-                    val silver = Brush.verticalGradient(
+                    val silverBrush = Brush.verticalGradient(
                         0f to SilverTop, 0.5f to SilverMid, 1f to SilverBottom,
                         startY = 0f, endY = size.height,
                     )
@@ -135,8 +138,8 @@ fun GlassClock(
                         } else {
                             clipPath(clip) {
                                 this@onDrawWithContent.drawContent()
-                                // Almost opaque polished silver (little see-through, no washed-out glass) ...
-                                drawRect(silver, alpha = silverAlpha)
+                                // Silver: almost opaque polished silver. Glass: only a faint white veil, the wallpaper shows through.
+                                if (silverLook) drawRect(silverBrush, alpha = silverAlpha) else drawRect(Color.White, alpha = 0.10f)
                                 // ... and a picked colour on top of it: it dominates, the silver only shows through faintly.
                                 if (custom != null) drawRect(custom.copy(alpha = CUSTOM_INK_ALPHA))
                             }
@@ -148,7 +151,7 @@ fun GlassClock(
                 // silver tint here (the colour is painted above, so it never depends on the glass renderer).
                 .then(
                     if (aod) Modifier
-                    else Modifier.glass(RoundedCornerShape(1.dp), tint = SilverMid.copy(alpha = 0.30f)),
+                    else Modifier.glass(RoundedCornerShape(1.dp), tint = if (silver) SilverMid.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.24f)),
                 ),
         )
     }

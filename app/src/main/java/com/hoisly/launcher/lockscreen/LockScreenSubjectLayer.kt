@@ -250,22 +250,42 @@ object SubjectSolidify {
  * out by hand. The result has the same proportions as the wallpaper, so it lines up exactly.
  */
 object LockSubjectCutout {
+    /** Short description of the last failure, shown in the depth tile so it can be reported. */
+    @Volatile var lastError: String = ""
+
+    private suspend fun <T> com.google.android.gms.tasks.Task<T>.awaitResult(): T = suspendCancellableCoroutine { cont ->
+        addOnSuccessListener { cont.resume(it) }
+        addOnFailureListener { cont.resumeWithException(it) }
+    }
+
     suspend fun generate(context: Context, wallpaper: Bitmap): Boolean = withContext(Dispatchers.Default) {
+        lastError = ""
         runCatching {
             val soft = if (wallpaper.config == Bitmap.Config.ARGB_8888 && !wallpaper.isRecycled) wallpaper
             else wallpaper.copy(Bitmap.Config.ARGB_8888, false)
             val segmenter = SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundBitmap().build())
             try {
-                val result = suspendCancellableCoroutine<com.google.mlkit.vision.segmentation.subject.SubjectSegmentationResult> { cont ->
-                    segmenter.process(InputImage.fromBitmap(soft, 0))
-                        .addOnSuccessListener { cont.resume(it) }
-                        .addOnFailureListener { cont.resumeWithException(it) }
-                }
-                val foreground = result.foregroundBitmap ?: return@runCatching false
+                // A side-loaded APK does not get the model from the Play Store: ask Google Play services to download
+                // it now (needs internet once) and wait for it, otherwise process() fails with "module not downloaded".
+                runCatching {
+                    val installer = com.google.android.gms.common.moduleinstall.ModuleInstall.getClient(context)
+                    val available = installer.areModulesAvailable(segmenter).awaitResult()
+                    if (!available.areModulesAvailable()) {
+                        installer.installModules(
+                            com.google.android.gms.common.moduleinstall.ModuleInstallRequest.newBuilder().addApi(segmenter).build(),
+                        ).awaitResult()
+                    }
+                }.onFailure { lastError = "unduh model: ${it.message ?: it::class.java.simpleName}" }
+                val result = segmenter.process(InputImage.fromBitmap(soft, 0)).awaitResult()
+                val foreground = result.foregroundBitmap
+                if (foreground == null) { lastError = "tidak ada objek terdeteksi"; return@runCatching false }
                 LockSubjectLayer.save(context, foreground)
             } finally {
                 segmenter.close()
             }
-        }.getOrDefault(false)
+        }.getOrElse {
+            lastError = (it.message ?: it::class.java.simpleName).take(90)
+            false
+        }
     }
 }
