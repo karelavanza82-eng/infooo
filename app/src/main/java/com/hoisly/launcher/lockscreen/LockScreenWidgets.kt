@@ -81,8 +81,8 @@ import kotlinx.coroutines.delay
 private val InterBold = FontFamily(Font(R.font.inter_bold, FontWeight.Bold))
 
 /** SF (San Francisco) text faces: the lock-screen accessory widgets on iOS are set in SF, not in Roboto/Inter. */
-private val LockSfBold = FontFamily(Font(R.font.ios_sf_bold, FontWeight.Bold))
-private val LockSfMedium = FontFamily(Font(R.font.ios_sf_medium, FontWeight.Medium))
+internal val LockSfBold = FontFamily(Font(R.font.ios_sf_bold, FontWeight.Bold))
+internal val LockSfMedium = FontFamily(Font(R.font.ios_sf_medium, FontWeight.Medium))
 private val LockSfRegular = FontFamily(Font(R.font.ios_sf_regular, FontWeight.Normal))
 
 /** The iPhone silhouette used by the iOS "Batteries" widget (rounded body + Dynamic Island), drawn as vectors. */
