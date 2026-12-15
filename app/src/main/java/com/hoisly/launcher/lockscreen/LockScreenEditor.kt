@@ -22,6 +22,8 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -289,9 +291,10 @@ internal fun LockClockPanelExtras(ink: Color, weight: Float, onWeightChange: (Fl
  */
 @Composable
 internal fun LockDepthTile(enabled: Boolean, busy: Boolean, failed: Boolean, error: String, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val progress by LockSubjectCutout.status.collectAsState()
     Row(
         modifier
-            .height(54.dp)
+            .heightIn(min = 54.dp)
             .glass(androidx.compose.foundation.shape.RoundedCornerShape(16.dp), tint = Color.Transparent, profile = GlassProfile.Tile)
             .clickable { onToggle() }
             .padding(horizontal = 18.dp),
@@ -301,15 +304,15 @@ internal fun LockDepthTile(enabled: Boolean, busy: Boolean, failed: Boolean, err
         Text("Depth Effect", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Text(
             when {
-                busy -> "Memproses…"
+                busy -> progress.ifBlank { "Memproses…" }
                 failed -> if (error.isBlank()) "Gagal, ketuk lagi" else "Gagal: $error"
                 enabled -> "Aktif"
                 else -> "Mati"
             },
             color = Color.White.copy(alpha = if (enabled && !busy) 1f else 0.65f),
             fontSize = 12.sp,
-            maxLines = 2,
-            modifier = Modifier.width(190.dp),
+            maxLines = 4,
+            modifier = Modifier.width(210.dp).padding(vertical = 8.dp),
         )
     }
 }

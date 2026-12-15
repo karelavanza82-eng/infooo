@@ -276,7 +276,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 // The shade draws its own single rim (glassShine); the renderer's edge would be a second line.
                 edge = activeGlassMode == GlassMode.Liquid,
                 mode = activeGlassMode,
-                refraction = if (activeGlassMode == GlassMode.Liquid) 0.8f else launcherSettings.glassRefraction,
+                refraction = if (activeGlassMode == GlassMode.Liquid) 0.5f else launcherSettings.glassRefraction,
                 // Light frosted veil (not near-black) so tiles never flash black before the first screenshot lands.
                 fallback = Color(0x59FFFFFF),
             ),

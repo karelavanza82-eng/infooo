@@ -245,9 +245,16 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     // the wallpaper's subject is cut out automatically.
     LaunchedEffect(prefs.clockDepth, wallpaper, subjectLayer) {
         val wp = wallpaper
-        if (prefs.clockDepth && wp != null && !LockSubjectLayer.exists(context)) {
+        if (prefs.clockDepth && wp != null) {
+            val soft = withContext(Dispatchers.Default) {
+                val b = wp.asAndroidBitmap()
+                if (b.config == android.graphics.Bitmap.Config.ARGB_8888 && !b.isRecycled) b else b.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+            }
+            val key = withContext(Dispatchers.Default) { runCatching { LockSubjectLayer.fingerprint(soft) }.getOrDefault("") }
+            // Missing, left over from another wallpaper, or from an older version: make it again for THIS wallpaper.
+            if (LockSubjectLayer.isCurrent(context, key)) return@LaunchedEffect
             depthBusy = true
-            val ok = LockSubjectCutout.generate(context, wp.asAndroidBitmap())
+            val ok = LockSubjectCutout.generate(context, soft)
             depthBusy = false
             depthFailed = !ok
             depthError = LockSubjectCutout.lastError

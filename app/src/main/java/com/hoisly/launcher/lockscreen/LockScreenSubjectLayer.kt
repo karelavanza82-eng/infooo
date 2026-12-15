@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -51,10 +52,32 @@ object LockSubjectLayer {
     /** Bumped whenever the picked image changes, so the lock screen reloads it. */
     val version = MutableStateFlow(0)
     private const val MAX_SIDE = 2048
+    private const val MANUAL_KEY = "manual"
 
     private fun file(context: Context) = File(context.applicationContext.filesDir, "lock_subject_layer.png")
+    private fun keyFile(context: Context) = File(context.applicationContext.filesDir, "lock_subject_layer.key")
 
     fun exists(context: Context): Boolean = file(context).exists()
+
+    /** A hand-picked PNG is never regenerated; an automatic cut-out must match the CURRENT wallpaper. */
+    fun isCurrent(context: Context, key: String): Boolean {
+        if (!file(context).exists()) return false
+        val stored = runCatching { keyFile(context).readText() }.getOrDefault("")
+        return stored == MANUAL_KEY || stored == key
+    }
+
+    /** Cheap fingerprint of a wallpaper (size + a 24x24 sample), so a changed wallpaper is noticed. */
+    fun fingerprint(src: Bitmap): String {
+        val soft = if (src.config == Bitmap.Config.ARGB_8888 && !src.isRecycled) src else src.copy(Bitmap.Config.ARGB_8888, false)
+        val tiny = Bitmap.createScaledBitmap(soft, 24, 24, true)
+        val px = IntArray(24 * 24)
+        tiny.getPixels(px, 0, 24, 0, 0, 24, 24)
+        var h = 1125899906842597L
+        // Quantised so tiny decode differences do not change the key.
+        for (c in px) h = 31 * h + ((c ushr 4) and 0x0F0F0F0F)
+        if (tiny !== soft) tiny.recycle()
+        return "${src.width}x${src.height}:$h"
+    }
 
     /** Copies the picked image into the app's storage (downscaled if huge). Returns false if it can't be read. */
     suspend fun import(context: Context, uri: Uri): Boolean = withContext(Dispatchers.IO) {
@@ -69,15 +92,17 @@ object LockSubjectLayer {
             } ?: return@runCatching false
             file(context).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bitmap.recycle()
+            keyFile(context).writeText(MANUAL_KEY)
             version.value = version.value + 1
             true
         }.getOrDefault(false)
     }
 
     /** Saves an already-cut-out bitmap (same proportions as the wallpaper) as the depth layer. */
-    suspend fun save(context: Context, bitmap: Bitmap): Boolean = withContext(Dispatchers.IO) {
+    suspend fun save(context: Context, bitmap: Bitmap, key: String = ""): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             file(context).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            keyFile(context).writeText(key)
             version.value = version.value + 1
             true
         }.getOrDefault(false)
@@ -85,6 +110,7 @@ object LockSubjectLayer {
 
     fun remove(context: Context) {
         file(context).delete()
+        keyFile(context).delete()
         version.value = version.value + 1
     }
 
@@ -250,12 +276,53 @@ object SubjectSolidify {
  * out by hand. The result has the same proportions as the wallpaper, so it lines up exactly.
  */
 object LockSubjectCutout {
+    private const val MODEL_WAIT_MS = 120_000L
+    private const val MODEL_POLL_MS = 2_000L
+    private const val MODEL_RETRIES = 30
+
     /** Short description of the last failure, shown in the depth tile so it can be reported. */
     @Volatile var lastError: String = ""
+
+    /** What the depth tile shows while working: model check / download progress / cutting. Empty when idle. */
+    val status = MutableStateFlow("")
 
     private suspend fun <T> com.google.android.gms.tasks.Task<T>.awaitResult(): T = suspendCancellableCoroutine { cont ->
         addOnSuccessListener { cont.resume(it) }
         addOnFailureListener { cont.resumeWithException(it) }
+    }
+
+
+    /**
+     * Turns ML Kit's foreground into the final depth layer, same size as the wallpaper: scaled if ML Kit returned another
+     * size, holes closed (SubjectSolidify.close, so the clock cannot show through the subject), every kept pixel fully opaque.
+     * Returns null (and sets [lastError]) when the cut-out is empty or covers nearly everything (then the clock would vanish).
+     */
+    private fun buildLayer(wallpaper: Bitmap, foreground: Bitmap): Bitmap? {
+        val w = wallpaper.width
+        val h = wallpaper.height
+        val fg = if (foreground.width == w && foreground.height == h) foreground else Bitmap.createScaledBitmap(foreground, w, h, true)
+        val fgPx = IntArray(w * h)
+        fg.getPixels(fgPx, 0, w, 0, 0, w, h)
+        val wpPx = IntArray(w * h)
+        wallpaper.getPixels(wpPx, 0, w, 0, 0, w, h)
+        val solid = BooleanArray(w * h) { (fgPx[it] ushr 24) >= 12 }
+        var count = 0
+        for (b in solid) if (b) count++
+        val coverage = count.toFloat() / (w * h)
+        if (coverage < 0.004f) { lastError = "objek terlalu kecil / tidak terdeteksi"; return null }
+        SubjectSolidify.close(solid, w, h)
+        var after = 0
+        for (b in solid) if (b) after++
+        if (after.toFloat() / (w * h) > 0.93f) { lastError = "objek menutupi seluruh layar, depth tidak berguna di wallpaper ini"; return null }
+        val out = IntArray(w * h)
+        for (i in out.indices) {
+            out[i] = when {
+                !solid[i] -> 0
+                (fgPx[i] ushr 24) >= 12 -> (fgPx[i] and 0x00FFFFFF) or (0xFF shl 24)
+                else -> (wpPx[i] and 0x00FFFFFF) or (0xFF shl 24) // gap filled by SubjectSolidify: take the wallpaper's own pixel
+            }
+        }
+        return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
     }
 
     suspend fun generate(context: Context, wallpaper: Bitmap): Boolean = withContext(Dispatchers.Default) {
@@ -265,22 +332,74 @@ object LockSubjectCutout {
             else wallpaper.copy(Bitmap.Config.ARGB_8888, false)
             val segmenter = SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundBitmap().build())
             try {
-                // A side-loaded APK does not get the model from the Play Store: ask Google Play services to download
-                // it now (needs internet once) and wait for it, otherwise process() fails with "module not downloaded".
+                // A side-loaded APK does not get the model from the Play Store: ask Google Play services to download it
+                // (needs internet once). installModules() only says the request was ACCEPTED, the download goes on in the
+                // background, so wait until the module is really available before calling process(); otherwise process()
+                // fails with "Waiting for the subject segmentation optional module to be downloaded".
+                var ready = false
+                status.value = "Memeriksa model ML Kit…"
                 runCatching {
                     val installer = com.google.android.gms.common.moduleinstall.ModuleInstall.getClient(context)
-                    val available = installer.areModulesAvailable(segmenter).awaitResult()
-                    if (!available.areModulesAvailable()) {
+                    ready = installer.areModulesAvailable(segmenter).awaitResult().areModulesAvailable()
+                    if (ready) {
+                        status.value = "Model ML Kit sudah ada. Memotong objek…"
+                    } else {
+                        status.value = "Memulai unduh model ML Kit (perlu internet, sekali saja). Tunggu di layar ini."
+                        val listener = com.google.android.gms.common.moduleinstall.InstallStatusListener { update ->
+                            val info = update.progressInfo
+                            val total = info?.totalBytesToDownload ?: 0L
+                            val pct = if (total > 0L) ((info!!.bytesDownloaded * 100L) / total).toInt().coerceIn(0, 100) else -1
+                            val mb = if (total > 0L) String.format(java.util.Locale.US, "%.1f / %.1f MB", info!!.bytesDownloaded / 1048576.0, total / 1048576.0) else ""
+                            status.value = when (update.installState) {
+                                com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState.STATE_PENDING ->
+                                    "Menunggu unduhan dimulai… (cek internet / Google Play services)"
+                                com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState.STATE_DOWNLOADING ->
+                                    if (pct >= 0) "Mengunduh model ML Kit $pct% ($mb). Jangan tutup layar ini." else "Mengunduh model ML Kit… Jangan tutup layar ini."
+                                com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState.STATE_DOWNLOAD_PAUSED ->
+                                    "Unduhan terjeda, sambungkan internet / Wi-Fi."
+                                com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState.STATE_INSTALLING ->
+                                    "Unduhan selesai, memasang model…"
+                                com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState.STATE_COMPLETED ->
+                                    "Model ML Kit selesai diunduh. Memotong objek…"
+                                else -> status.value
+                            }
+                        }
                         installer.installModules(
-                            com.google.android.gms.common.moduleinstall.ModuleInstallRequest.newBuilder().addApi(segmenter).build(),
+                            com.google.android.gms.common.moduleinstall.ModuleInstallRequest.newBuilder().addApi(segmenter).setListener(listener).build(),
                         ).awaitResult()
+                        var waited = 0L
+                        while (!ready && waited < MODEL_WAIT_MS) {
+                            delay(MODEL_POLL_MS)
+                            waited += MODEL_POLL_MS
+                            ready = installer.areModulesAvailable(segmenter).awaitResult().areModulesAvailable()
+                        }
                     }
-                }.onFailure { lastError = "unduh model: ${it.message ?: it::class.java.simpleName}" }
-                val result = segmenter.process(InputImage.fromBitmap(soft, 0)).awaitResult()
-                val foreground = result.foregroundBitmap
+                }.onFailure { lastError = "unduh model gagal: ${it.message ?: it::class.java.simpleName}. Cek internet lalu ketuk lagi." }
+                if (!ready && lastError.isBlank()) {
+                    lastError = "model ML Kit belum selesai diunduh. Pastikan internet aktif (Google Play services harus ada), lalu ketuk Depth Effect lagi; unduhan dilanjutkan."
+                    return@runCatching false
+                }
+                // Even when the module reports available, the first process() can still say "waiting": retry a few times.
+                status.value = "Memotong objek dari wallpaper…"
+                var result: com.google.mlkit.vision.segmentation.subject.SubjectSegmentationResult? = null
+                var attempt = 0
+                while (result == null) {
+                    try {
+                        result = segmenter.process(InputImage.fromBitmap(soft, 0)).awaitResult()
+                    } catch (e: Exception) {
+                        val waiting = e.message?.contains("optional module", ignoreCase = true) == true ||
+                            e.message?.contains("Waiting for", ignoreCase = true) == true
+                        if (!waiting || ++attempt > MODEL_RETRIES) throw e
+                        delay(MODEL_POLL_MS)
+                    }
+                }
+                val foreground = result!!.foregroundBitmap
                 if (foreground == null) { lastError = "tidak ada objek terdeteksi"; return@runCatching false }
-                LockSubjectLayer.save(context, foreground)
+                val built = buildLayer(soft, foreground)
+                    ?: run { if (lastError.isBlank()) lastError = "objek tidak terdeteksi jelas di wallpaper ini"; return@runCatching false }
+                LockSubjectLayer.save(context, built, LockSubjectLayer.fingerprint(soft))
             } finally {
+                status.value = ""
                 segmenter.close()
             }
         }.getOrElse {

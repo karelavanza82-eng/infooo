@@ -97,6 +97,31 @@ object ShadeBackdrop {
         wallBaseId = id
     }
 
+    /**
+     * The screenshot laid over the wallpaper, like [withWallpaper] does for the backdrop. Over Home / launchers the window
+     * screenshot has see-through holes (the system draws the wallpaper behind the window): without this the glass tiles
+     * sampled those holes as BLACK and coloured blobs that did not match the backdrop. Full size (glass maths expect screen px).
+     */
+    private fun glassBase(soft: Bitmap): Bitmap {
+        val wall = wallBase ?: return soft
+        return runCatching {
+            val out = Bitmap.createBitmap(soft.width, soft.height, Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(out)
+            canvas.drawBitmap(wall, null, Rect(0, 0, out.width, out.height), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+            canvas.drawBitmap(soft, 0f, 0f, null)
+            out
+        }.getOrDefault(soft)
+    }
+
+    private fun glassFrom(soft: Bitmap): com.hoisly.launcher.ui.glass.GlassSource? {
+        val base = glassBase(soft)
+        return try {
+            com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(base, deepFrost = true)
+        } finally {
+            if (base !== soft) base.recycle()
+        }
+    }
+
     private fun withWallpaper(small: Bitmap): Bitmap {
         val wall = wallBase ?: return small
         return runCatching {
@@ -432,7 +457,7 @@ object ShadeBackdrop {
                 if (e != epoch || mutableSnapshot.value != null) return@execute
                 val soft = image.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false) ?: return@execute
                 try {
-                    val glass = com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(soft, deepFrost = true)
+                    val glass = glassFrom(soft)
                     val smallBmp = Bitmap.createScaledBitmap(soft, (soft.width / SNAPSHOT_DOWNSCALE).coerceAtLeast(1), (soft.height / SNAPSHOT_DOWNSCALE).coerceAtLeast(1), true)
                     val blurred = blurBackdrop(smallBmp)
                     if (e == epoch && mutableSnapshot.value == null) {
@@ -544,7 +569,7 @@ object ShadeBackdrop {
                 if (changed && (mutableGlass.value == null || firstFresh || (nowMs - lastGlassAt > GLASS_MIN_INTERVAL_MS && (!liveActive || nowMs - openStamp > OPEN_GLASS_LOCK_MS)))) {
                     if (firstFresh) freshSinceOpen = true
                     lastGlassAt = nowMs
-                    runCatching { mutableGlass.value = com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(soft, deepFrost = true) }
+                    runCatching { mutableGlass.value = glassFrom(soft) }
                 }
                 val w = soft.width
                 val h = soft.height
