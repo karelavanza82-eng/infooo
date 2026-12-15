@@ -33,8 +33,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import com.hoisly.launcher.ui.glass.GlassProfile
-import com.hoisly.launcher.ui.glass.glass
 
 /** Id under which the lock-screen clock keeps its colour (edit mode of the lock screen). */
 internal const val LOCK_CLOCK_COLOR_ID = "lock_clock"
@@ -118,13 +116,8 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
             Modifier
                 .fillMaxWidth()
                 .padding(6.dp)
-                // Keep the editor itself as real frosted/liquid glass: wallpaper blur and
-                // translucency come from the shared glass renderer, not an opaque panel fill.
-                .glass(
-                    RoundedCornerShape(36.dp),
-                    tint = if (darkPanel) Color(0x55303034) else Color(0x55F2F1F5),
-                    profile = GlassProfile.Panel,
-                )
+                .clip(RoundedCornerShape(36.dp))
+                .background(if (darkPanel) Color(0xE61C1C1E) else Color(0xE6E5E1E6))
                 .padding(horizontal = 22.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
@@ -132,7 +125,11 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
                 Icon(Icons.Rounded.Brightness6, "Panel terang / gelap", tint = ink,
                     modifier = Modifier.size(26.dp).clickable { darkPanel = !darkPanel })
                 Row {
-                    listOf("Background", "Teks").forEachIndexed { index, label ->
+                    // The lock-screen clock has no card: a "Background" tab would change a colour nobody draws,
+                    // so it only offers the one tab that really colours the digits.
+                    val tabs = if (id == LOCK_CLOCK_COLOR_ID) listOf("Teks") else listOf("Background", "Teks")
+                    tabs.forEachIndexed { tabIndex, label ->
+                        val index = if (id == LOCK_CLOCK_COLOR_ID) 1 else tabIndex
                         val selected = textTarget == (index == 1)
                         Text(
                             label,

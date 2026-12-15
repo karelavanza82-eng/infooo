@@ -201,8 +201,13 @@ private fun SideColumn(data: PresetData, modifier: Modifier = Modifier) {
     }
 }
 
-private fun selectedLockFont(id: String, fallback: Int): Int =
-    lockClockFontRes(id).takeIf { id != "original" || fallback == R.font.hoisly_lock_clock } ?: fallback
+private fun selectedLockFont(id: String, fallback: Int): Int = when (id) {
+    "sf" -> R.font.lock_sf_ui
+    "rothe" -> R.font.lock_rothefight
+    "disclaimer" -> R.font.lock_disclaimer
+    "hy" -> R.font.lock_hywenhei
+    else -> fallback
+}
 
 // ------------------------------------------------------------------ header + bodies
 

@@ -14,10 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -225,22 +221,8 @@ private fun clockHandleCorner(clock: Rect, pad: Float, margin: Float, width: Flo
  * so the digits are only rebuilt ~20 times over the whole slider) and "Atur ulang jam".
  */
 @Composable
-internal fun LockClockPanelExtras(ink: Color, weight: Float, font: String, onFontChange: (String) -> Unit, onWeightChange: (Float) -> Unit, onWeightDone: () -> Unit, onReset: () -> Unit) {
+internal fun LockClockPanelExtras(ink: Color, weight: Float, onWeightChange: (Float) -> Unit, onWeightDone: () -> Unit, onReset: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
-        Text("Gaya angka jam", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        val fontOptions = listOf(
-            "original" to "Hoisly", "samsung" to "One UI", "condensed" to "Condensed",
-            "rounded" to "Rounded", "light" to "Light", "heavy" to "Heavy",
-            "sf" to "SF Display", "rothe" to "Editorial", "disclaimer" to "Tall", "hy" to "Wide"
-        )
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-            fontOptions.forEach { (id, label) ->
-                Text(label, color = if (font == id) Color.White else ink,
-                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.background(if (font == id) Color(0xFF343438) else ink.copy(alpha = 0.10f), RoundedCornerShape(18.dp))
-                        .clickable { onFontChange(id) }.padding(horizontal = 12.dp, vertical = 9.dp))
-            }
-        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Ketebalan angka jam", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text("Atur ulang", color = ink, fontSize = 14.sp, modifier = Modifier.clickable { onReset() }.padding(8.dp))
