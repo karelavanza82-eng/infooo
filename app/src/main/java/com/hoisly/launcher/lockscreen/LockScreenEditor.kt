@@ -15,9 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -34,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -42,9 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.glass
-import com.hoisly.launcher.ui.menu.MenuCard
-import com.hoisly.launcher.ui.menu.MenuIcon
-import com.hoisly.launcher.ui.menu.MenuItem
 import com.hoisly.launcher.ui.theme.Tokens
 import kotlin.math.max
 import kotlin.math.min
@@ -105,16 +98,10 @@ internal fun LockEditOverlay(
     widgetsBounds: Rect,
     shortcutsBounds: Rect,
     topInset: Dp,
-    menuOpen: Boolean,
-    onMenuOpenChange: (Boolean) -> Unit,
-    weight: Float,
-    onWeightChange: (Float) -> Unit,
-    onWeightDone: () -> Unit,
+    onClockTap: () -> Unit,
     onResizeStart: () -> Unit,
     onResize: (Float, Float) -> Unit,
     onResizeEnd: () -> Unit,
-    onColor: () -> Unit,
-    onReset: () -> Unit,
     onDone: () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -129,8 +116,7 @@ internal fun LockEditOverlay(
     val date by rememberUpdatedState(dateBounds)
     val widgets by rememberUpdatedState(widgetsBounds)
     val shortcuts by rememberUpdatedState(shortcutsBounds)
-    val menuIsOpen by rememberUpdatedState(menuOpen)
-    val changeMenu by rememberUpdatedState(onMenuOpenChange)
+    val clockTap by rememberUpdatedState(onClockTap)
     val resizeStart by rememberUpdatedState(onResizeStart)
     val resize by rememberUpdatedState(onResize)
     val resizeEnd by rememberUpdatedState(onResizeEnd)
@@ -148,7 +134,6 @@ internal fun LockEditOverlay(
                     val corner = clockHandleCorner(c, framePad, edgeMargin, size.width.toFloat(), size.height.toFloat())
                     val handle = Rect(corner.x - hitBefore, corner.y - hitBefore, corner.x + hitAfter, corner.y + hitAfter)
                     if (!c.isEmpty && handle.contains(down.position)) {
-                        changeMenu(false)
                         resizeStart()
                         while (true) {
                             val event = awaitPointerEvent()
@@ -164,11 +149,10 @@ internal fun LockEditOverlay(
                             up.consume()
                             val at = down.position
                             when {
-                                !c.isEmpty && c.inflate(framePad).contains(at) -> changeMenu(!menuIsOpen)
-                                !date.isEmpty && date.inflate(framePad).contains(at) -> changeMenu(false)
-                                !widgets.isEmpty && widgets.inflate(framePad).contains(at) -> changeMenu(false)
-                                !shortcuts.isEmpty && shortcuts.inflate(framePad).contains(at) -> changeMenu(false)
-                                menuIsOpen -> changeMenu(false)
+                                !c.isEmpty && c.inflate(framePad).contains(at) -> clockTap()
+                                !date.isEmpty && date.inflate(framePad).contains(at) -> Unit
+                                !widgets.isEmpty && widgets.inflate(framePad).contains(at) -> Unit
+                                !shortcuts.isEmpty && shortcuts.inflate(framePad).contains(at) -> Unit
                                 else -> done()
                             }
                         }
@@ -222,34 +206,6 @@ internal fun LockEditOverlay(
         ) {
             Text("Selesai", color = Tokens.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
-
-        if (menuOpen && !clockBounds.isEmpty) {
-            Layout(
-                content = {
-                    // Same card as the long-press tile of a Home Screen widget; taps on it never count as "outside".
-                    MenuCard(
-                        entries = listOf(
-                            MenuItem("Ubah warna jam", MenuIcon.Vector(Icons.Outlined.Edit), onClick = onColor),
-                            MenuItem("Atur ulang jam", MenuIcon.Vector(Icons.Outlined.Refresh), onClick = onReset),
-                        ),
-                        repository = null,
-                        modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
-                        header = { WeightRow(weight, onWeightChange, onWeightDone) },
-                    )
-                },
-                modifier = Modifier.fillMaxSize(),
-            ) { measurables, constraints ->
-                val card = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
-                val gap = 14.dp.roundToPx()
-                val margin = 16.dp.roundToPx()
-                val x = (clockBounds.center.x - card.width / 2f).roundToInt()
-                    .coerceIn(margin, max(margin, constraints.maxWidth - card.width - margin))
-                val below = clockBounds.bottom + framePad + gap + card.height <= constraints.maxHeight - margin
-                val y = (if (below) clockBounds.bottom + framePad + gap else clockBounds.top - framePad - gap - card.height).roundToInt()
-                    .coerceIn(margin, max(margin, constraints.maxHeight - card.height - margin))
-                layout(constraints.maxWidth, constraints.maxHeight) { card.place(x, y) }
-            }
-        }
     }
 }
 
@@ -260,28 +216,34 @@ private val FRAME_PAD = 6.dp
 private fun clockHandleCorner(clock: Rect, pad: Float, margin: Float, width: Float, height: Float): Offset =
     Offset((clock.right + pad).coerceAtMost(width - margin), (clock.bottom + pad).coerceAtMost(height - margin))
 
-/** "Ketebalan angka jam": thin .. bold, in steps of 0.1 so the digits are only rebuilt ~20 times over the whole slider. */
+/**
+ * Extra rows of the shared colour panel for the lock-screen clock: "Ketebalan angka jam" (thin .. bold, in steps of 0.1
+ * so the digits are only rebuilt ~20 times over the whole slider) and "Atur ulang jam".
+ */
 @Composable
-private fun WeightRow(value: Float, onChange: (Float) -> Unit, onDone: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp)) {
-        Text("Ketebalan angka jam", color = Tokens.TextPrimary, fontSize = 15.sp)
+internal fun LockClockPanelExtras(ink: Color, weight: Float, onWeightChange: (Float) -> Unit, onWeightDone: () -> Unit, onReset: () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Ketebalan angka jam", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("Atur ulang", color = ink, fontSize = 14.sp, modifier = Modifier.clickable { onReset() }.padding(8.dp))
+        }
         Slider(
-            value = value,
-            onValueChange = onChange,
-            onValueChangeFinished = onDone,
+            value = weight,
+            onValueChange = onWeightChange,
+            onValueChangeFinished = onWeightDone,
             valueRange = MIN_CLOCK_WEIGHT..MAX_CLOCK_WEIGHT,
             steps = 19,
             colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = Color.White,
-                inactiveTrackColor = Color.White.copy(alpha = 0.25f),
+                thumbColor = ink,
+                activeTrackColor = ink,
+                inactiveTrackColor = ink.copy(alpha = 0.25f),
                 activeTickColor = Color.Transparent,
                 inactiveTickColor = Color.Transparent,
             ),
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
-            Text("Tipis", color = Tokens.TextSecondary, fontSize = 12.sp)
-            Text("Tebal", color = Tokens.TextSecondary, fontSize = 12.sp)
+            Text("Tipis", color = ink.copy(alpha = 0.7f), fontSize = 12.sp)
+            Text("Tebal", color = ink.copy(alpha = 0.7f), fontSize = 12.sp)
         }
     }
 }

@@ -73,7 +73,7 @@ internal object WidgetColors {
 
 /** iOS-style colour panel at the bottom of the home screen; tap outside to close. */
 @Composable
-internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}) {
+internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, extra: (@Composable (Color) -> Unit)? = null) {
     val id = forId ?: WidgetColors.editing ?: return
     val context = LocalContext.current
     val wallpaper = rememberWallpaperTint()
@@ -163,6 +163,8 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}) {
                     WidgetColors.set(id, textTarget, mixed())
                 }, save)
             }
+            // Extra rows of the owner of the panel (the lock-screen clock adds its thickness slider here).
+            extra?.invoke(ink)
         }
     }
 }

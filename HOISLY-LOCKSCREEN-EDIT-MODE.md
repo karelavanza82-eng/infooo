@@ -7,10 +7,10 @@ Versi aplikasi tetap 2.2.1. Kustomisasi lama lockscreen tidak dipakai.
 2. Date, jam, widget baterai dan shortcut/hello diberi kotak (langsung di lockscreen, bukan halaman lain).
 3. Di sudut kanan bawah kotak jam ada garis melengkung tebal: seret dengan jari untuk mengubah lebar dan tinggi jam
    (panjang/pendek/lebar bebas, bukan diatur Hoisly).
-4. Ketuk kotak jam: muncul tile dengan bentuk yang sama dengan tile widget homescreen (MenuCard yang sama):
+4. Ketuk kotak jam: langsung muncul panel yang SAMA dengan panel warna widget homescreen (Background/Teks,
+   Terang/Gelap/Bawaan/Berwarna, slider warna), ditambah di bawahnya:
    - slider "Ketebalan angka jam" (Tipis ... Tebal), font tetap font jam yang ada, hanya outline-nya ditebal/ditipiskan
-   - "Ubah warna jam" (panel warna yang sama dengan widget homescreen)
-   - "Atur ulang jam" (ukuran, ketebalan, warna kembali bawaan)
+   - "Atur ulang" (ukuran, ketebalan, warna kembali bawaan)
 5. Keluar: tombol "Selesai", atau ketuk area kosong.
 
 Yang bisa dikustomisasi sekarang hanya jam. Kotak date/widget/shortcut baru tampil, belum bisa diubah.
@@ -21,8 +21,8 @@ Yang bisa dikustomisasi sekarang hanya jam. Kotak date/widget/shortcut baru tamp
 - `LockScreenClock.kt` (`GlassClock(weight, stretch)`, `clockOutline`, `rememberClockInk`)
 - `LockScreenWidgets.kt` (double tap home bar, posisi widget/shortcut)
 - `LockScreenPreferences.kt` (`clockWeight`, `clockStretchX/Y`)
-- `ui/menu/ContextMenu.kt` (`MenuCard` dibuat internal agar tile sama persis)
-- `ui/widgets/WidgetColors.kt` (`WidgetColorPanel(forId, onClose)`, `LOCK_CLOCK_COLOR_ID`)
+- `ui/menu/ContextMenu.kt` (`MenuCard` dibuat internal)
+- `ui/widgets/WidgetColors.kt` (`WidgetColorPanel(forId, onClose, extra)`, `LOCK_CLOCK_COLOR_ID`)
 - `AodClockOnly.kt` (ketebalan ikut)
 - Tes baru `LockClockLayoutTest.kt`
 

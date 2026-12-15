@@ -218,7 +218,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     // Edit mode: a double tap on the home bar frames date, clock, widgets and shortcuts right on the lock screen.
     // Only the clock can be customised for now: its size (finger drag on the corner handle), thickness and colour.
     var editMode by remember { mutableStateOf(false) }
-    var editMenuOpen by remember { mutableStateOf(false) }
     var colorPanelOpen by remember { mutableStateOf(false) }
     var dateBounds by remember { mutableStateOf(Rect.Zero) }
     var widgetsBounds by remember { mutableStateOf(Rect.Zero) }
@@ -231,9 +230,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     LaunchedEffect(prefs.clockWeight) { liveWeight = null }
     LaunchedEffect(Unit) { WidgetColors.load(context) }
     LaunchedEffect(exiting, showPinGate, aodActive) {
-        if (exiting || showPinGate || aodActive) { editMode = false; editMenuOpen = false; colorPanelOpen = false }
+        if (exiting || showPinGate || aodActive) { editMode = false; colorPanelOpen = false }
     }
-    LaunchedEffect(editMode) { if (!editMode) { editMenuOpen = false; colorPanelOpen = false } }
+    LaunchedEffect(editMode) { if (!editMode) colorPanelOpen = false }
     LaunchedEffect(Unit) {
         while (true) {
             currentTime = LocalDateTime.now()
@@ -578,7 +577,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         shortcutApp1 = prefs.shortcutApp1,
                         shortcutApp2 = prefs.shortcutApp2,
                         showBattery = prefs.showWidgets,
-                        onHomeBarDoubleTap = { if (exit == null && lift == 0f) { editMode = true; editMenuOpen = false } },
+                        onHomeBarDoubleTap = { if (exit == null && lift == 0f) editMode = true },
                         onWidgetsBounds = { r -> if (r != widgetsBounds) widgetsBounds = r },
                         onShortcutsBounds = { r -> if (r != shortcutsBounds) shortcutsBounds = r },
                     )
@@ -615,14 +614,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     widgetsBounds = widgetsBounds,
                     shortcutsBounds = shortcutsBounds,
                     topInset = maxOf(reportedTop, LOCK_TOP_SAFE_DP.dp) + 4.dp,
-                    menuOpen = editMenuOpen,
-                    onMenuOpenChange = { editMenuOpen = it },
-                    weight = clockWeight,
-                    onWeightChange = { liveWeight = it },
-                    onWeightDone = {
-                        val w = liveWeight
-                        if (w != null) LockScreenPreferences.update(context) { it.copy(clockWeight = w) }
-                    },
+                    onClockTap = { colorPanelOpen = true },
                     onResizeStart = { resizeStartSize = clockSize },
                     onResize = { dx, dy ->
                         liveStretch = LockClockLayout.stretchAfterDrag(
@@ -634,19 +626,33 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         val st = liveStretch
                         if (st != null) LockScreenPreferences.update(context) { it.copy(clockStretchX = st.first, clockStretchY = st.second) }
                     },
-                    onColor = { editMenuOpen = false; colorPanelOpen = true },
-                    onReset = {
-                        liveStretch = null
-                        liveWeight = null
-                        WidgetColors.set(LOCK_CLOCK_COLOR_ID, true, null)
-                        WidgetColors.save(context, LOCK_CLOCK_COLOR_ID)
-                        LockScreenPreferences.update(context) { it.copy(clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f) }
-                    },
                     onDone = { editMode = false },
                 )
             }
             if (editMode && colorPanelOpen) {
-                WidgetColorPanel(forId = LOCK_CLOCK_COLOR_ID, onClose = { colorPanelOpen = false })
+                // The very same panel as the colour tile of a Home Screen widget, plus the thickness of the digits.
+                WidgetColorPanel(
+                    forId = LOCK_CLOCK_COLOR_ID,
+                    onClose = { colorPanelOpen = false },
+                    extra = { ink ->
+                        LockClockPanelExtras(
+                            ink = ink,
+                            weight = clockWeight,
+                            onWeightChange = { liveWeight = it },
+                            onWeightDone = {
+                                val w = liveWeight
+                                if (w != null) LockScreenPreferences.update(context) { it.copy(clockWeight = w) }
+                            },
+                            onReset = {
+                                liveStretch = null
+                                liveWeight = null
+                                WidgetColors.set(LOCK_CLOCK_COLOR_ID, true, null)
+                                WidgetColors.save(context, LOCK_CLOCK_COLOR_ID)
+                                LockScreenPreferences.update(context) { it.copy(clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f) }
+                            },
+                        )
+                    },
+                )
             }
                 }
             }
