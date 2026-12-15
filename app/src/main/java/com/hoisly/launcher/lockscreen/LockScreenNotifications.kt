@@ -6,8 +6,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,12 +17,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,23 +71,30 @@ fun LockFeed(
     listState: LazyListState = rememberLazyListState(),
     notificationStyle: String = "glass",
     onMusicExpand: (() -> Unit)? = null,
-    onSwipeUp: (() -> Unit)? = null,
     musicArtAlpha: Float = 1f,
     onMusicArtBounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
 ) {
-    val fadePx = 28.dp
+    var musicNotificationsVisible by remember(media?.key) { mutableStateOf(false) }
+    LaunchedEffect(media?.playing, media?.key) {
+        if (media?.playing != true) musicNotificationsVisible = false
+    }
     LazyColumn(
         state = listState,
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer { clip = false }
-            .pointerInput(onSwipeUp, expanded) {
-                var total = 0f
-                detectVerticalDragGestures(
-                    onDragEnd = { if (total < -42.dp.toPx()) onSwipeUp?.invoke(); total = 0f },
-                    onDragCancel = { total = 0f },
-                    onVerticalDrag = { change, amount -> total += amount },
-                )
+            .pointerInput(media?.playing, expanded, musicNotificationsVisible) {
+                if (media?.playing == true && !expanded && !musicNotificationsVisible && notifications.isNotEmpty()) {
+                    var dragTotal = 0f
+                    detectVerticalDragGestures(
+                        onVerticalDrag = { change, amount ->
+                            dragTotal += amount
+                            change.consume()
+                        },
+                        onDragEnd = { if (dragTotal < -72.dp.toPx()) musicNotificationsVisible = true },
+                        onDragCancel = { dragTotal = 0f },
+                    )
+                }
             },
         contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
         flingBehavior = androidx.compose.foundation.gestures.ScrollableDefaults.flingBehavior(),
@@ -95,15 +107,28 @@ fun LockFeed(
             }
         }
         if (notifications.isEmpty()) return@LazyColumn
+        // During playback, keep notifications hidden until an upward swipe. The first swipe
+        // reveals the collapsed stack; tapping that stack opens the full Notification Center.
+        if (media?.playing == true && !expanded && !musicNotificationsVisible) return@LazyColumn
         if (!expanded) {
-            item(key = "stack") {
-                CollapsedStack(notifications, onExpand = { onExpandedChange(true) }, compact = notificationStyle == "compact", modifier = Modifier.animateItem().scrollEdgeEffect(listState, "stack"))
+            item(key = "stack", contentType = "notification-stack") {
+                CollapsedStack(
+                    notifications,
+                    onExpand = { onExpandedChange(true) },
+                    compact = notificationStyle == "compact",
+                    modifier = Modifier.animateItem().scrollEdgeEffect(listState, "stack"),
+                )
             }
         } else {
-            item(key = "header") {
-                Row(Modifier.fillMaxWidth().animateItem().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Notification Center", color = Color.White, modifier = Modifier.weight(1f), style = TextStyle(fontFamily = LockRoundedFont, fontSize = 19.sp, fontWeight = FontWeight.SemiBold))
-                    Text("Show less", color = Color.White, modifier = Modifier.wallpaperGlass(RoundedCornerShape(50), tint = Color.White.copy(alpha = 0.15f)).clickable { onExpandedChange(false) }.padding(horizontal = 14.dp, vertical = 7.dp), style = TextStyle(fontFamily = LockRoundedFont, fontSize = 14.sp))
+            item(key = "header", contentType = "notification-header") {
+                Row(Modifier.fillMaxWidth().animateItem().padding(horizontal = 4.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Notification Center", color = Color.White, modifier = Modifier.weight(1f), style = TextStyle(fontFamily = LockRoundedFont, fontSize = 18.sp, fontWeight = FontWeight.SemiBold))
+                    Text(
+                        "Show less", color = Color.White,
+                        modifier = Modifier.wallpaperGlass(RoundedCornerShape(50), tint = Color.White.copy(alpha = 0.14f))
+                            .clickable { onExpandedChange(false) }.padding(horizontal = 14.dp, vertical = 7.dp),
+                        style = TextStyle(fontFamily = LockRoundedFont, fontSize = 13.sp),
+                    )
                 }
             }
             items(notifications, key = { it.key }, contentType = { "notif" }) { n ->
@@ -129,17 +154,17 @@ private fun Modifier.scrollEdgeEffect(state: LazyListState, key: Any): Modifier 
 
 @Composable
 private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, compact: Boolean, modifier: Modifier = Modifier) {
-    val behind = (items.size - 1).coerceAtMost(2)
+    val behind = (items.size - 1).coerceAtMost(3)
     Box(modifier.fillMaxWidth().padding(bottom = (behind * 9).dp).clickable(onClick = onExpand)) {
         // Ghost cards under the top one, each a bit narrower and lower, like the iOS stack.
         for (i in behind downTo 1) {
             Box(
                 Modifier.matchParentSize()
                     .graphicsLayer {
-                        translationY = (i * 7).dp.toPx()
-                        val s = 1f - 0.055f * i
+                        translationY = (i * 8).dp.toPx()
+                        val s = 1f - 0.045f * i
                         scaleX = s
-                        alpha = 0.62f - 0.08f * i
+                        alpha = 0.70f - 0.10f * i
                     }
                     .wallpaperGlass(CardShape, tint = Color.Black.copy(alpha = 0.12f + 0.025f * i), border = Color.White.copy(alpha = 0.14f)),
             )
@@ -165,21 +190,21 @@ fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: ((
         verticalAlignment = Alignment.Top,
     ) {
         val icon = item.appIcon
-        if (icon != null) Image(icon, null, Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)))
-        else Box(Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)).background(Color.White.copy(alpha = 0.25f)))
+        if (icon != null) Image(icon, null, Modifier.size(if (compact) 38.dp else 44.dp).clip(RoundedCornerShape(11.dp)))
+        else Box(Modifier.size(if (compact) 38.dp else 44.dp).clip(RoundedCornerShape(11.dp)).background(Color.White.copy(alpha = 0.25f)))
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     item.title.ifBlank { item.header.ifBlank { "Notification" } }, color = Color.White, modifier = Modifier.weight(1f),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.width(6.dp))
-                Text(relativeTime(item.time), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+                Text(relativeTime(item.time), color = Color.White.copy(alpha = 0.6f), fontSize = if (compact) 12.sp else 13.sp)
             }
             val body = item.text.ifBlank { item.header }
-            if (body.isNotBlank()) Text(body, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, lineHeight = 19.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (extraCount > 0) Text("$extraCount more notifications", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+            if (body.isNotBlank()) Text(body, color = Color.White.copy(alpha = 0.9f), fontSize = if (compact) 13.sp else 15.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (extraCount > 0) Text("$extraCount more notifications", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp))
         }
     }
 }

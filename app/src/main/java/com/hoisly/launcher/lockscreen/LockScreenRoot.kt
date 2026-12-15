@@ -196,7 +196,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val musicT = remember { Animatable(0f) }
     var musicArtBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     var musicBlur by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-    LaunchedEffect(musicFull) { musicT.animateTo(if (musicFull) 1f else 0f, spring(dampingRatio = 0.82f, stiffness = 260f)) }
+    LaunchedEffect(musicFull) { musicT.animateTo(if (musicFull) 1f else 0f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = 340f)) }
     LaunchedEffect(musicFull, wallpaper) {
         val src = wallpaper
         if (musicFull && src != null && musicBlur == null) musicBlur = withContext(Dispatchers.Default) { blurForGlass(src) }
@@ -600,12 +600,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 }
                 LockFeed(
                     media = if (prefs.showMusic) media else null,
-                    notifications = if (prefs.showNotifications && (media?.playing != true || expanded)) notifications else emptyList(),
+                    notifications = if (prefs.showNotifications) notifications else emptyList(),
                     expanded = expanded,
                     notificationStyle = prefs.notificationStyle,
                     onExpandedChange = { expanded = it },
                     onMusicExpand = { musicFull = !musicFull },
-                    onSwipeUp = { if (prefs.showNotifications && notifications.isNotEmpty()) expanded = true },
                     musicArtAlpha = 1f - musicT.value,
                     onMusicArtBounds = { r -> if (r != musicArtBounds && musicT.value == 0f) musicArtBounds = r },
                     modifier = Modifier.weight(1f).padding(horizontal = 12.dp),

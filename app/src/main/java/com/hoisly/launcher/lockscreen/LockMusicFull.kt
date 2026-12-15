@@ -4,22 +4,36 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,10 +43,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hoisly.launcher.controlcenter.MediaItem
+import com.hoisly.launcher.controlcenter.MediaRepo
+import kotlinx.coroutines.delay
+import android.os.SystemClock
 
 private fun lerpF(a: Float, b: Float, t: Float) = a + (b - a) * t
 
@@ -52,9 +72,18 @@ fun LockMusicFull(
     modifier: Modifier = Modifier,
 ) {
     if (item == null || t <= 0.001f || smallArt.isEmpty) return
+    var now by remember(item.key) { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(item.key, item.playing) {
+        while (item.playing) { now = SystemClock.elapsedRealtime(); delay(500L) }
+    }
     val density = LocalDensity.current
     BoxWithConstraints(
-        modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = t > 0.5f, onClick = onClose),
+        modifier.fillMaxSize().clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            enabled = t > 0.5f,
+            onClick = onClose,
+        ),
     ) {
         val screenW = with(density) { maxWidth.toPx() }
         val margin = with(density) { 22.dp.toPx() }
@@ -65,26 +94,79 @@ fun LockMusicFull(
         val x = lerpF(smallArt.left, bigX, t)
         val y = lerpF(smallArt.top, topY, t)
         val size = lerpF(smallArt.width, bigSize, t).coerceAtLeast(1f)
-        val radius = lerpF(13f, 28f, t.coerceIn(0f, 1f)).dp
-        // One-line clock (video: "23:45 | Th 7 21 thg 11").
+        val radius = lerpF(13f, 30f, t.coerceIn(0f, 1f)).dp
+        val alpha = ((t - 0.20f) / 0.80f).coerceIn(0f, 1f)
+
         Row(
             Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.systemBars).padding(top = 18.dp)
-                .graphicsLayer { alpha = ((t - 0.25f) / 0.75f).coerceIn(0f, 1f) },
-            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                .graphicsLayer { this.alpha = alpha },
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(clockText, color = Color.White, style = TextStyle(fontFamily = LockSfBold, fontSize = 26.sp))
             Box(Modifier.padding(horizontal = 12.dp).size(width = 1.dp, height = 22.dp).background(Color.White.copy(alpha = 0.5f)))
-            Text(dateText, color = Color.White.copy(alpha = 0.8f), style = TextStyle(fontFamily = LockSfBold, fontSize = 18.sp))
+            Text(dateText, color = Color.White.copy(alpha = 0.85f), style = TextStyle(fontFamily = LockSfBold, fontSize = 17.sp))
         }
+
         Box(
             Modifier.offset { IntOffset(x.toInt(), y.toInt()) }
                 .size(with(density) { size.toDp() })
-                .graphicsLayer { shadowElevation = 24f * t; shape = RoundedCornerShape(radius); clip = true }
+                .graphicsLayer { shadowElevation = 28f * t; shape = RoundedCornerShape(radius); clip = true }
                 .clip(RoundedCornerShape(radius))
                 .background(Color.White.copy(alpha = 0.16f))
-                .clickable(onClick = onClose),
+                .clickable(enabled = t > 0.7f, onClick = onClose),
         ) {
             item.art?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         }
+
+        // The expanded player content fades/slides in after the cover reaches its large position.
+        Column(
+            Modifier.offset { IntOffset(0, (y + size + with(density) { 22.dp.toPx() }).toInt()) }
+                .fillMaxWidth().padding(horizontal = 34.dp)
+                .graphicsLayer { this.alpha = alpha; translationY = (1f - alpha) * 18.dp.toPx() },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(item.title.ifBlank { "Now Playing" }, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center, style = TextStyle(fontFamily = LockSfBold, fontSize = 21.sp, fontWeight = FontWeight.Bold))
+            Spacer(Modifier.height(5.dp))
+            Text(item.artist.ifBlank { item.pkg }, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center, style = TextStyle(fontFamily = LockSfBold, fontSize = 16.sp))
+            Spacer(Modifier.height(22.dp))
+            val duration = item.duration.coerceAtLeast(0L)
+            val position = item.positionAt(now).coerceIn(0L, if (duration > 0L) duration else Long.MAX_VALUE)
+            val fraction = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(playerTime(position), color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp)
+                Box(Modifier.weight(1f).padding(horizontal = 10.dp).height(5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f))) {
+                    Box(Modifier.fillMaxWidth(fraction).height(5.dp).clip(CircleShape).background(Color.White))
+                }
+                Text("-${playerTime((duration - position).coerceAtLeast(0L))}", color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp)
+            }
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                PlayerControl(Icons.Rounded.FastRewind, 32.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.PREV) }
+                PlayerControl(if (item.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 54.dp, prominent = true) {
+                    MediaRepo.command(item.token, if (item.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY)
+                }
+                PlayerControl(Icons.Rounded.FastForward, 32.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.NEXT) }
+            }
+        }
     }
+}
+
+@Composable
+private fun PlayerControl(icon: androidx.compose.ui.graphics.vector.ImageVector, size: androidx.compose.ui.unit.Dp, prominent: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier.size(if (prominent) 68.dp else 54.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(size))
+    }
+}
+
+private fun playerTime(ms: Long): String {
+    val total = (ms / 1000L).coerceAtLeast(0L)
+    return "%d:%02d".format(total / 60L, total % 60L)
 }
