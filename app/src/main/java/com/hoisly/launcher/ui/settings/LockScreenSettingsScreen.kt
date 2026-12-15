@@ -180,28 +180,6 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
         }
         item {
             SettingsCard {
-                NavRow(
-                    Icons.Rounded.Image,
-                    if (hasLayer) "Ganti PNG transparan" else "Pilih PNG transparan",
-                    value = if (hasLayer) "Terpasang" else "Belum ada",
-                    onClick = { pickLayer.launch("image/*") },
-                )
-                if (hasLayer) {
-                    NavRow(Icons.Rounded.Delete, "Hapus PNG transparan", onClick = {
-                        LockSubjectLayer.remove(context)
-                        layerMessage = "PNG dihapus."
-                    })
-                }
-            }
-            SectionFooter(
-                "Depth effect (jam di belakang objek): pilih PNG berlatar transparan, yaitu objek dari wallpaper yang sama " +
-                    "(orang, mobil, dll.) hasil cutout, dengan proporsi gambar yang sama seperti wallpaper. PNG tampil di depan jam " +
-                    "dan langsung menghilang saat layar kunci di-swipe ke atas." +
-                    if (layerMessage.isNotEmpty()) "\n\n$layerMessage" else "",
-            )
-        }
-        item {
-            SettingsCard {
                 androidx.compose.material3.Text(
                     "Keamanan PIN Hoisly",
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

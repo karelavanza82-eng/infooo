@@ -36,6 +36,13 @@ import androidx.compose.ui.window.DialogWindowProvider
 
 /** Id under which the lock-screen clock keeps its colour (edit mode of the lock screen). */
 internal const val LOCK_CLOCK_COLOR_ID = "lock_clock"
+/** Same idea for the other lock-screen elements: date, left widget, right shortcuts / hello. */
+internal const val LOCK_DATE_COLOR_ID = "lock_date"
+internal const val LOCK_WIDGET_COLOR_ID = "lock_widget"
+internal const val LOCK_SHORTCUT_COLOR_ID = "lock_shortcut"
+
+/** Lock-screen elements have no card, only their text / glyphs take a colour. */
+internal fun isLockColorId(id: String) = id.startsWith("lock_")
 
 /** Own card and text colour of each placed widget, stored by widget id. Changes show on the home screen at once. */
 internal object WidgetColors {
@@ -78,7 +85,7 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
     val context = LocalContext.current
     val wallpaper = rememberWallpaperTint()
     // The lock-screen clock has no card, only its digits take a colour: open straight on the text tab.
-    var textTarget by remember(id) { mutableStateOf(id == LOCK_CLOCK_COLOR_ID) }
+    var textTarget by remember(id) { mutableStateOf(isLockColorId(id)) }
     var darkPanel by remember(id) { mutableStateOf(false) }
     val ink = if (darkPanel) Color.White else Color(0xFF3A3A3C)
 
@@ -127,9 +134,9 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
                 Row {
                     // The lock-screen clock has no card: a "Background" tab would change a colour nobody draws,
                     // so it only offers the one tab that really colours the digits.
-                    val tabs = if (id == LOCK_CLOCK_COLOR_ID) listOf("Teks") else listOf("Background", "Teks")
+                    val tabs = if (isLockColorId(id)) listOf("Teks") else listOf("Background", "Teks")
                     tabs.forEachIndexed { tabIndex, label ->
-                        val index = if (id == LOCK_CLOCK_COLOR_ID) 1 else tabIndex
+                        val index = if (isLockColorId(id)) 1 else tabIndex
                         val selected = textTarget == (index == 1)
                         Text(
                             label,

@@ -1,7 +1,9 @@
 package com.hoisly.launcher.lockscreen
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -32,6 +34,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -99,6 +102,11 @@ internal fun LockEditOverlay(
     shortcutsBounds: Rect,
     topInset: Dp,
     onClockTap: () -> Unit,
+    onClockHold: () -> Unit,
+    onDateTap: () -> Unit,
+    onWidgetsTap: () -> Unit,
+    onShortcutsTap: () -> Unit,
+    depthTile: (@Composable () -> Unit)? = null,
     onResizeStart: () -> Unit,
     onResize: (Float, Float) -> Unit,
     onResizeEnd: () -> Unit,
@@ -117,6 +125,11 @@ internal fun LockEditOverlay(
     val widgets by rememberUpdatedState(widgetsBounds)
     val shortcuts by rememberUpdatedState(shortcutsBounds)
     val clockTap by rememberUpdatedState(onClockTap)
+    val clockHold by rememberUpdatedState(onClockHold)
+    val dateTap by rememberUpdatedState(onDateTap)
+    val widgetsTap by rememberUpdatedState(onWidgetsTap)
+    val shortcutsTap by rememberUpdatedState(onShortcutsTap)
+    val holdMs = LocalViewConfiguration.current.longPressTimeoutMillis
     val resizeStart by rememberUpdatedState(onResizeStart)
     val resize by rememberUpdatedState(onResize)
     val resizeEnd by rememberUpdatedState(onResizeEnd)
@@ -144,15 +157,22 @@ internal fun LockEditOverlay(
                         }
                         resizeEnd()
                     } else {
-                        val up = waitForUpOrCancellation()
-                        if (up != null) {
+                        val at = down.position
+                        val onClock = !c.isEmpty && c.inflate(framePad).contains(at)
+                        // Holding the clock opens the depth tile; a quick tap on it opens the colour tile.
+                        var timedOut = true
+                        val up = if (onClock) withTimeoutOrNull(holdMs) { waitForUpOrCancellation().also { timedOut = false } } else waitForUpOrCancellation()
+                        if (onClock && timedOut) {
+                            // timed out with the finger still down = long press
+                            clockHold()
+                            waitForUpOrCancellation()
+                        } else if (up != null) {
                             up.consume()
-                            val at = down.position
                             when {
-                                !c.isEmpty && c.inflate(framePad).contains(at) -> clockTap()
-                                !date.isEmpty && date.inflate(framePad).contains(at) -> Unit
-                                !widgets.isEmpty && widgets.inflate(framePad).contains(at) -> Unit
-                                !shortcuts.isEmpty && shortcuts.inflate(framePad).contains(at) -> Unit
+                                onClock -> clockTap()
+                                !date.isEmpty && date.inflate(framePad).contains(at) -> dateTap()
+                                !widgets.isEmpty && widgets.inflate(framePad).contains(at) -> widgetsTap()
+                                !shortcuts.isEmpty && shortcuts.inflate(framePad).contains(at) -> shortcutsTap()
                                 else -> done()
                             }
                         }
@@ -206,6 +226,7 @@ internal fun LockEditOverlay(
         ) {
             Text("Selesai", color = Tokens.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
+        depthTile?.invoke()
     }
 }
 
@@ -244,6 +265,61 @@ internal fun LockClockPanelExtras(ink: Color, weight: Float, onWeightChange: (Fl
         Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
             Text("Tipis", color = ink.copy(alpha = 0.7f), fontSize = 12.sp)
             Text("Tebal", color = ink.copy(alpha = 0.7f), fontSize = 12.sp)
+        }
+    }
+}
+
+
+/**
+ * The small "Depth Effect" tile that appears when the clock is HELD in edit mode: a long, rounded, blurred bar with no
+ * base colour (just the global glass). Switching it on puts the clock BEHIND the wallpaper's subject; the subject is
+ * cut out automatically, nothing to pick or prepare by hand.
+ */
+@Composable
+internal fun LockDepthTile(enabled: Boolean, busy: Boolean, failed: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .height(46.dp)
+            .glass(androidx.compose.foundation.shape.RoundedCornerShape(16.dp), tint = Color.Transparent, profile = GlassProfile.Tile)
+            .clickable { onToggle() }
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
+    ) {
+        Text("Depth Effect", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            when {
+                busy -> "Memproses…"
+                failed -> "Gagal, ketuk lagi"
+                enabled -> "Aktif"
+                else -> "Mati"
+            },
+            color = Color.White.copy(alpha = if (enabled && !busy) 1f else 0.65f),
+            fontSize = 13.sp,
+        )
+    }
+}
+
+/** Options of the left widget in its colour tile: info card or one of the round rings. */
+@Composable
+internal fun LockWidgetKindExtras(ink: Color, kind: String, onKind: (String) -> Unit) {
+    val items = listOf("info" to "Info device", "ring_battery" to "Ring baterai", "ring_storage" to "Ring disk", "ring_day" to "Ring hari")
+    Column(Modifier.fillMaxWidth()) {
+        Text("Jenis widget", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            items.forEach { (id, label) ->
+                val sel = id == kind
+                Text(
+                    label, color = if (sel) Color(0xFF1C1C1E) else ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .background(if (sel) Color.White else ink.copy(alpha = 0.12f))
+                        .clickable { onKind(id) }
+                        .padding(vertical = 8.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
         }
     }
 }

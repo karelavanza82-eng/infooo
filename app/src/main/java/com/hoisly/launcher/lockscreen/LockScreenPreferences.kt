@@ -73,6 +73,10 @@ data class LockScreenPreferences(
     /** Edit mode: finger-resized clock. 1 = the original size; width and height are stretched independently. */
     val clockStretchX: Float = 1f,
     val clockStretchY: Float = 1f,
+    /** Edit mode (hold the clock): the clock passes BEHIND the wallpaper's subject (cut out automatically). */
+    val clockDepth: Boolean = false,
+    /** Edit mode (tap the left widget): info | ring_battery | ring_storage | ring_day. */
+    val lockWidgetKind: String = "info",
 ) {
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
@@ -83,6 +87,7 @@ data class LockScreenPreferences(
         clockWeight = clockWeight.coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT),
         clockStretchX = clockStretchX.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         clockStretchY = clockStretchY.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
+        lockWidgetKind = lockWidgetKind.takeIf { it in setOf("info", "ring_battery", "ring_storage", "ring_day") } ?: "info",
         preset = LockPreset.from(preset).id,
         ownerName = ownerName.take(MAX_LOCK_TEXT),
         bannerText = bannerText.take(MAX_LOCK_TEXT),
@@ -131,6 +136,8 @@ data class LockScreenPreferences(
         private const val KEY_CLOCK_WEIGHT = "clock_weight_v1"
         private const val KEY_CLOCK_STRETCH_X = "clock_stretch_x_v1"
         private const val KEY_CLOCK_STRETCH_Y = "clock_stretch_y_v1"
+        private const val KEY_CLOCK_DEPTH = "clock_depth_v1"
+        private const val KEY_WIDGET_KIND = "lock_widget_kind_v1"
         private const val LEGACY_KEY_PIN_HASH = "hoisly_pin_hash"
 
         private val mutable = MutableStateFlow(LockScreenPreferences())
@@ -193,6 +200,8 @@ data class LockScreenPreferences(
                 clockWeight = p.getFloat(KEY_CLOCK_WEIGHT, d.clockWeight),
                 clockStretchX = p.getFloat(KEY_CLOCK_STRETCH_X, d.clockStretchX),
                 clockStretchY = p.getFloat(KEY_CLOCK_STRETCH_Y, d.clockStretchY),
+                clockDepth = p.getBoolean(KEY_CLOCK_DEPTH, d.clockDepth),
+                lockWidgetKind = p.getString(KEY_WIDGET_KIND, d.lockWidgetKind) ?: d.lockWidgetKind,
             ).normalized()
             // The Hoisly-only PIN was removed: drop any stored hash.
             if (p.contains(LEGACY_KEY_PIN_HASH) || p.contains(LEGACY_KEY_SHIZUKU_LOCK)) {
@@ -252,6 +261,8 @@ data class LockScreenPreferences(
                 .putFloat(KEY_CLOCK_WEIGHT, n.clockWeight)
                 .putFloat(KEY_CLOCK_STRETCH_X, n.clockStretchX)
                 .putFloat(KEY_CLOCK_STRETCH_Y, n.clockStretchY)
+                .putBoolean(KEY_CLOCK_DEPTH, n.clockDepth)
+                .putString(KEY_WIDGET_KIND, n.lockWidgetKind)
                 .apply()
         }
     }

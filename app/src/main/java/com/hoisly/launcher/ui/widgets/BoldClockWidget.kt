@@ -86,7 +86,7 @@ internal fun BoldClockWidget(entry: WidgetEntry) {
             },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        LockDate(dateText)
+        LockDate(dateText, lockColor = false)
         Spacer(Modifier.height(4.dp))
         GlassClock(
             text = parts.text,

@@ -132,34 +132,6 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
         }
         item {
             SettingsCard {
-                NavRow(
-                    Icons.Rounded.Image,
-                    if (hasSubject) "Ganti PNG transparan" else "Pilih PNG transparan",
-                    value = when {
-                        hasSubject -> "Terpasang"
-                        nc.wallpaperVersion == 0L && LockSubjectLayer.exists(context) -> "Ikut Lock Screen"
-                        else -> "Belum ada"
-                    },
-                    onClick = { pickSubject.launch("image/*") },
-                )
-                if (hasSubject) {
-                    NavRow(Icons.Rounded.Delete, "Hapus PNG transparan", onClick = {
-                        NotificationCenterSubject.remove(context)
-                        subjectMessage = "PNG dihapus."
-                    })
-                }
-            }
-            SectionFooter(
-                "Depth effect (jam di belakang objek), manual: Hoisly tidak menghapus background sendiri. Hapus background " +
-                    "gambar wallpaper Notification Center di aplikasi lain, simpan sebagai PNG transparan dengan proporsi gambar yang " +
-                    "sama seperti wallpaper, lalu pilih di sini. PNG tampil di depan jam saat panel terbuka penuh dan langsung " +
-                    "hilang begitu panel ditarik ke atas. Memasang wallpaper Notification Center baru menghapus PNG lama. " +
-                    "Tanpa wallpaper sendiri, Notification Center memakai PNG depth Lock Screen." +
-                    if (subjectMessage.isNotEmpty()) "\n\n$subjectMessage" else "",
-            )
-        }
-        item {
-            SettingsCard {
                 SliderRow(
                     title = "Posisi jam (naik / turun)",
                     value = nc.clockOffsetY,

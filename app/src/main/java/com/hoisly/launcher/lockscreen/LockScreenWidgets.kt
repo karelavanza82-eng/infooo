@@ -69,6 +69,9 @@ import androidx.compose.ui.unit.sp
 import com.hoisly.launcher.R
 import com.hoisly.launcher.controlcenter.MediaItem
 import com.hoisly.launcher.controlcenter.MediaRepo
+import com.hoisly.launcher.ui.widgets.LOCK_SHORTCUT_COLOR_ID
+import com.hoisly.launcher.ui.widgets.LOCK_WIDGET_COLOR_ID
+import com.hoisly.launcher.ui.widgets.WidgetColors
 import kotlinx.coroutines.delay
 
 /** Inter Bold — the music widget font of the KLCK preset. */
@@ -250,29 +253,71 @@ private val TIKTOK_PACKAGES = listOf("com.ss.android.ugc.trill", "com.zhiliaoapp
 @Composable
 fun LockBatteryStrip(level: Int, charging: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val ink = WidgetColors.text(LOCK_WIDGET_COLOR_ID) ?: Color.White
     val name = remember { deviceTypeName(context) }
     val fraction = if (level < 0) 0f else (level / 100f).coerceIn(0f, 1f)
     val fill = when {
         charging -> Color(0xFF4CD964)
         level in 0..19 -> Color(0xFFFF453A)
-        else -> Color.White
+        else -> ink
     }
     Column(modifier.width(150.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IPhoneGlyph(Color.White, Modifier.size(17.dp))
+            IPhoneGlyph(ink, Modifier.size(17.dp))
             Spacer(Modifier.width(6.dp))
             Text(
-                if (level < 0) "—" else "$level%", color = Color.White, maxLines = 1,
+                if (level < 0) "—" else "$level%", color = ink, maxLines = 1,
                 style = TextStyle(fontFamily = LockSfMedium, fontSize = 20.sp, lineHeight = 22.sp, letterSpacing = (-0.3).sp),
             )
         }
         Text(
-            name, color = Color.White.copy(alpha = 0.92f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            name, color = ink.copy(alpha = 0.92f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = TextStyle(fontFamily = LockSfMedium, fontSize = 17.sp, lineHeight = 21.sp, letterSpacing = (-0.3).sp),
         )
         Spacer(Modifier.height(7.dp))
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.28f))) {
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(ink.copy(alpha = 0.28f))) {
             Box(Modifier.fillMaxWidth(fraction).height(6.dp).clip(CircleShape).background(fill))
+        }
+    }
+}
+
+
+/**
+ * Round lock-screen widgets (iOS "circular" accessory style): a ring with a value in the middle.
+ * [kind]: ring_battery (charge), ring_storage (used internal storage), ring_day (how much of today has passed).
+ */
+@Composable
+fun LockRingWidget(kind: String, level: Int, charging: Boolean, modifier: Modifier = Modifier) {
+    val ink = WidgetColors.text(LOCK_WIDGET_COLOR_ID) ?: Color.White
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(kind) { while (true) { now = System.currentTimeMillis(); delay(30_000L) } }
+    val (fraction, label) = remember(kind, level, now) {
+        when (kind) {
+            "ring_storage" -> {
+                val st = runCatching { android.os.StatFs(android.os.Environment.getDataDirectory().path) }.getOrNull()
+                val f = if (st == null || st.blockCountLong <= 0L) 0f else 1f - st.availableBlocksLong.toFloat() / st.blockCountLong
+                f.coerceIn(0f, 1f) to "Disk"
+            }
+            "ring_day" -> {
+                val c = java.util.Calendar.getInstance().apply { timeInMillis = now }
+                val minutes = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+                (minutes / 1440f).coerceIn(0f, 1f) to "Hari"
+            }
+            else -> (if (level < 0) 0f else level / 100f) to (if (charging) "Cas" else "Baterai")
+        }
+    }
+    val ringColor = if (kind == "ring_battery" && charging) Color(0xFF4CD964) else ink
+    Box(modifier.size(64.dp).wallpaperGlass(CircleShape, tint = Color.Black.copy(alpha = 0.18f), border = Color.White.copy(alpha = 0.20f)), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(58.dp)) {
+            val w = 4.dp.toPx()
+            val inset = w / 2f
+            val arcSize = Size(size.width - w, size.height - w)
+            drawArc(ink.copy(alpha = 0.22f), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(w))
+            drawArc(ringColor, -90f, 360f * fraction, false, Offset(inset, inset), arcSize, style = Stroke(w, cap = StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("${(fraction * 100).toInt()}", color = ink, style = TextStyle(fontFamily = LockSfBold, fontSize = 19.sp, lineHeight = 20.sp))
+            Text(label, color = ink.copy(alpha = 0.8f), style = TextStyle(fontFamily = LockSfMedium, fontSize = 9.sp, lineHeight = 10.sp))
         }
     }
 }
@@ -289,18 +334,19 @@ fun LockAppShortcuts(
     app1: String = "",
     app2: String = "",
 ) {
+    val ink = WidgetColors.text(LOCK_SHORTCUT_COLOR_ID)
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (app1.isBlank()) AppGlassButton(R.drawable.lock_ic_spotify) { onOpen(SPOTIFY_PACKAGES) }
+        if (app1.isBlank()) AppGlassButton(R.drawable.lock_ic_spotify, ink) { onOpen(SPOTIFY_PACKAGES) }
         else LockCustomAppButton(app1, 34.dp) { onOpen(listOf(app1)) }
-        if (app2.isBlank()) AppGlassButton(R.drawable.lock_ic_tiktok) { onOpen(TIKTOK_PACKAGES) }
+        if (app2.isBlank()) AppGlassButton(R.drawable.lock_ic_tiktok, ink) { onOpen(TIKTOK_PACKAGES) }
         else LockCustomAppButton(app2, 34.dp) { onOpen(listOf(app2)) }
     }
 }
 
 /** App logo without a circle (see [LockAppLogo]): flat white in Frosted mode, a liquid-glass logo in Liquid mode. */
 @Composable
-private fun AppGlassButton(glyph: Int, onClick: () -> Unit) {
-    LockAppLogo(glyph, height = 34.dp, onClick = onClick)
+private fun AppGlassButton(glyph: Int, ink: Color?, onClick: () -> Unit) {
+    LockAppLogo(glyph, height = 34.dp, onClick = onClick, tintColor = ink)
 }
 
 // ---------------------------------------------------------------- bottom controls
@@ -324,6 +370,8 @@ fun LockBottomControls(
     shortcutApp1: String = "",
     shortcutApp2: String = "",
     showBattery: Boolean = true,
+    /** info (default battery strip) or one of the round ring widgets, see [LockRingWidget]. */
+    widgetKind: String = "info",
     /** Double tap on the home bar: opens the lock-screen edit mode. */
     onHomeBarDoubleTap: () -> Unit = {},
     /** Where the widget (left) and the shortcut / hello widget (right) are on screen, for the edit-mode frames. */
@@ -335,9 +383,13 @@ fun LockBottomControls(
             Modifier.fillMaxWidth().padding(horizontal = 22.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom,
         ) {
-            if (showBattery) LockBatteryStrip(batteryLevel, charging, Modifier.onGloballyPositioned { onWidgetsBounds(it.boundsInRoot()) })
+            if (showBattery && widgetKind == "info") LockBatteryStrip(batteryLevel, charging, Modifier.onGloballyPositioned { onWidgetsBounds(it.boundsInRoot()) })
+            else if (showBattery) LockRingWidget(widgetKind, batteryLevel, charging, Modifier.onGloballyPositioned { onWidgetsBounds(it.boundsInRoot()) })
             else Spacer(Modifier)
-            if (showHello) LockHelloWidget(Modifier.padding(end = 4.dp, bottom = 2.dp).onGloballyPositioned { onShortcutsBounds(it.boundsInRoot()) })
+            if (showHello) LockHelloWidget(
+                Modifier.padding(end = 4.dp, bottom = 2.dp).onGloballyPositioned { onShortcutsBounds(it.boundsInRoot()) },
+                color = WidgetColors.text(LOCK_SHORTCUT_COLOR_ID) ?: Color.White,
+            )
             else LockAppShortcuts(
                 onOpenApp,
                 modifier = Modifier.onGloballyPositioned { onShortcutsBounds(it.boundsInRoot()) },

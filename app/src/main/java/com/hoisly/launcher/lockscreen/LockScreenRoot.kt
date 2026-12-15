@@ -100,6 +100,9 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.hoisly.launcher.ui.home.UnlockMotion
 import com.hoisly.launcher.ui.widgets.LOCK_CLOCK_COLOR_ID
+import com.hoisly.launcher.ui.widgets.LOCK_DATE_COLOR_ID
+import com.hoisly.launcher.ui.widgets.LOCK_SHORTCUT_COLOR_ID
+import com.hoisly.launcher.ui.widgets.LOCK_WIDGET_COLOR_ID
 import com.hoisly.launcher.ui.widgets.WidgetColorPanel
 import com.hoisly.launcher.ui.widgets.WidgetColors
 import kotlinx.coroutines.Dispatchers
@@ -219,6 +222,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     // Only the clock can be customised for now: its size (finger drag on the corner handle), thickness and colour.
     var editMode by remember { mutableStateOf(false) }
     var colorPanelOpen by remember { mutableStateOf(false) }
+    // Colour tile of another element (date / left widget / right shortcuts) and the small depth tile (hold the clock).
+    var otherPanel by remember { mutableStateOf<String?>(null) }
+    var depthTileOpen by remember { mutableStateOf(false) }
+    var depthBusy by remember { mutableStateOf(false) }
+    var depthFailed by remember { mutableStateOf(false) }
     var dateBounds by remember { mutableStateOf(Rect.Zero) }
     var widgetsBounds by remember { mutableStateOf(Rect.Zero) }
     var shortcutsBounds by remember { mutableStateOf(Rect.Zero) }
@@ -230,9 +238,21 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     LaunchedEffect(prefs.clockWeight) { liveWeight = null }
     LaunchedEffect(Unit) { WidgetColors.load(context) }
     LaunchedEffect(exiting, showPinGate, aodActive) {
-        if (exiting || showPinGate || aodActive) { editMode = false; colorPanelOpen = false }
+        if (exiting || showPinGate || aodActive) { editMode = false; colorPanelOpen = false; otherPanel = null; depthTileOpen = false }
     }
-    LaunchedEffect(editMode) { if (!editMode) colorPanelOpen = false }
+    LaunchedEffect(editMode) { if (!editMode) { colorPanelOpen = false; otherPanel = null; depthTileOpen = false } }
+    // Depth effect: when it is on and there is no cut-out for the current wallpaper (new wallpaper, first time),
+    // the wallpaper's subject is cut out automatically.
+    LaunchedEffect(prefs.clockDepth, wallpaper, subjectLayer) {
+        val wp = wallpaper
+        if (prefs.clockDepth && wp != null && !LockSubjectLayer.exists(context)) {
+            depthBusy = true
+            val ok = LockSubjectCutout.generate(context, wp.asAndroidBitmap())
+            depthBusy = false
+            depthFailed = !ok
+            if (!ok) LockScreenPreferences.update(context) { it.copy(clockDepth = false) }
+        }
+    }
     LaunchedEffect(Unit) {
         while (true) {
             currentTime = LocalDateTime.now()
@@ -577,6 +597,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         shortcutApp1 = prefs.shortcutApp1,
                         shortcutApp2 = prefs.shortcutApp2,
                         showBattery = prefs.showWidgets,
+                        widgetKind = prefs.lockWidgetKind,
                         onHomeBarDoubleTap = { if (exit == null && lift == 0f) editMode = true },
                         onWidgetsBounds = { r -> if (r != widgetsBounds) widgetsBounds = r },
                         onShortcutsBounds = { r -> if (r != shortcutsBounds) shortcutsBounds = r },
@@ -598,7 +619,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // behind it. Only inside the clock's own rectangle (widgets and notifications stay in front). It fades out
             // as soon as the sheet is pulled up and during the unlock animation, so it never follows the swipe.
             val layer = subjectLayer
-            if (layer != null && !clockBounds.isEmpty) {
+            if (prefs.clockDepth && layer != null && !clockBounds.isEmpty) {
                 val fadeDistance = with(LocalDensity.current) { 24.dp.toPx() }
                 SubjectLayerForeground(
                     layer,
@@ -614,7 +635,24 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     widgetsBounds = widgetsBounds,
                     shortcutsBounds = shortcutsBounds,
                     topInset = maxOf(reportedTop, LOCK_TOP_SAFE_DP.dp) + 4.dp,
-                    onClockTap = { colorPanelOpen = true },
+                    onClockTap = { otherPanel = null; depthTileOpen = false; colorPanelOpen = true },
+                    onClockHold = { colorPanelOpen = false; otherPanel = null; depthFailed = false; depthTileOpen = true },
+                    onDateTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = LOCK_DATE_COLOR_ID },
+                    onWidgetsTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = LOCK_WIDGET_COLOR_ID },
+                    onShortcutsTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = LOCK_SHORTCUT_COLOR_ID },
+                    depthTile = if (depthTileOpen) ({
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                            val density = LocalDensity.current
+                            LockDepthTile(
+                                enabled = prefs.clockDepth, busy = depthBusy, failed = depthFailed,
+                                onToggle = {
+                                    depthFailed = false
+                                    LockScreenPreferences.update(context) { it.copy(clockDepth = !it.clockDepth) }
+                                },
+                                modifier = Modifier.padding(top = with(density) { (clockBounds.bottom).toDp() } + 14.dp),
+                            )
+                        }
+                    }) else null,
                     onResizeStart = { resizeStartSize = clockSize },
                     onResize = { dx, dy ->
                         liveStretch = LockClockLayout.stretchAfterDrag(
@@ -654,6 +692,18 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     },
                 )
             }
+                if (editMode && otherPanel != null) {
+                    val target = otherPanel!!
+                    WidgetColorPanel(
+                        forId = target,
+                        onClose = { otherPanel = null },
+                        extra = if (target == LOCK_WIDGET_COLOR_ID) ({ ink ->
+                            LockWidgetKindExtras(ink, prefs.lockWidgetKind) { kind ->
+                                LockScreenPreferences.update(context) { it.copy(lockWidgetKind = kind) }
+                            }
+                        }) else null,
+                    )
+                }
                 }
             }
             }

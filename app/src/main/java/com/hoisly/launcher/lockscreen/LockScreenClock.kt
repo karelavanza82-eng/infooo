@@ -319,12 +319,14 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 
 /** "Senin, 2 Nov" above the clock, SF Pro Rounded, white at 74 % like the preset. */
 @Composable
-fun LockDate(text: String, modifier: Modifier = Modifier, fontRes: Int = R.font.hoisly_lock_date) {
+fun LockDate(text: String, modifier: Modifier = Modifier, fontRes: Int = R.font.hoisly_lock_date, lockColor: Boolean = true) {
     val selectedFont = remember(fontRes) { FontFamily(Font(fontRes)) }
+    // The colour picked in the lock-screen edit mode (shared by the lock screen and the Notification Center).
+    val picked = if (lockColor) com.hoisly.launcher.ui.widgets.WidgetColors.text(com.hoisly.launcher.ui.widgets.LOCK_DATE_COLOR_ID) else null
     Text(
         text,
         modifier = modifier,
-        color = Color.White.copy(alpha = 0.74f),
+        color = picked ?: Color.White.copy(alpha = 0.74f),
         style = TextStyle(fontFamily = selectedFont, fontSize = 20.sp, textAlign = TextAlign.Center),
         maxLines = 1,
     )

@@ -30,6 +30,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
+import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -234,5 +240,32 @@ object SubjectSolidify {
             px[i] = if (a >= 12) (px[i] and 0x00FFFFFF) or (0xFF shl 24) else 0
         }
         return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+    }
+}
+
+
+/**
+ * Automatic subject cut-out for the depth effect: the wallpaper's foreground (person, car, mountain...) is separated
+ * on the device by Google's subject segmentation and stored as the depth layer, so the user never has to cut anything
+ * out by hand. The result has the same proportions as the wallpaper, so it lines up exactly.
+ */
+object LockSubjectCutout {
+    suspend fun generate(context: Context, wallpaper: Bitmap): Boolean = withContext(Dispatchers.Default) {
+        runCatching {
+            val soft = if (wallpaper.config == Bitmap.Config.ARGB_8888 && !wallpaper.isRecycled) wallpaper
+            else wallpaper.copy(Bitmap.Config.ARGB_8888, false)
+            val segmenter = SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundBitmap().build())
+            try {
+                val result = suspendCancellableCoroutine<com.google.mlkit.vision.segmentation.subject.SubjectSegmentationResult> { cont ->
+                    segmenter.process(InputImage.fromBitmap(soft, 0))
+                        .addOnSuccessListener { cont.resume(it) }
+                        .addOnFailureListener { cont.resumeWithException(it) }
+                }
+                val foreground = result.foregroundBitmap ?: return@runCatching false
+                LockSubjectLayer.save(context, foreground)
+            } finally {
+                segmenter.close()
+            }
+        }.getOrDefault(false)
     }
 }

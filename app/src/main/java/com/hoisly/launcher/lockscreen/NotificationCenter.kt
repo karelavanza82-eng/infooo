@@ -55,6 +55,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import com.hoisly.launcher.ui.widgets.LOCK_CLOCK_COLOR_ID
+import com.hoisly.launcher.ui.widgets.WidgetColors
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -786,6 +788,7 @@ private fun NotificationCenterContent(
         }
     }
     LaunchedEffect(notifications.size) { if (notifications.size <= 1) expanded = false }
+    LaunchedEffect(Unit) { WidgetColors.load(context) }
 
     val clock = remember(currentTime.hour, currentTime.minute, prefs.is24Hour) { clockParts(currentTime.hour, currentTime.minute, is24Hour = true) }
     val dateText = remember(currentTime.toLocalDate(), prefs.datePattern) {
@@ -800,6 +803,7 @@ private fun NotificationCenterContent(
     // The depth-effect PNG only shows while the sheet is completely open (it must not follow the pull).
     val subjectAlpha by remember(state) { derivedStateOf { if (state.fraction >= 0.995f) 1f else 0f } }
 
+    val ncClockColor = WidgetColors.text(LOCK_CLOCK_COLOR_ID) ?: lockClockTint(lockPrefs.clockTint)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val screenHeight = maxHeight
         // The wallpaper and its dark gradient are drawn by NotificationCenterSheet, under the glass plate (see there).
@@ -832,19 +836,34 @@ private fun NotificationCenterContent(
                         prefs.clockBrightness,
                         Modifier.fillMaxWidth().height(if (landscape) 96.dp else 124.dp).padding(vertical = 8.dp).then(clockModifier),
                         fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock),
-                        tint = lockClockTint(prefs.clockTint),
+                        tint = ncClockColor,
+                        weight = lockPrefs.clockWeight,
                     )
                 } else {
                     val clockHeight = if (landscape) 150.dp
                     else screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION * (if (expanded) (0.24f / 0.36f) else 1f)
-                    GlassClock(
-                        clock.text, prefs.clockBrightness,
-                        Modifier.fillMaxWidth(if (landscape) 0.9f else DEFAULT_CLOCK_WIDTH_FRACTION)
-                            .height(clockHeight)
-                            .then(clockModifier),
-                        fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock),
-                        tint = lockClockTint(prefs.clockTint),
+                    // Same size, thickness and colour as the lock screen (edit mode there changes both).
+                    val ncFontId = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock)
+                    val ncInk = rememberClockInk(clock.text, ncFontId, lockPrefs.clockWeight)
+                    val ncDensity = LocalDensity.current
+                    val ncBaseW = with(ncDensity) { (maxWidth * (if (landscape) 0.9f else DEFAULT_CLOCK_WIDTH_FRACTION)).toPx() }
+                    val ncBaseH = with(ncDensity) { clockHeight.toPx() }
+                    val ncSize = LockClockLayout.size(
+                        ncBaseW, ncBaseH, ncInk.first, ncInk.second,
+                        lockPrefs.clockStretchX, lockPrefs.clockStretchY,
+                        with(ncDensity) { maxWidth.toPx() }, with(ncDensity) { screenHeight.toPx() * 0.62f },
                     )
+                    Box(Modifier.fillMaxWidth().height(with(ncDensity) { maxOf(ncBaseH, ncSize.second).toDp() }), contentAlignment = Alignment.TopCenter) {
+                        GlassClock(
+                            clock.text, prefs.clockBrightness,
+                            Modifier.size(with(ncDensity) { ncSize.first.toDp() }, with(ncDensity) { ncSize.second.toDp() })
+                                .then(clockModifier),
+                            fontRes = ncFontId,
+                            tint = ncClockColor,
+                            weight = lockPrefs.clockWeight,
+                            stretch = true,
+                        )
+                    }
                 }
                 Spacer(Modifier.height(if (landscape) 4.dp else 14.dp))
             } else {
@@ -882,6 +901,7 @@ private fun NotificationCenterContent(
                     shortcutApp1 = prefs.shortcutApp1,
                     shortcutApp2 = prefs.shortcutApp2,
                     showBattery = prefs.showWidgets,
+                    widgetKind = lockPrefs.lockWidgetKind,
                 )
             } else {
                 PresetBottomControls(
@@ -920,7 +940,7 @@ private fun NotificationCenterContent(
             }
         }
         val layer = subjectLayer
-        if (layer != null && !clockBounds.isEmpty) {
+        if (lockPrefs.clockDepth && layer != null && !clockBounds.isEmpty) {
             SubjectLayerForeground(layer, clockBounds, alpha = subjectAlpha, offsetY = 0f)
         }
     }

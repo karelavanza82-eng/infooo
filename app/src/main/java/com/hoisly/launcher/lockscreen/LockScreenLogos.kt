@@ -53,7 +53,7 @@ private val LOGO_PAD = 6.dp
  * @param height visible height of the logo; the width follows the drawable's aspect ratio.
  */
 @Composable
-fun LockAppLogo(glyph: Int, height: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun LockAppLogo(glyph: Int, height: Dp, onClick: () -> Unit, modifier: Modifier = Modifier, tintColor: androidx.compose.ui.graphics.Color? = null) {
     val context = LocalContext.current
     val style = LocalGlassStyle.current
     val liquid = resolveGlassMode(style.mode, Build.VERSION.SDK_INT, isLiquidGlassReady()) == GlassMode.Liquid
@@ -69,13 +69,14 @@ fun LockAppLogo(glyph: Int, height: Dp, onClick: () -> Unit, modifier: Modifier 
         modifier.size(52.dp).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (liquid && source != null) {
+        if (liquid && source != null && tintColor == null) {
             GlassLogo(source, width, height)
         } else {
             Image(
                 painterResource(glyph), null,
                 Modifier.requiredSize(width, height).alpha(0.96f),
                 contentScale = ContentScale.Fit,
+                colorFilter = tintColor?.let { androidx.compose.ui.graphics.ColorFilter.tint(it) },
             )
         }
     }
