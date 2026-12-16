@@ -107,9 +107,7 @@ fun LockFeed(
             }
         }
         if (notifications.isEmpty()) return@LazyColumn
-        // During playback, keep notifications hidden until an upward swipe. The first swipe
-        // reveals the collapsed stack; tapping that stack opens the full Notification Center.
-        if (media?.playing == true && !expanded && !revealNotificationsDuringMusic) return@LazyColumn
+        // Like the video: the stack is always right under the music. Tap it to spread the list, then just scroll.
         if (!expanded) {
             item(key = "stack", contentType = "notification-stack") {
                 CollapsedStack(
@@ -154,30 +152,47 @@ private fun Modifier.scrollEdgeEffect(state: LazyListState, key: Any): Modifier 
 
 @Composable
 private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, compact: Boolean, modifier: Modifier = Modifier) {
-    // iOS / video stack: the newest card is complete; the cards behind it are only glass plates that
-    // peek out below, each one narrower and darker than the one in front. No text is drawn on the
-    // plates, so nothing overlaps or shows through the front card any more.
+    // Video stack: the newest card is complete; the next two sit behind it as narrower glass plates that
+    // peek out below and show ONE small line (icon, title, text) of their own notification.
     val behind = (items.size - 1).coerceIn(0, 2)
-    val peek = 9
+    val peek = 19
     val plateShape = if (compact) RoundedCornerShape(14.dp) else CardShape
     Box(modifier.fillMaxWidth().padding(bottom = (behind * peek).dp).clickable(onClick = onExpand)) {
         for (i in behind downTo 1) {
+            val n = items[i]
             Box(
                 Modifier.matchParentSize()
                     .graphicsLayer {
                         translationY = (i * peek).dp.toPx()
-                        val scale = 1f - 0.055f * i
+                        val scale = 1f - 0.05f * i
                         scaleX = scale
                         scaleY = 1f
-                        alpha = 1f - 0.16f * i
+                        alpha = 1f - 0.12f * i
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
                     }
                     .wallpaperGlass(
                         plateShape,
-                        tint = Color.Black.copy(alpha = 0.10f + 0.07f * i),
-                        border = Color.White.copy(alpha = 0.18f - 0.04f * i),
+                        tint = Color.Black.copy(alpha = 0.10f + 0.06f * i),
+                        border = Color.White.copy(alpha = 0.18f - 0.03f * i),
                     ),
-            )
+                contentAlignment = Alignment.BottomStart,
+            ) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val icon = n.appIcon
+                    if (icon != null) Image(icon, null, Modifier.size(13.dp).clip(RoundedCornerShape(4.dp)))
+                    else Box(Modifier.size(13.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.25f)))
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        n.title.ifBlank { n.header.ifBlank { "Notification" } }, color = Color.White, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        n.text.ifBlank { n.header }, color = Color.White.copy(alpha = 0.7f), maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, fontSize = 11.sp, modifier = Modifier.weight(1f),
+                    )
+                }
+            }
         }
         NotificationCard(items.first(), onClick = onExpand, extraCount = 0, compact = compact)
     }

@@ -1,0 +1,34 @@
+name: Cleanup runs and artifacts
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep:
+        description: "How many of the newest finished runs to keep"
+        default: "3"
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete artifacts and old runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          KEEP: ${{ inputs.keep }}
+        run: |
+          echo "Deleting all artifacts..."
+          gh api --paginate "repos/$REPO/actions/artifacts?per_page=100" --jq '.artifacts[].id' | while read -r id; do
+            gh api -X DELETE "repos/$REPO/actions/artifacts/$id" --silent || true
+          done
+
+          echo "Deleting old finished runs (keeping $KEEP)..."
+          gh api --paginate "repos/$REPO/actions/runs?per_page=100" --jq '.workflow_runs[] | select(.status=="completed") | .id' \
+            | tail -n +$((KEEP + 1)) | while read -r id; do
+            gh api -X DELETE "repos/$REPO/actions/runs/$id" --silent || true
+          done
+          echo "Done."

@@ -373,19 +373,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     detectVerticalDragGestures(
                         onDragEnd = {
                             val pulled = dragDistance
-                            // Swipe down = swap back: the notification stack tucks away again while music plays.
-                            if (downDistance > revealThresholdPx * 1.5f && musicNotificationsVisible && media?.playing == true) musicNotificationsVisible = false
                             downDistance = 0f
                             if (pulled > unlockThresholdPx) {
                                 requestUnlock(); dragDistance = 0f
                             } else {
-                                // When music is playing, a short upward swipe anywhere on the lock
-                                // screen reveals the notification stack. It does not require tapping
-                                // the music tile or notification text. A longer swipe still unlocks.
-                                if (pulled > revealThresholdPx && media?.playing == true && notifications.isNotEmpty()) {
-                                    musicNotificationsVisible = true
-                                    expanded = false
-                                }
                                 scope.launch {
                                     settle.snapTo(pulled); dragDistance = 0f
                                     settle.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = 420f))
