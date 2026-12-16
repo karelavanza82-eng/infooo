@@ -1343,6 +1343,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             // Always signal: if Home is not the app in front its spring is simply not seen, but it never gets skipped by a wrong guess.
             onCloseStart = { NotificationCenterBridge.homeSpring.tryEmit(Unit) },
         )
+        NotificationCenterBridge.overlayState.value = ncState
         ncRoot = object : FrameLayout(this) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                 if (event.keyCode == KeyEvent.KEYCODE_BACK) {
@@ -1409,6 +1410,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         var claimed = false
         var ignored = false
         var tracker: VelocityTracker? = null
+        var shotJob: kotlinx.coroutines.Job? = null
 
         fun finish(e: MotionEvent, canceled: Boolean) {
             val t = tracker
@@ -1420,10 +1422,16 @@ open class ShadeService : AccessibilityService(), TileHost {
                 if (canceled) {
                     ncState.settle(open = ncState.fraction > 0.5f)
                 } else {
-                    ncState.settle(
-                        open = shouldStayOpen(ncState.fraction, v, tune.openThreshold, tune.flingThresholdDp * resources.displayMetrics.density),
-                        velocity = v * tune.pullGain / screenH,
-                    )
+                    val pulled = (e.rawY - downY) * tune.pullGain / screenH
+                    val job = shotJob
+                    scope.launch {
+                        job?.join() // a quick flick still gets its refraction picture first
+                        if (!ncState.visible) ncState.dragTo(pulled)
+                        ncState.settle(
+                            open = shouldStayOpen(ncState.fraction, v, tune.openThreshold, tune.flingThresholdDp * resources.displayMetrics.density),
+                            velocity = v * tune.pullGain / screenH,
+                        )
+                    }
                 }
             }
             else if (!canceled) {
@@ -1448,7 +1456,16 @@ open class ShadeService : AccessibilityService(), TileHost {
                     // tile states are already there, so the panel appears without any wait.
                     // The one screenshot Android allows here goes to the refraction of the app in front.
                     NotificationCenterBridge.frozen.value = null
-                    if (Build.VERSION.SDK_INT >= 33) scope.launch { NotificationCenterBridge.frozen.value = screenshotNow() }
+                    shotJob?.cancel()
+                    // Over Home the lens works live. Over other apps retry: Android refuses shots that come too close together.
+                    shotJob = if (Build.VERSION.SDK_INT >= 33 && !NotificationCenterBridge.homeResumed) scope.launch {
+                        var tries = 0
+                        while (tries++ < 8 && !ncState.visible) {
+                            val shot = screenshotNow()
+                            if (shot != null) { NotificationCenterBridge.frozen.value = shot; break }
+                            kotlinx.coroutines.delay(60L)
+                        }
+                    } else null
                     tiles.refresh()
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -1467,7 +1484,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                                 ncState.backdropEnabled = topPkg == packageName && NotificationCenterPreferences.state.value.closeBackdrop
                             } else if (dy < 0f || abs(dx) > abs(dy) * 2f) ignored = true
                         }
-                        if (claimed) ncState.dragTo(dy * tune.pullGain / realScreen().y.toFloat().coerceAtLeast(1f))
+                        if (claimed && shotJob?.isActive != true) ncState.dragTo(dy * tune.pullGain / realScreen().y.toFloat().coerceAtLeast(1f))
                     }
                 }
                 MotionEvent.ACTION_UP -> finish(e, canceled = false)

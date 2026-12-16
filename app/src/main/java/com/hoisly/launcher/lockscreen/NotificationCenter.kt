@@ -144,6 +144,9 @@ object NotificationCenterBridge {
     val homeSpring: MutableSharedFlow<Unit> = MutableSharedFlow(extraBufferCapacity = 1)
     /** Screenshot of the app in front, taken when the finger lands; only the all-apps overlay uses it. */
     val frozen = mutableStateOf<ImageBitmap?>(null)
+    /** The all-apps overlay's sheet, so Home can bend itself live when that sheet is pulled over it. */
+    val overlayState = mutableStateOf<NotificationCenterState?>(null)
+    @Volatile var homeResumed = false
 }
 
 /**
@@ -291,24 +294,32 @@ internal fun shouldStayOpen(fraction: Float, velocityY: Float, threshold: Float,
 
 // ------------------------------------------------------------------------------------------ edge refraction
 
+private const val NC_CORNER_DP = 64
 private const val NC_LENS_AGSL = """
 uniform shader content;
 uniform float2 res;
 uniform float edge;
+uniform float radius;
 uniform float band;
 uniform float amount;
 
 half4 main(float2 p) {
+    float halfW = res.x * 0.5;
+    float2 q = float2(abs(p.x - halfW) - (halfW - radius), p.y - (edge - radius));
     float d = edge - p.y;
+    float2 n = float2(0.0, 1.0);
+    if (q.x > 0.0 && q.y > 0.0) {
+        d = radius - length(q);
+        n = normalize(q) * float2(p.x < halfW ? -1.0 : 1.0, 1.0);
+    }
     if (d < 0.0 || d > band) return content.eval(p);
     float x = 1.0 - d / band;
-    float k = amount * x * x * x;
-    float side = (p.x / res.x - 0.5) * 2.0;
-    float2 o = float2(-side * side * side * k * 0.6, -k);
-    half4 r = content.eval(p + o * 1.12);
+    float2 o = -n * amount * x * x * x;
+    half4 r = content.eval(p + o * 1.04);
     half4 g = content.eval(p + o);
-    half4 b = content.eval(p + o * 0.88);
-    return half4(r.r, g.g, b.b, g.a);
+    half4 b = content.eval(p + o * 0.96);
+    float glow = 0.04 * x * x;
+    return half4(r.r + glow, g.g + glow, b.b + glow, g.a);
 }
 """
 
@@ -318,12 +329,13 @@ internal fun Modifier.ncEdgeLens(state: NotificationCenterState): Modifier {
     return composed {
         val shader = remember { android.graphics.RuntimeShader(NC_LENS_AGSL) }
         graphicsLayer {
-            val f = state.fraction
+            val f = maxOf(state.fraction, NotificationCenterBridge.overlayState.value?.fraction ?: 0f)
             renderEffect = if (f <= 0f || f >= 0.995f) null else {
                 shader.setFloatUniform("res", size.width, size.height)
                 shader.setFloatUniform("edge", f * size.height)
-                shader.setFloatUniform("band", 90.dp.toPx())
-                shader.setFloatUniform("amount", 64.dp.toPx())
+                shader.setFloatUniform("radius", NC_CORNER_DP.dp.toPx())
+                shader.setFloatUniform("band", 68.dp.toPx())
+                shader.setFloatUniform("amount", 36.dp.toPx())
                 android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
             }
         }
@@ -706,7 +718,7 @@ private fun NotificationCenterSheet(
         if (overlayMode && shot != null && Build.VERSION.SDK_INT >= 33 && !arrived) {
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
-                    shape = revealedAreaShape(state.fraction * size.height, 0f)
+                    shape = revealedAreaShape(state.fraction * size.height, NC_CORNER_DP.dp.toPx())
                     clip = true
                 },
             ) {
@@ -722,7 +734,7 @@ private fun NotificationCenterSheet(
                 Modifier.fillMaxSize().graphicsLayer {
                     alpha = reveal.value
                     val f = state.fraction
-                    val radius = ((1f - f) * 6f).coerceIn(0f, 1f) * 44.dp.toPx()
+                    val radius = ((1f - f) * 6f).coerceIn(0f, 1f) * NC_CORNER_DP.dp.toPx()
                     shape = revealedAreaShape(f * size.height, radius)
                     clip = true
                 },
@@ -741,20 +753,6 @@ private fun NotificationCenterSheet(
                 )
             }
         }
-        // Transparent pull: only the lit glass rim marks the edge (the refraction itself is done on Home, see [ncEdgeLens]).
-        Box(
-            Modifier.fillMaxSize().drawBehind {
-                val f = state.fraction
-                if (f <= 0f || f >= 0.995f) return@drawBehind
-                val y = f * size.height
-                val h = 34.dp.toPx()
-                drawRect(
-                    Brush.verticalGradient(0f to Color.Transparent, 1f to Color.White.copy(alpha = .14f), startY = y - h, endY = y),
-                    topLeft = Offset(0f, y - h), size = androidx.compose.ui.geometry.Size(size.width, h),
-                )
-                drawLine(Color.White.copy(alpha = .85f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5.dp.toPx())
-            },
-        )
         // No solid background: the sheet itself is transparent, Home stays visible through it while pulling.
         BoxWithConstraints(
             Modifier.fillMaxSize()
@@ -762,7 +760,7 @@ private fun NotificationCenterSheet(
                     val f = state.fraction
                     // The sheet hangs from the top edge and slides down; its bottom corners round while it is not fully open.
                     translationY = -(1f - f) * size.height
-                    val radius = ((1f - f) * 6f).coerceIn(0f, 1f) * 44.dp.toPx()
+                    val radius = ((1f - f) * 6f).coerceIn(0f, 1f) * NC_CORNER_DP.dp.toPx()
                     shape = liftedSheetShape(radius)
                     clip = true
                 },
@@ -777,8 +775,8 @@ private fun NotificationCenterSheet(
             val scaled = Density(base.density * scale, fontScale = base.fontScale.coerceIn(0.85f, 1.15f))
             CompositionLocalProvider(
                 LocalDensity provides scaled,
-                LocalGlassSource provides glassSource,
-                LocalGlassStyle provides glassStyle,
+                LocalGlassSource provides if (wallpaperOn) glassSource else null,
+                LocalGlassStyle provides if (wallpaperOn) glassStyle else glassStyle.copy(fallback = Color.Black.copy(alpha = .28f)),
             ) {
                 NotificationCenterContent(state, wallpaper, reveal, overlayMode, landscape, torchOn, onTorch, onCamera, onOpenApp, onClose, feedGuard)
             }

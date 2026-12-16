@@ -396,6 +396,10 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                 allowed = { ncAllowed },
             ),
     ) {
+        androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+            NotificationCenterBridge.homeResumed = true
+            onPauseOrDispose { NotificationCenterBridge.homeResumed = false }
+        }
         Box(Modifier.fillMaxSize().ncEdgeLens(ncState)) {
         ParallaxWallpaper(parallaxWallpaper, enabled = settings.homeBehavior.wallpaperParallax && !settings.performanceMode)
         // UI Lab: darken the wallpaper behind the icons (icons and glass keep their own look).
