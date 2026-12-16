@@ -80,16 +80,27 @@ fun LockFeed(
     musicArtAlpha: Float = 1f,
     onMusicArtBounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
 ) {
-    // Pull down while the list is already at its top -> tuck the notifications away again (like the video).
-    val collapseOnPull = remember(expanded) {
+    // The LazyColumn fills the whole feed area and swallows vertical drags, so the spread / tuck gestures are
+    // detected here from the scroll the list could NOT use:
+    //  - collapsed: any upward swipe over the music / stack spreads ALL notifications (no tap needed);
+    //  - spread: pulling down while the list is already at its top tucks them away again.
+    val spreadGesture = remember(expanded, notifications.size) {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
-            var pulled = 0f
+            var up = 0f
+            var down = 0f
             override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                if (expanded && available.y > 0f) {
-                    pulled += available.y
-                    if (pulled > 90f) { pulled = 0f; onExpandedChange(false) }
-                } else pulled = 0f
+                if (!expanded && notifications.size > 1 && available.y < 0f) {
+                    up += -available.y
+                    if (up > 60f) { up = 0f; onExpandedChange(true) }
+                } else if (expanded && available.y > 0f) {
+                    down += available.y
+                    if (down > 90f) { down = 0f; onExpandedChange(false) }
+                }
                 return androidx.compose.ui.geometry.Offset.Zero
+            }
+            override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                up = 0f; down = 0f
+                return androidx.compose.ui.unit.Velocity.Zero
             }
         }
     }
@@ -98,7 +109,7 @@ fun LockFeed(
         state = listState,
         modifier = modifier
             .fillMaxWidth()
-            .nestedScroll(collapseOnPull)
+            .nestedScroll(spreadGesture)
             .graphicsLayer { clip = false },
         contentPadding = PaddingValues(top = 6.dp, bottom = 12.dp),
         flingBehavior = androidx.compose.foundation.gestures.ScrollableDefaults.flingBehavior(),

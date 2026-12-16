@@ -12,3 +12,6 @@ Not compiled here (no network/Kotlin toolchain): build via GitHub Actions ci.yml
 ## v49o6 — swipe to spread (videos 1001339188 / 1001339187)
 - LockScreenRoot.kt: with 2+ notifications, a swipe up anywhere above the bottom zone (190dp) spreads ALL notifications immediately; no tap needed. Unlock = swipe up that starts in the bottom zone (or anywhere when there is nothing to spread). Clock dims (0.22) while spread.
 - LockScreenNotifications.kt: pull down at the top of the spread list tucks it away; scroll resets; spread rows are compact like the video. Music stays first item and scrolls with the list.
+
+## v49o7 — fix: swipe over the feed did nothing
+The LazyColumn covers the whole feed area and consumed vertical drags, so the root swipe handler never ran there. Spread/tuck is now detected inside LockFeed via a NestedScrollConnection (leftover upward scroll when collapsed -> spread; leftover downward scroll at top when spread -> tuck).
