@@ -25,6 +25,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,32 +85,62 @@ fun LockFeed(
     onMusicExpand: (() -> Unit)? = null,
     musicArtAlpha: Float = 1f,
     onMusicArtBounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
+    /** 0 = collapsed stack, 1 = fully spread. Animated by the caller so the clock and the list move together. */
+    spreadProvider: () -> Float = { if (expanded) 1f else 0f },
+    /** Finger-follow: called with the raw vertical drag delta (negative = up) while the spread is being pulled. */
+    onSpreadDrag: (Float) -> Unit = {},
+    /** Finger lifted: vertical velocity in px/s (negative = up). The caller settles open or closed. */
+    onSpreadRelease: (Float) -> Unit = {},
 ) {
-    // The LazyColumn fills the whole feed area and swallows vertical drags, so the spread / tuck gestures are
-    // detected here from the scroll the list could NOT use:
-    //  - collapsed: any upward swipe over the music / stack spreads ALL notifications (no tap needed);
-    //  - spread: pulling down while the list is already at its top tucks them away again.
-    val spreadGesture = remember(expanded, notifications.size) {
+    val density = LocalDensity.current
+    val peekPx = with(density) { STACK_PEEK_DP.dp.toPx() }
+    val gapPx = with(density) { 8.dp.toPx() }
+    var frontH by remember { mutableIntStateOf(0) }
+    val expandedNow by rememberUpdatedState(expanded)
+    val spreadNow by rememberUpdatedState(spreadProvider)
+    // The spread layout stays on screen from the first spread frame until the collapse animation has finished,
+    // so the cards can glide back INTO the stack instead of vanishing.
+    val showSpread by remember { derivedStateOf { expandedNow || spreadNow() > 0.002f } }
+    val behind = (notifications.size - 1).coerceIn(0, 2)
+
+    // The LazyColumn fills the whole feed area and swallows vertical drags, so the spread gesture lives here and
+    // FOLLOWS THE FINGER (like iOS): while the spread is between 0 and 1 the drag moves the spread, not the list.
+    //  - collapsed: drag up over the music / stack -> cards unfold from the stack under the finger;
+    //  - spread and the list is at its top: drag down -> cards glide back into the stack under the finger.
+    // On release the caller settles it open or closed from the distance and the fling velocity.
+    val spreadGesture = remember(notifications.size) {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
-            var up = 0f
-            var down = 0f
-            override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                if (!expanded && notifications.size > 1 && available.y < 0f) {
-                    up += -available.y
-                    if (up > 60f) { up = 0f; onExpandedChange(true) }
-                } else if (expanded && available.y > 0f) {
-                    down += available.y
-                    if (down > 90f) { down = 0f; onExpandedChange(false) }
+            var dragging = false
+            private fun atTop() = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                val y = available.y
+                if (y == 0f || notifications.size <= 1 || source != androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) {
+                    return androidx.compose.ui.geometry.Offset.Zero
+                }
+                val p = spreadNow()
+                val canUp = y < 0f && p < 0.999f && (dragging || !expandedNow)
+                val canDown = y > 0f && p > 0.001f && (dragging || (expandedNow && atTop()))
+                if (canUp || canDown) {
+                    dragging = true
+                    onSpreadDrag(y)
+                    return androidx.compose.ui.geometry.Offset(0f, y)
                 }
                 return androidx.compose.ui.geometry.Offset.Zero
             }
-            override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
-                up = 0f; down = 0f
-                return androidx.compose.ui.unit.Velocity.Zero
+            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                if (!dragging) return androidx.compose.ui.unit.Velocity.Zero
+                dragging = false
+                val fullyOpen = spreadNow() >= 0.999f
+                onSpreadRelease(available.y)
+                // Fully open: let the list fling normally. Otherwise the settle animation replaces the fling.
+                return if (fullyOpen) androidx.compose.ui.unit.Velocity.Zero else available
             }
         }
     }
-    LaunchedEffect(expanded) { if (!expanded) runCatching { listState.scrollToItem(0) } }
+    // Closing while the list is scrolled far down: bring it back to the top so the first cards are on screen and
+    // every visible card can glide into the stack.
+    LaunchedEffect(expandedNow) { if (!expandedNow) runCatching { listState.animateScrollToItem(0) } }
+    LaunchedEffect(showSpread) { if (!showSpread) runCatching { listState.scrollToItem(0) } }
     LazyColumn(
         state = listState,
         modifier = modifier
@@ -113,14 +149,17 @@ fun LockFeed(
             .graphicsLayer { clip = false },
         contentPadding = PaddingValues(top = 6.dp, bottom = 12.dp),
         flingBehavior = androidx.compose.foundation.gestures.ScrollableDefaults.flingBehavior(),
-        verticalArrangement = if (expanded) Arrangement.spacedBy(8.dp) else Arrangement.spacedBy(8.dp, Alignment.Bottom),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
     ) {
         if (media != null && media.playing) {
             // Like the preset: the music widget exists only while something is playing, and fades.
             item(key = "music", contentType = "music") {
+                val morph = if (showSpread && notifications.isNotEmpty())
+                    Modifier.stackMorph(listState, "music", 0, { spreadNow() }, { frontH }, behind, peekPx, gapPx, isMusic = true)
+                else Modifier
                 LockMusicWidget(
                     media,
-                    Modifier.animateItem(placementSpec = FeedMoveSpec).scrollEdgeEffect(listState, "music").graphicsLayer {
+                    Modifier.animateItem(placementSpec = null).then(morph).scrollEdgeEffect(listState, "music").graphicsLayer {
                         alpha = musicArtAlpha.coerceIn(0f, 1f)
                         val t = 1f - alpha
                         scaleX = 1f - 0.025f * t
@@ -134,32 +173,58 @@ fun LockFeed(
             }
         }
         if (notifications.isEmpty()) return@LazyColumn
-        // Like the video: the stack is always right under the music. Tap it to spread the list, then just scroll.
-        if (!expanded) {
+        // Like the video: the stack is always right under the music. Swipe up (or tap) and ALL cards spread at the
+        // same size; swipe down and they glide back into the stack.
+        if (!showSpread) {
             item(key = "stack", contentType = "notification-stack") {
                 CollapsedStack(
                     notifications,
                     onExpand = { onExpandedChange(true) },
                     compact = notificationStyle == "compact",
-                    modifier = Modifier.animateItem(fadeInSpec = FeedFadeSpec, placementSpec = FeedMoveSpec).scrollEdgeEffect(listState, "stack"),
+                    onFrontSize = { frontH = it },
+                    modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null).scrollEdgeEffect(listState, "stack"),
                 )
             }
         } else {
-            item(key = "header", contentType = "notification-header") {
-                Row(Modifier.fillMaxWidth().animateItem().padding(horizontal = 4.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Notification Center", color = Color.White, modifier = Modifier.weight(1f), style = TextStyle(fontFamily = LockRoundedFont, fontSize = 18.sp, fontWeight = FontWeight.SemiBold))
-                    Text(
-                        "Show less", color = Color.White,
-                        modifier = Modifier.wallpaperGlass(RoundedCornerShape(50), tint = Color.White.copy(alpha = 0.14f))
-                            .clickable { onExpandedChange(false) }.padding(horizontal = 14.dp, vertical = 7.dp),
-                        style = TextStyle(fontFamily = LockRoundedFont, fontSize = 13.sp),
-                    )
-                }
-            }
-            items(notifications, key = { it.key }, contentType = { "notif" }) { n ->
-                NotificationCard(n, Modifier.animateItem(fadeInSpec = FeedFadeSpec, placementSpec = FeedMoveSpec).scrollEdgeEffect(listState, n.key), compact = true)
+            itemsIndexed(notifications, key = { _, n -> n.key }, contentType = { _, _ -> "notif" }) { index, n ->
+                val sizeProbe = if (index == 0) Modifier.onSizeChanged { frontH = it.height } else Modifier
+                NotificationCard(
+                    n,
+                    Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)
+                        .then(sizeProbe)
+                        .stackMorph(listState, n.key, index, { spreadNow() }, { frontH }, behind, peekPx, gapPx)
+                        .scrollEdgeEffect(listState, n.key),
+                    compact = notificationStyle == "compact",
+                )
             }
         }
+    }
+}
+
+private const val STACK_PEEK_DP = 19
+
+/**
+ * Spread <-> stack morph. [spread] 1 = the card sits at its normal list position, 0 = it sits exactly where it
+ * will be in the collapsed stack (front card on top, the next two as plates peeking out below, music right above).
+ */
+private fun Modifier.stackMorph(
+    state: LazyListState, key: Any, rank: Int, spread: () -> Float, frontH: () -> Int,
+    behind: Int, peekPx: Float, gapPx: Float, isMusic: Boolean = false,
+): Modifier = graphicsLayer {
+    val t = spread().coerceIn(0f, 1f)
+    if (t >= 0.999f) return@graphicsLayer
+    val info = state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return@graphicsLayer
+    val end = (state.layoutInfo.viewportEndOffset - state.layoutInfo.afterContentPadding).toFloat()
+    val fh = frontH().takeIf { it > 0 }?.toFloat() ?: info.size.toFloat()
+    val stackTop = end - (fh + behind * peekPx)
+    val k = 1f - t
+    if (isMusic) {
+        translationY = (stackTop - gapPx - info.size - info.offset) * k
+    } else {
+        val r = minOf(rank, 2)
+        translationY = (stackTop + r * peekPx - info.offset) * k
+        scaleX = 1f - 0.05f * r * k
+        if (rank > 0) alpha = (t / 0.6f).coerceIn(0f, 1f)
     }
 }
 
@@ -178,11 +243,11 @@ private fun Modifier.scrollEdgeEffect(state: LazyListState, key: Any): Modifier 
 }
 
 @Composable
-private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, compact: Boolean, modifier: Modifier = Modifier) {
+private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, compact: Boolean, onFrontSize: (Int) -> Unit = {}, modifier: Modifier = Modifier) {
     // Video stack: the newest card is complete; the next two sit behind it as narrower glass plates that
     // peek out below and show ONE small line (icon, title, text) of their own notification.
     val behind = (items.size - 1).coerceIn(0, 2)
-    val peek = 19
+    val peek = STACK_PEEK_DP
     val plateShape = if (compact) RoundedCornerShape(14.dp) else CardShape
     Box(modifier.fillMaxWidth().padding(bottom = (behind * peek).dp).clickable(onClick = onExpand)) {
         for (i in behind downTo 1) {
@@ -221,7 +286,7 @@ private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, compact
                 }
             }
         }
-        NotificationCard(items.first(), onClick = onExpand, extraCount = 0, compact = compact)
+        NotificationCard(items.first(), Modifier.onSizeChanged { onFrontSize(it.height) }, onClick = onExpand, extraCount = 0, compact = compact)
     }
 }
 

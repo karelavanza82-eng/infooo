@@ -15,3 +15,12 @@ Not compiled here (no network/Kotlin toolchain): build via GitHub Actions ci.yml
 
 ## v49o7 — fix: swipe over the feed did nothing
 The LazyColumn covers the whole feed area and consumed vertical drags, so the root swipe handler never ran there. Spread/tuck is now detected inside LockFeed via a NestedScrollConnection (leftover upward scroll when collapsed -> spread; leftover downward scroll at top when spread -> tuck).
+
+## v49o8 — spread motion (progress driven)
+- One animated value (spreadT 0..1) in LockScreenRoot drives: clock/date rise and fade out as the list fills the screen; the feed grows upward over the clock area; no more clock-slot resize jump.
+- Spread cards are the same size as the stack card (no compact rows, no "Notification Center" header).
+- Swipe down: every card glides back into the stack position (front card + 2 plates under the music) and the real stack takes over, instead of fading out downward (LockFeed.stackMorph).
+
+## v49o9 — finger-follow spread
+- The spread (0..1) now follows the finger: dragging up over the music/stack unfolds the cards, dragging down at the top of the list glides them back into the stack. Works over the feed (NestedScrollConnection onPreScroll/onPreFling in LockFeed) and outside it (root pointerInput). On release it settles open/closed from distance (45%) or fling velocity (700 px/s).
+- Closing while the list is scrolled far: the list animates back to item 0 while the cards converge, so the first cards are always on screen for the glide.

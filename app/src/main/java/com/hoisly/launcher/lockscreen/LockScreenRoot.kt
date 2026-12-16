@@ -65,6 +65,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -192,11 +194,39 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val scope = rememberCoroutineScope()
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
-    val clockDim by androidx.compose.animation.core.animateFloatAsState(
-        if (expanded) 0.22f else 1f,
-        spring(dampingRatio = 0.9f, stiffness = 300f),
-        label = "clockDim",
-    )
+    // 0 = stack under the music, 1 = every notification spread over the screen. The clock, the list and the
+    // stack morph all follow this one value, so they move together and never jump.
+    val spreadT = remember { Animatable(0f) }
+    LaunchedEffect(expanded) {
+        spreadT.animateTo(
+            if (expanded) 1f else 0f,
+            if (expanded) spring(dampingRatio = 0.86f, stiffness = 230f) else spring(dampingRatio = 0.9f, stiffness = 260f),
+        )
+    }
+    // Finger-follow: while a swipe is in progress dragP (0..1) replaces the animated value; -1 = not dragging.
+    var dragP by remember { mutableFloatStateOf(-1f) }
+    val spreadValue: () -> Float = { if (dragP >= 0f) dragP else spreadT.value }
+    val spreadRangePx = with(LocalDensity.current) { 300.dp.toPx() }
+    fun spreadDrag(deltaY: Float) {
+        if (notifications.size <= 1) return
+        val base = if (dragP >= 0f) dragP else spreadT.value
+        dragP = (base - deltaY / spreadRangePx).coerceIn(0f, 1f)
+    }
+    fun spreadRelease(velocityY: Float) {
+        if (dragP < 0f) return
+        val p = dragP
+        val open = if (kotlin.math.abs(velocityY) > 700f) velocityY < 0f else p > 0.45f
+        scope.launch {
+            spreadT.snapTo(p); dragP = -1f; expanded = open
+            spreadT.animateTo(
+                if (open) 1f else 0f,
+                if (open) spring(dampingRatio = 0.86f, stiffness = 230f) else spring(dampingRatio = 0.9f, stiffness = 260f),
+            )
+        }
+    }
+    var feedTopPx by remember { mutableFloatStateOf(0f) }
+    val topInsetPx = WindowInsets.systemBars.getTop(LocalDensity.current)
+    val feedGrowPx = (feedTopPx - topInsetPx - with(LocalDensity.current) { 4.dp.toPx() }).coerceAtLeast(0f)
     var musicFull by remember { mutableStateOf(false) }
     var musicNotificationsVisible by remember { mutableStateOf(false) }
     val musicT = remember { Animatable(0f) }
@@ -377,29 +407,41 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 .pointerInput(notifications.size, prefs.showNotifications, editMode) {
                     val canSpread = prefs.showNotifications && notifications.size > 1
                     val bottomZonePx = 190.dp.toPx()
-                    val spreadPx = 36.dp.toPx()
                     var startedInBottom = true
+                    var lastDelta = 0f
                     detectVerticalDragGestures(
-                        onDragStart = { start -> startedInBottom = !canSpread || start.y > size.height - bottomZonePx },
+                        onDragStart = { start ->
+                            startedInBottom = !canSpread || start.y > size.height - bottomZonePx
+                            lastDelta = 0f
+                        },
                         onDragEnd = {
-                            val pulled = dragDistance
                             if (!startedInBottom) {
-                                if (pulled > spreadPx && !expanded) expanded = true
+                                spreadRelease(lastDelta * 60f)
                                 dragDistance = 0f
-                            } else if (pulled > unlockThresholdPx) {
-                                requestUnlock(); dragDistance = 0f
                             } else {
-                                scope.launch {
-                                    settle.snapTo(pulled); dragDistance = 0f
-                                    settle.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = 420f))
+                                val pulled = dragDistance
+                                if (pulled > unlockThresholdPx) {
+                                    requestUnlock(); dragDistance = 0f
+                                } else {
+                                    scope.launch {
+                                        settle.snapTo(pulled); dragDistance = 0f
+                                        settle.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = 420f))
+                                    }
                                 }
                             }
                         },
-                        onDragCancel = { scope.launch { settle.snapTo(dragDistance); dragDistance = 0f; settle.animateTo(0f, spring(stiffness = 420f)) } },
+                        onDragCancel = {
+                            if (!startedInBottom) spreadRelease(0f)
+                            scope.launch { settle.snapTo(dragDistance); dragDistance = 0f; settle.animateTo(0f, spring(stiffness = 420f)) }
+                        },
                         onVerticalDrag = { _, delta ->
                             if (!editMode) {
-                                scope.launch { settle.snapTo(0f) }
-                                dragDistance = (dragDistance - delta).coerceAtLeast(0f)
+                                lastDelta = delta
+                                if (!startedInBottom) spreadDrag(delta)
+                                else {
+                                    scope.launch { settle.snapTo(0f) }
+                                    dragDistance = (dragDistance - delta).coerceAtLeast(0f)
+                                }
                             }
                         },
                     )
@@ -449,7 +491,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val clockMaxHpx = with(clockDensity) { screenHeight.toPx() * 0.62f }
             val clockBaseWpx = clockMaxWpx * maxOf(DEFAULT_CLOCK_WIDTH_FRACTION, 0.96f)
             val clockBaseHpx = with(clockDensity) {
-                (screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f * (if (expanded) (0.24f / 0.36f) else 1f)).toPx()
+                (screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f ).toPx()
             }
             val clockFit = LockClockLayout.fit(clockBaseWpx, clockBaseHpx, clockInk.first, clockInk.second)
             val clockSize = LockClockLayout.size(
@@ -578,8 +620,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     if (prefs.showDate) {
                         LockDate(dateText, modifier = Modifier.graphicsLayer {
                             val t = musicT.value.coerceIn(0f, 1f)
-                            alpha = (1f - t) * clockDim
-                            translationY = -36.dp.toPx() * t
+                            alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
+                            translationY = -36.dp.toPx() * t - 150.dp.toPx() * spreadValue()
                             scaleX = 1f - 0.035f * t
                             scaleY = 1f - 0.035f * t
                         }.onGloballyPositioned { c ->
@@ -599,8 +641,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             prefs.clockBrightness,
                             Modifier.fillMaxWidth().height(124.dp).padding(vertical = 8.dp).graphicsLayer {
                                 val t = musicT.value.coerceIn(0f, 1f)
-                                alpha = (1f - t) * clockDim
-                                translationY = -54.dp.toPx() * t
+                                alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
+                                translationY = -54.dp.toPx() * t - 150.dp.toPx() * spreadValue()
                                 scaleX = 1f - 0.045f * t
                                 scaleY = 1f - 0.045f * t
                             }
@@ -619,8 +661,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         Box(
                             Modifier.fillMaxWidth().height(with(clockDensity) { maxOf(clockBaseHpx, clockSize.second).toDp() }).graphicsLayer {
                                 val t = musicT.value.coerceIn(0f, 1f)
-                                alpha = (1f - t) * clockDim
-                                translationY = -72.dp.toPx() * t
+                                alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
+                                translationY = -72.dp.toPx() * t - 150.dp.toPx() * spreadValue()
                                 scaleX = 1f - 0.055f * t
                                 scaleY = 1f - 0.055f * t
                             },
@@ -658,7 +700,16 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     onMusicExpand = { musicFull = !musicFull },
                     musicArtAlpha = 1f - musicT.value,
                     onMusicArtBounds = { r -> if (r != musicArtBounds && musicT.value == 0f) musicArtBounds = r },
-                    modifier = Modifier.weight(1f).padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
+                    spreadProvider = { spreadValue() },
+                    onSpreadDrag = { spreadDrag(it) },
+                    onSpreadRelease = { spreadRelease(it) },
+                    modifier = Modifier.weight(1f).padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 2.dp)
+                        .onGloballyPositioned { c -> if (spreadValue() < 0.001f) { val y = c.positionInRoot().y; if (y != feedTopPx) feedTopPx = y } }
+                        .layout { measurable, constraints ->
+                            val extra = (feedGrowPx * spreadValue()).toInt()
+                            val placeable = measurable.measure(constraints.copy(minHeight = constraints.maxHeight + extra, maxHeight = constraints.maxHeight + extra))
+                            layout(placeable.width, constraints.maxHeight) { placeable.place(0, -extra) }
+                        },
                 )
                 if (preset == LockPreset.IOS_GLASS) {
                     LockBottomControls(
@@ -696,7 +747,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // behind it. Only inside the clock's own rectangle (widgets and notifications stay in front). It fades out
             // as soon as the sheet is pulled up and during the unlock animation, so it never follows the swipe.
             val layer = subjectLayer
-            if (prefs.clockDepth && layer != null && !clockBounds.isEmpty && musicT.value < 0.01f) {
+            if (prefs.clockDepth && layer != null && !clockBounds.isEmpty && musicT.value < 0.01f && spreadValue() < 0.01f) {
                 val fadeDistance = with(LocalDensity.current) { 24.dp.toPx() }
                 SubjectLayerForeground(
                     layer,
