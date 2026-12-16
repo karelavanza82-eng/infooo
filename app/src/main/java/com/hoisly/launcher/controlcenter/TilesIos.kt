@@ -63,19 +63,17 @@ class SilentTile : Tile("silent") {
     override fun longClick(host: TileHost) = host.launch(settingsIntent(Settings.ACTION_SOUND_SETTINGS))
 }
 
-/**
- * Starts the system screen recorder's dialog. Needs Shizuku (SystemUI's dialog isn't exported);
- * without it the tile does nothing.
- */
+/** Hoisly's own recorder (no Shizuku needed): tap to start, tap again to stop. */
 class ScreenRecordTile : Tile("screenrecord") {
-    override val needsShizuku = true
-
-    override fun read(ctx: Context) = TileUi(id, "Screen Recording", IosIcons.ScreenRecord, false, stateless = true)
+    override fun read(ctx: Context) =
+        TileUi(id, "Screen Recording", IosIcons.ScreenRecord, ScreenRecordService.recording)
 
     override suspend fun click(host: TileHost): Boolean? {
-        host.collapse()
-        delay(350)
-        Shell.run("am start -n com.android.systemui/.screenrecord.ScreenRecordDialog")
+        if (ScreenRecordService.recording) {
+            ScreenRecordService.toggle(host.context)
+            return false
+        }
+        host.launch(Intent(host.context, ScreenRecordActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         return null
     }
 }

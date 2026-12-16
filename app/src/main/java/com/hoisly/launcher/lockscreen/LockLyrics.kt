@@ -19,6 +19,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -38,7 +43,7 @@ import kotlin.math.abs
 internal data class LyricLine(val timeMs: Long, val text: String)
 
 private val cache = ConcurrentHashMap<String, List<LyricLine>>()
-private val noise = Regex("""\s*[(\[][^)\]]*(official|video|audio|lyric|visualizer|remaster|hd|mv)[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
+internal val noise = Regex("""\s*[(\[][^)\]]*(official|video|audio|lyric|visualizer|remaster|hd|mv)[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
 private val stamp = Regex("""\[(\d+):(\d+(?:\.\d+)?)](.*)""")
 
 /** Lyrics from lrclib.net. null = network failure (not cached), empty = none found. */
@@ -102,14 +107,25 @@ internal fun LockLyrics(item: MediaItem, modifier: Modifier = Modifier) {
     val current = if (synced) list.indexOfLast { it.timeMs <= position + 250 } else -1
     val state = remember(id) { androidx.compose.foundation.lazy.LazyListState() }
     LaunchedEffect(current, id) { if (current >= 0) state.animateScrollToItem((current - 1).coerceAtLeast(0)) }
-    LazyColumn(modifier.padding(top = 10.dp), state = state, contentPadding = PaddingValues(bottom = 80.dp)) {
+    LazyColumn(
+        modifier.padding(top = 14.dp, start = 4.dp, end = 4.dp)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Transparent, 0.08f to Color.Black, 0.78f to Color.Black, 1f to Color.Transparent),
+                    blendMode = BlendMode.DstIn,
+                )
+            },
+        state = state, contentPadding = PaddingValues(top = 8.dp, bottom = 90.dp),
+    ) {
         itemsIndexed(list) { index, line ->
             val color by animateColorAsState(
                 Color.White.copy(alpha = if (!synced) 0.85f else if (index == current) 1f else 0.38f), label = "lyric",
             )
             Text(
                 line.text, color = color, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                style = TextStyle(fontFamily = LockSfBold, fontSize = 21.sp, lineHeight = 26.sp, textAlign = TextAlign.Center),
+                style = TextStyle(fontFamily = LockSfBold, fontSize = 25.sp, lineHeight = 31.sp, textAlign = TextAlign.Start),
             )
         }
     }

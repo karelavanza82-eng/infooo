@@ -502,7 +502,7 @@ internal fun tileDescription(tile: TileUi): String = when (tile.id) {
     "battery" -> "Kelola mode hemat daya dan penggunaan baterai."
     "night" -> "Atur kenyamanan mata dan jadwal filter cahaya malam."
     "silent" -> "Kelola mode dering, getar, dan senyap."
-    "screenrecord" -> "Mulai perekaman layar melalui dialog perekam sistem."
+    "screenrecord" -> "Ketuk untuk mulai merekam layar, ketuk lagi untuk berhenti."
     "screenshot" -> "Ambil tangkapan layar setelah panel ditutup."
     "extradim" -> "Atur peredupan ekstra jika didukung oleh versi Android."
     "datasaver" -> "Batasi penggunaan data latar belakang melalui Data Saver."

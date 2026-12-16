@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -97,13 +98,13 @@ fun LockMusicFull(
         ),
     ) {
         val screenW = with(density) { maxWidth.toPx() }
-        val margin = with(density) { 22.dp.toPx() }
+        val margin = with(density) { 26.dp.toPx() }
         val topY = with(density) { 104.dp.toPx() }
         val gap = with(density) { 14.dp.toPx() }
         // Expanded artwork is sized from the available screen, not from the old mini-player
         // position. This lets the album cover become the dominant visual in the reference.
         val screenH = with(density) { maxHeight.toPx() }
-        val bigSize = minOf(screenW - 2 * margin, screenH * 0.37f).coerceAtLeast(smallArt.width)
+        val bigSize = minOf(screenW - 2 * margin, screenH * 0.39f).coerceAtLeast(smallArt.width)
         val bigX = (screenW - bigSize) / 2f
         val x = lerpF(smallArt.left, bigX, t)
         val y = lerpF(smallArt.top, topY, t)
@@ -134,43 +135,44 @@ fun LockMusicFull(
         }
 
         // The expanded player content fades/slides in after the cover reaches its large position.
+        val top = y + size + with(density) { 18.dp.toPx() }
         Column(
-            Modifier.offset { IntOffset(0, (y + size + with(density) { gap.toInt() }).toInt()) }
-                .fillMaxWidth().height(with(density) { (screenH - topY - size - gap).coerceAtLeast(1f).toDp() }).padding(horizontal = 22.dp)
+            Modifier.offset { IntOffset(0, top.toInt()) }
+                .fillMaxWidth().height(with(density) { (screenH - top).coerceAtLeast(1f).toDp() }).padding(horizontal = 26.dp)
                 .graphicsLayer { this.alpha = alpha; translationY = (1f - alpha) * 28.dp.toPx() },
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-        Column(
-            Modifier.fillMaxWidth()
-                .wallpaperGlass(RoundedCornerShape(30.dp), tint = Color.Black.copy(alpha = 0.12f), border = Color.White.copy(alpha = 0.26f))
-                .padding(horizontal = 22.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(item.title.ifBlank { "Now Playing" }, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center, style = TextStyle(fontFamily = LockSfBold, fontSize = 21.sp, fontWeight = FontWeight.Bold))
-            Spacer(Modifier.height(5.dp))
-            Text(item.artist.ifBlank { item.pkg }, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center, style = TextStyle(fontFamily = LockSfBold, fontSize = 16.sp))
-            Spacer(Modifier.height(17.dp))
-            val duration = item.duration.coerceAtLeast(0L)
-            val position = item.positionAt(now).coerceIn(0L, if (duration > 0L) duration else Long.MAX_VALUE)
-            val fraction = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(playerTime(position), color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp)
-                Box(Modifier.weight(1f).padding(horizontal = 10.dp).height(5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f))) {
-                    Box(Modifier.fillMaxWidth(fraction).height(5.dp).clip(CircleShape).background(Color.White))
+            // iOS panel: a light veil over the blurred artwork, so it always takes the album's own colours.
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                    .background(Color.White.copy(alpha = 0.13f))
+                    .border(0.6.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
+            ) {
+                val title = item.title.replace(noise, "").trim().ifBlank { "Now Playing" }
+                Text(title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(fontFamily = LockSfBold, fontSize = 18.sp, fontWeight = FontWeight.Bold))
+                Text(item.artist.ifBlank { item.pkg }, color = Color.White.copy(alpha = 0.6f), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = LockSfBold, fontSize = 16.sp))
+                Spacer(Modifier.height(14.dp))
+                val duration = item.duration.coerceAtLeast(0L)
+                val position = item.positionAt(now).coerceIn(0L, if (duration > 0L) duration else Long.MAX_VALUE)
+                val fraction = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+                Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f))) {
+                    Box(Modifier.fillMaxWidth(fraction).height(7.dp).background(Color.White.copy(alpha = 0.85f)))
                 }
-                Text("-${playerTime((duration - position).coerceAtLeast(0L))}", color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp)
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                PlayerControl(Icons.Rounded.FastRewind, 32.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.PREV) }
-                PlayerControl(if (item.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 54.dp, prominent = true) {
-                    MediaRepo.command(item.token, if (item.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY)
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(playerTime(position), color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp)
+                    Text("-${playerTime((duration - position).coerceAtLeast(0L))}", color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp)
                 }
-                PlayerControl(Icons.Rounded.FastForward, 32.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.NEXT) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    PlayerControl(Icons.Rounded.FastRewind, 38.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.PREV) }
+                    PlayerControl(if (item.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 48.dp, prominent = true) {
+                        MediaRepo.command(item.token, if (item.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY)
+                    }
+                    PlayerControl(Icons.Rounded.FastForward, 38.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.NEXT) }
+                }
             }
-        }
             if (t > 0.6f) LockLyrics(item, Modifier.weight(1f).fillMaxWidth())
         }
     }

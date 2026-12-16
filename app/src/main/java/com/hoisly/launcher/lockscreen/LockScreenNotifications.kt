@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateDecay
@@ -88,6 +89,9 @@ private val CardShape = RoundedCornerShape(22.dp)
 class DeckScroll {
     var y by mutableFloatStateOf(0f)
     var max = 0f
+    private val depths = HashMap<Int, MutableFloatState>()
+    /** Bottom-stack depth of a card, written during placement and read while drawing. */
+    fun depth(rank: Int) = depths.getOrPut(rank) { mutableFloatStateOf(0f) }
     val canScrollForward get() = y < max - 0.5f
 }
 
@@ -172,11 +176,17 @@ fun LockFeed(
                             compact = compact,
                             onClick = if (i < 3) ({ if (spreadNow() < 0.5f && notifications.size > 1) onExpandedChange(true) else runCatching { n.contentIntent?.send() } }) else null,
                             // Text fades in only after the one-line peek label has faded out: never both at once.
-                            contentAlpha = { if (i == 0) 1f else ((spreadNow() - 0.25f) / 0.35f).coerceIn(0f, 1f) },
+                            contentAlpha = {
+                                val open = if (i == 0) 1f else ((spreadNow() - 0.25f) / 0.35f).coerceIn(0f, 1f)
+                                open * (1f - 2f * deck.depth(i).floatValue).coerceIn(0f, 1f)
+                            },
                         )
-                        if (i == 1 || i == 2) PeekLabel(
+                        if (i > 0) PeekLabel(
                             n,
-                            Modifier.align(Alignment.BottomStart).graphicsLayer { alpha = (1f - spreadNow() * 4f).coerceIn(0f, 1f) },
+                            Modifier.align(Alignment.BottomStart).graphicsLayer {
+                                val closed = if (i < 3) (1f - spreadNow() * 4f).coerceIn(0f, 1f) else 0f
+                                alpha = maxOf(closed, (2f * deck.depth(i).floatValue - 1f).coerceIn(0f, 1f))
+                            },
                         )
                     }
                 }
@@ -191,7 +201,9 @@ fun LockFeed(
         val padTop = 6.dp.roundToPx()
         val padBottom = 12.dp.roundToPx()
         val total = padTop + padBottom + items.sumOf { it.height } + gap * (items.size - 1).coerceAtLeast(0)
-        deck.max = (total - height).coerceAtLeast(0).toFloat()
+        // A scrolling list keeps room for a two-card stack at the bottom: cards collect there instead of leaving.
+        val reserve = if (total > height) 2 * peek else 0
+        deck.max = (total - height + reserve).coerceAtLeast(0).toFloat()
         layout(width, height) {
             // Everything below is read in the placement phase: animating never re-measures or recomposes.
             val p = spreadNow().coerceIn(0f, 1f)
@@ -210,14 +222,20 @@ fun LockFeed(
                     rank < 0 -> (if (count > 0) stackTop - gap - item.height else height - padBottom - item.height)
                     else -> stackTop + frontH + r * peek - item.height
                 }.toFloat()
-                val y = stacked + (natural - stacked) * p
+                // How far this card is past the bottom stack line, in cards: 0 = free, 1 and 2 = tucked in the stack.
+                val limit = height - padBottom - reserve
+                val over = (natural + item.height - limit).coerceAtLeast(0f)
+                val depth = if (rank < 0) 0f else (over / (item.height + gap)).coerceAtMost(2f)
+                val target = if (depth > 0f) limit + depth * peek - item.height else natural
+                if (rank >= 0) deck.depth(rank).floatValue = depth * p
+                val y = stacked + (target - stacked) * p
                 natural += item.height + gap
                 val cut = (covered - y).coerceIn(0f, item.height.toFloat())
                 covered = maxOf(covered, y + item.height)
                 if (y > height || y + item.height < 0f || cut >= item.height) return@forEachIndexed
                 item.placeWithLayer(0, y.roundToInt(), zIndex = -index.toFloat()) {
                     val edge = if (y < 0f) (-y / (item.height * 0.8f)).coerceIn(0f, 1f) * p else 0f
-                    val narrow = if (rank > 0) 1f - 0.05f * r * (1f - p) else 1f
+                    val narrow = if (rank < 0) 1f else 1f - 0.05f * (r * (1f - p) + depth * p)
                     scaleX = narrow * (1f - 0.10f * edge)
                     scaleY = 1f - 0.10f * edge
                     alpha = 1f - edge * edge
