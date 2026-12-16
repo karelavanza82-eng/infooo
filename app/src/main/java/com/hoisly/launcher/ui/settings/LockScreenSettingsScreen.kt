@@ -71,6 +71,20 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
     val pickWallpaper = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) LockWallpaperInstaller.installAsync(context, uri)
     }
+    // The Lock Screen's own wallpaper: separate from Home / System.
+    remember { com.hoisly.launcher.lockscreen.LockScreenOwnWallpaper.init(context) }
+    val ownVersion by com.hoisly.launcher.lockscreen.LockScreenOwnWallpaper.version.collectAsState()
+    var ownBusy by remember { mutableStateOf(false) }
+    var ownMessage by remember { mutableStateOf("") }
+    val ownScope = androidx.compose.runtime.rememberCoroutineScope()
+    val pickOwnWallpaper = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) ownScope.launch {
+            ownBusy = true
+            val ok = com.hoisly.launcher.lockscreen.LockScreenOwnWallpaper.save(context, uri)
+            ownMessage = if (ok != null) "Wallpaper lockscreen terpasang." else "Gagal membaca gambar itu."
+            ownBusy = false
+        }
+    }
     var pickingShortcut by remember { mutableStateOf(0) }
     if (pickingShortcut != 0) {
         ShortcutAppPickerDialog(
@@ -139,6 +153,25 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                 )
             }
             SectionFooter("Status terakhir: $status\n\nKalau lockscreen tidak muncul saat layar menyala, aktifkan izin \"tampil di atas aplikasi lain\" dan pastikan layanan Aksesibilitas Hoisly menyala.")
+        }
+        item {
+            SettingsCard {
+                NavRow(
+                    Icons.Rounded.Image,
+                    "Wallpaper lockscreen sendiri",
+                    value = if (ownBusy) "Memproses…" else if (ownVersion > 0L) "Terpasang" else "Ikut sistem",
+                    onClick = { if (!ownBusy) pickOwnWallpaper.launch("image/*") },
+                )
+                if (ownVersion > 0L) NavRow(
+                    Icons.Rounded.Image,
+                    "Hapus wallpaper lockscreen sendiri",
+                    onClick = { com.hoisly.launcher.lockscreen.LockScreenOwnWallpaper.remove(context); ownMessage = "Lockscreen kembali ikut wallpaper sistem." },
+                )
+            }
+            SectionFooter(
+                "Wallpaper khusus Lock Screen, terpisah dari Home Screen dan Notification Center." +
+                    if (ownMessage.isNotEmpty()) "\n\n$ownMessage" else "",
+            )
         }
         item {
             SettingsCard {

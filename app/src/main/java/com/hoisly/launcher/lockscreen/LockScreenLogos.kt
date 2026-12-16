@@ -112,10 +112,16 @@ private fun GlassLogo(source: Bitmap, width: Dp, height: Dp) {
                     onDrawWithContent {
                         drawContent() // the glass body of the whole box
                         drawImage(maskImage, topLeft = Offset.Zero, blendMode = BlendMode.DstIn)
+                        // Same colour as the flashlight / camera glyphs: bright white glass, never black. The glass body
+                        // alone read as black on a dark wallpaper, so the logo is filled white (slightly see-through).
+                        drawImage(
+                            maskImage, topLeft = Offset.Zero, alpha = 0.92f,
+                            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White, BlendMode.SrcIn),
+                        )
                         drawImage(relief, topLeft = Offset.Zero)
                     }
                 }
-                .glass(RoundedCornerShape(1.dp), tint = Color.White.copy(alpha = 0.34f)),
+                .glass(RoundedCornerShape(1.dp), tint = Color.White.copy(alpha = 0.55f)),
         )
     }
 }
@@ -136,7 +142,7 @@ private fun logoRelief(mask: Bitmap, bw: Float): Bitmap {
     val blur = Paint().apply { maskFilter = BlurMaskFilter(bw * 1.6f, BlurMaskFilter.Blur.NORMAL) }
     val offset = IntArray(2)
     val shadow = mask.extractAlpha(blur, offset)
-    paint.color = android.graphics.Color.argb(80, 0, 0, 0)
+    paint.color = android.graphics.Color.argb(45, 0, 0, 0)
     c.drawBitmap(shadow, offset[0] + bw * 0.2f, offset[1] + bw * 0.8f, paint)
     c.drawBitmap(mask, 0f, 0f, erase)
     paint.color = android.graphics.Color.BLACK
@@ -156,7 +162,7 @@ private fun logoRelief(mask: Bitmap, bw: Float): Bitmap {
         tinted.recycle()
     }
     edge(bw * 1.4f, bw * 1.4f, android.graphics.Color.WHITE, 230)        // lit top-left bevel
-    edge(-bw * 1.4f, -bw * 1.4f, android.graphics.Color.BLACK, 120)      // shaded bottom-right bevel
+    edge(-bw * 1.4f, -bw * 1.4f, android.graphics.Color.rgb(150, 156, 168), 110) // soft grey-blue shade bottom-right (not black)
     edge(bw * 0.6f, bw * 0.6f, android.graphics.Color.WHITE, 255)        // thin crisp rim on the lit side
     shadow.recycle()
     return out

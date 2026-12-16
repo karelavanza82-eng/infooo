@@ -42,6 +42,7 @@ object LockWallpaperCache {
     fun clear() {
         cached = null
         cachedUri = null
+        // The Lock Screen's own wallpaper is small and is kept, so the next lock has it in the first frame.
     }
 
     suspend fun load(context: Context, uri: String): ImageBitmap? {
@@ -82,7 +83,7 @@ object LockWallpaperCache {
     fun preload(context: Context) {
         val app = context.applicationContext
         LockScreenPreferences.init(app)
-        scope.launch { load(app, "") }
+        scope.launch { load(app, ""); runCatching { LockScreenOwnWallpaper.preload(app) } }
     }
 }
 

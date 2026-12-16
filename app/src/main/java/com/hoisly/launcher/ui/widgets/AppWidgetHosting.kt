@@ -34,6 +34,12 @@ data class WidgetProviderGroup(
     val label: String,
     val icon: Drawable?,
     val providers: List<AppWidgetProviderInfo>,
+    /** User-edited developer info, shown under the name in the gallery. */
+    val developer: String? = null,
+    /** User-picked logo; replaces the app's own icon. */
+    val customIcon: androidx.compose.ui.graphics.ImageBitmap? = null,
+    /** True for the widgets of iScreen (collected into Hiosly's history automatically). */
+    val iScreen: Boolean = false,
 )
 
 /**
@@ -81,6 +87,7 @@ class AppWidgets private constructor(context: Context) {
                 WidgetProviderGroup(pkg, app?.loadLabel(pm)?.toString() ?: pkg, app?.loadIcon(pm), infos)
             }
             .sortedBy { it.label.lowercase() }
+            .let { IScreenWidgetLibrary.process(appContext, it) }
     }
 
     /** Size the widget asks for, in cells (Android 12 target cells, else from its minimum size). */

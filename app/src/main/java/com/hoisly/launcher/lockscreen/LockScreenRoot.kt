@@ -180,7 +180,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val prefs by LockScreenPreferences.state.collectAsState()
     val mediaList by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
-    val wallpaper by rememberLockWallpaper(prefs.wallpaperUri)
+    val wallpaper by rememberLockScreenWallpaper()
     val adaptiveClockTint = remember(wallpaper) { adaptiveLockClockTint(wallpaper) }
     // Depth effect (manual): the clock's rectangle on screen and the transparent PNG the user picked.
     var clockBounds by remember { mutableStateOf(Rect.Zero) }
@@ -491,7 +491,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             }
             val clockWeight = liveWeight ?: prefs.clockWeight
             val clockStretch = liveStretch ?: (prefs.clockStretchX to prefs.clockStretchY)
-            val clockInk = rememberClockInk(clock.text, clockFontRes, clockWeight)
+            // 24-hour format with a two-digit hour (01:55), as the lock screen clock already is.
+            val klckText = clock.text
+            val clockInk = rememberClockInk(klckText, clockFontRes, clockWeight)
             val clockMaxWpx = with(clockDensity) { maxWidth.toPx() }
             val clockMaxHpx = with(clockDensity) { screenHeight.toPx() * 0.62f }
             val clockBaseWpx = clockMaxWpx * maxOf(DEFAULT_CLOCK_WIDTH_FRACTION, 0.96f)
@@ -527,8 +529,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     Image(
                         current, null,
                         Modifier.fillMaxSize().graphicsLayer {
-                            val fx = exitFx.value
-                            if (fx != null) { scaleX = fx.wallpaperScale; scaleY = fx.wallpaperScale }
+                            // The Lock Screen wallpaper stays exactly where it is while the sheet is swiped up / unlocked.
                         },
                         contentScale = ContentScale.Crop,
                         filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
@@ -536,8 +537,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     if (soft != null) Image(
                         soft, null,
                         Modifier.fillMaxSize().graphicsLayer {
-                            val fx = exitFx.value
-                            if (fx != null) { scaleX = fx.wallpaperScale; scaleY = fx.wallpaperScale; alpha = fx.wallpaperSoftAlpha } else alpha = 0f
+                            alpha = 0f
                         },
                         contentScale = ContentScale.Crop,
                         filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
@@ -551,7 +551,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // The old Android shadowElevation was removed: on this see-through sheet it showed through the
             // interior as dark bands along the left/right edges.
             val glassK = (lift / (unlockThresholdPx * 0.45f)).coerceIn(0f, 1f)
-            if (glassK > 0f) {
+            // The lens plate used to magnify and bend the wallpaper under the lifted sheet, which looked like the
+            // wallpaper moving with the swipe. It is off now: the wallpaper stays completely still.
+            if (false && glassK > 0f) {
                 // Top corners stay at ~0 but never exactly 0 (the shader divides by the corner radius).
                 val plateShape = remember(cornerPx) {
                     RoundedCornerShape(2f, 2f, maxOf(cornerPx, 2f), maxOf(cornerPx, 2f))
@@ -675,7 +677,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             contentAlignment = Alignment.TopCenter,
                         ) {
                             GlassClock(
-                                clock.text, prefs.clockBrightness,
+                                klckText, prefs.clockBrightness,
                                 Modifier.size(with(clockDensity) { clockSize.first.toDp() }, with(clockDensity) { clockSize.second.toDp() })
                                     .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
                                 fontRes = clockFontRes,
@@ -685,6 +687,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 // Lock-screen digits always use the crisp raised silver Liquid Glass finish.
                                 // This is independent from the Home glass mode and legacy clock-look toggle.
                                 silver = true,
+                                klck = true,
                             )
                         }
                     }
