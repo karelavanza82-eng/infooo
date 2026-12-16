@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.graphics.createBitmap
-import com.hoisly.launcher.ui.theme.LiquidGlassTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -61,8 +60,8 @@ object WallpaperBlur {
     const val PREVIEW_DOWNSCALE: Int = 3
     /** Blur radius in downscaled pixels (~56 screen px). */
     private const val RADIUS = 7
-    /** Liquid glass body blur. At full strength the body must be fully blurred, not pre-mixed with sharp pixels. */
-    private const val FROST_RADIUS = 18
+    /** Liquid glass scattering: a light blur (~13 screen px) that keeps the wallpaper recognisable. */
+    private const val FROST_RADIUS = 20
     /**
      * Control Center glass: blur radius (in [PREVIEW_DOWNSCALE]d pixels, three passes) of Liquid glass. As strong as the shade's own backdrop
      * blur, so tiles take the smooth colour of the background (nothing recognisable, no black or saturated blobs).
@@ -179,12 +178,18 @@ object WallpaperBlur {
         return GlassSource(source.image, source.downscale, body, source.sharpDownscale, source.luminance, body)
     }
 
+    /**
+     * Fully blurred copy of [sharp] (same size) to be the body of Liquid glass on the Lock Screen and the
+     * Notification Center. Blocking: call it from a worker thread.
+     */
+    fun liquidBody(sharp: ImageBitmap): ImageBitmap? = renderBodyFromSharp(sharp)
+
     /** Build the Liquid body from the same wallpaper frame as [sharp], avoiding a second
      * WallpaperManager read that may disagree or fail on vendor-specific implementations. */
     private fun renderBodyFromSharp(
         sharp: ImageBitmap,
         radius: Int = FROST_RADIUS,
-        mix: Int = 256,
+        mix: Int = 256, // fully blurred body: the user's blur strength decides how much of it shows
     ): ImageBitmap? = runCatching {
         val bitmap = sharp.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, true) ?: return null
         val w = bitmap.width

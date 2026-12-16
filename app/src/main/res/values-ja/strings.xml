@@ -98,8 +98,7 @@
     <string name="glass_edge">エッジのハイライト</string>
     <string name="glass_style">ガラスのスタイル</string>
     <string name="glass_style_frosted">すりガラス</string>
-    <string name="glass_style_prisma">Prisma</string>
-    <string name="glass_style_liquid">Hiosly Liquid Glass</string>
+    <string name="glass_style_liquid">リキッドガラス</string>
     <string name="glass_refraction">屈折</string>
     <string name="glass_tilt_light">傾きに合わせてハイライトを動かす</string>
     <string name="glass_section_background">背景</string>

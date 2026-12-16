@@ -83,7 +83,7 @@ fun GlassClock(
     // Home/Control Center Frosted-vs-Liquid selector. The shared Glassmio-style relief
     // renderer below supplies the crisp raised silver bevel seen in the reference.
     val style = globalStyle.copy(mode = GlassMode.Liquid, edge = false, refraction = 0f)
-    val liquid = resolveGlassMode(GlassMode.Liquid, Build.VERSION.SDK_INT, isLiquidGlassReady()) != GlassMode.Frosted
+    val liquid = resolveGlassMode(GlassMode.Liquid, Build.VERSION.SDK_INT, isLiquidGlassReady()) == GlassMode.Liquid
     // Plain white = the default look: polished SILVER. Any other tint is a colour the user picked: it dominates
     // the body, the silver stays faintly visible underneath, and the relief (blur, bevel, shadow) is untouched.
     val custom = tint.takeIf { it.isSpecified && it != Color.White }

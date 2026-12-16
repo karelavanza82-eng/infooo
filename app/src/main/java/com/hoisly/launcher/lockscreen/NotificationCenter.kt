@@ -460,16 +460,18 @@ fun NotificationCenterHost(
     // Same rule as the lock screen: only Frosted builds a blurred backdrop, Liquid samples the sharp wallpaper.
     LaunchedEffect(wallpaper, launcherSettings.blurEffect, activeGlassMode) {
         val source = wallpaper
-        backdrop.blurred = if (source == null || activeGlassMode != GlassMode.Frosted || !launcherSettings.blurEffect) {
+        backdrop.blurred = if (source == null || !launcherSettings.blurEffect) {
             null
         } else {
-            withContext(Dispatchers.Default) { blurForGlass(source) }
+            withContext(Dispatchers.Default) {
+                if (activeGlassMode == GlassMode.Liquid) com.hoisly.launcher.ui.glass.WallpaperBlur.liquidBody(source) ?: blurForGlass(source) else blurForGlass(source)
+            }
         }
     }
     val glassSource = remember(wallpaper, backdrop.blurred, activeGlassMode, launcherSettings.blurEffect) {
         val sharp = wallpaper
         if (sharp == null) null else {
-            val sampled = if (activeGlassMode == GlassMode.Frosted && launcherSettings.blurEffect) backdrop.blurred ?: sharp else sharp
+            val sampled = if (launcherSettings.blurEffect) backdrop.blurred ?: sharp else sharp
             val body = runCatching {
                 if (sampled.width == sharp.width && sampled.height == sharp.height) sampled
                 else Bitmap.createScaledBitmap(sampled.asAndroidBitmap(), sharp.width, sharp.height, true).asImageBitmap()

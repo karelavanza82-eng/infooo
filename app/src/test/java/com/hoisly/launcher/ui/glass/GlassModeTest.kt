@@ -78,17 +78,4 @@ class GlassModeTest {
         filter.reset()
         assertEquals(0f, filter.angle, 0f)
     }
-
-    @Test
-    fun prismaIsAnOpticalModeOnAndroid13AndFallsBackOnOlderAndroid() {
-        assertEquals(GlassMode.Prisma, resolveGlassMode(GlassMode.Prisma, 33, shaderReady = true))
-        assertEquals(GlassMode.Frosted, resolveGlassMode(GlassMode.Prisma, 32, shaderReady = true))
-        assertEquals(GlassMode.Frosted, resolveGlassMode(GlassMode.Prisma, 34, shaderReady = false))
-    }
-
-    @Test
-    fun legacyLiquidSettingStillMapsToHoislyLiquidGlass() {
-        assertEquals(GlassMode.Liquid, GlassMode.fromStored("Liquid", GlassMode.Frosted))
-        assertEquals(GlassMode.Liquid, GlassMode.fromStored("HioslyLiquid", GlassMode.Frosted))
-    }
 }

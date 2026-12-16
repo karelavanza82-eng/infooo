@@ -102,8 +102,7 @@
     <string name="glass_edge">Падсвятленне краёў</string>
     <string name="glass_style">Стыль шкла</string>
     <string name="glass_style_frosted">Матавае</string>
-    <string name="glass_style_prisma">Prisma</string>
-    <string name="glass_style_liquid">Hiosly Liquid Glass</string>
+    <string name="glass_style_liquid">Вадкае</string>
     <string name="glass_refraction">Праламленне святла</string>
     <string name="glass_tilt_light">Водбліск рэагуе на нахіл</string>
     <string name="glass_section_background">Фон</string>

@@ -102,8 +102,7 @@
     <string name="glass_edge">Підсвічування країв</string>
     <string name="glass_style">Стиль скла</string>
     <string name="glass_style_frosted">Матове</string>
-    <string name="glass_style_prisma">Prisma</string>
-    <string name="glass_style_liquid">Hiosly Liquid Glass</string>
+    <string name="glass_style_liquid">Рідке</string>
     <string name="glass_refraction">Заломлення світла</string>
     <string name="glass_tilt_light">Відблиск реагує на нахил</string>
     <string name="glass_section_background">Тло</string>

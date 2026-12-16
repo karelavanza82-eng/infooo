@@ -84,6 +84,9 @@ float3 touchLight(float2 fragCoord) {
 
 // fragCoord is local to the glass; the drawn rectangle reaches past it for the shadow.
 half4 main(float2 fragCoord) {
+    // Slider 0..1 -> effective blur share. The curve makes the middle of the slider already clearly
+    // frosted (0.65 -> ~0.88) while 0 stays fully clear and 1 is fully blurred.
+    float s = 1.0 - (1.0 - clamp(blurStrength, 0.0, 1.0)) * (1.0 - clamp(blurStrength, 0.0, 1.0));
     float2 n;
     float d = sdf(fragCoord - size * 0.5, n);
     float depth = -d;
@@ -93,7 +96,7 @@ half4 main(float2 fragCoord) {
     if (depth >= lens.x && depth >= specular.x) {
         float3 clearMiddle = sharpImage.eval(w * imageScale).rgb;
         float3 blurredMiddle = bodyImage.eval(w * imageScale).rgb;
-        float3 middle = mix(clearMiddle, blurredMiddle, blurStrength);
+        float3 middle = mix(clearMiddle, blurredMiddle, s);
         middle = mix(middle, tint.rgb, tint.a) + touchLight(fragCoord);
         return half4(half3(clamp(middle, 0.0, 1.0)), 1.0);
     }
@@ -118,13 +121,14 @@ half4 main(float2 fragCoord) {
     float bend = 1.0 - sqrt(max(1.0 - inv * inv, 0.0));
     w -= n * (bend * lens.y);
     float2 c = w * imageScale;
-    float3 col = mix(sharpImage.eval(c).rgb, bodyImage.eval(c).rgb, blurStrength);
+    float3 col = mix(sharpImage.eval(c).rgb, bodyImage.eval(c).rgb, s);
     if (bend > 0.0) {
         float2 spread = n * (bend * lens.y * optics.x * imageScale);
         float3 sharp = float3(sharpImage.eval(c - spread).r, sharpImage.eval(c).g, sharpImage.eval(c + spread).b);
         float l = dot(sharp, float3(0.2126, 0.7152, 0.0722));
         sharp = clamp(mix(float3(l), sharp, optics.z), 0.0, 1.0);
-        col = mix(col, sharp, optics.y * smoothstep(0.0, 1.0, inv));
+        // The sharp refracted edge fades out as blur grows, so the blur reaches the very border of the glass.
+        col = mix(col, sharp, optics.y * (1.0 - s) * smoothstep(0.0, 1.0, inv));
     }
     col = mix(col, tint.rgb, tint.a);
 

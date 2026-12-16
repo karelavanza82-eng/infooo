@@ -100,8 +100,7 @@
     <string name="glass_edge">Brilho das bordas</string>
     <string name="glass_style">Estilo do vidro</string>
     <string name="glass_style_frosted">Fosco</string>
-    <string name="glass_style_prisma">Prisma</string>
-    <string name="glass_style_liquid">Hiosly Liquid Glass</string>
+    <string name="glass_style_liquid">Líquido</string>
     <string name="glass_refraction">Refração</string>
     <string name="glass_tilt_light">Brilho acompanha a inclinação</string>
     <string name="glass_section_background">Fundo</string>

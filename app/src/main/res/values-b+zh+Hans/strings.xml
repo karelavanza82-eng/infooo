@@ -98,8 +98,7 @@
     <string name="glass_edge">边缘高光</string>
     <string name="glass_style">玻璃样式</string>
     <string name="glass_style_frosted">磨砂玻璃</string>
-    <string name="glass_style_prisma">Prisma</string>
-    <string name="glass_style_liquid">Hiosly Liquid Glass</string>
+    <string name="glass_style_liquid">液态玻璃</string>
     <string name="glass_refraction">折射</string>
     <string name="glass_tilt_light">高光随倾斜变化</string>
     <string name="glass_section_background">背景</string>

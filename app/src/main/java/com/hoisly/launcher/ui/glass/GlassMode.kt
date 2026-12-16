@@ -7,19 +7,13 @@ import kotlin.math.asin
 
 /** How glass surfaces are rendered. */
 enum class GlassMode {
-    /** Prismal-style stronger lens, blur, vibrancy and refraction (Android 13+). */
-    Prisma,
-    /** Hoisly's native AGSL lens, adaptive rim lighting and touch response (Android 13+). */
-    Liquid,
-    /** A slice of the blurred wallpaper with a tint and a gradient edge. */
-    Frosted;
+    /** A slice of the blurred wallpaper with a tint and a gradient edge: works on every Android version. */
+    Frosted,
+    /** A lens computed by an AGSL shader from the wallpaper under the element (Android 13+). */
+    Liquid;
 
     companion object {
-        fun fromStored(name: String?, default: GlassMode): GlassMode {
-            // Keep settings created by older Hoisly builds working.
-            if (name == "HioslyLiquid" || name == "Hiosly Liquid Glass") return Liquid
-            return entries.firstOrNull { it.name == name } ?: default
-        }
+        fun fromStored(name: String?, default: GlassMode): GlassMode = entries.firstOrNull { it.name == name } ?: default
     }
 }
 
@@ -29,14 +23,14 @@ const val LIQUID_GLASS_MIN_SDK: Int = 33
 fun isLiquidGlassSupported(sdkInt: Int): Boolean = sdkInt >= LIQUID_GLASS_MIN_SDK
 
 /**
- * The mode actually drawn: optical modes only when requested, supported by the platform and
- * the shader compiled; Frosted in every other case.
+ * The mode actually drawn: Liquid only when asked for, supported by the platform and the
+ * shader compiled; Frosted in every other case.
  */
 fun resolveGlassMode(requested: GlassMode, sdkInt: Int, shaderReady: Boolean): GlassMode =
-    if (requested != GlassMode.Frosted && isLiquidGlassSupported(sdkInt) && shaderReady) requested else GlassMode.Frosted
+    if (requested == GlassMode.Liquid && isLiquidGlassSupported(sdkInt) && shaderReady) GlassMode.Liquid else GlassMode.Frosted
 
 /**
- * Whether the tilt sensor should run: only for a visible home screen with an optical glass mode and
+ * Whether the tilt sensor should run: only for a visible home screen with Liquid glass and
  * the highlight following the tilt, while animations are on and a sensor exists.
  */
 fun shouldTrackTilt(
@@ -45,7 +39,7 @@ fun shouldTrackTilt(
     visible: Boolean,
     animationsEnabled: Boolean,
     hasSensor: Boolean,
-): Boolean = mode != GlassMode.Frosted && tiltEnabled && visible && animationsEnabled && hasSensor
+): Boolean = mode == GlassMode.Liquid && tiltEnabled && visible && animationsEnabled && hasSensor
 
 /**
  * Angle (radians, positive = light moves right) of the light for a phone whose "up" vector
