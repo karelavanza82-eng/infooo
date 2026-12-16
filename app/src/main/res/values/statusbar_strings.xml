@@ -39,7 +39,7 @@
     <string name="statusbar_reset">Reset look</string>
     <string name="statusbar_icon_styles">iPhone icon styles</string>
     <string name="statusbar_battery_style">Battery design</string>
-    <string name="statusbar_airplane_style">Airplane design</string>
+    <string name="statusbar_airplane_design">Airplane design</string>
     <string name="statusbar_location_style">Location design</string>
     <string name="statusbar_alarm_style">Alarm design</string>
     <string name="statusbar_headphone_style">Headphone design</string>

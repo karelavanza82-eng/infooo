@@ -400,7 +400,7 @@ private fun ElementCard(key: String, title: String, prefs: StatusBarPreferences,
             "alarm" -> StyleChoiceRow(IconKind.Alarm, stringResource(R.string.statusbar_alarm_style), prefs.alarmStyle) { v -> savePrefs { it.copy(alarmStyle = v) } }
             "headphones" -> StyleChoiceRow(IconKind.Headphones, stringResource(R.string.statusbar_headphone_style), prefs.headphoneStyle) { v -> savePrefs { it.copy(headphoneStyle = v) } }
             "bell" -> StyleChoiceRow(IconKind.Moon, stringResource(R.string.statusbar_moon_style), prefs.moonStyle) { v -> savePrefs { it.copy(moonStyle = v) } }
-            "plane" -> StyleChoiceRow(IconKind.Airplane, stringResource(R.string.statusbar_airplane_style), prefs.airplaneStyle) { v -> savePrefs { it.copy(airplaneStyle = v) } }
+            "plane" -> StyleChoiceRow(IconKind.Airplane, stringResource(R.string.statusbar_airplane_design), prefs.airplaneStyle) { v -> savePrefs { it.copy(airplaneStyle = v) } }
             "wifi" -> StyleChoiceRow(IconKind.Wifi, stringResource(R.string.statusbar_wifi_style), prefs.wifiStyle) { v -> savePrefs { it.copy(wifiStyle = v) } }
             "battery" -> StyleChoiceRow(IconKind.Battery, stringResource(R.string.statusbar_battery_style), prefs.batteryStyle) { v -> savePrefs { it.copy(batteryStyle = v) } }
         }

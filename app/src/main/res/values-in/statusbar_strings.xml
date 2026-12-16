@@ -38,7 +38,7 @@
     <string name="statusbar_reset">Reset tampilan</string>
     <string name="statusbar_icon_styles">Gaya ikon iPhone</string>
     <string name="statusbar_battery_style">Desain baterai</string>
-    <string name="statusbar_airplane_style">Desain mode pesawat</string>
+    <string name="statusbar_airplane_design">Desain mode pesawat</string>
     <string name="statusbar_location_style">Desain lokasi</string>
     <string name="statusbar_alarm_style">Desain alarm</string>
     <string name="statusbar_headphone_style">Desain headphone</string>
