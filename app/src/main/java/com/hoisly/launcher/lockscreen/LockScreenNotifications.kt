@@ -290,11 +290,7 @@ fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: ((
     val shape = if (compact) RoundedCornerShape(14.dp) else CardShape
     // Compact changes density only. Every notification still uses the shared Hiosly glass
     // renderer, so switching to Liquid never leaves a plain opaque card behind.
-    val cardSurface = Modifier.wallpaperGlass(
-        shape,
-        tint = Color.Black.copy(alpha = if (compact) 0.055f else 0.075f),
-        border = Color.White.copy(alpha = if (compact) 0.16f else 0.20f),
-    )
+    val cardSurface = Modifier.iosLockGlass(shape, cornerRadius = if (compact) 14.dp else 22.dp)
     Row(
         modifier.fillMaxWidth().then(cardSurface)
             .clickable { if (onClick != null) onClick() else runCatching { item.contentIntent?.send() } }

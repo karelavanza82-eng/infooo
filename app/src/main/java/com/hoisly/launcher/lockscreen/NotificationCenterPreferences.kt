@@ -179,6 +179,10 @@ data class NotificationCenterPreferences(
         val state: StateFlow<NotificationCenterPreferences> = mutable
         @Volatile private var initialized = false
 
+        /** Re-read the stored values (used after a saved preset was written back to disk). */
+        @Synchronized
+        fun reload(context: Context) { initialized = false; init(context) }
+
         @Synchronized
         fun init(context: Context) {
             if (initialized) return

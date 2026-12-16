@@ -79,7 +79,7 @@ class WeatherRepository private constructor(context: Context) {
         val place = if (stored.current) currentPlace() ?: stored else stored
         if (place.latitude.isNaN()) return
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}" +
-            "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day,precipitation_probability" +
+            "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7"
         val json = download(url) ?: return
         val forecast = runCatching { parseForecast(json, System.currentTimeMillis()) }

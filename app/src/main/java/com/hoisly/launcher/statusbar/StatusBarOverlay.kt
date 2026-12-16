@@ -86,6 +86,9 @@ class StatusBarOverlay(
             scope.launch {
                 LockScreenPreferences.aodActiveState.collect { updateVisibility() }
             },
+            scope.launch {
+                LockScreenPreferences.lockSurfaceState.collect { updateVisibility() }
+            },
         )
     }
 
@@ -205,7 +208,7 @@ class StatusBarOverlay(
         val aod = LockScreenPreferences.aodActive
         val target = if (show && !aod) View.VISIBLE else View.INVISIBLE
         if (v.visibility != target) v.visibility = target
-        (v as? StatusBarView)?.lockMode = keyguardState
+        (v as? StatusBarView)?.lockMode = keyguardState || LockScreenPreferences.lockSurfaceState.value
         SystemIconHider.apply(service, hide = aod || prefs.hideSystemIcons || (landscape && prefs.hideInLandscape))
     }
 

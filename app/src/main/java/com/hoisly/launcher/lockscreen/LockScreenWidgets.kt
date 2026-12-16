@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -205,7 +204,7 @@ fun LockMusicWidget(item: MediaItem, modifier: Modifier = Modifier, onArtClick: 
     // total, row 3 = star, previous, play-pause, next, route. All transport buttons are real MediaSession actions.
     Column(
         modifier.fillMaxWidth()
-            .wallpaperGlass(shape, tint = Color.Black.copy(alpha = 0.10f), border = Color.White.copy(alpha = 0.34f))
+            .iosLockGlass(shape, cornerRadius = 32.dp)
             .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -394,8 +393,8 @@ fun LockBottomControls(
     shortcutApp1: String = "",
     shortcutApp2: String = "",
     showBattery: Boolean = true,
-    /** Widgets of the left group in screen order, ids of [LockWidgetCatalog]. */
-    widgetKinds: List<String> = listOf("info"),
+    /** info (default battery strip) or one of the round ring widgets, see [LockRingWidget]. */
+    widgetKind: String = "info",
     /** Double tap on the home bar: opens the lock-screen edit mode. */
     onHomeBarDoubleTap: () -> Unit = {},
     /** Where the widget (left) and the shortcut / hello widget (right) are on screen, for the edit-mode frames. */
@@ -407,14 +406,8 @@ fun LockBottomControls(
             Modifier.fillMaxWidth().padding(horizontal = 22.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom,
         ) {
-            if (showBattery) Row(
-                // Never smaller than one round widget, so an empty group can still be tapped in edit mode.
-                Modifier.defaultMinSize(minWidth = 64.dp, minHeight = 64.dp).onGloballyPositioned { onWidgetsBounds(it.boundsInRoot()) },
-                horizontalArrangement = Arrangement.spacedBy(LockWidgetCatalog.GAP_DP.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                widgetKinds.forEach { kind -> LockWidgetItem(kind, batteryLevel, charging) }
-            }
+            if (showBattery && widgetKind == "info") LockBatteryStrip(batteryLevel, charging, Modifier.onGloballyPositioned { onWidgetsBounds(it.boundsInRoot()) })
+            else if (showBattery) LockRingWidget(widgetKind, batteryLevel, charging, Modifier.onGloballyPositioned { onWidgetsBounds(it.boundsInRoot()) })
             else Spacer(Modifier)
             if (showHello) LockHelloWidget(
                 Modifier.padding(end = 4.dp, bottom = 2.dp).onGloballyPositioned { onShortcutsBounds(it.boundsInRoot()) },

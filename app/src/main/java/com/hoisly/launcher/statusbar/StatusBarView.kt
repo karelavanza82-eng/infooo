@@ -378,7 +378,7 @@ class StatusBarView(context: Context) : View(context) {
             val top = rightCy + 11f * density * rightScale
             lockStripPaint.color = color
             lockStripPaint.alpha = 190
-            canvas.drawRoundRect(right - stripW * 2.3f, top, right, top + stripH, stripH, stripH, lockStripPaint)
+            canvas.drawRoundRect(right - stripW * 1.55f, top, right, top + stripH, stripH, stripH, lockStripPaint)
         }
         canvas.restore()
 

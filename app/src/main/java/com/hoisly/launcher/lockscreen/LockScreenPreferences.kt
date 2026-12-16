@@ -77,18 +77,9 @@ data class LockScreenPreferences(
     val clockDepth: Boolean = false,
     /** Edit mode (tap the left widget): info | ring_battery | ring_storage | ring_day. */
     val lockWidgetKind: String = "info",
-    /**
-     * Widgets on the lock screen, comma separated ids of [LockWidgetCatalog] in screen order. Empty = never chosen
-     * (then [lockWidgetKind] is the one widget); "-" = the user removed every widget.
-     */
-    val lockWidgets: String = "",
     /** glass (Liquid Fake preset: see-through frosted digits) or silver (polished silver digits). */
     val clockLook: String = "glass",
 ) {
-    /** The widgets to draw, in order: the chosen list, or the single legacy [lockWidgetKind] if none was ever chosen. */
-    val widgetList: List<String>
-        get() = if (lockWidgets.isBlank()) listOf(lockWidgetKind) else LockWidgetCatalog.parse(lockWidgets)
-
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
         clockOffsetY = clockOffsetY.coerceIn(MIN_CLOCK_OFFSET_Y, MAX_CLOCK_OFFSET_Y),
@@ -100,7 +91,6 @@ data class LockScreenPreferences(
         clockStretchY = clockStretchY.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         clockLook = clockLook.takeIf { it in setOf("glass", "silver") } ?: "glass",
         lockWidgetKind = lockWidgetKind.takeIf { it in setOf("info", "ring_battery", "ring_storage", "ring_day") } ?: "info",
-        lockWidgets = if (lockWidgets.isBlank()) "" else LockWidgetCatalog.encode(LockWidgetCatalog.parse(lockWidgets)),
         preset = LockPreset.from(preset).id,
         ownerName = ownerName.take(MAX_LOCK_TEXT),
         bannerText = bannerText.take(MAX_LOCK_TEXT),
@@ -151,7 +141,6 @@ data class LockScreenPreferences(
         private const val KEY_CLOCK_STRETCH_Y = "clock_stretch_y_v1"
         private const val KEY_CLOCK_DEPTH = "clock_depth_v1"
         private const val KEY_WIDGET_KIND = "lock_widget_kind_v1"
-        private const val KEY_WIDGETS = "lock_widgets_v1"
         private const val KEY_CLOCK_LOOK = "clock_look_v1"
         private const val LEGACY_KEY_PIN_HASH = "hoisly_pin_hash"
 
@@ -159,11 +148,23 @@ data class LockScreenPreferences(
         val state: StateFlow<LockScreenPreferences> = mutable
         @Volatile private var initialized = false
 
+        /** Re-read the stored values (used after a saved preset was written back to disk). */
+        @Synchronized
+        fun reload(context: Context) { initialized = false; init(context) }
+
         /** Short diagnostic of the last attempt to show the lock screen (shown in settings). */
         val lastLaunch = MutableStateFlow("No attempt since the app was opened")
 
         /** True while the Hoisly lock screen is on screen. */
         @Volatile var visible = false
+            private set
+        /** Observed by the status-bar overlay: while true the bar is in lock mode (no clock, strip under the battery). */
+        val lockSurfaceState = MutableStateFlow(false)
+
+        fun setLockSurface(shown: Boolean) {
+            visible = shown
+            lockSurfaceState.value = shown
+        }
 
         /** True only while the minimal AOD surface is visible; consumed by the status-bar overlay. */
         @Volatile var aodActive = false
@@ -217,7 +218,6 @@ data class LockScreenPreferences(
                 clockStretchY = p.getFloat(KEY_CLOCK_STRETCH_Y, d.clockStretchY),
                 clockDepth = p.getBoolean(KEY_CLOCK_DEPTH, d.clockDepth),
                 lockWidgetKind = p.getString(KEY_WIDGET_KIND, d.lockWidgetKind) ?: d.lockWidgetKind,
-                lockWidgets = p.getString(KEY_WIDGETS, d.lockWidgets) ?: d.lockWidgets,
                 clockLook = p.getString(KEY_CLOCK_LOOK, d.clockLook) ?: d.clockLook,
             ).normalized()
             // The Hoisly-only PIN was removed: drop any stored hash.
@@ -280,7 +280,6 @@ data class LockScreenPreferences(
                 .putFloat(KEY_CLOCK_STRETCH_Y, n.clockStretchY)
                 .putBoolean(KEY_CLOCK_DEPTH, n.clockDepth)
                 .putString(KEY_WIDGET_KIND, n.lockWidgetKind)
-                .putString(KEY_WIDGETS, n.lockWidgets)
                 .putString(KEY_CLOCK_LOOK, n.clockLook)
                 .apply()
         }

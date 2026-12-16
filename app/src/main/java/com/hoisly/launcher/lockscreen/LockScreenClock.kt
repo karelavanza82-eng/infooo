@@ -90,7 +90,7 @@ fun GlassClock(
     val silverLook = silver
     // The default look is the iOS 26 lock-screen clock: flat white glass that fades from solid white at the top of
     // the digits to almost see-through at the bottom, with only a hairline rim (no silver, no heavy bevel).
-    val flatIos = silver && custom == null && !aod
+    val flatIos = silver && !aod
     // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
     // show up as a hard line on the numerals, so inside the clock the rim and refraction are switched off;
     // the bevel below is drawn along the real digit outline instead.
@@ -136,12 +136,20 @@ fun GlassClock(
                         startY = 0f, endY = size.height,
                     )
                     val silverAlpha = lerp(0.74f, 0.86f, b)
+                    // iOS 26 glass body: translucent silver (the wallpaper shows through, darker in the middle),
+                    // clearly lighter along the top. A picked colour only re-colours this body and the rim; the
+                    // relief (rim, bevel, sheen, shadow) is the same bitmap, so blur and light reflections stay.
+                    val bodyBase = if (custom != null) androidx.compose.ui.graphics.lerp(SilverTop, custom, 0.80f) else SilverTop
                     val iosBrush = Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = 1f),
-                        0.42f to Color.White.copy(alpha = lerp(0.62f, 0.78f, b)),
-                        1f to Color.White.copy(alpha = lerp(0.10f, 0.22f, b)),
+                        0f to bodyBase.copy(alpha = lerp(0.66f, 0.80f, b)),
+                        0.38f to bodyBase.copy(alpha = lerp(0.30f, 0.42f, b)),
+                        0.75f to bodyBase.copy(alpha = lerp(0.16f, 0.26f, b)),
+                        1f to bodyBase.copy(alpha = lerp(0.24f, 0.34f, b)),
                         startY = 0f, endY = size.height,
                     )
+                    val reliefTint = if (custom != null) androidx.compose.ui.graphics.ColorFilter.tint(
+                        androidx.compose.ui.graphics.lerp(Color.White, custom, 0.55f), androidx.compose.ui.graphics.BlendMode.Modulate,
+                    ) else null
                     onDrawWithContent {
                         // AOD uses a solid white digit fill; the original relief bitmap remains on top,
                         // preserving the clock typeface's crisp raised outline without sampling wallpaper.
@@ -153,10 +161,10 @@ fun GlassClock(
                                 // Silver: almost opaque polished silver. Glass: only a faint white veil, the wallpaper shows through.
                                 if (flatIos) drawRect(iosBrush) else if (silverLook) drawRect(silverBrush, alpha = silverAlpha) else drawRect(Color.White, alpha = 0.10f)
                                 // ... and a picked colour on top of it: it dominates, the silver only shows through faintly.
-                                if (custom != null) drawRect(custom.copy(alpha = CUSTOM_INK_ALPHA))
+                                if (custom != null && !flatIos) drawRect(custom.copy(alpha = CUSTOM_INK_ALPHA))
                             }
                         }
-                        drawImage(relief, topLeft = Offset(-pad.toFloat(), -pad.toFloat()))
+                        drawImage(relief, topLeft = Offset(-pad.toFloat(), -pad.toFloat()), colorFilter = reliefTint)
                     }
                 }
                 // The numerals themselves are the glass: no rectangular plate is drawn around them. Only a thin
@@ -256,15 +264,43 @@ private fun bevelOverlay(glyph: Path, w: Int, h: Int, pad: Int, bw: Float, liqui
     c.translate(pad.toFloat(), pad.toFloat())
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
     if (flat) {
-        // iOS 26: just a thin bright rim, strongest at the top and fading with the digit toward the bottom.
-        c.save()
-        c.clipPath(glyph)
+        // iOS 26 liquid-glass digits: a soft inner glow along every edge, a crisp specular rim (brightest top-left),
+        // a cool reflected light on the bottom-right edge, one diagonal sheen across the digits and a faint contact
+        // shadow outside. Only the glyph interior is lit, so the body stays see-through.
+        fun a(al: Int, v: Int = 255) = android.graphics.Color.argb(al.coerceIn(0, 255), v, v, v)
+        val bevelF = bw * (if (liquid) 1.0f else 1.15f)
+        // 1) contact shadow outside the digits.
+        c.save(); c.clipOutPath(glyph)
+        p.style = Paint.Style.FILL
+        p.maskFilter = BlurMaskFilter(bevelF * 1.6f, BlurMaskFilter.Blur.NORMAL)
+        p.color = a(58, 0)
+        c.translate(0f, bevelF * 0.5f); c.drawPath(glyph, p)
+        c.restore(); p.maskFilter = null
+        c.save(); c.clipPath(glyph)
+        // 2) diagonal sheen (top-left to bottom-right), soft band like the reflection in the reference.
+        p.style = Paint.Style.FILL
+        p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat() * 0.85f,
+            intArrayOf(a(0), a(70), a(0), a(0), a(34), a(0)), floatArrayOf(0f, 0.16f, 0.34f, 0.62f, 0.78f, 1f), Shader.TileMode.CLAMP)
+        c.drawPath(glyph, p); p.shader = null
+        // 3) soft inner glow: a wide blurred stroke on the outline, clipped to the inside of the digit.
         p.style = Paint.Style.STROKE
-        p.strokeWidth = bw * 0.7f
-        p.shader = LinearGradient(0f, 0f, 0f, h.toFloat(),
-            android.graphics.Color.argb(150, 255, 255, 255), android.graphics.Color.argb(55, 255, 255, 255), Shader.TileMode.CLAMP)
-        c.drawPath(glyph, p)
-        p.shader = null
+        p.strokeWidth = bevelF * 3.4f
+        p.maskFilter = BlurMaskFilter(bevelF * 1.5f, BlurMaskFilter.Blur.NORMAL)
+        p.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), a(190), a(110), Shader.TileMode.CLAMP)
+        c.drawPath(glyph, p); p.shader = null; p.maskFilter = null
+        // 4) crisp rim.
+        p.strokeWidth = bevelF * 0.9f
+        p.shader = LinearGradient(0f, 0f, w.toFloat() * 0.4f, h.toFloat(), a(235), a(120), Shader.TileMode.CLAMP)
+        c.drawPath(glyph, p); p.shader = null
+        // 5) bright top-left edge and cool light bottom-right edge (opposite offsets of the glyph).
+        p.style = Paint.Style.FILL
+        val d = bevelF * 1.1f
+        val lit = Path().apply { op(glyph, Path(glyph).apply { offset(d, d) }, Path.Op.DIFFERENCE) }
+        val back = Path().apply { op(glyph, Path(glyph).apply { offset(-d, -d) }, Path.Op.DIFFERENCE) }
+        p.maskFilter = BlurMaskFilter(bevelF * 0.25f, BlurMaskFilter.Blur.NORMAL)
+        p.color = a(215); c.drawPath(lit, p)
+        p.color = android.graphics.Color.argb(95, 205, 225, 255); c.drawPath(back, p)
+        p.maskFilter = null
         c.restore()
         return bmp
     }
