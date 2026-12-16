@@ -98,6 +98,8 @@ data class SettingsState(
     val performanceMode: Boolean = false,
     /** How strongly the rim of Liquid glass bends the wallpaper, 0..1. */
     val glassRefraction: Float = DEFAULT_GLASS_REFRACTION,
+    /** Blur strength inside Liquid Glass surfaces, independent from tint/opacity (0..1). */
+    val glassBlurStrength: Float = DEFAULT_GLASS_BLUR_STRENGTH,
     /** The highlight of Liquid glass follows the tilt of the phone. */
     val glassTiltLight: Boolean = true,
     /** Blur the home screen behind folders, menus and search. */
@@ -262,6 +264,7 @@ data class SettingsState(
         folders = folders.sanitized(),
         glassTint = glassTint.coerceIn(0f, MAX_GLASS_TINT),
         glassRefraction = if (glassRefraction.isNaN()) DEFAULT_GLASS_REFRACTION else glassRefraction.coerceIn(0f, 1f),
+        glassBlurStrength = if (glassBlurStrength.isNaN()) DEFAULT_GLASS_BLUR_STRENGTH else glassBlurStrength.coerceIn(0f, 1f),
         homeBlurRadius = homeBlurRadius.coerceIn(MIN_HOME_BLUR, MAX_HOME_BLUR),
         menuDim = menuDim.coerceIn(0f, MAX_MENU_DIM),
         iconScale = iconScale.coerceIn(MIN_ICON_SCALE, MAX_ICON_SCALE),
@@ -294,6 +297,7 @@ data class SettingsState(
         const val MAX_GLASS_TINT = 0.5f
         val DEFAULT_GLASS_MODE: GlassMode = GlassMode.Liquid
         const val DEFAULT_GLASS_REFRACTION: Float = 0.8f
+        const val DEFAULT_GLASS_BLUR_STRENGTH: Float = 0.65f
         const val DEFAULT_HOME_BLUR = 20f
         const val MIN_HOME_BLUR = 4f
         const val MAX_HOME_BLUR = 40f

@@ -15,9 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
@@ -81,16 +78,17 @@ fun GlassClock(
     val outline = remember(text, typeface, weight) { clockOutline(typeface, text, weight) }
     val b = brightness.coerceIn(0f, 1f)
     // The same decision the rest of Hoisly uses: Liquid only when asked for AND supported, else Frosted.
-    val style = LocalGlassStyle.current
-    val liquid = resolveGlassMode(style.mode, Build.VERSION.SDK_INT, isLiquidGlassReady()) == GlassMode.Liquid
+    val globalStyle = LocalGlassStyle.current
+    // The lock-screen clock has its own always-Liquid material; it must not follow the
+    // Home/Control Center Frosted-vs-Liquid selector. The shared Glassmio-style relief
+    // renderer below supplies the crisp raised silver bevel seen in the reference.
+    val style = globalStyle.copy(mode = GlassMode.Liquid, edge = false, refraction = 0f)
+    val liquid = resolveGlassMode(GlassMode.Liquid, Build.VERSION.SDK_INT, isLiquidGlassReady()) == GlassMode.Liquid
     // Plain white = the default look: polished SILVER. Any other tint is a colour the user picked: it dominates
     // the body, the silver stays faintly visible underneath, and the relief (blur, bevel, shadow) is untouched.
     val custom = tint.takeIf { it.isSpecified && it != Color.White }
     val cache = remember { ClockReliefCache() }
     val silverLook = silver
-    // The default look is the iOS 26 lock-screen clock: flat white glass that fades from solid white at the top of
-    // the digits to almost see-through at the bottom, with only a hairline rim (no silver, no heavy bevel).
-    val flatIos = silver && !aod
     // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
     // show up as a hard line on the numerals, so inside the clock the rim and refraction are switched off;
     // the bevel below is drawn along the real digit outline instead.
@@ -120,13 +118,13 @@ fun GlassClock(
                     val bevelWidth = 2.2.dp.toPx()
                     // The glyph path and the relief bitmap do not depend on the colour, so dragging a colour slider
                     // (which redraws this every frame) only repaints the cheap fill below and never rebuilds them.
-                    val key = ReliefKey(outline.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod, flatIos)
+                    val key = ReliefKey(outline.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod)
                     if (cache.key != key) {
                         val glyph = Path(outline.first).apply {
                             transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) })
                         }
                         cache.clip = glyph.asComposePath()
-                        cache.relief = bevelOverlay(glyph, w, h, pad, bevelWidth, liquid, b, flatIos).asImageBitmap()
+                        cache.relief = bevelOverlay(glyph, w, h, pad, bevelWidth, liquid, b).asImageBitmap()
                         cache.key = key
                     }
                     val clip = cache.clip!!
@@ -136,20 +134,6 @@ fun GlassClock(
                         startY = 0f, endY = size.height,
                     )
                     val silverAlpha = lerp(0.74f, 0.86f, b)
-                    // iOS 26 glass body: translucent silver (the wallpaper shows through, darker in the middle),
-                    // clearly lighter along the top. A picked colour only re-colours this body and the rim; the
-                    // relief (rim, bevel, sheen, shadow) is the same bitmap, so blur and light reflections stay.
-                    val bodyBase = if (custom != null) androidx.compose.ui.graphics.lerp(SilverTop, custom, 0.80f) else SilverTop
-                    val iosBrush = Brush.verticalGradient(
-                        0f to bodyBase.copy(alpha = lerp(0.66f, 0.80f, b)),
-                        0.38f to bodyBase.copy(alpha = lerp(0.30f, 0.42f, b)),
-                        0.75f to bodyBase.copy(alpha = lerp(0.16f, 0.26f, b)),
-                        1f to bodyBase.copy(alpha = lerp(0.24f, 0.34f, b)),
-                        startY = 0f, endY = size.height,
-                    )
-                    val reliefTint = if (custom != null) androidx.compose.ui.graphics.ColorFilter.tint(
-                        androidx.compose.ui.graphics.lerp(Color.White, custom, 0.55f), androidx.compose.ui.graphics.BlendMode.Modulate,
-                    ) else null
                     onDrawWithContent {
                         // AOD uses a solid white digit fill; the original relief bitmap remains on top,
                         // preserving the clock typeface's crisp raised outline without sampling wallpaper.
@@ -159,19 +143,18 @@ fun GlassClock(
                             clipPath(clip) {
                                 this@onDrawWithContent.drawContent()
                                 // Silver: almost opaque polished silver. Glass: only a faint white veil, the wallpaper shows through.
-                                if (flatIos) drawRect(iosBrush) else if (silverLook) drawRect(silverBrush, alpha = silverAlpha) else drawRect(Color.White, alpha = 0.10f)
+                                if (silverLook) drawRect(silverBrush, alpha = silverAlpha) else drawRect(Color.White, alpha = 0.10f)
                                 // ... and a picked colour on top of it: it dominates, the silver only shows through faintly.
-                                if (custom != null && !flatIos) drawRect(custom.copy(alpha = CUSTOM_INK_ALPHA))
+                                if (custom != null) drawRect(custom.copy(alpha = CUSTOM_INK_ALPHA))
                             }
                         }
-                        drawImage(relief, topLeft = Offset(-pad.toFloat(), -pad.toFloat()), colorFilter = reliefTint)
+                        drawImage(relief, topLeft = Offset(-pad.toFloat(), -pad.toFloat()))
                     }
                 }
                 // The numerals themselves are the glass: no rectangular plate is drawn around them. Only a thin
                 // silver tint here (the colour is painted above, so it never depends on the glass renderer).
                 .then(
                     if (aod) Modifier
-                    else if (flatIos) Modifier
                     else Modifier.glass(RoundedCornerShape(1.dp), tint = if (silver) SilverMid.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.24f)),
                 ),
         )
@@ -187,7 +170,7 @@ private const val CUSTOM_INK_ALPHA = 0.68f
 
 private data class ReliefKey(
     val outline: Path, val w: Int, val h: Int, val sx: Float, val sy: Float, val dx: Float, val dy: Float,
-    val liquid: Boolean, val b: Float, val aod: Boolean, val flat: Boolean,
+    val liquid: Boolean, val b: Float, val aod: Boolean,
 )
 
 private class ClockReliefCache {
@@ -258,52 +241,11 @@ fun rememberClockInk(text: String, fontRes: Int, weight: Float): Pair<Float, Flo
  * more than a pixel or two, so the numerals read as hard-edged glass and not as soft "bubble" lettering.
  * Drawn with android.graphics so the blur filters run once instead of every frame.
  */
-private fun bevelOverlay(glyph: Path, w: Int, h: Int, pad: Int, bw: Float, liquid: Boolean, b: Float, flat: Boolean = false): Bitmap {
+private fun bevelOverlay(glyph: Path, w: Int, h: Int, pad: Int, bw: Float, liquid: Boolean, b: Float): Bitmap {
     val bmp = Bitmap.createBitmap(w + 2 * pad, h + 2 * pad, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     c.translate(pad.toFloat(), pad.toFloat())
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    if (flat) {
-        // iOS 26 liquid-glass digits: a soft inner glow along every edge, a crisp specular rim (brightest top-left),
-        // a cool reflected light on the bottom-right edge, one diagonal sheen across the digits and a faint contact
-        // shadow outside. Only the glyph interior is lit, so the body stays see-through.
-        fun a(al: Int, v: Int = 255) = android.graphics.Color.argb(al.coerceIn(0, 255), v, v, v)
-        val bevelF = bw * (if (liquid) 1.0f else 1.15f)
-        // 1) contact shadow outside the digits.
-        c.save(); c.clipOutPath(glyph)
-        p.style = Paint.Style.FILL
-        p.maskFilter = BlurMaskFilter(bevelF * 1.6f, BlurMaskFilter.Blur.NORMAL)
-        p.color = a(58, 0)
-        c.translate(0f, bevelF * 0.5f); c.drawPath(glyph, p)
-        c.restore(); p.maskFilter = null
-        c.save(); c.clipPath(glyph)
-        // 2) diagonal sheen (top-left to bottom-right), soft band like the reflection in the reference.
-        p.style = Paint.Style.FILL
-        p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat() * 0.85f,
-            intArrayOf(a(0), a(70), a(0), a(0), a(34), a(0)), floatArrayOf(0f, 0.16f, 0.34f, 0.62f, 0.78f, 1f), Shader.TileMode.CLAMP)
-        c.drawPath(glyph, p); p.shader = null
-        // 3) soft inner glow: a wide blurred stroke on the outline, clipped to the inside of the digit.
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = bevelF * 3.4f
-        p.maskFilter = BlurMaskFilter(bevelF * 1.5f, BlurMaskFilter.Blur.NORMAL)
-        p.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), a(190), a(110), Shader.TileMode.CLAMP)
-        c.drawPath(glyph, p); p.shader = null; p.maskFilter = null
-        // 4) crisp rim.
-        p.strokeWidth = bevelF * 0.9f
-        p.shader = LinearGradient(0f, 0f, w.toFloat() * 0.4f, h.toFloat(), a(235), a(120), Shader.TileMode.CLAMP)
-        c.drawPath(glyph, p); p.shader = null
-        // 5) bright top-left edge and cool light bottom-right edge (opposite offsets of the glyph).
-        p.style = Paint.Style.FILL
-        val d = bevelF * 1.1f
-        val lit = Path().apply { op(glyph, Path(glyph).apply { offset(d, d) }, Path.Op.DIFFERENCE) }
-        val back = Path().apply { op(glyph, Path(glyph).apply { offset(-d, -d) }, Path.Op.DIFFERENCE) }
-        p.maskFilter = BlurMaskFilter(bevelF * 0.25f, BlurMaskFilter.Blur.NORMAL)
-        p.color = a(215); c.drawPath(lit, p)
-        p.color = android.graphics.Color.argb(95, 205, 225, 255); c.drawPath(back, p)
-        p.maskFilter = null
-        c.restore()
-        return bmp
-    }
     fun argb(a: Float, v: Int = 255) = android.graphics.Color.argb((a.coerceIn(0f, 1f) * 255).toInt(), v, v, v)
     val bevel = if (liquid) bw else bw * 1.1f
     val depth = lerp(0.85f, 1f, b)
@@ -396,44 +338,3 @@ fun LockDate(text: String, modifier: Modifier = Modifier, fontRes: Int = R.font.
         maxLines = 1,
     )
 }
-
-
-/** "Rab 16" in Indonesian, like the iOS lock-screen date. */
-fun lockShortDate(now: Long = System.currentTimeMillis()): String {
-    val id = java.util.Locale("id", "ID")
-    return java.text.SimpleDateFormat("EEE d", id).format(java.util.Date(now)).replaceFirstChar { it.titlecase(id) }
-}
-
-/**
- * iOS lock-screen date row: "Rab 16" + the weather glyph + the temperature, all live from the weather repository
- * (refreshed when stale and every 10 minutes while shown). Without a forecast only the date shows.
- */
-@Composable
-fun LockDateWeather(
-    modifier: Modifier = Modifier,
-    fontRes: Int = R.font.hoisly_lock_date,
-    color: Color = Color.White.copy(alpha = 0.78f),
-    fontSize: androidx.compose.ui.unit.TextUnit = 20.sp,
-) {
-    val weather = rememberLockWeather()
-    val now by androidx.compose.runtime.produceState(System.currentTimeMillis()) {
-        while (true) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(30_000) }
-    }
-    val repo = com.hoisly.launcher.data.WeatherRepository.get(LocalContext.current)
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        while (true) { kotlinx.coroutines.delay(10 * 60_000L); runCatching { repo.refreshIfStale() } }
-    }
-    val family = remember(fontRes) { FontFamily(Font(fontRes)) }
-    val forecast = weather.forecast
-    androidx.compose.foundation.layout.Row(modifier, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Text(lockShortDate(now), color = color, maxLines = 1, style = TextStyle(fontFamily = family, fontSize = fontSize, textAlign = TextAlign.Center))
-        if (forecast != null) {
-            Spacer(Modifier.width(8.dp))
-            androidx.compose.material3.Icon(conditionIcon(forecast.condition), null, tint = color, modifier = Modifier.size(fontSize.value.dp * 0.95f))
-            Spacer(Modifier.width(4.dp))
-            Text(tempText(weather), color = color, maxLines = 1, style = TextStyle(fontFamily = family, fontSize = fontSize))
-        }
-    }
-}
-private fun Modifier.width(w: androidx.compose.ui.unit.Dp) = this.then(androidx.compose.ui.Modifier.width(w))
-private fun Modifier.size(w: androidx.compose.ui.unit.Dp) = this.then(androidx.compose.ui.Modifier.size(w))

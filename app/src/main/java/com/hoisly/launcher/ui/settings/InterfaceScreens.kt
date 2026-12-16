@@ -91,6 +91,7 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
     // Local values while dragging; persisted when the finger is lifted.
     var tint by remember(settings.glassTint) { mutableFloatStateOf(settings.glassTint) }
     var refraction by remember(settings.glassRefraction) { mutableFloatStateOf(settings.glassRefraction) }
+    var glassBlur by remember(settings.glassBlurStrength) { mutableFloatStateOf(settings.glassBlurStrength) }
     var radius by remember(settings.homeBlurRadius) { mutableFloatStateOf(settings.homeBlurRadius) }
     // Android 12 has no runtime shaders: the choice isn't offered and glass stays Frosted.
     val liquidSupported = isLiquidGlassSupported(Build.VERSION.SDK_INT)
@@ -108,6 +109,7 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                         glassEdge = Defaults.glassEdge,
                         glassMode = Defaults.glassMode,
                         glassRefraction = Defaults.glassRefraction,
+                        glassBlurStrength = Defaults.glassBlurStrength,
                         glassTiltLight = Defaults.glassTiltLight,
                         homeBlur = Defaults.homeBlur,
                         homeBlurRadius = Defaults.homeBlurRadius,
@@ -152,6 +154,15 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                     vm.settings.update { it.copy(glassEdge = value) }
                 })
                 if (liquid) {
+                    SliderRow(
+                        title = "Kekuatan Blur Liquid Glass",
+                        value = glassBlur,
+                        valueText = percent(glassBlur),
+                        onValueChange = { glassBlur = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(glassBlurStrength = glassBlur) } },
+                        valueRange = 0f..1f,
+                        enabled = settings.blurEffect,
+                    )
                     SliderRow(
                         title = stringResource(R.string.glass_refraction),
                         value = refraction,

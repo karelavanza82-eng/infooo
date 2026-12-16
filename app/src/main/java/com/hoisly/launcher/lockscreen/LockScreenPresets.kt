@@ -108,7 +108,7 @@ fun rememberLockWeather(): WeatherState {
     return state
 }
 
-internal fun conditionIcon(c: WeatherCondition): ImageVector = when (c) {
+private fun conditionIcon(c: WeatherCondition): ImageVector = when (c) {
     WeatherCondition.Clear, WeatherCondition.MainlyClear -> Icons.Rounded.WbSunny
     WeatherCondition.Drizzle, WeatherCondition.Rain, WeatherCondition.FreezingRain, WeatherCondition.Showers -> Icons.Rounded.WaterDrop
     WeatherCondition.Snow, WeatherCondition.SnowShowers -> Icons.Rounded.AcUnit
@@ -129,7 +129,7 @@ private fun conditionLabel(c: WeatherCondition): String = when (c) {
     WeatherCondition.Thunderstorm -> "Badai petir"
 }
 
-internal fun tempText(w: WeatherState): String =
+private fun tempText(w: WeatherState): String =
     w.forecast?.let { "${displayTemperature(it.temperature, w.fahrenheit)}°${if (w.fahrenheit) "F" else "C"}" } ?: "--°"
 
 /** V1 / V2: phone icon, name and a progress bar with the percentage. */

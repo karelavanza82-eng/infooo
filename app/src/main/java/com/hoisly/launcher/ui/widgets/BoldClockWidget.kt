@@ -86,7 +86,7 @@ internal fun BoldClockWidget(entry: WidgetEntry) {
             },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        com.hoisly.launcher.lockscreen.LockDateWeather()
+        LockDate(dateText, lockColor = false)
         Spacer(Modifier.height(4.dp))
         GlassClock(
             text = parts.text,

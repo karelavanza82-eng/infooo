@@ -97,8 +97,6 @@ class LockScreenActivity : ComponentActivity() {
     /** Keeps this task out of Recents. The manifest flag alone is ignored by some ROMs (HiOS / XOS). */
     private fun hideFromRecents() {
         runCatching { getSystemService(ActivityManager::class.java).appTasks.forEach { it.setExcludeFromRecents(true) } }
-        // Even if a ROM still lists the task, its thumbnail stays blank (API 33+).
-        if (Build.VERSION.SDK_INT >= 33) runCatching { setRecentsScreenshotEnabled(false) }
     }
 
     private fun deviceLocked(): Boolean = ScreenStateController.snapshot(this).keyguardLocked
@@ -192,29 +190,20 @@ class LockScreenActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        LockScreenPreferences.setLockSurface(true)
-        hideFromRecents()
+        LockScreenPreferences.visible = true
         LockScreenPreferences.sessionActive = true
         LockScreenPreferences.lastLaunch.value = "Lock screen shown"
         runCatching { getSystemService(CameraManager::class.java).registerTorchCallback(torchCallback, Handler(Looper.getMainLooper())) }
     }
 
-    override fun onPause() {
-        hideFromRecents()
-        super.onPause()
-    }
-
     override fun onStop() {
-        LockScreenPreferences.setLockSurface(false)
-        hideFromRecents()
+        LockScreenPreferences.visible = false
         runCatching { getSystemService(CameraManager::class.java).unregisterTorchCallback(torchCallback) }
         // Never leave the flashlight burning behind a screen nobody can see.
         if (torchOn) {
             setTorch(false)
             torchOn = false
         }
-        // The device is already unlocked and this is no preview: the task must not linger in Recents.
-        if (!preview && !closed && !deviceLocked()) { closed = true; finishAndRemoveTask() }
         super.onStop()
     }
 

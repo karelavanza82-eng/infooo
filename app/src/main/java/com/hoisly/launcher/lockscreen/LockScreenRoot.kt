@@ -1,6 +1,5 @@
 package com.hoisly.launcher.lockscreen
 
-import androidx.compose.ui.draw.blur
 import com.hoisly.launcher.R
 
 import androidx.compose.animation.Crossfade
@@ -270,7 +269,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     // Edit mode: a double tap on the home bar frames date, clock, widgets and shortcuts right on the lock screen.
     // Only the clock can be customised for now: its size (finger drag on the corner handle), thickness and colour.
     var editMode by remember { mutableStateOf(false) }
-    var showPresets by remember { mutableStateOf(false) }
     var colorPanelOpen by remember { mutableStateOf(false) }
     // Colour tile of another element (date / left widget / right shortcuts) and the small depth tile (hold the clock).
     var otherPanel by remember { mutableStateOf<String?>(null) }
@@ -289,7 +287,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     LaunchedEffect(prefs.clockWeight) { liveWeight = null }
     LaunchedEffect(Unit) { WidgetColors.load(context) }
     LaunchedEffect(exiting, showPinGate, aodActive) {
-        if (exiting || showPinGate || aodActive) { editMode = false; showPresets = false; colorPanelOpen = false; otherPanel = null; depthTileOpen = false }
+        if (exiting || showPinGate || aodActive) { editMode = false; colorPanelOpen = false; otherPanel = null; depthTileOpen = false }
     }
     LaunchedEffect(editMode) { if (!editMode) { colorPanelOpen = false; otherPanel = null; depthTileOpen = false } }
     // Depth effect: when it is on and there is no cut-out for the current wallpaper (new wallpaper, first time),
@@ -387,6 +385,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         mode = activeGlassMode,
         refraction = launcherSettings.glassRefraction,
         fallback = Color.White.copy(alpha = 0.14f),
+        blurStrength = launcherSettings.glassBlurStrength,
     )
     CompositionLocalProvider(
         LocalGlassSource provides lockGlassSource,
@@ -492,13 +491,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val clockStretch = liveStretch ?: (prefs.clockStretchX to prefs.clockStretchY)
             val clockInk = rememberClockInk(clock.text, clockFontRes, clockWeight)
             val clockMaxWpx = with(clockDensity) { maxWidth.toPx() }
-            // The clock may grow only as far as the feed (music + notifications) and the bottom row keep room:
-            // top block (island, date) + bottom controls + a minimum feed are reserved, so nothing is ever covered.
-            val clockReserveDp = 5.dp + islandClearance + prefs.clockOffsetY.dp + 40.dp + 8.dp + 150.dp + 150.dp
-            val clockMaxHpx = with(clockDensity) {
-                minOf(screenHeight.toPx() * 0.62f, (screenHeight - clockReserveDp).toPx())
-                    .coerceAtLeast(screenHeight.toPx() * 0.18f)
-            }
+            val clockMaxHpx = with(clockDensity) { screenHeight.toPx() * 0.62f }
             val clockBaseWpx = clockMaxWpx * maxOf(DEFAULT_CLOCK_WIDTH_FRACTION, 0.96f)
             val clockBaseHpx = with(clockDensity) {
                 (screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f ).toPx()
@@ -516,13 +509,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // corners (like the iOS reference), the wallpaper stays fixed behind it.
             val cornerPx = (lift * 1.4f).coerceIn(0f, with(LocalDensity.current) { 48.dp.toPx() })
             val sheetShape = remember(cornerPx) { liftedSheetShape(cornerPx) }
-            // Preset list open: everything behind it (wallpaper, clock, cards) is really blurred.
-            val pickerBlur by androidx.compose.animation.core.animateDpAsState(
-                if (showPresets && !editMode) 26.dp else 0.dp, androidx.compose.animation.core.tween(320), label = "pickerBlur",
-            )
-            val pickerBlurModifier = if (pickerBlur > 0.dp) Modifier.blur(pickerBlur) else Modifier
             // Behind the sheet: the real wallpaper, as-is (no blur, no dimming), so the revealed area follows it live.
-            Box(Modifier.fillMaxSize().then(pickerBlurModifier).background(Color.Black)) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
                 if (current != null) {
                     // Unlock: the picture zooms and softens exactly like the start of Home's half (same scale, same soft
                     // copy), so the hand-over to Home has nothing left to jump.
@@ -584,7 +572,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             }
             Box(
                 Modifier.fillMaxSize()
-                    .then(pickerBlurModifier)
                     .graphicsLayer {
                         translationY = -lift
                         shape = sheetShape
@@ -635,7 +622,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 Spacer(Modifier.height(5.dp + islandClearance + prefs.clockOffsetY.dp))
                 if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                     if (prefs.showDate) {
-                        LockDateWeather(modifier = Modifier.graphicsLayer {
+                        LockDate(dateText, modifier = Modifier.graphicsLayer {
                             val t = musicT.value.coerceIn(0f, 1f)
                             alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
                             translationY = -36.dp.toPx() * t - 150.dp.toPx() * spreadValue()
@@ -643,6 +630,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             scaleY = 1f - 0.035f * t
                         }.onGloballyPositioned { c ->
                             val r = c.boundsInRoot(); if (r != dateBounds) dateBounds = r
+                        }, fontRes = when (prefs.clockFont) {
+                            "sf" -> R.font.lock_sf_ui
+                            "rothe" -> R.font.lock_rothefight
+                            "disclaimer" -> R.font.lock_disclaimer
+                            "hy" -> R.font.lock_hywenhei
+                            else -> R.font.hoisly_lock_date
                         })
                         Spacer(Modifier.height(4.dp))
                     }
@@ -668,9 +661,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             tint = lockClockTint(prefs.clockTint),
                         )
                     } else {
-                        // The slot is exactly as tall as the clock: enlarging, shrinking, lengthening or shortening the clock moves the music / notifications with it.
+                        // The slot keeps the old height (so everything below stays where it was) and only grows when the clock does.
                         Box(
-                            Modifier.fillMaxWidth().height(with(clockDensity) { clockSize.second.toDp() }).graphicsLayer {
+                            Modifier.fillMaxWidth().height(with(clockDensity) { maxOf(clockBaseHpx, clockSize.second).toDp() }).graphicsLayer {
                                 val t = musicT.value.coerceIn(0f, 1f)
                                 alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
                                 translationY = -72.dp.toPx() * t - 150.dp.toPx() * spreadValue()
@@ -687,7 +680,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 tint = clockColor,
                                 weight = clockWeight,
                                 stretch = true,
-                                silver = prefs.clockLook == "silver",
+                                // Lock-screen digits always use the crisp raised silver Liquid Glass finish.
+                                // This is independent from the Home glass mode and legacy clock-look toggle.
+                                silver = true,
                             )
                         }
                     }
@@ -729,7 +724,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         charging = battery.second,
                         onTorch = actions.toggleTorch,
                         onCamera = actions.openCamera,
-                        onNotifications = { if (exit == null && lift == 0f) showPresets = true },
+                        onNotifications = { if (notifications.size > 1) expanded = !expanded },
                         onOpenApp = { packages -> if (actions.openApp(packages)) requestUnlock() },
                         showHello = prefs.showHello,
                         shortcutApp1 = prefs.shortcutApp1,
@@ -757,7 +752,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // behind it. Only inside the clock's own rectangle (widgets and notifications stay in front). It fades out
             // as soon as the sheet is pulled up and during the unlock animation, so it never follows the swipe.
             val layer = subjectLayer
-            if (!showPresets && prefs.clockDepth && layer != null && !clockBounds.isEmpty && musicT.value < 0.01f && spreadValue() < 0.01f) {
+            if (prefs.clockDepth && layer != null && !clockBounds.isEmpty && musicT.value < 0.01f && spreadValue() < 0.01f) {
                 val fadeDistance = with(LocalDensity.current) { 24.dp.toPx() }
                 SubjectLayerForeground(
                     layer,
@@ -767,7 +762,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 )
             }
             LockMusicFull(musicT.value, media, musicArtBounds, clock.text, dateText, onClose = { musicFull = false }, modifier = Modifier.fillMaxSize())
-            if (showPresets && !editMode) LockPresetPicker(onClose = { showPresets = false })
             if (editMode) {
                 LockEditOverlay(
                     dateBounds = dateBounds,

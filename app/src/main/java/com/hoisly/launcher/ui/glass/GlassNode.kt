@@ -182,6 +182,7 @@ internal class GlassNode(
             rim * LiquidGlassTokens.MaxRefraction * style.refraction.coerceIn(0f, 1f),
             min(size.width, size.height) / 2f,
         )
+        frame.blurStrength = style.blurStrength.coerceIn(0f, 1f)
         frame.highlight = stroke
         frame.edge = style.edge
         frame.lightAngle = currentValueOf(LocalGlassLight).angle

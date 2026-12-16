@@ -204,7 +204,7 @@ fun LockMusicWidget(item: MediaItem, modifier: Modifier = Modifier, onArtClick: 
     // total, row 3 = star, previous, play-pause, next, route. All transport buttons are real MediaSession actions.
     Column(
         modifier.fillMaxWidth()
-            .iosLockGlass(shape, cornerRadius = 32.dp)
+            .wallpaperGlass(shape, tint = Color.Black.copy(alpha = 0.10f), border = Color.White.copy(alpha = 0.34f))
             .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

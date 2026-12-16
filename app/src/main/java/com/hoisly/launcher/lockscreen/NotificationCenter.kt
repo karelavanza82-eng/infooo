@@ -489,6 +489,7 @@ fun NotificationCenterHost(
         mode = activeGlassMode,
         refraction = launcherSettings.glassRefraction,
         fallback = Color.White.copy(alpha = 0.14f),
+        blurStrength = launcherSettings.glassBlurStrength,
     )
 
     val visible by remember(state) { derivedStateOf { state.visible } }

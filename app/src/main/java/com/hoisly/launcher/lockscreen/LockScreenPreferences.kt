@@ -148,23 +148,11 @@ data class LockScreenPreferences(
         val state: StateFlow<LockScreenPreferences> = mutable
         @Volatile private var initialized = false
 
-        /** Re-read the stored values (used after a saved preset was written back to disk). */
-        @Synchronized
-        fun reload(context: Context) { initialized = false; init(context) }
-
         /** Short diagnostic of the last attempt to show the lock screen (shown in settings). */
         val lastLaunch = MutableStateFlow("No attempt since the app was opened")
 
         /** True while the Hoisly lock screen is on screen. */
         @Volatile var visible = false
-            private set
-        /** Observed by the status-bar overlay: while true the bar is in lock mode (no clock, strip under the battery). */
-        val lockSurfaceState = MutableStateFlow(false)
-
-        fun setLockSurface(shown: Boolean) {
-            visible = shown
-            lockSurfaceState.value = shown
-        }
 
         /** True only while the minimal AOD surface is visible; consumed by the status-bar overlay. */
         @Volatile var aodActive = false

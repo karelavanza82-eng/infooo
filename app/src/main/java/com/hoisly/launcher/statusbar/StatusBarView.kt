@@ -65,11 +65,6 @@ class StatusBarView(context: Context) : View(context) {
 
     private var prefs = StatusBarPreferences()
 
-    /** On the lock screen the clock is left out (the big lock clock is the time) and a thin strip sits under the right icons, like iOS. */
-    var lockMode: Boolean = false
-        set(value) { if (field != value) { field = value; invalidate() } }
-    private val lockStripPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-
     /** 0 = bar visible, 1 = content slid off both sides (a notification pill is showing in the island). */
     private var hideT = 0f
     private var hideAnimator: ValueAnimator? = null
@@ -371,15 +366,6 @@ class StatusBarView(context: Context) : View(context) {
         canvas.save()
         canvas.translate(shiftR, 0f)
         drawRight(canvas, width - rightPad + pushRight, rightCy)
-        if (lockMode) {
-            val stripW = 34f * density * rightScale
-            val stripH = 2f * density
-            val right = width - rightPad + pushRight
-            val top = rightCy + 11f * density * rightScale
-            lockStripPaint.color = color
-            lockStripPaint.alpha = 190
-            canvas.drawRoundRect(right - stripW * 1.55f, top, right, top + stripH, stripH, stripH, lockStripPaint)
-        }
         canvas.restore()
 
         // Clock: leading edge in the normal mode; in Duo it sits right beside the ring (everything else is on the left).
@@ -420,7 +406,7 @@ class StatusBarView(context: Context) : View(context) {
         clockPaint.color = color
         clockPaint.textSize = cdp(Metrics.CLOCK_TEXT)
         clockPaint.getTextBounds("0", 0, 1, bounds)
-        if (!lockMode) canvas.drawText(state.time, x, cy + bounds.height() / 2f, clockPaint)
+        canvas.drawText(state.time, x, cy + bounds.height() / 2f, clockPaint)
 
         val bellScale = lerp(prefs.elementScale("bell", false), prefs.elementScale("bell", true), m)
         // Normal: right after the clock. Duo: the first thing of the left group, far left. Blended by the morph.

@@ -37,13 +37,21 @@ data class GlassStyle(
     val refraction: Float = SettingsState.DEFAULT_GLASS_REFRACTION,
     /** Explicit readable body when there is no sampled backdrop (e.g. a window over other apps). */
     val fallback: Color = Tokens.GlassFallback,
+    /** 0 = sharp/clear body, 1 = maximum blurred body. Independent from tint opacity. */
+    val blurStrength: Float = SettingsState.DEFAULT_GLASS_BLUR_STRENGTH,
 )
 
 val LocalGlassStyle = compositionLocalOf { GlassStyle() }
 
 /** The glass look chosen in these settings; [tintAlpha] overrides the brightness while a slider is dragged. */
 fun SettingsState.glassStyle(tintAlpha: Float = glassTint, refraction: Float = glassRefraction): GlassStyle =
-    GlassStyle(tintAlpha, glassEdge, effectiveGlassMode, refraction)
+    GlassStyle(
+        tintAlpha = tintAlpha,
+        edge = glassEdge,
+        mode = effectiveGlassMode,
+        refraction = refraction,
+        blurStrength = glassBlurStrength,
+    )
 
 /** Glass is always Frosted in Performance mode, whatever [SettingsState.glassMode] holds. */
 val SettingsState.effectiveGlassMode: GlassMode get() = if (performanceMode) GlassMode.Frosted else glassMode

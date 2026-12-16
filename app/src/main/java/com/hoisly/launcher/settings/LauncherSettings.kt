@@ -99,6 +99,7 @@ class LauncherSettings private constructor(context: Context) {
             putBoolean(KEY_PERFORMANCE_MODE, next.performanceMode)
             com.hoisly.launcher.ui.theme.Motion.applyPerformance(next.performanceMode)
             putFloat(KEY_GLASS_REFRACTION, next.glassRefraction)
+            putFloat(KEY_GLASS_BLUR_STRENGTH, next.glassBlurStrength)
             putBoolean(KEY_GLASS_TILT, next.glassTiltLight)
             putBoolean(KEY_HOME_BLUR, next.homeBlur)
             putFloat(KEY_HOME_BLUR_RADIUS, next.homeBlurRadius)
@@ -323,6 +324,7 @@ class LauncherSettings private constructor(context: Context) {
         glassMode = GlassMode.fromStored(prefs.getString(KEY_GLASS_MODE, null), Defaults.glassMode),
         performanceMode = prefs.getBoolean(KEY_PERFORMANCE_MODE, false).also { com.hoisly.launcher.ui.theme.Motion.applyPerformance(it) },
         glassRefraction = prefs.getFloat(KEY_GLASS_REFRACTION, Defaults.glassRefraction),
+        glassBlurStrength = prefs.getFloat(KEY_GLASS_BLUR_STRENGTH, Defaults.glassBlurStrength),
         glassTiltLight = prefs.getBoolean(KEY_GLASS_TILT, Defaults.glassTiltLight),
         homeBlur = prefs.getBoolean(KEY_HOME_BLUR, Defaults.homeBlur),
         homeBlurRadius = prefs.getFloat(KEY_HOME_BLUR_RADIUS, Defaults.homeBlurRadius),
@@ -488,6 +490,7 @@ class LauncherSettings private constructor(context: Context) {
         private const val KEY_GLASS_MODE = "glass_mode"
         private const val KEY_PERFORMANCE_MODE = "performance_mode"
         private const val KEY_GLASS_REFRACTION = "glass_refraction"
+        private const val KEY_GLASS_BLUR_STRENGTH = "glass_blur_strength_v1"
         private const val KEY_GLASS_TILT = "glass_tilt_light"
         private const val KEY_HOME_BLUR = "home_blur"
         private const val KEY_HOME_BLUR_RADIUS = "home_blur_radius"
@@ -535,7 +538,7 @@ class LauncherSettings private constructor(context: Context) {
             KEY_GRID_SIDE, KEY_GRID_TOP, KEY_GRID_BOTTOM, KEY_GRID_ROW_GAP, KEY_GRID_ALIGNMENT,
             KEY_WGRID_SIDE, KEY_WGRID_TOP, KEY_WGRID_GAP, KEY_WGRID_ROW_HEIGHT,
             KEY_TRANSITION, KEY_OPEN_ANIM, KEY_OPEN_ANIM_STYLE, KEY_CLOSE_ANIM_STYLE, KEY_RESUME_ANIM, KEY_ANIMATION_SPEED, KEY_UNLOCK_SPRING, KEY_NOTIFICATION_SPRING,
-            KEY_GLASS_TINT, KEY_GLASS_EDGE, KEY_GLASS_MODE, KEY_PERFORMANCE_MODE, KEY_GLASS_REFRACTION, KEY_GLASS_TILT,
+            KEY_GLASS_TINT, KEY_GLASS_EDGE, KEY_GLASS_MODE, KEY_PERFORMANCE_MODE, KEY_GLASS_REFRACTION, KEY_GLASS_BLUR_STRENGTH, KEY_GLASS_TILT,
             KEY_HOME_BLUR, KEY_HOME_BLUR_RADIUS, KEY_MENU_DIM,
             KEY_ICON_SCALE, KEY_ICON_CORNER, KEY_SHOW_LABELS, KEY_ICON_APPEARANCE,
             KEY_ICON_TINT_WALLPAPER, KEY_ICON_TINT_COLOR, KEY_ICON_TINT_SATURATION, KEY_TINT_CUSTOM_ICONS, KEY_ICON_EDGE,

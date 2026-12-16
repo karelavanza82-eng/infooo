@@ -28,6 +28,7 @@ internal const val LIQUID_GLASS_AGSL: String = """
 uniform shader sharpImage;   // the wallpaper, unblurred
 uniform shader bodyImage;    // the wallpaper, saturated, with a light blur mixed in
 uniform float imageScale;    // window px -> image px (both images share the scale)
+uniform float blurStrength;  // 0 = clear background, 1 = fully blurred glass body
 
 // Set once per density (see LiquidGlassShader.setConstants).
 uniform float4 optics;       // aberration, edge clarity, saturation, bevel glow ratio
@@ -90,7 +91,10 @@ half4 main(float2 fragCoord) {
 
     // The flat middle, most of the pixels: one lookup, like Frosted glass.
     if (depth >= lens.x && depth >= specular.x) {
-        float3 middle = mix(bodyImage.eval(w * imageScale).rgb, tint.rgb, tint.a) + touchLight(fragCoord);
+        float3 clearMiddle = sharpImage.eval(w * imageScale).rgb;
+        float3 blurredMiddle = bodyImage.eval(w * imageScale).rgb;
+        float3 middle = mix(clearMiddle, blurredMiddle, blurStrength);
+        middle = mix(middle, tint.rgb, tint.a) + touchLight(fragCoord);
         return half4(half3(clamp(middle, 0.0, 1.0)), 1.0);
     }
 
@@ -114,7 +118,7 @@ half4 main(float2 fragCoord) {
     float bend = 1.0 - sqrt(max(1.0 - inv * inv, 0.0));
     w -= n * (bend * lens.y);
     float2 c = w * imageScale;
-    float3 col = bodyImage.eval(c).rgb;
+    float3 col = mix(sharpImage.eval(c).rgb, bodyImage.eval(c).rgb, blurStrength);
     if (bend > 0.0) {
         float2 spread = n * (bend * lens.y * optics.x * imageScale);
         float3 sharp = float3(sharpImage.eval(c - spread).r, sharpImage.eval(c).g, sharpImage.eval(c + spread).b);

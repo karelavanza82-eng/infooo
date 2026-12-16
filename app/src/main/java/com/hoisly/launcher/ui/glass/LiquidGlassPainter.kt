@@ -62,6 +62,7 @@ internal class LiquidGlassFrame {
     var windowPos: Offset = Offset.Zero
     var rim: Float = 0f
     var refraction: Float = 0f
+    var blurStrength: Float = 0.65f
     val tone: GlassTone = GlassTone()
     var highlight: Color = Tokens.GlassStroke
     var edge: Boolean = true
@@ -92,6 +93,7 @@ internal class LiquidGlassPainter {
         shader.setFloatUniform("corners", outline.topLeft, outline.topRight, outline.bottomRight, outline.bottomLeft)
         shader.setFloatUniform("exponent", outline.exponent)
         shader.setFloatUniform("lens", frame.rim, frame.refraction)
+        shader.setFloatUniform("blurStrength", frame.blurStrength.coerceIn(0f, 1f))
         shader.setFloatUniform("tint", tone.red, tone.green, tone.blue, tone.alpha)
         // The stroke color of the call site colors the rim; its alpha is relative to the default stroke.
         val hl = frame.highlight

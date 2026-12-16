@@ -62,7 +62,7 @@ object WallpaperBlur {
     /** Blur radius in downscaled pixels (~56 screen px). */
     private const val RADIUS = 7
     /** Liquid glass scattering: a light blur (~13 screen px) that keeps the wallpaper recognisable. */
-    private const val FROST_RADIUS = 4
+    private const val FROST_RADIUS = 12
     /**
      * Control Center glass: blur radius (in [PREVIEW_DOWNSCALE]d pixels, three passes) of Liquid glass. As strong as the shade's own backdrop
      * blur, so tiles take the smooth colour of the background (nothing recognisable, no black or saturated blobs).

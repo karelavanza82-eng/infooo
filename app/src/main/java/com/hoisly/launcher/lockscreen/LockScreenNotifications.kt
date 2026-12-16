@@ -145,9 +145,7 @@ fun LockFeed(
     Layout(
         modifier = modifier
             .fillMaxWidth()
-            // Clip only the sides and the bottom: a tall feed (player + stacked notifications) grows UP over the
-            // clock's foot, and a plain clipToBounds() cut the top of the player card flat.
-            .graphicsLayer { shape = OpenTopClip; clip = true }
+            .clipToBounds()
             .draggable(
                 drag, Orientation.Vertical,
                 enabled = notifications.size > 1 && (external || expanded),
@@ -254,12 +252,6 @@ fun LockFeed(
 
 private const val STACK_PEEK_DP = 19
 
-/** The feed's bounds, but with the top edge pushed far up so nothing is cut there. */
-private object OpenTopClip : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Rectangle(Rect(0f, -4000f, size.width, size.height))
-}
-
 /** The part of a card below [top]; what is above it is hidden behind the card in front. */
 private data class BelowShape(val top: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
@@ -290,7 +282,11 @@ fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: ((
     val shape = if (compact) RoundedCornerShape(14.dp) else CardShape
     // Compact changes density only. Every notification still uses the shared Hiosly glass
     // renderer, so switching to Liquid never leaves a plain opaque card behind.
-    val cardSurface = Modifier.iosLockGlass(shape, cornerRadius = if (compact) 14.dp else 22.dp)
+    val cardSurface = Modifier.wallpaperGlass(
+        shape,
+        tint = Color.Black.copy(alpha = if (compact) 0.055f else 0.075f),
+        border = Color.White.copy(alpha = if (compact) 0.16f else 0.20f),
+    )
     Row(
         modifier.fillMaxWidth().then(cardSurface)
             .clickable { if (onClick != null) onClick() else runCatching { item.contentIntent?.send() } }
