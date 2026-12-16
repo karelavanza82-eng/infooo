@@ -23,6 +23,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -42,6 +43,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -294,7 +296,7 @@ internal fun shouldStayOpen(fraction: Float, velocityY: Float, threshold: Float,
 
 // ------------------------------------------------------------------------------------------ edge refraction
 
-private const val NC_CORNER_DP = 64
+private const val NC_CORNER_DP = 48
 private const val NC_LENS_AGSL = """
 uniform shader content;
 uniform float2 res;
@@ -335,7 +337,7 @@ internal fun Modifier.ncEdgeLens(state: NotificationCenterState): Modifier {
                 shader.setFloatUniform("edge", f * size.height)
                 shader.setFloatUniform("radius", NC_CORNER_DP.dp.toPx())
                 shader.setFloatUniform("band", 68.dp.toPx())
-                shader.setFloatUniform("amount", 36.dp.toPx())
+                shader.setFloatUniform("amount", 28.dp.toPx())
                 android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
             }
         }
@@ -630,6 +632,7 @@ fun NotificationCenterGuide(topDp: Float, heightDp: Float) {
 // ------------------------------------------------------------------------------------------ sheet
 
 private const val NC_REF_WIDTH_DP = 390f
+private const val NC_DIM_AHEAD = 0.15f
 private const val NC_REF_HEIGHT_DP = 844f
 private const val NC_MIN_SCALE = 0.72f
 private const val NC_MAX_SCALE = 1.35f
@@ -753,6 +756,26 @@ private fun NotificationCenterSheet(
                 )
             }
         }
+        // Area the sheet has not reached yet: slightly dimmed. The passed area stays clear.
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                val f = state.fraction
+                if (f <= 0f || f >= 0.995f) return@drawBehind
+                val r = ((1f - f) * 6f).coerceIn(0f, 1f) * NC_CORNER_DP.dp.toPx()
+                val passed = androidx.compose.ui.graphics.Path().apply {
+                    addRoundRect(
+                        androidx.compose.ui.geometry.RoundRect(
+                            0f, 0f, size.width, f * size.height,
+                            bottomRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+                            bottomLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+                        ),
+                    )
+                }
+                clipPath(passed, androidx.compose.ui.graphics.ClipOp.Difference) {
+                    drawRect(Color.Black.copy(alpha = NC_DIM_AHEAD))
+                }
+            },
+        )
         // No solid background: the sheet itself is transparent, Home stays visible through it while pulling.
         BoxWithConstraints(
             Modifier.fillMaxSize()
@@ -799,12 +822,13 @@ private fun NotificationCenterContent(
     onClose: () -> Unit,
     feedGuard: NcFeedGuard,
 ) {
-    val reportedTop = maxOf(
-        WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
-        WindowInsets.displayCutout.asPaddingValues().calculateTopPadding(),
-    )
-    val islandClearance = (NC_TOP_SAFE_DP.dp - reportedTop).coerceAtLeast(0.dp)
     val context = LocalContext.current
+    val statusBarPx = remember {
+        val id = context.resources.getIdentifier("status_bar_height", "dimen", "android")
+        if (id > 0) context.resources.getDimensionPixelSize(id) else 0
+    }
+    val statusBarTop = with(LocalDensity.current) { statusBarPx.toDp() }
+    val islandClearance = (NC_TOP_SAFE_DP.dp - statusBarTop).coerceAtLeast(0.dp)
     // The Notification Center has its own look settings (separate from the Lock Screen): lay them over the lock prefs.
     val lockPrefs by LockScreenPreferences.state.collectAsState()
     val ncLook by NotificationCenterPreferences.state.collectAsState()
@@ -851,7 +875,7 @@ private fun NotificationCenterContent(
         }
     }
     var feedTopPx by remember { mutableFloatStateOf(0f) }
-    val topInsetPx = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
+    val topInsetPx = statusBarTop
     val feedGrowPx = with(LocalDensity.current) { (feedTopPx - topInsetPx.toPx() - 4.dp.toPx()).coerceAtLeast(0f) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -898,19 +922,14 @@ private fun NotificationCenterContent(
             if (state.fraction >= 0.995f) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r }
         }
         val header: @Composable () -> Unit = {
-          // Negative "clock position" pulls the whole header (and the feed under it) UP; positive pushes it down.
-          val pullUpPx = with(LocalDensity.current) { (-prefs.clockOffsetY).coerceAtLeast(0f).dp.roundToPx() }
           Column(
             Modifier.fillMaxWidth().graphicsLayer {
                 alpha = (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
                 translationY = -150.dp.toPx() * spreadValue()
-            }.layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints)
-                layout(placeable.width, (placeable.height - pullUpPx).coerceAtLeast(0)) { placeable.place(0, -pullUpPx) }
             },
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {
-            Spacer(Modifier.height((if (landscape) 4.dp else 5.dp) + islandClearance + prefs.clockOffsetY.coerceAtLeast(0f).dp))
+            Spacer(Modifier.height(((if (landscape) 0.dp else statusBarTop) + (if (landscape) 4.dp else 5.dp) + islandClearance + prefs.clockOffsetY.dp).coerceAtLeast(0.dp)))
             if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                 if (prefs.showDate) {
                     LockDate(dateText, fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_date))
@@ -954,7 +973,7 @@ private fun NotificationCenterContent(
                         )
                     }
                 }
-                Spacer(Modifier.height(if (landscape) 4.dp else 14.dp))
+                Spacer(Modifier.height(if (landscape) 4.dp else 8.dp))
             } else {
                 PresetHeader(preset, presetDate, onClose, prefs)
                 Spacer(Modifier.height(6.dp))
@@ -1037,7 +1056,11 @@ private fun NotificationCenterContent(
             }
         } else {
             Column(
-                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(bottom = overlayBottom),
+                Modifier.fillMaxSize().windowInsetsPadding(
+                    WindowInsets.systemBars.only(
+                        androidx.compose.foundation.layout.WindowInsetsSides.Horizontal + androidx.compose.foundation.layout.WindowInsetsSides.Bottom,
+                    ),
+                ).padding(bottom = overlayBottom),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 header()
