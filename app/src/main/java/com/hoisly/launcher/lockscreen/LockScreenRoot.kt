@@ -200,7 +200,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     LaunchedEffect(expanded) {
         spreadT.animateTo(
             if (expanded) 1f else 0f,
-            if (expanded) spring(dampingRatio = 0.86f, stiffness = 230f) else spring(dampingRatio = 0.9f, stiffness = 260f),
+            spring(dampingRatio = 1f, stiffness = 210f, visibilityThreshold = 0.0005f),
         )
     }
     // Finger-follow: while a swipe is in progress dragP (0..1) replaces the animated value; -1 = not dragging.
@@ -220,7 +220,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             spreadT.snapTo(p); dragP = -1f; expanded = open
             spreadT.animateTo(
                 if (open) 1f else 0f,
-                if (open) spring(dampingRatio = 0.86f, stiffness = 230f) else spring(dampingRatio = 0.9f, stiffness = 260f),
+                spring(dampingRatio = 1f, stiffness = 210f, visibilityThreshold = 0.0005f),
+                initialVelocity = -velocityY / spreadRangePx,
             )
         }
     }
@@ -228,7 +229,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val topInsetPx = WindowInsets.systemBars.getTop(LocalDensity.current)
     val feedGrowPx = (feedTopPx - topInsetPx - with(LocalDensity.current) { 4.dp.toPx() }).coerceAtLeast(0f)
     var musicFull by remember { mutableStateOf(false) }
-    var musicNotificationsVisible by remember { mutableStateOf(false) }
     val musicT = remember { Animatable(0f) }
     var musicArtBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     var musicBlur by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
@@ -240,10 +240,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // Open: a touch of overshoot like the video; close: quicker and fully damped.
             if (musicFull) spring(dampingRatio = 0.80f, stiffness = 230f) else spring(dampingRatio = 0.92f, stiffness = 320f),
         )
-    }
-    LaunchedEffect(musicFull, wallpaper) {
-        val src = wallpaper
-        if (musicFull && src != null && musicBlur == null) musicBlur = withContext(Dispatchers.Default) { blurForGlass(src) }
     }
     var aodActive by remember { mutableStateOf(false) }
     LaunchedEffect(prefs.aodEnabled) {
@@ -345,10 +341,16 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val dayName = remember(currentTime.toLocalDate()) {
         SimpleDateFormat("EEEE", Locale.getDefault()).format(Date()).replaceFirstChar { it.titlecase(Locale.getDefault()) }
     }
-    val media = mediaList.firstOrNull { it.playing } ?: mediaList.firstOrNull()
-    LaunchedEffect(media?.playing, notifications.size) {
-        if (media == null || !media.playing) { musicFull = false; musicNotificationsVisible = false }
-        if (notifications.isEmpty()) musicNotificationsVisible = false
+    // Pause / skip / seek must not remove the player: stay on the same session as long as it exists.
+    var mediaKey by remember { mutableStateOf<String?>(null) }
+    val media = mediaList.firstOrNull { it.playing }
+        ?: mediaList.firstOrNull { it.key == mediaKey }
+        ?: mediaList.firstOrNull()
+    SideEffect { mediaKey = media?.key }
+    LaunchedEffect(media == null) { if (media == null) musicFull = false }
+    LaunchedEffect(media?.art, wallpaper, musicFull) {
+        val src = media?.art ?: wallpaper
+        if (musicFull && src != null) musicBlur = withContext(Dispatchers.Default) { blurForGlass(src) }
     }
     val unlockThresholdPx = with(LocalDensity.current) { 115.dp.toPx() }
     val revealThresholdPx = with(LocalDensity.current) { 38.dp.toPx() }
@@ -596,13 +598,14 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             musicBlur?.let { blurred ->
                 if (musicT.value > 0.001f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = musicT.value.coerceIn(0f, 1f) }) {
                     Image(blurred, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)))
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
                 }
             }
             Column(
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)
                     .graphicsLayer {
-                        alpha = (1f - lift / (unlockThresholdPx * 3.2f)).coerceIn(.45f, 1f)
+                        // The full player owns the screen: nothing of the lock UI shows through its blur.
+                        alpha = (1f - lift / (unlockThresholdPx * 3.2f)).coerceIn(.45f, 1f) * (1f - musicT.value * 1.6f).coerceIn(0f, 1f)
                         val fx = exitFx.value
                         if (fx != null) {
                             scaleX = fx.contentScale
@@ -695,7 +698,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     notifications = if (prefs.showNotifications) notifications else emptyList(),
                     expanded = expanded,
                     notificationStyle = prefs.notificationStyle,
-                    revealNotificationsDuringMusic = musicNotificationsVisible,
                     onExpandedChange = { expanded = it },
                     onMusicExpand = { musicFull = !musicFull },
                     musicArtAlpha = 1f - musicT.value,

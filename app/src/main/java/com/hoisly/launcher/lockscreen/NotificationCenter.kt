@@ -42,8 +42,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -407,11 +405,11 @@ private fun Modifier.notificationCenterClose(state: NotificationCenterState, fee
 internal class NcFeedGuard {
     var container: LayoutCoordinates? = null
     var feed: LayoutCoordinates? = null
-    var listState: LazyListState? = null
+    var deck: DeckScroll? = null
 
     /** [position] is in the container's (stable, never translated) coordinates. */
     fun listOwnsTouch(position: Offset): Boolean {
-        val state = listState ?: return false
+        val state = deck ?: return false
         if (!state.canScrollForward) return false
         val c = container ?: return false
         val f = feed ?: return false
@@ -778,8 +776,8 @@ private fun NotificationCenterContent(
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
     // Hoisted so the close swipe can tell whether the notification list still has something to scroll.
-    val feedListState = rememberLazyListState()
-    SideEffect { feedGuard.listState = feedListState }
+    val feedDeck = remember { DeckScroll() }
+    SideEffect { feedGuard.deck = feedDeck }
     LaunchedEffect(Unit) {
         while (true) {
             currentTime = LocalDateTime.now()
@@ -885,7 +883,7 @@ private fun NotificationCenterContent(
                 notificationStyle = prefs.notificationStyle,
                 onExpandedChange = { expanded = it },
                 modifier = feedModifier.onGloballyPositioned { feedGuard.feed = it }.padding(horizontal = 12.dp),
-                listState = feedListState,
+                deck = feedDeck,
             )
             if (preset == LockPreset.IOS_GLASS) {
                 LockBottomControls(

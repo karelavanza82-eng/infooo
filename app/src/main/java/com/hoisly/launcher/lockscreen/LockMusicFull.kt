@@ -98,12 +98,12 @@ fun LockMusicFull(
     ) {
         val screenW = with(density) { maxWidth.toPx() }
         val margin = with(density) { 22.dp.toPx() }
-        val topY = with(density) { 94.dp.toPx() }
+        val topY = with(density) { 104.dp.toPx() }
         val gap = with(density) { 14.dp.toPx() }
         // Expanded artwork is sized from the available screen, not from the old mini-player
         // position. This lets the album cover become the dominant visual in the reference.
         val screenH = with(density) { maxHeight.toPx() }
-        val bigSize = minOf(screenW - 2 * margin, screenH * 0.46f).coerceAtLeast(smallArt.width)
+        val bigSize = minOf(screenW - 2 * margin, screenH * 0.37f).coerceAtLeast(smallArt.width)
         val bigX = (screenW - bigSize) / 2f
         val x = lerpF(smallArt.left, bigX, t)
         val y = lerpF(smallArt.top, topY, t)
@@ -112,7 +112,7 @@ fun LockMusicFull(
         val alpha = ((t - 0.20f) / 0.80f).coerceIn(0f, 1f)
 
         Row(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.systemBars).padding(top = 18.dp)
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.systemBars).padding(top = 40.dp)
                 .graphicsLayer { this.alpha = alpha },
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
@@ -136,10 +136,14 @@ fun LockMusicFull(
         // The expanded player content fades/slides in after the cover reaches its large position.
         Column(
             Modifier.offset { IntOffset(0, (y + size + with(density) { gap.toInt() }).toInt()) }
-                .fillMaxWidth().padding(horizontal = 22.dp)
-                .graphicsLayer { this.alpha = alpha; translationY = (1f - alpha) * 28.dp.toPx() }
+                .fillMaxWidth().height(with(density) { (screenH - topY - size - gap).coerceAtLeast(1f).toDp() }).padding(horizontal = 22.dp)
+                .graphicsLayer { this.alpha = alpha; translationY = (1f - alpha) * 28.dp.toPx() },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+        Column(
+            Modifier.fillMaxWidth()
                 .wallpaperGlass(RoundedCornerShape(30.dp), tint = Color.Black.copy(alpha = 0.12f), border = Color.White.copy(alpha = 0.26f))
-                .padding(horizontal = 22.dp, vertical = 21.dp),
+                .padding(horizontal = 22.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(item.title.ifBlank { "Now Playing" }, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -166,6 +170,8 @@ fun LockMusicFull(
                 }
                 PlayerControl(Icons.Rounded.FastForward, 32.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.NEXT) }
             }
+        }
+            if (t > 0.6f) LockLyrics(item, Modifier.weight(1f).fillMaxWidth())
         }
     }
 }
