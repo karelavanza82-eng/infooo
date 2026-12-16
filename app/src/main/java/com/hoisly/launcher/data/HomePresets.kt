@@ -69,7 +69,11 @@ object HomePresets {
 
     private fun applyWallpaper(ctx: Context, file: File): Boolean = runCatching {
         val manager = WallpaperManager.getInstance(ctx)
-        file.inputStream().use { manager.setStream(it, null, true, WallpaperManager.FLAG_SYSTEM) }
+        runCatching {
+            file.inputStream().use { manager.setStream(it, null, true, WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK) }
+        }.getOrElse {
+            file.inputStream().use { manager.setStream(it, null, true, WallpaperManager.FLAG_SYSTEM) }
+        }
         true
     }.getOrDefault(false)
 
@@ -94,7 +98,7 @@ object HomePresets {
                 _presets.value = saved
                 setActive(app, written.id)
                 Result.Ok(
-                    if (written.hasWallpaper) "Tersimpan: layout, ikon, widget, foto, dan wallpaper."
+                    if (written.hasWallpaper) "Tersimpan: layout, widget + warna, ikon, wallpaper, lockscreen, status bar, dan Control Center."
                     else "Tersimpan, tapi wallpaper tidak bisa dibaca (live wallpaper atau izin belum diberikan).",
                 )
             } finally {

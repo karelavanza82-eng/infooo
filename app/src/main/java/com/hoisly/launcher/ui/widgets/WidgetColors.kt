@@ -56,6 +56,12 @@ internal object WidgetColors {
 
     private fun prefs(context: Context) = context.getSharedPreferences("widget_colors", Context.MODE_PRIVATE)
 
+    fun reload(context: Context) {
+        loaded = false
+        values.clear()
+        load(context)
+    }
+
     fun load(context: Context) {
         if (loaded) return
         loaded = true

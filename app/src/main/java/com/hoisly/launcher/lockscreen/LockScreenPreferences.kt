@@ -168,6 +168,12 @@ data class LockScreenPreferences(
         @Volatile var sessionActive = false
 
         @Synchronized
+        fun reload(context: Context) {
+            initialized = false
+            init(context)
+        }
+
+        @Synchronized
         fun init(context: Context) {
             if (initialized) return
             val p = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)

@@ -94,6 +94,7 @@ class HomeSetupStore(context: Context) {
         if (settings != null) {
             copyFlat(livePhotos, File(assetDir(id), "widgets"))
             copyFlat(liveIcons, File(assetDir(id), "icons"))
+            PresetExtras.save(appContext, File(assetDir(id), "extras"))
         }
         // The preset keeps its own copy of the wallpaper, so applying it brings the whole look back, not only the layout.
         if (wallpaper != null && wallpaper.isFile) {
@@ -148,6 +149,7 @@ class HomeSetupStore(context: Context) {
         }
         restore(File(root, "widgets"), livePhotos)
         restore(File(root, "icons"), liveIcons)
+        PresetExtras.restore(appContext, File(root, "extras"))
     }
 
 

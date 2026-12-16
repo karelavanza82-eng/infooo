@@ -204,6 +204,15 @@ class StatusBarView(context: Context) : View(context) {
         "M21,16v-2l-8,-5V3.5c0,-0.83 -0.67,-1.5 -1.5,-1.5S10,2.67 10,3.5V9l-8,5v2l8,-2.5V19l-2,1.5V22l3.5,-1 3.5,1v-1.5L13,19v-5.5l8,2.5z",
     ) ?: Path()
 
+    // Hiosly 2: iOS status-bar plane (slim fuselage, swept wings, small tail), drawn on a 24x24 grid already pointing right.
+    private val planeIosPath: Path = PathParser.createPathFromPathData(
+        "M23.2,12C23.2,11.2 21.8,10.4 20.2,10.3L15.6,10.3L10.4,3.6C10.2,3.3 9.9,3.2 9.6,3.2L8.2,3.2C7.9,3.2 7.8,3.5 7.9,3.7L10.7,10.3L5.6,10.3L3.9,7.6C3.8,7.4 3.6,7.3 3.4,7.3L2.3,7.3C2,7.3 1.9,7.5 2,7.8L3.3,12L2,16.2C1.9,16.5 2,16.7 2.3,16.7L3.4,16.7C3.6,16.7 3.8,16.6 3.9,16.4L5.6,13.7L10.7,13.7L7.9,20.3C7.8,20.5 7.9,20.8 8.2,20.8L9.6,20.8C9.9,20.8 10.2,20.7 10.4,20.4L15.6,13.7L20.2,13.7C21.8,13.6 23.2,12.8 23.2,12Z",
+    ) ?: Path()
+    // Hiosly 3: same plane, thicker fuselage and wings.
+    private val planeIosFatPath: Path = PathParser.createPathFromPathData(
+        "M23.4,12C23.4,10.9 21.9,9.7 20,9.6L15.8,9.6L10.8,3.2C10.5,2.8 10.1,2.6 9.6,2.6L7.6,2.6C7.2,2.6 7,3 7.1,3.3L9.8,9.6L5.4,9.6L3.8,7.2C3.6,6.9 3.3,6.8 3,6.8L1.7,6.8C1.3,6.8 1.1,7.1 1.2,7.5L2.6,12L1.2,16.5C1.1,16.9 1.3,17.2 1.7,17.2L3,17.2C3.3,17.2 3.6,17.1 3.8,16.8L5.4,14.4L9.8,14.4L7.1,20.7C7,21 7.2,21.4 7.6,21.4L9.6,21.4C10.1,21.4 10.5,21.2 10.8,20.8L15.8,14.4L20,14.4C21.9,14.3 23.4,13.1 23.4,12Z",
+    ) ?: Path()
+
     init {
         background = null
         setWillNotDraw(false)
@@ -396,7 +405,8 @@ class StatusBarView(context: Context) : View(context) {
 
     private fun clockTextWidth(): Float {
         clockPaint.textSize = cdp(Metrics.CLOCK_TEXT)
-        return clockPaint.measureText(state.time)
+        val tw = clockPaint.measureText(state.time)
+        return if (servicePill() != PILL_NONE) maxOf(tw, pillWidth()) else tw
     }
 
     /** Visible width of the muted bell / DND moon (0 when neither is shown), at its own size. */
@@ -411,11 +421,13 @@ class StatusBarView(context: Context) : View(context) {
         clockPaint.color = color
         clockPaint.textSize = cdp(Metrics.CLOCK_TEXT)
         clockPaint.getTextBounds("0", 0, 1, bounds)
-        canvas.drawText(state.time, x, cy + bounds.height() / 2f, clockPaint)
+        val pill = servicePill()
+        if (pill != PILL_NONE) drawServicePill(canvas, x, cy, maxOf(clockPaint.measureText(state.time), pillWidth()), pill)
+        else canvas.drawText(state.time, x, cy + bounds.height() / 2f, clockPaint)
 
         val bellScale = lerp(prefs.elementScale("bell", false), prefs.elementScale("bell", true), m)
         // Normal: right after the clock. Duo: the first thing of the left group, far left. Blended by the morph.
-        val afterClock = x + clockPaint.measureText(state.time) + cdp(4f)
+        val afterClock = x + (if (servicePill() != PILL_NONE) maxOf(clockPaint.measureText(state.time), pillWidth()) else clockPaint.measureText(state.time)) + cdp(4f)
         val duoLeft = leftStartPx - pushLeftPx
         // The canvas carries the clock's slide (left in normal, right in Duo); the bell always slides LEFT, so undo the difference.
         val slideFix = -m * (shiftR - shiftL)
@@ -433,6 +445,15 @@ class StatusBarView(context: Context) : View(context) {
 
 
     private fun drawDoNotDisturbMoon(canvas: Canvas, left: Float, top: Float, size: Float) {
+        if (prefs.moonStyle == 1) {
+            // Hiosly 2: iOS crescent (full disc minus an offset disc).
+            moonA.reset(); moonA.addCircle(left + size * 0.5f, top + size * 0.5f, size * 0.46f, Path.Direction.CW)
+            moonB.reset(); moonB.addCircle(left + size * 0.74f, top + size * 0.32f, size * 0.40f, Path.Direction.CW)
+            moonA.op(moonB, Path.Op.DIFFERENCE)
+            moonPaint.color = color
+            canvas.drawPath(moonA, moonPaint)
+            return
+        }
         val layer = canvas.saveLayer(left, top, left + size, top + size, null)
         moonPaint.color = color
         val radius = size * 0.43f
@@ -482,7 +503,9 @@ class StatusBarView(context: Context) : View(context) {
     private fun glyphWidth(kind: Int, size: Float): Float = when (kind) {
         IND_BT -> size * 0.62f
         IND_ALARM -> size * 0.96f
-        IND_LOC -> size * 0.82f
+        IND_LOC -> if (prefs.locationStyle == 2) size * 1.0f else size * 0.82f
+        IND_ROT -> size * 1.0f
+        IND_CAM, IND_MIC -> size * 0.34f
         IND_HP -> size * 1.0f
         IND_VPN -> size * 1.62f
         else -> size
@@ -513,8 +536,8 @@ class StatusBarView(context: Context) : View(context) {
         val nubW = u(Metrics.NUB_W)
         val nubH = u(Metrics.NUB_H)
         val nubGap = u(Metrics.NUB_GAP)
-        val boltW = if (st.charging && prefs.batteryStyle != 2) u(Metrics.BOLT_W) else 0f
-        val boltGap = if (st.charging && prefs.batteryStyle != 2) u(Metrics.BOLT_GAP) else 0f
+        val boltW = if (st.charging && prefs.batteryStyle < 2) u(Metrics.BOLT_W) else 0f
+        val boltGap = if (st.charging && prefs.batteryStyle < 2) u(Metrics.BOLT_GAP) else 0f
         val extras = nubGap + nubW + boltW + boltGap
         val bodyW = lerp(bw, stroke, a)
         val wBattRaw = if (prefs.showBattery) bodyW + extras * (1f - a) else 0f
@@ -531,6 +554,9 @@ class StatusBarView(context: Context) : View(context) {
         // In Duo the earbuds sit inside the ring, so the headphone glyph would only duplicate them.
         if (prefs.showHeadphones && st.headphones && !prefs.duoMode) add(IND_HP, "headphones")
         if (prefs.showVpn && st.vpn) add(IND_VPN, "vpn")
+        if (prefs.showRotationLock && st.rotationLock) add(IND_ROT, "rotation")
+        if (prefs.showService && st.cameraActive) add(IND_CAM, "service")
+        if (prefs.showService && st.micActive) add(IND_MIC, "service")
         val dotR = rdp(Metrics.DOT_R)
 
         val showWifi = prefs.showWifi && st.wifiConnected
@@ -600,7 +626,7 @@ class StatusBarView(context: Context) : View(context) {
                     canvas.drawRoundRect(nubLeft, cy - nubH / 2f, nubLeft + nubW, cy + nubH / 2f, nubW / 2f, nubW / 2f, shapePaint)
                 }
                 drawBatteryGlyph(canvas, body, st.batteryPercent, st.charging, a)
-                if (st.charging && prefs.batteryStyle != 2 && a < 0.6f) drawBolt(canvas, right - boltW, cy, 1f - a / 0.6f)
+                if (st.charging && prefs.batteryStyle < 2 && a < 0.6f) drawBolt(canvas, right - boltW, cy, 1f - a / 0.6f)
                 canvas.restore()
             } else {
                 canvas.save()
@@ -696,6 +722,7 @@ class StatusBarView(context: Context) : View(context) {
                 canvas.drawPath(glyphWork, glyphStroke)
             }
             IND_ALARM -> {
+                if (prefs.alarmStyle == 1) { drawIosAlarm(canvas, x, top, k); return }
                 // Alarm clock: two bells, round face, hands.
                 canvas.drawCircle(x + 3.6f * k, top + 5.0f * k, 3.0f * k, shapePaint)
                 canvas.drawCircle(x + 19.4f * k, top + 5.0f * k, 3.0f * k, shapePaint)
@@ -712,6 +739,7 @@ class StatusBarView(context: Context) : View(context) {
                 canvas.drawLine(x + 17.8f * k, top + 22.0f * k, x + 15.8f * k, top + 20.0f * k, glyphStroke)
             }
             IND_LOC -> {
+                if (prefs.locationStyle == 2) { drawBlueLocation(canvas, x, top, k); return }
                 // Location arrow: filled, with softly rounded corners.
                 glyphWork.reset()
                 glyphWork.moveTo(x + 18.6f * k, top + 3.2f * k)
@@ -722,12 +750,19 @@ class StatusBarView(context: Context) : View(context) {
                 shapePaint.style = Paint.Style.FILL_AND_STROKE
                 shapePaint.strokeJoin = Paint.Join.ROUND
                 shapePaint.strokeWidth = 2.2f * k
-                canvas.drawPath(glyphWork, shapePaint)
+                if (prefs.locationStyle == 1) {
+                    // Hiosly 2: outline arrow.
+                    glyphStroke.strokeWidth = 2.1f * k
+                    glyphStroke.strokeJoin = Paint.Join.ROUND
+                    canvas.drawPath(glyphWork, glyphStroke)
+                    glyphStroke.strokeJoin = Paint.Join.MITER
+                } else canvas.drawPath(glyphWork, shapePaint)
                 shapePaint.style = Paint.Style.FILL
                 shapePaint.strokeJoin = Paint.Join.MITER
                 shapePaint.strokeWidth = 0f
             }
             IND_HP -> {
+                if (prefs.headphoneStyle == 1) { drawIosHeadphones(canvas, x, top, k); return }
                 glyphStroke.strokeWidth = 2.4f * k
                 glyphWork.reset()
                 glyphWork.moveTo(x + 2.6f * k, top + 15.0f * k)
@@ -738,6 +773,9 @@ class StatusBarView(context: Context) : View(context) {
                 canvas.drawRoundRect(x + 0.8f * k, top + 13.2f * k, x + 6.4f * k, top + 22.0f * k, 2.4f * k, 2.4f * k, shapePaint)
                 canvas.drawRoundRect(x + 17.6f * k, top + 13.2f * k, x + 23.2f * k, top + 22.0f * k, 2.4f * k, 2.4f * k, shapePaint)
             }
+            IND_ROT -> drawRotationLock(canvas, x, top, k)
+            IND_CAM -> { dotPaint.color = Metrics.GREEN; canvas.drawCircle(x + size * 0.17f, cy, size * 0.17f, dotPaint) }
+            IND_MIC -> { dotPaint.color = Metrics.ORANGE; canvas.drawCircle(x + size * 0.17f, cy, size * 0.17f, dotPaint) }
             IND_VPN -> {
                 // Same as iOS: a solid rounded tag with the word cut out of it.
                 val w = glyphWidth(IND_VPN, size)
@@ -754,6 +792,169 @@ class StatusBarView(context: Context) : View(context) {
                 canvas.restoreToCount(layer)
             }
         }
+    }
+
+
+    // ---------------------------------------------------------------- iOS reference glyphs (Hiosly 2 / 3)
+
+    private val handsetPath: Path = PathParser.createPathFromPathData(
+        "M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z",
+    ) ?: Path()
+    private val moonA = Path()
+    private val moonB = Path()
+    private val pillMatrix = Matrix()
+    private val pillPath = Path()
+
+    /** Hiosly 3 location: blue round badge with a white arrow. */
+    private fun drawBlueLocation(canvas: Canvas, x: Float, top: Float, k: Float) {
+        shapePaint.color = Metrics.BLUE
+        canvas.drawCircle(x + 12f * k, top + 12f * k, 11.4f * k, shapePaint)
+        glyphWork.reset()
+        glyphWork.moveTo(x + 17.6f * k, top + 6.4f * k)
+        glyphWork.lineTo(x + 6.6f * k, top + 11.4f * k)
+        glyphWork.lineTo(x + 11.3f * k, top + 12.9f * k)
+        glyphWork.lineTo(x + 12.9f * k, top + 17.6f * k)
+        glyphWork.close()
+        shapePaint.color = Color.WHITE
+        shapePaint.style = Paint.Style.FILL_AND_STROKE
+        shapePaint.strokeJoin = Paint.Join.ROUND
+        shapePaint.strokeWidth = 1.4f * k
+        canvas.drawPath(glyphWork, shapePaint)
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.strokeJoin = Paint.Join.MITER
+        shapePaint.strokeWidth = 0f
+    }
+
+    /** Hiosly 2 alarm: solid clock face with the hands cut out, filled bells. */
+    private fun drawIosAlarm(canvas: Canvas, x: Float, top: Float, k: Float) {
+        val layer = canvas.saveLayer(x - k, top - k, x + 25f * k, top + 25f * k, null)
+        canvas.drawCircle(x + 3.8f * k, top + 5.4f * k, 3.4f * k, shapePaint)
+        canvas.drawCircle(x + 20.2f * k, top + 5.4f * k, 3.4f * k, shapePaint)
+        canvas.drawCircle(x + 12f * k, top + 13.4f * k, 9f * k, shapePaint)
+        glyphStroke.strokeWidth = 2.1f * k
+        canvas.drawLine(x + 5.4f * k, top + 22.4f * k, x + 7.4f * k, top + 20.2f * k, glyphStroke)
+        canvas.drawLine(x + 18.6f * k, top + 22.4f * k, x + 16.6f * k, top + 20.2f * k, glyphStroke)
+        slashPaint.xfermode = gapXfer
+        slashPaint.color = Color.BLACK
+        slashPaint.style = Paint.Style.STROKE
+        slashPaint.strokeCap = Paint.Cap.ROUND
+        slashPaint.strokeJoin = Paint.Join.ROUND
+        slashPaint.strokeWidth = 2.0f * k
+        glyphWork.reset()
+        glyphWork.moveTo(x + 12f * k, top + 8.2f * k)
+        glyphWork.lineTo(x + 12f * k, top + 13.8f * k)
+        glyphWork.lineTo(x + 15.4f * k, top + 15.8f * k)
+        canvas.drawPath(glyphWork, slashPaint)
+        slashPaint.xfermode = null
+        canvas.restoreToCount(layer)
+    }
+
+    /** Hiosly 2 headphones: thick band, tall pill ear cups. */
+    private fun drawIosHeadphones(canvas: Canvas, x: Float, top: Float, k: Float) {
+        glyphStroke.strokeWidth = 2.9f * k
+        glyphWork.reset()
+        glyphWork.moveTo(x + 3.6f * k, top + 15.5f * k)
+        glyphWork.lineTo(x + 3.6f * k, top + 12.0f * k)
+        glyphWork.arcTo(glyphRect.apply { set(x + 3.6f * k, top + 2.6f * k, x + 20.4f * k, top + 19.0f * k) }, 180f, 180f, false)
+        glyphWork.lineTo(x + 20.4f * k, top + 15.5f * k)
+        canvas.drawPath(glyphWork, glyphStroke)
+        canvas.drawRoundRect(x + 0.6f * k, top + 12.6f * k, x + 7.0f * k, top + 22.4f * k, 3.2f * k, 3.2f * k, shapePaint)
+        canvas.drawRoundRect(x + 17.0f * k, top + 12.6f * k, x + 23.4f * k, top + 22.4f * k, 3.2f * k, 3.2f * k, shapePaint)
+    }
+
+    /** Rotation lock: ring with an arrow head, padlock inside. */
+    private fun drawRotationLock(canvas: Canvas, x: Float, top: Float, k: Float) {
+        glyphStroke.strokeWidth = 2.1f * k
+        glyphWork.reset()
+        glyphWork.arcTo(glyphRect.apply { set(x + 2.6f * k, top + 2.6f * k, x + 21.4f * k, top + 21.4f * k) }, -60f, 310f, true)
+        canvas.drawPath(glyphWork, glyphStroke)
+        // arrow head at the start of the gap (upper right)
+        glyphWork.reset()
+        glyphWork.moveTo(x + 17.2f * k, top + 0.8f * k)
+        glyphWork.lineTo(x + 21.8f * k, top + 3.0f * k)
+        glyphWork.lineTo(x + 17.0f * k, top + 6.2f * k)
+        glyphWork.close()
+        canvas.drawPath(glyphWork, shapePaint)
+        // padlock
+        canvas.drawRoundRect(x + 8.0f * k, top + 11.0f * k, x + 16.0f * k, top + 17.2f * k, 1.5f * k, 1.5f * k, shapePaint)
+        glyphStroke.strokeWidth = 1.7f * k
+        glyphWork.reset()
+        glyphWork.moveTo(x + 9.6f * k, top + 11.0f * k)
+        glyphWork.lineTo(x + 9.6f * k, top + 9.6f * k)
+        glyphWork.arcTo(glyphRect.apply { set(x + 9.6f * k, top + 6.8f * k, x + 14.4f * k, top + 12.4f * k) }, 180f, 180f, false)
+        glyphWork.lineTo(x + 14.4f * k, top + 11.0f * k)
+        canvas.drawPath(glyphWork, glyphStroke)
+    }
+
+    // ---------------------------------------------------------------- service status pills (replace the clock)
+
+    private fun servicePill(): Int {
+        val st = state
+        if (!prefs.showService) return PILL_NONE
+        return when {
+            st.screenRecording -> PILL_RECORD
+            st.callActive -> PILL_CALL
+            st.faceTime -> PILL_FACETIME
+            st.sharePlay -> PILL_SHAREPLAY
+            st.navigation -> PILL_NAV
+            else -> PILL_NONE
+        }
+    }
+
+    private fun pillWidth(): Float = cdp(36f)
+
+    private fun drawServicePill(canvas: Canvas, x: Float, cy: Float, w: Float, kind: Int) {
+        val h = cdp(Metrics.CLOCK_TEXT) * 1.05f
+        val top = cy - h / 2f
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = when (kind) { PILL_RECORD -> Metrics.RED; PILL_NAV -> Metrics.BLUE; else -> Metrics.GREEN }
+        canvas.drawRoundRect(x, top, x + w, top + h, h / 2f, h / 2f, shapePaint)
+        val g = h * 0.62f
+        val cx = x + w / 2f
+        shapePaint.color = Color.WHITE
+        glyphStroke.color = Color.WHITE
+        glyphStroke.strokeWidth = g * 0.11f
+        when (kind) {
+            PILL_CALL -> {
+                pillMatrix.reset()
+                pillMatrix.postScale(g / 24f, g / 24f)
+                pillMatrix.postTranslate(cx - g / 2f, cy - g / 2f)
+                pillPath.set(handsetPath)
+                pillPath.transform(pillMatrix)
+                canvas.drawPath(pillPath, shapePaint)
+            }
+            PILL_FACETIME -> {
+                canvas.drawRoundRect(cx - g * 0.55f, cy - g * 0.32f, cx + g * 0.12f, cy + g * 0.32f, g * 0.14f, g * 0.14f, shapePaint)
+                glyphWork.reset()
+                glyphWork.moveTo(cx + g * 0.22f, cy - 0.02f * g)
+                glyphWork.lineTo(cx + g * 0.56f, cy - g * 0.26f)
+                glyphWork.lineTo(cx + g * 0.56f, cy + g * 0.26f)
+                glyphWork.lineTo(cx + g * 0.22f, cy + 0.02f * g)
+                glyphWork.close()
+                canvas.drawPath(glyphWork, shapePaint)
+            }
+            PILL_SHAREPLAY -> {
+                canvas.drawRoundRect(cx - g * 0.62f, cy - g * 0.24f, cx + g * 0.12f, cy + g * 0.24f, g * 0.24f, g * 0.24f, glyphStroke)
+                canvas.drawRoundRect(cx - g * 0.12f, cy - g * 0.24f, cx + g * 0.62f, cy + g * 0.24f, g * 0.24f, g * 0.24f, glyphStroke)
+            }
+            PILL_RECORD -> {
+                canvas.drawCircle(cx, cy, g * 0.5f, glyphStroke)
+                canvas.drawCircle(cx, cy, g * 0.22f, shapePaint)
+            }
+            PILL_NAV -> {
+                canvas.drawCircle(cx, cy, g * 0.56f, shapePaint)
+                val a = g * 0.30f
+                glyphWork.reset()
+                glyphWork.moveTo(cx + a * 0.1f, cy - a)
+                glyphWork.lineTo(cx + a * 0.95f, cy + a * 0.85f)
+                glyphWork.lineTo(cx, cy + a * 0.35f)
+                glyphWork.lineTo(cx - a * 0.95f, cy + a * 0.85f)
+                glyphWork.close()
+                shapePaint.color = Metrics.BLUE
+                canvas.drawPath(glyphWork, shapePaint)
+            }
+        }
+        shapePaint.color = color
     }
 
     /**
@@ -1142,6 +1343,7 @@ class StatusBarView(context: Context) : View(context) {
 
     /** [narrow] 0..1 is the first morph stage: the pill narrows toward a bar, its number fading out and the fill filling it. */
     private fun drawBatteryGlyph(canvas: Canvas, rect: RectF, percent: Int, charging: Boolean, narrow: Float = 0f) {
+        if (prefs.batteryStyle == 3) { drawOutlineBattery(canvas, rect, percent, charging, narrow); return }
         if (prefs.batteryStyle == 2) { drawFigmaBattery(canvas, rect, percent, charging, narrow); return }
         val radius = min(u(Metrics.BATT_RADIUS), rect.width() / 2f)
         val layer = canvas.saveLayer(rect.left - 1f, rect.top - 1f, rect.right + 1f, rect.bottom + 1f, null)
@@ -1230,14 +1432,59 @@ class StatusBarView(context: Context) : View(context) {
         canvas.restoreToCount(layer)
     }
 
+    /** iOS "Status Bar Elements" battery: outline, inner fill (green / yellow / red) and a bolt over it. */
+    private fun drawOutlineBattery(canvas: Canvas, rect: RectF, percent: Int, charging: Boolean, narrow: Float) {
+        val p = percent.coerceIn(0, 100)
+        val layer = canvas.saveLayer(rect.left - u(4f), rect.top - u(8f), rect.right + u(4f), rect.bottom + u(8f), null)
+        val line = u(3f)
+        glyphStroke.color = ColorUtils.setAlphaComponent(color, 110)
+        glyphStroke.strokeWidth = line
+        val r = min(u(11f), rect.width() / 2f)
+        canvas.drawRoundRect(rect.left + line / 2f, rect.top + line / 2f, rect.right - line / 2f, rect.bottom - line / 2f, r, r, glyphStroke)
+        val inset = min(u(5.5f), rect.width() / 4f)
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = when {
+            charging -> Color.rgb(52, 199, 89)
+            p <= 20 -> Color.rgb(255, 59, 48)
+            state.powerSave -> Color.rgb(255, 204, 0)
+            else -> color
+        }
+        val full = rect.width() - inset * 2f
+        val right = rect.left + inset + max(u(4f), full * lerp(p / 100f, 1f, narrow))
+        canvas.drawRoundRect(rect.left + inset, rect.top + inset, right, rect.bottom - inset, u(6f), u(6f), shapePaint)
+        if (charging && narrow < 0.45f) {
+            val h = u(42f)
+            val w = u(23f)
+            val left = rect.centerX() - w / 2f
+            val top = rect.centerY() - h / 2f
+            boltWork.reset()
+            boltWork.moveTo(left + w * 0.68f, top)
+            boltWork.lineTo(left, top + h * 0.57f)
+            boltWork.lineTo(left + w * 0.45f, top + h * 0.57f)
+            boltWork.lineTo(left + w * 0.32f, top + h)
+            boltWork.lineTo(left + w, top + h * 0.43f)
+            boltWork.lineTo(left + w * 0.55f, top + h * 0.43f)
+            boltWork.close()
+            slashPaint.xfermode = gapXfer
+            slashPaint.color = Color.BLACK
+            slashPaint.strokeWidth = u(7f)
+            canvas.drawPath(boltWork, slashPaint)
+            slashPaint.xfermode = null
+            shapePaint.color = color
+            canvas.drawPath(boltWork, shapePaint)
+        }
+        canvas.restoreToCount(layer)
+    }
+
     private fun drawAirplaneGlyph(canvas: Canvas, left: Float, cy: Float, size: Float) {
         shapePaint.color = color
         planeMatrix.reset()
         // Point right, toward the battery at the far-right edge of the status bar.
-        planeMatrix.postRotate(90f, 12f, 12f)
+        val ios = prefs.airplaneStyle >= 1
+        if (!ios) planeMatrix.postRotate(90f, 12f, 12f)
         planeMatrix.postScale(size / 24f, size / 24f)
         planeMatrix.postTranslate(left, cy - size / 2f)
-        planeWork.set(planePath)
+        planeWork.set(when (prefs.airplaneStyle) { 1 -> planeIosPath; 2 -> planeIosFatPath; else -> planePath })
         planeWork.transform(planeMatrix)
         canvas.drawPath(planeWork, shapePaint)
     }
@@ -1282,10 +1529,22 @@ class StatusBarView(context: Context) : View(context) {
         const val IND_LOC = 2
         const val IND_HP = 3
         const val IND_VPN = 4
+        const val IND_ROT = 5
+        const val IND_CAM = 6
+        const val IND_MIC = 7
+        const val PILL_NONE = 0
+        const val PILL_CALL = 1
+        const val PILL_FACETIME = 2
+        const val PILL_SHAREPLAY = 3
+        const val PILL_RECORD = 4
+        const val PILL_NAV = 5
     }
 
     private object Metrics {
         val ORANGE = Color.rgb(255, 149, 0)
+        val GREEN = Color.rgb(48, 209, 88)
+        val RED = Color.rgb(255, 59, 48)
+        val BLUE = Color.rgb(10, 132, 255)
         const val FALLBACK_HEIGHT = 28f
         const val CLOCK_TEXT = 16f
         const val BELL_BOX = 15f

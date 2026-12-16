@@ -625,7 +625,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)
                     .graphicsLayer {
                         // The full player owns the screen: nothing of the lock UI shows through its blur.
-                        alpha = (1f - lift / (unlockThresholdPx * 3.2f)).coerceIn(.45f, 1f) * (1f - musicT.value * 1.6f).coerceIn(0f, 1f)
+                        // No fade while swiping: the clock just moves up behind the object.
+                        alpha = (1f - musicT.value * 1.6f).coerceIn(0f, 1f)
                         val fx = exitFx.value
                         // Already swiped away: no second "fade into the screen" animation.
                         if (fx != null && settle.value <= unlockThresholdPx) {
@@ -682,6 +683,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         )
                     } else {
                         // The slot keeps the old height (so everything below stays where it was) and only grows when the clock does.
+                        Box(Modifier.subjectInFront(
+                            if (prefs.clockDepth) subjectLayer else null,
+                            liftPx = { maxOf(dragDistance, settle.value) },
+                            visible = { musicT.value < 0.01f && spreadValue() < 0.01f },
+                        )) {
                         Box(
                             Modifier.fillMaxWidth().height(with(clockDensity) { maxOf(clockBaseHpx, clockSize.second).toDp() }).graphicsLayer {
                                 val t = musicT.value.coerceIn(0f, 1f)
@@ -695,7 +701,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             GlassClock(
                                 klckText, prefs.clockBrightness,
                                 Modifier.size(with(clockDensity) { clockSize.first.toDp() }, with(clockDensity) { clockSize.second.toDp() })
-                                    .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
+                                    .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r; if (musicT.value < 0.01f && spreadValue() < 0.01f) LockClockGeometry.save(context, r) } },
                                 fontRes = clockFontRes,
                                 tint = clockColor,
                                 weight = clockWeight,
@@ -705,6 +711,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 silver = true,
                                 klck = true,
                             )
+                        }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -772,16 +779,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // Depth effect (manual): the transparent PNG the user picked is drawn OVER the clock, so the digits pass
             // behind it. Only inside the clock's own rectangle (widgets and notifications stay in front). It fades out
             // as soon as the sheet is pulled up and during the unlock animation, so it never follows the swipe.
-            val layer = subjectLayer
-            if (prefs.clockDepth && layer != null && !clockBounds.isEmpty && musicT.value < 0.01f && spreadValue() < 0.01f) {
-                val fadeDistance = with(LocalDensity.current) { 24.dp.toPx() }
-                SubjectLayerForeground(
-                    layer,
-                    clockBounds,
-                    alpha = minOf(1f - lift / fadeDistance, 1f - exitProgress.value).coerceIn(0f, 1f),
-                    offsetY = 0f,
-                )
-            }
             LockMusicFull(musicT.value, media, musicArtBounds, clock.text, dateText, onClose = { musicFull = false }, modifier = Modifier.fillMaxSize())
             if (editMode) {
                 LockEditOverlay(

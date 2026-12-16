@@ -180,6 +180,12 @@ data class NotificationCenterPreferences(
         @Volatile private var initialized = false
 
         @Synchronized
+        fun reload(context: Context) {
+            initialized = false
+            init(context)
+        }
+
+        @Synchronized
         fun init(context: Context) {
             if (initialized) return
             LockScreenPreferences.init(context)

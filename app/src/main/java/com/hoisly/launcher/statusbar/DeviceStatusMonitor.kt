@@ -56,6 +56,17 @@ data class StatusBarState(
     val vpn: Boolean = false,
     /** Android location services are on (iOS arrow). */
     val location: Boolean = false,
+    /** Auto-rotate is off (portrait locked). */
+    val rotationLock: Boolean = false,
+    /** Green camera dot / orange microphone dot. */
+    val cameraActive: Boolean = false,
+    val micActive: Boolean = false,
+    /** Service pills (priority in the view: recording > call > FaceTime > SharePlay > navigation). */
+    val callActive: Boolean = false,
+    val screenRecording: Boolean = false,
+    val faceTime: Boolean = false,
+    val sharePlay: Boolean = false,
+    val navigation: Boolean = false,
 )
 
 /**
@@ -80,6 +91,11 @@ class DeviceStatusMonitor(
     private var defaultCallback: ConnectivityManager.NetworkCallback? = null
     private var defaultNetwork: Network? = null
     private var audioDeviceCallback: android.media.AudioDeviceCallback? = null
+    private var rotationObserver: android.database.ContentObserver? = null
+    private var modeListener: AudioManager.OnModeChangedListener? = null
+    private var recordingCallback: AudioManager.AudioRecordingCallback? = null
+    private var cameraCallback: android.hardware.camera2.CameraManager.AvailabilityCallback? = null
+    private val busyCameras = HashSet<String>()
 
     /** Last battery level broadcast per Bluetooth address (the platform only pushes changes, so it is cached). */
     private val btLevels = HashMap<String, Int>()
@@ -148,6 +164,7 @@ class DeviceStatusMonitor(
         startTelephony()
         startConnectivity()
         startAudioDevices()
+        startServiceStatus()
     }
 
     fun stop() {
@@ -158,6 +175,66 @@ class DeviceStatusMonitor(
         stopConnectivity()
         audioDeviceCallback?.let { runCatching { audio?.unregisterAudioDeviceCallback(it) } }
         audioDeviceCallback = null
+        stopServiceStatus()
+    }
+
+    // ---- iOS service status: rotation lock, call, camera and microphone ---------------------------
+
+    private fun isRotationLocked(): Boolean =
+        Settings.System.getInt(app.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 1) == 0
+
+    private fun startServiceStatus() {
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        state = state.copy(rotationLock = isRotationLocked())
+        runCatching {
+            val obs = object : android.database.ContentObserver(main) {
+                override fun onChange(selfChange: Boolean) { state = state.copy(rotationLock = isRotationLocked()); publish() }
+            }
+            app.contentResolver.registerContentObserver(Settings.System.getUriFor(Settings.System.ACCELEROMETER_ROTATION), false, obs)
+            rotationObserver = obs
+        }
+        val am = audio
+        if (am != null) {
+            runCatching {
+                val l = AudioManager.OnModeChangedListener { mode ->
+                    state = state.copy(callActive = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION)
+                    publish()
+                }
+                am.addOnModeChangedListener(ContextCompat.getMainExecutor(app), l)
+                modeListener = l
+                state = state.copy(callActive = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION)
+            }
+            runCatching {
+                val cb = object : AudioManager.AudioRecordingCallback() {
+                    override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>) {
+                        state = state.copy(micActive = configs.any { !it.isClientSilenced }); publish()
+                    }
+                }
+                am.registerAudioRecordingCallback(cb, main)
+                recordingCallback = cb
+            }
+        }
+        runCatching {
+            val cm = app.getSystemService(android.hardware.camera2.CameraManager::class.java)
+            val cb = object : android.hardware.camera2.CameraManager.AvailabilityCallback() {
+                override fun onCameraUnavailable(cameraId: String) { busyCameras.add(cameraId); state = state.copy(cameraActive = true); publish() }
+                override fun onCameraAvailable(cameraId: String) { busyCameras.remove(cameraId); state = state.copy(cameraActive = busyCameras.isNotEmpty()); publish() }
+            }
+            cm.registerAvailabilityCallback(ContextCompat.getMainExecutor(app), cb)
+            cameraCallback = cb
+        }
+    }
+
+    private fun stopServiceStatus() {
+        rotationObserver?.let { runCatching { app.contentResolver.unregisterContentObserver(it) } }
+        rotationObserver = null
+        modeListener?.let { runCatching { audio?.removeOnModeChangedListener(it) } }
+        modeListener = null
+        recordingCallback?.let { runCatching { audio?.unregisterAudioRecordingCallback(it) } }
+        recordingCallback = null
+        cameraCallback?.let { runCatching { app.getSystemService(android.hardware.camera2.CameraManager::class.java).unregisterAvailabilityCallback(it) } }
+        cameraCallback = null
+        busyCameras.clear()
     }
 
     /** Call after READ_PHONE_STATE is granted so the 5G/4G label can appear. */

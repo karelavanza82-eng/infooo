@@ -1,5 +1,7 @@
 package com.hoisly.launcher.ui.settings
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -246,6 +248,8 @@ private val ELEMENT_ORDER = listOf(
     "bell" to "Lonceng senyap / Jangan Ganggu",
     "label" to "Jenis jaringan (5G, 4G)",
     "plane" to "Mode pesawat",
+    "rotation" to "Kunci rotasi",
+    "service" to "Service status (kamera, mikrofon, telepon, rekam, navigasi)",
 )
 
 private fun savePrefs(change: (StatusBarPreferences) -> StatusBarPreferences) = StatusBarStore.update(change)
@@ -259,6 +263,8 @@ private fun shownOf(key: String, p: StatusBarPreferences): Boolean? = when (key)
     "alarm" -> p.showAlarm
     "location" -> p.showLocation
     "headphones" -> p.showHeadphones
+    "rotation" -> p.showRotationLock
+    "service" -> p.showService
     "signal" -> p.showSignal
     "wifi" -> p.showWifi
     "battery" -> p.showBattery
@@ -273,6 +279,8 @@ private fun withShown(key: String, p: StatusBarPreferences, v: Boolean): StatusB
     "alarm" -> p.copy(showAlarm = v)
     "location" -> p.copy(showLocation = v)
     "headphones" -> p.copy(showHeadphones = v)
+    "rotation" -> p.copy(showRotationLock = v)
+    "service" -> p.copy(showService = v)
     "signal" -> p.copy(showSignal = v)
     "wifi" -> p.copy(showWifi = v)
     "battery" -> p.copy(showBattery = v)
@@ -388,6 +396,11 @@ private fun ElementCard(key: String, title: String, prefs: StatusBarPreferences,
     ) {
         when (key) {
             "signal" -> StyleChoiceRow(IconKind.Signal, stringResource(R.string.statusbar_signal_style), prefs.signalStyle) { v -> savePrefs { it.copy(signalStyle = v) } }
+            "location" -> StyleChoiceRow(IconKind.Location, stringResource(R.string.statusbar_location_style), prefs.locationStyle) { v -> savePrefs { it.copy(locationStyle = v) } }
+            "alarm" -> StyleChoiceRow(IconKind.Alarm, stringResource(R.string.statusbar_alarm_style), prefs.alarmStyle) { v -> savePrefs { it.copy(alarmStyle = v) } }
+            "headphones" -> StyleChoiceRow(IconKind.Headphones, stringResource(R.string.statusbar_headphone_style), prefs.headphoneStyle) { v -> savePrefs { it.copy(headphoneStyle = v) } }
+            "bell" -> StyleChoiceRow(IconKind.Moon, stringResource(R.string.statusbar_moon_style), prefs.moonStyle) { v -> savePrefs { it.copy(moonStyle = v) } }
+            "plane" -> StyleChoiceRow(IconKind.Airplane, stringResource(R.string.statusbar_airplane_style), prefs.airplaneStyle) { v -> savePrefs { it.copy(airplaneStyle = v) } }
             "wifi" -> StyleChoiceRow(IconKind.Wifi, stringResource(R.string.statusbar_wifi_style), prefs.wifiStyle) { v -> savePrefs { it.copy(wifiStyle = v) } }
             "battery" -> StyleChoiceRow(IconKind.Battery, stringResource(R.string.statusbar_battery_style), prefs.batteryStyle) { v -> savePrefs { it.copy(batteryStyle = v) } }
         }
@@ -483,7 +496,7 @@ private fun PreviewStrip(prefs: StatusBarPreferences, background: Color, black: 
     }
 }
 
-private enum class IconKind { Signal, Wifi, Battery }
+private enum class IconKind { Signal, Wifi, Battery, Airplane, Location, Alarm, Headphones, Moon }
 
 /** Icon designs directly under an element's switch: "Bawaan" keeps the original glyph, "iOS" is the reference design. */
 @Composable
@@ -491,8 +504,8 @@ private fun StyleChoiceRow(kind: IconKind, title: String, selected: Int, onSelec
     Column(Modifier.fillMaxWidth().padding(horizontal = SettingsStyle.RowPadding, vertical = 10.dp)) {
         Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Box(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            (listOf("Bawaan" to 0, "iOS" to 1) + if (kind == IconKind.Battery) listOf("Figma" to 2) else emptyList()).forEach { (label, style) ->
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            (0..(when (kind) { IconKind.Battery -> 3; IconKind.Location, IconKind.Airplane -> 2; else -> 1 })).map { "Hiosly ${it + 1}" to it }.forEach { (label, style) ->
                 val on = selected == style
                 Column(
                     Modifier.width(96.dp)
@@ -508,12 +521,17 @@ private fun StyleChoiceRow(kind: IconKind, title: String, selected: Int, onSelec
                         factory = { StatusBarView(it) },
                         update = { view ->
                             val pad = when (kind) { IconKind.Battery -> 34f; else -> 38f }
-                            view.state = PreviewState.copy(time = "", silent = false, doNotDisturb = false, charging = kind == IconKind.Battery && style == 2, bluetooth = false, alarm = false, headphones = false, vpn = false, airplane = false, location = false, wifiConnected = true)
+                            view.state = PreviewState.copy(time = "", silent = false, charging = kind == IconKind.Battery && style >= 2, bluetooth = false, alarm = kind == IconKind.Alarm, headphones = kind == IconKind.Headphones, vpn = false, airplane = kind == IconKind.Airplane, location = kind == IconKind.Location, doNotDisturb = kind == IconKind.Moon, wifiConnected = true)
                             view.applyPrefs(
                                 StatusBarPreferences(
-                                    showSilent = false, showNetworkLabel = false, showBluetooth = false, showAlarm = false, showHeadphones = false, showVpn = false, showLocation = false,
+                                    showSilent = false, showNetworkLabel = false, showBluetooth = false, showAlarm = kind == IconKind.Alarm, showHeadphones = kind == IconKind.Headphones, showVpn = false, showLocation = kind == IconKind.Location,
                                     showSignal = kind == IconKind.Signal, showWifi = kind == IconKind.Wifi, showBattery = kind == IconKind.Battery,
                                     signalStyle = if (kind == IconKind.Signal) style else 0,
+                                    airplaneStyle = if (kind == IconKind.Airplane) style else 0,
+                                    locationStyle = if (kind == IconKind.Location) style else 0,
+                                    alarmStyle = if (kind == IconKind.Alarm) style else 0,
+                                    headphoneStyle = if (kind == IconKind.Headphones) style else 0,
+                                    moonStyle = if (kind == IconKind.Moon) style else 0,
                                     wifiStyle = if (kind == IconKind.Wifi) style else 0,
                                     batteryStyle = if (kind == IconKind.Battery) style else 0,
                                     sidePadding = pad,

@@ -26,6 +26,16 @@ data class StatusBarPreferences(
     val showVpn: Boolean = true,
     /** iOS location arrow (shown while Android location services are on). */
     val showLocation: Boolean = true,
+    /** iOS rotation-lock glyph (shown while auto-rotate is off). */
+    val showRotationLock: Boolean = true,
+    /** iOS service status: camera/microphone dots and the call / FaceTime / SharePlay / recording / navigation pills. */
+    val showService: Boolean = true,
+    /** Location arrow: 0 = Hiosly 1 (solid), 1 = Hiosly 2 (outline), 2 = Hiosly 3 (blue round). */
+    val locationStyle: Int = 0,
+    /** 0 = Hiosly 1 (original), 1 = Hiosly 2 (iOS reference). */
+    val alarmStyle: Int = 0,
+    val headphoneStyle: Int = 0,
+    val moonStyle: Int = 0,
     val hideInLandscape: Boolean = true,
     /** Experimental: asks SystemUI to hide its own clock/signal/battery slots (needs WRITE_SECURE_SETTINGS). */
     val hideSystemIcons: Boolean = false,
@@ -64,6 +74,8 @@ data class StatusBarPreferences(
     val airplaneTheme: Int = 2,
     /** Icon design per element. 0 keeps the original glyph; 1 is the iOS reference glyph (see [ICON_STYLES]). */
     val signalStyle: Int = 0,
+    /** Airplane design: 0 = Hiosly 1 (original), 1 = Hiosly 2 (iOS plane, slim), 2 = Hiosly 3 (iOS plane, thick). */
+    val airplaneStyle: Int = 0,
     val wifiStyle: Int = 0,
     val batteryStyle: Int = 0,
     /** iOS "Duo" mode: Wi-Fi in the middle, ringed by the battery arc, signal as dots beneath. Morphs with an animation. */
@@ -103,8 +115,9 @@ data class StatusBarPreferences(
         CLOCK_DUO_SCALE to clockDuoScale, CLOCK_DUO_PADDING to clockDuoPadding, CLOCK_DUO_VERTICAL to clockDuoVerticalOffset,
         CLOCK_DUO_WEIGHT to clockDuoWeight,
         BATTERY_THEME to batteryTheme, WIFI_THEME to wifiTheme, SIGNAL_THEME to signalTheme, CLOCK_THEME to clockTheme, AIRPLANE_THEME to airplaneTheme,
-        SIGNAL_STYLE to signalStyle, WIFI_STYLE to wifiStyle, BATTERY_STYLE to batteryStyle, DUO_MODE to duoMode,
-        SHOW_LOCATION to showLocation,
+        SIGNAL_STYLE to signalStyle, AIRPLANE_STYLE to airplaneStyle, WIFI_STYLE to wifiStyle, BATTERY_STYLE to batteryStyle, DUO_MODE to duoMode,
+        SHOW_LOCATION to showLocation, SHOW_ROTATION to showRotationLock, SHOW_SERVICE to showService,
+        LOCATION_STYLE to locationStyle, ALARM_STYLE to alarmStyle, HEADPHONE_STYLE to headphoneStyle, MOON_STYLE to moonStyle,
     ) + ELEMENT_KEYS.flatMap { e -> listOf(true, false).map { duo ->
         ES_PREFIX + (if (duo) "d_" else "n_") + e to elementScale(e, duo)
     } } + ELEMENT_KEYS.flatMap { e -> listOf(true, false).flatMap { duo ->
@@ -124,11 +137,17 @@ data class StatusBarPreferences(
         val ELEMENT_OFFSET_X_RANGE: ClosedFloatingPointRange<Float> = -30f..30f
         val ELEMENT_OFFSET_Y_RANGE: ClosedFloatingPointRange<Float> = -10f..10f
         /** Elements that have their own size. In Duo, "signal" and "battery" live inside the ring (sized by the Duo icon set). */
-        val ELEMENT_KEYS: List<String> = listOf("bell", "label", "plane", "bluetooth", "vpn", "alarm", "location", "headphones", "signal", "wifi", "battery")
+        val ELEMENT_KEYS: List<String> = listOf("bell", "label", "plane", "rotation", "bluetooth", "vpn", "alarm", "location", "headphones", "signal", "wifi", "battery")
         private const val ES_PREFIX = "sb_es_"
         private const val EX_PREFIX = "sb_ex_"
         private const val EY_PREFIX = "sb_ey_"
         private const val SHOW_LOCATION = "sb_show_location"
+        private const val SHOW_ROTATION = "sb_show_rotation"
+        private const val SHOW_SERVICE = "sb_show_service"
+        private const val LOCATION_STYLE = "sb_location_style"
+        private const val ALARM_STYLE = "sb_alarm_style"
+        private const val HEADPHONE_STYLE = "sb_headphone_style"
+        private const val MOON_STYLE = "sb_moon_style"
 
         private const val ENABLED = "sb_enabled"
         private const val COLOR_MODE = "sb_color_mode"
@@ -153,6 +172,7 @@ data class StatusBarPreferences(
         private const val CLOCK_THEME = "sb_clock_theme"
         private const val AIRPLANE_THEME = "sb_airplane_theme"
         private const val SIGNAL_STYLE = "sb_signal_style"
+        private const val AIRPLANE_STYLE = "sb_airplane_style"
         private const val WIFI_STYLE = "sb_wifi_style"
         private const val BATTERY_STYLE = "sb_battery_style"
         private const val DUO_MODE = "sb_duo_mode"
@@ -201,6 +221,12 @@ data class StatusBarPreferences(
                 elementOffsetsX = offX,
                 elementOffsetsY = offY,
                 showLocation = flag(SHOW_LOCATION, d.showLocation),
+                showRotationLock = flag(SHOW_ROTATION, d.showRotationLock),
+                showService = flag(SHOW_SERVICE, d.showService),
+                locationStyle = (values[LOCATION_STYLE] as? Int)?.takeIf { it in 0..2 } ?: d.locationStyle,
+                alarmStyle = (values[ALARM_STYLE] as? Int)?.takeIf { it in ICON_STYLES } ?: d.alarmStyle,
+                headphoneStyle = (values[HEADPHONE_STYLE] as? Int)?.takeIf { it in ICON_STYLES } ?: d.headphoneStyle,
+                moonStyle = (values[MOON_STYLE] as? Int)?.takeIf { it in ICON_STYLES } ?: d.moonStyle,
                 enabled = flag(ENABLED, false),
                 colorMode = (values[COLOR_MODE] as? String)
                     ?.let { name -> StatusBarColorMode.entries.firstOrNull { it.name == name } } ?: d.colorMode,
@@ -236,8 +262,9 @@ data class StatusBarPreferences(
                 clockTheme = (values[CLOCK_THEME] as? Int)?.takeIf { it in ICON_THEMES } ?: d.clockTheme,
                 airplaneTheme = (values[AIRPLANE_THEME] as? Int)?.takeIf { it in ICON_THEMES } ?: d.airplaneTheme,
                 signalStyle = (values[SIGNAL_STYLE] as? Int)?.takeIf { it in ICON_STYLES } ?: d.signalStyle,
+                airplaneStyle = (values[AIRPLANE_STYLE] as? Int)?.takeIf { it in 0..2 } ?: d.airplaneStyle,
                 wifiStyle = (values[WIFI_STYLE] as? Int)?.takeIf { it in ICON_STYLES } ?: d.wifiStyle,
-                batteryStyle = (values[BATTERY_STYLE] as? Int)?.takeIf { it in 0..2 } ?: d.batteryStyle,
+                batteryStyle = (values[BATTERY_STYLE] as? Int)?.takeIf { it in 0..3 } ?: d.batteryStyle,
                 duoMode = flag(DUO_MODE, d.duoMode),
             )
         }
@@ -273,6 +300,12 @@ object StatusBarStore {
         mutableControlCenterShown.value = shown
     }
     private var prefs: SharedPreferences? = null
+
+    @Synchronized
+    fun reload(context: Context) {
+        prefs = null
+        init(context)
+    }
 
     @Synchronized
     fun init(context: Context) {

@@ -899,6 +899,9 @@ private fun NotificationCenterContent(
     // The depth-effect PNG only shows while the sheet is completely open (it must not follow the pull).
     val subjectAlpha by remember(state) { derivedStateOf { if (state.fraction >= 0.995f) 1f else 0f } }
 
+    val lockClock = remember(state.fraction >= 0.995f) { LockClockGeometry.load(context) }
+    var clockFix by remember { mutableFloatStateOf(0f) }
+    val fixDensity = LocalDensity.current
     val ncClockColor = WidgetColors.text(LOCK_CLOCK_COLOR_ID) ?: lockClockTint(lockPrefs.clockTint)
     BoxWithConstraints(
         Modifier.fillMaxSize().pointerInput(canSpread) {
@@ -919,7 +922,12 @@ private fun NotificationCenterContent(
         // The header (lock icon, date, clock / preset) and the lower part (feed + controls) are written once and placed
         // either one above the other (portrait) or side by side (landscape).
         val clockModifier = Modifier.onGloballyPositioned { c ->
-            if (state.fraction >= 0.995f) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r }
+            if (state.fraction >= 0.995f) {
+                val r = c.boundsInRoot()
+                if (r != clockBounds) clockBounds = r
+                // Move the header until the clock sits exactly where the Lock Screen has it.
+                if (!landscape && lockClock != null && spreadValue() < 0.001f && abs(lockClock.top - r.top) > 1f) clockFix += lockClock.top - r.top
+            }
         }
         val header: @Composable () -> Unit = {
           Column(
@@ -929,7 +937,7 @@ private fun NotificationCenterContent(
             },
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {
-            Spacer(Modifier.height(((if (landscape) 0.dp else statusBarTop) + (if (landscape) 4.dp else 5.dp) + islandClearance + prefs.clockOffsetY.dp).coerceAtLeast(0.dp)))
+            Spacer(Modifier.height(((if (landscape) 0.dp else statusBarTop) + (if (landscape) 4.dp else 5.dp) + islandClearance + prefs.clockOffsetY.dp + with(fixDensity) { clockFix.toDp() }).coerceAtLeast(0.dp)))
             if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                 if (prefs.showDate) {
                     LockDate(dateText, fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_date))
@@ -955,11 +963,12 @@ private fun NotificationCenterContent(
                     else realScreen.first * maxOf(DEFAULT_CLOCK_WIDTH_FRACTION, 0.96f)
                     val ncBaseH = if (landscape) with(ncDensity) { 150.dp.toPx() }
                     else realScreen.second * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f
-                    val ncSize = LockClockLayout.size(
+                    val ncSize = lockClock?.takeIf { !landscape }?.let { it.width to it.height } ?: LockClockLayout.size(
                         ncBaseW, ncBaseH, ncInk.first, ncInk.second,
                         lockPrefs.clockStretchX, lockPrefs.clockStretchY,
                         realScreen.first, realScreen.second * 0.62f,
                     )
+                    Box(Modifier.subjectInFront(if (lockPrefs.clockDepth) subjectLayer else null, liftPx = { 0f }, visible = { subjectAlpha > 0f && spreadValue() < 0.01f })) {
                     Box(Modifier.fillMaxWidth().height(with(ncDensity) { maxOf(ncBaseH, ncSize.second).toDp() }), contentAlignment = Alignment.TopCenter) {
                         GlassClock(
                             clock.text, prefs.clockBrightness,
@@ -972,6 +981,7 @@ private fun NotificationCenterContent(
                             silver = true,
                             klck = true,
                         )
+                    }
                     }
                 }
                 Spacer(Modifier.height(if (landscape) 4.dp else 8.dp))
@@ -1067,10 +1077,6 @@ private fun NotificationCenterContent(
                 header()
                 lower(Modifier.weight(1f))
             }
-        }
-        val layer = subjectLayer
-        if (lockPrefs.clockDepth && layer != null && !clockBounds.isEmpty) {
-            SubjectLayerForeground(layer, clockBounds, alpha = if (spreadValue() < 0.01f) subjectAlpha else 0f, offsetY = 0f)
         }
     }
 }
