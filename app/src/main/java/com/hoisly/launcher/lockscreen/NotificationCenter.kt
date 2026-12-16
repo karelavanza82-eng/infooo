@@ -899,7 +899,7 @@ private fun NotificationCenterContent(
                     shortcutApp1 = prefs.shortcutApp1,
                     shortcutApp2 = prefs.shortcutApp2,
                     showBattery = prefs.showWidgets,
-                    widgetKind = lockPrefs.lockWidgetKind,
+                    widgetKinds = lockPrefs.widgetList,
                 )
             } else {
                 PresetBottomControls(

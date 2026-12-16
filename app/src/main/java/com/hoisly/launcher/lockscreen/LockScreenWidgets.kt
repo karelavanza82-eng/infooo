@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -393,8 +394,8 @@ fun LockBottomControls(
     shortcutApp1: String = "",
     shortcutApp2: String = "",
     showBattery: Boolean = true,
-    /** info (default battery strip) or one of the round ring widgets, see [LockRingWidget]. */
-    widgetKind: String = "info",
+    /** Widgets of the left group in screen order, ids of [LockWidgetCatalog]. */
+    widgetKinds: List<String> = listOf("info"),
     /** Double tap on the home bar: opens the lock-screen edit mode. */
     onHomeBarDoubleTap: () -> Unit = {},
     /** Where the widget (left) and the shortcut / hello widget (right) are on screen, for the edit-mode frames. */
@@ -406,8 +407,14 @@ fun LockBottomControls(
             Modifier.fillMaxWidth().padding(horizontal = 22.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom,
         ) {
-            if (showBattery && widgetKind == "info") LockBatteryStrip(batteryLevel, charging, Modifier.onGloballyPositioned { onWidgetsBounds(it.boundsInRoot()) })
-            else if (showBattery) LockRingWidget(widgetKind, batteryLevel, charging, Modifier.onGloballyPositioned { onWidgetsBounds(it.boundsInRoot()) })
+            if (showBattery) Row(
+                // Never smaller than one round widget, so an empty group can still be tapped in edit mode.
+                Modifier.defaultMinSize(minWidth = 64.dp, minHeight = 64.dp).onGloballyPositioned { onWidgetsBounds(it.boundsInRoot()) },
+                horizontalArrangement = Arrangement.spacedBy(LockWidgetCatalog.GAP_DP.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                widgetKinds.forEach { kind -> LockWidgetItem(kind, batteryLevel, charging) }
+            }
             else Spacer(Modifier)
             if (showHello) LockHelloWidget(
                 Modifier.padding(end = 4.dp, bottom = 2.dp).onGloballyPositioned { onShortcutsBounds(it.boundsInRoot()) },

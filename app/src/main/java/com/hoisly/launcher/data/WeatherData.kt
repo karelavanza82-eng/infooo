@@ -29,7 +29,14 @@ enum class WeatherCondition {
     }
 }
 
-data class HourForecast(val time: LocalDateTime, val temperature: Double, val condition: WeatherCondition, val isDay: Boolean)
+/** [precipChance] is the chance of precipitation in percent, or -1 when the forecast did not carry it (older cache). */
+data class HourForecast(
+    val time: LocalDateTime,
+    val temperature: Double,
+    val condition: WeatherCondition,
+    val isDay: Boolean,
+    val precipChance: Int = -1,
+)
 
 data class DayForecast(val date: LocalDate, val max: Double, val min: Double, val condition: WeatherCondition)
 
@@ -87,7 +94,7 @@ private const val DAYS_SHOWN = 5
 
 /**
  * Parses an Open-Meteo `/v1/forecast` response requested with `timezone=auto` and
- * `current=temperature_2m,weather_code,is_day`, `hourly=temperature_2m,weather_code,is_day`,
+ * `current=temperature_2m,weather_code,is_day`, `hourly=temperature_2m,weather_code,is_day,precipitation_probability`,
  * `daily=weather_code,temperature_2m_max,temperature_2m_min`. Times are local to the place.
  */
 fun parseForecast(json: String, fetchedAt: Long): Forecast {
@@ -100,12 +107,14 @@ fun parseForecast(json: String, fetchedAt: Long): Forecast {
     val firstHour = (0 until hourTimes.length()).firstOrNull { i ->
         !LocalDateTime.parse(hourTimes.getString(i)).isBefore(now.withMinute(0))
     } ?: 0
+    val chances = hourly.optJSONArray("precipitation_probability")
     val hours = (firstHour until minOf(firstHour + HOURS_KEPT, hourTimes.length())).map { i ->
         HourForecast(
             time = LocalDateTime.parse(hourTimes.getString(i)),
             temperature = hourly.getJSONArray("temperature_2m").getDouble(i),
             condition = WeatherCondition.fromWmo(hourly.getJSONArray("weather_code").getInt(i)),
             isDay = hourly.getJSONArray("is_day").getInt(i) == 1,
+            precipChance = if (chances == null || i >= chances.length() || chances.isNull(i)) -1 else chances.optInt(i, -1).coerceIn(-1, 100),
         )
     }
 

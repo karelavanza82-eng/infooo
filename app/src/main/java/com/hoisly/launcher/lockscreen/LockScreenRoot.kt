@@ -721,7 +721,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         shortcutApp1 = prefs.shortcutApp1,
                         shortcutApp2 = prefs.shortcutApp2,
                         showBattery = prefs.showWidgets,
-                        widgetKind = prefs.lockWidgetKind,
+                        widgetKinds = prefs.widgetList,
                         onHomeBarDoubleTap = { if (exit == null && lift == 0f) editMode = true },
                         onWidgetsBounds = { r -> if (r != widgetsBounds) widgetsBounds = r },
                         onShortcutsBounds = { r -> if (r != shortcutsBounds) shortcutsBounds = r },
@@ -825,8 +825,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         forId = target,
                         onClose = { otherPanel = null },
                         extra = if (target == LOCK_WIDGET_COLOR_ID) ({ ink ->
-                            LockWidgetKindExtras(ink, prefs.lockWidgetKind) { kind ->
-                                LockScreenPreferences.update(context) { it.copy(lockWidgetKind = kind) }
+                            LockWidgetCatalogExtras(ink, prefs.widgetList, battery.first, battery.second) { list ->
+                                LockScreenPreferences.update(context) { it.copy(lockWidgets = LockWidgetCatalog.encode(list)) }
                             }
                         }) else null,
                     )
