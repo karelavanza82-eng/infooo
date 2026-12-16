@@ -1389,6 +1389,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         ncParams.flags = if (shown) ncParams.flags and f.inv() else ncParams.flags or f
         ncParams.preferredRefreshRate = if (active) maxRefreshRate else 0f
         ncRoot.visibility = if (active) View.VISIBLE else View.GONE
+        if (!active && !ncGestureActive) NotificationCenterBridge.frozen.value = null
         setFrameRateVote(ncRoot, if (active) maxRefreshRate else View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT)
         syncPanel()
         updateNcStrip()
@@ -1445,7 +1446,9 @@ open class ShadeService : AccessibilityService(), TileHost {
                     tracker = VelocityTracker.obtain().also { it.addMovement(e) }
                     // Warm up the instant the finger lands: by the time the pull starts the backdrop picture and the
                     // tile states are already there, so the panel appears without any wait.
-                    ShadeBackdrop.sample(this@ShadeService)
+                    // The one screenshot Android allows here goes to the refraction of the app in front.
+                    NotificationCenterBridge.frozen.value = null
+                    if (Build.VERSION.SDK_INT >= 33) scope.launch { NotificationCenterBridge.frozen.value = screenshotNow() }
                     tiles.refresh()
                 }
                 MotionEvent.ACTION_MOVE -> {

@@ -227,7 +227,7 @@ fun GlassClock(
 private val KlckTop = Color(0xFF7FA8FF)
 private val KlckMid = Color(0xFF9CC6FF)
 private val KlckBottom = Color(0xFFA4EAFE)
-private const val KLCK_BLUR_DP = 14f
+private const val KLCK_BLUR_DP = 4f
 
 private fun lerpColor(a: Color, b: Color, t: Float) = Color(
     red = lerp(a.red, b.red, t), green = lerp(a.green, b.green, t), blue = lerp(a.blue, b.blue, t), alpha = a.alpha,
@@ -245,19 +245,19 @@ private fun klckEdgeOverlay(glyph: Path, w: Int, h: Int, pad: Int, bw: Float): B
     fun argb(a: Float) = android.graphics.Color.argb((a.coerceIn(0f, 1f) * 255).toInt(), 255, 255, 255)
     // faint outer hairline
     c.save(); c.clipOutPath(glyph)
-    p.style = Paint.Style.STROKE; p.strokeWidth = bw * 0.9f; p.color = argb(0.28f)
+    p.style = Paint.Style.STROKE; p.strokeWidth = bw * 0.9f; p.color = argb(0.60f)
     c.drawPath(glyph, p)
     c.restore()
     c.save(); c.clipPath(glyph)
     // soft inner glow along the edge
-    p.style = Paint.Style.STROKE; p.strokeWidth = bw * 5f
+    p.style = Paint.Style.STROKE; p.strokeWidth = bw * 3.5f
     p.maskFilter = BlurMaskFilter(bw * 2.2f, BlurMaskFilter.Blur.NORMAL)
     p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), argb(0.60f), argb(0.22f), Shader.TileMode.CLAMP)
     c.drawPath(glyph, p)
     p.maskFilter = null
     // crisp rim
-    p.strokeWidth = bw * 2f
-    p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), argb(0.98f), argb(0.45f), Shader.TileMode.CLAMP)
+    p.strokeWidth = bw * 2.6f
+    p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), argb(1f), argb(0.85f), Shader.TileMode.CLAMP)
     c.drawPath(glyph, p)
     p.shader = null
     c.restore()

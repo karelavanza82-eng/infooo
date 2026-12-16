@@ -72,6 +72,7 @@ import com.hoisly.launcher.lockscreen.NotificationCenterBridge
 import com.hoisly.launcher.lockscreen.NotificationCenterHost
 import com.hoisly.launcher.lockscreen.NotificationCenterState
 import com.hoisly.launcher.lockscreen.notificationCenterPull
+import com.hoisly.launcher.lockscreen.ncEdgeLens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -395,6 +396,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                 allowed = { ncAllowed },
             ),
     ) {
+        Box(Modifier.fillMaxSize().ncEdgeLens(ncState)) {
         ParallaxWallpaper(parallaxWallpaper, enabled = settings.homeBehavior.wallpaperParallax && !settings.performanceMode)
         // UI Lab: darken the wallpaper behind the icons (icons and glass keep their own look).
         if (settings.wallpaperDim > 0f) {
@@ -601,6 +603,8 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         AppTransitionOverlay(vm, appProgress)
 
         DraggedIcon(drag)
+
+        }
 
         if (lockPrefs.ncEnabled && lockPrefs.ncShowGuide) NotificationCenterGuide(lockPrefs.ncZoneTopDp, lockPrefs.ncZoneHeightDp)
         NotificationCenterHost(ncState, enabled = lockPrefs.ncEnabled)

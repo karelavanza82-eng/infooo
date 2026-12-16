@@ -22,6 +22,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -71,6 +72,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -139,6 +142,8 @@ import kotlin.math.abs
 object NotificationCenterBridge {
     /** Emitted when the sheet starts to close: Home plays the Home half of the unlock motion (no page jump). */
     val homeSpring: MutableSharedFlow<Unit> = MutableSharedFlow(extraBufferCapacity = 1)
+    /** Screenshot of the app in front, taken when the finger lands; only the all-apps overlay uses it. */
+    val frozen = mutableStateOf<ImageBitmap?>(null)
 }
 
 /**
@@ -284,6 +289,47 @@ internal fun shouldStayOpen(fraction: Float, velocityY: Float, threshold: Float,
     else -> fraction > threshold
 }
 
+// ------------------------------------------------------------------------------------------ edge refraction
+
+private const val NC_LENS_AGSL = """
+uniform shader content;
+uniform float2 res;
+uniform float edge;
+uniform float band;
+uniform float amount;
+
+half4 main(float2 p) {
+    float d = edge - p.y;
+    if (d < 0.0 || d > band) return content.eval(p);
+    float x = 1.0 - d / band;
+    float k = amount * x * x * x;
+    float side = (p.x / res.x - 0.5) * 2.0;
+    float2 o = float2(-side * side * side * k * 0.6, -k);
+    half4 r = content.eval(p + o * 1.12);
+    half4 g = content.eval(p + o);
+    half4 b = content.eval(p + o * 0.88);
+    return half4(r.r, g.g, b.b, g.a);
+}
+"""
+
+/** Bends Home itself in a thick band above the sheet's bottom edge while the sheet is on its way (API 33+). */
+internal fun Modifier.ncEdgeLens(state: NotificationCenterState): Modifier {
+    if (Build.VERSION.SDK_INT < 33) return this
+    return composed {
+        val shader = remember { android.graphics.RuntimeShader(NC_LENS_AGSL) }
+        graphicsLayer {
+            val f = state.fraction
+            renderEffect = if (f <= 0f || f >= 0.995f) null else {
+                shader.setFloatUniform("res", size.width, size.height)
+                shader.setFloatUniform("edge", f * size.height)
+                shader.setFloatUniform("band", 90.dp.toPx())
+                shader.setFloatUniform("amount", 64.dp.toPx())
+                android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
+            }
+        }
+    }
+}
+
 // ------------------------------------------------------------------------------------------ gestures
 
 /**
@@ -352,6 +398,9 @@ private fun Modifier.notificationCenterClose(state: NotificationCenterState, fee
         // A touch on the notification list while the list can still scroll up is the LIST's gesture (scrolling the
         // notifications). Closing only takes over where the list has nothing left to scroll (or outside the list).
         if (feed.listOwnsTouch(down.position)) return@awaitEachGesture
+        // Same rule as the lock screen: with notifications, a swipe above the bottom zone spreads / scrolls them;
+        // closing starts in the bottom zone (flashlight / camera / home bar).
+        if (feed.canSpread && state.fraction >= 0.995f && down.position.y < size.height - NC_BOTTOM_ZONE_DP.dp.toPx()) return@awaitEachGesture
         val tracker = VelocityTracker()
         tracker.addPosition(down.uptimeMillis, down.position)
         val slop = viewConfiguration.touchSlop
@@ -406,6 +455,7 @@ internal class NcFeedGuard {
     var container: LayoutCoordinates? = null
     var feed: LayoutCoordinates? = null
     var deck: DeckScroll? = null
+    var canSpread = false
 
     /** [position] is in the container's (stable, never translated) coordinates. */
     fun listOwnsTouch(position: Offset): Boolean {
@@ -417,6 +467,8 @@ internal class NcFeedGuard {
         return c.localBoundingBoxOf(f, clipBounds = false).contains(position)
     }
 }
+
+private const val NC_BOTTOM_ZONE_DP = 190
 
 /** While closing, the sheet moves this much faster than the finger so a short swipe is enough. */
 private const val CLOSE_GAIN_BOOST = 1.5f
@@ -650,6 +702,17 @@ private fun NotificationCenterSheet(
             .onGloballyPositioned { feedGuard.container = it }
             .notificationCenterClose(state, feedGuard),
     ) {
+        val shot = NotificationCenterBridge.frozen.value
+        if (overlayMode && shot != null && Build.VERSION.SDK_INT >= 33 && !arrived) {
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    shape = revealedAreaShape(state.fraction * size.height, 0f)
+                    clip = true
+                },
+            ) {
+                Image(shot, null, Modifier.fillMaxSize().ncEdgeLens(state), contentScale = ContentScale.FillBounds)
+            }
+        }
         // The area the sheet has already passed is COVERED by the wallpaper from the very first pixel of the pull: Home (icons,
         // widgets) must never show through it. The picture stays fixed on the screen and is only clipped by the sheet's
         // moving bottom edge, so the glass plate and the glass elements sample exactly what is shown. It is drawn UNDER the
@@ -657,6 +720,7 @@ private fun NotificationCenterSheet(
         if (wallpaper != null) {
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
+                    alpha = reveal.value
                     val f = state.fraction
                     val radius = ((1f - f) * 6f).coerceIn(0f, 1f) * 44.dp.toPx()
                     shape = revealedAreaShape(f * size.height, radius)
@@ -677,41 +741,20 @@ private fun NotificationCenterSheet(
                 )
             }
         }
-        // Glass plate under the moving sheet, the same trick as the lock screen's swipe up: it is drawn by the shared
-        // Liquid / Frosted renderer with maximum refraction, so the bottom edge of the sheet is a thick CONCAVE lens that
-        // bends what is behind it, with the glass highlight and the soft shadow outside. It exists only while the sheet is
-        // on its way (pulling down or putting it away) and fades out once the sheet has arrived.
-        if (glassSource != null) {
-            val plateStyle = remember(glassStyle) { glassStyle.copy(edge = true, refraction = 1f) }
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val heightPx = constraints.maxHeight.toFloat()
-                val maxCornerPx = with(LocalDensity.current) { 44.dp.toPx() }
-                // Quantised, so the shape is rebuilt every few pixels and not on every frame.
-                val cornerStep by remember(state) {
-                    derivedStateOf { ((((1f - state.fraction) * 6f).coerceIn(0f, 1f) * maxCornerPx) / 4f).roundToInt() * 4 }
-                }
-                val plateShape = remember(cornerStep) {
-                    val r = maxOf(cornerStep.toFloat(), 2f)
-                    RoundedCornerShape(2f, 2f, r, r)
-                }
-                CompositionLocalProvider(
-                    LocalGlassSource provides glassSource,
-                    LocalGlassStyle provides plateStyle,
-                ) {
-                    Box(
-                        Modifier.fillMaxSize()
-                            // offset (layout), not translationY, so the glass re-reads its window position every frame.
-                            .offset { IntOffset(0, -((1f - state.fraction) * heightPx).roundToInt()) }
-                            .graphicsLayer {
-                                alpha = (((1f - state.fraction) / 0.3f).coerceIn(0f, 1f)) * 0.9f
-                                // No offscreen layer: it would clip the shadow below the bottom edge.
-                                compositingStrategy = CompositingStrategy.ModulateAlpha
-                            }
-                            .glass(plateShape, profile = GlassProfile.Panel),
-                    )
-                }
-            }
-        }
+        // Transparent pull: only the lit glass rim marks the edge (the refraction itself is done on Home, see [ncEdgeLens]).
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                val f = state.fraction
+                if (f <= 0f || f >= 0.995f) return@drawBehind
+                val y = f * size.height
+                val h = 34.dp.toPx()
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Transparent, 1f to Color.White.copy(alpha = .14f), startY = y - h, endY = y),
+                    topLeft = Offset(0f, y - h), size = androidx.compose.ui.geometry.Size(size.width, h),
+                )
+                drawLine(Color.White.copy(alpha = .85f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5.dp.toPx())
+            },
+        )
         // No solid background: the sheet itself is transparent, Home stays visible through it while pulling.
         BoxWithConstraints(
             Modifier.fillMaxSize()
@@ -767,7 +810,7 @@ private fun NotificationCenterContent(
     // The Notification Center has its own look settings (separate from the Lock Screen): lay them over the lock prefs.
     val lockPrefs by LockScreenPreferences.state.collectAsState()
     val ncLook by NotificationCenterPreferences.state.collectAsState()
-    val prefs = remember(lockPrefs, ncLook) { ncLook.applyTo(lockPrefs) }
+    val prefs = lockPrefs // same clock, date, widgets and style as the lock screen
     val mediaList by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
     var clockBounds by remember { mutableStateOf(Rect.Zero) }
@@ -781,6 +824,37 @@ private fun NotificationCenterContent(
     // Hoisted so the close swipe can tell whether the notification list still has something to scroll.
     val feedDeck = remember { DeckScroll() }
     SideEffect { feedGuard.deck = feedDeck }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val spreadT = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(expanded) {
+        spreadT.animateTo(if (expanded) 1f else 0f, spring(dampingRatio = 1f, stiffness = 210f, visibilityThreshold = 0.0005f))
+    }
+    var dragP by remember { mutableFloatStateOf(-1f) }
+    val spreadValue: () -> Float = { if (dragP >= 0f) dragP else spreadT.value }
+    val spreadRangePx = with(LocalDensity.current) { 300.dp.toPx() }
+    val canSpread = !landscape && prefs.showNotifications && notifications.size > 1
+    SideEffect { feedGuard.canSpread = canSpread }
+    fun spreadDrag(deltaY: Float) {
+        if (!canSpread) return
+        val from = if (dragP >= 0f) dragP else spreadT.value
+        dragP = (from - deltaY / spreadRangePx).coerceIn(0f, 1f)
+    }
+    fun spreadRelease(velocityY: Float) {
+        if (dragP < 0f) return
+        val p = dragP
+        val open = if (abs(velocityY) > 700f) velocityY < 0f else p > 0.45f
+        scope.launch {
+            spreadT.snapTo(p); dragP = -1f; expanded = open
+            spreadT.animateTo(
+                if (open) 1f else 0f,
+                spring(dampingRatio = 1f, stiffness = 210f, visibilityThreshold = 0.0005f),
+                initialVelocity = -velocityY / spreadRangePx,
+            )
+        }
+    }
+    var feedTopPx by remember { mutableFloatStateOf(0f) }
+    val topInsetPx = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
+    val feedGrowPx = with(LocalDensity.current) { (feedTopPx - topInsetPx.toPx() - 4.dp.toPx()).coerceAtLeast(0f) }
     LaunchedEffect(Unit) {
         while (true) {
             currentTime = LocalDateTime.now()
@@ -804,7 +878,19 @@ private fun NotificationCenterContent(
     val subjectAlpha by remember(state) { derivedStateOf { if (state.fraction >= 0.995f) 1f else 0f } }
 
     val ncClockColor = WidgetColors.text(LOCK_CLOCK_COLOR_ID) ?: lockClockTint(lockPrefs.clockTint)
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        Modifier.fillMaxSize().pointerInput(canSpread) {
+            if (!canSpread) return@pointerInput
+            var spreading = false
+            var lastDelta = 0f
+            detectVerticalDragGestures(
+                onDragStart = { start -> spreading = start.y < size.height - NC_BOTTOM_ZONE_DP.dp.toPx(); lastDelta = 0f },
+                onDragEnd = { if (spreading) spreadRelease(lastDelta * 60f) },
+                onDragCancel = { if (spreading) spreadRelease(0f) },
+                onVerticalDrag = { _, delta -> if (spreading) { lastDelta = delta; spreadDrag(delta) } },
+            )
+        },
+    ) {
         val screenHeight = maxHeight
         val ncMaxWidth = maxWidth
         // The wallpaper and its dark gradient are drawn by NotificationCenterSheet, under the glass plate (see there).
@@ -817,13 +903,16 @@ private fun NotificationCenterContent(
           // Negative "clock position" pulls the whole header (and the feed under it) UP; positive pushes it down.
           val pullUpPx = with(LocalDensity.current) { (-prefs.clockOffsetY).coerceAtLeast(0f).dp.roundToPx() }
           Column(
-            Modifier.fillMaxWidth().layout { measurable, constraints ->
+            Modifier.fillMaxWidth().graphicsLayer {
+                alpha = (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
+                translationY = -150.dp.toPx() * spreadValue()
+            }.layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
                 layout(placeable.width, (placeable.height - pullUpPx).coerceAtLeast(0)) { placeable.place(0, -pullUpPx) }
             },
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {
-            Spacer(Modifier.height((if (landscape) 4.dp else 8.dp) + islandClearance + prefs.clockOffsetY.coerceAtLeast(0f).dp))
+            Spacer(Modifier.height((if (landscape) 4.dp else 5.dp) + islandClearance + prefs.clockOffsetY.coerceAtLeast(0f).dp))
             if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                 if (prefs.showDate) {
                     LockDate(dateText, fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_date))
@@ -841,13 +930,13 @@ private fun NotificationCenterContent(
                     )
                 } else {
                     val clockHeight = if (landscape) 150.dp
-                    else screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION * (if (expanded) (0.24f / 0.36f) else 1f)
+                    else screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION
                     // Same size, thickness and colour as the lock screen (edit mode there changes both).
                     val ncFontId = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock)
                     val ncInk = rememberClockInk(clock.text, ncFontId, lockPrefs.clockWeight)
                     val ncDensity = LocalDensity.current
-                    val ncBaseW = with(ncDensity) { (ncMaxWidth * (if (landscape) 0.9f else DEFAULT_CLOCK_WIDTH_FRACTION)).toPx() }
-                    val ncBaseH = with(ncDensity) { clockHeight.toPx() }
+                    val ncBaseW = with(ncDensity) { (ncMaxWidth * (if (landscape) 0.9f else maxOf(DEFAULT_CLOCK_WIDTH_FRACTION, 0.96f))).toPx() }
+                    val ncBaseH = with(ncDensity) { clockHeight.toPx() } * (if (landscape) 1f else 1.12f)
                     val ncSize = LockClockLayout.size(
                         ncBaseW, ncBaseH, ncInk.first, ncInk.second,
                         lockPrefs.clockStretchX, lockPrefs.clockStretchY,
@@ -862,7 +951,8 @@ private fun NotificationCenterContent(
                             tint = ncClockColor,
                             weight = lockPrefs.clockWeight,
                             stretch = true,
-                            silver = lockPrefs.clockLook == "silver",
+                            silver = true,
+                            klck = true,
                         )
                     }
                 }
@@ -885,8 +975,24 @@ private fun NotificationCenterContent(
                 expanded = expanded,
                 notificationStyle = prefs.notificationStyle,
                 onExpandedChange = { expanded = it },
-                modifier = feedModifier.onGloballyPositioned { feedGuard.feed = it }.padding(horizontal = 12.dp),
+                modifier = feedModifier.padding(horizontal = 10.dp)
+                    .onGloballyPositioned { c ->
+                        feedGuard.feed = c
+                        if (state.fraction >= 0.995f && spreadValue() < 0.001f) {
+                            val y = c.boundsInRoot().top
+                            if (y != feedTopPx) feedTopPx = y
+                        }
+                    }
+                    .layout { measurable, constraints ->
+                        val extra = if (landscape) 0 else (feedGrowPx * spreadValue()).toInt()
+                        val h = constraints.maxHeight + extra
+                        val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                        layout(placeable.width, constraints.maxHeight) { placeable.place(0, -extra) }
+                    },
                 deck = feedDeck,
+                spreadProvider = if (canSpread) spreadValue else null,
+                onSpreadDrag = { spreadDrag(it) },
+                onSpreadRelease = { spreadRelease(it) },
             )
             if (preset == LockPreset.IOS_GLASS) {
                 LockBottomControls(
@@ -942,7 +1048,7 @@ private fun NotificationCenterContent(
         }
         val layer = subjectLayer
         if (lockPrefs.clockDepth && layer != null && !clockBounds.isEmpty) {
-            SubjectLayerForeground(layer, clockBounds, alpha = subjectAlpha, offsetY = 0f)
+            SubjectLayerForeground(layer, clockBounds, alpha = if (spreadValue() < 0.01f) subjectAlpha else 0f, offsetY = 0f)
         }
     }
 }
