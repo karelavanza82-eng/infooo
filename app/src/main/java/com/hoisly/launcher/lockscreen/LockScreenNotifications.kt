@@ -12,7 +12,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
@@ -145,7 +146,16 @@ fun LockFeed(
     Layout(
         modifier = modifier
             .fillMaxWidth()
-            .clipToBounds()
+            // The old hard clipToBounds() cut the music card (cover + top corners) whenever the feed was shorter than its
+            // content. Now nothing is clipped while the deck is stacked; only once the list is spread open is the TOP edge
+            // clipped (so scrolled-away cards don't draw over the clock). Sides/bottom stay free so glass rim + shadow show.
+            .drawWithContent {
+                val p = spreadNow().coerceIn(0f, 1f)
+                val overflowTop = 160.dp.toPx() * (1f - p)
+                clipRect(left = -64.dp.toPx(), top = -overflowTop, right = size.width + 64.dp.toPx(), bottom = size.height + 64.dp.toPx()) {
+                    this@drawWithContent.drawContent()
+                }
+            }
             .draggable(
                 drag, Orientation.Vertical,
                 enabled = notifications.size > 1 && (external || expanded),

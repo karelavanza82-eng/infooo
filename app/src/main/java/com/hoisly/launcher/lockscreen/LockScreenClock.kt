@@ -1,6 +1,15 @@
 package com.hoisly.launcher.lockscreen
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.RuntimeShader
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.unit.IntSize
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -73,7 +82,11 @@ fun GlassClock(
     stretch: Boolean = false,
     /** true = polished silver body; false = see-through frosted glass like the "Liquid Fake" preset. */
     silver: Boolean = true,
+    /** true = Prismal liquid glass (AGSL lens refraction at the digit edges, API 33+). Falls back to the old silver/glass body below API 33. */
+    prismal: Boolean = true,
 ) {
+    val prismalOn = prismal && !aod && Build.VERSION.SDK_INT >= 33
+    val glassLayer = rememberGraphicsLayer()
     val typeface = rememberClockTypeface(fontRes)
     val outline = remember(text, typeface, weight) { clockOutline(typeface, text, weight) }
     val b = brightness.coerceIn(0f, 1f)
@@ -118,13 +131,21 @@ fun GlassClock(
                     val bevelWidth = 2.2.dp.toPx()
                     // The glyph path and the relief bitmap do not depend on the colour, so dragging a colour slider
                     // (which redraws this every frame) only repaints the cheap fill below and never rebuilds them.
-                    val key = ReliefKey(outline.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod)
+                    val key = ReliefKey(outline.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod, prismalOn)
                     if (cache.key != key) {
                         val glyph = Path(outline.first).apply {
                             transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) })
                         }
                         cache.clip = glyph.asComposePath()
                         cache.relief = bevelOverlay(glyph, w, h, pad, bevelWidth, liquid, b).asImageBitmap()
+                        cache.effect = if (prismalOn) {
+                            runCatching {
+                                prismalGlyphEffect(
+                                    lensMask(glyph, w, h, 6.dp.toPx()),
+                                    amount = 11.dp.toPx(), dispersion = 0.14f, saturation = 1.45f,
+                                )
+                            }.getOrNull()
+                        } else null
                         cache.key = key
                     }
                     val clip = cache.clip!!
@@ -137,8 +158,22 @@ fun GlassClock(
                     onDrawWithContent {
                         // AOD uses a solid white digit fill; the original relief bitmap remains on top,
                         // preserving the clock typeface's crisp raised outline without sampling wallpaper.
+                        val effect = cache.effect
                         if (aod) {
                             clipPath(clip) { drawRect(Color.White) }
+                        } else if (prismalOn && effect != null) {
+                            // Prismal liquid glass: the sharp wallpaper seen through the digits is bent at the edges by the
+                            // AGSL lens (arc-lift refraction + slight dispersion) and given Prismal's vibrancy; a faint veil
+                            // and the picked colour (if any) sit on top. The raised bevel/specular below is unchanged.
+                            clipPath(clip) {
+                                glassLayer.renderEffect = effect.asComposeRenderEffect()
+                                glassLayer.record(this@onDrawWithContent, layoutDirection, IntSize(w, h)) {
+                                    this@onDrawWithContent.drawContent()
+                                }
+                                drawLayer(glassLayer)
+                                drawRect(Color.White, alpha = lerp(0.07f, 0.16f, b))
+                                if (custom != null) drawRect(custom.copy(alpha = CUSTOM_INK_ALPHA))
+                            }
                         } else {
                             clipPath(clip) {
                                 this@onDrawWithContent.drawContent()
@@ -155,7 +190,7 @@ fun GlassClock(
                 // silver tint here (the colour is painted above, so it never depends on the glass renderer).
                 .then(
                     if (aod) Modifier
-                    else Modifier.glass(RoundedCornerShape(1.dp), tint = if (silver) SilverMid.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.24f)),
+                    else Modifier.glass(RoundedCornerShape(1.dp), tint = if (prismalOn) Color.White.copy(alpha = 0.06f) else if (silver) SilverMid.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.24f)),
                 ),
         )
     }
@@ -170,13 +205,65 @@ private const val CUSTOM_INK_ALPHA = 0.68f
 
 private data class ReliefKey(
     val outline: Path, val w: Int, val h: Int, val sx: Float, val sy: Float, val dx: Float, val dy: Float,
-    val liquid: Boolean, val b: Float, val aod: Boolean,
+    val liquid: Boolean, val b: Float, val aod: Boolean, val prismal: Boolean = false,
 )
 
 private class ClockReliefCache {
     var key: ReliefKey? = null
     var clip: androidx.compose.ui.graphics.Path? = null
     var relief: ImageBitmap? = null
+    var effect: android.graphics.RenderEffect? = null
+}
+
+/** Soft white copy of the digits: ~0.5 on the outline, 1 deep inside. The lens shader reads its gradient as the edge normal. */
+private fun lensMask(glyph: Path, w: Int, h: Int, blur: Float): Bitmap {
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        style = Paint.Style.FILL
+        maskFilter = BlurMaskFilter(blur.coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
+    }
+    Canvas(bmp).drawPath(glyph, p)
+    return bmp
+}
+
+/** Prismal's rect_refraction_dispersion recipe, re-targeted from a rounded-rect SDF to the digit outline. */
+private const val PRISMAL_GLYPH_AGSL = """
+uniform shader content;
+uniform shader mask;
+uniform float amount;
+uniform float dispersion;
+
+half4 main(float2 coord) {
+    float m = mask.eval(coord).a;
+    float e = 1.5;
+    float gx = mask.eval(coord + float2(e, 0.0)).a - mask.eval(coord - float2(e, 0.0)).a;
+    float gy = mask.eval(coord + float2(0.0, e)).a - mask.eval(coord - float2(0.0, e)).a;
+    float2 g = float2(gx, gy);
+    float glen = length(g);
+    if (glen < 0.0005) { return content.eval(coord); }
+    float2 outward = -g / glen;
+    float x = clamp(1.0 - smoothstep(0.50, 0.98, m), 0.0, 1.0);
+    float d = amount * (1.0 - sqrt(max(1.0 - x * x, 0.0)));
+    float2 base = d * outward;
+    half4 r = content.eval(coord + base * (1.0 + dispersion));
+    half4 gc = content.eval(coord + base);
+    half4 b = content.eval(coord + base * (1.0 - dispersion));
+    return half4(r.r, gc.g, b.b, gc.a);
+}
+"""
+
+@androidx.annotation.RequiresApi(33)
+private fun prismalGlyphEffect(mask: Bitmap, amount: Float, dispersion: Float, saturation: Float): android.graphics.RenderEffect {
+    val shader = RuntimeShader(PRISMAL_GLYPH_AGSL)
+    shader.setInputShader("mask", BitmapShader(mask, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP))
+    shader.setFloatUniform("amount", amount)
+    shader.setFloatUniform("dispersion", dispersion)
+    val lens = android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content")
+    val vibrancy = android.graphics.RenderEffect.createColorFilterEffect(
+        ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(saturation) }),
+    )
+    return android.graphics.RenderEffect.createChainEffect(vibrancy, lens)
 }
 
 @Composable
