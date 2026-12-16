@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -79,10 +80,25 @@ fun LockFeed(
     musicArtAlpha: Float = 1f,
     onMusicArtBounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
 ) {
+    // Pull down while the list is already at its top -> tuck the notifications away again (like the video).
+    val collapseOnPull = remember(expanded) {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            var pulled = 0f
+            override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                if (expanded && available.y > 0f) {
+                    pulled += available.y
+                    if (pulled > 90f) { pulled = 0f; onExpandedChange(false) }
+                } else pulled = 0f
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(expanded) { if (!expanded) runCatching { listState.scrollToItem(0) } }
     LazyColumn(
         state = listState,
         modifier = modifier
             .fillMaxWidth()
+            .nestedScroll(collapseOnPull)
             .graphicsLayer { clip = false },
         contentPadding = PaddingValues(top = 6.dp, bottom = 12.dp),
         flingBehavior = androidx.compose.foundation.gestures.ScrollableDefaults.flingBehavior(),
@@ -130,7 +146,7 @@ fun LockFeed(
                 }
             }
             items(notifications, key = { it.key }, contentType = { "notif" }) { n ->
-                NotificationCard(n, Modifier.animateItem(fadeInSpec = FeedFadeSpec, placementSpec = FeedMoveSpec).scrollEdgeEffect(listState, n.key), compact = notificationStyle == "compact")
+                NotificationCard(n, Modifier.animateItem(fadeInSpec = FeedFadeSpec, placementSpec = FeedMoveSpec).scrollEdgeEffect(listState, n.key), compact = true)
             }
         }
     }

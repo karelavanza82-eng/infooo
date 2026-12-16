@@ -188,11 +188,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val weather = rememberLockWeather()
     val backdrop = remember { LockBackdropState() }
     var dragDistance by remember { mutableFloatStateOf(0f) }
-    var downDistance by remember { mutableFloatStateOf(0f) }
     val settle = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
+    val clockDim by androidx.compose.animation.core.animateFloatAsState(
+        if (expanded) 0.22f else 1f,
+        spring(dampingRatio = 0.9f, stiffness = 300f),
+        label = "clockDim",
+    )
     var musicFull by remember { mutableStateOf(false) }
     var musicNotificationsVisible by remember { mutableStateOf(false) }
     val musicT = remember { Animatable(0f) }
@@ -367,14 +371,22 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         if (prefs.aodEnabled && !showPinGate && !editMode) aodActive = !aodActive
                     },
                 )
-                // Keyed on playback / notification count so the handler never reads a stale `media`
-                // (with Unit it was captured once, which could leave the swipe-up reveal dead).
-                .pointerInput(media?.playing, notifications.size, editMode) {
+                // Video behaviour: with notifications, a swipe up anywhere above the bottom zone spreads ALL of them
+                // right away (then scroll; pull down at the top of the list to tuck them away). Unlock = swipe up
+                // starting in the bottom zone (home bar / flashlight / camera row), or anywhere when there is nothing to spread.
+                .pointerInput(notifications.size, prefs.showNotifications, editMode) {
+                    val canSpread = prefs.showNotifications && notifications.size > 1
+                    val bottomZonePx = 190.dp.toPx()
+                    val spreadPx = 36.dp.toPx()
+                    var startedInBottom = true
                     detectVerticalDragGestures(
+                        onDragStart = { start -> startedInBottom = !canSpread || start.y > size.height - bottomZonePx },
                         onDragEnd = {
                             val pulled = dragDistance
-                            downDistance = 0f
-                            if (pulled > unlockThresholdPx) {
+                            if (!startedInBottom) {
+                                if (pulled > spreadPx && !expanded) expanded = true
+                                dragDistance = 0f
+                            } else if (pulled > unlockThresholdPx) {
                                 requestUnlock(); dragDistance = 0f
                             } else {
                                 scope.launch {
@@ -383,12 +395,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 }
                             }
                         },
-                        onDragCancel = { downDistance = 0f; scope.launch { settle.snapTo(dragDistance); dragDistance = 0f; settle.animateTo(0f, spring(stiffness = 420f)) } },
+                        onDragCancel = { scope.launch { settle.snapTo(dragDistance); dragDistance = 0f; settle.animateTo(0f, spring(stiffness = 420f)) } },
                         onVerticalDrag = { _, delta ->
                             if (!editMode) {
                                 scope.launch { settle.snapTo(0f) }
                                 dragDistance = (dragDistance - delta).coerceAtLeast(0f)
-                                if (delta > 0f) downDistance += delta else downDistance = 0f
                             }
                         },
                     )
@@ -567,7 +578,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     if (prefs.showDate) {
                         LockDate(dateText, modifier = Modifier.graphicsLayer {
                             val t = musicT.value.coerceIn(0f, 1f)
-                            alpha = 1f - t
+                            alpha = (1f - t) * clockDim
                             translationY = -36.dp.toPx() * t
                             scaleX = 1f - 0.035f * t
                             scaleY = 1f - 0.035f * t
@@ -588,7 +599,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             prefs.clockBrightness,
                             Modifier.fillMaxWidth().height(124.dp).padding(vertical = 8.dp).graphicsLayer {
                                 val t = musicT.value.coerceIn(0f, 1f)
-                                alpha = 1f - t
+                                alpha = (1f - t) * clockDim
                                 translationY = -54.dp.toPx() * t
                                 scaleX = 1f - 0.045f * t
                                 scaleY = 1f - 0.045f * t
@@ -608,7 +619,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         Box(
                             Modifier.fillMaxWidth().height(with(clockDensity) { maxOf(clockBaseHpx, clockSize.second).toDp() }).graphicsLayer {
                                 val t = musicT.value.coerceIn(0f, 1f)
-                                alpha = 1f - t
+                                alpha = (1f - t) * clockDim
                                 translationY = -72.dp.toPx() * t
                                 scaleX = 1f - 0.055f * t
                                 scaleY = 1f - 0.055f * t
