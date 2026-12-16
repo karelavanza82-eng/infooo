@@ -159,12 +159,15 @@ jobs:
 
       # Direct download from GitHub Actions
       - name: Upload APK for direct download
+        # Artifact storage quota can be full; the APK is also attached to the GitHub Release below,
+        # so a failed artifact upload must not stop the release.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: HOISLY-${{ steps.version.outputs.label }}
           path: dist/*
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 1
 
       # Publish APK to GitHub Releases
       - name: Publish GitHub Release
