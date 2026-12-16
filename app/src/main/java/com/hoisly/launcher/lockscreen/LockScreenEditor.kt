@@ -54,6 +54,20 @@ import kotlin.math.roundToInt
  * The clock is the font's own digits. With stretch 1 x 1 they fill the same box as before (the digits' ink, fitted
  * into the default box). The stretch factors scale that ink in width and height independently.
  */
+/** The physical screen in pixels, so Lock Screen and Notification Center size the clock identically. */
+@androidx.compose.runtime.Composable
+internal fun rememberRealScreenPx(): Pair<Float, Float> {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    return androidx.compose.runtime.remember(config) {
+        val m = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION")
+        context.getSystemService(android.hardware.display.DisplayManager::class.java)
+            .getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealMetrics(m)
+        m.widthPixels.toFloat() to m.heightPixels.toFloat()
+    }
+}
+
 internal object LockClockLayout {
     /** Ink size after fitting the digits (ink width x height) into the base box without distortion. */
     fun fit(baseW: Float, baseH: Float, inkW: Float, inkH: Float): Pair<Float, Float> {

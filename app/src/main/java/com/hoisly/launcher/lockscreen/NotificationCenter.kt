@@ -946,18 +946,19 @@ private fun NotificationCenterContent(
                         silver = lockPrefs.clockLook == "silver",
                     )
                 } else {
-                    val clockHeight = if (landscape) 150.dp
-                    else screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION
                     // Same size, thickness and colour as the lock screen (edit mode there changes both).
                     val ncFontId = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock)
                     val ncInk = rememberClockInk(clock.text, ncFontId, lockPrefs.clockWeight)
                     val ncDensity = LocalDensity.current
-                    val ncBaseW = with(ncDensity) { (ncMaxWidth * (if (landscape) 0.9f else maxOf(DEFAULT_CLOCK_WIDTH_FRACTION, 0.96f))).toPx() }
-                    val ncBaseH = with(ncDensity) { clockHeight.toPx() } * (if (landscape) 1f else 1.12f)
+                    val realScreen = rememberRealScreenPx()
+                    val ncBaseW = if (landscape) with(ncDensity) { ncMaxWidth.toPx() } * 0.9f
+                    else realScreen.first * maxOf(DEFAULT_CLOCK_WIDTH_FRACTION, 0.96f)
+                    val ncBaseH = if (landscape) with(ncDensity) { 150.dp.toPx() }
+                    else realScreen.second * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f
                     val ncSize = LockClockLayout.size(
                         ncBaseW, ncBaseH, ncInk.first, ncInk.second,
                         lockPrefs.clockStretchX, lockPrefs.clockStretchY,
-                        with(ncDensity) { ncMaxWidth.toPx() }, with(ncDensity) { screenHeight.toPx() * 0.62f },
+                        realScreen.first, realScreen.second * 0.62f,
                     )
                     Box(Modifier.fillMaxWidth().height(with(ncDensity) { maxOf(ncBaseH, ncSize.second).toDp() }), contentAlignment = Alignment.TopCenter) {
                         GlassClock(

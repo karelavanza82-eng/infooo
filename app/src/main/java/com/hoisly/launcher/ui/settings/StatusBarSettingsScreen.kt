@@ -492,7 +492,7 @@ private fun StyleChoiceRow(kind: IconKind, title: String, selected: Int, onSelec
         Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Box(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf("Bawaan" to 0, "iOS" to 1).forEach { (label, style) ->
+            (listOf("Bawaan" to 0, "iOS" to 1) + if (kind == IconKind.Battery) listOf("Figma" to 2) else emptyList()).forEach { (label, style) ->
                 val on = selected == style
                 Column(
                     Modifier.width(96.dp)
@@ -508,7 +508,7 @@ private fun StyleChoiceRow(kind: IconKind, title: String, selected: Int, onSelec
                         factory = { StatusBarView(it) },
                         update = { view ->
                             val pad = when (kind) { IconKind.Battery -> 34f; else -> 38f }
-                            view.state = PreviewState.copy(time = "", silent = false, doNotDisturb = false, charging = false, bluetooth = false, alarm = false, headphones = false, vpn = false, airplane = false, location = false, wifiConnected = true)
+                            view.state = PreviewState.copy(time = "", silent = false, doNotDisturb = false, charging = kind == IconKind.Battery && style == 2, bluetooth = false, alarm = false, headphones = false, vpn = false, airplane = false, location = false, wifiConnected = true)
                             view.applyPrefs(
                                 StatusBarPreferences(
                                     showSilent = false, showNetworkLabel = false, showBluetooth = false, showAlarm = false, showHeadphones = false, showVpn = false, showLocation = false,

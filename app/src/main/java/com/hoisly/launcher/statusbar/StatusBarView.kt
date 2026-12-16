@@ -180,6 +180,11 @@ class StatusBarView(context: Context) : View(context) {
         typeface = Typeface.create("sans-serif", Typeface.BOLD)
         xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
     }
+    private val figmaTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        color = Color.WHITE
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+    }
     private val slashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -508,8 +513,8 @@ class StatusBarView(context: Context) : View(context) {
         val nubW = u(Metrics.NUB_W)
         val nubH = u(Metrics.NUB_H)
         val nubGap = u(Metrics.NUB_GAP)
-        val boltW = if (st.charging) u(Metrics.BOLT_W) else 0f
-        val boltGap = if (st.charging) u(Metrics.BOLT_GAP) else 0f
+        val boltW = if (st.charging && prefs.batteryStyle != 2) u(Metrics.BOLT_W) else 0f
+        val boltGap = if (st.charging && prefs.batteryStyle != 2) u(Metrics.BOLT_GAP) else 0f
         val extras = nubGap + nubW + boltW + boltGap
         val bodyW = lerp(bw, stroke, a)
         val wBattRaw = if (prefs.showBattery) bodyW + extras * (1f - a) else 0f
@@ -595,7 +600,7 @@ class StatusBarView(context: Context) : View(context) {
                     canvas.drawRoundRect(nubLeft, cy - nubH / 2f, nubLeft + nubW, cy + nubH / 2f, nubW / 2f, nubW / 2f, shapePaint)
                 }
                 drawBatteryGlyph(canvas, body, st.batteryPercent, st.charging, a)
-                if (st.charging && a < 0.6f) drawBolt(canvas, right - boltW, cy, 1f - a / 0.6f)
+                if (st.charging && prefs.batteryStyle != 2 && a < 0.6f) drawBolt(canvas, right - boltW, cy, 1f - a / 0.6f)
                 canvas.restore()
             } else {
                 canvas.save()
@@ -1137,6 +1142,7 @@ class StatusBarView(context: Context) : View(context) {
 
     /** [narrow] 0..1 is the first morph stage: the pill narrows toward a bar, its number fading out and the fill filling it. */
     private fun drawBatteryGlyph(canvas: Canvas, rect: RectF, percent: Int, charging: Boolean, narrow: Float = 0f) {
+        if (prefs.batteryStyle == 2) { drawFigmaBattery(canvas, rect, percent, charging, narrow); return }
         val radius = min(u(Metrics.BATT_RADIUS), rect.width() / 2f)
         val layer = canvas.saveLayer(rect.left - 1f, rect.top - 1f, rect.right + 1f, rect.bottom + 1f, null)
         clip.reset()
@@ -1163,6 +1169,63 @@ class StatusBarView(context: Context) : View(context) {
             batteryCutoutPaint.alpha = (255 * textAlpha).toInt()
             batteryCutoutPaint.getTextBounds(text, 0, text.length, bounds)
             canvas.drawText(text, rect.centerX(), rect.centerY() + bounds.height() / 2f, batteryCutoutPaint)
+        }
+        canvas.restoreToCount(layer)
+    }
+
+    /**
+     * One icon with everything inside (Figma "Battery Indicator"): number + bolt, green while charging, red at 20% or
+     * less, yellow in power saver, grey remainder.
+     */
+    private fun drawFigmaBattery(canvas: Canvas, rect: RectF, percent: Int, charging: Boolean, narrow: Float) {
+        val p = percent.coerceIn(0, 100)
+        val radius = min(u(12f), rect.width() / 2f)
+        val accent = when {
+            charging -> Color.rgb(53, 193, 89)
+            p <= 20 -> Color.rgb(255, 56, 48)
+            state.powerSave -> Color.rgb(255, 196, 38)
+            else -> color
+        }
+        val layer = canvas.saveLayer(rect.left - 1f, rect.top - 1f, rect.right + 1f, rect.bottom + 1f, null)
+        clip.reset()
+        clip.addRoundRect(rect, radius, radius, Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(clip)
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = Metrics.EMPTY_GRAY
+        canvas.drawRect(rect, shapePaint)
+        shapePaint.color = accent
+        canvas.drawRect(rect.left, rect.top, rect.left + rect.width() * lerp(p / 100f, 1f, narrow), rect.bottom, shapePaint)
+        canvas.restore()
+
+        val textAlpha = (1f - narrow * 2.2f).coerceIn(0f, 1f)
+        if (textAlpha > 0f) {
+            val text = p.toString()
+            // Normal state (ink-coloured fill): cut-out text. Coloured states: white text.
+            val paint = if (accent == color) batteryCutoutPaint else figmaTextPaint
+            paint.textSize = u(if (!charging) 30f else if (p >= 100) 22f else 28f)
+            paint.alpha = (255 * textAlpha).toInt()
+            paint.getTextBounds(text, 0, text.length, bounds)
+            val boltW = if (charging) u(13f) else 0f
+            val gap = if (charging) u(2f) else 0f
+            val textW = paint.measureText(text)
+            val start = rect.centerX() - (textW + gap + boltW) / 2f
+            canvas.drawText(text, start + textW / 2f, rect.centerY() + bounds.height() / 2f, paint)
+            if (charging) {
+                val left = start + textW + gap
+                val top = rect.centerY() - u(12f)
+                val h = u(24f)
+                boltWork.reset()
+                boltWork.moveTo(left + boltW * 0.68f, top)
+                boltWork.lineTo(left, top + h * 0.57f)
+                boltWork.lineTo(left + boltW * 0.45f, top + h * 0.57f)
+                boltWork.lineTo(left + boltW * 0.32f, top + h)
+                boltWork.lineTo(left + boltW, top + h * 0.43f)
+                boltWork.lineTo(left + boltW * 0.55f, top + h * 0.43f)
+                boltWork.close()
+                shapePaint.color = ColorUtils.setAlphaComponent(Color.WHITE, (255 * textAlpha).toInt())
+                canvas.drawPath(boltWork, shapePaint)
+            }
         }
         canvas.restoreToCount(layer)
     }

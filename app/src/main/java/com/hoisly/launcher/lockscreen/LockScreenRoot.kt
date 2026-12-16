@@ -258,6 +258,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     }
     // Lock half of the unlock animation (see UnlockMotion): 0 -> 1 over UnlockMotion.LOCK_MS, then the Activity closes.
     val exiting = exit != null
+    val latestExit by rememberUpdatedState(exit)
     val exitProgress = remember { Animatable(0f) }
     val exitFx = remember(exiting) { derivedStateOf { if (exiting) UnlockMotion.lockFx(exitProgress.value) else null } }
     val exitDone by rememberUpdatedState(onExitDone)
@@ -426,7 +427,20 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             } else {
                                 val pulled = dragDistance
                                 if (pulled > unlockThresholdPx) {
-                                    requestUnlock(); dragDistance = 0f
+                                    if (HoislyPinSecurity.isEnabled(context)) {
+                                        requestUnlock(); dragDistance = 0f
+                                    } else {
+                                        // Keep going up from where the finger left it: no snap back, no shrink-fade.
+                                        val offscreen = size.height.toFloat()
+                                        scope.launch {
+                                            settle.snapTo(pulled); dragDistance = 0f
+                                            settle.animateTo(offscreen, tween(durationMillis = 220, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                                            actions.unlock()
+                                            // Unlock cancelled (system PIN dismissed): bring the lock screen back.
+                                            delay(1_500L)
+                                            if (latestExit == null) settle.snapTo(0f)
+                                        }
+                                    }
                                 } else {
                                     scope.launch {
                                         settle.snapTo(pulled); dragDistance = 0f
@@ -494,11 +508,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // 24-hour format with a two-digit hour (01:55), as the lock screen clock already is.
             val klckText = clock.text
             val clockInk = rememberClockInk(klckText, clockFontRes, clockWeight)
-            val clockMaxWpx = with(clockDensity) { maxWidth.toPx() }
-            val clockMaxHpx = with(clockDensity) { screenHeight.toPx() * 0.62f }
+            val realScreen = rememberRealScreenPx()
+            val clockMaxWpx = realScreen.first
+            val clockMaxHpx = realScreen.second * 0.62f
             val clockBaseWpx = clockMaxWpx * maxOf(DEFAULT_CLOCK_WIDTH_FRACTION, 0.96f)
             val clockBaseHpx = with(clockDensity) {
-                (screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f ).toPx()
+                realScreen.second * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f
             }
             val clockFit = LockClockLayout.fit(clockBaseWpx, clockBaseHpx, clockInk.first, clockInk.second)
             val clockSize = LockClockLayout.size(
@@ -612,7 +627,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         // The full player owns the screen: nothing of the lock UI shows through its blur.
                         alpha = (1f - lift / (unlockThresholdPx * 3.2f)).coerceIn(.45f, 1f) * (1f - musicT.value * 1.6f).coerceIn(0f, 1f)
                         val fx = exitFx.value
-                        if (fx != null) {
+                        // Already swiped away: no second "fade into the screen" animation.
+                        if (fx != null && settle.value <= unlockThresholdPx) {
                             scaleX = fx.contentScale
                             scaleY = fx.contentScale
                             alpha *= fx.contentAlpha

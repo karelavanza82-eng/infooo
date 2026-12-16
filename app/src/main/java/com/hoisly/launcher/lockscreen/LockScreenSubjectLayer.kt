@@ -76,7 +76,7 @@ object LockSubjectLayer {
         // Quantised so tiny decode differences do not change the key.
         for (c in px) h = 31 * h + ((c ushr 4) and 0x0F0F0F0F)
         if (tiny !== soft) tiny.recycle()
-        return "${src.width}x${src.height}:$h"
+        return "v2:${src.width}x${src.height}:$h"
     }
 
     /** Copies the picked image into the app's storage (downscaled if huge). Returns false if it can't be read. */
@@ -255,7 +255,86 @@ object SubjectSolidify {
         }
     }
 
-    /** For a PNG picked by hand: every pixel that is even slightly visible becomes fully opaque. */
+    /** Fills only SMALL enclosed holes and drops tiny specks; real gaps around the subject stay open. */
+    fun clean(solid: BooleanArray, w: Int, h: Int) {
+        flipSmall(solid, w, h, value = false, maxArea = w * h / 200, keepBorder = true)
+        flipSmall(solid, w, h, value = true, maxArea = w * h / 1000, keepBorder = false)
+    }
+
+    private fun flipSmall(m: BooleanArray, w: Int, h: Int, value: Boolean, maxArea: Int, keepBorder: Boolean) {
+        val seen = BooleanArray(w * h)
+        val q = IntArray(w * h)
+        for (start in 0 until w * h) {
+            if (seen[start] || m[start] != value) continue
+            var head = 0
+            var tail = 0
+            var border = false
+            q[tail++] = start
+            seen[start] = true
+            while (head < tail) {
+                val i = q[head++]
+                val x = i % w
+                val y = i / w
+                if (x == 0 || y == 0 || x == w - 1 || y == h - 1) border = true
+                fun visit(j: Int) { if (!seen[j] && m[j] == value) { seen[j] = true; q[tail++] = j } }
+                if (x > 0) visit(i - 1)
+                if (x < w - 1) visit(i + 1)
+                if (y > 0) visit(i - w)
+                if (y < h - 1) visit(i + w)
+            }
+            if (tail <= maxArea && !(keepBorder && border)) for (k in 0 until tail) m[q[k]] = !value
+        }
+    }
+
+    /**
+     * Landscapes (mountains, skylines) are not a "subject" for ML Kit. Finds the smooth sky from the top edge and returns
+     * what is not sky and reaches the bottom of the picture, or null when there is no clear sky.
+     */
+    fun skyline(wallpaper: Bitmap): BooleanArray? {
+        val w = 270
+        val h = (wallpaper.height * w / wallpaper.width).coerceAtLeast(1)
+        val small = Bitmap.createScaledBitmap(wallpaper, w, h, true)
+        val px = IntArray(w * h)
+        small.getPixels(px, 0, w, 0, 0, w, h)
+        fun diff(a: Int, b: Int) = (kotlin.math.abs((a shr 16 and 255) - (b shr 16 and 255)) +
+            kotlin.math.abs((a shr 8 and 255) - (b shr 8 and 255)) + kotlin.math.abs((a and 255) - (b and 255))) / 3
+        val sky = BooleanArray(w * h)
+        val q = IntArray(w * h)
+        var tail = 0
+        for (x in 0 until w) { sky[x] = true; q[tail++] = x }
+        var head = 0
+        while (head < tail) {
+            val i = q[head++]
+            val x = i % w
+            val y = i / w
+            fun visit(j: Int) { if (!sky[j] && diff(px[i], px[j]) <= 7) { sky[j] = true; q[tail++] = j } }
+            if (x > 0) visit(i - 1)
+            if (x < w - 1) visit(i + 1)
+            if (y < h - 1) visit(i + w)
+            if (y > 0) visit(i - w)
+        }
+        if (tail.toFloat() / (w * h) !in 0.12f..0.75f) return null
+        val land = BooleanArray(w * h)
+        head = 0
+        tail = 0
+        for (i in w * (h - 1) until w * h) if (!sky[i]) { land[i] = true; q[tail++] = i }
+        while (head < tail) {
+            val i = q[head++]
+            val x = i % w
+            val y = i / w
+            fun visit(j: Int) { if (!land[j] && !sky[j]) { land[j] = true; q[tail++] = j } }
+            if (x > 0) visit(i - 1)
+            if (x < w - 1) visit(i + 1)
+            if (y > 0) visit(i - w)
+            if (y < h - 1) visit(i + w)
+        }
+        clean(land, w, h)
+        val fw = wallpaper.width
+        val fh = wallpaper.height
+        return BooleanArray(fw * fh) { land[(it / fw) * h / fh * w + (it % fw) * w / fw] }
+    }
+
+    /** Removes the faint halo and keeps the soft anti-aliased edge (no jagged or dirty outline). */
     fun hardenAlpha(src: Bitmap): Bitmap {
         val w = src.width
         val h = src.height
@@ -263,7 +342,7 @@ object SubjectSolidify {
         src.getPixels(px, 0, w, 0, 0, w, h)
         for (i in px.indices) {
             val a = px[i] ushr 24
-            px[i] = if (a >= 12) (px[i] and 0x00FFFFFF) or (0xFF shl 24) else 0
+            if (a < 40) px[i] = 0 else if (a > 215) px[i] = px[i] or (0xFF shl 24)
         }
         return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
     }
@@ -293,34 +372,35 @@ object LockSubjectCutout {
 
 
     /**
-     * Turns ML Kit's foreground into the final depth layer, same size as the wallpaper: scaled if ML Kit returned another
-     * size, holes closed (SubjectSolidify.close, so the clock cannot show through the subject), every kept pixel fully opaque.
-     * Returns null (and sets [lastError]) when the cut-out is empty or covers nearly everything (then the clock would vanish).
+     * Turns ML Kit's confidence mask (plus the skyline for landscapes) into the depth layer, same size as the wallpaper.
+     * The layer always uses the wallpaper's own colours, only the outline comes from the mask.
      */
-    private fun buildLayer(wallpaper: Bitmap, foreground: Bitmap): Bitmap? {
+    private fun buildLayer(wallpaper: Bitmap, mask: java.nio.FloatBuffer?): Bitmap? {
         val w = wallpaper.width
         val h = wallpaper.height
-        val fg = if (foreground.width == w && foreground.height == h) foreground else Bitmap.createScaledBitmap(foreground, w, h, true)
-        val fgPx = IntArray(w * h)
-        fg.getPixels(fgPx, 0, w, 0, 0, w, h)
-        val wpPx = IntArray(w * h)
-        wallpaper.getPixels(wpPx, 0, w, 0, 0, w, h)
-        val solid = BooleanArray(w * h) { (fgPx[it] ushr 24) >= 12 }
+        val conf = FloatArray(w * h)
+        if (mask != null) {
+            mask.rewind()
+            if (mask.remaining() >= w * h) mask.get(conf)
+        }
+        val solid = BooleanArray(w * h) { conf[it] >= 0.5f }
+        var top = h
+        for (i in solid.indices) if (solid[i]) { top = i / w; break }
+        // Nothing reaches the clock area: try the mountain / skyline cut.
+        val land = if (top > h * 0.45f) SubjectSolidify.skyline(wallpaper) else null
+        if (land != null) for (i in solid.indices) if (land[i]) solid[i] = true
+        SubjectSolidify.clean(solid, w, h)
         var count = 0
         for (b in solid) if (b) count++
         val coverage = count.toFloat() / (w * h)
-        if (coverage < 0.004f) { lastError = "objek terlalu kecil / tidak terdeteksi"; return null }
-        SubjectSolidify.close(solid, w, h)
-        var after = 0
-        for (b in solid) if (b) after++
-        if (after.toFloat() / (w * h) > 0.93f) { lastError = "objek menutupi seluruh layar, depth tidak berguna di wallpaper ini"; return null }
+        if (coverage < 0.004f) { lastError = "objek tidak terdeteksi, pakai PNG manual di Pengaturan"; return null }
+        if (coverage > 0.93f) { lastError = "objek menutupi seluruh layar, depth tidak berguna di wallpaper ini"; return null }
         val out = IntArray(w * h)
+        wallpaper.getPixels(out, 0, w, 0, 0, w, h)
         for (i in out.indices) {
-            out[i] = when {
-                !solid[i] -> 0
-                (fgPx[i] ushr 24) >= 12 -> (fgPx[i] and 0x00FFFFFF) or (0xFF shl 24)
-                else -> (wpPx[i] and 0x00FFFFFF) or (0xFF shl 24) // gap filled by SubjectSolidify: take the wallpaper's own pixel
-            }
+            val alpha = if (!solid[i]) 0 else if (conf[i] >= 0.65f || conf[i] < 0.35f) 255
+            else (((conf[i] - 0.35f) / 0.3f) * 255).toInt()
+            out[i] = if (alpha == 0) 0 else (out[i] and 0x00FFFFFF) or (alpha shl 24)
         }
         return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
     }
@@ -330,7 +410,7 @@ object LockSubjectCutout {
         runCatching {
             val soft = if (wallpaper.config == Bitmap.Config.ARGB_8888 && !wallpaper.isRecycled) wallpaper
             else wallpaper.copy(Bitmap.Config.ARGB_8888, false)
-            val segmenter = SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundBitmap().build())
+            val segmenter = SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundConfidenceMask().build())
             try {
                 // A side-loaded APK does not get the model from the Play Store: ask Google Play services to download it
                 // (needs internet once). installModules() only says the request was ACCEPTED, the download goes on in the
@@ -393,9 +473,7 @@ object LockSubjectCutout {
                         delay(MODEL_POLL_MS)
                     }
                 }
-                val foreground = result!!.foregroundBitmap
-                if (foreground == null) { lastError = "tidak ada objek terdeteksi"; return@runCatching false }
-                val built = buildLayer(soft, foreground)
+                val built = buildLayer(soft, result!!.foregroundConfidenceMask)
                     ?: run { if (lastError.isBlank()) lastError = "objek tidak terdeteksi jelas di wallpaper ini"; return@runCatching false }
                 LockSubjectLayer.save(context, built, LockSubjectLayer.fingerprint(soft))
             } finally {

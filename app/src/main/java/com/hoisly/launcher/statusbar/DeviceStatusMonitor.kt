@@ -45,6 +45,7 @@ data class StatusBarState(
     val wifiLevel: Int = 3,
     val batteryPercent: Int = 100,
     val charging: Boolean = false,
+    val powerSave: Boolean = false,
     val bluetooth: Boolean = false,
     val alarm: Boolean = false,
     val headphones: Boolean = false,
@@ -86,6 +87,7 @@ class DeviceStatusMonitor(
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
+                android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> state = state.copy(powerSave = isPowerSave())
                 Intent.ACTION_BATTERY_CHANGED -> applyBattery(intent)
                 AudioManager.RINGER_MODE_CHANGED_ACTION -> state = state.copy(silent = isSilent())
                 Intent.ACTION_AIRPLANE_MODE_CHANGED -> state = state.copy(airplane = isAirplane())
@@ -128,6 +130,7 @@ class DeviceStatusMonitor(
             addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED)
             addAction(android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
             addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
             addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(android.app.AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED)
             addAction(Intent.ACTION_HEADSET_PLUG)
@@ -139,7 +142,7 @@ class DeviceStatusMonitor(
         }
         val sticky = ContextCompat.registerReceiver(app, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         state = state.copy(time = formatTime(), silent = isSilent(), doNotDisturb = isDoNotDisturb(), airplane = isAirplane(),
-            bluetooth = isBluetoothOn(), alarm = hasAlarm(), headphones = hasHeadphones(), location = isLocationOn()).withHeadset()
+            bluetooth = isBluetoothOn(), alarm = hasAlarm(), headphones = hasHeadphones(), location = isLocationOn(), powerSave = isPowerSave()).withHeadset()
         if (sticky?.action == Intent.ACTION_BATTERY_CHANGED) applyBattery(sticky)
         publish()
         startTelephony()
@@ -180,6 +183,9 @@ class DeviceStatusMonitor(
                 plugged && status != BatteryManager.BATTERY_STATUS_NOT_CHARGING,
         )
     }
+
+    private fun isPowerSave(): Boolean =
+        app.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
 
     private fun isSilent(): Boolean = audio != null && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL
 
