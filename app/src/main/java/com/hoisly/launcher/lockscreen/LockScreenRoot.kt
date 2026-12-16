@@ -188,6 +188,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val weather = rememberLockWeather()
     val backdrop = remember { LockBackdropState() }
     var dragDistance by remember { mutableFloatStateOf(0f) }
+    var downDistance by remember { mutableFloatStateOf(0f) }
     val settle = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
@@ -202,7 +203,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     LaunchedEffect(musicFull) {
         musicT.animateTo(
             if (musicFull) 1f else 0f,
-            spring(dampingRatio = 0.86f, stiffness = 245f),
+            // Open: a touch of overshoot like the video; close: quicker and fully damped.
+            if (musicFull) spring(dampingRatio = 0.80f, stiffness = 230f) else spring(dampingRatio = 0.92f, stiffness = 320f),
         )
     }
     LaunchedEffect(musicFull, wallpaper) {
@@ -365,10 +367,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         if (prefs.aodEnabled && !showPinGate && !editMode) aodActive = !aodActive
                     },
                 )
-                .pointerInput(Unit) {
+                // Keyed on playback / notification count so the handler never reads a stale `media`
+                // (with Unit it was captured once, which could leave the swipe-up reveal dead).
+                .pointerInput(media?.playing, notifications.size, editMode) {
                     detectVerticalDragGestures(
                         onDragEnd = {
                             val pulled = dragDistance
+                            // Swipe down = swap back: the notification stack tucks away again while music plays.
+                            if (downDistance > revealThresholdPx * 1.5f && musicNotificationsVisible && media?.playing == true) musicNotificationsVisible = false
+                            downDistance = 0f
                             if (pulled > unlockThresholdPx) {
                                 requestUnlock(); dragDistance = 0f
                             } else {
@@ -385,11 +392,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 }
                             }
                         },
-                        onDragCancel = { scope.launch { settle.snapTo(dragDistance); dragDistance = 0f; settle.animateTo(0f, spring(stiffness = 420f)) } },
+                        onDragCancel = { downDistance = 0f; scope.launch { settle.snapTo(dragDistance); dragDistance = 0f; settle.animateTo(0f, spring(stiffness = 420f)) } },
                         onVerticalDrag = { _, delta ->
                             if (!editMode) {
                                 scope.launch { settle.snapTo(0f) }
                                 dragDistance = (dragDistance - delta).coerceAtLeast(0f)
+                                if (delta > 0f) downDistance += delta else downDistance = 0f
                             }
                         },
                     )
@@ -648,7 +656,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     onMusicExpand = { musicFull = !musicFull },
                     musicArtAlpha = 1f - musicT.value,
                     onMusicArtBounds = { r -> if (r != musicArtBounds && musicT.value == 0f) musicArtBounds = r },
-                    modifier = Modifier.weight(1f).padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 2.dp),
+                    modifier = Modifier.weight(1f).padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
                 )
                 if (preset == LockPreset.IOS_GLASS) {
                     LockBottomControls(

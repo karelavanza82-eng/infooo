@@ -52,6 +52,10 @@ import java.util.Locale
 
 private val CardShape = RoundedCornerShape(22.dp)
 
+// Video-like motion: items glide with a soft, slightly bouncy spring instead of snapping.
+private val FeedMoveSpec = spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.82f, stiffness = 320f, visibilityThreshold = androidx.compose.ui.unit.IntOffset(1, 1))
+private val FeedFadeSpec = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 260f)
+
 /**
  * Everything between the battery widget and the bottom controls, in one scrolling list:
  * the music widget (only while music plays, fading in/out like the preset) and the notifications.
@@ -80,16 +84,16 @@ fun LockFeed(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer { clip = false },
-        contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 12.dp),
         flingBehavior = androidx.compose.foundation.gestures.ScrollableDefaults.flingBehavior(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = if (expanded) Arrangement.spacedBy(8.dp) else Arrangement.spacedBy(8.dp, Alignment.Bottom),
     ) {
         if (media != null && media.playing) {
             // Like the preset: the music widget exists only while something is playing, and fades.
             item(key = "music", contentType = "music") {
                 LockMusicWidget(
                     media,
-                    Modifier.animateItem().scrollEdgeEffect(listState, "music").graphicsLayer {
+                    Modifier.animateItem(placementSpec = FeedMoveSpec).scrollEdgeEffect(listState, "music").graphicsLayer {
                         alpha = musicArtAlpha.coerceIn(0f, 1f)
                         val t = 1f - alpha
                         scaleX = 1f - 0.025f * t
@@ -112,7 +116,7 @@ fun LockFeed(
                     notifications,
                     onExpand = { onExpandedChange(true) },
                     compact = notificationStyle == "compact",
-                    modifier = Modifier.animateItem().scrollEdgeEffect(listState, "stack"),
+                    modifier = Modifier.animateItem(fadeInSpec = FeedFadeSpec, placementSpec = FeedMoveSpec).scrollEdgeEffect(listState, "stack"),
                 )
             }
         } else {
@@ -128,7 +132,7 @@ fun LockFeed(
                 }
             }
             items(notifications, key = { it.key }, contentType = { "notif" }) { n ->
-                NotificationCard(n, Modifier.animateItem(fadeInSpec = spring(stiffness = Spring.StiffnessMediumLow)).scrollEdgeEffect(listState, n.key), compact = notificationStyle == "compact")
+                NotificationCard(n, Modifier.animateItem(fadeInSpec = FeedFadeSpec, placementSpec = FeedMoveSpec).scrollEdgeEffect(listState, n.key), compact = notificationStyle == "compact")
             }
         }
     }
@@ -150,28 +154,32 @@ private fun Modifier.scrollEdgeEffect(state: LazyListState, key: Any): Modifier 
 
 @Composable
 private fun CollapsedStack(items: List<NotifItem>, onExpand: () -> Unit, compact: Boolean, modifier: Modifier = Modifier) {
-    val behind = (items.size - 1).coerceAtMost(3)
-    // Real notification cards are layered, not empty decorative plates. The newest card
-    // stays in front while the next two cards visibly peek out underneath it.
-    Box(modifier.fillMaxWidth().padding(bottom = (behind * 17).dp).clickable(onClick = onExpand)) {
+    // iOS / video stack: the newest card is complete; the cards behind it are only glass plates that
+    // peek out below, each one narrower and darker than the one in front. No text is drawn on the
+    // plates, so nothing overlaps or shows through the front card any more.
+    val behind = (items.size - 1).coerceIn(0, 2)
+    val peek = 9
+    val plateShape = if (compact) RoundedCornerShape(14.dp) else CardShape
+    Box(modifier.fillMaxWidth().padding(bottom = (behind * peek).dp).clickable(onClick = onExpand)) {
         for (i in behind downTo 1) {
-            val index = i.coerceAtMost(items.lastIndex)
             Box(
-                Modifier.fillMaxWidth()
+                Modifier.matchParentSize()
                     .graphicsLayer {
-                        translationY = (i * 17).dp.toPx()
-                        rotationZ = 0.18f * i
-                        val scale = 1f - 0.028f * i
+                        translationY = (i * peek).dp.toPx()
+                        val scale = 1f - 0.055f * i
                         scaleX = scale
-                        scaleY = scale
-                        alpha = 0.92f - 0.105f * i
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
-                    },
-            ) {
-                NotificationCard(items[index], compact = compact)
-            }
+                        scaleY = 1f
+                        alpha = 1f - 0.16f * i
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                    }
+                    .wallpaperGlass(
+                        plateShape,
+                        tint = Color.Black.copy(alpha = 0.10f + 0.07f * i),
+                        border = Color.White.copy(alpha = 0.18f - 0.04f * i),
+                    ),
+            )
         }
-        NotificationCard(items.first(), onClick = onExpand, extraCount = (items.size - 1).coerceAtLeast(0), compact = compact)
+        NotificationCard(items.first(), onClick = onExpand, extraCount = 0, compact = compact)
     }
 }
 

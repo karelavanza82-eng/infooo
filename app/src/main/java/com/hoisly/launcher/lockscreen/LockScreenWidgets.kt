@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Airplay
+import androidx.compose.material.icons.rounded.BluetoothAudio
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -198,58 +199,67 @@ fun LockMusicWidget(item: MediaItem, modifier: Modifier = Modifier, onArtClick: 
     val duration = item.duration.coerceAtLeast(0L)
     val position = item.positionAt(now).coerceIn(0L, if (duration > 0) duration else Long.MAX_VALUE)
     val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    val shape = RoundedCornerShape(25.dp)
-    // Compact reference-style mini player: artwork and metadata stay on one line;
-    // transport controls remain real MediaSession actions.
+    val shape = RoundedCornerShape(32.dp)
+    // Video layout, full width: row 1 = artwork + title/artist + level bars, row 2 = elapsed / seek bar /
+    // total, row 3 = star, previous, play-pause, next, route. All transport buttons are real MediaSession actions.
     Column(
         modifier.fillMaxWidth()
-            .wallpaperGlass(shape, tint = Color.White.copy(alpha = 0.075f), border = Color.White.copy(alpha = 0.30f))
-            .padding(horizontal = 13.dp, vertical = 11.dp),
+            .wallpaperGlass(shape, tint = Color.Black.copy(alpha = 0.10f), border = Color.White.copy(alpha = 0.34f))
+            .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(58.dp).onGloballyPositioned { onArtBounds?.invoke(it.boundsInRoot()) }
+                Modifier.size(64.dp).onGloballyPositioned { onArtBounds?.invoke(it.boundsInRoot()) }
                     .graphicsLayer { alpha = artAlpha }.clip(RoundedCornerShape(14.dp))
                     .background(Color.White.copy(alpha = 0.16f))
                     .clickable(enabled = onArtClick != null) { onArtClick?.invoke() },
                 contentAlignment = Alignment.Center,
             ) {
                 val art = item.art
-                if (art != null) Image(art, null, Modifier.size(58.dp), contentScale = ContentScale.Crop)
-                else Image(painterResource(R.drawable.lock_ic_music), null, Modifier.size(27.dp))
+                if (art != null) Image(art, null, Modifier.size(64.dp), contentScale = ContentScale.Crop)
+                else Image(painterResource(R.drawable.lock_ic_music), null, Modifier.size(28.dp))
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(item.title.ifBlank { "Now Playing" }, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = LockSfBold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
-                Spacer(Modifier.height(3.dp))
-                Text(item.artist.ifBlank { item.pkg }, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = LockSfRegular, fontSize = 12.sp))
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f))) {
-                    Box(Modifier.fillMaxWidth(fraction).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.92f)))
-                }
+                    style = TextStyle(fontFamily = LockSfBold, fontSize = 20.sp, fontWeight = FontWeight.SemiBold))
+                Spacer(Modifier.height(2.dp))
+                Text(item.artist.ifBlank { item.pkg }, color = Color.White.copy(alpha = 0.62f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(fontFamily = LockSfRegular, fontSize = 17.sp))
             }
             Spacer(Modifier.width(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Transport(Icons.Rounded.FastRewind, 21.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.PREV) }
-                Transport(if (item.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 25.dp) {
-                    MediaRepo.command(item.token, if (item.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY)
-                }
-                Transport(Icons.Rounded.FastForward, 21.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.NEXT) }
+            // Level bars at the right edge of row 1, like the reference.
+            Row(Modifier.height(18.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                val bars = if (item.playing) listOf(6, 14, 18, 10, 15) else listOf(4, 4, 4, 4, 4)
+                bars.forEach { h -> Box(Modifier.width(3.dp).height(h.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.92f))) }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(start = 70.dp, top = 4.dp, end = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(mediaTime(position), color = Color.White.copy(alpha = 0.62f), fontSize = 9.sp)
-            Text("-${mediaTime((duration - position).coerceAtLeast(0L))}", color = Color.White.copy(alpha = 0.62f), fontSize = 9.sp)
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(mediaTime(position), color = Color.White.copy(alpha = 0.72f), fontSize = 15.sp)
+            Box(Modifier.weight(1f).padding(horizontal = 12.dp).height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f))) {
+                Box(Modifier.fillMaxWidth(fraction).height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.96f)))
+            }
+            Text("-" + mediaTime((duration - position).coerceAtLeast(0L)), color = Color.White.copy(alpha = 0.72f), fontSize = 15.sp)
+        }
+        Spacer(Modifier.height(6.dp))
+        // Same as the reference: transport centred (previous, play/pause, next), output route at the right edge.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.size(56.dp))
+            Transport(Icons.Rounded.FastRewind, 38.dp, dim = true) { MediaRepo.command(item.token, MediaRepo.Cmd.PREV) }
+            Transport(if (item.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 52.dp) {
+                MediaRepo.command(item.token, if (item.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY)
+            }
+            Transport(Icons.Rounded.FastForward, 38.dp) { MediaRepo.command(item.token, MediaRepo.Cmd.NEXT) }
+            Transport(Icons.Rounded.BluetoothAudio, 26.dp, dim = true) { }
         }
     }
 }
 
 @Composable
-private fun Transport(icon: androidx.compose.ui.graphics.vector.ImageVector, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
-    Box(Modifier.size(46.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(size))
+private fun Transport(icon: androidx.compose.ui.graphics.vector.ImageVector, size: androidx.compose.ui.unit.Dp, dim: Boolean = false, onClick: () -> Unit) {
+    Box(Modifier.size(56.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = Color.White.copy(alpha = if (dim) 0.6f else 1f), modifier = Modifier.size(size))
     }
 }
 
