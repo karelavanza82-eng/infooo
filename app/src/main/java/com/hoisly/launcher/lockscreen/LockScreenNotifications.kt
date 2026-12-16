@@ -145,7 +145,9 @@ fun LockFeed(
     Layout(
         modifier = modifier
             .fillMaxWidth()
-            .clipToBounds()
+            // Clip only the sides and the bottom: a tall feed (player + stacked notifications) grows UP over the
+            // clock's foot, and a plain clipToBounds() cut the top of the player card flat.
+            .graphicsLayer { shape = OpenTopClip; clip = true }
             .draggable(
                 drag, Orientation.Vertical,
                 enabled = notifications.size > 1 && (external || expanded),
@@ -251,6 +253,12 @@ fun LockFeed(
 }
 
 private const val STACK_PEEK_DP = 19
+
+/** The feed's bounds, but with the top edge pushed far up so nothing is cut there. */
+private object OpenTopClip : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        Outline.Rectangle(Rect(0f, -4000f, size.width, size.height))
+}
 
 /** The part of a card below [top]; what is above it is hidden behind the card in front. */
 private data class BelowShape(val top: Float) : Shape {

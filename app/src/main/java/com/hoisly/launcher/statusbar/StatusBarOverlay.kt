@@ -205,6 +205,7 @@ class StatusBarOverlay(
         val aod = LockScreenPreferences.aodActive
         val target = if (show && !aod) View.VISIBLE else View.INVISIBLE
         if (v.visibility != target) v.visibility = target
+        (v as? StatusBarView)?.lockMode = keyguardState
         SystemIconHider.apply(service, hide = aod || prefs.hideSystemIcons || (landscape && prefs.hideInLandscape))
     }
 

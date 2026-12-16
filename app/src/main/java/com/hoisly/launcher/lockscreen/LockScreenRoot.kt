@@ -621,7 +621,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 Spacer(Modifier.height(5.dp + islandClearance + prefs.clockOffsetY.dp))
                 if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                     if (prefs.showDate) {
-                        LockDate(dateText, modifier = Modifier.graphicsLayer {
+                        LockDateWeather(modifier = Modifier.graphicsLayer {
                             val t = musicT.value.coerceIn(0f, 1f)
                             alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
                             translationY = -36.dp.toPx() * t - 150.dp.toPx() * spreadValue()
@@ -629,12 +629,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             scaleY = 1f - 0.035f * t
                         }.onGloballyPositioned { c ->
                             val r = c.boundsInRoot(); if (r != dateBounds) dateBounds = r
-                        }, fontRes = when (prefs.clockFont) {
-                            "sf" -> R.font.lock_sf_ui
-                            "rothe" -> R.font.lock_rothefight
-                            "disclaimer" -> R.font.lock_disclaimer
-                            "hy" -> R.font.lock_hywenhei
-                            else -> R.font.hoisly_lock_date
                         })
                         Spacer(Modifier.height(4.dp))
                     }
