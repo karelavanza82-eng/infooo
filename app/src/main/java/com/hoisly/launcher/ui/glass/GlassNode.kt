@@ -127,12 +127,12 @@ internal class GlassNode(
 
         liquidDrawn = false
         when {
-            style.mode != GlassMode.Liquid -> GlassStats.modeFrosted++
+            style.mode == GlassMode.Frosted -> GlassStats.modeFrosted++
             source == null -> GlassStats.noSource++
             source.sharp == null -> GlassStats.noSharp++
             frame.outline == null -> GlassStats.noOutline++
         }
-        if (style.mode == GlassMode.Liquid && source?.sharp != null && Build.VERSION.SDK_INT >= LIQUID_GLASS_MIN_SDK) {
+        if (style.mode != GlassMode.Frosted && source?.sharp != null && Build.VERSION.SDK_INT >= LIQUID_GLASS_MIN_SDK) {
             // A pressed button grows and follows the finger, content included; the hit area stays put.
             if (press.measure(size.width, size.height, LiquidGlassTokens.PressGrow.toPx(), LiquidGlassTokens.DragStretch.toPx())) {
                 withTransform({
@@ -178,11 +178,15 @@ internal class GlassNode(
         frame.windowPos = windowPos
         frame.rim = rim
         // Never further than the middle: the sample would come out on the other side.
+        val prismalProfile = style.mode == GlassMode.Prisma
+        // Prismal's material recipe uses a deeper lens and more visible scattering.
+        // Hiosly Liquid retains its original optical profile and user refraction setting.
+        val refractionScale = if (prismalProfile) 1.35f else 1f
         frame.refraction = min(
-            rim * LiquidGlassTokens.MaxRefraction * style.refraction.coerceIn(0f, 1f),
+            rim * LiquidGlassTokens.MaxRefraction * refractionScale * style.refraction.coerceIn(0f, 1f),
             min(size.width, size.height) / 2f,
         )
-        frame.blurStrength = style.blurStrength.coerceIn(0f, 1f)
+        frame.blurStrength = (style.blurStrength * if (prismalProfile) 1.12f else 1f).coerceIn(0f, 1f)
         frame.highlight = stroke
         frame.edge = style.edge
         frame.lightAngle = currentValueOf(LocalGlassLight).angle

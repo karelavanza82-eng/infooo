@@ -102,7 +102,8 @@
     <string name="glass_edge">Podświetlenie krawędzi</string>
     <string name="glass_style">Styl szkła</string>
     <string name="glass_style_frosted">Matowe</string>
-    <string name="glass_style_liquid">Płynne</string>
+    <string name="glass_style_prisma">Prisma</string>
+    <string name="glass_style_liquid">Hiosly Liquid Glass</string>
     <string name="glass_refraction">Załamanie światła</string>
     <string name="glass_tilt_light">Podświetlenie podąża za pochyleniem</string>
     <string name="glass_section_background">Tło</string>

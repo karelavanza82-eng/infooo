@@ -61,8 +61,8 @@ object WallpaperBlur {
     const val PREVIEW_DOWNSCALE: Int = 3
     /** Blur radius in downscaled pixels (~56 screen px). */
     private const val RADIUS = 7
-    /** Liquid glass scattering: a light blur (~13 screen px) that keeps the wallpaper recognisable. */
-    private const val FROST_RADIUS = 12
+    /** Liquid glass body blur. At full strength the body must be fully blurred, not pre-mixed with sharp pixels. */
+    private const val FROST_RADIUS = 18
     /**
      * Control Center glass: blur radius (in [PREVIEW_DOWNSCALE]d pixels, three passes) of Liquid glass. As strong as the shade's own backdrop
      * blur, so tiles take the smooth colour of the background (nothing recognisable, no black or saturated blobs).
@@ -184,7 +184,7 @@ object WallpaperBlur {
     private fun renderBodyFromSharp(
         sharp: ImageBitmap,
         radius: Int = FROST_RADIUS,
-        mix: Int = (LiquidGlassTokens.Frost * 256).toInt(),
+        mix: Int = 256,
     ): ImageBitmap? = runCatching {
         val bitmap = sharp.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, true) ?: return null
         val w = bitmap.width

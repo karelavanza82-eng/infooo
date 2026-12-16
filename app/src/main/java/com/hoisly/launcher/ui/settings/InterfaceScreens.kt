@@ -95,7 +95,7 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
     var radius by remember(settings.homeBlurRadius) { mutableFloatStateOf(settings.homeBlurRadius) }
     // Android 12 has no runtime shaders: the choice isn't offered and glass stays Frosted.
     val liquidSupported = isLiquidGlassSupported(Build.VERSION.SDK_INT)
-    val liquid = liquidSupported && settings.effectiveGlassMode == GlassMode.Liquid
+    val liquid = liquidSupported && settings.effectiveGlassMode != GlassMode.Frosted
 
     SettingsPage(
         title = stringResource(R.string.row_glass),
@@ -215,8 +215,9 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
 
 private val GlassMode.labelRes: Int
     get() = when (this) {
-        GlassMode.Frosted -> R.string.glass_style_frosted
+        GlassMode.Prisma -> R.string.glass_style_prisma
         GlassMode.Liquid -> R.string.glass_style_liquid
+        GlassMode.Frosted -> R.string.glass_style_frosted
     }
 
 /**

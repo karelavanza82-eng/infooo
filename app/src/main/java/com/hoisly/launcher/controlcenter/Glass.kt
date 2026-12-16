@@ -155,7 +155,7 @@ private fun shadeGlassTint(fill: Color): Color {
  */
 fun Modifier.glassShine(shape: Shape, strength: Float = 1f): Modifier = this.composed {
     // Liquid glass draws its own specular rim: keep only a faint sparkle on top so there is no second ring.
-    val k = if (com.hoisly.launcher.ui.glass.LocalGlassStyle.current.mode == com.hoisly.launcher.ui.glass.GlassMode.Liquid) 0.6f else 1f
+    val k = if (com.hoisly.launcher.ui.glass.LocalGlassStyle.current.mode != com.hoisly.launcher.ui.glass.GlassMode.Frosted) 0.6f else 1f
     val s = strength * k
     Modifier.drawWithCache {
     // Control Center ONLY. Like the reference photo: ONE thin bright rim (strongest top-left and bottom-right),

@@ -100,7 +100,8 @@
     <string name="glass_edge">Жиектің жарқырауы</string>
     <string name="glass_style">Әйнек стилі</string>
     <string name="glass_style_frosted">Күңгірт</string>
-    <string name="glass_style_liquid">Сұйық</string>
+    <string name="glass_style_prisma">Prisma</string>
+    <string name="glass_style_liquid">Hiosly Liquid Glass</string>
     <string name="glass_refraction">Жарықтың сынуы</string>
     <string name="glass_tilt_light">Жарқыл еңкеюге сай өзгереді</string>
     <string name="glass_section_background">Фон</string>

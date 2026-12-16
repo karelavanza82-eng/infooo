@@ -56,7 +56,7 @@ private val LOGO_PAD = 6.dp
 fun LockAppLogo(glyph: Int, height: Dp, onClick: () -> Unit, modifier: Modifier = Modifier, tintColor: androidx.compose.ui.graphics.Color? = null) {
     val context = LocalContext.current
     val style = LocalGlassStyle.current
-    val liquid = resolveGlassMode(style.mode, Build.VERSION.SDK_INT, isLiquidGlassReady()) == GlassMode.Liquid
+    val liquid = resolveGlassMode(style.mode, Build.VERSION.SDK_INT, isLiquidGlassReady()) != GlassMode.Frosted
     val source = remember(glyph) {
         runCatching {
             BitmapFactory.decodeResource(context.resources, glyph, BitmapFactory.Options().apply { inScaled = false })

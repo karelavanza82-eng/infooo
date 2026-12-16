@@ -102,7 +102,8 @@
     <string name="glass_edge">Блик по краю</string>
     <string name="glass_style">Стиль стекла</string>
     <string name="glass_style_frosted">Матовое</string>
-    <string name="glass_style_liquid">Жидкое</string>
+    <string name="glass_style_prisma">Prisma</string>
+    <string name="glass_style_liquid">Hiosly Liquid Glass</string>
     <string name="glass_refraction">Сила преломления</string>
     <string name="glass_tilt_light">Блик следует за наклоном</string>
     <string name="glass_section_background">Фон</string>

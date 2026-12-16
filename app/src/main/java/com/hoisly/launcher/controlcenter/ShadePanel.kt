@@ -152,8 +152,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val launcherSettings by LauncherSettings.get(ctx).state.collectAsState()
     // Control Center uses Liquid glass (lens + specular rim like the iOS 26 photo) whenever the device can draw it, otherwise Frosted.
     // Its glass source is fully blurred (body AND rim, see WallpaperBlur.fromScreenshot(deepFrost)), so nothing is see-through.
-    val activeGlassMode = remember {
-        resolveGlassMode(GlassMode.Liquid, android.os.Build.VERSION.SDK_INT, runCatching { com.hoisly.launcher.ui.glass.isLiquidGlassReady() }.getOrDefault(false))
+    val activeGlassMode = remember(launcherSettings.glassMode) {
+        resolveGlassMode(launcherSettings.glassMode, android.os.Build.VERSION.SDK_INT, runCatching { com.hoisly.launcher.ui.glass.isLiquidGlassReady() }.getOrDefault(false))
     }
     val config = LocalConfiguration.current
     val palette = remember(config.uiMode, config.hashCode()) { ShadePalette.from(ctx) }
@@ -274,9 +274,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             LocalGlassStyle provides GlassStyle(
                 tintAlpha = launcherSettings.glassTint,
                 // The shade draws its own single rim (glassShine); the renderer's edge would be a second line.
-                edge = activeGlassMode == GlassMode.Liquid,
+                edge = activeGlassMode != GlassMode.Frosted,
                 mode = activeGlassMode,
-                refraction = if (activeGlassMode == GlassMode.Liquid) 0.5f else launcherSettings.glassRefraction,
+                refraction = if (activeGlassMode != GlassMode.Frosted) 0.5f else launcherSettings.glassRefraction,
                 // Light frosted veil (not near-black) so tiles never flash black before the first screenshot lands.
                 fallback = Color(0x59FFFFFF),
             ),
