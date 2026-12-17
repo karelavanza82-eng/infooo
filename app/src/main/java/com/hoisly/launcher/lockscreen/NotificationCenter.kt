@@ -31,6 +31,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -808,6 +809,28 @@ private fun NotificationCenterSheet(
                 }
                 clipPath(passed, androidx.compose.ui.graphics.ClipOp.Difference) {
                     drawRect(Color.Black.copy(alpha = NC_DIM_AHEAD))
+                    // Thin soft shadow along the curved bottom edge and its rounded corners, so the sheet has depth
+                    // and reads as see-through glass instead of a flat cut. Only the outside half of each stroke is
+                    // visible (the inside is clipped away), so the glass itself is never darkened.
+                    val edgeFade = (f * 4f).coerceIn(0f, 1f)
+                    val offsetY = 0.8.dp.toPx()
+                    translate(0f, offsetY) {
+                        listOf(
+                            0.8.dp to 0.09f,
+                            2.0.dp to 0.055f,
+                            3.5.dp to 0.03f,
+                            6.0.dp to 0.014f,
+                        ).forEach { (reach, a) ->
+                            drawPath(
+                                passed,
+                                Color.Black.copy(alpha = a * edgeFade),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                    width = reach.toPx() * 2f,
+                                    join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                                ),
+                            )
+                        }
+                    }
                 }
             },
         )

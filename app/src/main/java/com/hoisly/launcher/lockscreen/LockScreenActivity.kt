@@ -73,6 +73,8 @@ class LockScreenActivity : ComponentActivity() {
     private fun beginUnlockExit() {
         if (exitStarted || closed) return
         exitStarted = true
+        // The lock rules (swipe / Hoisly PIN) are done: nothing needs to be guarded any more.
+        HoislyLockGuard.release()
         LockScreenPreferences.sessionActive = false
         // A Spotify / TikTok shortcut was tapped: Android has just been unlocked, so open that app now.
         pendingApp?.let { app -> pendingApp = null; runCatching { startActivity(app) } }
@@ -144,6 +146,8 @@ class LockScreenActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this) {
             if (preview) finishAndRemoveTask()
         }
+        // A real lock (not the Settings preview) keeps the guard engaged until it is unlocked.
+        if (!preview) HoislyLockGuard.engage()
         // Defer camera discovery until the flashlight is requested; querying cameras during
         // lock-screen startup can noticeably delay first frame on vendor ROMs.
         // Once Android has really unlocked the device, this surface is no longer needed.
@@ -186,6 +190,12 @@ class LockScreenActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         hideFromRecents()
+        HoislyLockGuard.lockOnTop = true
+    }
+
+    override fun onPause() {
+        HoislyLockGuard.lockOnTop = false
+        super.onPause()
     }
 
     override fun onStart() {
@@ -208,6 +218,8 @@ class LockScreenActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // Closed after unlocking (closed == true) or previewing: never leave the guard behind.
+        if (closed || preview) HoislyLockGuard.release()
         handler.removeCallbacks(closeRunnable)
         ScreenStateController.removeListener(screenListener)
         super.onDestroy()
@@ -234,6 +246,8 @@ class LockScreenActivity : ComponentActivity() {
 
     /** The secure camera works over the keyguard; the normal camera and the standard capture screen are fallbacks. */
     private fun openCamera() {
+        // The secure camera is part of the lock screen: let it show above the guard.
+        HoislyLockGuard.allowNextWindow()
         val attempts = listOf(
             Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE),
             Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),

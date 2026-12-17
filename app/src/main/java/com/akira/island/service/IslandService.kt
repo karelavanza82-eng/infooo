@@ -879,6 +879,14 @@ class IslandService : ShadeService() {
         val pkg = event.packageName?.toString() ?: return
         // Шторка, клавиатура и сам остров не меняют «открытое приложение»
         val cls = event.className?.toString().orEmpty()
+        // Hoisly lock screen: Recent apps, Home and other apps are sent straight back until the lock is passed.
+        if (com.hoisly.launcher.lockscreen.HoislyLockGuard.engaged &&
+            getSystemService(PowerManager::class.java)?.isInteractive == true &&
+            com.hoisly.launcher.lockscreen.HoislyLockGuard.shouldBounce(this, pkg, cls, IslandBus.calls.value.isNotEmpty())
+        ) {
+            com.hoisly.launcher.lockscreen.HoislyLockGuard.bounce(this)
+            return
+        }
         if (pkg == "com.android.systemui" || isKeyboard(pkg, cls)) return
         // Окно оплаты из сервисов Google (поднесли телефон к терминалу) — не «открытое приложение»
         if (pkg == PayMonitor.GMS && "tapandpay" in cls.lowercase()) {

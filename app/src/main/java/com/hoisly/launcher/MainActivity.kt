@@ -233,6 +233,10 @@ class MainActivity : ComponentActivity(), LauncherActions {
 
     override fun onResume() {
         super.onResume()
+        // Home pressed while the Hoisly lock is still up: straight back to the lock screen, before Home draws.
+        if (com.hoisly.launcher.lockscreen.HoislyLockGuard.engaged) {
+            com.hoisly.launcher.lockscreen.HoislyLockGuard.bounce(this)
+        }
         com.hoisly.launcher.controlcenter.A11yKeeper.ensure(this)
         applyStatusBarVisibility(hidden = vm.editMode.value)
         // Android 12: the language was changed in settings while the home screen was paused.

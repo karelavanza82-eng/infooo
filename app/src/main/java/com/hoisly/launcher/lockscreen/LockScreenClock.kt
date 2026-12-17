@@ -90,7 +90,10 @@ fun GlassClock(
     val prismalOn = (prismal || klck) && !aod && Build.VERSION.SDK_INT >= 33
     val glassLayer = rememberGraphicsLayer()
     val typeface = rememberClockTypeface(fontRes)
-    val outline = remember(text, typeface, weight) { clockOutline(typeface, text, weight) }
+    // The default lock-screen font is replaced by the newest clock (own glyph paths + silver glass relief);
+    // the other fonts the user can pick keep their own digits.
+    val newClock = fontRes == R.font.hoisly_lock_clock
+    val outline = remember(text, typeface, weight, newClock) { clockOutline(typeface, text, weight, newClock) }
     val b = brightness.coerceIn(0f, 1f)
     // The same decision the rest of Hoisly uses: Liquid only when asked for AND supported, else Frosted.
     val globalStyle = LocalGlassStyle.current
@@ -133,13 +136,17 @@ fun GlassClock(
                     val bevelWidth = 2.2.dp.toPx()
                     // The glyph path and the relief bitmap do not depend on the colour, so dragging a colour slider
                     // (which redraws this every frame) only repaints the cheap fill below and never rebuilds them.
-                    val key = ReliefKey(outline.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod, prismalOn, klck)
+                    val key = ReliefKey(outline.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod, prismalOn, klck, newClock)
                     if (cache.key != key) {
                         val glyph = Path(outline.first).apply {
                             transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) })
                         }
                         cache.clip = glyph.asComposePath()
-                        cache.relief = (if (klck && !aod) klckEdgeOverlay(glyph, w, h, pad, 1.4.dp.toPx()) else bevelOverlay(glyph, w, h, pad, bevelWidth, liquid, b)).asImageBitmap()
+                        cache.relief = (when {
+                            klck && !aod && newClock -> ClockGlassRelief.render(glyph, w, h, pad, (scaleX + scaleY) / 2f)
+                            klck && !aod -> klckEdgeOverlay(glyph, w, h, pad, 1.4.dp.toPx())
+                            else -> bevelOverlay(glyph, w, h, pad, bevelWidth, liquid, b)
+                        }).asImageBitmap()
                         cache.effect = if (prismalOn) {
                             runCatching {
                                 prismalGlyphEffect(
@@ -181,7 +188,7 @@ fun GlassClock(
                                 }
                                 drawLayer(glassLayer)
                             }
-                            drawPath(
+                            if (!newClock) drawPath(
                                 clip,
                                 Brush.verticalGradient(
                                     0f to ink.copy(alpha = (top * strength).coerceAtMost(1f)),
@@ -213,6 +220,8 @@ fun GlassClock(
                             }
                         }
                         drawImage(relief, topLeft = Offset(-pad.toFloat(), -pad.toFloat()))
+                        // New clock: a picked colour tints the silver glass (cheap overlay, so the colour slider never rebuilds the relief).
+                        if (newClock && klck && !aod && custom != null) drawPath(clip, custom.copy(alpha = 0.5f))
                     }
                 }
                 // The numerals themselves are the glass: no rectangular plate is drawn around them. Only a thin
@@ -282,6 +291,7 @@ private const val CUSTOM_INK_ALPHA = 0.68f
 private data class ReliefKey(
     val outline: Path, val w: Int, val h: Int, val sx: Float, val sy: Float, val dx: Float, val dy: Float,
     val liquid: Boolean, val b: Float, val aod: Boolean, val prismal: Boolean = false, val klck: Boolean = false,
+    val newClock: Boolean = false,
 )
 
 private class ClockReliefCache {
@@ -357,7 +367,8 @@ private fun rememberClockTypeface(fontRes: Int): android.graphics.Typeface {
  * above 0 the outline is grown by a stroked copy of itself (union), below 0 it is eroded (difference), so the SAME
  * font is used and nothing but the boldness changes.
  */
-internal fun clockOutline(typeface: android.graphics.Typeface, text: String, weight: Float): Pair<Path, RectF> {
+internal fun clockOutline(typeface: android.graphics.Typeface, text: String, weight: Float, newClock: Boolean = false): Pair<Path, RectF> {
+    if (newClock) return ClockGlassRelief.outline(text, weight)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.typeface = typeface
         textSize = 1000f
@@ -391,8 +402,9 @@ private const val CLOCK_THIN_HALF_STROKE = 8f
 @Composable
 fun rememberClockInk(text: String, fontRes: Int, weight: Float): Pair<Float, Float> {
     val typeface = rememberClockTypeface(fontRes)
-    return remember(text, typeface, weight) {
-        val bounds = clockOutline(typeface, text, weight).second
+    val newClock = fontRes == R.font.hoisly_lock_clock
+    return remember(text, typeface, weight, newClock) {
+        val bounds = clockOutline(typeface, text, weight, newClock).second
         bounds.width() to bounds.height()
     }
 }

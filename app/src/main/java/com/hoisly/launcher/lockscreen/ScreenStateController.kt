@@ -101,8 +101,15 @@ object ScreenStateController {
         // and an unlocked phone (for example mid-game) must never get the lock screen on top.
         if (requireLocked && !snapshot(app).keyguardLocked) return false
         if (!shouldShow(app)) return false
-        return launch(app)
+        // From this moment nothing else may take the screen until the lock rules are completed.
+        HoislyLockGuard.engage()
+        val started = launch(app)
+        if (!started) HoislyLockGuard.release()
+        return started
     }
+
+    /** Brings the lock screen back to the front immediately (guard bounce). No visibility check, no delay. */
+    fun relaunch(context: Context): Boolean = launch(context.applicationContext)
 
     private fun shouldShow(app: Context): Boolean {
         LockScreenPreferences.init(app)
@@ -125,6 +132,7 @@ object ScreenStateController {
             Intent.ACTION_SCREEN_OFF -> {
                 cancelRecheck()
                 LockScreenPreferences.sessionActive = false
+                HoislyLockGuard.release()
                 // Decode the wallpaper now so the first frame after SCREEN_ON is not a black window.
                 LockWallpaperCache.preload(app)
                 listeners.forEach { it.onScreenOff() }
@@ -134,6 +142,8 @@ object ScreenStateController {
             Intent.ACTION_USER_PRESENT -> {
                 cancelRecheck()
                 LockScreenPreferences.sessionActive = false
+                // Android's keyguard was dismissed (for example by its own PIN): never leave the guard engaged then.
+                HoislyLockGuard.release()
                 listeners.forEach { it.onUnlocked() }
                 // Keep the cache only while it can be needed again; the Activity clears it on close too.
                 if (!LockScreenPreferences.visible) LockWallpaperCache.clear()
