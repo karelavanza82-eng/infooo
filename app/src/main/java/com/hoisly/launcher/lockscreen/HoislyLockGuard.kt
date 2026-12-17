@@ -28,6 +28,12 @@ object HoislyLockGuard {
     private var allowedPkg: String? = null
     private val bounces = ArrayDeque<Long>()
 
+    /** Paket galeri / pemilih file yang boleh tampil selama pengguna memilih wallpaper. */
+    @Volatile var pickerPackages: Set<String> = emptySet()
+
+    /** Notifikasi yang diketuk di lockscreen: dibuka setelah kunci selesai dibuka. */
+    @Volatile var pendingNotification: android.app.PendingIntent? = null
+
     private const val ARM_WINDOW_MS = 3_000L
     private const val MAX_BOUNCES = 12
     private const val BOUNCE_SPAN_MS = 4_000L
@@ -43,6 +49,7 @@ object HoislyLockGuard {
     fun release() {
         engaged = false
         lockOnTop = false
+        pickerPackages = emptySet()
         allowedPkg = null
         armedUntil = 0L
         bounces.clear()
@@ -70,6 +77,7 @@ object HoislyLockGuard {
     fun shouldBounce(context: Context, pkg: String, cls: String, callActive: Boolean): Boolean {
         if (!engaged) return false
         if (callActive) return false
+        if (pkg in pickerPackages) return false
         val own = context.packageName
         if (pkg == own) {
             // Jendela overlay Hoisly sendiri (bukan Activity) diabaikan. Lockscreen dan layar bantunya aman; Home tidak.

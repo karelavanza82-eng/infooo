@@ -29,6 +29,8 @@ object ScreenStateController {
     /** Gap before the single re-check when the keyguard flag was not up yet at SCREEN_ON. */
     private const val RECHECK_DELAY_MS = 0L
 
+    private const val PRELAUNCH_DELAY_MS = 500L
+
     /** Snapshot of the device at one moment. */
     data class State(val interactive: Boolean, val keyguardLocked: Boolean)
 
@@ -127,7 +129,9 @@ object ScreenStateController {
     private fun handle(app: Context, action: String?) {
         when (action) {
             Intent.ACTION_SCREEN_ON -> {
-                if (!showIfNeeded(app)) scheduleRecheck(app)
+                // Sudah dimuat saat layar mati: cukup aktifkan penjaganya.
+                if (LockScreenPreferences.visible) HoislyLockGuard.engage()
+                else if (!showIfNeeded(app)) scheduleRecheck(app)
             }
             Intent.ACTION_SCREEN_OFF -> {
                 cancelRecheck()
@@ -136,6 +140,8 @@ object ScreenStateController {
                 // Decode the wallpaper now so the first frame after SCREEN_ON is not a black window.
                 LockWallpaperCache.preload(app)
                 listeners.forEach { it.onScreenOff() }
+                HoislyLockGuard.pendingNotification = null
+                schedulePrelaunch(app)
                 // The lock screen is NOT started while the screen is off: starting an activity then can light the
                 // screen by itself on several ROMs. It starts on SCREEN_ON, i.e. only after the user woke the phone.
             }
@@ -160,6 +166,23 @@ object ScreenStateController {
         }
         recheck = task
         handler.postDelayed(task, RECHECK_DELAY_MS)
+    }
+
+    /**
+     * Menyiapkan lockscreen selagi layar mati supaya sudah tergambar saat layar menyala. Activity tidak pernah
+     * menyalakan layar (setTurnScreenOn(false)). Dilewati saat ada panggilan.
+     */
+    private fun schedulePrelaunch(app: Context) {
+        val task = Runnable {
+            recheck = null
+            LockScreenPreferences.init(app)
+            val audio = app.getSystemService(android.media.AudioManager::class.java)
+            if (LockScreenPreferences.state.value.enabled && !snapshot(app).interactive &&
+                audio?.mode == android.media.AudioManager.MODE_NORMAL
+            ) launch(app)
+        }
+        recheck = task
+        handler.postDelayed(task, PRELAUNCH_DELAY_MS)
     }
 
     private fun cancelRecheck() {

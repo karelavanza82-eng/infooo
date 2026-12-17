@@ -184,7 +184,7 @@ fun LockFeed(
                         NotificationCard(
                             n,
                             compact = compact,
-                            onClick = if (i < 3) ({ if (spreadNow() < 0.5f && notifications.size > 1) onExpandedChange(true) else runCatching { n.contentIntent?.send() } }) else null,
+                            onClick = if (i < 3) ({ if (spreadNow() < 0.5f && notifications.size > 1) onExpandedChange(true) else openFromLock(n.contentIntent) }) else null,
                             // Text fades in only after the one-line peek label has faded out: never both at once.
                             contentAlpha = {
                                 val open = if (i == 0) 1f else ((spreadNow() - 0.25f) / 0.35f).coerceIn(0f, 1f)
@@ -299,7 +299,7 @@ fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: ((
     )
     Row(
         modifier.fillMaxWidth().then(cardSurface)
-            .clickable { if (onClick != null) onClick() else runCatching { item.contentIntent?.send() } }
+            .clickable { if (onClick != null) onClick() else openFromLock(item.contentIntent) }
             .graphicsLayer { alpha = contentAlpha() }
             .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 9.dp else 14.dp),
         verticalAlignment = Alignment.Top,
@@ -334,4 +334,11 @@ private fun relativeTime(time: Long): String {
         minutes < 6 * 60 -> "${minutes / 60}h ago"
         else -> SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(time))
     }
+}
+
+/** Saat masih terkunci, simpan dulu; dibuka oleh LockScreenActivity setelah usap / PIN. */
+private fun openFromLock(intent: android.app.PendingIntent?) {
+    if (intent == null) return
+    if (HoislyLockGuard.engaged) HoislyLockGuard.pendingNotification = intent
+    else runCatching { intent.send() }
 }

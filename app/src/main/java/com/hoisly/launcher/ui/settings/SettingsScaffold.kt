@@ -41,6 +41,7 @@ fun SettingsPage(
             onNavigateBack = onBack,
             navigateBackContentDescription = stringResource(R.string.action_back),
             actions = actions,
+            backgroundColor = androidx.compose.ui.graphics.Color.Black,
             content = content,
         )
     }

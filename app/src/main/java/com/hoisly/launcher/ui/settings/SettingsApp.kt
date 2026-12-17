@@ -78,6 +78,10 @@ fun SettingsApp(vm: SettingsViewModel, actions: SettingsActions, initialRoute: S
         transitionSpec = { pushTransition(isPush = targetState.size >= initialState.size) },
         label = "settingsNavigation",
     ) { current ->
+        // Every page paints its own opaque black, so the page sliding out/in never shows the wallpaper.
+        androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black),
+        ) {
         when (current.last()) {
             SettingsRoute.Main -> MainSettingsScreen(vm, actions, navigate)
             // The setup steps are transparent (the wallpaper is drawn once under the whole flow), so here the page
@@ -132,6 +136,7 @@ fun SettingsApp(vm: SettingsViewModel, actions: SettingsActions, initialRoute: S
             SettingsRoute.ControlCenter -> com.hoisly.launcher.controlcenter.ControlCenterAppearanceSettingsScreen(back)
             SettingsRoute.HomeSetups -> HomeSetupsScreen(vm, back)
             SettingsRoute.Keyboard -> KeyboardSettingsScreen(back)
+        }
         }
     }
     }

@@ -96,7 +96,7 @@ class SettingsActivity : ComponentActivity(), SettingsActions {
             androidx.compose.runtime.LaunchedEffect(wallpaperVersion) { vm.refreshGlassFor(wallpaperVersion) }
             CompositionLocalProvider(
                 LocalSettingsState provides settings,
-                LocalGlassSource provides glass,
+                LocalGlassSource provides null, // settings never sample the wallpaper
                 LocalIconLoader provides iconLoader,
                 LocalGlassStyle provides settings.glassStyle(),
                 LocalAccent provides AccentColors.resolve(settings.dynamicColor, iconLoader.wallpaperColor),

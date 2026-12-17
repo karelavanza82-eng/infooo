@@ -37,12 +37,18 @@ class WallpaperPickActivity : Activity() {
 
     private fun pick() {
         val get = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+        // Tanpa ini penjaga lockscreen menganggap galeri sebagai aplikasi lain dan langsung memantulkannya.
+        HoislyLockGuard.pickerPackages = packageManager.queryIntentActivities(get, 0).map { it.activityInfo.packageName }.toSet() +
+            setOf("android", "com.android.intentresolver", "com.android.documentsui", "com.google.android.documentsui",
+                "com.google.android.apps.photos", "com.google.android.providers.media.module", "com.android.providers.media.module",
+                "com.coloros.gallery3d", "com.oneplus.gallery", "com.miui.gallery", "com.sec.android.gallery3d", "com.transsion.gallery")
         @Suppress("DEPRECATION")
         runCatching { startActivityForResult(get, 1) }.onFailure { finish() }
     }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        HoislyLockGuard.pickerPackages = emptySet()
         val uri = data?.data
         if (resultCode != RESULT_OK || uri == null) { finish(); return }
         val app = applicationContext
@@ -63,6 +69,7 @@ class WallpaperPickActivity : Activity() {
 
     override fun onDestroy() {
         scope.cancel()
+        if (isFinishing) HoislyLockGuard.pickerPackages = emptySet()
         super.onDestroy()
     }
 

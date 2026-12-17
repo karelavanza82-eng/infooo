@@ -78,6 +78,7 @@ class LockScreenActivity : ComponentActivity() {
         LockScreenPreferences.sessionActive = false
         // A Spotify / TikTok shortcut was tapped: Android has just been unlocked, so open that app now.
         pendingApp?.let { app -> pendingApp = null; runCatching { startActivity(app) } }
+        HoislyLockGuard.pendingNotification?.let { n -> HoislyLockGuard.pendingNotification = null; runCatching { n.send() } }
         val settings = LauncherSettings.get(this).state.value
         UnlockHandoff.arm()
         unlockExit = UnlockExit(settings.unlockSpringPercent)
@@ -147,7 +148,8 @@ class LockScreenActivity : ComponentActivity() {
             if (preview) finishAndRemoveTask()
         }
         // A real lock (not the Settings preview) keeps the guard engaged until it is unlocked.
-        if (!preview) HoislyLockGuard.engage()
+        // Dimuat lebih awal saat layar masih mati: penjaga baru aktif saat layar menyala (alarm tidak terganggu).
+        if (!preview && ScreenStateController.snapshot(this).interactive) HoislyLockGuard.engage()
         // Defer camera discovery until the flashlight is requested; querying cameras during
         // lock-screen startup can noticeably delay first frame on vendor ROMs.
         // Once Android has really unlocked the device, this surface is no longer needed.
