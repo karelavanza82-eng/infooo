@@ -1559,7 +1559,8 @@ class StatusBarView(context: Context) : View(context) {
     /** Hiosly 5: traced from the Figma "Battery Indicator"; number + bolt are centred as one group. */
     private fun drawBattery5(canvas: Canvas, rect: RectF, percent: Int, charging: Boolean, narrow: Float) {
         val p = percent.coerceIn(0, 100)
-        val accent = accent5(p, charging)
+        // Tidak dicas: isi putih supaya angka hitam terbaca.
+        val accent = accent5(p, charging).let { if (!charging && it == color) Color.WHITE else it }
         val layer = canvas.saveLayer(rect.left - 1f, rect.top - 1f, rect.right + 1f, rect.bottom + 1f, null)
         val corner = min(u(12f), rect.width() / 2f) // same corner as Hoisly 3
         clip.reset()
@@ -1576,8 +1577,9 @@ class StatusBarView(context: Context) : View(context) {
         val textAlpha = (1f - narrow * 2.2f).coerceIn(0f, 1f)
         if (textAlpha > 0f) {
             val text = p.toString()
-            // Angka selalu putih solid (tidak tembus pandang).
+            // Solid: putih saat dicas, hitam saat tidak dicas.
             val paint = figmaTextPaint
+            paint.color = if (charging) Color.WHITE else Color.BLACK
             val oldType = paint.typeface
             paint.typeface = battery5Font
             // Same visible digit height as Hoisly 3, whatever the font.
@@ -1589,8 +1591,6 @@ class StatusBarView(context: Context) : View(context) {
             paint.getTextBounds("0", 0, 1, bounds)
             if (bounds.height() > 0) paint.textSize = size3 * wanted / bounds.height()
             paint.alpha = (255 * textAlpha).toInt()
-            // Isi baterai terang (putih): beri bayangan gelap supaya angka putih tetap terbaca.
-            if (ColorUtils.calculateLuminance(accent) > 0.6) paint.setShadowLayer(u(3f), 0f, 0f, Color.argb(200, 0, 0, 0))
             paint.getTextBounds(text, 0, text.length, bounds)
             val boltW = if (charging) u(12.4f) else 0f
             val gap = if (charging) u(7.6f) else 0f
@@ -1624,7 +1624,7 @@ class StatusBarView(context: Context) : View(context) {
             }
             canvas.restore()
             paint.typeface = oldType
-            paint.clearShadowLayer()
+            paint.color = Color.WHITE
         }
         canvas.restoreToCount(layer)
     }

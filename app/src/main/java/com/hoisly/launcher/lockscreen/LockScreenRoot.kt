@@ -230,6 +230,16 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val topInsetPx = WindowInsets.systemBars.getTop(LocalDensity.current)
     val feedGrowPx = (feedTopPx - topInsetPx - with(LocalDensity.current) { 4.dp.toPx() }).coerceAtLeast(0f)
     var musicFull by remember { mutableStateOf(false) }
+    // Musik: 0 = kapsul di bawah (bawaan), 1 = kartu di atas notifikasi.
+    val musicCard = remember { MusicCardState() }
+    val cardShown by remember { derivedStateOf { musicCard.t.value > 0.001f } }
+    DisposableEffect(Unit) {
+        val listener = object : ScreenStateController.Listener {
+            override fun onScreenOff() { musicFull = false; scope.launch { musicCard.t.snapTo(0f) } }
+        }
+        ScreenStateController.addListener(listener)
+        onDispose { ScreenStateController.removeListener(listener) }
+    }
     val musicT = remember { Animatable(0f) }
     var musicArtBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     var musicBlur by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
@@ -737,7 +747,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     )
                 }
                 LockFeed(
-                    media = if (prefs.showMusic) media else null,
+                    media = if (prefs.showMusic && (cardShown || preset != LockPreset.IOS_GLASS)) media else null,
+                    musicProgress = { if (preset == LockPreset.IOS_GLASS) musicCard.t.value else 1f },
                     notifications = if (prefs.showNotifications) notifications else emptyList(),
                     expanded = expanded,
                     notificationStyle = prefs.notificationStyle,
@@ -772,6 +783,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         showBattery = prefs.showWidgets,
                         widgetKind = prefs.lockWidgetKind,
                         onHomeBarDoubleTap = { if (exit == null && lift == 0f) editMode = true },
+                        center = {
+                            val item = if (prefs.showMusic) media else null
+                            if (item != null) LockMusicCapsule(
+                                item, musicCard,
+                                artAlpha = 1f - musicT.value,
+                                onArtBounds = { r -> if (!cardShown && musicT.value == 0f && r != musicArtBounds) musicArtBounds = r },
+                                onOpenFull = { musicFull = true },
+                            )
+                        },
                         onWidgetsBounds = { r -> if (r != widgetsBounds) widgetsBounds = r },
                         onShortcutsBounds = { r -> if (r != shortcutsBounds) shortcutsBounds = r },
                     )

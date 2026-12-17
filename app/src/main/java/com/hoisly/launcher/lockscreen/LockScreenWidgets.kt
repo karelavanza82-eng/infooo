@@ -401,6 +401,7 @@ fun LockBottomControls(
     /** Where the widget (left) and the shortcut / hello widget (right) are on screen, for the edit-mode frames. */
     onWidgetsBounds: (Rect) -> Unit = {},
     onShortcutsBounds: (Rect) -> Unit = {},
+    center: @Composable () -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
@@ -423,14 +424,7 @@ fun LockBottomControls(
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundGlassButton(R.drawable.lock_ic_flashlight, lit = torchOn, onClick = onTorch)
-            Row(
-                Modifier.weight(1f).clip(RoundedCornerShape(50)).clickable(onClick = onNotifications).padding(vertical = 10.dp),
-                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(Color.White))
-                Spacer(Modifier.width(6.dp))
-                Text("$notificationCount Notification", color = Color.White, style = TextStyle(fontFamily = LockSfBold, fontSize = 15.sp))
-            }
+            Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) { center() }
             RoundGlassButton(R.drawable.lock_ic_camera, lit = false, onClick = onCamera)
         }
         Spacer(Modifier.height(5.dp))

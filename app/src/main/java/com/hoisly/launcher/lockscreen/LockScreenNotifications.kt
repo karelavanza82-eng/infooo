@@ -113,6 +113,7 @@ fun LockFeed(
     notificationStyle: String = "glass",
     onMusicExpand: (() -> Unit)? = null,
     musicArtAlpha: Float = 1f,
+    musicProgress: () -> Float = { 1f },
     onMusicArtBounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
     /** null = no finger-follow (Notification Center): the deck animates [expanded] itself. */
     spreadProvider: (() -> Float)? = null,
@@ -175,7 +176,15 @@ fun LockFeed(
                 },
             ),
         content = {
-            if (media != null) Box {
+            if (media != null) Box(
+                Modifier.graphicsLayer {
+                    val t = musicProgress().coerceIn(0f, 1f)
+                    alpha = t
+                    translationY = (1f - t) * 140.dp.toPx()
+                    scaleX = 0.82f + 0.18f * t
+                    scaleY = 0.82f + 0.18f * t
+                },
+            ) {
                 LockMusicWidget(media, onArtClick = onMusicExpand, artAlpha = musicArtAlpha, onArtBounds = onMusicArtBounds)
             }
             notifications.forEachIndexed { i, n ->
@@ -194,8 +203,8 @@ fun LockFeed(
                         if (i > 0) PeekLabel(
                             n,
                             Modifier.align(Alignment.BottomStart).graphicsLayer {
-                                val closed = if (i < 3) (1f - spreadNow() * 4f).coerceIn(0f, 1f) else 0f
-                                alpha = maxOf(closed, (2f * deck.depth(i).floatValue - 1f).coerceIn(0f, 1f))
+                                // Tumpukan tertutup polos; label hanya untuk tumpukan saat daftar digulir.
+                                alpha = (2f * deck.depth(i).floatValue - 1f).coerceIn(0f, 1f)
                             },
                         )
                     }
@@ -221,13 +230,13 @@ fun LockFeed(
             val first = if (music) 1 else 0
             val count = items.size - first
             val frontH = if (count > 0) items[first].height else 0
-            val behind = (count - 1).coerceIn(0, 2)
+            val behind = (count - 1).coerceIn(0, 1)
             val stackTop = height - padBottom - frontH - behind * peek
             var natural = (if (total < height) height - total else 0) + padTop - scroll
             var covered = Float.NEGATIVE_INFINITY
             items.forEachIndexed { index, item ->
                 val rank = index - first
-                val r = rank.coerceIn(0, 2)
+                val r = rank.coerceIn(0, 1)
                 val stacked = when {
                     rank < 0 -> (if (count > 0) stackTop - gap - item.height else height - padBottom - item.height)
                     else -> stackTop + frontH + r * peek - item.height
@@ -260,7 +269,7 @@ fun LockFeed(
     }
 }
 
-private const val STACK_PEEK_DP = 19
+private const val STACK_PEEK_DP = 11
 
 /** The part of a card below [top]; what is above it is hidden behind the card in front. */
 private data class BelowShape(val top: Float) : Shape {
@@ -315,7 +324,7 @@ fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: ((
                     maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.width(6.dp))
-                Text(relativeTime(item.time), color = Color.White.copy(alpha = 0.6f), fontSize = if (compact) 12.sp else 13.sp)
+                Text(SimpleDateFormat("HH.mm", Locale.getDefault()).format(Date(item.time)), color = Color.White.copy(alpha = 0.6f), fontSize = if (compact) 12.sp else 13.sp)
             }
             val body = item.text.ifBlank { item.header }
             if (body.isNotBlank()) Text(body, color = Color.White.copy(alpha = 0.9f), fontSize = if (compact) 13.sp else 15.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
