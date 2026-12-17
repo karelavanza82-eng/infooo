@@ -87,7 +87,7 @@ fun GlassClock(
     /** true = the KLCK preset look (iOS 26 beta2 by Alan): pastel gradient colour + blur + a bright edge highlight. Only the lock-screen big clock sets this. */
     klck: Boolean = false,
 ) {
-    val prismalOn = prismal && !aod && !klck && Build.VERSION.SDK_INT >= 33
+    val prismalOn = (prismal || klck) && !aod && Build.VERSION.SDK_INT >= 33
     val glassLayer = rememberGraphicsLayer()
     val typeface = rememberClockTypeface(fontRes)
     val outline = remember(text, typeface, weight) { clockOutline(typeface, text, weight) }
@@ -107,7 +107,7 @@ fun GlassClock(
     // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
     // show up as a hard line on the numerals, so inside the clock the rim and refraction are switched off;
     // the bevel below is drawn along the real digit outline instead.
-    CompositionLocalProvider(LocalGlassStyle provides style.copy(edge = false, refraction = 0f)) {
+    CompositionLocalProvider(LocalGlassStyle provides style.copy(edge = false, refraction = 0f, blurStrength = if (klck) 0f else style.blurStrength)) {
         Spacer(
             modifier
                 .drawWithCache {
@@ -144,7 +144,7 @@ fun GlassClock(
                             runCatching {
                                 prismalGlyphEffect(
                                     lensMask(glyph, w, h, 6.dp.toPx()),
-                                    amount = 11.dp.toPx(), dispersion = 0.14f, saturation = 1.45f,
+                                    amount = (if (klck) 18 else 11).dp.toPx(), dispersion = 0.14f, saturation = if (klck) 1.15f else 1.45f,
                                 )
                             }.getOrNull()
                         } else null
@@ -168,10 +168,19 @@ fun GlassClock(
                             // resolution; the digits are a thin see-through fill on an anti-aliased path (no clipPath,
                             // which would leave jagged edges) plus the edge reflections from the relief bitmap.
                             val strength = lerp(0.85f, 1.15f, b)
-                            val top = if (silver) 0.80f else 0.46f
-                            val mid = if (silver) 0.62f else 0.24f
-                            val low = if (silver) 0.55f else 0.30f
+                            // Clear glass: the wallpaper shows through, the edges carry the shape.
+                            val top = if (silver) 0.20f else 0.12f
+                            val mid = if (silver) 0.09f else 0.05f
+                            val low = if (silver) 0.14f else 0.08f
                             val ink = custom ?: Color.White
+                            // Lens: the unblurred wallpaper, bent along the inside of every digit.
+                            if (prismalOn && effect != null) clipPath(clip) {
+                                glassLayer.renderEffect = effect.asComposeRenderEffect()
+                                glassLayer.record(this@onDrawWithContent, layoutDirection, IntSize(w, h)) {
+                                    this@onDrawWithContent.drawContent()
+                                }
+                                drawLayer(glassLayer)
+                            }
                             drawPath(
                                 clip,
                                 Brush.verticalGradient(
@@ -210,8 +219,8 @@ fun GlassClock(
                 // silver tint here (the colour is painted above, so it never depends on the glass renderer).
                 .then(
                     // The KLCK clock samples no backdrop at all (see above), so it stays sharp.
-                    if (aod || klck) Modifier
-                    else Modifier.glass(RoundedCornerShape(1.dp), tint = if (prismalOn) Color.White.copy(alpha = 0.06f) else if (silver) SilverMid.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.24f)),
+                    if (aod || (klck && !prismalOn)) Modifier
+                    else Modifier.glass(RoundedCornerShape(1.dp), tint = if (klck) Color.White.copy(alpha = 0.02f) else if (prismalOn) Color.White.copy(alpha = 0.06f) else if (silver) SilverMid.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.24f)),
                 ),
         )
     }
@@ -232,18 +241,28 @@ private fun klckEdgeOverlay(glyph: Path, w: Int, h: Int, pad: Int, bw: Float): B
         intArrayOf(argb(a), argb(b), argb(m), argb(d), argb(e)), floatArrayOf(0f, 0.3f, 0.52f, 0.74f, 1f),
         Shader.TileMode.CLAMP,
     )
-    // soft inner glow (its clipped border is covered by the anti-aliased lines drawn afterwards)
-    c.save(); c.clipPath(glyph)
-    p.strokeWidth = bw * 4f
-    p.maskFilter = BlurMaskFilter(bw * 1.6f, BlurMaskFilter.Blur.NORMAL)
-    p.shader = diagonal(0.34f, 0.08f, 0f, 0.05f, 0.24f)
+    // Soft inner rim. Masked with an anti-aliased fill: clipPath would leave jagged edges.
+    c.saveLayer(null, null)
+    p.strokeWidth = bw * 6f
+    p.maskFilter = BlurMaskFilter(bw * 1.4f, BlurMaskFilter.Blur.NORMAL)
+    p.shader = diagonal(0.55f, 0.18f, 0.06f, 0.14f, 0.42f)
     c.drawPath(glyph, p)
+    val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
+    val inside = Path().apply { addPath(glyph) }
+    c.saveLayer(null, mask)
+    c.drawPath(inside, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+    c.restore()
     c.restore()
     p.maskFilter = null
+    // dark hairline just outside, so the edge stays firm on bright wallpaper
+    p.shader = null
+    p.strokeWidth = bw * 1.6f
+    p.color = android.graphics.Color.argb(60, 0, 0, 0)
+    c.drawPath(glyph, p)
     // thin definition line
     p.shader = null
-    p.strokeWidth = bw * 0.6f
-    p.color = argb(0.50f)
+    p.strokeWidth = bw * 0.8f
+    p.color = argb(0.75f)
     c.drawPath(glyph, p)
     // light caught on the edge
     p.strokeWidth = bw

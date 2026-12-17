@@ -552,11 +552,12 @@ class StatusBarView(context: Context) : View(context) {
         val sSig = lerp(prefs.elementScale("signal", false), prefs.elementScale("signal", true), m)
 
         // ---- widths of every element
-        val bw = u(Metrics.BATT_W)
+        val figma = prefs.batteryStyle == 2
+        val bw = u(if (figma) Metrics.BATT_H * 1.92f else Metrics.BATT_W)
         val bh = u(Metrics.BATT_H)
-        val nubW = u(Metrics.NUB_W)
-        val nubH = u(Metrics.NUB_H)
-        val nubGap = u(Metrics.NUB_GAP)
+        val nubW = u(if (figma) Metrics.BATT_H * 0.115f else Metrics.NUB_W)
+        val nubH = u(if (figma) Metrics.BATT_H * 0.394f else Metrics.NUB_H)
+        val nubGap = u(if (figma) Metrics.BATT_H * 0.041f else Metrics.NUB_GAP)
         val boltW = if (st.charging && prefs.batteryStyle < 2) u(Metrics.BOLT_W) else 0f
         val boltGap = if (st.charging && prefs.batteryStyle < 2) u(Metrics.BOLT_GAP) else 0f
         val extras = nubGap + nubW + boltW + boltGap
@@ -644,7 +645,12 @@ class StatusBarView(context: Context) : View(context) {
                 if (nubAlpha > 0) {
                     shapePaint.style = Paint.Style.FILL
                     shapePaint.color = ColorUtils.setAlphaComponent(color, nubAlpha)
-                    canvas.drawRoundRect(nubLeft, cy - nubH / 2f, nubLeft + nubW, cy + nubH / 2f, nubW / 2f, nubW / 2f, shapePaint)
+                    if (figma) {
+                        // Half-round knob, green together with the pill while charging.
+                        if (st.charging) shapePaint.color = ColorUtils.setAlphaComponent(Color.rgb(53, 193, 89), (255 * (1f - a)).toInt())
+                        glyphRect.set(nubLeft - nubW, cy - nubH / 2f, nubLeft + nubW, cy + nubH / 2f)
+                        canvas.drawArc(glyphRect, -90f, 180f, true, shapePaint)
+                    } else canvas.drawRoundRect(nubLeft, cy - nubH / 2f, nubLeft + nubW, cy + nubH / 2f, nubW / 2f, nubW / 2f, shapePaint)
                 }
                 drawBatteryGlyph(canvas, body, st.batteryPercent, st.charging, a)
                 if (st.charging && prefs.batteryStyle < 2 && a < 0.6f) drawBolt(canvas, right - boltW, cy, 1f - a / 0.6f)
@@ -1340,94 +1346,27 @@ class StatusBarView(context: Context) : View(context) {
     }
 
     private fun drawWifi(canvas: Canvas, left: Float, cy: Float, level: Int) {
-        if (prefs.wifiStyle == 1) drawWifiIos(canvas, left + u(Metrics.WIFI_W) / 2f, cy, level)
-        else drawWifiGlyph(canvas, left, cy, level)
-    }
-
-    /**
-     * iOS reference Wi-Fi: two thick round-capped arcs over a fan whose lower tip is ROUNDED (not a sharp cone).
-     * All shapes are concentric on a centre lifted just above the glyph's bottom edge.
-     */
-    private fun drawWifiIos(canvas: Canvas, cx: Float, cy: Float, level: Int) {
-        val bottom = cy + u(Metrics.WIFI_H) / 2f
-        val stroke = u(6f)
-        val gap = u(3.8f)
-        val soften = u(5.2f)
-        val half = 46f
-        val centerY = bottom - soften / 2f
-        val wedgeR = u(13f)
-        val dim = ColorUtils.setAlphaComponent(color, Metrics.INACTIVE_ALPHA)
-        val start = 270f - half
-        val sweep = half * 2f
-
-        // Wedge a bit smaller: its tip is raised, its top edge (and the gap to the arcs) stays the same.
-        val r = wedgeR - soften
-        val tipY = centerY - soften / 2f
-        wifiRect.set(cx - r, tipY - r, cx + r, tipY + r)
-        wifiPath.reset()
-        wifiPath.moveTo(cx, tipY)
-        wifiPath.arcTo(wifiRect, start, sweep, false)
-        wifiPath.close()
-        shapePaint.style = Paint.Style.FILL_AND_STROKE
-        shapePaint.strokeWidth = soften
-        shapePaint.strokeJoin = Paint.Join.ROUND
-        shapePaint.color = if (level >= 1) color else dim
-        canvas.drawPath(wifiPath, shapePaint)
-
-        shapePaint.style = Paint.Style.STROKE
-        shapePaint.strokeCap = Paint.Cap.ROUND
-        shapePaint.strokeWidth = stroke
-        for (i in 1..2) {
-            val mid = wedgeR + gap * i + stroke * (i - 0.5f)
-            shapePaint.color = if (level >= i + 1) color else dim
-            wifiRect.set(cx - mid, centerY - mid, cx + mid, centerY + mid)
-            canvas.drawArc(wifiRect, start, sweep, false, shapePaint)
-        }
-        shapePaint.style = Paint.Style.FILL
-        shapePaint.strokeCap = Paint.Cap.BUTT
-        shapePaint.strokeJoin = Paint.Join.MITER
-        shapePaint.strokeWidth = 0f
-    }
-
-    /** Fan with a filled wedge and two thick round-capped arcs, all concentric on the bottom apex. */
-    private fun drawWifiGlyph(canvas: Canvas, left: Float, cy: Float, level: Int) {
         val cx = left + u(Metrics.WIFI_W) / 2f
         val apexY = cy + u(Metrics.WIFI_H) / 2f
-        val stroke = u(Metrics.WIFI_STROKE)
-        val gap = u(Metrics.WIFI_GAP)
-        val wedgeR = u(Metrics.WIFI_WEDGE)
+        val r = u(Metrics.WIFI_H)
         val dim = ColorUtils.setAlphaComponent(color, Metrics.INACTIVE_ALPHA)
-        val start = 270f - Metrics.WIFI_HALF_ANGLE
-        val sweep = Metrics.WIFI_HALF_ANGLE * 2f
-
-        // Wedge: slightly inset and stroked with a round join so the tip is softly rounded.
-        val soften = u(2.4f)
-        val r = wedgeR - soften
-        val tipY = apexY - soften / 2f
-        wifiRect.set(cx - r, tipY - r, cx + r, tipY + r)
-        wifiPath.reset()
-        wifiPath.moveTo(cx, tipY)
-        wifiPath.arcTo(wifiRect, start, sweep, false)
-        wifiPath.close()
-        shapePaint.style = Paint.Style.FILL_AND_STROKE
-        shapePaint.strokeWidth = soften
-        shapePaint.strokeJoin = Paint.Join.ROUND
-        shapePaint.color = if (level >= 1) color else dim
-        canvas.drawPath(wifiPath, shapePaint)
-
-        shapePaint.style = Paint.Style.STROKE
-        shapePaint.strokeCap = Paint.Cap.ROUND
-        shapePaint.strokeWidth = stroke
-        for (i in 1..2) {
-            val mid = wedgeR + gap * i + stroke * (i - 0.5f)
-            shapePaint.color = if (level >= i + 1) color else dim
-            wifiRect.set(cx - mid, apexY - mid, cx + mid, apexY + mid)
-            canvas.drawArc(wifiRect, start, sweep, false, shapePaint)
-        }
         shapePaint.style = Paint.Style.FILL
-        shapePaint.strokeCap = Paint.Cap.BUTT
-        shapePaint.strokeJoin = Paint.Join.MITER
-        shapePaint.strokeWidth = 0f
+        // inner / outer radius as fractions of the full height
+        val bands = floatArrayOf(0f, 0.26f, 0.33f, 0.51f, 0.58f, 0.76f, 0.83f, 1f)
+        for (i in 0..3) {
+            val inner = bands[i * 2] * r
+            val outer = bands[i * 2 + 1] * r
+            wifiPath.reset()
+            wifiRect.set(cx - outer, apexY - outer, cx + outer, apexY + outer)
+            wifiPath.arcTo(wifiRect, 224f, 92f, true)
+            if (inner > 0f) {
+                wifiRect.set(cx - inner, apexY - inner, cx + inner, apexY + inner)
+                wifiPath.arcTo(wifiRect, 316f, -92f, false)
+            } else wifiPath.lineTo(cx, apexY)
+            wifiPath.close()
+            shapePaint.color = if (level >= 1 && i <= level) color else dim
+            canvas.drawPath(wifiPath, shapePaint)
+        }
     }
 
     private val inkPath = Path()
@@ -1512,28 +1451,38 @@ class StatusBarView(context: Context) : View(context) {
         val textAlpha = (1f - narrow * 2.2f).coerceIn(0f, 1f)
         if (textAlpha > 0f) {
             val text = p.toString()
-            // Normal state (ink-coloured fill): cut-out text. Coloured states: white text.
             val paint = if (accent == color) batteryCutoutPaint else figmaTextPaint
-            paint.textSize = u(if (!charging) 30f else if (p >= 100) 22f else 28f)
+            val h = rect.height()
+            paint.typeface = font(700)
+            // Size the text so the digits are exactly 0.565 of the pill height.
+            paint.textSize = 100f
+            paint.textSize = 100f * h * 0.565f / inkBounds("0", paint).height()
+            val gap = if (charging) h * 0.216f else 0f
+            val boltW = if (charging) h * 0.346f else 0f
+            var ink = inkBounds(text, paint)
+            val room = rect.width() - h * 0.3f
+            val total = ink.width() + gap + boltW
+            if (total > room) { // "100"
+                paint.textSize *= (room - gap - boltW) / ink.width()
+                ink = inkBounds(text, paint)
+            }
             paint.alpha = (255 * textAlpha).toInt()
-            val ink = inkBounds(text, paint)
-            val boltW = if (charging) u(13f) else 0f
-            val gap = if (charging) u(2f) else 0f
-            val textW = ink.width()
-            val start = rect.centerX() - (textW + gap + boltW) / 2f
+            // The reference sits 0.03 h right of centre while charging; dead centre otherwise.
+            val start = rect.centerX() - (ink.width() + gap + boltW) / 2f + if (charging) h * 0.03f else 0f
             drawInk(canvas, start - ink.left, rect.centerY() - ink.centerY(), paint)
             paint.textAlign = Paint.Align.CENTER
             if (charging) {
-                val left = start + textW + gap
-                val top = rect.centerY() - u(12f)
-                val h = u(24f)
+                val left = start + ink.width() + gap
+                val bh = h * 0.532f
+                val top = rect.centerY() - bh / 2f
+                val pts = floatArrayOf(.72f, 0f, .02f, .53f, .07f, .59f, .43f, .59f, .23f, .97f, .32f, 1f,
+                    .98f, .47f, .93f, .41f, .57f, .41f, .77f, .04f)
                 boltWork.reset()
-                boltWork.moveTo(left + boltW * 0.68f, top)
-                boltWork.lineTo(left, top + h * 0.57f)
-                boltWork.lineTo(left + boltW * 0.45f, top + h * 0.57f)
-                boltWork.lineTo(left + boltW * 0.32f, top + h)
-                boltWork.lineTo(left + boltW, top + h * 0.43f)
-                boltWork.lineTo(left + boltW * 0.55f, top + h * 0.43f)
+                for (n in pts.indices step 2) {
+                    val x = left + pts[n] * boltW
+                    val y = top + pts[n + 1] * bh
+                    if (n == 0) boltWork.moveTo(x, y) else boltWork.lineTo(x, y)
+                }
                 boltWork.close()
                 shapePaint.color = ColorUtils.setAlphaComponent(Color.WHITE, (255 * textAlpha).toInt())
                 canvas.drawPath(boltWork, shapePaint)

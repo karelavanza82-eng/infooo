@@ -140,6 +140,23 @@ class NotifListener : NotificationListenerService() {
 object NotificationParser {
     private val icons = HashMap<String, ImageBitmap?>()
 
+    /** Visible texts of a custom notification layout, and whether it shows a running Chronometer. */
+    @Suppress("DEPRECATION")
+    private fun customViewEvidence(context: Context, n: Notification): Pair<List<String>, Boolean> {
+        val remote = n.bigContentView ?: n.contentView ?: return emptyList<String>() to false
+        val texts = ArrayList<String>()
+        var chronometer = false
+        fun walk(v: android.view.View) {
+            if (v.visibility != android.view.View.VISIBLE) return
+            if (v is android.widget.Chronometer) chronometer = true
+            if (v is android.widget.TextView) texts.add(v.text.toString())
+            v.contentDescription?.let { texts.add(it.toString()) }
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        runCatching { walk(remote.apply(context, android.widget.FrameLayout(context))) }
+        return texts to chronometer
+    }
+
     fun onPosted(context: Context, sbn: StatusBarNotification, initial: Boolean = false) {
         if (sbn.packageName == context.packageName) return
         val n = sbn.notification ?: return
@@ -211,15 +228,21 @@ object NotificationParser {
             Notification.EXTRA_INFO_TEXT, Notification.EXTRA_SUMMARY_TEXT)
             .mapNotNull { ex.getCharSequence(it)?.toString() } +
             ex.getCharSequenceArray(Notification.EXTRA_TEXT_LINES).orEmpty().map(CharSequence::toString)
+        // Many third-party recorders draw their own notification layout: the timer exists only inside it.
+        val label = appLabel(context, sbn.packageName).lowercase().replace(" ", "")
+        val screenApp = "screen" in label && "record" in label || "perekamlayar" in label
+        val maybeRecorder = screenApp || listOf("record", "rec.", "mobizen", "mvagent").any { it in sbn.packageName.lowercase() }
+        val custom = if (maybeRecorder) customViewEvidence(context, n) else emptyList<String>() to false
         val recordingElapsed = recordingTexts.firstNotNullOfOrNull { ClockScreenParser.find(it) }
             ?: ClockScreenParser.parse(title.trim())
+            ?: custom.first.firstNotNullOfOrNull { ClockScreenParser.find(it)?.takeIf { ms -> ms > 0 } }
         val recordingActions = n.actions.orEmpty().filter { it.actionIntent != null }
         val recordingPause = recordingActions.firstOrNull { isPauseRecordingAction(it.title?.toString().orEmpty()) }?.actionIntent
         val recordingResume = recordingActions.firstOrNull { isResumeRecordingAction(it.title?.toString().orEmpty()) }?.actionIntent
         val recordingStop = recordingActions.firstOrNull { isFinishRecordingAction(sbn.packageName, it.title?.toString().orEmpty()) }?.actionIntent
         val recording = classifyRecording(sbn.packageName, title,
-            recordingTexts.joinToString(" "), ongoing, recordingStop != null,
-            hasChronometer = ticking, hasElapsedTime = recordingElapsed != null,
+            (recordingTexts + custom.first).joinToString(" "), ongoing, recordingStop != null,
+            hasChronometer = ticking || custom.second, screenApp = screenApp, hasElapsedTime = recordingElapsed != null,
             hasPauseAction = recordingPause != null, hasResumeAction = recordingResume != null,
             foregroundService = n.flags and Notification.FLAG_FOREGROUND_SERVICE != 0, hasProgress = hasProgress,
             mediaNotification = isMedia,

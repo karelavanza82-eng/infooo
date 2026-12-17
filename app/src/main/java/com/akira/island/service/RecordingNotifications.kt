@@ -80,7 +80,7 @@ internal fun classifyRecording(
     pkg: String, title: String, text: String, ongoing: Boolean, hasStopAction: Boolean,
     hasChronometer: Boolean = false, hasElapsedTime: Boolean = false, hasPauseAction: Boolean = false,
     hasResumeAction: Boolean = false, foregroundService: Boolean = false, hasProgress: Boolean = false,
-    mediaNotification: Boolean = false, hasRecordingAction: Boolean = false,
+    mediaNotification: Boolean = false, hasRecordingAction: Boolean = false, screenApp: Boolean = false,
 ): RecordingMatch {
     val combined = "$title $text".normalized()
     if (finishedWords.any { it in combined }) return RecordingMatch()
@@ -89,7 +89,7 @@ internal fun classifyRecording(
         setOf("запись", "аудиозапись", "enregistrement", "rekaman", "録音", "녹음")
     val tapStop = recordWords && isStopRecordingAction(combined) &&
         listOf("tap", "touch", "нажм", "коснит", "tocar", "ketuk", "appuyez").any { it in combined }
-    val thirdParty = isThirdPartyScreenRecorder(pkg)
+    val thirdParty = isThirdPartyScreenRecorder(pkg) || screenApp && stockPrefixes.none { pkg.startsWith(it) }
     // An idle toolbar is not a recording unless a running timer or a pause button says otherwise.
     if (thirdParty && idleWords.any { it in combined } && !hasChronometer && !hasPauseAction && !hasResumeAction) return RecordingMatch()
     val knownScreen = thirdParty || pkg in screenRecorders && (pkg != "com.android.systemui" || recordWords)
