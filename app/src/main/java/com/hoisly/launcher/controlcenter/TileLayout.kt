@@ -44,6 +44,7 @@ object TileCatalog {
 
     fun create(id: String, ctx: Context): Tile? = when {
         id.startsWith(AppTile.PREFIX) -> AppTile(id.removePrefix(AppTile.PREFIX), ctx)
+        id.startsWith(AppShortcutTile.PREFIX) -> AppShortcutTile.parse(id)?.let { (pkg, sid) -> AppShortcutTile(pkg, sid, ctx) }
         else -> when (id) {
             "wifi" -> WifiTile()
             "bt" -> BluetoothTile()
@@ -95,7 +96,7 @@ object TileLayoutStore {
     }
 
     private fun loadSizes(ctx: Context): Map<String, Float> = prefs(ctx).getString("tile_sizes", null)?.split(";")?.mapNotNull { entry ->
-        val parts = entry.split(":", limit = 2); if (parts.size == 2) parts[0] to (parts[1].toFloatOrNull()?.coerceIn(0.75f, 1.35f) ?: 1f) else null
+        val cut = entry.lastIndexOf(':'); if (cut > 0) entry.substring(0, cut) to (entry.substring(cut + 1).toFloatOrNull()?.coerceIn(0.75f, 1.35f) ?: 1f) else null
     }?.toMap() ?: emptyMap()
 
     @Synchronized

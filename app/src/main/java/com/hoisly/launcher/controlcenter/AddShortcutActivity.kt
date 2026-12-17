@@ -28,6 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -110,13 +112,14 @@ private fun Content(pickRecorder: Boolean, onClose: () -> Unit) {
     var query by remember { mutableStateOf("") }
     val full = !pickRecorder && layout.grid.size >= TileLayoutStore.MAX_GRID
     val chosen = remember { mutableStateOf(RecorderChoice.get(ctx)) }
+    var expanded by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(if (pickRecorder) "Aplikasi Screen Recording" else "Tambah shortcut", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (pickRecorder) "Ikon tile tetap sama" else "${layout.grid.size} / ${TileLayoutStore.MAX_GRID} tile terpakai",
+                    if (pickRecorder) "Ikon tile selalu ikon bawaan Hiosly" else "${layout.grid.size} / ${TileLayoutStore.MAX_GRID} tile terpakai",
                     color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp),
                 )
             }
@@ -175,7 +178,11 @@ private fun Content(pickRecorder: Boolean, onClose: () -> Unit) {
                 items(shown, key = { it.pkg }) { app ->
                     val id = AppTile.PREFIX + app.pkg
                     val added = if (pickRecorder) chosen.value == app.pkg else id in layout.grid
-                    AppRowItem(app, added, enabled = pickRecorder || added || !full) {
+                    AppRowItem(
+                        app, added, enabled = pickRecorder || added || !full,
+                        open = expanded == app.pkg,
+                        onToggleShortcuts = { expanded = if (expanded == app.pkg) null else app.pkg },
+                    ) {
                         if (pickRecorder) { RecorderChoice.set(ctx, app.pkg); chosen.value = app.pkg; onClose(); return@AppRowItem }
                         val current = TileLayoutStore.layout(ctx).value
                         if (id in current.grid) {
@@ -184,6 +191,9 @@ private fun Content(pickRecorder: Boolean, onClose: () -> Unit) {
                             TileLayoutStore.save(ctx, current.copy(grid = current.grid + id))
                         }
                     }
+                    if (expanded == app.pkg) {
+                        ShortcutPicker(app.pkg, layout, full, pickRecorder, onClose)
+                    }
                 }
             }
         }
@@ -191,7 +201,11 @@ private fun Content(pickRecorder: Boolean, onClose: () -> Unit) {
 }
 
 @Composable
-private fun AppRowItem(app: AppRow, added: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun AppRowItem(
+    app: AppRow, added: Boolean, enabled: Boolean,
+    open: Boolean? = null, onToggleShortcuts: () -> Unit = {},
+    onClick: () -> Unit,
+) {
     val ctx = LocalContext.current
     val icon by produceState<ImageBitmap?>(null, app.pkg) {
         value = withContext(Dispatchers.IO) {
@@ -218,6 +232,16 @@ private fun AppRowItem(app: AppRow, added: Boolean, enabled: Boolean, onClick: (
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
         )
+        if (open != null) {
+            Row(
+                Modifier.padding(end = 10.dp).clip(RoundedCornerShape(18.dp)).clickable(onClick = onToggleShortcuts)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Pintasan", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+        }
         Box(
             Modifier.size(36.dp).glass(CircleShape, if (added) G.white else G.fill, com.hoisly.launcher.ui.glass.GlassProfile.SmallButton),
             contentAlignment = Alignment.Center,
@@ -226,6 +250,60 @@ private fun AppRowItem(app: AppRow, added: Boolean, enabled: Boolean, onClick: (
                 if (added) Icons.Rounded.Check else Icons.Rounded.Add, null,
                 tint = if (added) G.ink else Color.White, modifier = Modifier.size(20.dp),
             )
+        }
+    }
+}
+
+/** Daftar pintasan milik satu aplikasi (mis. "Mulai rekam"); ketuk satu untuk jadi tile bulat. */
+@Composable
+private fun ShortcutPicker(pkg: String, layout: TileLayout, full: Boolean, pickRecorder: Boolean = false, onClose: () -> Unit = {}) {
+    val ctx = LocalContext.current
+    val shortcuts by produceState<List<android.content.pm.ShortcutInfo>?>(null, pkg) {
+        value = withContext(Dispatchers.IO) { AppShortcutTile.listFor(ctx, pkg) }
+    }
+    val list = shortcuts
+    Column(Modifier.fillMaxWidth().padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        when {
+            list == null -> Text("Memuat pintasan…", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(8.dp))
+            list.isEmpty() -> Text(
+                if (AppShortcutTile.canRead(ctx)) "Aplikasi ini tidak punya pintasan."
+                else "Pintasan aplikasi hanya bisa dibaca kalau Hoisly jadi launcher utama. Ketuk aplikasinya langsung untuk membukanya.",
+                color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(8.dp),
+            )
+            else -> list.forEach { sc ->
+                val id = AppShortcutTile.idOf(pkg, sc.id)
+                val added = if (pickRecorder) RecorderChoice.shortcut(ctx) == sc.id && RecorderChoice.get(ctx) == pkg else id in layout.grid
+                val label = (sc.shortLabel ?: sc.longLabel)?.toString() ?: sc.id
+                val icon by produceState<ImageBitmap?>(null, sc.id) {
+                    value = withContext(Dispatchers.IO) {
+                        try {
+                            val la = ctx.getSystemService(android.content.pm.LauncherApps::class.java)
+                            la.getShortcutIconDrawable(sc, ctx.resources.displayMetrics.densityDpi)?.toBitmap(96, 96)?.asImageBitmap()
+                        } catch (_: Throwable) { null }
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().glassCard(20.dp)
+                        .clickable(enabled = pickRecorder || added || !full) {
+                            if (pickRecorder) { RecorderChoice.set(ctx, pkg, sc.id); onClose(); return@clickable }
+                            val current = TileLayoutStore.layout(ctx).value
+                            if (id in current.grid) TileLayoutStore.save(ctx, current.copy(grid = current.grid - id))
+                            else if (current.grid.size < TileLayoutStore.MAX_GRID) TileLayoutStore.save(ctx, current.copy(grid = current.grid + id))
+                        }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                        icon?.let { Image(it, null, modifier = Modifier.size(36.dp)) }
+                    }
+                    Text(
+                        label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                    )
+                    Icon(if (added) Icons.Rounded.Check else Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+            }
         }
     }
 }

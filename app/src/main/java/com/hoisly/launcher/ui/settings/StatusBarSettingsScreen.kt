@@ -506,7 +506,7 @@ private fun StyleChoiceRow(kind: IconKind, title: String, selected: Int, onSelec
         Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Box(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            (0..(when (kind) { IconKind.Battery -> 3; IconKind.Location, IconKind.Airplane -> 2; else -> 1 })).map { "Hiosly ${it + 1}" to it }.forEach { (label, style) ->
+            (0..(when (kind) { IconKind.Battery -> 4; IconKind.Location, IconKind.Airplane -> 2; else -> 1 })).map { "Hiosly ${it + 1}" to it }.forEach { (label, style) ->
                 val on = selected == style
                 Column(
                     Modifier.width(96.dp)

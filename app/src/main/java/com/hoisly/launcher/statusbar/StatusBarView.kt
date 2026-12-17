@@ -552,11 +552,12 @@ class StatusBarView(context: Context) : View(context) {
         val sSig = lerp(prefs.elementScale("signal", false), prefs.elementScale("signal", true), m)
 
         // ---- widths of every element
-        val bw = u(Metrics.BATT_W)
+        // Hiosly 5: Figma proportions (516 x 269), longer than the others.
+        val bw = u(if (prefs.batteryStyle == 4) Metrics.BATT5_W else Metrics.BATT_W)
         val bh = u(Metrics.BATT_H)
-        val nubW = u(Metrics.NUB_W)
+        val nubW = u(if (prefs.batteryStyle == 4) Metrics.NUB5_W else Metrics.NUB_W)
         val nubH = u(Metrics.NUB_H)
-        val nubGap = u(Metrics.NUB_GAP)
+        val nubGap = u(if (prefs.batteryStyle == 4) Metrics.NUB5_GAP else Metrics.NUB_GAP)
         val boltW = if (st.charging && prefs.batteryStyle < 2) u(Metrics.BOLT_W) else 0f
         val boltGap = if (st.charging && prefs.batteryStyle < 2) u(Metrics.BOLT_GAP) else 0f
         val extras = nubGap + nubW + boltW + boltGap
@@ -641,7 +642,9 @@ class StatusBarView(context: Context) : View(context) {
                 body.set(bodyLeft, cy - bh / 2f, bodyLeft + bodyW, cy + bh / 2f)
                 val nubLeft = body.right + nubGap * (1f - a)
                 val nubAlpha = (Metrics.NUB_ALPHA * (1f - a)).toInt()
-                if (nubAlpha > 0) {
+                if (prefs.batteryStyle == 4) {
+                    drawNub5(canvas, nubLeft, cy, nubW, st.batteryPercent, st.charging, 1f - a)
+                } else if (nubAlpha > 0) {
                     shapePaint.style = Paint.Style.FILL
                     shapePaint.color = ColorUtils.setAlphaComponent(color, nubAlpha)
                     canvas.drawRoundRect(nubLeft, cy - nubH / 2f, nubLeft + nubW, cy + nubH / 2f, nubW / 2f, nubW / 2f, shapePaint)
@@ -1429,6 +1432,7 @@ class StatusBarView(context: Context) : View(context) {
 
     /** [narrow] 0..1 is the first morph stage: the pill narrows toward a bar, its number fading out and the fill filling it. */
     private fun drawBatteryGlyph(canvas: Canvas, rect: RectF, percent: Int, charging: Boolean, narrow: Float = 0f) {
+        if (prefs.batteryStyle == 4) { drawBattery5(canvas, rect, percent, charging, narrow); return }
         if (prefs.batteryStyle == 3) { drawOutlineBattery(canvas, rect, percent, charging, narrow); return }
         if (prefs.batteryStyle == 2) { drawFigmaBattery(canvas, rect, percent, charging, narrow); return }
         val radius = min(u(Metrics.BATT_RADIUS), rect.width() / 2f)
@@ -1496,9 +1500,9 @@ class StatusBarView(context: Context) : View(context) {
             paint.getTextBounds(text, 0, text.length, bounds)
             val boltW = if (charging) u(13f) else 0f
             val gap = if (charging) u(2f) else 0f
-            val textW = paint.measureText(text)
+            val textW = bounds.width().toFloat()
             val start = rect.centerX() - (textW + gap + boltW) / 2f
-            canvas.drawText(text, start + textW / 2f, rect.centerY() + bounds.height() / 2f, paint)
+            canvas.drawText(text, start - bounds.left + paint.measureText(text) / 2f, rect.centerY() - bounds.exactCenterY(), paint)
             if (charging) {
                 val left = start + textW + gap
                 val top = rect.centerY() - u(12f)
@@ -1514,6 +1518,102 @@ class StatusBarView(context: Context) : View(context) {
                 shapePaint.color = ColorUtils.setAlphaComponent(Color.WHITE, (255 * textAlpha).toInt())
                 canvas.drawPath(boltWork, shapePaint)
             }
+        }
+        canvas.restoreToCount(layer)
+    }
+
+    /** Figma accent colour of the Hiosly 5 battery. */
+    private fun accent5(percent: Int, charging: Boolean): Int = when {
+        charging -> Color.rgb(53, 193, 89)
+        percent <= 20 -> Color.rgb(255, 56, 48)
+        state.powerSave -> Color.rgb(255, 196, 38)
+        else -> color
+    }
+
+    /** Half-round tip of Hiosly 5: green while charging, ink when full, grey otherwise. */
+    private fun drawNub5(canvas: Canvas, left: Float, cy: Float, w: Float, percent: Int, charging: Boolean, alpha: Float) {
+        val h = u(Metrics.NUB5_H)
+        val c = if (charging || percent >= 100) accent5(percent, charging) else Metrics.EMPTY_GRAY
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = ColorUtils.setAlphaComponent(c, (255 * alpha.coerceIn(0f, 1f)).toInt())
+        canvas.drawArc(left - w, cy - h / 2f, left + w, cy + h / 2f, -90f, 180f, true, shapePaint)
+    }
+
+    /** Rounded body with iOS-style continuous corners. */
+    private fun squircle(path: Path, r: RectF, radius: Float) {
+        val e = min(radius * 1.528f, min(r.width(), r.height()) / 2f)
+        val k = e * 0.36f
+        path.reset()
+        path.moveTo(r.left + e, r.top)
+        path.lineTo(r.right - e, r.top)
+        path.cubicTo(r.right - k, r.top, r.right, r.top + k, r.right, r.top + e)
+        path.lineTo(r.right, r.bottom - e)
+        path.cubicTo(r.right, r.bottom - k, r.right - k, r.bottom, r.right - e, r.bottom)
+        path.lineTo(r.left + e, r.bottom)
+        path.cubicTo(r.left + k, r.bottom, r.left, r.bottom - k, r.left, r.bottom - e)
+        path.lineTo(r.left, r.top + e)
+        path.cubicTo(r.left, r.top + k, r.left + k, r.top, r.left + e, r.top)
+        path.close()
+    }
+
+    /** Hiosly 5: traced from the Figma "Battery Indicator"; number + bolt are centred as one group. */
+    private fun drawBattery5(canvas: Canvas, rect: RectF, percent: Int, charging: Boolean, narrow: Float) {
+        val p = percent.coerceIn(0, 100)
+        val accent = accent5(p, charging)
+        val layer = canvas.saveLayer(rect.left - 1f, rect.top - 1f, rect.right + 1f, rect.bottom + 1f, null)
+        squircle(clip, rect, u(11f))
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = Metrics.EMPTY_GRAY
+        canvas.drawPath(clip, shapePaint)
+        canvas.save()
+        canvas.clipRect(rect.left, rect.top, rect.left + rect.width() * lerp(p / 100f, 1f, narrow), rect.bottom)
+        shapePaint.color = accent
+        canvas.drawPath(clip, shapePaint)
+        canvas.restore()
+
+        val textAlpha = (1f - narrow * 2.2f).coerceIn(0f, 1f)
+        if (textAlpha > 0f) {
+            val text = p.toString()
+            // Charging and normal: see-through digits. Red / yellow: white digits on the grey body.
+            val cut = charging || accent == color
+            val paint = if (cut) batteryCutoutPaint else figmaTextPaint
+            val oldType = paint.typeface
+            paint.typeface = battery5Font
+            paint.textSize = u(27.7f)
+            paint.alpha = (255 * textAlpha).toInt()
+            paint.getTextBounds(text, 0, text.length, bounds)
+            val boltW = if (charging) u(12.4f) else 0f
+            val gap = if (charging) u(7.6f) else 0f
+            val total = bounds.width() + gap + boltW
+            val start = rect.centerX() - total / 2f
+            val cy = rect.centerY()
+            canvas.save()
+            // "100" + bolt is wider than the body: shrink the whole group so it stays centred.
+            val fit = min(1f, (rect.width() - u(12f)) / total)
+            canvas.scale(fit, fit, rect.centerX(), cy)
+            canvas.drawText(text, start - bounds.left + paint.measureText(text) / 2f, cy - bounds.exactCenterY(), paint)
+            if (charging) {
+                val h = u(19.4f)
+                val l = start + bounds.width() + gap
+                val t = cy - h / 2f
+                fun x(f: Float) = l + boltW * f
+                fun y(f: Float) = t + h * f
+                boltWork.reset()
+                boltWork.moveTo(x(0.656f), y(0.014f))
+                boltWork.quadTo(x(0.80f), y(-0.03f), x(0.753f), y(0.048f))
+                boltWork.lineTo(x(0.538f), y(0.407f))
+                boltWork.lineTo(x(0.945f), y(0.412f))
+                boltWork.quadTo(x(1.03f), y(0.425f), x(0.978f), y(0.465f))
+                boltWork.lineTo(x(0.36f), y(0.958f))
+                boltWork.quadTo(x(0.21f), y(1.04f), x(0.244f), y(0.938f))
+                boltWork.lineTo(x(0.441f), y(0.586f))
+                boltWork.lineTo(x(0.045f), y(0.580f))
+                boltWork.quadTo(x(-0.03f), y(0.568f), x(0.015f), y(0.524f))
+                boltWork.close()
+                canvas.drawPath(boltWork, paint)
+            }
+            canvas.restore()
+            paint.typeface = oldType
         }
         canvas.restoreToCount(layer)
     }
@@ -1593,6 +1693,10 @@ class StatusBarView(context: Context) : View(context) {
     }
 
     /** Cached: loading a font resource inside onDraw ran on every frame and made scrolling stutter. */
+    private val battery5Font: Typeface by lazy {
+        androidx.core.content.res.ResourcesCompat.getFont(context, R.font.ios_sf_bold) ?: Typeface.DEFAULT_BOLD
+    }
+
     private fun font(weight: Int): Typeface = fontCache.getOrPut(weight) { loadFont(weight) }
 
     private fun loadFont(weight: Int): Typeface {
@@ -1667,6 +1771,10 @@ class StatusBarView(context: Context) : View(context) {
         const val BATT_RADIUS = 10f
         const val BATT_TEXT = 29f
         const val BATT_TEXT_3 = 22f
+        const val BATT5_W = 69f
+        const val NUB5_W = 4.15f
+        const val NUB5_H = 13.8f
+        const val NUB5_GAP = 1.5f
         const val NUB_W = 3.4f
         const val NUB_H = 8f
         const val NUB_GAP = 4f

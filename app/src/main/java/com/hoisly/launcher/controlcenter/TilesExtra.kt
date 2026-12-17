@@ -218,7 +218,9 @@ class AppTile(val pkg: String, ctx: Context) : Tile(PREFIX + pkg) {
         iconBitmap = info?.let { try { pm.getApplicationIcon(it).toBitmap(128, 128).asImageBitmap() } catch (_: Exception) { null } }
     }
 
-    override fun read(ctx: Context) = TileUi(id, label, Icons.Rounded.Apps, false, stateless = true, bitmap = iconBitmap)
+    override fun read(ctx: Context) =
+        if (RecorderChoice.get(ctx) == pkg) TileUi(id, "Screen Recording", IosIcons.ScreenRecord, false, stateless = true)
+        else TileUi(id, label, Icons.Rounded.Apps, false, stateless = true, bitmap = iconBitmap)
 
     override suspend fun click(host: TileHost): Boolean? {
         host.context.packageManager.getLaunchIntentForPackage(pkg)?.let { host.launch(it) }
@@ -231,6 +233,103 @@ class AppTile(val pkg: String, ctx: Context) : Tile(PREFIX + pkg) {
 
     companion object {
         const val PREFIX = "app:"
+    }
+}
+
+
+/**
+ * Pintasan di dalam sebuah aplikasi (mis. "Mulai rekam" milik aplikasi perekam), id "sc/<package>|<shortcutId>".
+ * Dibaca lewat LauncherApps, jadi hanya jalan kalau Hoisly jadi launcher utama. Kalau gagal, tap tetap
+ * membuka aplikasinya supaya tile tidak pernah mati.
+ */
+class AppShortcutTile(val pkg: String, val shortcutId: String, ctx: Context) : Tile(PREFIX + pkg + "|" + android.net.Uri.encode(shortcutId)) {
+    private val label: String
+    private val iconBitmap: ImageBitmap?
+
+    init {
+        val pm = ctx.packageManager
+        val info = try { pm.getApplicationInfo(pkg, 0) } catch (_: Exception) { null }
+        val sc = findShortcut(ctx, pkg, shortcutId)
+        label = (sc?.shortLabel ?: sc?.longLabel)?.toString()
+            ?: info?.let { pm.getApplicationLabel(it).toString() } ?: pkg
+        val la = ctx.getSystemService(android.content.pm.LauncherApps::class.java)
+        val dpi = ctx.resources.displayMetrics.densityDpi
+        iconBitmap = try {
+            (sc?.let { la?.getShortcutIconDrawable(it, dpi) } ?: info?.let { pm.getApplicationIcon(it) })
+                ?.toBitmap(128, 128)?.asImageBitmap()
+        } catch (_: Throwable) { null }
+    }
+
+    override fun read(ctx: Context) =
+        if (RecorderChoice.get(ctx) == pkg) TileUi(id, "Screen Recording", IosIcons.ScreenRecord, false, stateless = true)
+        else TileUi(id, label, Icons.Rounded.Apps, false, stateless = true, bitmap = iconBitmap)
+
+    override suspend fun click(host: TileHost): Boolean? {
+        val ctx = host.context
+        val la = ctx.getSystemService(android.content.pm.LauncherApps::class.java)
+        val sc = findShortcut(ctx, pkg, shortcutId)
+        if (la != null && sc != null && sc.isEnabled) {
+            host.collapse()
+            val ok = try { la.startShortcut(sc, null, null); true } catch (_: Throwable) { false }
+            if (ok) return null
+        }
+        ctx.packageManager.getLaunchIntentForPackage(pkg)?.let { host.launch(it) }
+        return null
+    }
+
+    override fun longClick(host: TileHost) = host.launch(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:$pkg")),
+    )
+
+    companion object {
+        /** Tanpa ':' ',' ';' karena karakter itu dipakai penyimpanan layout dan ukuran tile. */
+        const val PREFIX = "sc/"
+
+        fun idOf(pkg: String, shortcutId: String) = PREFIX + pkg + "|" + android.net.Uri.encode(shortcutId)
+
+        fun parse(id: String): Pair<String, String>? {
+            val body = id.removePrefix(PREFIX)
+            val i = body.indexOf('|')
+            if (i <= 0) return null
+            return body.substring(0, i) to android.net.Uri.decode(body.substring(i + 1))
+        }
+
+        fun findShortcut(ctx: Context, pkg: String, shortcutId: String): android.content.pm.ShortcutInfo? {
+            val la = ctx.getSystemService(android.content.pm.LauncherApps::class.java) ?: return null
+            return try {
+                if (!la.hasShortcutHostPermission()) return null
+                val q = android.content.pm.LauncherApps.ShortcutQuery()
+                    .setPackage(pkg)
+                    .setShortcutIds(listOf(shortcutId))
+                    .setQueryFlags(
+                        android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                            android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                            android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
+                    )
+                la.getShortcuts(q, android.os.Process.myUserHandle())?.firstOrNull()
+            } catch (_: Throwable) { null }
+        }
+
+        /** Semua pintasan sebuah aplikasi; kosong kalau Hoisly belum jadi launcher utama. */
+        fun listFor(ctx: Context, pkg: String): List<android.content.pm.ShortcutInfo> {
+            val la = ctx.getSystemService(android.content.pm.LauncherApps::class.java) ?: return emptyList()
+            return try {
+                if (!la.hasShortcutHostPermission()) return emptyList()
+                val q = android.content.pm.LauncherApps.ShortcutQuery()
+                    .setPackage(pkg)
+                    .setQueryFlags(
+                        android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                            android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                            android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
+                    )
+                la.getShortcuts(q, android.os.Process.myUserHandle()).orEmpty()
+                    .filter { it.isEnabled }.sortedBy { it.rank }
+            } catch (_: Throwable) { emptyList() }
+        }
+
+        fun canRead(ctx: Context): Boolean = try {
+            ctx.getSystemService(android.content.pm.LauncherApps::class.java)?.hasShortcutHostPermission() == true
+        } catch (_: Throwable) { false }
     }
 }
 

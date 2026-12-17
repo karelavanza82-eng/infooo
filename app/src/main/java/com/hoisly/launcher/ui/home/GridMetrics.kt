@@ -120,6 +120,22 @@ fun gridFrame(
     val fitHeight = if (labels) cellHeight - metrics.labelBlock else cellHeight
     val icon = min(metrics.iconSize, min(cellWidth - Tokens.MinIconGap, fitHeight))
         .coerceAtLeast(min(Tokens.MinIconSize, min(cellWidth, cellHeight)))
+    // Default row gap: columns use the same pitch as rows, and a big icon stops where the name still fits inside that
+    // gap, so icon-to-icon distance is the same sideways and downwards.
+    if (margins.rowGap == Tokens.GridRowGapDefault) {
+        val pitch = iosPitch
+        val minGap = if (metrics.showLabels) max(metrics.labelBlock, Tokens.MinIconGap) else Tokens.MinIconGap
+        val evenIcon = min(metrics.iconSize, pitch - minGap).coerceAtLeast(min(Tokens.MinIconSize, pitch))
+        val evenSide = max((width - pitch * grid.columns) / 2, 0.dp)
+        val spare = max(available - pitch * grid.rows, 0.dp)
+        val evenOffset = when (alignment) {
+            GridAlignment.Top -> 0.dp
+            GridAlignment.Center -> spare / 2
+            GridAlignment.Bottom -> spare
+        }
+        val named = metrics.showLabels && pitch - metrics.labelBlock >= Tokens.MinIconSize
+        return GridFrame(grid, evenSide, top + evenOffset, pitch, pitch, evenIcon, named)
+    }
     return GridFrame(grid, side, top + offset, cellWidth, cellHeight, icon, labels)
 }
 

@@ -67,12 +67,19 @@ class SilentTile : Tile("silent") {
 object RecorderChoice {
     private const val FILE = "tiles_ios"
     private const val KEY = "recorder_pkg"
+    private const val KEY_SC = "recorder_shortcut"
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     fun get(ctx: Context): String? =
-        ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, null)
+        prefs(ctx).getString(KEY, null)
             ?.takeIf { it.isNotBlank() && ctx.packageManager.getLaunchIntentForPackage(it) != null }
-    fun set(ctx: Context, pkg: String?) {
-        ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().apply {
-            if (pkg == null) remove(KEY) else putString(KEY, pkg)
+    /** Pintasan di dalam aplikasi perekam (mis. "Mulai rekam"), atau null kalau cukup membuka aplikasinya. */
+    fun shortcut(ctx: Context): String? = if (get(ctx) == null) null else prefs(ctx).getString(KEY_SC, null)?.takeIf { it.isNotBlank() }
+    fun set(ctx: Context, pkg: String?, shortcutId: String? = null) {
+        prefs(ctx).edit().apply {
+            if (pkg == null) { remove(KEY); remove(KEY_SC) } else {
+                putString(KEY, pkg)
+                if (shortcutId == null) remove(KEY_SC) else putString(KEY_SC, shortcutId)
+            }
         }.apply()
     }
 }
@@ -91,6 +98,14 @@ class ScreenRecordTile : Tile("screenrecord") {
     override suspend fun click(host: TileHost): Boolean? {
         val ctx = host.context
         RecorderChoice.get(ctx)?.let { pkg ->
+            RecorderChoice.shortcut(ctx)?.let { sid ->
+                val la = ctx.getSystemService(android.content.pm.LauncherApps::class.java)
+                val sc = AppShortcutTile.findShortcut(ctx, pkg, sid)
+                if (la != null && sc != null && sc.isEnabled) {
+                    host.collapse()
+                    if (try { la.startShortcut(sc, null, null); true } catch (_: Throwable) { false }) return null
+                }
+            }
             ctx.packageManager.getLaunchIntentForPackage(pkg)?.let {
                 host.launch(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return null
             }
