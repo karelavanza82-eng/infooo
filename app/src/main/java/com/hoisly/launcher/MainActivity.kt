@@ -201,16 +201,6 @@ class MainActivity : ComponentActivity(), LauncherActions {
         }
         WallpaperManager.getInstance(this)
             .addOnColorsChangedListener(wallpaperListener, Handler(Looper.getMainLooper()))
-        // If the nav bar shows up anyway (OEM quirk, not a user swipe peek), hide it again shortly after.
-        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets ->
-            if (vm.settings.state.value.hideNavigationBar &&
-                insets.isVisible(WindowInsetsCompat.Type.navigationBars())
-            ) {
-                wallpaperHandler.removeCallbacks(navReapply)
-                wallpaperHandler.postDelayed(navReapply, 2200L)
-            }
-            androidx.core.view.ViewCompat.onApplyWindowInsets(v, insets)
-        }
         trackTilt()
     }
 
@@ -299,31 +289,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
         if (hidden) controller.hide(WindowInsetsCompat.Type.statusBars())
         else controller.show(WindowInsetsCompat.Type.statusBars())
         // UI Lab: the navigation bar can be tucked away too; a swipe from the edge shows it for a moment.
-        val hideNav = vm.settings.state.value.hideNavigationBar
-        com.hoisly.launcher.statusbar.NavBarHider.applyWindow(window, hideNav)
-        syncSystemNavBar(hideNav)
-        // Xiaomi/HyperOS and some Transsion skins bring the bar back a moment later: apply again.
-        if (hideNav) {
-            wallpaperHandler.removeCallbacks(navReapply)
-            wallpaperHandler.postDelayed(navReapply, 400L)
-            wallpaperHandler.postDelayed(navReapply, 1500L)
-        }
-    }
-
-    private val navReapply = Runnable {
-        if (vm.settings.state.value.hideNavigationBar) {
-            com.hoisly.launcher.statusbar.NavBarHider.applyWindow(window, true)
-        }
-    }
-
-    /** OEM-level part (Xiaomi full-screen-gesture flag, Transsion gesture mode), off the main thread. */
-    private fun syncSystemNavBar(hide: Boolean) {
-        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val ok = com.hoisly.launcher.statusbar.NavBarHider.applySystem(applicationContext, hide)
-            if (hide && !ok && com.hoisly.launcher.statusbar.NavBarHider.oem() != com.hoisly.launcher.statusbar.NavBarHider.Oem.Other) {
-                android.util.Log.w("NavBarHider", "needs: " + com.hoisly.launcher.statusbar.NavBarHider.ADB_GRANT)
-            }
-        }
+        if (vm.settings.state.value.hideNavigationBar) controller.hide(WindowInsetsCompat.Type.navigationBars())
+        else controller.show(WindowInsetsCompat.Type.navigationBars())
     }
 
 
