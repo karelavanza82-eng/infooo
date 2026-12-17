@@ -1338,5 +1338,6 @@ private fun openShortcutApp(context: Context, packages: List<String>): Boolean {
         android.widget.Toast.makeText(context, "Aplikasi belum terpasang", android.widget.Toast.LENGTH_SHORT).show()
         return false
     }
-    return runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    val pkg = intent.component?.packageName ?: return false
+    return WallpaperPickActivity.openApp(context, pkg)
 }

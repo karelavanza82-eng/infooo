@@ -1561,7 +1561,9 @@ class StatusBarView(context: Context) : View(context) {
         val p = percent.coerceIn(0, 100)
         val accent = accent5(p, charging)
         val layer = canvas.saveLayer(rect.left - 1f, rect.top - 1f, rect.right + 1f, rect.bottom + 1f, null)
-        squircle(clip, rect, u(11f))
+        val corner = min(u(12f), rect.width() / 2f) // same corner as Hoisly 3
+        clip.reset()
+        clip.addRoundRect(rect, corner, corner, Path.Direction.CW)
         shapePaint.style = Paint.Style.FILL
         shapePaint.color = Metrics.EMPTY_GRAY
         canvas.drawPath(clip, shapePaint)
@@ -1579,7 +1581,14 @@ class StatusBarView(context: Context) : View(context) {
             val paint = if (cut) batteryCutoutPaint else figmaTextPaint
             val oldType = paint.typeface
             paint.typeface = battery5Font
-            paint.textSize = u(27.7f)
+            // Same visible digit height as Hoisly 3, whatever the font.
+            val size3 = u(if (!charging) 30f else if (p >= 100) 22f else 28f)
+            figmaTextPaint.textSize = size3
+            figmaTextPaint.getTextBounds("0", 0, 1, bounds)
+            val wanted = bounds.height()
+            paint.textSize = size3
+            paint.getTextBounds("0", 0, 1, bounds)
+            if (bounds.height() > 0) paint.textSize = size3 * wanted / bounds.height()
             paint.alpha = (255 * textAlpha).toInt()
             paint.getTextBounds(text, 0, text.length, bounds)
             val boltW = if (charging) u(12.4f) else 0f

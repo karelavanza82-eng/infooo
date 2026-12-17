@@ -182,13 +182,13 @@ private fun SuggestionsCard(apps: List<AppInfo>, callbacks: SearchCallbacks) {
         apps.chunked(SUGGESTIONS_ROW).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 row.forEach { app ->
-                    Column(Modifier.width(Tokens.IconSize + 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         TappableIcon(app, 62.dp, callbacks)
                         Spacer(Modifier.height(6.dp))
                         IconLabel(app.label)
                     }
                 }
-                repeat(SUGGESTIONS_ROW - row.size) { Spacer(Modifier.width(Tokens.IconSize + 16.dp)) }
+                repeat(SUGGESTIONS_ROW - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

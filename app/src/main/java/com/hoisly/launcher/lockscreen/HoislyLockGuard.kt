@@ -39,6 +39,14 @@ object HoislyLockGuard {
     private const val BOUNCE_SPAN_MS = 4_000L
     private const val RETRY_MS = 250L
 
+    /** App the user opened from a shortcut after unlocking: never bounced (cleared by [release], e.g. screen off). */
+    @Volatile private var userApp: String? = null
+
+    fun openByUser(pkg: String?) {
+        release()
+        userApp = pkg
+    }
+
     fun engage() {
         engaged = true
         allowedPkg = null
@@ -50,6 +58,7 @@ object HoislyLockGuard {
         engaged = false
         lockOnTop = false
         pickerPackages = emptySet()
+        userApp = null
         allowedPkg = null
         armedUntil = 0L
         bounces.clear()
@@ -77,7 +86,7 @@ object HoislyLockGuard {
     fun shouldBounce(context: Context, pkg: String, cls: String, callActive: Boolean): Boolean {
         if (!engaged) return false
         if (callActive) return false
-        if (pkg in pickerPackages) return false
+        if (pkg in pickerPackages || pkg == userApp) return false
         val own = context.packageName
         if (pkg == own) {
             // Jendela overlay Hoisly sendiri (bukan Activity) diabaikan. Lockscreen dan layar bantunya aman; Home tidak.

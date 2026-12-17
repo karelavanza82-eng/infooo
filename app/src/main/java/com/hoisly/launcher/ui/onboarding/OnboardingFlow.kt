@@ -4,13 +4,13 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
 import com.hoisly.launcher.ui.settings.SettingsActions
 import com.hoisly.launcher.ui.settings.SettingsViewModel
@@ -90,15 +91,8 @@ fun OnboardingFlow(vm: SettingsViewModel, actions: SettingsActions, mode: Onboar
     // On Hello and Language back is not handled: it leaves the app, the setup stays unfinished.
     BackHandler(enabled = previous != null) { go(previous) }
 
-    // The wallpaper stays bright while "hello" is written and deepens once there is text to read.
-    val dim by animateFloatAsState(
-        if (current == OnboardingStep.Hello) OnboardingStyle.DIM_HELLO else OnboardingStyle.DIM_STEPS,
-        tween(OnboardingStyle.DIM_MS),
-        label = "onboardingDim",
-    )
-
-    Box(Modifier.fillMaxSize()) {
-        OnboardingBackground(dim = { dim })
+    // Solid black: the wallpaper never shows through the setup.
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
         AnimatedContent(
             targetState = current,
             transitionSpec = { stepTransition(initialState, targetState) },

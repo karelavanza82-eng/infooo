@@ -36,6 +36,16 @@ class WallpaperPickActivity : Activity() {
     }
 
     private fun pick() {
+        if (target == TARGET_APP) {
+            val app = intent.getStringExtra(EXTRA_PACKAGE)
+            val launch = app?.let { packageManager.getLaunchIntentForPackage(it) }
+            if (launch != null) {
+                HoislyLockGuard.openByUser(app)
+                runCatching { startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+            finish()
+            return
+        }
         val get = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
         // Tanpa ini penjaga lockscreen menganggap galeri sebagai aplikasi lain dan langsung memantulkannya.
         HoislyLockGuard.pickerPackages = packageManager.queryIntentActivities(get, 0).map { it.activityInfo.packageName }.toSet() +
@@ -77,6 +87,16 @@ class WallpaperPickActivity : Activity() {
         private const val EXTRA_TARGET = "target"
         const val TARGET_LOCK = "lock"
         const val TARGET_NC = "nc"
+        private const val TARGET_APP = "app"
+        private const val EXTRA_PACKAGE = "package"
+
+        /** Unlocks first when needed, then opens [pkg] without the lock guard bouncing it. */
+        fun openApp(context: Context, pkg: String): Boolean = runCatching {
+            context.startActivity(
+                Intent(context, WallpaperPickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra(EXTRA_TARGET, TARGET_APP).putExtra(EXTRA_PACKAGE, pkg),
+            )
+        }.isSuccess
 
         fun start(context: Context, target: String, pickNew: Boolean) {
             if (!pickNew) {

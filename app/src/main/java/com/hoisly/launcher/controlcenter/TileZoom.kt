@@ -135,7 +135,7 @@ fun TileZoomOverlay(state: TileZoomState) {
         val narrow = req.kind == ZoomKind.Brightness || req.kind == ZoomKind.Volume
         val cardW = minOf(screenW * if (narrow) 0.72f else 0.88f, with(density) { (if (narrow) 320.dp else 360.dp).toPx() })
         val wantedH = when (req.kind) {
-            ZoomKind.Brightness, ZoomKind.Volume -> 560.dp
+            ZoomKind.Brightness, ZoomKind.Volume -> 430.dp
             ZoomKind.Media -> 580.dp   // the big (tall) music tile: artwork, title, seek bar, transport, volume
             ZoomKind.Tile -> when (tile?.id) { "bt", "wifi" -> 420.dp; "flashlight" -> 380.dp; else -> 300.dp }
         }
@@ -250,8 +250,8 @@ private fun ZoomPillButton(label: String, on: Boolean, onClick: () -> Unit) {
 
 /** Round switch with a label under it (and a small state line): the toggles under the big sliders in the reference video. */
 @Composable
-private fun ZoomToggle(label: String, on: Boolean, icon: ImageVector, sub: String? = null, onClick: () -> Unit) {
-    Column(Modifier.width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun ZoomToggle(label: String, on: Boolean, icon: ImageVector, sub: String? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.size(52.dp).glass(CircleShape, if (on) G.white else G.fillDeep, GlassProfile.Button)
                 .clickable(remember { MutableInteractionSource() }, null, onClick = onClick),
@@ -294,15 +294,15 @@ private fun ColumnScope.BrightnessBody(ctx: Context) {
     var dark by remember { mutableStateOf(darkTile.read(ctx).active) }
     var eye by remember { mutableStateOf(eyeTile.read(ctx).active) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        ZoomToggle("Dark Mode", dark, Icons.Rounded.Contrast) {
+        ZoomToggle("Dark Mode", dark, Icons.Rounded.Contrast, modifier = Modifier.weight(1f)) {
             val host = ShadeService.running ?: return@ZoomToggle
             scope.launch { darkTile.click(host); dark = darkTile.read(ctx).active }
         }
-        ZoomToggle("Eye Comfort", eye, Icons.Rounded.Visibility) {
+        ZoomToggle("Eye Comfort", eye, Icons.Rounded.Visibility, modifier = Modifier.weight(1f)) {
             val host = ShadeService.running ?: return@ZoomToggle
             scope.launch { eyeTile.click(host); eye = eyeTile.read(ctx).active }
         }
-        ZoomToggle("Adaptive Brightness", auto, Icons.Rounded.BrightnessAuto) {
+        ZoomToggle("Adaptive Brightness", auto, Icons.Rounded.BrightnessAuto, modifier = Modifier.weight(1f)) {
             auto = !auto; Brightness.setAuto(ctx, auto)
         }
     }
@@ -332,12 +332,13 @@ private fun ColumnScope.VolumeBody(ctx: Context) {
     val am = remember { ctx.getSystemService(android.media.AudioManager::class.java) }
     var ringer by remember { mutableStateOf(am.ringerMode) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        ZoomToggle("Media Output", false, Icons.Rounded.Cast, sub = "This Phone") {
+        ZoomToggle("Media Output", false, Icons.Rounded.Cast, sub = "This Phone", modifier = Modifier.weight(1f)) {
             ShadeService.running?.launch(settingsIntent(android.provider.Settings.Panel.ACTION_VOLUME))
         }
         ZoomToggle(
-            "Sound Mode", ringer != android.media.AudioManager.RINGER_MODE_NORMAL,
-            when (ringer) {
+            modifier = Modifier.weight(1f),
+            label = "Sound Mode", on = ringer != android.media.AudioManager.RINGER_MODE_NORMAL,
+            icon = when (ringer) {
                 android.media.AudioManager.RINGER_MODE_VIBRATE -> Icons.Rounded.Vibration
                 android.media.AudioManager.RINGER_MODE_SILENT -> Icons.Rounded.NotificationsOff
                 else -> Icons.Rounded.NotificationsActive
