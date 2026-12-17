@@ -185,6 +185,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     // Depth effect (manual): the clock's rectangle on screen and the transparent PNG the user picked.
     var clockBounds by remember { mutableStateOf(Rect.Zero) }
     val subjectLayer by rememberSubjectLayer()
+    val wakeZoom = rememberWakeZoom()
     val battery = rememberBattery(context)
     val preset = LockPreset.from(prefs.preset)
     val weather = rememberLockWeather()
@@ -547,7 +548,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     Image(
                         current, null,
                         Modifier.fillMaxSize().graphicsLayer {
-                            // The Lock Screen wallpaper stays exactly where it is while the sheet is swiped up / unlocked.
+                            // Diam saat diusap; hanya bergerak (zoom-out halus) saat layar baru menyala.
+                            scaleX = wakeZoom.value
+                            scaleY = wakeZoom.value
                         },
                         contentScale = ContentScale.Crop,
                         filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
@@ -695,6 +698,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             // so the digits never jump out of the depth effect.
                             visible = { true },
                             alpha = { 1f - musicT.value },
+                            zoom = { wakeZoom.value },
                         )) {
                         Box(
                             Modifier.fillMaxWidth().height(with(clockDensity) { maxOf(clockBaseHpx, clockSize.second).toDp() }).graphicsLayer {

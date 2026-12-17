@@ -55,6 +55,8 @@ internal fun Modifier.subjectInFront(
     visible: () -> Boolean,
     /** Fades the object together with the clock (e.g. while the full music player opens). */
     alpha: () -> Float = { 1f },
+    /** Ikut zoom wallpaper saat layar menyala supaya subjek depth tetap pas. */
+    zoom: () -> Float = { 1f },
 ): Modifier {
     val view = LocalView.current
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -71,7 +73,11 @@ internal fun Modifier.subjectInFront(
             translate(-origin.x, -origin.y + liftPx()) {
                 val screen = Rect(0f, 0f, w, h)
                 drawIntoCanvas { it.saveLayer(screen, Paint().apply { this.alpha = a }) }
+                val z = zoom()
+                drawContext.canvas.save()
+                drawContext.transform.scale(z, z, Offset(w / 2f, h / 2f))
                 drawImage(layer, dstOffset = IntOffset(((w - dw) / 2f).roundToInt(), ((h - dh) / 2f).roundToInt()), dstSize = IntSize(dw, dh))
+                drawContext.canvas.restore()
                 // Same dimming as over the wallpaper, only where the object has pixels.
                 drawRect(
                     Brush.verticalGradient(0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f), startY = 0f, endY = h),

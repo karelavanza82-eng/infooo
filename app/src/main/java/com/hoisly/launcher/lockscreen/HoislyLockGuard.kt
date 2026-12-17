@@ -94,6 +94,9 @@ object HoislyLockGuard {
             return !(cls.contains("lockscreen", ignoreCase = true) || cls.contains("PermissionsActivity"))
         }
         if (cls.contains("inputmethod", ignoreCase = true)) return false
+        // Rekam layar dari lockscreen: perekam dan dialog izinnya boleh tampil (tidak dipantulkan).
+        if (cls.endsWith("ScreenRecordActivity") || cls.contains("GrantPermissions") ||
+            cls.contains("MediaProjection") || isScreenRecorder(context, pkg)) return false
         if (pkg == "com.android.systemui") return looksLikeRecents(pkg, cls)
         // Dialog, toast, dan jendela melayang aplikasi lain bukan layar penuh: abaikan. Hanya Activity yang dipantulkan.
         if (!cls.endsWith("Activity")) return false
@@ -102,6 +105,19 @@ object HoislyLockGuard {
         if (allowedPkg == pkg) return false
         if (allowedPkg == null && now < armedUntil) { allowedPkg = pkg; return false }
         return true
+    }
+
+    private val recorderCache = HashMap<String, Boolean>()
+    private val recorderNames = listOf("screenrecord", "screen recorder", "screen record", "perekam layar", "rekam layar")
+
+    /** Dikenali dari nama paket atau nama aplikasi (mis. "Screen Recorder Unlimited"). */
+    private fun isScreenRecorder(context: Context, pkg: String): Boolean = recorderCache.getOrPut(pkg) {
+        val label = runCatching {
+            val pm = context.packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        }.getOrDefault("")
+        val text = "$pkg $label".lowercase()
+        recorderNames.any { it in text }
     }
 
     /** Kembali ke lockscreen sekarang juga. */

@@ -1576,9 +1576,8 @@ class StatusBarView(context: Context) : View(context) {
         val textAlpha = (1f - narrow * 2.2f).coerceIn(0f, 1f)
         if (textAlpha > 0f) {
             val text = p.toString()
-            // Charging and normal: see-through digits. Red / yellow: white digits on the grey body.
-            val cut = charging || accent == color
-            val paint = if (cut) batteryCutoutPaint else figmaTextPaint
+            // Angka selalu putih solid (tidak tembus pandang).
+            val paint = figmaTextPaint
             val oldType = paint.typeface
             paint.typeface = battery5Font
             // Same visible digit height as Hoisly 3, whatever the font.
@@ -1590,6 +1589,8 @@ class StatusBarView(context: Context) : View(context) {
             paint.getTextBounds("0", 0, 1, bounds)
             if (bounds.height() > 0) paint.textSize = size3 * wanted / bounds.height()
             paint.alpha = (255 * textAlpha).toInt()
+            // Isi baterai terang (putih): beri bayangan gelap supaya angka putih tetap terbaca.
+            if (ColorUtils.calculateLuminance(accent) > 0.6) paint.setShadowLayer(u(3f), 0f, 0f, Color.argb(200, 0, 0, 0))
             paint.getTextBounds(text, 0, text.length, bounds)
             val boltW = if (charging) u(12.4f) else 0f
             val gap = if (charging) u(7.6f) else 0f
@@ -1623,6 +1624,7 @@ class StatusBarView(context: Context) : View(context) {
             }
             canvas.restore()
             paint.typeface = oldType
+            paint.clearShadowLayer()
         }
         canvas.restoreToCount(layer)
     }
