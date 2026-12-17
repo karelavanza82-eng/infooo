@@ -283,8 +283,20 @@ private fun clockHandleCorner(clock: Rect, pad: Float, margin: Float, width: Flo
  * so the digits are only rebuilt ~20 times over the whole slider) and "Atur ulang jam".
  */
 @Composable
-internal fun LockClockPanelExtras(ink: Color, weight: Float, onWeightChange: (Float) -> Unit, onWeightDone: () -> Unit, onReset: () -> Unit) {
+internal fun LockClockPanelExtras(ink: Color, weight: Float, onWeightChange: (Float) -> Unit, onWeightDone: () -> Unit, onReset: () -> Unit, look: String = "glass", onLook: (String) -> Unit = {}) {
     Column(Modifier.fillMaxWidth()) {
+        Text("Gaya jam", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            listOf("glass" to "Kaca (preset)", "silver" to "Silver").forEach { (id, label) ->
+                val sel = id == look
+                Text(
+                    label, color = if (sel) Color(0xFF1C1C1E) else ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .background(if (sel) Color.White else ink.copy(alpha = 0.12f)).clickable { onLook(id) }.padding(vertical = 8.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Ketebalan angka jam", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text("Atur ulang", color = ink, fontSize = 14.sp, modifier = Modifier.clickable { onReset() }.padding(8.dp))

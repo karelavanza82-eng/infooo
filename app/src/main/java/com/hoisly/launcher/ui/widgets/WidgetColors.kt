@@ -99,7 +99,7 @@ internal object WidgetColors {
 
 /** iOS-style colour panel at the bottom of the home screen; tap outside to close. */
 @Composable
-internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, extra: (@Composable (Color) -> Unit)? = null, inline: Boolean = false, header: (@Composable (Color) -> Unit)? = null) {
+internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, extra: (@Composable (Color) -> Unit)? = null, inline: Boolean = false) {
     val id = forId ?: WidgetColors.editing ?: return
     val context = LocalContext.current
     val wallpaper = rememberWallpaperTint()
@@ -168,9 +168,6 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
                 Icon(Icons.Rounded.Colorize, "Ambil warna wallpaper", tint = ink,
                     modifier = Modifier.size(26.dp).clickable { pick(wallpaper) })
             }
-
-            // Extra block of the owner of the panel, right above the Terang / Gelap / Bawaan / Berwarna row.
-            header?.invoke(ink)
 
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                 val light = Color(0xFFF4F5F8)

@@ -1029,7 +1029,7 @@ private fun NotificationCenterContent(
             if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                 if (prefs.showDate) {
                     Box(Modifier.graphicsLayer(spreadFx).onGloballyPositioned { dateBounds = it.boundsInRoot() }) {
-                        LockDate(dateText, fontRes = R.font.hoisly_lock_date)
+                        LockDate(dateText, fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_date))
                     }
                     Spacer(Modifier.height(4.dp))
                 }
@@ -1038,14 +1038,14 @@ private fun NotificationCenterContent(
                         clock.text,
                         prefs.clockBrightness,
                         Modifier.fillMaxWidth().height(if (landscape) 96.dp else 124.dp).padding(vertical = 8.dp).graphicsLayer(spreadFx).then(clockModifier),
-                        fontRes = LockClockFonts.res(prefs.clockFont),
+                        fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock),
                         tint = ncClockColor,
                         weight = prefs.clockWeight,
-                        silver = false,
+                        silver = lockPrefs.clockLook == "silver",
                     )
                 } else {
                     // Same size, thickness and colour as the lock screen (edit mode there changes both).
-                    val ncFontId = LockClockFonts.res(prefs.clockFont)
+                    val ncFontId = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock)
                     val ncWeight = liveWeight ?: prefs.clockWeight
                     val ncStretch = liveStretch ?: (prefs.clockStretchX to prefs.clockStretchY)
                     val ncInk = rememberClockInk(clock.text, ncFontId, ncWeight)
@@ -1078,7 +1078,7 @@ private fun NotificationCenterContent(
                             tint = ncClockColor,
                             weight = ncWeight,
                             stretch = true,
-                            silver = false,
+                            silver = prefs.clockLook == "silver",
                             klck = true,
                         )
                     }
@@ -1234,15 +1234,12 @@ private fun NotificationCenterContent(
                     forId = ncColorId(target),
                     onClose = { panel = null },
                     inline = true,
-                    header = if (target == LOCK_CLOCK_COLOR_ID) ({ ink ->
-                        LockClockFontPicker(ink, ncLook.clockFont, clock.text) { id ->
-                            NotificationCenterPreferences.update(context) { it.copy(clockFont = id) }
-                        }
-                    }) else null,
                     extra = when (target) {
                         LOCK_CLOCK_COLOR_ID -> ({ ink ->
                             LockClockPanelExtras(
                                 ink = ink,
+                                look = ncLook.clockLook,
+                                onLook = { l -> NotificationCenterPreferences.update(context) { it.copy(clockLook = l) } },
                                 weight = liveWeight ?: ncLook.clockWeight,
                                 onWeightChange = { liveWeight = it },
                                 onWeightDone = {
@@ -1277,6 +1274,14 @@ private class NcClockInfo {
     var fit = 0f to 0f
     var size = 0f to 0f
     var max = 0f to 0f
+}
+
+private fun ncFontRes(id: String, fallback: Int): Int = when (id) {
+    "sf" -> R.font.lock_sf_ui
+    "rothe" -> R.font.lock_rothefight
+    "disclaimer" -> R.font.lock_disclaimer
+    "hy" -> R.font.lock_hywenhei
+    else -> fallback
 }
 
 // ------------------------------------------------------------------------------------------ actions

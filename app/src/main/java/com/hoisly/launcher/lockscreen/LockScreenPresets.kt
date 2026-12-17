@@ -200,8 +200,13 @@ private fun SideColumn(data: PresetData, modifier: Modifier = Modifier) {
     }
 }
 
-@Suppress("UNUSED_PARAMETER")
-private fun selectedLockFont(id: String, fallback: Int): Int = LockClockFonts.res(id)
+private fun selectedLockFont(id: String, fallback: Int): Int = when (id) {
+    "sf" -> R.font.lock_sf_ui
+    "rothe" -> R.font.lock_rothefight
+    "disclaimer" -> R.font.lock_disclaimer
+    "hy" -> R.font.lock_hywenhei
+    else -> fallback
+}
 
 // ------------------------------------------------------------------ header + bodies
 
@@ -217,7 +222,13 @@ fun PresetHeader(preset: LockPreset, dateText: String, onUnlock: () -> Unit, pre
         if (prefs.showDate) {
             Spacer(Modifier.height(8.dp))
             Text(dateText, color = color, maxLines = 1,
-                style = TextStyle(fontFamily = LockClockFonts.family(prefs.clockFont), fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
+                style = TextStyle(fontFamily = when (prefs.clockFont) {
+                    "sf" -> LockSfFont
+                    "rothe" -> LockRotheFont
+                    "disclaimer" -> LockDisclaimerFont
+                    "hy" -> LockHyFont
+                    else -> LockSfFont
+                }, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
         }
     }
 }

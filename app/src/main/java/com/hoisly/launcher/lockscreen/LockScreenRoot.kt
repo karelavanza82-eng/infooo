@@ -499,7 +499,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // Clock geometry. Default (stretch 1 x 1) = exactly the old look: the font's digits fitted into the default box.
             // The finger-resize stretches that ink in width / height; the thickness only changes the strokes of the same font.
             val clockDensity = LocalDensity.current
-            val clockFontRes = LockClockFonts.res(prefs.clockFont)
+            val clockFontRes = when (prefs.clockFont) {
+                "sf" -> R.font.lock_sf_ui
+                "rothe" -> R.font.lock_rothefight
+                "disclaimer" -> R.font.lock_disclaimer
+                "hy" -> R.font.lock_hywenhei
+                else -> R.font.hoisly_lock_clock
+            }
             val clockWeight = liveWeight ?: prefs.clockWeight
             val clockStretch = liveStretch ?: (prefs.clockStretchX to prefs.clockStretchY)
             // 24-hour format with a two-digit hour (01:55), as the lock screen clock already is.
@@ -648,7 +654,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             scaleY = 1f - 0.035f * t
                         }.onGloballyPositioned { c ->
                             val r = c.boundsInRoot(); if (r != dateBounds) dateBounds = r
-                        }, fontRes = R.font.hoisly_lock_date)
+                        }, fontRes = when (prefs.clockFont) {
+                            "sf" -> R.font.lock_sf_ui
+                            "rothe" -> R.font.lock_rothefight
+                            "disclaimer" -> R.font.lock_disclaimer
+                            "hy" -> R.font.lock_hywenhei
+                            else -> R.font.hoisly_lock_date
+                        })
                         Spacer(Modifier.height(4.dp))
                     }
                     if (prefs.clockStyle == "minimal") {
@@ -663,7 +675,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 scaleY = 1f - 0.045f * t
                             }
                                 .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
-                            fontRes = clockFontRes,
+                            fontRes = when (prefs.clockFont) {
+                                "sf" -> R.font.lock_sf_ui
+                                "rothe" -> R.font.lock_rothefight
+                                "disclaimer" -> R.font.lock_disclaimer
+                                "hy" -> R.font.lock_hywenhei
+                                else -> R.font.hoisly_lock_clock
+                            },
                             tint = lockClockTint(prefs.clockTint),
                         )
                     } else {
@@ -695,7 +713,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 stretch = true,
                                 // Lock-screen digits always use the crisp raised silver Liquid Glass finish.
                                 // This is independent from the Home glass mode and legacy clock-look toggle.
-                                silver = false,
+                                silver = prefs.clockLook == "silver",
                                 klck = true,
                             )
                         }
@@ -812,13 +830,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 WidgetColorPanel(
                     forId = LOCK_CLOCK_COLOR_ID,
                     onClose = { colorPanelOpen = false },
-                    header = { ink ->
-                        LockClockFontPicker(ink, prefs.clockFont, clock.text) { id ->
-                            LockScreenPreferences.update(context) { it.copy(clockFont = id) }
-                        }
-                    },
                     extra = { ink ->
                         LockClockPanelExtras(
+                            look = prefs.clockLook,
+                            onLook = { l -> LockScreenPreferences.update(context) { it.copy(clockLook = l) } },
                             ink = ink,
                             weight = clockWeight,
                             onWeightChange = { liveWeight = it },

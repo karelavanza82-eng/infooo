@@ -73,7 +73,7 @@ fun GlassClock(
     text: String,
     brightness: Float,
     modifier: Modifier = Modifier,
-    fontRes: Int = R.font.sfui_display_bold,
+    fontRes: Int = R.font.hoisly_lock_clock,
     tint: Color = Color.White,
     aod: Boolean = false,
     /** -1 = thinnest .. 0 = the font as it is .. 1 = boldest. Same typeface, only the outline is grown / eroded. */
@@ -92,8 +92,10 @@ fun GlassClock(
     val typeface = rememberClockTypeface(fontRes)
     // The default lock-screen font is replaced by the newest clock (own glyph paths + silver glass relief);
     // the other fonts the user can pick keep their own digits.
-    val newClock = false
-    val outline = remember(text, typeface, weight, newClock) { clockOutline(typeface, text, weight, newClock) }
+    val newClock = fontRes == R.font.hoisly_lock_clock
+    // Digit shapes: the old font digits (hoisly_lock_clock.otf) or the new own glyph paths. The new glass style stays either way.
+    val ownGlyphs = newClock && CLOCK_OWN_GLYPHS
+    val outline = remember(text, typeface, weight, ownGlyphs) { clockOutline(typeface, text, weight, ownGlyphs) }
     val b = brightness.coerceIn(0f, 1f)
     // The same decision the rest of Hoisly uses: Liquid only when asked for AND supported, else Frosted.
     val globalStyle = LocalGlassStyle.current
@@ -143,7 +145,12 @@ fun GlassClock(
                         }
                         cache.clip = glyph.asComposePath()
                         cache.relief = (when {
-                            klck && !aod && newClock -> ClockGlassRelief.render(glyph, w, h, pad, (scaleX + scaleY) / 2f)
+                            klck && !aod && newClock -> {
+                                // The relief (rim, shadow, glints) is sized in the new glyphs' design units (digit height 637).
+                                // The font digits are shorter (~450), so rescale to keep the glass look exactly the same.
+                                val unit = if (ownGlyphs) 1f else bounds.height() / CLOCK_DESIGN_HEIGHT
+                                ClockGlassRelief.render(glyph, w, h, pad, (scaleX + scaleY) / 2f * unit)
+                            }
                             klck && !aod -> klckEdgeOverlay(glyph, w, h, pad, 1.4.dp.toPx())
                             else -> bevelOverlay(glyph, w, h, pad, bevelWidth, liquid, b)
                         }).asImageBitmap()
@@ -394,6 +401,15 @@ internal fun clockOutline(typeface: android.graphics.Typeface, text: String, wei
     return path to bounds
 }
 
+/**
+ * false = the default lock clock keeps the old digits from the font file (hoisly_lock_clock.otf) but still gets the new silver glass look.
+ * true = the new own glyph paths (ClockGlyph).
+ */
+private const val CLOCK_OWN_GLYPHS = false
+
+/** Digit height of the new own glyphs in design units (ClockGlyph.DIGIT_HEIGHT). */
+private const val CLOCK_DESIGN_HEIGHT = 637f
+
 /** Half stroke (px at 1000 px text size) added / removed at full weight. The digit stems are about 22 px thick. */
 private const val CLOCK_BOLD_HALF_STROKE = 13f
 private const val CLOCK_THIN_HALF_STROKE = 8f
@@ -402,9 +418,9 @@ private const val CLOCK_THIN_HALF_STROKE = 8f
 @Composable
 fun rememberClockInk(text: String, fontRes: Int, weight: Float): Pair<Float, Float> {
     val typeface = rememberClockTypeface(fontRes)
-    val newClock = false
-    return remember(text, typeface, weight, newClock) {
-        val bounds = clockOutline(typeface, text, weight, newClock).second
+    val ownGlyphs = fontRes == R.font.hoisly_lock_clock && CLOCK_OWN_GLYPHS
+    return remember(text, typeface, weight, ownGlyphs) {
+        val bounds = clockOutline(typeface, text, weight, ownGlyphs).second
         bounds.width() to bounds.height()
     }
 }
