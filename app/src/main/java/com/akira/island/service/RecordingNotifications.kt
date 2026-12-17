@@ -26,6 +26,16 @@ private val screenRecorders = setOf("com.miui.screenrecorder", "com.coloros.scre
     "com.rsupport.mvagent", "com.duapps.recorder",
     "com.screenrecorder.recorder", "com.recorder.screenrecorder",
     "com.tianxingjian.screenshot", "com.mobizen", "com.sand.airdroid")
+/** Stock screen recorders are named above; any other package is recognised by its name or this short list. */
+private val thirdPartyIds = setOf("com.hecorat.screenrecorder.free", "com.rsupport.mvagent", "com.duapps.recorder",
+    "com.inshot.xrecorder", "videoeditor.videorecorder.screenrecorder")
+private val stockPrefixes = listOf("com.miui.", "com.coloros.", "com.oplus.", "com.samsung.", "com.huawei.",
+    "com.hihonor.", "com.transsion.", "com.hios.", "com.xos.", "com.android.")
+private fun isThirdPartyScreenRecorder(pkg: String) = stockPrefixes.none { pkg.startsWith(it) } &&
+    (pkg in thirdPartyIds || pkg.lowercase(Locale.ROOT).let { "screen" in it && "record" in it })
+/** Wording of the always-on toolbar notification many recorders keep while idle. */
+private val idleWords = listOf("start recording", "tap to record", "ready to record", "mulai merekam", "mulai rekam", "siap merekam")
+
 private val voiceRecorders = setOf("com.android.soundrecorder", "com.miui.soundrecorder", "com.coloros.soundrecorder",
     "com.oplus.soundrecorder", "com.sec.android.app.voicenote", "com.google.android.apps.recorder", "com.huawei.soundrecorder",
     "com.hihonor.soundrecorder", "com.android.bbksoundrecorder", "com.asus.soundrecorder", "com.transsion.soundrecorder",
@@ -79,7 +89,10 @@ internal fun classifyRecording(
         setOf("запись", "аудиозапись", "enregistrement", "rekaman", "録音", "녹음")
     val tapStop = recordWords && isStopRecordingAction(combined) &&
         listOf("tap", "touch", "нажм", "коснит", "tocar", "ketuk", "appuyez").any { it in combined }
-    val knownScreen = pkg in screenRecorders && (pkg != "com.android.systemui" || recordWords)
+    val thirdParty = isThirdPartyScreenRecorder(pkg)
+    // An idle toolbar is not a recording unless a running timer or a pause button says otherwise.
+    if (thirdParty && idleWords.any { it in combined } && !hasChronometer && !hasPauseAction && !hasResumeAction) return RecordingMatch()
+    val knownScreen = thirdParty || pkg in screenRecorders && (pkg != "com.android.systemui" || recordWords)
     val knownVoice = pkg in voiceRecorders
     val knownCamera = pkg in cameras
     val known = knownScreen || knownVoice || knownCamera
@@ -105,7 +118,7 @@ internal fun classifyRecording(
         // screen...") is recording even when none of its action buttons could be read: some OEM notifications
         // (the stock Android recorder included) don't always expose Stop/Pause in a form the heuristics above
         // can parse, but the known package plus its own wording is already conclusive on its own.
-        (knownScreen && recordWords && (ongoing || foregroundService))
+        (knownScreen && !thirdParty && recordWords && (ongoing || foregroundService))
     if (!recording) return RecordingMatch()
     val kind = when {
         knownScreen -> RecordingKind.SCREEN

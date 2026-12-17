@@ -1,5 +1,8 @@
 package com.hoisly.launcher.ui.widgets
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.gestures.detectTapGestures
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -40,6 +43,16 @@ internal const val LOCK_CLOCK_COLOR_ID = "lock_clock"
 internal const val LOCK_DATE_COLOR_ID = "lock_date"
 internal const val LOCK_WIDGET_COLOR_ID = "lock_widget"
 internal const val LOCK_SHORTCUT_COLOR_ID = "lock_shortcut"
+
+/** True inside the Notification Center: its elements may carry colours of their own. */
+internal val LocalNcColors = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+internal fun ncColorId(id: String) = "lock_nc_" + id.removePrefix("lock_")
+
+/** Picked colour of a lock element; in the Notification Center its own one first, else the lock screen's. */
+@Composable
+internal fun lockInk(id: String): Color? =
+    if (LocalNcColors.current) WidgetColors.text(ncColorId(id)) ?: WidgetColors.text(id) else WidgetColors.text(id)
 
 /** Lock-screen elements have no card, only their text / glyphs take a colour. */
 internal fun isLockColorId(id: String) = id.startsWith("lock_")
@@ -86,7 +99,7 @@ internal object WidgetColors {
 
 /** iOS-style colour panel at the bottom of the home screen; tap outside to close. */
 @Composable
-internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, extra: (@Composable (Color) -> Unit)? = null) {
+internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, extra: (@Composable (Color) -> Unit)? = null, inline: Boolean = false) {
     val id = forId ?: WidgetColors.editing ?: return
     val context = LocalContext.current
     val wallpaper = rememberWallpaperTint()
@@ -100,12 +113,7 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
         if (forId != null) onClose() else WidgetColors.editing = null
     }
 
-    Dialog(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            window?.setDimAmount(0f)
-            window?.setGravity(android.view.Gravity.BOTTOM)
-        }
+    val panel: @Composable () -> Unit = {
         val current = if (textTarget) WidgetColors.text(id) else WidgetColors.card(id)
         // Slider positions live here, so the hue is kept when the shade reaches black or white.
         val start = remember(id, textTarget) {
@@ -182,6 +190,21 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
             }
             // Extra rows of the owner of the panel (the lock-screen clock adds its thickness slider here).
             extra?.invoke(ink)
+        }
+    }
+    if (inline) {
+        // No Dialog window here: the Notification Center can live in an overlay window, where a Dialog cannot open.
+        Box(Modifier.fillMaxSize().pointerInput(id) { detectTapGestures { close() } }, contentAlignment = Alignment.BottomCenter) {
+            Box(Modifier.pointerInput(Unit) { detectTapGestures { } }) { panel() }
+        }
+    } else {
+        Dialog(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+            SideEffect {
+                window?.setDimAmount(0f)
+                window?.setGravity(android.view.Gravity.BOTTOM)
+            }
+            panel()
         }
     }
 }

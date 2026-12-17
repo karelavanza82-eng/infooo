@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.widgets.lockInk
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -276,7 +277,7 @@ private val TIKTOK_PACKAGES = listOf("com.ss.android.ugc.trill", "com.zhiliaoapp
 @Composable
 fun LockBatteryStrip(level: Int, charging: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val ink = WidgetColors.text(LOCK_WIDGET_COLOR_ID) ?: Color.White
+    val ink = lockInk(LOCK_WIDGET_COLOR_ID) ?: Color.White
     val name = remember { deviceTypeName(context) }
     val fraction = if (level < 0) 0f else (level / 100f).coerceIn(0f, 1f)
     val fill = when {
@@ -311,7 +312,7 @@ fun LockBatteryStrip(level: Int, charging: Boolean, modifier: Modifier = Modifie
  */
 @Composable
 fun LockRingWidget(kind: String, level: Int, charging: Boolean, modifier: Modifier = Modifier) {
-    val ink = WidgetColors.text(LOCK_WIDGET_COLOR_ID) ?: Color.White
+    val ink = lockInk(LOCK_WIDGET_COLOR_ID) ?: Color.White
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(kind) { while (true) { now = System.currentTimeMillis(); delay(30_000L) } }
     val (fraction, label) = remember(kind, level, now) {
@@ -357,7 +358,7 @@ fun LockAppShortcuts(
     app1: String = "",
     app2: String = "",
 ) {
-    val ink = WidgetColors.text(LOCK_SHORTCUT_COLOR_ID)
+    val ink = lockInk(LOCK_SHORTCUT_COLOR_ID)
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (app1.isBlank()) AppGlassButton(R.drawable.lock_ic_spotify, ink) { onOpen(SPOTIFY_PACKAGES) }
         else LockCustomAppButton(app1, 34.dp) { onOpen(listOf(app1)) }
@@ -411,7 +412,7 @@ fun LockBottomControls(
             else Spacer(Modifier)
             if (showHello) LockHelloWidget(
                 Modifier.padding(end = 4.dp, bottom = 2.dp).onGloballyPositioned { onShortcutsBounds(it.boundsInRoot()) },
-                color = WidgetColors.text(LOCK_SHORTCUT_COLOR_ID) ?: Color.White,
+                color = lockInk(LOCK_SHORTCUT_COLOR_ID) ?: Color.White,
             )
             else LockAppShortcuts(
                 onOpenApp,

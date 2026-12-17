@@ -1,5 +1,12 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.widgets.LOCK_SHORTCUT_COLOR_ID
+import com.hoisly.launcher.ui.widgets.LOCK_WIDGET_COLOR_ID
+import com.hoisly.launcher.ui.widgets.LOCK_DATE_COLOR_ID
+import com.hoisly.launcher.ui.widgets.WidgetColorPanel
+import com.hoisly.launcher.ui.widgets.ncColorId
+import com.hoisly.launcher.ui.widgets.lockInk
+import com.hoisly.launcher.ui.widgets.LocalNcColors
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -164,6 +171,8 @@ class NotificationCenterState(
 ) {
     var fraction by mutableFloatStateOf(0f)
         private set
+    /** Edit mode (double tap on the home bar): the close swipe is off meanwhile. */
+    var editing by mutableStateOf(false)
     /**
      * Opacity of the wallpaper "backdrop" that stays behind the sheet while it is put away (so Home's apps do not
      * show up the moment the sheet moves up). 1 while closing, then fades out once the sheet is completely away.
@@ -409,6 +418,7 @@ internal fun Modifier.notificationCenterPull(
 private fun Modifier.notificationCenterClose(state: NotificationCenterState, feed: NcFeedGuard): Modifier = pointerInput(state) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (state.editing) return@awaitEachGesture
         // A touch on the notification list while the list can still scroll up is the LIST's gesture (scrolling the
         // notifications). Closing only takes over where the list has nothing left to scroll (or outside the list).
         if (feed.listOwnsTouch(down.position)) return@awaitEachGesture
@@ -594,7 +604,7 @@ fun NotificationCenterHost(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    if (handleBack) BackHandler(enabled = visible) { state.close() }
+    if (handleBack) BackHandler(enabled = visible) { if (state.editing) state.editing = false else state.close() }
 
     // Wallpaper that stays behind the sheet while it is put away; Home's icons only appear (spring) once it is gone.
     if (backdropOn) NotificationCenterBackdrop(state, wallpaper)
@@ -732,6 +742,7 @@ private fun NotificationCenterSheet(
     // the pull, following the glass settings of Hoisly (Frosted / Liquid, tint, edge, refraction). They used to fall back
     // to a flat translucent tint while the sheet was see-through, which looked like plain transparency.
     val feedGuard = remember { NcFeedGuard() }
+    DisposableEffect(state) { onDispose { state.editing = false } }
     // The close swipe is attached OUTSIDE the translated layer on purpose. Inside it, pointer positions are measured in the
     // sheet's own (moving) space: the sheet moves -> the finger seems to move -> the sheet moves again... With the 1.8x close
     // gain that loop overshoots (jump, wobble, snap back open). Out here positions are screen-stable, like the Home pull.
@@ -825,7 +836,9 @@ private fun NotificationCenterSheet(
                 LocalGlassSource provides if (wallpaperOn) glassSource else null,
                 LocalGlassStyle provides if (wallpaperOn) glassStyle else glassStyle.copy(fallback = Color.Black.copy(alpha = .28f)),
             ) {
-                NotificationCenterContent(state, wallpaper, reveal, overlayMode, landscape, torchOn, onTorch, onCamera, onOpenApp, onClose, feedGuard)
+                CompositionLocalProvider(LocalNcColors provides true) {
+                    NotificationCenterContent(state, wallpaper, reveal, overlayMode, landscape, torchOn, onTorch, onCamera, onOpenApp, onClose, feedGuard)
+                }
             }
         }
     }
@@ -862,6 +875,21 @@ private fun NotificationCenterContent(
     val mediaList by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
     var clockBounds by remember { mutableStateOf(Rect.Zero) }
+    // ---- edit mode, the same overlay and tiles as the Lock Screen
+    val editMode = state.editing
+    var panel by remember { mutableStateOf<String?>(null) }
+    var depthTileOpen by remember { mutableStateOf(false) }
+    var dateBounds by remember { mutableStateOf(Rect.Zero) }
+    var widgetsBounds by remember { mutableStateOf(Rect.Zero) }
+    var shortcutsBounds by remember { mutableStateOf(Rect.Zero) }
+    var liveStretch by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    var liveWeight by remember { mutableStateOf<Float?>(null) }
+    var resizeStartSize by remember { mutableStateOf(0f to 0f) }
+    val clockInfo = remember { NcClockInfo() }
+    val depthError by NotificationCenterSubject.failure.collectAsState()
+    LaunchedEffect(ncLook.clockStretchX, ncLook.clockStretchY) { liveStretch = null }
+    LaunchedEffect(ncLook.clockWeight) { liveWeight = null }
+    LaunchedEffect(editMode) { if (!editMode) { panel = null; depthTileOpen = false } }
     // Depth effect: the Notification Center's own PNG (picked by hand), see NotificationCenterSubject.
     val subjectLayer by rememberNotificationCenterSubject(ownWallpaper = ncLook.wallpaperVersion > 0L)
     val battery = rememberBattery(context)
@@ -880,7 +908,7 @@ private fun NotificationCenterContent(
     var dragP by remember { mutableFloatStateOf(-1f) }
     val spreadValue: () -> Float = { if (dragP >= 0f) dragP else spreadT.value }
     val spreadRangePx = with(LocalDensity.current) { 300.dp.toPx() }
-    val canSpread = !landscape && prefs.showNotifications && notifications.size > 1
+    val canSpread = !landscape && !editMode && prefs.showNotifications && notifications.size > 1
     SideEffect { feedGuard.canSpread = canSpread }
     fun spreadDrag(deltaY: Float) {
         if (!canSpread) return
@@ -935,7 +963,7 @@ private fun NotificationCenterContent(
     val lockClock = remember(state.fraction >= 0.995f, sameClockAsLock) { if (sameClockAsLock) LockClockGeometry.load(context) else null }
     var clockFix by remember { mutableFloatStateOf(0f) }
     val fixDensity = LocalDensity.current
-    val ncClockColor = WidgetColors.text(LOCK_CLOCK_COLOR_ID) ?: lockClockTint(prefs.clockTint)
+    val ncClockColor = lockInk(LOCK_CLOCK_COLOR_ID) ?: lockClockTint(prefs.clockTint)
     BoxWithConstraints(
         Modifier.fillMaxSize().pointerInput(canSpread) {
             if (!canSpread) return@pointerInput
@@ -977,7 +1005,7 @@ private fun NotificationCenterContent(
             Spacer(Modifier.height(((if (landscape) 0.dp else statusBarTop) + (if (landscape) 4.dp else 5.dp) + islandClearance + prefs.clockOffsetY.dp + with(fixDensity) { clockFix.toDp() }).coerceAtLeast(0.dp)))
             if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                 if (prefs.showDate) {
-                    Box(Modifier.graphicsLayer(spreadFx)) {
+                    Box(Modifier.graphicsLayer(spreadFx).onGloballyPositioned { dateBounds = it.boundsInRoot() }) {
                         LockDate(dateText, fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_date))
                     }
                     Spacer(Modifier.height(4.dp))
@@ -995,18 +1023,26 @@ private fun NotificationCenterContent(
                 } else {
                     // Same size, thickness and colour as the lock screen (edit mode there changes both).
                     val ncFontId = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock)
-                    val ncInk = rememberClockInk(clock.text, ncFontId, prefs.clockWeight)
+                    val ncWeight = liveWeight ?: prefs.clockWeight
+                    val ncStretch = liveStretch ?: (prefs.clockStretchX to prefs.clockStretchY)
+                    val ncInk = rememberClockInk(clock.text, ncFontId, ncWeight)
                     val ncDensity = LocalDensity.current
                     val realScreen = rememberRealScreenPx()
                     val ncBaseW = if (landscape) with(ncDensity) { ncMaxWidth.toPx() } * 0.9f
                     else realScreen.first * maxOf(DEFAULT_CLOCK_WIDTH_FRACTION, 0.96f)
                     val ncBaseH = if (landscape) with(ncDensity) { 150.dp.toPx() }
                     else realScreen.second * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f
-                    val ncSize = lockClock?.takeIf { !landscape }?.let { it.width to it.height } ?: LockClockLayout.size(
-                        ncBaseW, ncBaseH, ncInk.first, ncInk.second,
-                        prefs.clockStretchX, prefs.clockStretchY,
-                        realScreen.first, realScreen.second * 0.62f,
-                    )
+                    val ncSize = lockClock?.takeIf { !landscape && liveStretch == null && liveWeight == null }?.let { it.width to it.height }
+                        ?: LockClockLayout.size(
+                            ncBaseW, ncBaseH, ncInk.first, ncInk.second,
+                            ncStretch.first, ncStretch.second,
+                            realScreen.first, realScreen.second * 0.62f,
+                        )
+                    SideEffect {
+                        clockInfo.fit = LockClockLayout.fit(ncBaseW, ncBaseH, ncInk.first, ncInk.second)
+                        clockInfo.size = ncSize
+                        clockInfo.max = realScreen.first to realScreen.second * 0.62f
+                    }
                     // The subject box itself never moves or fades; only the clock inside it does. It stays visible while the notifications
                     // spread (no "&& spread < 0.01" any more), so the clock keeps passing behind the subject the whole way.
                     Box(Modifier.subjectInFront(if (prefs.clockDepth) subjectLayer else null, liftPx = { 0f }, visible = { subjectAlpha > 0f })) {
@@ -1017,9 +1053,9 @@ private fun NotificationCenterContent(
                                 .then(clockModifier),
                             fontRes = ncFontId,
                             tint = ncClockColor,
-                            weight = prefs.clockWeight,
+                            weight = ncWeight,
                             stretch = true,
-                            silver = true,
+                            silver = prefs.clockLook == "silver",
                             klck = true,
                         )
                     }
@@ -1079,7 +1115,10 @@ private fun NotificationCenterContent(
                     shortcutApp1 = prefs.shortcutApp1,
                     shortcutApp2 = prefs.shortcutApp2,
                     showBattery = prefs.showWidgets,
-                    widgetKind = lockPrefs.lockWidgetKind,
+                    widgetKind = prefs.lockWidgetKind,
+                    onHomeBarDoubleTap = { if (state.fraction >= 0.995f) state.editing = true },
+                    onWidgetsBounds = { widgetsBounds = it },
+                    onShortcutsBounds = { shortcutsBounds = it },
                 )
             } else {
                 PresetBottomControls(
@@ -1121,7 +1160,97 @@ private fun NotificationCenterContent(
                 lower(Modifier.weight(1f))
             }
         }
+        if (editMode) {
+            fun changeWallpaper(pickNew: Boolean) {
+                WallpaperPickActivity.start(context, WallpaperPickActivity.TARGET_NC, pickNew)
+                if (pickNew) { state.editing = false; onClose() }
+            }
+            LockEditOverlay(
+                dateBounds = dateBounds,
+                clockBounds = clockBounds,
+                widgetsBounds = widgetsBounds,
+                shortcutsBounds = shortcutsBounds,
+                topInset = maxOf(statusBarTop, NC_TOP_SAFE_DP.dp) + 4.dp,
+                onClockTap = { depthTileOpen = false; panel = LOCK_CLOCK_COLOR_ID },
+                onClockHold = { panel = null; NotificationCenterSubject.failure.value = ""; depthTileOpen = true },
+                onDateTap = { depthTileOpen = false; panel = LOCK_DATE_COLOR_ID },
+                onWidgetsTap = { depthTileOpen = false; panel = LOCK_WIDGET_COLOR_ID },
+                onShortcutsTap = { depthTileOpen = false; panel = LOCK_SHORTCUT_COLOR_ID },
+                depthTile = if (depthTileOpen) ({
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        val density = LocalDensity.current
+                        LockDepthTile(
+                            enabled = ncLook.clockDepth,
+                            busy = ncLook.clockDepth && subjectLayer == null,
+                            failed = depthError.isNotEmpty(), error = depthError,
+                            onToggle = {
+                                NotificationCenterSubject.failure.value = ""
+                                NotificationCenterPreferences.update(context) { it.copy(clockDepth = !it.clockDepth) }
+                            },
+                            modifier = Modifier.padding(top = with(density) { clockBounds.bottom.toDp() } + 14.dp),
+                        )
+                    }
+                }) else null,
+                onResizeStart = { resizeStartSize = clockInfo.size },
+                onResize = { dx, dy ->
+                    liveStretch = LockClockLayout.stretchAfterDrag(
+                        clockInfo.fit.first, clockInfo.fit.second, resizeStartSize.first, resizeStartSize.second,
+                        dx, dy, clockInfo.max.first, clockInfo.max.second,
+                    )
+                },
+                onResizeEnd = {
+                    val st = liveStretch
+                    if (st != null) NotificationCenterPreferences.update(context) { it.copy(clockStretchX = st.first, clockStretchY = st.second) }
+                },
+                onDone = { state.editing = false },
+                onWallpaper = { changeWallpaper(it) },
+            )
+            val target = panel
+            if (target != null) {
+                WidgetColorPanel(
+                    forId = ncColorId(target),
+                    onClose = { panel = null },
+                    inline = true,
+                    extra = when (target) {
+                        LOCK_CLOCK_COLOR_ID -> ({ ink ->
+                            LockClockPanelExtras(
+                                ink = ink,
+                                look = ncLook.clockLook,
+                                onLook = { l -> NotificationCenterPreferences.update(context) { it.copy(clockLook = l) } },
+                                weight = liveWeight ?: ncLook.clockWeight,
+                                onWeightChange = { liveWeight = it },
+                                onWeightDone = {
+                                    val w = liveWeight
+                                    if (w != null) NotificationCenterPreferences.update(context) { it.copy(clockWeight = w) }
+                                },
+                                onReset = {
+                                    liveStretch = null
+                                    liveWeight = null
+                                    val id = ncColorId(LOCK_CLOCK_COLOR_ID)
+                                    WidgetColors.set(id, true, null)
+                                    WidgetColors.save(context, id)
+                                    NotificationCenterPreferences.update(context) { it.copy(clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f) }
+                                },
+                            )
+                        })
+                        LOCK_WIDGET_COLOR_ID -> ({ ink ->
+                            LockWidgetKindExtras(ink, ncLook.widgetKind) { kind ->
+                                NotificationCenterPreferences.update(context) { it.copy(widgetKind = kind) }
+                            }
+                        })
+                        else -> null
+                    },
+                )
+            }
+        }
     }
+}
+
+/** Numbers of the drawn clock that the resize handle needs. */
+private class NcClockInfo {
+    var fit = 0f to 0f
+    var size = 0f to 0f
+    var max = 0f to 0f
 }
 
 private fun ncFontRes(id: String, fallback: Int): Int = when (id) {

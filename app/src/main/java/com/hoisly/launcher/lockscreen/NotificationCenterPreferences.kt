@@ -67,6 +67,10 @@ data class NotificationCenterPreferences(
     val clockStretchY: Float = 1f,
     /** The clock passes BEHIND the subject of the Notification Center wallpaper (cut out automatically, like the Lock Screen). */
     val clockDepth: Boolean = false,
+    /** "glass" or "silver" digits. */
+    val clockLook: String = "glass",
+    /** Left widget, see LockRingWidget. */
+    val widgetKind: String = "info",
 ) {
     fun normalized(): NotificationCenterPreferences = copy(
         pullGain = pullGain.coerceIn(MIN_PULL_GAIN, MAX_PULL_GAIN),
@@ -112,6 +116,8 @@ data class NotificationCenterPreferences(
         clockStretchX = clockStretchX,
         clockStretchY = clockStretchY,
         clockDepth = clockDepth,
+        clockLook = clockLook,
+        lockWidgetKind = widgetKind,
     )
 
     /** The pull feel as the gesture code wants it. */
@@ -218,7 +224,7 @@ data class NotificationCenterPreferences(
                     showNotifications = l.showNotifications, notificationStyle = l.notificationStyle,
                     showHello = l.showHello, shortcutApp1 = l.shortcutApp1, shortcutApp2 = l.shortcutApp2,
                     clockWeight = l.clockWeight, clockStretchX = l.clockStretchX, clockStretchY = l.clockStretchY,
-                    clockDepth = l.clockDepth,
+                    clockDepth = l.clockDepth, clockLook = l.clockLook, widgetKind = l.lockWidgetKind,
                 ).normalized()
                 write(context, seeded)
                 p.edit().putBoolean(KEY_SEEDED, true).apply()
@@ -260,6 +266,8 @@ data class NotificationCenterPreferences(
                     clockStretchX = p.getFloat(KEY_STRETCH_X, LockScreenPreferences.state.value.clockStretchX),
                     clockStretchY = p.getFloat(KEY_STRETCH_Y, LockScreenPreferences.state.value.clockStretchY),
                     clockDepth = p.getBoolean(KEY_CLOCK_DEPTH, LockScreenPreferences.state.value.clockDepth),
+                    clockLook = p.getString("clock_look", null) ?: LockScreenPreferences.state.value.clockLook,
+                    widgetKind = p.getString("widget_kind", null) ?: LockScreenPreferences.state.value.lockWidgetKind,
                 ).normalized()
             }
             initialized = true
@@ -316,6 +324,8 @@ data class NotificationCenterPreferences(
                 .putFloat(KEY_STRETCH_X, n.clockStretchX)
                 .putFloat(KEY_STRETCH_Y, n.clockStretchY)
                 .putBoolean(KEY_CLOCK_DEPTH, n.clockDepth)
+                .putString("clock_look", n.clockLook)
+                .putString("widget_kind", n.widgetKind)
                 .apply()
         }
     }

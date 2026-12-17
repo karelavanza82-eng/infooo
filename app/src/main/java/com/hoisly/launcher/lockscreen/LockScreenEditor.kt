@@ -1,5 +1,8 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -127,6 +130,8 @@ internal fun LockEditOverlay(
     onResize: (Float, Float) -> Unit,
     onResizeEnd: () -> Unit,
     onDone: () -> Unit,
+    /** Wallpaper button of the editor: true = pick a photo, false = back to the default picture. */
+    onWallpaper: ((Boolean) -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val framePad = with(density) { FRAME_PAD.toPx() }
@@ -241,6 +246,26 @@ internal fun LockEditOverlay(
             contentAlignment = Alignment.Center,
         ) {
             Text("Selesai", color = Tokens.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
+        if (onWallpaper != null) {
+            var menu by remember { mutableStateOf(false) }
+            Column(
+                Modifier.align(Alignment.TopStart).padding(top = topInset, start = 16.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            ) {
+                @Composable
+                fun pill(label: String, onClick: () -> Unit) {
+                    Box(
+                        Modifier.width(112.dp).height(36.dp).glass(CircleShape, profile = GlassProfile.SmallButton).clickable { onClick() },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(label, color = Tokens.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                }
+                pill("Wallpaper") { menu = !menu }
+                if (menu) {
+                    pill("Pilih foto") { menu = false; onWallpaper(true) }
+                    pill("Bawaan") { menu = false; onWallpaper(false) }
+                }
+            }
         }
         depthTile?.invoke()
     }

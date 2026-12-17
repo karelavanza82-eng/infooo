@@ -137,7 +137,8 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
         item { SectionHeader("Mode") }
         item {
             SettingsCard {
-                SwitchRow("Mode iOS Duo", prefs.duoMode, { v -> previewDuo = null; save { it.copy(duoMode = v) } })
+                SwitchRow("Mode iOS Duo", prefs.duoMode, { v -> previewDuo = null; save { it.copy(duoMode = v, iosOld = it.iosOld && !v) } })
+                SwitchRow("Mode iOS Old", prefs.iosOld, { v -> previewDuo = null; save { it.copy(iosOld = v, duoMode = it.duoMode && !v) } })
                 SubExpand("Pengaturan iOS Duo") {
                     LayoutSliders(
                         scale = prefs.duoScale, padding = prefs.duoPadding, offset = prefs.duoVerticalOffset,

@@ -80,6 +80,8 @@ data class StatusBarPreferences(
     val batteryStyle: Int = 0,
     /** iOS "Duo" mode: Wi-Fi in the middle, ringed by the battery arc, signal as dots beneath. Morphs with an animation. */
     val duoMode: Boolean = false,
+    /** Classic no-notch iOS bar. */
+    val iosOld: Boolean = false,
     /**
      * Independent size of every single element (1 = default). Key = "<set>_<element>" where set is "n" (normal row)
      * or "d" (Mode iOS Duo) and element is one of [ELEMENT_KEYS]. Missing = 1. Changing one never touches another.
@@ -115,7 +117,7 @@ data class StatusBarPreferences(
         CLOCK_DUO_SCALE to clockDuoScale, CLOCK_DUO_PADDING to clockDuoPadding, CLOCK_DUO_VERTICAL to clockDuoVerticalOffset,
         CLOCK_DUO_WEIGHT to clockDuoWeight,
         BATTERY_THEME to batteryTheme, WIFI_THEME to wifiTheme, SIGNAL_THEME to signalTheme, CLOCK_THEME to clockTheme, AIRPLANE_THEME to airplaneTheme,
-        SIGNAL_STYLE to signalStyle, AIRPLANE_STYLE to airplaneStyle, WIFI_STYLE to wifiStyle, BATTERY_STYLE to batteryStyle, DUO_MODE to duoMode,
+        SIGNAL_STYLE to signalStyle, AIRPLANE_STYLE to airplaneStyle, WIFI_STYLE to wifiStyle, BATTERY_STYLE to batteryStyle, DUO_MODE to duoMode, IOS_OLD to iosOld,
         SHOW_LOCATION to showLocation, SHOW_ROTATION to showRotationLock, SHOW_SERVICE to showService,
         LOCATION_STYLE to locationStyle, ALARM_STYLE to alarmStyle, HEADPHONE_STYLE to headphoneStyle, MOON_STYLE to moonStyle,
     ) + ELEMENT_KEYS.flatMap { e -> listOf(true, false).map { duo ->
@@ -176,6 +178,7 @@ data class StatusBarPreferences(
         private const val WIFI_STYLE = "sb_wifi_style"
         private const val BATTERY_STYLE = "sb_battery_style"
         private const val DUO_MODE = "sb_duo_mode"
+        private const val IOS_OLD = "sb_ios_old"
         private const val CLOCK_SCALE = "sb_clock_scale"
         private const val CLOCK_PADDING = "sb_clock_padding"
         private const val CLOCK_VERTICAL = "sb_clock_vertical"
@@ -266,6 +269,7 @@ data class StatusBarPreferences(
                 wifiStyle = (values[WIFI_STYLE] as? Int)?.takeIf { it in ICON_STYLES } ?: d.wifiStyle,
                 batteryStyle = (values[BATTERY_STYLE] as? Int)?.takeIf { it in 0..3 } ?: d.batteryStyle,
                 duoMode = flag(DUO_MODE, d.duoMode),
+                iosOld = flag(IOS_OLD, d.iosOld),
             )
         }
     }

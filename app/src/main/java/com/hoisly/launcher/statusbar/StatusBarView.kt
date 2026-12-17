@@ -388,6 +388,7 @@ class StatusBarView(context: Context) : View(context) {
         val slide = width * 0.5f + 24f * density
         shiftL = -hv * slide
         shiftR = hv * slide
+        if (prefs.iosOld) { drawIosOld(canvas); scheduleFrames(frame); return }
         bellGroupW = bellBlockWidth()
         // Normal mode: the small indicators (location, Bluetooth, alarm, headphones, VPN) sit on the LEFT, after the clock and bell.
         val normalClockX = clockPad - pushLeftPx
@@ -909,8 +910,13 @@ class StatusBarView(context: Context) : View(context) {
     // ---------------------------------------------------------------- service status pills (replace the clock)
 
     private fun servicePill(): Int {
+        if (islandOn) return PILL_NONE
+        return serviceKind()
+    }
+
+    private fun serviceKind(): Int {
         val st = state
-        if (!prefs.showService || islandOn) return PILL_NONE
+        if (!prefs.showService) return PILL_NONE
         return when {
             st.screenRecording || recordingActive -> PILL_RECORD
             st.callActive -> PILL_CALL
@@ -921,6 +927,94 @@ class StatusBarView(context: Context) : View(context) {
             st.navigation || navigationActive -> PILL_NAV
             else -> PILL_NONE
         }
+    }
+
+    private val carrierName: String by lazy {
+        (context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager)
+            ?.networkOperatorName?.takeIf { it.isNotBlank() } ?: "Carrier"
+    }
+
+    /** Classic no-notch iOS bar: signal, carrier, Wi-Fi | clock | percentage, battery. Services tint the whole bar. */
+    private fun drawIosOld(canvas: Canvas) {
+        val st = state
+        val service = serviceKind()
+        val normalInk = color
+        if (service != PILL_NONE) {
+            canvas.drawColor(when (service) {
+                PILL_RECORD, PILL_MIC -> Color.rgb(255, 59, 48)
+                PILL_NAV -> Color.rgb(0, 122, 255)
+                PILL_SHAREPLAY -> Color.rgb(88, 86, 214)
+                else -> Color.rgb(52, 199, 89)
+            })
+            color = Color.WHITE
+        }
+        val d = density * prefs.scale
+        val cy = height / 2f + prefs.verticalOffset * density
+        val pad = prefs.sidePadding * density
+        netPaint.color = color
+        netPaint.textSize = 12f * d
+        netPaint.typeface = font(500)
+        netPaint.getTextBounds("0", 0, 1, bounds)
+        val baseline = cy + bounds.height() / 2f
+        shapePaint.style = Paint.Style.FILL
+
+        // Left group
+        var x = pad + shiftL
+        if (st.airplane) {
+            drawAirplaneGlyph(canvas, x, cy, 13f * d)
+            x += 17f * d
+        } else {
+            if (prefs.showSignal) {
+                for (i in 0..3) {
+                    shapePaint.color = if (i < st.signalLevel) color else ColorUtils.setAlphaComponent(color, Metrics.INACTIVE_ALPHA)
+                    val h = (4f + 2f * i) * d
+                    val l = x + i * 4.7f * d
+                    canvas.drawRoundRect(l, cy + 5f * d - h, l + 3f * d, cy + 5f * d, d * 0.7f, d * 0.7f, shapePaint)
+                }
+                x += 21f * d
+            }
+            canvas.drawText(carrierName, x, baseline, netPaint)
+            x += netPaint.measureText(carrierName) + 5f * d
+        }
+        if (prefs.showWifi && st.wifiConnected) {
+            rightScale = prefs.scale
+            drawWifi(canvas, x, cy, st.wifiLevel)
+        }
+
+        // Centre clock
+        val time = if (android.text.format.DateFormat.is24HourFormat(context)) st.time else {
+            val suffix = if (java.util.Calendar.getInstance().get(java.util.Calendar.AM_PM) == java.util.Calendar.AM) "AM" else "PM"
+            st.time + " " + suffix
+        }
+        netPaint.typeface = font(600)
+        canvas.drawText(time, (width - netPaint.measureText(time)) / 2f, baseline, netPaint)
+
+        // Right group: outline, inset fill, nub, then the percentage outside
+        var right = width - pad + shiftR
+        if (prefs.showBattery) {
+            val p = st.batteryPercent.coerceIn(0, 100)
+            val l = right - 25f * d
+            val bodyRight = right - 2.5f * d
+            glyphStroke.color = ColorUtils.setAlphaComponent(color, 110)
+            glyphStroke.strokeWidth = d
+            canvas.drawRoundRect(l, cy - 5.5f * d, bodyRight, cy + 5.5f * d, 2.6f * d, 2.6f * d, glyphStroke)
+            shapePaint.color = ColorUtils.setAlphaComponent(color, 110)
+            canvas.drawRoundRect(bodyRight + d, cy - 2f * d, right, cy + 2f * d, d, d, shapePaint)
+            shapePaint.color = when {
+                service != PILL_NONE -> color
+                st.charging -> Color.rgb(52, 199, 89)
+                p <= 20 -> Color.rgb(255, 59, 48)
+                st.powerSave -> Color.rgb(255, 204, 0)
+                else -> color
+            }
+            val fillLeft = l + 2f * d
+            canvas.drawRoundRect(fillLeft, cy - 3.5f * d, fillLeft + (bodyRight - 2f * d - fillLeft) * p / 100f, cy + 3.5f * d, 1.3f * d, 1.3f * d, shapePaint)
+            netPaint.typeface = font(500)
+            val text = "$p%"
+            right = l - 4f * d
+            canvas.drawText(text, right - netPaint.measureText(text), baseline, netPaint)
+        }
+        color = normalInk
     }
 
     /** Space between the clock digits and each end of the capsule. */
@@ -1256,20 +1350,19 @@ class StatusBarView(context: Context) : View(context) {
      */
     private fun drawWifiIos(canvas: Canvas, cx: Float, cy: Float, level: Int) {
         val bottom = cy + u(Metrics.WIFI_H) / 2f
-        val stroke = u(6.6f)
-        val gap = u(4.4f)
+        val stroke = u(6f)
+        val gap = u(3.8f)
         val soften = u(5.2f)
         val half = 46f
         val centerY = bottom - soften / 2f
-        val wedgeR = u(10.5f)
+        val wedgeR = u(13f)
         val dim = ColorUtils.setAlphaComponent(color, Metrics.INACTIVE_ALPHA)
         val start = 270f - half
         val sweep = half * 2f
 
         // Wedge a bit smaller: its tip is raised, its top edge (and the gap to the arcs) stays the same.
-        val trim = u(1.6f)
-        val r = wedgeR - trim - soften / 2f
-        val tipY = centerY - trim
+        val r = wedgeR - soften
+        val tipY = centerY - soften / 2f
         wifiRect.set(cx - r, tipY - r, cx + r, tipY + r)
         wifiPath.reset()
         wifiPath.moveTo(cx, tipY)
@@ -1309,9 +1402,8 @@ class StatusBarView(context: Context) : View(context) {
 
         // Wedge: slightly inset and stroked with a round join so the tip is softly rounded.
         val soften = u(2.4f)
-        val trim = u(1.6f)
-        val r = wedgeR - trim - soften / 2f
-        val tipY = apexY - trim
+        val r = wedgeR - soften
+        val tipY = apexY - soften / 2f
         wifiRect.set(cx - r, tipY - r, cx + r, tipY + r)
         wifiPath.reset()
         wifiPath.moveTo(cx, tipY)
@@ -1349,6 +1441,14 @@ class StatusBarView(context: Context) : View(context) {
         return inkRect
     }
 
+    /** Draws the outline last measured by [inkBounds], so what is centred is exactly what appears. */
+    private fun drawInk(canvas: Canvas, x: Float, y: Float, paint: Paint) {
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.drawPath(inkPath, paint)
+        canvas.restore()
+    }
+
     /** [narrow] 0..1 is the first morph stage: the pill narrows toward a bar, its number fading out and the fill filling it. */
     private fun drawBatteryGlyph(canvas: Canvas, rect: RectF, percent: Int, charging: Boolean, narrow: Float = 0f) {
         if (prefs.batteryStyle == 3) { drawOutlineBattery(canvas, rect, percent, charging, narrow); return }
@@ -1378,7 +1478,7 @@ class StatusBarView(context: Context) : View(context) {
             batteryCutoutPaint.textSize = u(size)
             batteryCutoutPaint.alpha = (255 * textAlpha).toInt()
             val ink = inkBounds(text, batteryCutoutPaint)
-            canvas.drawText(text, rect.centerX() - ink.centerX(), rect.centerY() - ink.centerY(), batteryCutoutPaint)
+            drawInk(canvas, rect.centerX() - ink.centerX(), rect.centerY() - ink.centerY(), batteryCutoutPaint)
             batteryCutoutPaint.textAlign = Paint.Align.CENTER
         }
         canvas.restoreToCount(layer)
@@ -1421,7 +1521,7 @@ class StatusBarView(context: Context) : View(context) {
             val gap = if (charging) u(2f) else 0f
             val textW = ink.width()
             val start = rect.centerX() - (textW + gap + boltW) / 2f
-            canvas.drawText(text, start - ink.left, rect.centerY() - ink.centerY(), paint)
+            drawInk(canvas, start - ink.left, rect.centerY() - ink.centerY(), paint)
             paint.textAlign = Paint.Align.CENTER
             if (charging) {
                 val left = start + textW + gap
@@ -1580,9 +1680,9 @@ class StatusBarView(context: Context) : View(context) {
         // Wi-Fi fan
         const val WIFI_W = 46f
         const val WIFI_H = 34f
-        const val WIFI_STROKE = 7f
-        const val WIFI_GAP = 4.5f
-        const val WIFI_WEDGE = 11f
+        const val WIFI_STROKE = 6.2f
+        const val WIFI_GAP = 3.8f
+        const val WIFI_WEDGE = 14f
         const val WIFI_HALF_ANGLE = 40f
 
         // battery

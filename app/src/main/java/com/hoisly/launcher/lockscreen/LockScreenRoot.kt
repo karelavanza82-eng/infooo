@@ -713,7 +713,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 stretch = true,
                                 // Lock-screen digits always use the crisp raised silver Liquid Glass finish.
                                 // This is independent from the Home glass mode and legacy clock-look toggle.
-                                silver = true,
+                                silver = prefs.clockLook == "silver",
                                 klck = true,
                             )
                         }
@@ -822,6 +822,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         if (st != null) LockScreenPreferences.update(context) { it.copy(clockStretchX = st.first, clockStretchY = st.second) }
                     },
                     onDone = { editMode = false },
+                    onWallpaper = { pickNew -> WallpaperPickActivity.start(context, WallpaperPickActivity.TARGET_LOCK, pickNew) },
                 )
             }
             if (editMode && colorPanelOpen) {
