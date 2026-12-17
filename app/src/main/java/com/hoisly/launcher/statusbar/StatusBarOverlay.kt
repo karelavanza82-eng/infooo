@@ -1,5 +1,10 @@
 package com.hoisly.launcher.statusbar
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import com.hoisly.launcher.controlcenter.ScreenRecordService
+import com.akira.island.data.SettingsRepo
+import com.akira.island.core.LiveKind
 import android.accessibilityservice.AccessibilityService
 import android.content.res.Configuration
 import android.graphics.PixelFormat
@@ -77,6 +82,27 @@ class StatusBarOverlay(
                     }
                 }
             },
+            // Dynamic Island on/off and the services Android only reveals through notifications.
+            scope.launch {
+                SettingsRepo.state.map { it.enabled }.distinctUntilChanged().collect {
+                    islandOn = it
+                    view?.islandOn = it
+                }
+            },
+            scope.launch {
+                combine(IslandBus.chrono, ScreenRecordService.active) { chrono, own ->
+                    own || chrono.values.any { it.screenRecording }
+                }.distinctUntilChanged().collect {
+                    recording = it
+                    view?.recordingActive = it
+                }
+            },
+            scope.launch {
+                IslandBus.live.map { m -> m.values.any { it.kind == LiveKind.NAV } }.distinctUntilChanged().collect {
+                    navigating = it
+                    view?.navigationActive = it
+                }
+            },
             scope.launch {
                 StatusBarStore.landscapeGesture.collect { landscapeGestureActive = it; updateVisibility() }
             },
@@ -136,6 +162,9 @@ class StatusBarOverlay(
     private var keyguardState = false
     private var landscapeGestureActive = false
     private var controlCenterShownState = false
+    private var islandOn = true
+    private var recording = false
+    private var navigating = false
 
     private fun apply(next: StatusBarPreferences) {
         prefs = next
@@ -159,6 +188,9 @@ class StatusBarOverlay(
         if (view != null) return
         barHeight = statusBarHeightPx()
         val v = StatusBarView(service)
+        v.islandOn = islandOn
+        v.recordingActive = recording
+        v.navigationActive = navigating
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             barHeight,

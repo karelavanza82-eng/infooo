@@ -312,9 +312,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         }
     }
     LaunchedEffect(Unit) {
+        // The screen shows hours and minutes only: wake up once a minute (on the minute) instead of every second. Every
+        // wake-up recomposes the whole lock screen, so this saves a lot of work (battery / heat) for the same picture.
         while (true) {
-            currentTime = LocalDateTime.now()
-            delay(1_000L)
+            val now = LocalDateTime.now()
+            currentTime = now
+            delay((60_000L - (now.second * 1_000L + now.nano / 1_000_000L)).coerceIn(500L, 60_000L))
         }
     }
     LaunchedEffect(wallpaper, launcherSettings.blurEffect, activeGlassMode) {
@@ -324,9 +327,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         backdrop.blurred = if (source == null || !launcherSettings.blurEffect) {
             null
         } else {
-            withContext(Dispatchers.Default) {
-                if (activeGlassMode == GlassMode.Liquid) com.hoisly.launcher.ui.glass.WallpaperBlur.liquidBody(source) ?: blurForGlass(source) else blurForGlass(source)
-            }
+            // Remembered per wallpaper picture: screen-on only looks it up instead of blurring on the CPU again.
+            GlassBodyCache.peek(source, activeGlassMode == GlassMode.Liquid)
+                ?: withContext(Dispatchers.Default) { GlassBodyCache.compute(source, activeGlassMode == GlassMode.Liquid) }
         }
     }
     LaunchedEffect(notifications.size) { if (notifications.size <= 1) expanded = false }
@@ -686,7 +689,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         Box(Modifier.subjectInFront(
                             if (prefs.clockDepth) subjectLayer else null,
                             liftPx = { maxOf(dragDistance, settle.value) },
-                            visible = { musicT.value < 0.01f && spreadValue() < 0.01f },
+                            // The subject stays in front while the notifications spread: the clock slides up BEHIND it (it does not
+                            // pop out of the depth when the list is swiped).
+                            visible = { musicT.value < 0.01f },
                         )) {
                         Box(
                             Modifier.fillMaxWidth().height(with(clockDensity) { maxOf(clockBaseHpx, clockSize.second).toDp() }).graphicsLayer {

@@ -123,8 +123,14 @@ class MainActivity : ComponentActivity(), LauncherActions {
     private val glassLight = GlassLight()
     private val tiltSensor by lazy { GlassTiltSensor(this, glassLight) }
 
+    // The system also reports "colours changed" while the screen turns on / the lock screen leaves, often several times in a row.
+    // Reading and blurring the wallpaper for each of those burst events was wasted work (and a source of the glass resetting):
+    // wait until the burst is over, then reload once.
+    private val wallpaperHandler = Handler(Looper.getMainLooper())
+    private val wallpaperReload = Runnable { vm.refreshWallpaper(force = true) }
     private val wallpaperListener = WallpaperManager.OnColorsChangedListener { _: WallpaperColors?, _: Int ->
-        vm.refreshWallpaper(force = true)
+        wallpaperHandler.removeCallbacks(wallpaperReload)
+        wallpaperHandler.postDelayed(wallpaperReload, 800L)
     }
 
     override fun attachBaseContext(newBase: Context) {
@@ -311,6 +317,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     override fun onDestroy() {
+        wallpaperHandler.removeCallbacks(wallpaperReload)
         WallpaperManager.getInstance(this).removeOnColorsChangedListener(wallpaperListener)
         super.onDestroy()
     }

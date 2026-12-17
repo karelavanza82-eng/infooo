@@ -36,13 +36,29 @@ object LockWallpaperCache {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var cachedUri: String? = null
     @Volatile private var cached: ImageBitmap? = null
+    /** The last REAL wallpaper that was read. Survives [clear], so a failed read after screen-on never shows a different picture. */
+    @Volatile private var lastGood: ImageBitmap? = null
+    /** WallpaperManager id of [lastGood]: while it is unchanged the picture is still the right one and is not read again. */
+    @Volatile private var lastGoodId = -1
 
     fun peek(uri: String): ImageBitmap? = if (cachedUri == uri) cached else null
 
     fun clear() {
+        // Only the "fresh" marker is dropped. The picture itself (about 2.5 MB) stays in [lastGood]: the next screen-on shows
+        // it at once, and a re-read that fails on a vendor ROM right after waking can no longer swap it for the bundled
+        // wallpaper (that swap is what made the glass look reset / different after the phone was switched off and on).
         cached = null
         cachedUri = null
-        // The Lock Screen's own wallpaper is small and is kept, so the next lock has it in the first frame.
+    }
+
+    /** What to show while a fresh read is still running or failed: the last real picture, if any. */
+    fun fallback(): ImageBitmap? = lastGood
+
+    /** Memory pressure: really let go of everything. */
+    fun trim() {
+        cached = null
+        cachedUri = null
+        lastGood = null
     }
 
     suspend fun load(context: Context, uri: String): ImageBitmap? {
@@ -50,18 +66,26 @@ object LockWallpaperCache {
         // wallpaper (FLAG_SYSTEM) so Lock Screen glass reveals the same single wallpaper.
         val app = context.applicationContext
         var image = withContext(Dispatchers.IO) { runCatching { WallpaperBlur.loadPreview(app, LOCK_WALLPAPER_DOWNSCALE) }.getOrNull() }
-        // Some vendor builds (HiOS/Tecno) return nothing right after boot or screen-on. Retry once, then fall
-        // back to the bundled wallpaper so the area behind the lifted lock sheet is never plain black.
-        if (image == null) {
-            kotlinx.coroutines.delay(250)
+        // Some vendor builds (HiOS/Tecno) return nothing right after boot or screen-on. Retry a few times with a growing
+        // wait, then use the last real picture, and only as a very last resort the bundled wallpaper (never plain black).
+        var wait = 250L
+        var tries = 0
+        while (image == null && tries < 3) {
+            kotlinx.coroutines.delay(wait)
+            wait *= 2
+            tries++
             image = withContext(Dispatchers.IO) { runCatching { WallpaperBlur.loadPreview(app, LOCK_WALLPAPER_DOWNSCALE) }.getOrNull() }
         }
-        if (image == null) image = withContext(Dispatchers.IO) { loadBundled(app) }
         if (image != null) {
+            lastGood = image
+            lastGoodId = WallpaperBlur.wallpaperId(app)
             cached = image
             cachedUri = ""
+            return image
         }
-        return image
+        lastGood?.let { cached = it; cachedUri = ""; return it }
+        // Bundled picture: shown, but NOT remembered as the real wallpaper, so the next read can still replace it.
+        return withContext(Dispatchers.IO) { loadBundled(app) }
     }
 
     /** Bundled wallpaper scaled to (screen / LOCK_WALLPAPER_DOWNSCALE), same size contract as the live preview. */
@@ -83,7 +107,13 @@ object LockWallpaperCache {
     fun preload(context: Context) {
         val app = context.applicationContext
         LockScreenPreferences.init(app)
-        scope.launch { load(app, ""); runCatching { LockScreenOwnWallpaper.preload(app) } }
+        scope.launch {
+            // Same wallpaper as the last read: no need to decode it again on every screen-off (saves CPU / battery).
+            val id = WallpaperBlur.wallpaperId(app)
+            val good = lastGood
+            if (good != null && id != -1 && id == lastGoodId) { cached = good; cachedUri = "" } else load(app, "")
+            runCatching { LockScreenOwnWallpaper.preload(app) }
+        }
     }
 }
 
@@ -97,7 +127,7 @@ fun rememberLockWallpaper(uri: String): State<ImageBitmap?> {
     val context = LocalContext.current
     val version = rememberWallpaperVersion()
     val firstVersion = remember { version }
-    return produceState<ImageBitmap?>(initialValue = LockWallpaperCache.peek(""), version) {
+    return produceState<ImageBitmap?>(initialValue = LockWallpaperCache.peek("") ?: LockWallpaperCache.fallback(), version) {
         val hit = LockWallpaperCache.peek("")
         if (hit != null && version == firstVersion) {
             value = hit

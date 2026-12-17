@@ -592,18 +592,47 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     // endregion
 
+    private fun parallaxWanted(): Boolean {
+        val st = settings.state.value
+        return st.homeBehavior.wallpaperParallax && !st.performanceMode
+    }
+
     /** Re-blurs the wallpaper if it changed since the last call (or always when [force]). */
     fun refreshWallpaper(force: Boolean = false) {
         val id = WallpaperBlur.wallpaperId(getApplication())
-        if (!force && id == wallpaperId && glass.value != null && _homeWallpaper.value != null) return
-        wallpaperId = id
+        if (!force && id == wallpaperId && glass.value != null && _homeWallpaper.value != null &&
+            (!parallaxWanted() || _parallaxWallpaper.value != null)) return
         wallpaperJob?.cancel()
         wallpaperJob = viewModelScope.launch {
-            val background = WallpaperBlur.loadPreview(getApplication())
-            val surfaces = WallpaperBlur.load(getApplication(), sharp = background)
+            // Right after the screen turns on, some ROMs (HiOS / XOS / ColorOS) answer "no wallpaper" for a moment. That used to
+            // overwrite the working glass with null, so the Liquid / Frosted blur vanished or reset until the next reload. Now:
+            // try again a few times with a growing wait, and NEVER replace a working picture with nothing.
+            var background: ImageBitmap? = null
+            var surfaces: GlassSource? = null
+            var wait = 300L
+            for (attempt in 0 until 4) {
+                background = WallpaperBlur.loadPreview(getApplication())
+                surfaces = if (background != null) WallpaperBlur.load(getApplication(), sharp = background) else null
+                if (background != null && surfaces != null) break
+                kotlinx.coroutines.delay(wait)
+                wait *= 2
+            }
+            if (background == null || surfaces == null) {
+                // Still unreadable: keep what is on screen and let the next resume / colour change try again.
+                wallpaperId = -1
+                return@launch
+            }
+            wallpaperId = id
             _homeWallpaper.value = background
             glass.value = surfaces
-            _parallaxWallpaper.value = WallpaperBlur.loadFull(getApplication())
+            // Full-size copy is only for the moving-wallpaper (parallax) effect: not read at all when that effect is off
+            // (it is the biggest bitmap of the app, and decoding it on every screen-on made the phone warm).
+            val needParallax = parallaxWanted()
+            if (needParallax) {
+                WallpaperBlur.loadFull(getApplication())?.let { _parallaxWallpaper.value = it }
+            } else if (_parallaxWallpaper.value != null) {
+                _parallaxWallpaper.value = null
+            }
         }
     }
 

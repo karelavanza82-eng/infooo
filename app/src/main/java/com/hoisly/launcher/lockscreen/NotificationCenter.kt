@@ -529,9 +529,33 @@ fun NotificationCenterHost(
         backdrop.blurred = if (source == null || !launcherSettings.blurEffect) {
             null
         } else {
-            withContext(Dispatchers.Default) {
-                if (activeGlassMode == GlassMode.Liquid) com.hoisly.launcher.ui.glass.WallpaperBlur.liquidBody(source) ?: blurForGlass(source) else blurForGlass(source)
-            }
+            // One CPU blur per wallpaper picture (shared with the lock screen), never again on every Home start / screen-on.
+            val liquid = activeGlassMode == GlassMode.Liquid
+            GlassBodyCache.peek(source, liquid) ?: withContext(Dispatchers.Default) { GlassBodyCache.compute(source, liquid) }
+        }
+    }
+    // Depth effect: the subject of the picture the sheet really shows (its own wallpaper, else Home's) is cut out automatically,
+    // once per picture, just like the Lock Screen does. Nothing runs while the switch is off.
+    val ownWallpaper = ncPrefs.wallpaperVersion > 0L
+    LaunchedEffect(ncPrefs.clockDepth, wallpaper) {
+        val wp = wallpaper ?: return@LaunchedEffect
+        if (!ncPrefs.clockDepth) return@LaunchedEffect
+        // Not while Home is still starting up (keeps the first seconds smooth); the cut-out is cached on disk afterwards.
+        delay(2_500L)
+        val soft = withContext(Dispatchers.Default) {
+            val b = wp.asAndroidBitmap()
+            if (b.config == Bitmap.Config.ARGB_8888 && !b.isRecycled) b else b.copy(Bitmap.Config.ARGB_8888, false)
+        }
+        val key = withContext(Dispatchers.Default) { runCatching { LockSubjectLayer.fingerprint(soft) }.getOrDefault("") }
+        if (NotificationCenterSubject.isCurrent(context, key)) return@LaunchedEffect
+        // Home and the all-apps overlay both host the sheet: only one of them may cut at a time.
+        if (!NotificationCenterSubject.busy.compareAndSet(false, true)) return@LaunchedEffect
+        try {
+            val ok = LockSubjectCutout.generate(context, soft) { bmp, k -> NotificationCenterSubject.save(context, bmp, k) }
+            NotificationCenterSubject.failure.value = if (ok) "" else LockSubjectCutout.lastError
+            if (!ok) NotificationCenterPreferences.update(context) { it.copy(clockDepth = false) }
+        } finally {
+            NotificationCenterSubject.busy.set(false)
         }
     }
     val glassSource = remember(wallpaper, backdrop.blurred, activeGlassMode, launcherSettings.blurEffect) {
@@ -832,7 +856,9 @@ private fun NotificationCenterContent(
     // The Notification Center has its own look settings (separate from the Lock Screen): lay them over the lock prefs.
     val lockPrefs by LockScreenPreferences.state.collectAsState()
     val ncLook by NotificationCenterPreferences.state.collectAsState()
-    val prefs = lockPrefs // same clock, date, widgets and style as the lock screen
+    // The Notification Center's OWN look (clock style / font / colour / weight / stretch / depth, date, widgets, ...) laid over the
+    // lock prefs. It used to read the lock screen's values directly, so none of the Notification Center settings had any effect.
+    val prefs = remember(lockPrefs, ncLook) { ncLook.applyTo(lockPrefs) }
     val mediaList by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
     var clockBounds by remember { mutableStateOf(Rect.Zero) }
@@ -879,8 +905,10 @@ private fun NotificationCenterContent(
     val feedGrowPx = with(LocalDensity.current) { (feedTopPx - topInsetPx.toPx() - 4.dp.toPx()).coerceAtLeast(0f) }
     LaunchedEffect(Unit) {
         while (true) {
-            currentTime = LocalDateTime.now()
-            delay(1_000L)
+            // Hours and minutes only: wake once a minute, on the minute (a per-second tick recomposed the whole sheet for nothing).
+            val now = LocalDateTime.now()
+            currentTime = now
+            delay((60_000L - (now.second * 1_000L + now.nano / 1_000_000L)).coerceIn(500L, 60_000L))
         }
     }
     LaunchedEffect(notifications.size) { if (notifications.size <= 1) expanded = false }
@@ -899,10 +927,15 @@ private fun NotificationCenterContent(
     // The depth-effect PNG only shows while the sheet is completely open (it must not follow the pull).
     val subjectAlpha by remember(state) { derivedStateOf { if (state.fraction >= 0.995f) 1f else 0f } }
 
-    val lockClock = remember(state.fraction >= 0.995f) { LockClockGeometry.load(context) }
+    // The clock copies the exact spot / size of the lock screen's clock only while the Notification Center clock is set up the same
+    // way. Once it is customised here (size, thickness, font, position), it uses its own numbers.
+    val sameClockAsLock = ncLook.clockStretchX == lockPrefs.clockStretchX && ncLook.clockStretchY == lockPrefs.clockStretchY &&
+        ncLook.clockOffsetY == lockPrefs.clockOffsetY && ncLook.clockWeight == lockPrefs.clockWeight &&
+        ncLook.clockFont == lockPrefs.clockFont && ncLook.clockStyle == lockPrefs.clockStyle
+    val lockClock = remember(state.fraction >= 0.995f, sameClockAsLock) { if (sameClockAsLock) LockClockGeometry.load(context) else null }
     var clockFix by remember { mutableFloatStateOf(0f) }
     val fixDensity = LocalDensity.current
-    val ncClockColor = WidgetColors.text(LOCK_CLOCK_COLOR_ID) ?: lockClockTint(lockPrefs.clockTint)
+    val ncClockColor = WidgetColors.text(LOCK_CLOCK_COLOR_ID) ?: lockClockTint(prefs.clockTint)
     BoxWithConstraints(
         Modifier.fillMaxSize().pointerInput(canSpread) {
             if (!canSpread) return@pointerInput
@@ -929,34 +962,40 @@ private fun NotificationCenterContent(
                 if (!landscape && lockClock != null && spreadValue() < 0.001f && abs(lockClock.top - r.top) > 1f) clockFix += lockClock.top - r.top
             }
         }
+        // While the notifications spread, the date and the clock slide up and fade. This is applied to those parts only, never to the
+        // whole header: the depth subject is drawn by the (still) box around the clock, so the digits slide up BEHIND the subject
+        // instead of leaving the depth, exactly like on the lock screen.
+        val spreadFx: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
+            alpha = (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
+            translationY = -150.dp.toPx() * spreadValue()
+        }
         val header: @Composable () -> Unit = {
           Column(
-            Modifier.fillMaxWidth().graphicsLayer {
-                alpha = (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
-                translationY = -150.dp.toPx() * spreadValue()
-            },
+            Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {
             Spacer(Modifier.height(((if (landscape) 0.dp else statusBarTop) + (if (landscape) 4.dp else 5.dp) + islandClearance + prefs.clockOffsetY.dp + with(fixDensity) { clockFix.toDp() }).coerceAtLeast(0.dp)))
             if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                 if (prefs.showDate) {
-                    LockDate(dateText, fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_date))
+                    Box(Modifier.graphicsLayer(spreadFx)) {
+                        LockDate(dateText, fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_date))
+                    }
                     Spacer(Modifier.height(4.dp))
                 }
                 if (prefs.clockStyle == "minimal") {
                     GlassClock(
                         clock.text,
                         prefs.clockBrightness,
-                        Modifier.fillMaxWidth().height(if (landscape) 96.dp else 124.dp).padding(vertical = 8.dp).then(clockModifier),
+                        Modifier.fillMaxWidth().height(if (landscape) 96.dp else 124.dp).padding(vertical = 8.dp).graphicsLayer(spreadFx).then(clockModifier),
                         fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock),
                         tint = ncClockColor,
-                        weight = lockPrefs.clockWeight,
+                        weight = prefs.clockWeight,
                         silver = lockPrefs.clockLook == "silver",
                     )
                 } else {
                     // Same size, thickness and colour as the lock screen (edit mode there changes both).
                     val ncFontId = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock)
-                    val ncInk = rememberClockInk(clock.text, ncFontId, lockPrefs.clockWeight)
+                    val ncInk = rememberClockInk(clock.text, ncFontId, prefs.clockWeight)
                     val ncDensity = LocalDensity.current
                     val realScreen = rememberRealScreenPx()
                     val ncBaseW = if (landscape) with(ncDensity) { ncMaxWidth.toPx() } * 0.9f
@@ -965,18 +1004,20 @@ private fun NotificationCenterContent(
                     else realScreen.second * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f
                     val ncSize = lockClock?.takeIf { !landscape }?.let { it.width to it.height } ?: LockClockLayout.size(
                         ncBaseW, ncBaseH, ncInk.first, ncInk.second,
-                        lockPrefs.clockStretchX, lockPrefs.clockStretchY,
+                        prefs.clockStretchX, prefs.clockStretchY,
                         realScreen.first, realScreen.second * 0.62f,
                     )
-                    Box(Modifier.subjectInFront(if (lockPrefs.clockDepth) subjectLayer else null, liftPx = { 0f }, visible = { subjectAlpha > 0f && spreadValue() < 0.01f })) {
-                    Box(Modifier.fillMaxWidth().height(with(ncDensity) { maxOf(ncBaseH, ncSize.second).toDp() }), contentAlignment = Alignment.TopCenter) {
+                    // The subject box itself never moves or fades; only the clock inside it does. It stays visible while the notifications
+                    // spread (no "&& spread < 0.01" any more), so the clock keeps passing behind the subject the whole way.
+                    Box(Modifier.subjectInFront(if (prefs.clockDepth) subjectLayer else null, liftPx = { 0f }, visible = { subjectAlpha > 0f })) {
+                    Box(Modifier.fillMaxWidth().height(with(ncDensity) { maxOf(ncBaseH, ncSize.second).toDp() }).graphicsLayer(spreadFx), contentAlignment = Alignment.TopCenter) {
                         GlassClock(
                             clock.text, prefs.clockBrightness,
                             Modifier.size(with(ncDensity) { ncSize.first.toDp() }, with(ncDensity) { ncSize.second.toDp() })
                                 .then(clockModifier),
                             fontRes = ncFontId,
                             tint = ncClockColor,
-                            weight = lockPrefs.clockWeight,
+                            weight = prefs.clockWeight,
                             stretch = true,
                             silver = true,
                             klck = true,
@@ -986,13 +1027,15 @@ private fun NotificationCenterContent(
                 }
                 Spacer(Modifier.height(if (landscape) 4.dp else 8.dp))
             } else {
-                PresetHeader(preset, presetDate, onClose, prefs)
-                Spacer(Modifier.height(6.dp))
-                PresetBody(
-                    preset,
-                    PresetData(clock, battery.first, battery.second, weather, dayName, remember { deviceTypeName(context) }),
-                    prefs,
-                )
+                Column(Modifier.fillMaxWidth().graphicsLayer(spreadFx), horizontalAlignment = Alignment.CenterHorizontally) {
+                    PresetHeader(preset, presetDate, onClose, prefs)
+                    Spacer(Modifier.height(6.dp))
+                    PresetBody(
+                        preset,
+                        PresetData(clock, battery.first, battery.second, weather, dayName, remember { deviceTypeName(context) }),
+                        prefs,
+                    )
+                }
             }
           }
         }

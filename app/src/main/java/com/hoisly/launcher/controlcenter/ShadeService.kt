@@ -124,6 +124,18 @@ open class ShadeService : AccessibilityService(), TileHost {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             if (i.action == Intent.ACTION_SCREEN_OFF) { hideSwitcher(); controller.closeNow(); if (::ncState.isInitialized) ncState.dismiss(); statusBarRevealed = false; com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false) }
+            if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) {
+                // Waking up: wallpaper reads can fail for a moment on some ROMs, which left the shade's blur / liquid glass reset
+                // or missing until the process restarted. Prepare it again (cheap when it is already there), a few tries, growing wait.
+                scope.launch {
+                    repeat(4) { attempt ->
+                        ShadeBackdrop.cacheWallpaperBase(this@ShadeService)
+                        ShadeBackdrop.prepareProvisional(this@ShadeService)
+                        if (ShadeBackdrop.provisionalReady()) return@launch
+                        kotlinx.coroutines.delay(400L shl attempt)
+                    }
+                }
+            }
             // The Hoisly lock screen is driven by ScreenStateController (its own single receiver).
             updateHandle()
         }

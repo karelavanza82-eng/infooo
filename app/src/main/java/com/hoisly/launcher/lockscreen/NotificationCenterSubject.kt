@@ -34,11 +34,36 @@ object NotificationCenterSubject {
 
     /** Bumped whenever the stored PNG changes, so the sheet reloads it. */
     val version = MutableStateFlow(0)
+    /** True while an automatic cut-out is running (Home and the all-apps overlay both host the sheet: only one may cut at a time). */
+    val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** Why the last automatic cut-out failed (shown in the Notification Center settings); empty when it worked. */
+    val failure = MutableStateFlow("")
     private const val MAX_SIDE = 2048
     private const val PROBE_SIDE = 96
     private const val FILE = "notification_center_subject.png"
 
+    private const val KEY_FILE = "notification_center_subject.key"
+    private const val MANUAL_KEY = "manual"
+
     private fun file(context: Context) = File(context.applicationContext.filesDir, FILE)
+    private fun keyFile(context: Context) = File(context.applicationContext.filesDir, KEY_FILE)
+
+    /** A hand-picked PNG is never regenerated; an automatic cut-out must match the CURRENT Notification Center wallpaper. */
+    fun isCurrent(context: Context, key: String): Boolean {
+        if (!file(context).exists()) return false
+        val stored = runCatching { keyFile(context).readText() }.getOrDefault("")
+        return stored == MANUAL_KEY || stored == key
+    }
+
+    /** Saves an automatic cut-out (same proportions as the wallpaper it was made from). */
+    suspend fun save(context: Context, bitmap: Bitmap, key: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            file(context).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            keyFile(context).writeText(key)
+            version.value = version.value + 1
+            true
+        }.getOrDefault(false)
+    }
 
     fun exists(context: Context): Boolean = file(context).exists()
 
@@ -61,6 +86,7 @@ object NotificationCenterSubject {
             }
             file(context).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bitmap.recycle()
+            keyFile(context).writeText(MANUAL_KEY)
             version.value = version.value + 1
             ImportResult.OK
         }.getOrDefault(ImportResult.UNREADABLE)
@@ -68,6 +94,7 @@ object NotificationCenterSubject {
 
     fun remove(context: Context) {
         val had = file(context).delete()
+        runCatching { keyFile(context).delete() }
         if (had) version.value = version.value + 1
     }
 

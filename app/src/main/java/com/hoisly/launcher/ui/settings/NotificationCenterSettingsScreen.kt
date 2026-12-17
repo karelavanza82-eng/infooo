@@ -6,7 +6,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import com.hoisly.launcher.lockscreen.LockSubjectCutout
 import com.hoisly.launcher.lockscreen.LockSubjectLayer
+import com.hoisly.launcher.lockscreen.MAX_CLOCK_STRETCH
+import com.hoisly.launcher.lockscreen.MAX_CLOCK_WEIGHT
+import com.hoisly.launcher.lockscreen.MIN_CLOCK_STRETCH
+import com.hoisly.launcher.lockscreen.MIN_CLOCK_WEIGHT
 import com.hoisly.launcher.lockscreen.NotificationCenterSubject
 import com.hoisly.launcher.lockscreen.NotificationCenterWallpaper
 import androidx.compose.material.icons.rounded.Delete
@@ -78,6 +83,9 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
             }
         }
     }
+
+    val cutProgress by LockSubjectCutout.status.collectAsState()
+    val cutFailure by NotificationCenterSubject.failure.collectAsState()
 
     var pickingShortcut by remember { mutableStateOf(0) }
     if (pickingShortcut != 0) {
@@ -300,6 +308,58 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
                 CheckRow("Hywenhei", nc.clockFont == "hy") { edit { it.copy(clockFont = "hy") } }
             }
             SectionFooter("Font jam.")
+        }
+        item {
+            SettingsCard {
+                SwitchRow(
+                    title = "Efek depth (jam di belakang objek)",
+                    description = "Objek di wallpaper Notification Center dipotong otomatis (sekali per gambar), lalu jam lewat di belakangnya seperti di Lock Screen. Tetap di belakang objek saat daftar notifikasi digeser. Pertama kali perlu internet untuk mengunduh model ML Kit.",
+                    checked = nc.clockDepth,
+                    onCheckedChange = { v ->
+                        NotificationCenterSubject.failure.value = ""
+                        edit { it.copy(clockDepth = v) }
+                    },
+                )
+                SliderRow(
+                    title = "Ketebalan angka jam",
+                    value = nc.clockWeight,
+                    valueText = "${(nc.clockWeight * 100).toInt()}",
+                    onValueChange = { v -> edit { it.copy(clockWeight = v) } },
+                    onValueChangeFinished = {},
+                    valueRange = MIN_CLOCK_WEIGHT..MAX_CLOCK_WEIGHT,
+                )
+                SliderRow(
+                    title = "Lebar jam",
+                    value = nc.clockStretchX,
+                    valueText = "${(nc.clockStretchX * 100).toInt()}%",
+                    onValueChange = { v -> edit { it.copy(clockStretchX = v) } },
+                    onValueChangeFinished = {},
+                    valueRange = MIN_CLOCK_STRETCH..MAX_CLOCK_STRETCH,
+                )
+                SliderRow(
+                    title = "Tinggi jam",
+                    value = nc.clockStretchY,
+                    valueText = "${(nc.clockStretchY * 100).toInt()}%",
+                    onValueChange = { v -> edit { it.copy(clockStretchY = v) } },
+                    onValueChangeFinished = {},
+                    valueRange = MIN_CLOCK_STRETCH..MAX_CLOCK_STRETCH,
+                )
+                NavRow(Icons.Rounded.Image, "Pakai PNG cutout sendiri (opsional)", onClick = { pickSubject.launch("image/png") })
+                if (hasSubject) {
+                    NavRow(Icons.Rounded.Delete, "Hapus cutout (dibuat ulang otomatis)", onClick = {
+                        NotificationCenterSubject.remove(context)
+                        subjectMessage = ""
+                    })
+                }
+            }
+            SectionFooter(
+                when {
+                    cutProgress.isNotBlank() -> cutProgress
+                    cutFailure.isNotBlank() -> "Depth dimatikan: $cutFailure"
+                    subjectMessage.isNotBlank() -> subjectMessage
+                    else -> "Ukuran, ketebalan dan efek depth jam di sini khusus Notification Center. Selama sama dengan Lock Screen, posisi jam mengikuti Lock Screen persis."
+                },
+            )
         }
         item {
             SettingsCard {

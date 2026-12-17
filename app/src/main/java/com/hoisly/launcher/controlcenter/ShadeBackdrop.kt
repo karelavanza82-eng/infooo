@@ -162,12 +162,17 @@ object ShadeBackdrop {
     private val mutableStandIn = MutableStateFlow<ImageBitmap?>(null)
     /** Blurred wallpaper used as stand-in until the real screenshot lands: never a black / dark flat colour. */
     val standIn: StateFlow<ImageBitmap?> = mutableStandIn
+    /** True when the wallpaper stand-in (and the wallpaper under screenshots) is ready, i.e. the first pull will already have its blur. */
+    fun provisionalReady(): Boolean = wallSmall != null && wallBase != null
+
     suspend fun prepareProvisional(ctx: Context) {
         val id = runCatching { WallpaperBlur.wallpaperId(ctx) }.getOrDefault(-1)
         if (wallSmall != null && id == provId) return
-        provId = id
+        // Remembered only AFTER the picture was really read: a read that fails right after the screen turned on must not make the
+        // next call think "already done", which left the shade without its stand-in blur / glass until the process restarted.
         val img = try { WallpaperBlur.loadPreview(ctx) } catch (_: Throwable) { null } ?: return
         val soft = runCatching { img.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false) }.getOrNull() ?: return
+        provId = id
         val dm = android.content.res.Resources.getSystem().displayMetrics
         val sw = (dm.widthPixels / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)
         val sh = (dm.heightPixels / SNAPSHOT_DOWNSCALE).coerceAtLeast(1)

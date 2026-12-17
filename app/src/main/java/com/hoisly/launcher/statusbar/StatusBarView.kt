@@ -65,6 +65,21 @@ class StatusBarView(context: Context) : View(context) {
 
     private var prefs = StatusBarPreferences()
 
+    /**
+     * Dynamic Island HOISLY on: it shows the live services itself, the clock stays plain.
+     * Off: the clock is boxed in a capsule in the service colour.
+     */
+    var islandOn: Boolean = true
+        set(value) { if (field != value) { field = value; invalidate() } }
+
+    /** Screen recording reported outside [state] (system / HOISLY recorder). */
+    var recordingActive: Boolean = false
+        set(value) { if (field != value) { field = value; invalidate() } }
+
+    /** A navigation app is giving directions. */
+    var navigationActive: Boolean = false
+        set(value) { if (field != value) { field = value; invalidate() } }
+
     /** 0 = bar visible, 1 = content slid off both sides (a notification pill is showing in the island). */
     private var hideT = 0f
     private var hideAnimator: ValueAnimator? = null
@@ -375,7 +390,10 @@ class StatusBarView(context: Context) : View(context) {
         shiftR = hv * slide
         bellGroupW = bellBlockWidth()
         // Normal mode: the small indicators (location, Bluetooth, alarm, headphones, VPN) sit on the LEFT, after the clock and bell.
-        normalLeftPx = (clockPad - pushLeftPx) + clockTextWidth() + cdp(4f)
+        val normalClockX = clockPad - pushLeftPx
+        normalLeftPx = cdp(4f) + if (servicePill() != PILL_NONE)
+            pillLeft(normalClockX) + clockPaint.measureText(state.time) + pillPad() * 2f
+        else normalClockX + clockTextWidth()
 
         canvas.save()
         canvas.translate(shiftR, 0f)
@@ -406,7 +424,7 @@ class StatusBarView(context: Context) : View(context) {
     private fun clockTextWidth(): Float {
         clockPaint.textSize = cdp(Metrics.CLOCK_TEXT)
         val tw = clockPaint.measureText(state.time)
-        return if (servicePill() != PILL_NONE) maxOf(tw, pillWidth()) else tw
+        return if (servicePill() != PILL_NONE) tw + pillPad() else tw
     }
 
     /** Visible width of the muted bell / DND moon (0 when neither is shown), at its own size. */
@@ -422,12 +440,14 @@ class StatusBarView(context: Context) : View(context) {
         clockPaint.textSize = cdp(Metrics.CLOCK_TEXT)
         clockPaint.getTextBounds("0", 0, 1, bounds)
         val pill = servicePill()
-        if (pill != PILL_NONE) drawServicePill(canvas, x, cy, maxOf(clockPaint.measureText(state.time), pillWidth()), pill)
+        if (pill != PILL_NONE) drawServicePill(canvas, x, cy, pill)
         else canvas.drawText(state.time, x, cy + bounds.height() / 2f, clockPaint)
 
         val bellScale = lerp(prefs.elementScale("bell", false), prefs.elementScale("bell", true), m)
         // Normal: right after the clock. Duo: the first thing of the left group, far left. Blended by the morph.
-        val afterClock = x + (if (servicePill() != PILL_NONE) maxOf(clockPaint.measureText(state.time), pillWidth()) else clockPaint.measureText(state.time)) + cdp(4f)
+        val clockRight = if (pill != PILL_NONE) pillLeft(x) + clockPaint.measureText(state.time) + pillPad() * 2f
+            else x + clockPaint.measureText(state.time)
+        val afterClock = clockRight + cdp(4f)
         val duoLeft = leftStartPx - pushLeftPx
         // The canvas carries the clock's slide (left in normal, right in Duo); the bell always slides LEFT, so undo the difference.
         val slideFix = -m * (shiftR - shiftL)
@@ -555,8 +575,8 @@ class StatusBarView(context: Context) : View(context) {
         if (prefs.showHeadphones && st.headphones && !prefs.duoMode) add(IND_HP, "headphones")
         if (prefs.showVpn && st.vpn) add(IND_VPN, "vpn")
         if (prefs.showRotationLock && st.rotationLock) add(IND_ROT, "rotation")
-        if (prefs.showService && st.cameraActive) add(IND_CAM, "service")
-        if (prefs.showService && st.micActive) add(IND_MIC, "service")
+        if (prefs.showService && islandOn && st.cameraActive) add(IND_CAM, "service")
+        if (prefs.showService && islandOn && st.micActive) add(IND_MIC, "service")
         val dotR = rdp(Metrics.DOT_R)
 
         val showWifi = prefs.showWifi && st.wifiConnected
@@ -890,70 +910,42 @@ class StatusBarView(context: Context) : View(context) {
 
     private fun servicePill(): Int {
         val st = state
-        if (!prefs.showService) return PILL_NONE
+        if (!prefs.showService || islandOn) return PILL_NONE
         return when {
-            st.screenRecording -> PILL_RECORD
+            st.screenRecording || recordingActive -> PILL_RECORD
             st.callActive -> PILL_CALL
             st.faceTime -> PILL_FACETIME
             st.sharePlay -> PILL_SHAREPLAY
-            st.navigation -> PILL_NAV
+            st.cameraActive -> PILL_CAMERA
+            st.micActive -> PILL_MIC
+            st.navigation || navigationActive -> PILL_NAV
             else -> PILL_NONE
         }
     }
 
-    private fun pillWidth(): Float = cdp(36f)
+    /** Space between the clock digits and each end of the capsule. */
+    private fun pillPad(): Float = cdp(Metrics.CLOCK_TEXT * 0.5f)
 
-    private fun drawServicePill(canvas: Canvas, x: Float, cy: Float, w: Float, kind: Int) {
-        val h = cdp(Metrics.CLOCK_TEXT) * 1.05f
+    /** Capsule around a clock starting at [x]; never closer than 2dp to the screen edge. */
+    private fun pillLeft(x: Float): Float = max(2f * density, x - pillPad())
+
+    private fun drawServicePill(canvas: Canvas, x: Float, cy: Float, kind: Int) {
+        val textW = clockPaint.measureText(state.time)
+        val left = pillLeft(x)
+        val h = cdp(Metrics.CLOCK_TEXT) * 1.4f
         val top = cy - h / 2f
         shapePaint.style = Paint.Style.FILL
-        shapePaint.color = when (kind) { PILL_RECORD -> Metrics.RED; PILL_NAV -> Metrics.BLUE; else -> Metrics.GREEN }
-        canvas.drawRoundRect(x, top, x + w, top + h, h / 2f, h / 2f, shapePaint)
-        val g = h * 0.62f
-        val cx = x + w / 2f
-        shapePaint.color = Color.WHITE
-        glyphStroke.color = Color.WHITE
-        glyphStroke.strokeWidth = g * 0.11f
-        when (kind) {
-            PILL_CALL -> {
-                pillMatrix.reset()
-                pillMatrix.postScale(g / 24f, g / 24f)
-                pillMatrix.postTranslate(cx - g / 2f, cy - g / 2f)
-                pillPath.set(handsetPath)
-                pillPath.transform(pillMatrix)
-                canvas.drawPath(pillPath, shapePaint)
-            }
-            PILL_FACETIME -> {
-                canvas.drawRoundRect(cx - g * 0.55f, cy - g * 0.32f, cx + g * 0.12f, cy + g * 0.32f, g * 0.14f, g * 0.14f, shapePaint)
-                glyphWork.reset()
-                glyphWork.moveTo(cx + g * 0.22f, cy - 0.02f * g)
-                glyphWork.lineTo(cx + g * 0.56f, cy - g * 0.26f)
-                glyphWork.lineTo(cx + g * 0.56f, cy + g * 0.26f)
-                glyphWork.lineTo(cx + g * 0.22f, cy + 0.02f * g)
-                glyphWork.close()
-                canvas.drawPath(glyphWork, shapePaint)
-            }
-            PILL_SHAREPLAY -> {
-                canvas.drawRoundRect(cx - g * 0.62f, cy - g * 0.24f, cx + g * 0.12f, cy + g * 0.24f, g * 0.24f, g * 0.24f, glyphStroke)
-                canvas.drawRoundRect(cx - g * 0.12f, cy - g * 0.24f, cx + g * 0.62f, cy + g * 0.24f, g * 0.24f, g * 0.24f, glyphStroke)
-            }
-            PILL_RECORD -> {
-                canvas.drawCircle(cx, cy, g * 0.5f, glyphStroke)
-                canvas.drawCircle(cx, cy, g * 0.22f, shapePaint)
-            }
-            PILL_NAV -> {
-                canvas.drawCircle(cx, cy, g * 0.56f, shapePaint)
-                val a = g * 0.30f
-                glyphWork.reset()
-                glyphWork.moveTo(cx + a * 0.1f, cy - a)
-                glyphWork.lineTo(cx + a * 0.95f, cy + a * 0.85f)
-                glyphWork.lineTo(cx, cy + a * 0.35f)
-                glyphWork.lineTo(cx - a * 0.95f, cy + a * 0.85f)
-                glyphWork.close()
-                shapePaint.color = Metrics.BLUE
-                canvas.drawPath(glyphWork, shapePaint)
-            }
+        shapePaint.color = when (kind) {
+            PILL_RECORD -> Metrics.RED
+            PILL_MIC -> Metrics.ORANGE
+            PILL_NAV -> Metrics.BLUE
+            else -> Metrics.GREEN
         }
+        canvas.drawRoundRect(left, top, left + textW + pillPad() * 2f, top + h, h / 2f, h / 2f, shapePaint)
+        // Same clock font and size, white on the coloured capsule.
+        clockPaint.color = Color.WHITE
+        canvas.drawText(state.time, left + pillPad(), cy + bounds.height() / 2f, clockPaint)
+        clockPaint.color = color
         shapePaint.color = color
     }
 
@@ -1274,10 +1266,13 @@ class StatusBarView(context: Context) : View(context) {
         val start = 270f - half
         val sweep = half * 2f
 
-        val r = wedgeR - soften / 2f
-        wifiRect.set(cx - r, centerY - r, cx + r, centerY + r)
+        // Wedge a bit smaller: its tip is raised, its top edge (and the gap to the arcs) stays the same.
+        val trim = u(1.6f)
+        val r = wedgeR - trim - soften / 2f
+        val tipY = centerY - trim
+        wifiRect.set(cx - r, tipY - r, cx + r, tipY + r)
         wifiPath.reset()
-        wifiPath.moveTo(cx, centerY)
+        wifiPath.moveTo(cx, tipY)
         wifiPath.arcTo(wifiRect, start, sweep, false)
         wifiPath.close()
         shapePaint.style = Paint.Style.FILL_AND_STROKE
@@ -1314,10 +1309,12 @@ class StatusBarView(context: Context) : View(context) {
 
         // Wedge: slightly inset and stroked with a round join so the tip is softly rounded.
         val soften = u(2.4f)
-        val r = wedgeR - soften / 2f
-        wifiRect.set(cx - r, apexY - r, cx + r, apexY + r)
+        val trim = u(1.6f)
+        val r = wedgeR - trim - soften / 2f
+        val tipY = apexY - trim
+        wifiRect.set(cx - r, tipY - r, cx + r, tipY + r)
         wifiPath.reset()
-        wifiPath.moveTo(cx, apexY)
+        wifiPath.moveTo(cx, tipY)
         wifiPath.arcTo(wifiRect, start, sweep, false)
         wifiPath.close()
         shapePaint.style = Paint.Style.FILL_AND_STROKE
@@ -1339,6 +1336,17 @@ class StatusBarView(context: Context) : View(context) {
         shapePaint.strokeCap = Paint.Cap.BUTT
         shapePaint.strokeJoin = Paint.Join.MITER
         shapePaint.strokeWidth = 0f
+    }
+
+    private val inkPath = Path()
+    private val inkRect = RectF()
+
+    /** Exact glyph outline box of [text] from a left origin. Leaves [paint] left aligned; the caller restores it. */
+    private fun inkBounds(text: String, paint: Paint): RectF {
+        paint.textAlign = Paint.Align.LEFT
+        paint.getTextPath(text, 0, text.length, 0f, 0f, inkPath)
+        inkPath.computeBounds(inkRect, true)
+        return inkRect
     }
 
     /** [narrow] 0..1 is the first morph stage: the pill narrows toward a bar, its number fading out and the fill filling it. */
@@ -1369,8 +1377,9 @@ class StatusBarView(context: Context) : View(context) {
             val size = if (prefs.batteryStyle == 1) (if (text.length >= 3) 23f else 31f) else (if (text.length >= 3) Metrics.BATT_TEXT_3 else Metrics.BATT_TEXT)
             batteryCutoutPaint.textSize = u(size)
             batteryCutoutPaint.alpha = (255 * textAlpha).toInt()
-            batteryCutoutPaint.getTextBounds(text, 0, text.length, bounds)
-            canvas.drawText(text, rect.centerX(), rect.centerY() + bounds.height() / 2f, batteryCutoutPaint)
+            val ink = inkBounds(text, batteryCutoutPaint)
+            canvas.drawText(text, rect.centerX() - ink.centerX(), rect.centerY() - ink.centerY(), batteryCutoutPaint)
+            batteryCutoutPaint.textAlign = Paint.Align.CENTER
         }
         canvas.restoreToCount(layer)
     }
@@ -1407,12 +1416,13 @@ class StatusBarView(context: Context) : View(context) {
             val paint = if (accent == color) batteryCutoutPaint else figmaTextPaint
             paint.textSize = u(if (!charging) 30f else if (p >= 100) 22f else 28f)
             paint.alpha = (255 * textAlpha).toInt()
-            paint.getTextBounds(text, 0, text.length, bounds)
+            val ink = inkBounds(text, paint)
             val boltW = if (charging) u(13f) else 0f
             val gap = if (charging) u(2f) else 0f
-            val textW = paint.measureText(text)
+            val textW = ink.width()
             val start = rect.centerX() - (textW + gap + boltW) / 2f
-            canvas.drawText(text, start + textW / 2f, rect.centerY() + bounds.height() / 2f, paint)
+            canvas.drawText(text, start - ink.left, rect.centerY() - ink.centerY(), paint)
+            paint.textAlign = Paint.Align.CENTER
             if (charging) {
                 val left = start + textW + gap
                 val top = rect.centerY() - u(12f)
@@ -1538,6 +1548,8 @@ class StatusBarView(context: Context) : View(context) {
         const val PILL_SHAREPLAY = 3
         const val PILL_RECORD = 4
         const val PILL_NAV = 5
+        const val PILL_CAMERA = 6
+        const val PILL_MIC = 7
     }
 
     private object Metrics {

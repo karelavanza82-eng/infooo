@@ -144,11 +144,13 @@ class ScreenRecordService : Service() {
         )
         r.start()
         recording = true
+        active.value = true
     }
 
     override fun onDestroy() {
         val saved = recording && runCatching { recorder?.stop() }.isSuccess
         recording = false
+        active.value = false
         runCatching { recorder?.release() }
         runCatching { display?.release() }
         runCatching { projection?.stop() }
@@ -161,6 +163,9 @@ class ScreenRecordService : Service() {
     companion object {
         @Volatile var recording = false
             private set
+
+        /** Observable copy of [recording] for the status bar clock capsule. */
+        val active = kotlinx.coroutines.flow.MutableStateFlow(false)
 
         fun toggle(context: Context) {
             if (recording) context.stopService(Intent(context, ScreenRecordService::class.java))

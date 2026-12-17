@@ -22,6 +22,42 @@ class LockBackdropState {
     var blurred: ImageBitmap? by mutableStateOf(null)
 }
 
+/**
+ * Remembers the blurred copy of the wallpaper the lock screen and the Notification Center build their glass from.
+ *
+ * Blurring on the CPU is the most expensive thing these screens do. It used to be redone every time the lock screen
+ * or the sheet was composed (every screen-on, every Home start), which cost battery and heat, and left the glass flat
+ * for a moment while it ran ("blur reset / gone" after the phone was switched off and on). Now the result is kept per
+ * wallpaper picture and per mode, so screen-on only looks it up.
+ */
+object GlassBodyCache {
+    private class Entry(val source: ImageBitmap, val liquid: Boolean, val result: ImageBitmap?)
+
+    @Volatile private var last: Entry? = null
+    private val lock = Any()
+
+    /** Cached result for exactly this picture and mode, or null when it has to be computed (a null RESULT is cached too, see [compute]). */
+    fun peek(source: ImageBitmap, liquid: Boolean): ImageBitmap? {
+        val e = last ?: return null
+        return if (e.source === source && e.liquid == liquid) e.result else null
+    }
+
+    /** Blurs [source] once per picture / mode. Call off the main thread. */
+    fun compute(source: ImageBitmap, liquid: Boolean): ImageBitmap? {
+        peek(source, liquid)?.let { return it }
+        val made = if (liquid) {
+            com.hoisly.launcher.ui.glass.WallpaperBlur.liquidBody(source) ?: blurForGlass(source)
+        } else {
+            blurForGlass(source)
+        }
+        // A failed blur is NOT remembered: the next call tries again instead of keeping a flat glass forever.
+        if (made != null) synchronized(lock) { last = Entry(source, liquid, made) }
+        return made
+    }
+
+    fun clear() { last = null }
+}
+
 /** Routes Lock Screen surfaces through the same global glass renderer as the rest of Hiosly. */
 fun Modifier.wallpaperGlass(
     shape: Shape,

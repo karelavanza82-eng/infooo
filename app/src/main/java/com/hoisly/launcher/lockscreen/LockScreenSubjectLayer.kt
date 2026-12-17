@@ -405,7 +405,15 @@ object LockSubjectCutout {
         return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
     }
 
-    suspend fun generate(context: Context, wallpaper: Bitmap): Boolean = withContext(Dispatchers.Default) {
+    /**
+     * [save] decides where the cut-out goes: null = the Lock Screen's depth layer, otherwise e.g. the Notification Center's
+     * own layer (its wallpaper can be a different picture, so it needs its own cut-out).
+     */
+    suspend fun generate(
+        context: Context,
+        wallpaper: Bitmap,
+        save: (suspend (Bitmap, String) -> Boolean)? = null,
+    ): Boolean = withContext(Dispatchers.Default) {
         lastError = ""
         runCatching {
             val soft = if (wallpaper.config == Bitmap.Config.ARGB_8888 && !wallpaper.isRecycled) wallpaper
@@ -475,7 +483,8 @@ object LockSubjectCutout {
                 }
                 val built = buildLayer(soft, result!!.foregroundConfidenceMask)
                     ?: run { if (lastError.isBlank()) lastError = "objek tidak terdeteksi jelas di wallpaper ini"; return@runCatching false }
-                LockSubjectLayer.save(context, built, LockSubjectLayer.fingerprint(soft))
+                val key = LockSubjectLayer.fingerprint(soft)
+                if (save != null) save(built, key) else LockSubjectLayer.save(context, built, key)
             } finally {
                 status.value = ""
                 segmenter.close()
