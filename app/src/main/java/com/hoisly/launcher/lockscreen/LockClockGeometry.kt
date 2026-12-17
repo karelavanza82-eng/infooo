@@ -49,13 +49,20 @@ internal object LockClockGeometry {
  * notifications, buttons). The object stays where it is on screen while the clock moves up by [liftPx].
  */
 @Composable
-internal fun Modifier.subjectInFront(layer: ImageBitmap?, liftPx: () -> Float, visible: () -> Boolean): Modifier {
+internal fun Modifier.subjectInFront(
+    layer: ImageBitmap?,
+    liftPx: () -> Float,
+    visible: () -> Boolean,
+    /** Fades the object together with the clock (e.g. while the full music player opens). */
+    alpha: () -> Float = { 1f },
+): Modifier {
     val view = LocalView.current
     var origin by remember { mutableStateOf(Offset.Zero) }
     return onGloballyPositioned { if (liftPx() <= 0.5f) origin = it.positionInRoot() }
         .drawWithContent {
             drawContent()
-            if (layer == null || !visible()) return@drawWithContent
+            val a = alpha().coerceIn(0f, 1f)
+            if (layer == null || !visible() || a <= 0.003f) return@drawWithContent
             val w = view.width.toFloat()
             val h = view.height.toFloat()
             val scale = max(w / layer.width, h / layer.height)
@@ -63,7 +70,7 @@ internal fun Modifier.subjectInFront(layer: ImageBitmap?, liftPx: () -> Float, v
             val dh = (layer.height * scale).roundToInt()
             translate(-origin.x, -origin.y + liftPx()) {
                 val screen = Rect(0f, 0f, w, h)
-                drawIntoCanvas { it.saveLayer(screen, Paint()) }
+                drawIntoCanvas { it.saveLayer(screen, Paint().apply { this.alpha = a }) }
                 drawImage(layer, dstOffset = IntOffset(((w - dw) / 2f).roundToInt(), ((h - dh) / 2f).roundToInt()), dstSize = IntSize(dw, dh))
                 // Same dimming as over the wallpaper, only where the object has pixels.
                 drawRect(

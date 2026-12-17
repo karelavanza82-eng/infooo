@@ -739,15 +739,6 @@ private fun IOSSettingsScreenContent(prefs: KeyboardPreferences, onAutoUpdateCha
             IOSSectionHeader(title = "Typing & Autocorrect")
             IOSGroupedCard {
                 IOSSettingsToggleRow(
-                    title = "Auto-Correction",
-                    subtitle = "Automatically corrects typos using offline dictionary",
-                    checked = autocorrect,
-                    onCheckedChange = {
-                        autocorrect = it
-                        prefs.autocorrectEnabled = it
-                    }
-                )
-                IOSSettingsToggleRow(
                     title = "Auto-Capitalization",
                     subtitle = "Capitalize the first word of each sentence",
                     checked = autoCapitalization,

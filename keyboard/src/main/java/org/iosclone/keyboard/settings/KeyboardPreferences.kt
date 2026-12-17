@@ -81,9 +81,14 @@ class KeyboardPreferences(context: Context) {
         get() = prefs.getInt("haptics_intensity", 65)
         set(value) = prefs.edit().putInt("haptics_intensity", value).apply()
 
+    /**
+     * Auto-correction (the dictionary rewriting words by itself) is permanently OFF in Hoisly: the getter ignores any
+     * saved value and the setter does nothing, so old installs that had it on, the settings switch and the toolbar
+     * toggle can no longer bring it back.
+     */
     var autocorrectEnabled: Boolean
-        get() = prefs.getBoolean("autocorrect_enabled", true)
-        set(value) = prefs.edit().putBoolean("autocorrect_enabled", value).apply()
+        get() = false
+        set(@Suppress("UNUSED_PARAMETER") value) { prefs.edit().putBoolean("autocorrect_enabled", false).apply() }
 
     /** Capitalize the first word of each sentence while typing (like iOS/Gboard). */
     var autoCapitalizationEnabled: Boolean

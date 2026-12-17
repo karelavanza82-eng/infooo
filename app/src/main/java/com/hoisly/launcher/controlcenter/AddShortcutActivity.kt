@@ -68,10 +68,14 @@ class AddShortcutActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        setContent { GlassScreen { Content(onClose = { finish() }) } }
+        val pickRecorder = intent.getBooleanExtra(EXTRA_RECORDER, false)
+        setContent { GlassScreen { Content(pickRecorder, onClose = { finish() }) } }
     }
 
     companion object {
+        const val EXTRA_RECORDER = "pick_recorder"
+        fun recorderIntent(context: Context): Intent =
+            Intent(context, AddShortcutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(EXTRA_RECORDER, true)
         fun intent(context: Context): Intent =
             Intent(context, AddShortcutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
@@ -99,19 +103,20 @@ private fun launchableApps(ctx: Context): List<AppRow> {
 }
 
 @Composable
-private fun Content(onClose: () -> Unit) {
+private fun Content(pickRecorder: Boolean, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val layout by TileLayoutStore.layout(ctx).collectAsState()
     val apps by produceState<List<AppRow>?>(null) { value = withContext(Dispatchers.IO) { launchableApps(ctx) } }
     var query by remember { mutableStateOf("") }
-    val full = layout.grid.size >= TileLayoutStore.MAX_GRID
+    val full = !pickRecorder && layout.grid.size >= TileLayoutStore.MAX_GRID
+    val chosen = remember { mutableStateOf(RecorderChoice.get(ctx)) }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Tambah shortcut", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(if (pickRecorder) "Aplikasi Screen Recording" else "Tambah shortcut", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "${layout.grid.size} / ${TileLayoutStore.MAX_GRID} tile terpakai",
+                    if (pickRecorder) "Ikon tile tetap sama" else "${layout.grid.size} / ${TileLayoutStore.MAX_GRID} tile terpakai",
                     color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp),
                 )
             }
@@ -144,6 +149,18 @@ private fun Content(onClose: () -> Unit) {
                 color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, start = 4.dp),
             )
         }
+        if (pickRecorder) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth().glassCard(24.dp)
+                    .clickable { RecorderChoice.set(ctx, null); chosen.value = null; onClose() }
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Bawaan Hoisly", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (chosen.value == null) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+        }
         Spacer(Modifier.height(10.dp))
         val list = apps
         if (list == null) {
@@ -157,8 +174,9 @@ private fun Content(onClose: () -> Unit) {
             ) {
                 items(shown, key = { it.pkg }) { app ->
                     val id = AppTile.PREFIX + app.pkg
-                    val added = id in layout.grid
-                    AppRowItem(app, added, enabled = added || !full) {
+                    val added = if (pickRecorder) chosen.value == app.pkg else id in layout.grid
+                    AppRowItem(app, added, enabled = pickRecorder || added || !full) {
+                        if (pickRecorder) { RecorderChoice.set(ctx, app.pkg); chosen.value = app.pkg; onClose(); return@AppRowItem }
                         val current = TileLayoutStore.layout(ctx).value
                         if (id in current.grid) {
                             TileLayoutStore.save(ctx, current.copy(grid = current.grid - id))

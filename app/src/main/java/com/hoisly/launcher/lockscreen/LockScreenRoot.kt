@@ -691,7 +691,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             liftPx = { maxOf(dragDistance, settle.value) },
                             // The subject stays in front while the notifications spread: the clock slides up BEHIND it (it does not
                             // pop out of the depth when the list is swiped).
-                            visible = { musicT.value < 0.01f },
+                            // Same while the music player opens: the clock lifts up BEHIND the object and both fade out together,
+                            // so the digits never jump out of the depth effect.
+                            visible = { true },
+                            alpha = { 1f - musicT.value },
                         )) {
                         Box(
                             Modifier.fillMaxWidth().height(with(clockDensity) { maxOf(clockBaseHpx, clockSize.second).toDp() }).graphicsLayer {

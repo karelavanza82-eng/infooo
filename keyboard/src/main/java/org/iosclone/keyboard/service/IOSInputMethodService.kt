@@ -197,6 +197,8 @@ class IOSInputMethodService : InputMethodService(), KeyboardActionListener {
         oneHandedMode = preferences.oneHandedMode
         dictionaryEngine.setLanguage(currentLanguage)
         getSharedPreferences("ios_keyboard_prefs", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefListener)
+        // Hoisly's global glass / blur settings: the keyboard restyles live when they change.
+        getSharedPreferences(org.iosclone.keyboard.theme.GlobalGlass.PREFS, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefListener)
 
         clipboardHelper.historyEnabled = { preferences.clipboardHistoryEnabled }
         clipboardHelper.startListening()
@@ -290,7 +292,10 @@ class IOSInputMethodService : InputMethodService(), KeyboardActionListener {
         }
     }
 
-    private fun blurRadiusPx() = (30 * resources.displayMetrics.density).toInt()
+    private fun blurRadiusPx(): Int =
+        if (getSharedPreferences("ios_keyboard_prefs", MODE_PRIVATE).getBoolean(org.iosclone.keyboard.theme.GlobalGlass.KEY_FOLLOW, true))
+            org.iosclone.keyboard.theme.GlobalGlass.blurRadiusPx(this)
+        else (30 * resources.displayMetrics.density).toInt()
 
     /** Battery Saver, "Reduce transparency" etc. switch cross-window blur on/off: follow live. */
     private var blurListener: java.util.function.Consumer<Boolean>? = null
@@ -2968,6 +2973,7 @@ class IOSInputMethodService : InputMethodService(), KeyboardActionListener {
 
     override fun onDestroy() {
         getSharedPreferences("ios_keyboard_prefs", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(prefListener)
+        getSharedPreferences(org.iosclone.keyboard.theme.GlobalGlass.PREFS, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(prefListener)
         mainHandler.removeCallbacksAndMessages(null)
         clipboardHelper.stopListening()
         voiceDictationEngine.destroy()

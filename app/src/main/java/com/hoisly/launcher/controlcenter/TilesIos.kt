@@ -63,19 +63,48 @@ class SilentTile : Tile("silent") {
     override fun longClick(host: TileHost) = host.launch(settingsIntent(Settings.ACTION_SOUND_SETTINGS))
 }
 
-/** Hoisly's own recorder (no Shizuku needed): tap to start, tap again to stop. */
+/** Where the tile sends the tap: Hoisly's own recorder, or any app the user picked (long-press the tile). */
+object RecorderChoice {
+    private const val FILE = "tiles_ios"
+    private const val KEY = "recorder_pkg"
+    fun get(ctx: Context): String? =
+        ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, null)
+            ?.takeIf { it.isNotBlank() && ctx.packageManager.getLaunchIntentForPackage(it) != null }
+    fun set(ctx: Context, pkg: String?) {
+        ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().apply {
+            if (pkg == null) remove(KEY) else putString(KEY, pkg)
+        }.apply()
+    }
+}
+
+/**
+ * Screen Recording tile. The icon and the name never change, whichever recorder is behind it:
+ * tap starts Hoisly's own recorder, or opens the app chosen with long-press ([RecorderChoice]).
+ */
 class ScreenRecordTile : Tile("screenrecord") {
-    override fun read(ctx: Context) =
-        TileUi(id, "Screen Recording", IosIcons.ScreenRecord, ScreenRecordService.recording)
+    override fun read(ctx: Context): TileUi {
+        val external = RecorderChoice.get(ctx) != null
+        // Same icon either way. An external recorder has no state we can read, so it never draws "on".
+        return TileUi(id, "Screen Recording", IosIcons.ScreenRecord, !external && ScreenRecordService.recording)
+    }
 
     override suspend fun click(host: TileHost): Boolean? {
+        val ctx = host.context
+        RecorderChoice.get(ctx)?.let { pkg ->
+            ctx.packageManager.getLaunchIntentForPackage(pkg)?.let {
+                host.launch(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return null
+            }
+        }
         if (ScreenRecordService.recording) {
-            ScreenRecordService.toggle(host.context)
+            ScreenRecordService.toggle(ctx)
             return false
         }
-        host.launch(Intent(host.context, ScreenRecordActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        host.launch(Intent(ctx, ScreenRecordActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         return null
     }
+
+    /** Long-press: pick which app records the screen (any installed app, or back to Hoisly's own). */
+    override fun longClick(host: TileHost) = host.launch(AddShortcutActivity.recorderIntent(host.context))
 }
 
 internal fun iosTile(id: String): Tile? = when (id) {
