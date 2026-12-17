@@ -73,7 +73,7 @@ fun GlassClock(
     text: String,
     brightness: Float,
     modifier: Modifier = Modifier,
-    fontRes: Int = R.font.hoisly_lock_clock,
+    fontRes: Int = R.font.sfui_display_bold,
     tint: Color = Color.White,
     aod: Boolean = false,
     /** -1 = thinnest .. 0 = the font as it is .. 1 = boldest. Same typeface, only the outline is grown / eroded. */
@@ -92,7 +92,7 @@ fun GlassClock(
     val typeface = rememberClockTypeface(fontRes)
     // The default lock-screen font is replaced by the newest clock (own glyph paths + silver glass relief);
     // the other fonts the user can pick keep their own digits.
-    val newClock = fontRes == R.font.hoisly_lock_clock
+    val newClock = false
     val outline = remember(text, typeface, weight, newClock) { clockOutline(typeface, text, weight, newClock) }
     val b = brightness.coerceIn(0f, 1f)
     // The same decision the rest of Hoisly uses: Liquid only when asked for AND supported, else Frosted.
@@ -402,7 +402,7 @@ private const val CLOCK_THIN_HALF_STROKE = 8f
 @Composable
 fun rememberClockInk(text: String, fontRes: Int, weight: Float): Pair<Float, Float> {
     val typeface = rememberClockTypeface(fontRes)
-    val newClock = fontRes == R.font.hoisly_lock_clock
+    val newClock = false
     return remember(text, typeface, weight, newClock) {
         val bounds = clockOutline(typeface, text, weight, newClock).second
         bounds.width() to bounds.height()

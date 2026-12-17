@@ -42,7 +42,7 @@ data class LockScreenPreferences(
     /** Replaces the first banner line of presets that have one. Empty = the preset's own text. */
     val bannerText: String = "",
     /** Independently selectable clock typeface for the iOS glass clock. */
-    val clockFont: String = "original",
+    val clockFont: String = LockClockFonts.DEFAULT,
     /** preset = use preset-native clock; glass/minimal can be mixed with any wallpaper. */
     val clockStyle: String = "preset",
     /** iOS glass or compact notification cards. */
@@ -94,7 +94,7 @@ data class LockScreenPreferences(
         preset = LockPreset.from(preset).id,
         ownerName = ownerName.take(MAX_LOCK_TEXT),
         bannerText = bannerText.take(MAX_LOCK_TEXT),
-        clockFont = clockFont.takeIf { it in setOf("original", "sf", "rothe", "disclaimer", "hy") } ?: "original",
+        clockFont = LockClockFonts.sanitize(clockFont),
         clockStyle = clockStyle.takeIf { it in setOf("preset", "glass", "minimal") } ?: "preset",
         notificationStyle = notificationStyle.takeIf { it in setOf("glass", "compact") } ?: "glass",
         shortcutApp1 = shortcutApp1.take(200),
