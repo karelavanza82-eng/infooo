@@ -107,15 +107,15 @@ fun UiLabScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 }
                 SwitchRow(
                     title = t("Sembunyikan bilah navigasi", "Hide navigation bar"),
-                    description = t("Geser dari tepi bawah untuk memunculkannya sebentar.", "Swipe from the bottom edge to show it briefly."),
+                    description = t("Menyembunyikan tombol/garis navigasi (Xiaomi, Tecno, dll). Geser dari tepi bawah untuk memunculkannya sebentar.", "Hides the navigation buttons/pill (Xiaomi, Tecno, etc). Swipe from the bottom edge to show it briefly."),
                     checked = settings.hideNavigationBar,
                     onCheckedChange = { value -> vm.settings.update { it.copy(hideNavigationBar = value) } },
                 )
             }
             SectionFooter(
                 t(
-                    "Orientasi Otomatis mengikuti kunci rotasi sistem. Susunan Home dirancang untuk potret, jadi mode lanskap bersifat eksperimen.",
-                    "Auto follows the system rotation lock. Home is designed for portrait, so landscape is experimental.",
+                    "Orientasi Otomatis mengikuti kunci rotasi sistem. Susunan Home dirancang untuk potret, jadi mode lanskap bersifat eksperimen. Di Xiaomi/Tecno, sembunyikan bilah navigasi butuh izin sekali lewat: adb shell pm grant com.hoisly.launcher android.permission.WRITE_SECURE_SETTINGS (atau aktifkan Shizuku).",
+                    "Auto follows the system rotation lock. Home is designed for portrait, so landscape is experimental. On Xiaomi/Tecno, hiding the navigation bar needs a one-time grant: adb shell pm grant com.hoisly.launcher android.permission.WRITE_SECURE_SETTINGS (or enable Shizuku).",
                 ),
             )
         }
