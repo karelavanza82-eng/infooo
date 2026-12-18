@@ -16,6 +16,7 @@ import android.view.View
 import android.view.WindowManager
 import com.akira.island.core.IslandBus
 import com.hoisly.launcher.lockscreen.LockScreenPreferences
+import com.hoisly.launcher.lockscreen.LockUiBus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -111,6 +112,10 @@ class StatusBarOverlay(
             },
             scope.launch {
                 LockScreenPreferences.aodActiveState.collect { updateVisibility() }
+            },
+            // Lock screen sheet lift / unlock progress: the strip under the icons follows it.
+            scope.launch {
+                LockUiBus.state.collect { view?.setLockLift(it.lift, it.exit) }
             },
         )
     }
@@ -235,6 +240,7 @@ class StatusBarOverlay(
             (!shadeOpenState || keyguardState || (landscape && landscapeGestureActive)) &&
             (!landscape || !prefs.hideInLandscape || landscapeGestureActive)
         val aod = LockScreenPreferences.aodActive
+        v.lockMode = keyguardState && screenOnState && !aod
         val target = if (show && !aod) View.VISIBLE else View.INVISIBLE
         if (v.visibility != target) v.visibility = target
         SystemIconHider.apply(service, hide = aod || prefs.hideSystemIcons || (landscape && prefs.hideInLandscape))

@@ -86,6 +86,59 @@ internal object ClockGlassRelief {
     )
 
     /**
+     * Gaya "Kaca": kaca bening yang sedikit buram seperti referensi iOS 26. Wallpaper (sudah diburamkan dan dibiaskan lensa
+     * di GlassClock) terlihat tembus; lapisan ini hanya memberi kabut putih tipis di atas, bayangan lembut di bagian bawah,
+     * pantulan miring yang samar dan kilau dalam yang sangat lembut. TIDAK ada garis tepi / outline.
+     */
+    fun renderGlass(glyph: Path, w: Int, h: Int, pad: Int, u: Float): Bitmap {
+        val bmp = Bitmap.createBitmap(w + 2 * pad, h + 2 * pad, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.translate(pad.toFloat(), pad.toFloat())
+        val b = RectF().also { glyph.computeBounds(it, true) }
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        // 1. bayangan jatuh yang sangat tipis, hanya di luar kaca
+        c.save(); c.clipOutPath(glyph); c.translate(0f, 4f * u)
+        p.color = black(46); p.maskFilter = BlurMaskFilter((8f * u).coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
+        c.drawPath(glyph, p); c.restore(); p.maskFilter = null
+
+        // 2. kabut kaca: lebih terang di atas, makin bening ke bawah
+        p.style = Paint.Style.FILL
+        p.shader = LinearGradient(
+            0f, b.top, 0f, b.bottom, intArrayOf(white(78), white(42), white(30)),
+            floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP,
+        )
+        c.drawPath(glyph, p)
+
+        // 3. ketebalan kaca: bagian bawah sedikit lebih gelap
+        p.shader = LinearGradient(
+            0f, b.top, 0f, b.bottom, intArrayOf(black(0), black(0), black(40)),
+            floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP,
+        )
+        c.drawPath(glyph, p)
+
+        // 4. pantulan miring yang samar
+        p.shader = LinearGradient(
+            b.left, b.top, b.right, b.bottom,
+            intArrayOf(white(0), white(40), white(0), white(0), white(22), white(0)),
+            floatArrayOf(.10f, .22f, .36f, .66f, .80f, .92f), Shader.TileMode.CLAMP,
+        )
+        c.drawPath(glyph, p)
+        p.shader = null
+
+        // 5. kilau dalam yang sangat lembut (diburamkan, bukan garis): memberi kesan ketebalan kaca tanpa outline
+        c.save(); c.clipPath(glyph)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 5f * u
+        p.color = white(64)
+        p.maskFilter = BlurMaskFilter((3f * u).coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
+        c.drawPath(glyph, p)
+        c.restore()
+        p.maskFilter = null
+        return bmp
+    }
+
+    /**
      * Lapisan relief kaca, [pad] px lebih besar di semua sisi supaya bayangan tidak terpotong.
      * @param glyph bentuk jam dalam px, relatif terhadap kotak jam
      * @param u px per satuan desain

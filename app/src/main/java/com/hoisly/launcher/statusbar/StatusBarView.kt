@@ -70,6 +70,27 @@ class StatusBarView(context: Context) : View(context) {
      * Off: the clock is boxed in a capsule in the service colour.
      */
     var islandOn: Boolean = true
+
+    /** True while the Hoisly lock screen is showing: the clock is hidden and a thin silver strip sits under the right icons. */
+    var lockMode: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+    private var lockLiftPx = 0f
+    private var lockExit = 0f
+    private var rightClusterLeft = 0f
+    private var rightClusterRight = 0f
+    private val stripPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** Lock screen sheet lift (px) and unlock progress (0..1): the strip rides up and fades with the clock. */
+    fun setLockLift(lift: Float, exit: Float) {
+        if (lift == lockLiftPx && exit == lockExit) return
+        lockLiftPx = lift
+        lockExit = exit
+        if (lockMode) invalidate()
+    }
         set(value) { if (field != value) { field = value; invalidate() } }
 
     /** Screen recording reported outside [state] (system / HOISLY recorder). */
@@ -399,6 +420,7 @@ class StatusBarView(context: Context) : View(context) {
         canvas.save()
         canvas.translate(shiftR, 0f)
         drawRight(canvas, width - rightPad + pushRight, rightCy)
+        if (lockMode) drawLockStrip(canvas)
         canvas.restore()
 
         // Clock: leading edge in the normal mode; in Duo it sits right beside the ring (everything else is on the left).
@@ -441,7 +463,9 @@ class StatusBarView(context: Context) : View(context) {
         clockPaint.textSize = cdp(Metrics.CLOCK_TEXT)
         clockPaint.getTextBounds("0", 0, 1, bounds)
         val pill = servicePill()
-        if (pill != PILL_NONE) drawServicePill(canvas, x, cy, pill)
+        // On the lock screen the clock is hidden (the big lock clock is there); it comes back as soon as Home shows.
+        if (lockMode) { /* no clock */ }
+        else if (pill != PILL_NONE) drawServicePill(canvas, x, cy, pill)
         else canvas.drawText(state.time, x, cy + bounds.height() / 2f, clockPaint)
 
         val bellScale = lerp(prefs.elementScale("bell", false), prefs.elementScale("bell", true), m)
@@ -532,6 +556,23 @@ class StatusBarView(context: Context) : View(context) {
         else -> size
     }
 
+    /** Thin silver strip under the right icons (lock screen only). Rides up with the sheet and fades with the clock. */
+    private fun drawLockStrip(canvas: Canvas) {
+        val l = rightClusterLeft
+        val r = rightClusterRight
+        if (r - l < 8f * density) return
+        val h = height.coerceAtLeast(1).toFloat()
+        val fade = (1f - lockLiftPx / (h * 2.5f)).coerceIn(0f, 1f) * (1f - lockExit).coerceIn(0f, 1f)
+        if (fade <= 0.01f) return
+        val stripW = (r - l) * 0.66f
+        val cx = (l + r) / 2f
+        val th = 2f * density
+        val y = h - 3f * density - lockLiftPx
+        stripPaint.color = STRIP_SILVER
+        stripPaint.alpha = (235f * fade).toInt().coerceIn(0, 255)
+        canvas.drawRoundRect(cx - stripW / 2f, y - th / 2f, cx + stripW / 2f, y + th / 2f, th / 2f, th / 2f, stripPaint)
+    }
+
     private fun drawRight(canvas: Canvas, right: Float, cy: Float) {
         val st = state
         val t = duoT
@@ -603,6 +644,16 @@ class StatusBarView(context: Context) : View(context) {
         val wifiCxN = afterIndN - wifiWl / 2f
         val labelRightN = afterIndN - if (showWifi) wifiWl + gap else 0f
         val sigRightN = labelRightN - labelW
+        // Extents of the right-hand icon group, used by the lock-screen strip.
+        val sigWUnits = (3f * (Metrics.BAR_W + Metrics.BAR_GAP) + Metrics.BAR_W)
+        val clusterLeftN = when {
+            showSignal -> sigRightN - u(sigWUnits) * sSig
+            showWifi -> wifiCxN - wifiWl / 2f
+            prefs.showBattery -> battLayoutLeft
+            else -> right
+        }
+        rightClusterRight = right
+        rightClusterLeft = lerp(clusterLeftN, right - (if (hasRing) ringW else 0f), m)
 
         // ---- DUO: only the ring is on the right (the clock sits beside it, see onDraw). Everything else is drawn on
         // the LEFT edge: label, airplane, then the glyphs, then the activity dot.
@@ -1873,3 +1924,6 @@ private class Tween(initial: Float) {
         val EASE = AccelerateDecelerateInterpolator()
     }
 }
+
+/** Same silver as the lock-screen clock (SilverMid in LockScreenClock). */
+private val STRIP_SILVER = Color.rgb(0xCD, 0xCF, 0xD4)

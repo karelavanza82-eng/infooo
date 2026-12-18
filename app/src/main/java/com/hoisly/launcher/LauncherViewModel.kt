@@ -218,6 +218,16 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /**
+     * The opening was aborted (home swipe / back) before the app started: the surface runs back into the icon and the
+     * app never starts. `false` if no opening surface is running.
+     */
+    fun cancelAppLaunch(): Boolean {
+        val open = appTransition.value?.takeIf { it.phase == AppTransitionPhase.Opening } ?: return false
+        appTransition.value = open.copy(phase = AppTransitionPhase.Cancelled)
+        return true
+    }
+
     /** Removes the surface once its closing finished; a newer transition stays. */
     fun endAppTransition(id: Long) {
         if (appTransition.value?.id == id) appTransition.value = null

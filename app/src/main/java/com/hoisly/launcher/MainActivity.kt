@@ -143,6 +143,11 @@ class MainActivity : ComponentActivity(), LauncherActions {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        // Back gesture while an app is still opening (before it started): cancel the launch, the card runs back into the icon.
+        onBackPressedDispatcher.addCallback(this, cancelLaunchBack)
+        lifecycleScope.launch {
+            vm.appTransition.collect { t -> cancelLaunchBack.isEnabled = t?.phase == AppTransitionPhase.Opening && !appStarted && !liveRunning }
+        }
         pendingPhotoWidget = savedInstanceState?.getString(KEY_PENDING_PHOTO)
         StatusBarStore.init(this)
         CustomBadgeStore.load(this)
@@ -305,6 +310,9 @@ class MainActivity : ComponentActivity(), LauncherActions {
         super.onNewIntent(intent)
         setIntent(intent)
         val isHome = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)
+        // Home gesture (swipe up from the bottom edge) while an app is still opening: the opening is cancelled and the
+        // window shrinks back into its icon; the app never starts.
+        if (isHome && cancelLaunchIfPending()) return
         // React only when Home is pressed while the home screen is already showing, like iOS:
         // returning from an app keeps the page you left. The activity is paused during
         // onNewIntent, so the lifecycle can't tell us that; window focus can (same as Launcher3).
@@ -359,7 +367,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
             // shrinking back, any icon may be tapped, the SAME app too: the running launch is replaced by this tap, so
             // tapping one icon again and again during the animation keeps working.
             val openingRunning = running.phase == AppTransitionPhase.Opening && launchJob?.isActive == true
-            val closing = running.phase == AppTransitionPhase.Closing
+            val closing = running.phase == AppTransitionPhase.Closing || running.phase == AppTransitionPhase.Cancelled
             if (!openingRunning && !closing) return
         }
         vm.launchStats.recordLaunch(app.key)
@@ -377,6 +385,25 @@ class MainActivity : ComponentActivity(), LauncherActions {
             .withoutSplashAnimation()
             .toBundle()
         startApp(app, source, options)
+    }
+
+    private val cancelLaunchBack = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            cancelLaunchIfPending()
+        }
+    }
+
+    /**
+     * Cancels an opening that is still animating and has not started the app yet (home swipe or back gesture).
+     * `false` if there is nothing to cancel (no opening, or the app was already started: the normal return path handles it).
+     */
+    private fun cancelLaunchIfPending(): Boolean {
+        if (appStarted || liveRunning) return false
+        val t = vm.appTransition.value ?: return false
+        if (t.phase != AppTransitionPhase.Opening) return false
+        launchJob?.cancel()
+        launchTargetKey = null
+        return vm.cancelAppLaunch()
     }
 
     private var launchJob: Job? = null

@@ -249,14 +249,14 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 )
                 AnimationStylePicker(
                     title = "Animasi buka app",
-                    description = "Pilih gaya saat app dibuka: Hiosly Signature atau Flagship Glide.",
+                    description = "Pilih gaya saat app dibuka: Hiosly Signature, Flagship Glide, atau iOS 26 (tumbuh dari icon).",
                     options = com.hoisly.launcher.ui.home.AppMotion.openNames,
                     selectedIndex = settings.openAnimationStyle,
                     onSelect = vm.settings::setOpenAnimationStyle,
                 )
                 AnimationStylePicker(
                     title = "Animasi tutup app",
-                    description = "Pilih gaya saat app ditutup: Hiosly Signature, Dynamic Island, atau Flagship Glide.",
+                    description = "Pilih gaya saat app ditutup: Hiosly Signature, Dynamic Island, Flagship Glide, atau iOS 26.",
                     options = com.hoisly.launcher.ui.home.AppMotion.closeNames,
                     selectedIndex = settings.closeAnimationStyle,
                     onSelect = vm.settings::setCloseAnimationStyle,

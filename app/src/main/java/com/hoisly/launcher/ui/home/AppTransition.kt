@@ -45,7 +45,11 @@ import com.hoisly.launcher.ui.theme.Motion
 import kotlin.math.roundToInt
 
 
-enum class AppTransitionPhase { Opening, Closing }
+/**
+ * Opening: the card grows out of the icon. Closing: it shrinks back after the app was left.
+ * Cancelled: the opening was aborted (home swipe / back before the app started): the card retraces its path to the icon.
+ */
+enum class AppTransitionPhase { Opening, Closing, Cancelled }
 
 /** An app opening out of its icon, or closing back into it. [bounds] is in window pixels. */
 @Immutable
@@ -162,6 +166,12 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                 // The card now covers the screen completely: only now may the app window appear.
                 vm.appSurfaceNearFull.value = t.id
             }
+            AppTransitionPhase.Cancelled -> {
+                // Same drawing as opening, progress runs back to 0: the window shrinks along its own path into the icon.
+                val ms = (duration * 0.75f * progress.value.coerceIn(0.2f, 1f)).roundToInt().coerceAtLeast(140)
+                progress.animateTo(0f, tween(ms, easing = AppMotion.openEase(style)))
+                vm.endAppTransition(t.id)
+            }
             AppTransitionPhase.Closing -> {
                 val ms = SignatureMotion.durationMs(AppMotion.closeBaseMs(cStyle), speed)
                 when {
@@ -174,6 +184,7 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                         }
                     }
                     // Flagship Glide: the exact reverse of its opening path, with its own fitted easing.
+                    cStyle == AppMotion.CLOSE_IOS26 -> progress.animateTo(0f, tween(ms, easing = AppMotion.closeEase(cStyle)))
                     else -> progress.animateTo(0f, tween(ms, easing = AppMotion.flagshipCloseEasing))
                 }
                 vm.endAppTransition(t.id)

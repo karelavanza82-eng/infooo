@@ -7,6 +7,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -57,17 +58,19 @@ import kotlin.math.abs
  * frame the user sees is a pure function of time.
  */
 object AppMotion {
-    val openNames = listOf("Hoisly Signature", "Flagship Glide")
-    val closeNames = listOf("Hoisly Signature", "Dynamic Island", "Flagship Glide")
+    val openNames = listOf("Hoisly Signature", "Flagship Glide", "iOS 26")
+    val closeNames = listOf("Hoisly Signature", "Dynamic Island", "Flagship Glide", "iOS 26")
 
-    const val OPEN_STYLE_MAX = 1
-    const val CLOSE_STYLE_MAX = 2
+    const val OPEN_STYLE_MAX = 2
+    const val CLOSE_STYLE_MAX = 3
+    const val OPEN_IOS26 = 2
+    const val CLOSE_IOS26 = 3
 
     /** 1 for the Flagship open style, 0 for Signature. */
-    fun openLookId(style: Int): Int = if (style == 1) 1 else 0
+    fun openLookId(style: Int): Int = when (style) { 1 -> 1; OPEN_IOS26 -> 2; else -> 0 }
 
     /** 1 for the Flagship close style (close style 2), 0 otherwise. */
-    fun closeLookId(style: Int): Int = if (style == 2) 1 else 0
+    fun closeLookId(style: Int): Int = when (style) { 2 -> 1; CLOSE_IOS26 -> 2; else -> 0 }
 
     /** Close style that flies into the Dynamic Island. */
     fun isIslandClose(style: Int): Boolean = style == 1
@@ -77,10 +80,11 @@ object AppMotion {
     /** Negative = the home screen grows a little (+2 %) while the app is up, as in the recording. */
     private const val FLAGSHIP_HOME_SHRINK = -0.02f
 
-    fun openBaseMs(style: Int): Int = if (style == 1) FLAGSHIP_OPEN_MS else SignatureMotion.OPEN_MS
+    fun openBaseMs(style: Int): Int = when (style) { 1 -> FLAGSHIP_OPEN_MS; OPEN_IOS26 -> Ios26Motion.OPEN_MS; else -> SignatureMotion.OPEN_MS }
     fun closeBaseMs(style: Int): Int = when (style) {
         0 -> SignatureMotion.CLOSE_MS
         1 -> SignatureMotion.CLOSE_ISLAND_MS
+        CLOSE_IOS26 -> Ios26Motion.CLOSE_MS
         else -> FLAGSHIP_CLOSE_MS
     }
 
@@ -93,19 +97,24 @@ object AppMotion {
     /** Time easing of the Flagship close: the same even pace as the open, played backwards into the icon. */
     val flagshipCloseEasing: Easing = CubicBezierEasing(0.30f, 0.15f, 0.70f, 0.85f)
 
-    fun openEase(style: Int): Easing = if (openLookId(style) == 0) SignatureMotion.openEasing else flagshipOpenEasing
+    fun openEase(style: Int): Easing = when (openLookId(style)) {
+        0 -> SignatureMotion.openEasing
+        1 -> flagshipOpenEasing
+        else -> LinearEasing // iOS 26: every edge applies its own curve to plain time
+    }
     fun closeEase(style: Int): Easing = when (style) {
         0 -> SignatureMotion.closeEasing
         1 -> SignatureMotion.islandCloseEasing
+        CLOSE_IOS26 -> LinearEasing
         else -> flagshipCloseEasing
     }
 
     /** How much the home screen shrinks while an app is up (0 = not at all, negative = grows). */
-    fun homeShrink(lookId: Int): Float = if (lookId == 1) FLAGSHIP_HOME_SHRINK else Motion.APP_HOME_SHRINK
+    fun homeShrink(lookId: Int): Float = if (lookId != 0) FLAGSHIP_HOME_SHRINK else Motion.APP_HOME_SHRINK
 
     /** 0..1 blur of the home screen for the flagship look, driven by the surface progress (1 = app up). */
     fun homeBlur(lookId: Int, progress: Float): Float =
-        if (lookId == 1) smoothStep(progress / 0.85f) else 0f
+        when (lookId) { 1 -> smoothStep(progress / 0.85f); 2 -> Ios26Motion.homeBlur(progress); else -> 0f }
 
     // ---- Flagship geometry (pure functions of g, unit-tested) -----------------------------------------------
 
@@ -206,8 +215,11 @@ fun DrawScope.drawAppOpen(
     origin: Offset = Offset.Zero,
     snapshot: ImageBitmap? = null,
 ) {
-    if (AppMotion.openLookId(style) == 0) drawHoislySignature(bounds, icon, color, progress, origin, 0f, snapshot)
-    else drawFlagship(bounds, icon, color, progress, origin, 0f, snapshot)
+    when (AppMotion.openLookId(style)) {
+        0 -> drawHoislySignature(bounds, icon, color, progress, origin, 0f, snapshot)
+        1 -> drawFlagship(bounds, icon, color, progress, origin, 0f, snapshot)
+        else -> drawIos26(bounds, icon, color, progress, origin, snapshot, closing = false)
+    }
 }
 
 /** Dispatches to the chosen close style (see [AppMotion]). [island] is the Dynamic Island rect, in this draw area. */
@@ -225,6 +237,10 @@ fun DrawScope.drawAppClose(
     when (style) {
         0 -> drawHoislySignature(bounds, icon, color, progress, origin, turnDeg, snapshot)
         1 -> drawIslandSuck(icon, color, progress, island, turnDeg, snapshot)
+        AppMotion.CLOSE_IOS26 ->
+            // An app that was in landscape swings upright with the Flagship motion; portrait apps use the iOS 26 edges.
+            if (turnDeg == 0f) drawIos26(bounds, icon, color, progress, origin, snapshot, closing = true)
+            else drawFlagship(bounds, icon, color, progress, origin, turnDeg, snapshot)
         else -> drawFlagship(bounds, icon, color, progress, origin, turnDeg, snapshot)
     }
 }

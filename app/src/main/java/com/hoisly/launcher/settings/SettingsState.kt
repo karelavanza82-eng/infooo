@@ -70,9 +70,9 @@ data class SettingsState(
     /** Scale animation when an app is launched from its icon. */
     val openCloseAnimation: Boolean = true,
     /** How an app opens: 0 = Hoisly Signature, 1 = Flagship Glide. Mixes freely with [closeAnimationStyle]. */
-    val openAnimationStyle: Int = 0,
+    val openAnimationStyle: Int = 2,
     /** How an app closes: 0 = Signature, 1 = Dynamic Island, 2..5 = flagship styles, 6..7 = new island styles. */
-    val closeAnimationStyle: Int = 0,
+    val closeAnimationStyle: Int = 3,
     /** Icons zoom into place when returning to the home screen from an app. */
     val resumeAnimation: Boolean = true,
     /** Global animation speed preference, 0 = slowest and 100 = fastest. */
@@ -284,10 +284,10 @@ data class SettingsState(
     )
 
     companion object {
-        const val OPEN_STYLE_MAX = 1
+        const val OPEN_STYLE_MAX = 2
         /** Default of both spring sliders; it plays like 0 % of the app animation speed (see UnlockMotion.springFactor). */
         const val DEFAULT_SPRING_PERCENT = 20
-        const val CLOSE_STYLE_MAX = 2
+        const val CLOSE_STYLE_MAX = 3
         const val MIN_TEXT_SCALE = 0.7f
         const val MAX_TEXT_SCALE = 1.3f
         const val MIN_LABEL_SPACING = 0f

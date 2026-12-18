@@ -54,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -273,6 +274,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val exitProgress = remember { Animatable(0f) }
     val exitFx = remember(exiting) { derivedStateOf { if (exiting) UnlockMotion.lockFx(exitProgress.value) else null } }
     val exitDone by rememberUpdatedState(onExitDone)
+    // Statusbar overlay (strip tipis di bawah ikon) mengikuti tarikan lockscreen: kirim lift + progres buka kunci.
+    LaunchedEffect(Unit) {
+        snapshotFlow { maxOf(dragDistance, settle.value) to (if (latestExit != null) exitProgress.value else 0f) }
+            .collect { (l, e) -> LockUiBus.set(l, e) }
+    }
+    DisposableEffect(Unit) { onDispose { LockUiBus.set(0f, 0f) } }
     LaunchedEffect(exit) {
         val request = exit ?: return@LaunchedEffect
         UnlockMotion.playLock(exitProgress, request.speedPercent)
