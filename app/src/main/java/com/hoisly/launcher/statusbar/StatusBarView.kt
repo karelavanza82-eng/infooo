@@ -1580,16 +1580,9 @@ class StatusBarView(context: Context) : View(context) {
             // Solid: putih saat dicas, hitam saat tidak dicas.
             val paint = figmaTextPaint
             paint.color = if (charging) Color.WHITE else Color.BLACK
+            // Same typeface/weight as Hoisly 3 (sans-serif bold) so the digits are exactly as thick.
             val oldType = paint.typeface
-            paint.typeface = battery5Font
-            // Same visible digit height as Hoisly 3, whatever the font.
-            val size3 = u(if (!charging) 30f else if (p >= 100) 22f else 28f)
-            figmaTextPaint.textSize = size3
-            figmaTextPaint.getTextBounds("0", 0, 1, bounds)
-            val wanted = bounds.height()
-            paint.textSize = size3
-            paint.getTextBounds("0", 0, 1, bounds)
-            if (bounds.height() > 0) paint.textSize = size3 * wanted / bounds.height()
+            paint.textSize = u(if (!charging) 30f else if (p >= 100) 22f else 28f)
             paint.alpha = (255 * textAlpha).toInt()
             paint.getTextBounds(text, 0, text.length, bounds)
             val boltW = if (charging) u(12.4f) else 0f
@@ -1782,7 +1775,7 @@ class StatusBarView(context: Context) : View(context) {
         const val BATT_RADIUS = 10f
         const val BATT_TEXT = 29f
         const val BATT_TEXT_3 = 22f
-        const val BATT5_W = 69f
+        const val BATT5_W = 65f
         const val NUB5_W = 4.15f
         const val NUB5_H = 13.8f
         const val NUB5_GAP = 1.5f

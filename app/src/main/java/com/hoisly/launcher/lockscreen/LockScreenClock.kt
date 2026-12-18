@@ -112,7 +112,7 @@ fun GlassClock(
     // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
     // show up as a hard line on the numerals, so inside the clock the rim and refraction are switched off;
     // the bevel below is drawn along the real digit outline instead.
-    CompositionLocalProvider(LocalGlassStyle provides style.copy(edge = false, refraction = 0f, blurStrength = if (klck) 0f else style.blurStrength)) {
+    CompositionLocalProvider(LocalGlassStyle provides style.copy(edge = false, refraction = 0f, blurStrength = if (klck) KLCK_BLUR else style.blurStrength)) {
         Spacer(
             modifier
                 .drawWithCache {
@@ -194,7 +194,7 @@ fun GlassClock(
                                     this@onDrawWithContent.drawContent()
                                 }
                                 drawLayer(glassLayer)
-                            }
+                            } else clipPath(clip) { this@onDrawWithContent.drawContent() }
                             if (!newClock) drawPath(
                                 clip,
                                 Brush.verticalGradient(
@@ -234,9 +234,9 @@ fun GlassClock(
                 // The numerals themselves are the glass: no rectangular plate is drawn around them. Only a thin
                 // silver tint here (the colour is painted above, so it never depends on the glass renderer).
                 .then(
-                    // The KLCK clock samples no backdrop at all (see above), so it stays sharp.
-                    if (aod || (klck && !prismalOn)) Modifier
-                    else Modifier.glass(RoundedCornerShape(1.dp), tint = if (klck) Color.White.copy(alpha = 0.02f) else if (prismalOn) Color.White.copy(alpha = 0.06f) else if (silver) SilverMid.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.24f)),
+                    // The KLCK clock now blurs the backdrop seen through the digits (frosted glass), like the other glass.
+                    if (aod) Modifier
+                    else Modifier.glass(RoundedCornerShape(1.dp), tint = if (klck) Color.White.copy(alpha = 0.05f) else if (prismalOn) Color.White.copy(alpha = 0.06f) else if (silver) SilverMid.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.24f)),
                 ),
         )
     }
@@ -287,6 +287,9 @@ private fun klckEdgeOverlay(glyph: Path, w: Int, h: Int, pad: Int, bw: Float): B
     c.drawPath(glyph, p)
     return bmp
 }
+
+/** How strongly the wallpaper seen through the lock-screen digits is blurred (0 = clear, 1 = fully frosted). */
+private const val KLCK_BLUR = 0.85f
 
 private val SilverTop = Color(0xFFF3F4F6)
 private val SilverMid = Color(0xFFCDCFD4)

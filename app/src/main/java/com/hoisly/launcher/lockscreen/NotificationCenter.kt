@@ -23,6 +23,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.State
+import androidx.compose.runtime.produceState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.core.spring
@@ -532,7 +534,16 @@ fun NotificationCenterHost(
     val launcherSettings by LauncherSettings.get(context).state.collectAsState()
     val activeGlassMode = resolveGlassMode(launcherSettings.effectiveGlassMode, Build.VERSION.SDK_INT, isLiquidGlassReady())
     // Own wallpaper of the Notification Center (set in its settings), else the same picture as Home / Lock Screen.
-    val wallpaper by rememberNotificationCenterWallpaper(ncPrefs.wallpaperVersion)
+    val userWallpaper by rememberNotificationCenterWallpaper(ncPrefs.wallpaperVersion)
+    // While a song PLAYS the sheet's wallpaper is the song's own artwork (moving, like an album video); when nothing plays it goes
+    // straight back to the wallpaper the user picked for the Notification Center.
+    val hostMedia by MediaRepo.items.collectAsState()
+    val playingArt = hostMedia.firstOrNull { it.playing }?.art
+    val musicWallpaper by produceState<ImageBitmap?>(initialValue = null, playingArt) {
+        value = if (playingArt == null) null else withContext(Dispatchers.Default) { runCatching { artToScreenWallpaper(context, playingArt) }.getOrNull() }
+    }
+    val musicOn = playingArt != null && musicWallpaper != null
+    val wallpaper: ImageBitmap? = if (musicOn) musicWallpaper else userWallpaper
     val backdrop = remember { LockBackdropState() }
     // Same rule as the lock screen: only Frosted builds a blurred backdrop, Liquid samples the sharp wallpaper.
     LaunchedEffect(wallpaper, launcherSettings.blurEffect, activeGlassMode) {
@@ -548,8 +559,10 @@ fun NotificationCenterHost(
     // Depth effect: the subject of the picture the sheet really shows (its own wallpaper, else Home's) is cut out automatically,
     // once per picture, just like the Lock Screen does. Nothing runs while the switch is off.
     val ownWallpaper = ncPrefs.wallpaperVersion > 0L
-    LaunchedEffect(ncPrefs.clockDepth, wallpaper) {
-        val wp = wallpaper ?: return@LaunchedEffect
+    LaunchedEffect(ncPrefs.clockDepth, userWallpaper, musicOn) {
+        // The depth cut-out belongs to the user's wallpaper: never cut the song artwork.
+        if (musicOn) return@LaunchedEffect
+        val wp = userWallpaper ?: return@LaunchedEffect
         if (!ncPrefs.clockDepth) return@LaunchedEffect
         // Not while Home is still starting up (keeps the first seconds smooth); the cut-out is cached on disk afterwards.
         delay(2_500L)
@@ -614,6 +627,7 @@ fun NotificationCenterHost(
         NotificationCenterSheet(
             state = state,
             wallpaper = wallpaper,
+            musicMotion = musicOn,
             glassSource = glassSource,
             glassStyle = glassStyle,
             seeThrough = ncPrefs.seeThroughPull,
@@ -699,6 +713,7 @@ private fun revealedAreaShape(bottomPx: Float, radiusPx: Float): androidx.compos
 private fun NotificationCenterSheet(
     state: NotificationCenterState,
     wallpaper: ImageBitmap?,
+    musicMotion: Boolean,
     glassSource: GlassSource?,
     glassStyle: GlassStyle,
     seeThrough: Boolean,
@@ -778,8 +793,24 @@ private fun NotificationCenterSheet(
                     clip = true
                 },
             ) {
+                val drift = androidx.compose.animation.core.rememberInfiniteTransition(label = "ncMusicMotion")
+                val driftT by drift.animateFloat(
+                    initialValue = 0f, targetValue = 1f,
+                    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                        androidx.compose.animation.core.tween(14_000, easing = androidx.compose.animation.core.LinearEasing),
+                        androidx.compose.animation.core.RepeatMode.Reverse,
+                    ),
+                    label = "ncMusicDrift",
+                )
                 Image(
-                    wallpaper, null, Modifier.fillMaxSize(),
+                    wallpaper, null,
+                    if (musicMotion) Modifier.fillMaxSize().graphicsLayer {
+                        // Slow cinematic zoom + drift of the artwork (only while a song plays).
+                        val k = 1.10f + 0.10f * driftT
+                        scaleX = k; scaleY = k
+                        translationX = (driftT - 0.5f) * size.width * 0.05f
+                        translationY = (0.5f - driftT) * size.height * 0.035f
+                    } else Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                     filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                 )
@@ -860,7 +891,7 @@ private fun NotificationCenterSheet(
                 LocalGlassStyle provides if (wallpaperOn) glassStyle else glassStyle.copy(fallback = Color.Black.copy(alpha = .28f)),
             ) {
                 CompositionLocalProvider(LocalNcColors provides true) {
-                    NotificationCenterContent(state, wallpaper, reveal, overlayMode, landscape, torchOn, onTorch, onCamera, onOpenApp, onClose, feedGuard)
+                    NotificationCenterContent(state, wallpaper, musicMotion, reveal, overlayMode, landscape, torchOn, onTorch, onCamera, onOpenApp, onClose, feedGuard)
                 }
             }
         }
@@ -872,6 +903,7 @@ private fun NotificationCenterSheet(
 private fun NotificationCenterContent(
     state: NotificationCenterState,
     wallpaper: ImageBitmap?,
+    musicOn: Boolean,
     reveal: State<Float>,
     overlayMode: Boolean,
     landscape: Boolean,
@@ -896,7 +928,9 @@ private fun NotificationCenterContent(
     // lock prefs. It used to read the lock screen's values directly, so none of the Notification Center settings had any effect.
     val prefs = remember(lockPrefs, ncLook) { ncLook.applyTo(lockPrefs) }
     val mediaList by MediaRepo.items.collectAsState()
-    val notifications by NotifListener.items.collectAsState()
+    // App notifications are blocked in the Notification Center: only the music player is shown here.
+    val allNotifications by NotifListener.items.collectAsState()
+    val notifications = remember(allNotifications) { allNotifications.take(0) }
     var clockBounds by remember { mutableStateOf(Rect.Zero) }
     // ---- edit mode, the same overlay and tiles as the Lock Screen
     val editMode = state.editing
@@ -1068,7 +1102,7 @@ private fun NotificationCenterContent(
                     }
                     // The subject box itself never moves or fades; only the clock inside it does. It stays visible while the notifications
                     // spread (no "&& spread < 0.01" any more), so the clock keeps passing behind the subject the whole way.
-                    Box(Modifier.subjectInFront(if (prefs.clockDepth) subjectLayer else null, liftPx = { 0f }, visible = { subjectAlpha > 0f })) {
+                    Box(Modifier.subjectInFront(if (prefs.clockDepth && !musicOn) subjectLayer else null, liftPx = { 0f }, visible = { subjectAlpha > 0f })) {
                     Box(Modifier.fillMaxWidth().height(with(ncDensity) { maxOf(ncBaseH, ncSize.second).toDp() }).graphicsLayer(spreadFx), contentAlignment = Alignment.TopCenter) {
                         GlassClock(
                             clock.text, prefs.clockBrightness,
@@ -1340,4 +1374,25 @@ private fun openShortcutApp(context: Context, packages: List<String>): Boolean {
     }
     val pkg = intent.component?.packageName ?: return false
     return WallpaperPickActivity.openApp(context, pkg)
+}
+
+
+/** Centre-crops the song artwork to the screen's proportions at the size the glass shader expects (screen / [LOCK_WALLPAPER_DOWNSCALE]). */
+private fun artToScreenWallpaper(context: Context, art: ImageBitmap): ImageBitmap {
+    val dm = context.resources.displayMetrics
+    val sw = minOf(dm.widthPixels, dm.heightPixels)
+    val sh = maxOf(dm.widthPixels, dm.heightPixels)
+    val tw = (sw / LOCK_WALLPAPER_DOWNSCALE).coerceAtLeast(1)
+    val th = (sh / LOCK_WALLPAPER_DOWNSCALE).coerceAtLeast(1)
+    val src = art.asAndroidBitmap()
+    val target = sw.toFloat() / sh
+    val aspect = src.width.toFloat() / src.height
+    val cw: Int
+    val ch: Int
+    if (aspect > target) { ch = src.height; cw = (ch * target).toInt().coerceIn(1, src.width) }
+    else { cw = src.width; ch = (cw / target).toInt().coerceIn(1, src.height) }
+    val cropped = Bitmap.createBitmap(src, (src.width - cw) / 2, (src.height - ch) / 2, cw, ch)
+    val scaled = Bitmap.createScaledBitmap(cropped, tw, th, true)
+    val out = if (scaled.config == Bitmap.Config.ARGB_8888) scaled else scaled.copy(Bitmap.Config.ARGB_8888, false)
+    return out.asImageBitmap()
 }
