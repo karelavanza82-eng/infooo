@@ -121,15 +121,13 @@ class LockScreenActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        // HOISLY-WAKE-FIX: never restore saved state. After the process was killed in the background the system rebuilt this
+        // Activity from its saved state; the old code then saw "not locked" (several ROMs report the keyguard late or never)
+        // and closed it at once: a wallpaper with no lock screen, or a crash loop while Compose restored stale state.
+        // The lock screen is always built fresh from ScreenStateController.
+        super.onCreate(null)
         configureOverKeyguard()
         preview = isPreviewIntent(intent)
-        // Recreated (process death, config) after the device was unlocked: nothing to show any more.
-        if (savedInstanceState != null && !preview && !deviceLocked()) {
-            closed = true
-            finishAndRemoveTask()
-            return
-        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
         WindowInsetsControllerCompat(window, window.decorView).apply {

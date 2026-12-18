@@ -47,9 +47,9 @@ internal fun rememberWakeZoom(): Animatable<Float, AnimationVector1D> {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
         }
-        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        val registered = runCatching { ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED) }.isSuccess
         if (context.getSystemService(PowerManager::class.java)?.isInteractive == true) play()
-        onDispose { context.unregisterReceiver(receiver) }
+        onDispose { if (registered) runCatching { context.unregisterReceiver(receiver) } }
     }
     return zoom
 }

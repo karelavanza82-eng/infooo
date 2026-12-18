@@ -134,6 +134,9 @@ class LockActions(
  *
  * Hold the lock screen to open the customise studio (clock, date, shortcuts and widgets, notifications).
  */
+/** Last wallpaper fingerprint the automatic depth cut-out was attempted for (per process). */
+private var depthAttemptKey: String? = null
+
 @Composable
 fun HoislyLockScreen(
     actions: LockActions,
@@ -324,12 +327,17 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val key = withContext(Dispatchers.Default) { runCatching { LockSubjectLayer.fingerprint(soft) }.getOrDefault("") }
             // Missing, left over from another wallpaper, or from an older version: make it again for THIS wallpaper.
             if (LockSubjectLayer.isCurrent(context, key)) return@LaunchedEffect
+            // HOISLY-WAKE-FIX: try each picture once per process. When the wallpaper read differs from wake to wake (a ROM that fails
+            // right after SCREEN_ON falls back to another picture), the key never matched and ML Kit ran again on EVERY wake
+            // (heavy CPU and memory while the screen is coming on: freezes and crashes).
+            if (key.isEmpty() || key == depthAttemptKey) return@LaunchedEffect
+            depthAttemptKey = key
             depthBusy = true
             val ok = LockSubjectCutout.generate(context, soft)
             depthBusy = false
             depthFailed = !ok
             depthError = LockSubjectCutout.lastError
-            if (!ok) LockScreenPreferences.update(context) { it.copy(clockDepth = false) }
+            if (!ok) { depthAttemptKey = null; LockScreenPreferences.update(context) { it.copy(clockDepth = false) } }
         }
     }
     LaunchedEffect(Unit) {

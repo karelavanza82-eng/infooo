@@ -31,6 +31,8 @@ object ScreenStateController {
 
     private const val PRELAUNCH_DELAY_MS = 50L
 
+    private const val VERIFY_DELAY_MS = 450L
+
     /** Snapshot of the device at one moment. */
     data class State(val interactive: Boolean, val keyguardLocked: Boolean)
 
@@ -122,16 +124,26 @@ object ScreenStateController {
         }
         // Do not require isKeyguardLocked: several ROMs (HiOS / XOS) raise it late or never report it, which
         // hid the lock screen entirely. The Activity itself never unlocks anything; Android still decides.
-        if (LockScreenPreferences.visible) return false
+        // HOISLY-WAKE-FIX: "visible" (onStart..onStop) is stale right after a screen-off/on: the prelaunched Activity can
+        // report onStop AFTER SCREEN_ON, so the old check believed the lock screen was up while only Home was showing
+        // (wallpaper without lock screen). Only "really in front" (onResume..onPause) counts.
+        if (HoislyLockGuard.lockOnTop) return false
         return snapshot(app).interactive
     }
 
     private fun handle(app: Context, action: String?) {
+        try { handleInner(app, action) } catch (e: Exception) { Log.w(TAG, "screen event failed: $action", e) }
+    }
+
+    private fun handleInner(app: Context, action: String?) {
         when (action) {
             Intent.ACTION_SCREEN_ON -> {
-                // Sudah dimuat saat layar mati: cukup aktifkan penjaganya.
-                if (LockScreenPreferences.visible) HoislyLockGuard.engage()
+                cancelRecheck()
+                // Sudah di depan: cukup aktifkan penjaganya. Kalau belum (dimuat saat layar mati lalu dihentikan sistem,
+                // atau proses sempat mati), tampilkan sekarang. Lalu cek sekali lagi sebentar kemudian.
+                if (HoislyLockGuard.lockOnTop) HoislyLockGuard.engage()
                 else if (!showIfNeeded(app)) scheduleRecheck(app)
+                scheduleVerify(app)
             }
             Intent.ACTION_SCREEN_OFF -> {
                 cancelRecheck()
@@ -178,7 +190,7 @@ object ScreenStateController {
             LockScreenPreferences.init(app)
             val audio = app.getSystemService(android.media.AudioManager::class.java)
             if (LockScreenPreferences.state.value.enabled && !snapshot(app).interactive &&
-                audio?.mode == android.media.AudioManager.MODE_NORMAL
+                !HoislyLockGuard.lockOnTop && audio?.mode == android.media.AudioManager.MODE_NORMAL
             ) launch(app)
         }
         recheck = task
@@ -188,6 +200,30 @@ object ScreenStateController {
     private fun cancelRecheck() {
         recheck?.let(handler::removeCallbacks)
         recheck = null
+        verify?.let(handler::removeCallbacks)
+        verify = null
+    }
+
+    private var verify: Runnable? = null
+
+    /**
+     * One check shortly after SCREEN_ON: if the lock screen should be up but is not in front (the system stopped the
+     * prelaunched Activity, or the start was refused), start it again. Not a loop; it never runs after an unlock.
+     */
+    private fun scheduleVerify(app: Context) {
+        verify?.let(handler::removeCallbacks)
+        val task = Runnable {
+            verify = null
+            if (HoislyLockGuard.lockOnTop) return@Runnable
+            val st = snapshot(app)
+            if (!st.interactive) return@Runnable
+            LockScreenPreferences.init(app)
+            if (!LockScreenPreferences.state.value.enabled) return@Runnable
+            // Only when the lock rules are still pending (USER_PRESENT / unlock releases the guard).
+            if (HoislyLockGuard.engaged || st.keyguardLocked) showIfNeeded(app)
+        }
+        verify = task
+        handler.postDelayed(task, VERIFY_DELAY_MS)
     }
 
     private fun launch(app: Context): Boolean {

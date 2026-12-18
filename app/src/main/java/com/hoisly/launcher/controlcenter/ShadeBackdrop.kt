@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.hoisly.launcher.ui.glass.WallpaperBlur
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.Executors
 
@@ -88,7 +89,32 @@ object ShadeBackdrop {
     @Volatile private var wallBase: Bitmap? = null
     private var wallBaseId = -1
 
+    /**
+     * HOISLY-WAKE-FIX: both wallpaper jobs below run from ShadeService's scope, which lives on the MAIN thread. Only the
+     * file read was moved off it; the bitmap copies, scaling and CPU blurs after it ran on the main thread every time
+     * the screen turned on (and again after every process restart), which froze Hoisly ("tidak menanggapi") and
+     * starved the lock screen's first frame. Now the whole job runs on Default, one at a time (SCREEN_ON and
+     * USER_PRESENT used to start two heavy jobs at once), and it can never throw into the caller.
+     */
+    private val provisionalLock = kotlinx.coroutines.sync.Mutex()
+
     suspend fun cacheWallpaperBase(ctx: Context) {
+        provisionalLock.withLock {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                try { cacheWallpaperBaseImpl(ctx) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { }
+            }
+        }
+    }
+
+    private suspend fun prepareProvisionalImpl(ctx: Context) {
+        provisionalLock.withLock {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                try { prepareProvisionalImpl(ctx) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { }
+            }
+        }
+    }
+
+    private suspend fun cacheWallpaperBaseImpl(ctx: Context) {
         val id = runCatching { WallpaperBlur.wallpaperId(ctx) }.getOrDefault(-1)
         if (wallBase != null && id == wallBaseId) return
         val img = try { WallpaperBlur.loadPreview(ctx) } catch (_: Throwable) { null } ?: return

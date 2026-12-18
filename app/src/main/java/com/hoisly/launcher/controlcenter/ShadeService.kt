@@ -121,23 +121,39 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     override val context: Context get() = this
 
+    private var wakePrepJob: Job? = null
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            if (i.action == Intent.ACTION_SCREEN_OFF) { hideSwitcher(); controller.closeNow(); if (::ncState.isInitialized) ncState.dismiss(); statusBarRevealed = false; com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false) }
-            if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) {
-                // Waking up: wallpaper reads can fail for a moment on some ROMs, which left the shade's blur / liquid glass reset
-                // or missing until the process restarted. Prepare it again (cheap when it is already there), a few tries, growing wait.
-                scope.launch {
-                    repeat(4) { attempt ->
-                        ShadeBackdrop.cacheWallpaperBase(this@ShadeService)
-                        ShadeBackdrop.prepareProvisional(this@ShadeService)
-                        if (ShadeBackdrop.provisionalReady()) return@launch
-                        kotlinx.coroutines.delay(400L shl attempt)
+            // HOISLY-WAKE-FIX: this runs on the main thread during screen off / on. Nothing here may throw: an exception here
+            // kills the whole process (home, status bar and lock screen with it) and made the lock screen crash after waking.
+            runCatching {
+                if (i.action == Intent.ACTION_SCREEN_OFF) {
+                    wakePrepJob?.cancel(); wakePrepJob = null
+                    runCatching { hideSwitcher() }
+                    runCatching { controller.closeNow() }
+                    runCatching { if (::ncState.isInitialized) ncState.dismiss() }
+                    statusBarRevealed = false
+                    runCatching { com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false) }
+                }
+                if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) {
+                    // Waking up: wallpaper reads can fail for a moment on some ROMs, which left the shade's blur / liquid glass reset
+                    // or missing until the process restarted. Prepare it again (cheap when it is already there), a few tries, growing wait.
+                    // Only ONE preparation runs at a time (SCREEN_ON and USER_PRESENT used to start two), and it runs off the main thread.
+                    if (wakePrepJob?.isActive != true) {
+                        wakePrepJob = scope.launch {
+                            repeat(4) { attempt ->
+                                ShadeBackdrop.cacheWallpaperBase(this@ShadeService)
+                                ShadeBackdrop.prepareProvisional(this@ShadeService)
+                                if (ShadeBackdrop.provisionalReady()) return@launch
+                                kotlinx.coroutines.delay(400L shl attempt)
+                            }
+                        }
                     }
                 }
-            }
-            // The Hoisly lock screen is driven by ScreenStateController (its own single receiver).
-            updateHandle()
+                // The Hoisly lock screen is driven by ScreenStateController (its own single receiver).
+                updateHandle()
+            }.onFailure { android.util.Log.w("OpShade", "screen receiver failed", it) }
         }
     }
 
