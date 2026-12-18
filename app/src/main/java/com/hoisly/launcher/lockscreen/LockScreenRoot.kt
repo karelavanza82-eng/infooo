@@ -780,7 +780,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 weight = clockWeight, silver = prefs.clockLook == "silver",
                                 modifier = Modifier
                                     .requiredSize(with(clockDensity) { clockSize.first.toDp() }, with(clockDensity) { clockSize.second.toDp() })
-                                    .offset(x = (Hoisly2Layout.CLOCK_CENTER_X - 0.5f) * maxWidth)
+                                    .offset(x = maxWidth * (Hoisly2Layout.CLOCK_CENTER_X - 0.5f))
                                     .graphicsLayer {
                                         val t = musicT.value.coerceIn(0f, 1f)
                                         alpha = 1f - t
