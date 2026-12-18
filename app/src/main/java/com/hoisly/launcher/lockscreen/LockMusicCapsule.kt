@@ -70,6 +70,8 @@ internal fun LockMusicCapsule(
     artAlpha: Float,
     onArtBounds: (Rect) -> Unit,
     onOpenFull: () -> Unit,
+    /** false (Hoisly 2, which has no notification feed to dock the card into): the capsule stays a capsule. */
+    swipeToCard: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     val media by rememberUpdatedState(item)
@@ -78,7 +80,8 @@ internal fun LockMusicCapsule(
     val spec = spring<Float>(dampingRatio = 0.82f, stiffness = 330f)
     fun settle(to: Float) { scope.launch { state.t.animateTo(to, spec) } }
     Box(
-        Modifier.fillMaxWidth().height(52.dp).pointerInput(Unit) {
+        Modifier.fillMaxWidth().height(52.dp).pointerInput(swipeToCard) {
+            if (!swipeToCard) return@pointerInput
             var last = 0f
             detectHorizontalDragGestures(
                 onDragStart = { last = 0f },

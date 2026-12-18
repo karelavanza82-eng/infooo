@@ -84,7 +84,28 @@ data class LockScreenPreferences(
     val lockWidgetKind: String = "info",
     /** glass (Liquid Fake preset: see-through frosted digits) or silver (polished silver digits). */
     val clockLook: String = "glass",
+    /**
+     * Clock size / thickness / position of the preset that is NOT on screen. Hoisly 1 (horizontal clock) and Hoisly 2
+     * (stacked clock) each keep their own; switching preset swaps these with the live clock fields (see [switchPreset]).
+     */
+    val altClockStretchX: Float = 1f,
+    val altClockStretchY: Float = 1f,
+    val altClockWeight: Float = 0f,
+    val altClockGapDp: Float = CLOCK_GAP_AUTO,
 ) {
+    /** The same settings with [presetId] on screen; the clock size / thickness / position are swapped with the other preset's. */
+    fun withPreset(presetId: String): LockScreenPreferences {
+        val target = LockPreset.from(presetId).id
+        if (preset == target) return this
+        return copy(
+            preset = target,
+            clockStretchX = altClockStretchX, clockStretchY = altClockStretchY,
+            clockWeight = altClockWeight, clockGapDp = altClockGapDp,
+            altClockStretchX = clockStretchX, altClockStretchY = clockStretchY,
+            altClockWeight = clockWeight, altClockGapDp = clockGapDp,
+        )
+    }
+
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
         clockOffsetY = clockOffsetY.coerceIn(MIN_CLOCK_OFFSET_Y, MAX_CLOCK_OFFSET_Y),
@@ -96,6 +117,10 @@ data class LockScreenPreferences(
         clockStretchX = clockStretchX.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         clockStretchY = clockStretchY.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         clockLook = clockLook.takeIf { it in setOf("glass", "silver") } ?: "glass",
+        altClockStretchX = altClockStretchX.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
+        altClockStretchY = altClockStretchY.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
+        altClockWeight = altClockWeight.coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT),
+        altClockGapDp = if (altClockGapDp < 0f) CLOCK_GAP_AUTO else altClockGapDp.coerceIn(0f, MAX_CLOCK_GAP_DP),
         lockWidgetKind = lockWidgetKind.takeIf { it in setOf("info", "ring_battery", "ring_storage", "ring_day") } ?: "info",
         preset = LockPreset.from(preset).id,
         ownerName = ownerName.take(MAX_LOCK_TEXT),
@@ -149,6 +174,10 @@ data class LockScreenPreferences(
         private const val KEY_CLOCK_DEPTH = "clock_depth_v1"
         private const val KEY_WIDGET_KIND = "lock_widget_kind_v1"
         private const val KEY_CLOCK_LOOK = "clock_look_v1"
+        private const val KEY_ALT_STRETCH_X = "alt_clock_stretch_x_v1"
+        private const val KEY_ALT_STRETCH_Y = "alt_clock_stretch_y_v1"
+        private const val KEY_ALT_WEIGHT = "alt_clock_weight_v1"
+        private const val KEY_ALT_GAP = "alt_clock_gap_v1"
         private const val LEGACY_KEY_PIN_HASH = "hoisly_pin_hash"
 
         private val mutable = MutableStateFlow(LockScreenPreferences())
@@ -221,6 +250,10 @@ data class LockScreenPreferences(
                 clockDepth = p.getBoolean(KEY_CLOCK_DEPTH, d.clockDepth),
                 lockWidgetKind = p.getString(KEY_WIDGET_KIND, d.lockWidgetKind) ?: d.lockWidgetKind,
                 clockLook = p.getString(KEY_CLOCK_LOOK, d.clockLook) ?: d.clockLook,
+                altClockStretchX = p.getFloat(KEY_ALT_STRETCH_X, d.altClockStretchX),
+                altClockStretchY = p.getFloat(KEY_ALT_STRETCH_Y, d.altClockStretchY),
+                altClockWeight = p.getFloat(KEY_ALT_WEIGHT, d.altClockWeight),
+                altClockGapDp = p.getFloat(KEY_ALT_GAP, d.altClockGapDp),
             ).normalized()
             // The Hoisly-only PIN was removed: drop any stored hash.
             if (p.contains(LEGACY_KEY_PIN_HASH) || p.contains(LEGACY_KEY_SHIZUKU_LOCK)) {
@@ -237,6 +270,13 @@ data class LockScreenPreferences(
             mutable.value = n
             write(context, n)
         }
+
+        /**
+         * Chooses the lock-screen preset ("Hoisly 1" / "Hoisly 2"). Each preset keeps its own clock size, thickness and position:
+         * the live values are put away and the other preset's values come back. Everything else (wallpaper, depth effect,
+         * clock colour / look, date) is shared and stays as it is.
+         */
+        fun switchPreset(context: Context, presetId: String) = update(context) { it.withPreset(presetId) }
 
         /** Back to the default look (system wallpaper, default clock brightness); keeps the on/off switch. */
         fun reset(context: Context) = update(context) {
@@ -284,6 +324,10 @@ data class LockScreenPreferences(
                 .putBoolean(KEY_CLOCK_DEPTH, n.clockDepth)
                 .putString(KEY_WIDGET_KIND, n.lockWidgetKind)
                 .putString(KEY_CLOCK_LOOK, n.clockLook)
+                .putFloat(KEY_ALT_STRETCH_X, n.altClockStretchX)
+                .putFloat(KEY_ALT_STRETCH_Y, n.altClockStretchY)
+                .putFloat(KEY_ALT_WEIGHT, n.altClockWeight)
+                .putFloat(KEY_ALT_GAP, n.altClockGapDp)
                 .apply()
         }
     }

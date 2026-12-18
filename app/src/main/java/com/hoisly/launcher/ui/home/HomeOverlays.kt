@@ -83,12 +83,6 @@ internal fun HomeOverlays(
     LaunchedEffect(presetMessage) {
         presetMessage?.let { android.widget.Toast.makeText(toastContext, it, android.widget.Toast.LENGTH_LONG).show(); vm.presetMessage.value = null }
     }
-    var iconColorOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    if (iconColorOpen) com.hoisly.launcher.ui.icon.IconColorCustomizePanel(
-        settings = LocalSettingsState.current,
-        onUpdate = { change -> vm.settings.update(change) },
-        onDismiss = { iconColorOpen = false },
-    )
     if (savePresetOpen) SavePresetDialog(
         onSave = { n -> savePresetOpen = false; vm.saveHomePreset(n) },
         onDismiss = { savePresetOpen = false },
@@ -105,7 +99,7 @@ internal fun HomeOverlays(
         EditTopBar(
             onDone = vm::exitEditMode,
             onAddWidget = vm::openWidgetGallery,
-            onCustomize = { iconColorOpen = true },
+            onCustomize = {},
             onWallpapers = actions::openWallpaperPicker,
             onManageWidgets = vm::openWidgetManager,
             onRemoveEmptyPages = vm::removeEmptyPages,

@@ -357,9 +357,11 @@ fun LockAppShortcuts(
     modifier: Modifier = Modifier,
     app1: String = "",
     app2: String = "",
+    /** Space between the two logos. */
+    gap: androidx.compose.ui.unit.Dp = 12.dp,
 ) {
     val ink = lockInk(LOCK_SHORTCUT_COLOR_ID)
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
         if (app1.isBlank()) AppGlassButton(R.drawable.lock_ic_spotify, ink) { onOpen(SPOTIFY_PACKAGES) }
         else LockCustomAppButton(app1, 34.dp) { onOpen(listOf(app1)) }
         if (app2.isBlank()) AppGlassButton(R.drawable.lock_ic_tiktok, ink) { onOpen(TIKTOK_PACKAGES) }

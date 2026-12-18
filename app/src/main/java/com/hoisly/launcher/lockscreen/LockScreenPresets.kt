@@ -63,13 +63,18 @@ import com.hoisly.launcher.data.displayTemperature
  * KLCK files (same fonts, texts, colours and widget set).
  */
 enum class LockPreset(val id: String, val label: String, val hint: String) {
-    IOS_GLASS("ios_glass", "iOS Glass", "Jam kaca tinggi + widget baterai"),
+    IOS_GLASS("ios_glass", "Hoisly 1", "Jam mendatar 02:27 + notifikasi + widget baterai"),
+    /** Hoisly 2: jam disusun ke bawah (02 / 27) di kiri, tanpa notifikasi; logo Spotify + TikTok dan widget baterai di kanan. */
+    HOISLY_2("hoisly_2", "Hoisly 2", "Jam disusun ke bawah (02 / 27), tanpa notifikasi"),
     COLOROS_V1("coloros_v1", "ColorOS 16 V1", "Jam tumpuk jam/menit, widget baterai + cuaca"),
     COLOROS_V2("coloros_v2", "ColorOS 16 V2", "Jam emas mendatar, teks banner"),
     COLOROS_V3("coloros_v3", "ColorOS 16 V3", "Jam tegak + kolom cuaca, hari, baterai");
 
     companion object {
         fun from(id: String): LockPreset = values().firstOrNull { it.id == id } ?: IOS_GLASS
+
+        /** The two presets the lock-screen picker offers (the old ColorOS presets are no longer offered). */
+        val picker: List<LockPreset> = listOf(IOS_GLASS, HOISLY_2)
     }
 }
 
@@ -244,7 +249,7 @@ fun PresetBody(preset: LockPreset, data: PresetData, prefs: LockScreenPreference
         LockPreset.COLOROS_V1 -> BodyV1(data, prefs, owner, modifier)
         LockPreset.COLOROS_V2 -> BodyV2(data, prefs, owner, modifier)
         LockPreset.COLOROS_V3 -> BodyV3(data, prefs, owner, modifier)
-        LockPreset.IOS_GLASS -> Unit
+        LockPreset.IOS_GLASS, LockPreset.HOISLY_2 -> Unit
     }
 }
 

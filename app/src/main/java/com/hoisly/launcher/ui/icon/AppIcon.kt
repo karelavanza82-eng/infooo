@@ -90,9 +90,7 @@ fun AppIconImage(
     val liquid = packVariant == IosIconPack.Variant.White
     // Hoisly 2: frosted (blurred) tile tinted with the wallpaper's colour, the glyph stays one white colour.
     val frosted = packVariant == IosIconPack.Variant.Frosted
-    val studioTile = loader.studioTile?.let { Color(it) }
-    val frostTint = studioTile?.copy(alpha = STUDIO_TILE_TINT)
-        ?: loader.wallpaperColor?.let { Color(it).copy(alpha = FROSTED_TILE_TINT) } ?: Color.White.copy(alpha = 0.22f)
+    val frostTint = loader.wallpaperColor?.let { Color(it).copy(alpha = FROSTED_TILE_TINT) } ?: Color.White.copy(alpha = 0.22f)
     val glassStyle = LocalGlassStyle.current
     val iconCorner = LocalSettingsState.current.iconCorner
     // Icon tiles keep the refraction of the lens low: at full strength the rim bends busy wallpapers (trees,
@@ -114,8 +112,7 @@ fun AppIconImage(
             }
             .then(
                 when {
-                    liquid -> if (studioTile != null) Modifier.glass(IconShape(iconCorner), tint = studioTile.copy(alpha = STUDIO_TILE_TINT), profile = GlassProfile.Tile, solidTint = true)
-                        else Modifier.glass(IconShape(iconCorner), profile = GlassProfile.Tile)
+                    liquid -> Modifier.glass(IconShape(iconCorner), profile = GlassProfile.Tile)
                     frosted -> Modifier.glass(IconShape(iconCorner), tint = frostTint, profile = GlassProfile.Tile)
                     else -> Modifier
                 },
@@ -142,9 +139,6 @@ private class IconSlot(var key: String?, bitmap: ImageBitmap?) {
 
 /** Alpha of the wallpaper colour laid over the blurred wallpaper on a Hoisly 2 (Frosted) tile. */
 private const val FROSTED_TILE_TINT = 0.42f
-
-/** Alpha of the studio colour on a glass tile: strong enough to read as the chosen colour. */
-private const val STUDIO_TILE_TINT = 0.92f
 
 /** Upper limit of the lens refraction on White Glass icon tiles (0..1). */
 private const val ICON_TILE_REFRACTION = 0.3f

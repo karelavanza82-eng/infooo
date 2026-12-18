@@ -602,4 +602,8 @@
     <string name="grid_widget_row_height">Widget row height</string>
     <string name="grid_auto">Auto</string>
     <string name="grid_widgets_to_icons">Gap from widgets to icons</string>
+    <string name="lock_picker_title">Lock screen</string>
+    <string name="lock_picker_customize">Customize</string>
+    <string name="lock_preset_hoisly_1" translatable="false">Hoisly 1</string>
+    <string name="lock_preset_hoisly_2" translatable="false">Hoisly 2</string>
 </resources>

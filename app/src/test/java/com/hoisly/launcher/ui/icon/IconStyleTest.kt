@@ -78,15 +78,8 @@ class IconStyleTest {
         // Third-party artwork is rendered plain and receives the same duotone afterwards;
         // this also covers apps missing from appfilter.xml and custom replacement icons.
         assertEquals(IconStyle.Plain, spec.style)
-        // Studio colour recolours only the tile; the glyph keeps the pack's own colours.
-        assertEquals(1f, spec.packColor.tintAmount)
-        assertEquals(0xFF3568D4.toInt(), spec.packColor.tint)
-    }
-
-    @Test
-    fun studioColourNeverUsesTheGlyphTintedStyle() {
-        val state = SettingsState(iconAppearance = IconAppearance.Tinted, packAuto = false, packTintAmount = 1f)
-        assertEquals(IconStyle.Dark, spec(state).style)
+        // Icon colouring was removed: packs keep their own colours.
+        assertEquals(PackColor.None, spec.packColor)
     }
 
     @Test

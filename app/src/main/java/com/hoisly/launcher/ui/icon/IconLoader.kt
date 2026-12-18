@@ -107,9 +107,6 @@ class IconLoader(
     /** Main color of the wallpaper (ARGB); `null` while loading or when it has none. Snapshot state. */
     val wallpaperColor: Int? get() = wallpaper?.color
 
-    /** Studio tile colour (ARGB) while it is active, else null. Used for the glass tile of the bundled packs. Snapshot state. */
-    val studioTile: Int? get() = spec?.packColor?.takeIf { it.tintAmount > 0f }?.tint
-
     /** Style of the icons drawn now; `null` while it waits for the wallpaper colors. Snapshot state. */
     val iconStyle: IconStyle? get() = spec?.style
 
@@ -213,12 +210,9 @@ class IconLoader(
                 }
             // The colour adjustment covers EVERY icon while a third-party pack is selected: pack art, apps the pack
             // does not have (their own icon), and icons the user replaced one by one.
-            // Studio colour also covers bundled packs and the app's own icons; a custom icon only when the user allows it.
-            val recolor = !spec.packColor.isNone && !(stamp != null && !spec.styleCustomIcons)
-            val result = if (recolor) {
+            val result = if (external && !spec.packColor.isNone) {
                 runCatching {
-                    // Always work on a private copy: the recolor recycles its input.
-                    val src = icon.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, true)
+                    val src = icon.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
                     applyPackColor(src, spec.packColor).asImageBitmap()
                 }.getOrDefault(icon)
             } else icon

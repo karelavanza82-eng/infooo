@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -199,6 +201,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val wakeZoom = rememberWakeZoom()
     val battery = rememberBattery(context)
     val preset = LockPreset.from(prefs.preset)
+    // Hoisly 2: stacked clock on the left, logos + battery widget on the right, no notifications.
+    val stacked = preset == LockPreset.HOISLY_2
     val weather = rememberLockWeather()
     val backdrop = remember { LockBackdropState() }
     var dragDistance by remember { mutableFloatStateOf(0f) }
@@ -301,6 +305,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     // Edit mode: a double tap on the home bar frames date, clock, widgets and shortcuts right on the lock screen.
     // Only the clock can be customised for now: its size (finger drag on the corner handle), thickness and colour.
     var editMode by remember { mutableStateOf(false) }
+    // Hold the lock screen: the Hoisly 1 / Hoisly 2 picker.
+    var presetPickerOpen by remember { mutableStateOf(false) }
+    // Hoisly 2: real height (px) of the space between the date and the bottom controls, which the stacked clock fills.
+    var stackedSlotPx by remember { mutableFloatStateOf(0f) }
     var colorPanelOpen by remember { mutableStateOf(false) }
     // Colour tile of another element (date / left widget / right shortcuts) and the small depth tile (hold the clock).
     var otherPanel by remember { mutableStateOf<String?>(null) }
@@ -323,7 +331,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     LaunchedEffect(prefs.clockGapDp) { liveGap = null }
     LaunchedEffect(Unit) { WidgetColors.load(context) }
     LaunchedEffect(exiting, showPinGate, aodActive) {
-        if (exiting || showPinGate || aodActive) { editMode = false; colorPanelOpen = false; otherPanel = null; depthTileOpen = false }
+        if (exiting || showPinGate || aodActive) { editMode = false; presetPickerOpen = false; colorPanelOpen = false; otherPanel = null; depthTileOpen = false }
     }
     LaunchedEffect(editMode) { if (!editMode) { colorPanelOpen = false; otherPanel = null; depthTileOpen = false } }
     // Depth effect: when it is on and there is no cut-out for the current wallpaper (new wallpaper, first time),
@@ -444,8 +452,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {},
-                    // Long-press no longer opens any lock-screen customization UI.
-                    onLongClick = {},
+                    // Hold the lock screen: pick Hoisly 1 or Hoisly 2 (the editor opens from there with "Customize").
+                    onLongClick = { if (!showPinGate && !editMode && !aodActive && exit == null && dragDistance == 0f) presetPickerOpen = true },
                     onDoubleClick = {
                         if (prefs.aodEnabled && !showPinGate && !editMode) aodActive = !aodActive
                     },
@@ -453,8 +461,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 // Video behaviour: with notifications, a swipe up anywhere above the bottom zone spreads ALL of them
                 // right away (then scroll; pull down at the top of the list to tuck them away). Unlock = swipe up
                 // starting in the bottom zone (home bar / flashlight / camera row), or anywhere when there is nothing to spread.
-                .pointerInput(notifications.size, prefs.showNotifications, editMode) {
-                    val canSpread = prefs.showNotifications && notifications.size > 1
+                .pointerInput(notifications.size, prefs.showNotifications, stacked, editMode) {
+                    val canSpread = !stacked && prefs.showNotifications && notifications.size > 1
                     val bottomZonePx = 190.dp.toPx()
                     var startedInBottom = true
                     var lastDelta = 0f
@@ -555,14 +563,24 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val clockInk = rememberClockInk(klckText, clockFontRes, clockWeight)
             val realScreen = rememberRealScreenPx()
             val clockMaxWpx = realScreen.first
-            val clockMaxHpx = realScreen.second * 0.62f
-            val clockBaseWpx = clockMaxWpx * maxOf(DEFAULT_CLOCK_WIDTH_FRACTION, 0.96f)
-            val clockBaseHpx = with(clockDensity) {
+            // Hoisly 2: the digits of each stacked line, and "08" as the reference width of a line.
+            val hoursInk = if (stacked) rememberClockInk(clock.hours, clockFontRes, clockWeight) else clockInk
+            val minutesInk = if (stacked) rememberClockInk(clock.minutes, clockFontRes, clockWeight) else clockInk
+            val referenceInk = if (stacked) rememberClockInk("08", clockFontRes, clockWeight) else clockInk
+            val clockMaxHpx = realScreen.second * (if (stacked) 0.92f else 0.62f)
+            val clockBaseWpx = if (stacked) realScreen.first * Hoisly2Layout.CLOCK_WIDTH else clockMaxWpx * maxOf(DEFAULT_CLOCK_WIDTH_FRACTION, 0.96f)
+            val clockBaseHpx = if (stacked) {
+                // The block fills the space between the date and the bottom controls (the sketch's top and bottom lines).
+                if (stackedSlotPx > 0f) stackedSlotPx else realScreen.second * Hoisly2Layout.SLOT_FALLBACK
+            } else with(clockDensity) {
                 realScreen.second * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f
             }
-            val clockFit = LockClockLayout.fit(clockBaseWpx, clockBaseHpx, clockInk.first, clockInk.second)
+            // Stacked: the base box IS the region, so the ink "fits" it exactly and the default size is the sketch's.
+            val fitInkW = if (stacked) clockBaseWpx else clockInk.first
+            val fitInkH = if (stacked) clockBaseHpx else clockInk.second
+            val clockFit = LockClockLayout.fit(clockBaseWpx, clockBaseHpx, fitInkW, fitInkH)
             val clockSizeLive = LockClockLayout.size(
-                clockBaseWpx, clockBaseHpx, clockInk.first, clockInk.second,
+                clockBaseWpx, clockBaseHpx, fitInkW, fitInkH,
                 clockStretch.first, clockStretch.second, clockMaxWpx, clockMaxHpx,
             )
             // Layout size: frozen at the size the drag started with, so nothing is re-laid out or re-rendered per finger move.
@@ -720,7 +738,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 // status bar does. Automatic (-1) = the old position below the status bar / island.
                 val clockGap = liveGap ?: prefs.clockGapDp
                 Spacer(Modifier.height(if (clockGap >= 0f) clockGap.dp else systemTop + 5.dp + islandClearance + prefs.clockOffsetY.dp))
-                if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
+                if (preset == LockPreset.IOS_GLASS || stacked || prefs.clockStyle != "preset") {
                     if (prefs.showDate) {
                         LockDate(dateText, modifier = Modifier.graphicsLayer {
                             val t = musicT.value.coerceIn(0f, 1f)
@@ -740,7 +758,41 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         })
                         Spacer(Modifier.height(4.dp))
                     }
-                    if (prefs.clockStyle == "minimal") {
+                    if (stacked) {
+                        // Hoisly 2: "02" over "27" in the left half. The slot takes all the room between the date and the bottom row.
+                        Box(
+                            Modifier.fillMaxWidth().weight(1f)
+                                .onSizeChanged { if (it.height > 0 && kotlin.math.abs(it.height - stackedSlotPx) > 1f) stackedSlotPx = it.height.toFloat() }
+                                .subjectInFront(
+                                    if (prefs.clockDepth) subjectLayer else null,
+                                    liftPx = { maxOf(dragDistance, settle.value) },
+                                    visible = { true },
+                                    alpha = { 1f - musicT.value },
+                                    zoom = { wakeZoom.value },
+                                ),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            HoislyVerticalClock(
+                                clock.hours, clock.minutes, hoursInk, minutesInk, referenceInk,
+                                blockWidth = with(clockDensity) { clockSize.first.toDp() },
+                                blockHeight = with(clockDensity) { clockSize.second.toDp() },
+                                brightness = prefs.clockBrightness, fontRes = clockFontRes, tint = clockColor,
+                                weight = clockWeight, silver = prefs.clockLook == "silver",
+                                modifier = Modifier
+                                    .requiredSize(with(clockDensity) { clockSize.first.toDp() }, with(clockDensity) { clockSize.second.toDp() })
+                                    .offset(x = (Hoisly2Layout.CLOCK_CENTER_X - 0.5f) * maxWidth)
+                                    .graphicsLayer {
+                                        val t = musicT.value.coerceIn(0f, 1f)
+                                        alpha = 1f - t
+                                        translationY = -72.dp.toPx() * t
+                                        scaleX = previewScaleX * (1f - 0.055f * t)
+                                        scaleY = previewScaleY * (1f - 0.055f * t)
+                                        transformOrigin = TransformOrigin(0.5f, 0f)
+                                    }
+                                    .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
+                            )
+                        }
+                    } else if (prefs.clockStyle == "minimal") {
                         GlassClock(
                             clock.text,
                             prefs.clockBrightness,
@@ -802,7 +854,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    if (!stacked) Spacer(Modifier.height(8.dp))
                 } else {
                     PresetHeader(preset, presetDate, requestUnlock, prefs)
                     Spacer(Modifier.height(6.dp))
@@ -812,28 +864,31 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         prefs,
                     )
                 }
-                LockFeed(
-                    media = if (prefs.showMusic && (cardShown || preset != LockPreset.IOS_GLASS)) media else null,
-                    musicProgress = { if (preset == LockPreset.IOS_GLASS) musicCard.t.value else 1f },
-                    notifications = if (prefs.showNotifications) notifications else emptyList(),
-                    expanded = expanded,
-                    notificationStyle = prefs.notificationStyle,
-                    onExpandedChange = { expanded = it },
-                    onMusicExpand = { musicFull = !musicFull },
-                    musicArtAlpha = 1f - musicT.value,
-                    onMusicArtBounds = { r -> if (r != musicArtBounds && musicT.value == 0f) musicArtBounds = r },
-                    spreadProvider = { spreadValue() },
-                    onSpreadDrag = { spreadDrag(it) },
-                    onSpreadRelease = { spreadRelease(it) },
-                    modifier = Modifier.weight(1f).padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 2.dp)
-                        .onGloballyPositioned { c -> if (spreadValue() < 0.001f) { val y = c.positionInRoot().y; if (y != feedTopPx) feedTopPx = y } }
-                        .layout { measurable, constraints ->
-                            val extra = (feedGrowPx * spreadValue()).toInt()
-                            val placeable = measurable.measure(constraints.copy(minHeight = constraints.maxHeight + extra, maxHeight = constraints.maxHeight + extra))
-                            layout(placeable.width, constraints.maxHeight) { placeable.place(0, -extra) }
-                        },
-                )
-                if (preset == LockPreset.IOS_GLASS) {
+                // Hoisly 2 has no notifications (and no feed): the stacked clock takes that space.
+                if (!stacked) {
+                    LockFeed(
+                        media = if (prefs.showMusic && (cardShown || preset != LockPreset.IOS_GLASS)) media else null,
+                        musicProgress = { if (preset == LockPreset.IOS_GLASS) musicCard.t.value else 1f },
+                        notifications = if (prefs.showNotifications) notifications else emptyList(),
+                        expanded = expanded,
+                        notificationStyle = prefs.notificationStyle,
+                        onExpandedChange = { expanded = it },
+                        onMusicExpand = { musicFull = !musicFull },
+                        musicArtAlpha = 1f - musicT.value,
+                        onMusicArtBounds = { r -> if (r != musicArtBounds && musicT.value == 0f) musicArtBounds = r },
+                        spreadProvider = { spreadValue() },
+                        onSpreadDrag = { spreadDrag(it) },
+                        onSpreadRelease = { spreadRelease(it) },
+                        modifier = Modifier.weight(1f).padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 2.dp)
+                            .onGloballyPositioned { c -> if (spreadValue() < 0.001f) { val y = c.positionInRoot().y; if (y != feedTopPx) feedTopPx = y } }
+                            .layout { measurable, constraints ->
+                                val extra = (feedGrowPx * spreadValue()).toInt()
+                                val placeable = measurable.measure(constraints.copy(minHeight = constraints.maxHeight + extra, maxHeight = constraints.maxHeight + extra))
+                                layout(placeable.width, constraints.maxHeight) { placeable.place(0, -extra) }
+                            },
+                    )
+                }
+                if (preset == LockPreset.IOS_GLASS || stacked) {
                     LockBottomControls(
                         notificationCount = notifications.size,
                         torchOn = torchOn,
@@ -843,10 +898,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         onCamera = actions.openCamera,
                         onNotifications = { if (notifications.size > 1) expanded = !expanded },
                         onOpenApp = { packages -> if (actions.openApp(packages)) requestUnlock() },
-                        showHello = prefs.showHello,
+                        // Hoisly 2 moves the battery widget and the logos to the right side of the screen.
+                        showHello = prefs.showHello && !stacked,
                         shortcutApp1 = prefs.shortcutApp1,
                         shortcutApp2 = prefs.shortcutApp2,
-                        showBattery = prefs.showWidgets,
+                        showBattery = prefs.showWidgets && !stacked,
+                        showShortcuts = !stacked,
                         widgetKind = prefs.lockWidgetKind,
                         onHomeBarDoubleTap = { if (exit == null && lift == 0f) editMode = true },
                         center = {
@@ -856,6 +913,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 artAlpha = 1f - musicT.value,
                                 onArtBounds = { r -> if (!cardShown && musicT.value == 0f && r != musicArtBounds) musicArtBounds = r },
                                 onOpenFull = { musicFull = true },
+                                swipeToCard = !stacked,
                             )
                         },
                         onWidgetsBounds = { r -> if (r != widgetsBounds) widgetsBounds = r },
@@ -877,7 +935,31 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // Depth effect (manual): the transparent PNG the user picked is drawn OVER the clock, so the digits pass
             // behind it. Only inside the clock's own rectangle (widgets and notifications stay in front). It fades out
             // as soon as the sheet is pulled up and during the unlock animation, so it never follows the swipe.
+            if (stacked) {
+                Hoisly2SideWidgets(
+                    screenWidth = maxWidth, screenHeight = maxHeight,
+                    batteryLevel = battery.first, charging = battery.second,
+                    showBattery = prefs.showWidgets, widgetKind = prefs.lockWidgetKind,
+                    shortcutApp1 = prefs.shortcutApp1, shortcutApp2 = prefs.shortcutApp2,
+                    onOpenApp = { packages -> if (actions.openApp(packages)) requestUnlock() },
+                    onWidgetsBounds = { r -> if (r != widgetsBounds) widgetsBounds = r },
+                    onShortcutsBounds = { r -> if (r != shortcutsBounds) shortcutsBounds = r },
+                    modifier = Modifier.graphicsLayer { alpha = (1f - musicT.value * 1.6f).coerceIn(0f, 1f) },
+                )
+            }
             LockMusicFull(musicT.value, media, musicArtBounds, clock.text, dateText, onClose = { musicFull = false }, modifier = Modifier.fillMaxSize())
+            if (presetPickerOpen && !editMode) {
+                LockPresetPicker(
+                    current = preset, wallpaper = wallpaper, clock = clock, dateText = dateText,
+                    onApply = { p -> LockScreenPreferences.switchPreset(context, p.id); presetPickerOpen = false },
+                    onCustomize = { p ->
+                        LockScreenPreferences.switchPreset(context, p.id)
+                        presetPickerOpen = false
+                        editMode = true
+                    },
+                    onDismiss = { presetPickerOpen = false },
+                )
+            }
             if (editMode) {
                 LockEditOverlay(
                     dateBounds = dateBounds,
@@ -902,7 +984,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                     depthFailed = false
                                     LockScreenPreferences.update(context) { it.copy(clockDepth = !it.clockDepth) }
                                 },
-                                modifier = Modifier.padding(top = with(density) { (clockBounds.bottom).toDp() } + 14.dp),
+                                modifier = Modifier.padding(top = with(density) { (if (stacked) clockBounds.top + 40.dp.toPx() else clockBounds.bottom).toDp() } + 14.dp),
                             )
                         }
                     }) else null,

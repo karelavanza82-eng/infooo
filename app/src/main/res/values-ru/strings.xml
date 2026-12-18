@@ -514,4 +514,6 @@
     <string name="grid_widget_row_height">Widget row height</string>
     <string name="grid_auto">Auto</string>
     <string name="grid_widgets_to_icons">Gap from widgets to icons</string>
+    <string name="lock_picker_title">Экран блокировки</string>
+    <string name="lock_picker_customize">Настроить</string>
 </resources>

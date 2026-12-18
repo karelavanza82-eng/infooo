@@ -91,12 +91,6 @@ internal fun autoPackTint(wallpaper: Int): Int {
     return hsvToRgb(hsv[0], s, v.coerceIn(0.06f, 1f))
 }
 
-/** Tile colour detected from the wallpaper: its hue, kept vivid and mid-bright so it stays clearly visible over black. */
-internal fun studioTint(wallpaper: Int): Int {
-    val hsv = rgbToHsv(wallpaper)
-    return hsvToRgb(hsv[0], hsv[1].coerceIn(0.55f, 1f), hsv[2].coerceIn(0.40f, 0.80f))
-}
-
 /** Soft, frosted look of auto icon-pack colour. */
 private const val AUTO_PACK_AMOUNT = 0.85f
 
@@ -111,14 +105,9 @@ fun SettingsState.iconSpec(baseSizePx: Int, nightMode: Boolean, wallpaper: Wallp
     // Icon pack (APK) in auto mode: frosted glass in the wallpaper colour, followed live.
     val autoPack = packAuto && iconPackPackage != null &&
         com.hoisly.launcher.ui.icon.IosIconPack.Variant.fromId(iconPackPackage) == null
-    // Studio colour (packTintAmount > 0) recolours ONLY the tile behind the glyph. It never uses the monochrome
-    // Tinted glyph style: that one repaints the glyph in the tint colour too, which is what turned silver glyphs green.
-    val studio = packTintAmount > 0f
-    val effective = iconAppearance.effective(nightMode)
-    val style = when {
-        studio -> IconStyle.Dark
-        effective == IconAppearance.Dark -> IconStyle.Dark
-        effective == IconAppearance.Tinted -> {
+    val style = when (iconAppearance.effective(nightMode)) {
+        IconAppearance.Dark -> IconStyle.Dark
+        IconAppearance.Tinted -> {
             val base = if (iconTintFromWallpaper) {
                 (wallpaper ?: return null).color ?: DEFAULT_ICON_TINT
             } else {
@@ -132,19 +121,12 @@ fun SettingsState.iconSpec(baseSizePx: Int, nightMode: Boolean, wallpaper: Wallp
     // drawable too (including icons supplied by the pack and fallback app icons). The loader
     // applies this duotone after resolving the source drawable, so no app is skipped.
     val externalPack = iconPackPackage != null && IosIconPack.Variant.fromId(iconPackPackage) == null
-    // Studio colour: the black tile of the icon pack (and of every icon without pack art) becomes the chosen colour.
-    // packAuto = the colour is detected from the wallpaper (pencil button in the colour sheet), live.
-    val packColor = when {
-        packAuto && packTintAmount > 0f -> {
-            val wp = (wallpaper ?: return null).color
-            PackColor(packHue, packSaturation, packBrightness, studioTint(wp ?: packTintColor), packTintAmount)
-        }
-        else -> PackColor(packHue, packSaturation, packBrightness, packTintColor, packTintAmount)
-    }
+    // Icon colouring was removed: icon packs are always shown with their own colours.
+    val packColor = PackColor.None
     // External icon-pack assets are colour-adjusted once, after source resolution in IconLoader.
     // Keep their base render plain here to avoid double tinting; this includes pack artwork,
     // missing-pack fallbacks and user-selected custom icon images.
-    val bitmapStyle = if (externalPack && (studio || effective == IconAppearance.Tinted)) IconStyle.Plain else style
+    val bitmapStyle = if (externalPack && iconAppearance.effective(nightMode) == IconAppearance.Tinted) IconStyle.Plain else style
     return IconSpec((baseSizePx * iconScale).roundToInt(), iconCorner, bitmapStyle, tintCustomIcons, iconEdge, packColor)
 }
 

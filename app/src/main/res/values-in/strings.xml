@@ -585,4 +585,6 @@
     <string name="grid_widget_row_height">Tinggi baris widget</string>
     <string name="grid_auto">Otomatis</string>
     <string name="grid_widgets_to_icons">Jarak widget ke ikon</string>
+    <string name="lock_picker_title">Layar kunci</string>
+    <string name="lock_picker_customize">Sesuaikan</string>
 </resources>
