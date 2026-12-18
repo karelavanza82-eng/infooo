@@ -107,6 +107,9 @@ class IconLoader(
     /** Main color of the wallpaper (ARGB); `null` while loading or when it has none. Snapshot state. */
     val wallpaperColor: Int? get() = wallpaper?.color
 
+    /** Studio tile colour (ARGB) while it is active, else null. Used for the glass tile of the bundled packs. Snapshot state. */
+    val studioTile: Int? get() = spec?.packColor?.takeIf { it.tintAmount > 0f }?.tint
+
     /** Style of the icons drawn now; `null` while it waits for the wallpaper colors. Snapshot state. */
     val iconStyle: IconStyle? get() = spec?.style
 

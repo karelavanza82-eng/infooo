@@ -204,15 +204,15 @@ internal fun recolorTile(px: IntArray, w: Int, h: Int, tint: Int, amount: Float)
 // region Studio recolor (black icon packs)
 
 /** Tile pixels at or below this luma are fully recoloured; above [DARK_FAR] a pixel is glyph and stays. */
-private const val DARK_NEAR = 0.30f
-private const val DARK_FAR = 0.56f
+private const val DARK_NEAR = 0.22f
+private const val DARK_FAR = 0.40f
 /** Pixels this saturated are coloured art (not black tile / white glyph) and are protected. */
 private const val CHROMA_NEAR = 0.28f
 private const val CHROMA_FAR = 0.55f
 /** Alpha from which a corner probe counts (clear / glass black packs have a see-through tile). */
 private const val PROBE_ALPHA = 36
 /** Share of [amount] by which the white glyph picks up the tile colour, like the glass glyphs of Icon Studio. */
-private const val GLYPH_TINT = 0.12f
+private const val GLYPH_TINT = 0f
 
 private fun smooth(edge0: Float, edge1: Float, x: Float): Float {
     val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
@@ -272,7 +272,7 @@ internal fun recolorDarkTile(px: IntArray, w: Int, h: Int, tint: Int, amount: Fl
         val nb = (tb * shade).coerceIn(0f, 1f)
         if (weight <= 0.001f) {
             // Bright glyph: only a whisper of the tile colour, so it sits in the tile like glass.
-            if (a >= BODY_ALPHA && l > DARK_FAR) {
+            if (GLYPH_TINT > 0f && a >= BODY_ALPHA && l > DARK_FAR) {
                 val k = GLYPH_TINT * amount * (1f - l * 0.5f)
                 val or = ((r + (tr * 1.15f - r) * k).coerceIn(0f, 1f) * 255f + 0.5f).toInt()
                 val og = ((g + (tg * 1.15f - g) * k).coerceIn(0f, 1f) * 255f + 0.5f).toInt()

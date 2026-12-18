@@ -53,8 +53,8 @@ internal fun IconColorCustomizePanel(
     var shade by remember(settings.iconTintColor) { mutableFloatStateOf(hsv[2].coerceIn(0.08f, 1f)) }
     fun selectedColor(): Int = android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, 1f, shade.coerceIn(0.08f, 1f)))
     fun setTint(color: Int) {
-        onUpdate { it.copy(iconAppearance = IconAppearance.Tinted, iconTintFromWallpaper = false,
-            iconTintColor = color, iconTintSaturation = 1f,
+        onUpdate { it.copy(iconAppearance = if (it.iconAppearance == IconAppearance.Tinted) IconAppearance.Default else it.iconAppearance,
+            iconTintFromWallpaper = false, iconTintColor = color, iconTintSaturation = 1f,
             packTintColor = color, packTintAmount = 1f, packAuto = false, tintCustomIcons = true) }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -103,7 +103,7 @@ internal fun IconColorCustomizePanel(
                     onUpdate { it.copy(iconAppearance = IconAppearance.Default, packAuto = false, packTintAmount = 0f) }
                 }
                 AppearanceTile("Berwarna", Icons.Rounded.Palette, Color(0xFF111113), Color(selectedColor()), ink,
-                    settings.iconAppearance == IconAppearance.Tinted) { setTint(selectedColor()) }
+                    settings.packTintAmount > 0f && !settings.packAuto) { setTint(selectedColor()) }
             }
             HueSlider(hue, Color(selectedColor()), List(25) { Color.hsv(it * 15f, 1f, 1f) }) { nextHue ->
                 hue = nextHue

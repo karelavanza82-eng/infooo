@@ -111,9 +111,14 @@ fun SettingsState.iconSpec(baseSizePx: Int, nightMode: Boolean, wallpaper: Wallp
     // Icon pack (APK) in auto mode: frosted glass in the wallpaper colour, followed live.
     val autoPack = packAuto && iconPackPackage != null &&
         com.hoisly.launcher.ui.icon.IosIconPack.Variant.fromId(iconPackPackage) == null
-    val style = when (iconAppearance.effective(nightMode)) {
-        IconAppearance.Dark -> IconStyle.Dark
-        IconAppearance.Tinted -> {
+    // Studio colour (packTintAmount > 0) recolours ONLY the tile behind the glyph. It never uses the monochrome
+    // Tinted glyph style: that one repaints the glyph in the tint colour too, which is what turned silver glyphs green.
+    val studio = packTintAmount > 0f
+    val effective = iconAppearance.effective(nightMode)
+    val style = when {
+        studio -> IconStyle.Dark
+        effective == IconAppearance.Dark -> IconStyle.Dark
+        effective == IconAppearance.Tinted -> {
             val base = if (iconTintFromWallpaper) {
                 (wallpaper ?: return null).color ?: DEFAULT_ICON_TINT
             } else {
@@ -139,7 +144,7 @@ fun SettingsState.iconSpec(baseSizePx: Int, nightMode: Boolean, wallpaper: Wallp
     // External icon-pack assets are colour-adjusted once, after source resolution in IconLoader.
     // Keep their base render plain here to avoid double tinting; this includes pack artwork,
     // missing-pack fallbacks and user-selected custom icon images.
-    val bitmapStyle = if (externalPack && iconAppearance.effective(nightMode) == IconAppearance.Tinted) IconStyle.Plain else style
+    val bitmapStyle = if (externalPack && (studio || effective == IconAppearance.Tinted)) IconStyle.Plain else style
     return IconSpec((baseSizePx * iconScale).roundToInt(), iconCorner, bitmapStyle, tintCustomIcons, iconEdge, packColor)
 }
 
