@@ -179,14 +179,22 @@ private const val LOCK_TOP_SAFE_DP = 54f
 @Composable
 private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSignal: Int, exit: UnlockExit?, onExitDone: () -> Unit, pinSetup: PinSetupAction? = null, onPinSetupDone: () -> Unit = {}) {
     // Read here, before the content column consumes the insets (inside it they would read as 0).
-    val reportedTop = maxOf(
+    val reportedTopLive = maxOf(
         WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
         WindowInsets.displayCutout.asPaddingValues().calculateTopPadding(),
     )
+    // When the screen turns on the system can report the insets as 0 for a moment and then the real value, which used to
+    // make the clock jump. The last real value is kept and used instead of such a transient 0.
+    var reportedTopKept by remember { mutableFloatStateOf(0f) }
+    val reportedTop = if (reportedTopLive.value > 0f) reportedTopLive else reportedTopKept.dp
+    SideEffect { if (reportedTopLive.value > 0f && reportedTopLive.value != reportedTopKept) reportedTopKept = reportedTopLive.value }
     val islandClearance = (LOCK_TOP_SAFE_DP.dp - reportedTop).coerceAtLeast(0.dp)
     // The content column no longer pads the status bar itself (the clock position is set freely from the screen's top edge),
     // so the automatic position adds the bar's height back and looks exactly as before.
-    val systemTop = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
+    val systemTopLive = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
+    var systemTopKept by remember { mutableFloatStateOf(0f) }
+    val systemTop = if (systemTopLive.value > 0f) systemTopLive else systemTopKept.dp
+    SideEffect { if (systemTopLive.value > 0f && systemTopLive.value != systemTopKept) systemTopKept = systemTopLive.value }
     val context = LocalContext.current
     val launcherSettings by LauncherSettings.get(context).state.collectAsState()
     val activeGlassMode = resolveGlassMode(launcherSettings.effectiveGlassMode, Build.VERSION.SDK_INT, isLiquidGlassReady())
@@ -309,6 +317,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     var presetPickerOpen by remember { mutableStateOf(false) }
     // Hoisly 2: real height (px) of the space between the date and the bottom controls, which the stacked clock fills.
     var stackedSlotPx by remember { mutableFloatStateOf(0f) }
+    // The slot is measured only while the layout is settling (start, or the position was just edited). After that it is
+    // frozen, so waking the phone cannot nudge the stacked clock by a few pixels.
+    var stackedSlotOpen by remember { mutableStateOf(true) }
     var colorPanelOpen by remember { mutableStateOf(false) }
     // Colour tile of another element (date / left widget / right shortcuts) and the small depth tile (hold the clock).
     var otherPanel by remember { mutableStateOf<String?>(null) }
@@ -332,6 +343,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     LaunchedEffect(Unit) { WidgetColors.load(context) }
     LaunchedEffect(exiting, showPinGate, aodActive) {
         if (exiting || showPinGate || aodActive) { editMode = false; presetPickerOpen = false; colorPanelOpen = false; otherPanel = null; depthTileOpen = false }
+    }
+    LaunchedEffect(preset, prefs.clockGapDp, prefs.clockOffsetY, prefs.showDate, prefs.clockFont, liveGap) {
+        stackedSlotOpen = true
+        delay(700)
+        stackedSlotOpen = false
     }
     LaunchedEffect(editMode) { if (!editMode) { colorPanelOpen = false; otherPanel = null; depthTileOpen = false } }
     // Depth effect: when it is on and there is no cut-out for the current wallpaper (new wallpaper, first time),
@@ -763,7 +779,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         // Hoisly 2: "02" over "27" in the left half. The slot takes all the room between the date and the bottom row.
                         Box(
                             Modifier.fillMaxWidth().weight(1f)
-                                .onSizeChanged { if (it.height > 0 && kotlin.math.abs(it.height - stackedSlotPx) > 1f) stackedSlotPx = it.height.toFloat() }
+                                .onSizeChanged { if (it.height > 0 && (stackedSlotOpen || stackedSlotPx <= 0f) && kotlin.math.abs(it.height - stackedSlotPx) > 1f) stackedSlotPx = it.height.toFloat() }
                                 .subjectInFront(
                                     if (prefs.clockDepth) subjectLayer else null,
                                     liftPx = { maxOf(dragDistance, settle.value) },
@@ -936,18 +952,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // Depth effect (manual): the transparent PNG the user picked is drawn OVER the clock, so the digits pass
             // behind it. Only inside the clock's own rectangle (widgets and notifications stay in front). It fades out
             // as soon as the sheet is pulled up and during the unlock animation, so it never follows the swipe.
-            if (stacked) {
-                Hoisly2SideWidgets(
-                    screenWidth = maxWidth, screenHeight = maxHeight,
-                    batteryLevel = battery.first, charging = battery.second,
-                    showBattery = prefs.showWidgets, widgetKind = prefs.lockWidgetKind,
-                    shortcutApp1 = prefs.shortcutApp1, shortcutApp2 = prefs.shortcutApp2,
-                    onOpenApp = { packages -> if (actions.openApp(packages)) requestUnlock() },
-                    onWidgetsBounds = { r -> if (r != widgetsBounds) widgetsBounds = r },
-                    onShortcutsBounds = { r -> if (r != shortcutsBounds) shortcutsBounds = r },
-                    modifier = Modifier.graphicsLayer { alpha = (1f - musicT.value * 1.6f).coerceIn(0f, 1f) },
-                )
-            }
+            // Hoisly 2: the side widgets (device battery, Spotify, TikTok shortcuts) were removed on purpose.
             LockMusicFull(musicT.value, media, musicArtBounds, clock.text, dateText, onClose = { musicFull = false }, modifier = Modifier.fillMaxSize())
             if (presetPickerOpen && !editMode) {
                 LockPresetPicker(

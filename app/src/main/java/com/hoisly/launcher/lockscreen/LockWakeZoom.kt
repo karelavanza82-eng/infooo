@@ -19,10 +19,10 @@ import kotlinx.coroutines.launch
 
 /** Atur gerak wallpaper di sini: makin besar START makin terasa, DURATION dalam milidetik. */
 private const val WAKE_ZOOM_START = 1.3f
-private const val WAKE_ZOOM_DURATION_MS = 1600
+private const val WAKE_ZOOM_DURATION_MS = 650
 
 /** Jeda supaya gerak baru mulai setelah panel layar benar-benar terang. */
-private const val WAKE_ZOOM_DELAY_MS = 250
+private const val WAKE_ZOOM_DELAY_MS = 0
 
 /** Wallpaper foto mulai sedikit diperbesar lalu "mundur" halus setiap layar dinyalakan. */
 @Composable
@@ -34,7 +34,7 @@ internal fun rememberWakeZoom(): Animatable<Float, AnimationVector1D> {
         fun play() {
             scope.launch {
                 zoom.snapTo(WAKE_ZOOM_START)
-                zoom.animateTo(1f, tween(WAKE_ZOOM_DURATION_MS, delayMillis = WAKE_ZOOM_DELAY_MS, easing = CubicBezierEasing(0.33f, 0f, 0.2f, 1f)))
+                zoom.animateTo(1f, tween(WAKE_ZOOM_DURATION_MS, delayMillis = WAKE_ZOOM_DELAY_MS, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)))
             }
         }
         val receiver = object : BroadcastReceiver() {

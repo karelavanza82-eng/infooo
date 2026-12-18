@@ -26,6 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +59,9 @@ internal fun LockPresetPicker(
     modifier: Modifier = Modifier,
 ) {
     val presets = LockPreset.picker
+    // Live: the thumbnails follow the saved clock settings (size, thickness, colour, depth) and the real time.
+    val livePrefs by LockScreenPreferences.state.collectAsState()
+    val subject by rememberSubjectLayer()
     val pager = rememberPagerState(initialPage = presets.indexOf(current).coerceAtLeast(0), pageCount = { presets.size })
     BackHandler(onBack = onDismiss)
     Column(
@@ -89,7 +94,7 @@ internal fun LockPresetPicker(
             ) {
                 LockPresetThumb(
                     preset, wallpaper, clock, dateText,
-                    Modifier.aspectRatio(PRESET_THUMB_ASPECT)
+                    prefs = livePrefs, subject = subject, modifier = Modifier.aspectRatio(PRESET_THUMB_ASPECT)
                         .border(if (preset == current) 2.dp else 0.5.dp, Color.White.copy(alpha = if (preset == current) 0.9f else 0.2f), RoundedCornerShape(26.dp))
                         .clickable { onApply(preset) },
                 )

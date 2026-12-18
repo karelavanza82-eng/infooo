@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -27,6 +28,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hoisly.launcher.R
+import com.hoisly.launcher.ui.widgets.LOCK_CLOCK_COLOR_ID
+import com.hoisly.launcher.ui.widgets.WidgetColors
 
 /** Width / height of the phone-shaped card the presets are previewed on (the lock screen was tuned on 390 x 844). */
 internal const val PRESET_THUMB_ASPECT = 390f / 844f
@@ -42,18 +45,25 @@ internal fun LockPresetThumb(
     clock: ClockParts,
     dateText: String,
     modifier: Modifier = Modifier,
+    prefs: LockScreenPreferences = LockScreenPreferences(),
+    subject: ImageBitmap? = null,
 ) {
+    // The settings of THIS preset (each preset keeps its own clock size / thickness / position), live from the editor.
+    val p = remember(prefs, preset) { prefs.withPreset(preset.id) }
     BoxWithConstraints(modifier.clip(RoundedCornerShape(26.dp)).background(Color(0xFF1C1C1E))) {
         val w = maxWidth
         val h = maxHeight
         if (wallpaper != null) Image(wallpaper, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.16f), 0.3f to Color.Transparent, 0.72f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.3f))))
-        Text(
+        val k = w / 390f
+        val dateY = if (preset == LockPreset.HOISLY_2 && p.clockGapDp >= 0f) k * p.clockGapDp
+        else if (preset == LockPreset.HOISLY_2) h * 0.062f + k * p.clockOffsetY else h * 0.062f
+        if (p.showDate) Text(
             dateText, color = Color.White.copy(alpha = 0.74f), maxLines = 1,
             style = TextStyle(fontSize = with(LocalDensity.current) { (w * 0.05f).toSp() }, textAlign = TextAlign.Center),
-            modifier = Modifier.fillMaxWidth().offset(y = h * 0.062f),
+            modifier = Modifier.fillMaxWidth().offset(y = dateY),
         )
-        if (preset == LockPreset.HOISLY_2) StackedThumb(clock, w, h) else HorizontalThumb(clock, w, h)
+        if (preset == LockPreset.HOISLY_2) StackedThumb(clock, w, h, p, dateY, subject) else HorizontalThumb(clock, w, h)
         // Flashlight and camera, then the home bar: the same in both presets.
         listOf(0.095f to R.drawable.lock_ic_flashlight, 0.905f to R.drawable.lock_ic_camera).forEach { (x, icon) ->
             Box(
@@ -90,24 +100,44 @@ private fun androidx.compose.foundation.layout.BoxScope.HorizontalThumb(clock: C
     Logos(w, h, 0.72f, 0.89f, 0.872f)
 }
 
-/** Hoisly 2: "02" over "27" on the left, logos in their circles, the battery box, no notification. */
+/**
+ * Hoisly 2: "02" over "27" on the left. Same geometry as the real lock screen: the clock's size, thickness, look, colour and
+ * position come from the user's own settings, and the depth effect puts the subject of the wallpaper in front of the digits.
+ * (The side widgets of this preset were removed, so there are no logos and no battery box here.)
+ */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.StackedThumb(clock: ClockParts, w: Dp, h: Dp) {
-    val font = R.font.hoisly_lock_clock
-    val hoursInk = rememberClockInk(clock.hours, font, 0f)
-    val minutesInk = rememberClockInk(clock.minutes, font, 0f)
-    val referenceInk = rememberClockInk("08", font, 0f)
-    val blockWidth = w * Hoisly2Layout.CLOCK_WIDTH
+private fun androidx.compose.foundation.layout.BoxScope.StackedThumb(
+    clock: ClockParts, w: Dp, h: Dp, p: LockScreenPreferences, dateY: Dp, subject: ImageBitmap?,
+) {
+    val font = when (p.clockFont) {
+        "sf" -> R.font.lock_sf_ui
+        "rothe" -> R.font.lock_rothefight
+        "disclaimer" -> R.font.lock_disclaimer
+        "hy" -> R.font.lock_hywenhei
+        "antonio" -> R.font.lock_antonio
+        "bebas" -> R.font.lock_bebas
+        else -> R.font.hoisly_lock_clock
+    }
+    val hoursInk = rememberClockInk(clock.hours, font, p.clockWeight)
+    val minutesInk = rememberClockInk(clock.minutes, font, p.clockWeight)
+    val referenceInk = rememberClockInk("08", font, p.clockWeight)
+    val k = w / 390f
+    // The slot below the date, down to the bottom controls: the box the stretch is applied to.
+    val slotTop = dateY + k * 28f
+    val slotHeight = (h * 0.87f - slotTop).coerceAtLeast(h * 0.3f)
+    val blockWidth = (w * Hoisly2Layout.CLOCK_WIDTH * p.clockStretchX).coerceIn(1.dp, w)
+    val blockHeight = (slotHeight * p.clockStretchY).coerceIn(1.dp, h * 0.92f)
+    val tint = WidgetColors.text(LOCK_CLOCK_COLOR_ID) ?: lockClockTint(p.clockTint)
     HoislyVerticalClock(
         clock.hours, clock.minutes, hoursInk, minutesInk, referenceInk,
-        blockWidth = blockWidth, blockHeight = h * (0.87f - 0.105f),
-        brightness = 0.35f, fontRes = font, tint = Color.White, weight = 0f, silver = false, aod = true,
-        modifier = Modifier.offset(x = w * Hoisly2Layout.CLOCK_CENTER_X - blockWidth / 2f, y = h * 0.105f).alpha(0.85f),
+        blockWidth = blockWidth, blockHeight = blockHeight,
+        brightness = p.clockBrightness, fontRes = font, tint = tint, weight = p.clockWeight, silver = p.clockLook == "silver",
+        modifier = Modifier.offset(x = w * Hoisly2Layout.CLOCK_CENTER_X - blockWidth / 2f, y = slotTop),
     )
-    Logos(w, h, Hoisly2Layout.LOGO_LEFT_X, Hoisly2Layout.LOGO_RIGHT_X, Hoisly2Layout.LOGO_CENTER_Y)
-    val barTop = h * (Hoisly2Layout.WIDGET_TOP + Hoisly2Layout.WIDGET_HEIGHT / 2f)
-    Box(Modifier.offset(x = w * Hoisly2Layout.WIDGET_LEFT, y = barTop).size(w * 0.28f, h * 0.007f).clip(CircleShape).background(Color.White.copy(alpha = 0.3f)))
-    Box(Modifier.offset(x = w * Hoisly2Layout.WIDGET_LEFT, y = barTop).size(w * 0.18f, h * 0.007f).clip(CircleShape).background(Color(0xFF4CD964)))
+    // Depth effect: the cut-out subject is drawn over the digits, so they pass behind it like on the real screen.
+    if (p.clockDepth && subject != null) {
+        Image(subject, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    }
 }
 
 @Composable
