@@ -43,8 +43,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -188,7 +186,6 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     var pagePos by remember { mutableFloatStateOf(0f) }
     var settleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val swipeZones = remember { SwipeZones() }
-    val sidePager = rememberPagerState(initialPage = 1, pageCount = { 2 })
     val shadeScope = rememberCoroutineScope()
     val goToPage: (Int) -> Unit = { target ->
         page = target
@@ -208,7 +205,6 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         if (closed) {
             page = 0
             pagePos = 0f
-            sidePager.scrollToPage(1)
         }
     }
     // A new wallpaper changes the fallback brightness too.
@@ -408,25 +404,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     else Box(Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha }.background(if (light) Color(0xFFC4CAD3) else Color(0xFF6E747E)))
                 }
 
-                // Page 0 is the notification shade; a rightward swipe from Control Center reveals it.
+                // Control Center only: the notification page that used to sit to the side is gone. The Notification Center holds every notification.
                 val zoomBlur by androidx.compose.animation.core.animateDpAsState(if (tileZoom.request != null) 16.dp else 0.dp, tween(220), label = "zoomBlur")
-                HorizontalPager(
-                    state = sidePager,
-                    modifier = Modifier.fillMaxSize().then(if (zoomBlur > 0.5.dp) Modifier.blur(zoomBlur) else Modifier),
-                    userScrollEnabled = true,
-                    key = { it },
-                ) { side ->
-                    if (side == 0) {
-                        NotificationPage(
-                            host, onClose = { shadeScope.launch { sidePager.animateScrollToPage(1) } },
-                            modifier = Modifier.fillMaxSize().graphicsLayer {
-                                val o = controller.expansion.value.coerceIn(0f, 2f)
-                                val progress = if (landscape) frac(o, 1f, 2f) else frac(o, 0f, 1f)
-                                alpha = if (landscape) progress else frac(progress, 0.05f, 0.6f)
-                                compositingStrategy = CompositingStrategy.ModulateAlpha
-                            },
-                        )
-                    } else {
+                Box(Modifier.fillMaxSize().then(if (zoomBlur > 0.5.dp) Modifier.blur(zoomBlur) else Modifier)) {
                         Box(
                             Modifier
                                 .fillMaxSize()
@@ -515,12 +495,11 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                             // Landscape: the page rail sits on the right edge of the screen, outside the centred column.
                             if (landscape) PageRail(page, true) { goToPage(it) }
                         }
-                    }
                 }
                 // The status bar moves WITH the Control Center: this row is part of the shade, so it rides down with
                 // the panel while it is pulled, and sits at the top of the Control Center once open. The fixed bar
                 // at the screen top steps aside (StatusBarStore.controlCenterShown) instead of staying over it.
-                if (!landscape && sidePager.currentPage == 1) {
+                if (!landscape) {
                     IosStatusRow(
                         Modifier.align(Alignment.TopCenter).width((360f - 56f).u).height(statusBarDp.dp)
                             .graphicsLayer {
@@ -545,69 +524,6 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 // Long-press on the connectivity block: the big Airplane / Wi-Fi / Quick Share / Mobile Data / Bluetooth view.
                 ConnectivityExpandedOverlay(connExpand, states, tiles, host)
                 LaunchedEffect(closed) { if (closed) connExpand.close() }
-            }
-        }
-    }
-}
-
-/** Notification side of the shade, matching the iOS rightward-swipe interaction. */
-@Composable
-private fun NotificationPage(host: ShadeService, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    val notifications by NotifListener.items.collectAsState()
-    var openMenuKey by remember { mutableStateOf<String?>(null) }
-    Column(modifier.padding(start = 18.u, end = 18.u, top = 36.u, bottom = 24.u)) {
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 14.u).pointerInput(Unit) {
-                var total = 0f
-                detectVerticalDragGestures(onVerticalDrag = { change, drag ->
-                    total += drag
-                    if (total < -64.dp.toPx()) { change.consume(); onClose(); total = 0f }
-                }, onDragEnd = { total = 0f }, onDragCancel = { total = 0f })
-            },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Notifications", color = P.text, fontSize = 24.us, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text(
-                "Clear all",
-                color = P.text.copy(alpha = if (notifications.isEmpty()) 0.35f else 0.85f),
-                fontSize = 13.us,
-                modifier = Modifier.clickable(enabled = notifications.isNotEmpty()) {
-                    NotifListener.instance?.dismissAll()
-                    openMenuKey = null
-                },
-            )
-        }
-        if (notifications.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No notifications", color = P.textSecondary, fontSize = 15.us)
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(10.u),
-            ) {
-                items(notifications, key = { it.key }) { item ->
-                    NotificationCard(
-                        item = item,
-                        onOpen = { host.sendPendingIntent(it.contentIntent) },
-                        onDismiss = { NotifListener.instance?.dismiss(it) },
-                        onAction = { n, index ->
-                            val action = n.actions.getOrNull(index)
-                            if (action?.remoteInputs?.isNotEmpty() == true) host.openReply(n.key, index)
-                            else host.sendPendingIntent(action?.actionIntent)
-                        },
-                        onSnooze = { NotifListener.instance?.snooze(it, 60L * 60L * 1000L) },
-                        onSettings = {
-                            host.launch(
-                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                    .putExtra(Settings.EXTRA_APP_PACKAGE, it.pkg),
-                            )
-                        },
-                        menuOpen = openMenuKey == item.key,
-                        onMenuOpenChange = { openMenuKey = if (it) item.key else null },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
             }
         }
     }

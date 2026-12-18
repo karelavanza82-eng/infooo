@@ -143,6 +143,10 @@ fun LockFeed(
     spreadProvider: (() -> Float)? = null,
     onSpreadDrag: (Float) -> Unit = {},
     onSpreadRelease: (Float) -> Unit = {},
+    /** Bigger capsules (Notification Center). */
+    large: Boolean = false,
+    /** Room (dp) kept free above the first card while spread, for a header drawn by the caller. */
+    topReserve: Int = 0,
 ) {
     val compact = notificationStyle == "compact"
     val scope = rememberCoroutineScope()
@@ -222,6 +226,7 @@ fun LockFeed(
                         NotificationCard(
                             n,
                             compact = compact,
+                            large = large,
                             onClick = if (i < 3) ({ if (spreadNow() < 0.5f && notifications.size > 1) onExpandedChange(true) else openFromLock(n.contentIntent) }) else null,
                             // The card has already slid out to the left: close the gap with a soft ease first, only then remove
                             // the notification, so the cards below never jump.
@@ -260,7 +265,7 @@ fun LockFeed(
         val fr = FloatArray(items.size) { ((measurables[it].parentData as? CollapseData)?.fraction?.invoke() ?: 1f).coerceIn(0f, 1f) }
         val gap = 8.dp.roundToPx()
         val peek = STACK_PEEK_DP.dp.roundToPx()
-        val padTop = 6.dp.roundToPx()
+        val padTop = (6 + topReserve).dp.roundToPx()
         val padBottom = 12.dp.roundToPx()
         // Height and the gap above a card shrink together while it is removed, so nothing is left to jump at the end.
         val eff = FloatArray(items.size) { items[it].height * fr[it] }
@@ -354,8 +359,9 @@ private fun PeekLabel(n: NotifItem, modifier: Modifier) {
 }
 
 @Composable
-fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, extraCount: Int = 0, compact: Boolean = false, contentAlpha: () -> Float = { 1f }, onDismiss: (() -> Unit)? = null) {
-    val shape = if (compact) RoundedCornerShape(14.dp) else CardShape
+fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, extraCount: Int = 0, compact: Boolean = false, large: Boolean = false, contentAlpha: () -> Float = { 1f }, onDismiss: (() -> Unit)? = null) {
+    val shape = if (compact) RoundedCornerShape(14.dp) else if (large) RoundedCornerShape(30.dp) else CardShape
+    val k = if (large && !compact) 1.22f else 1f // size factor of the Notification Center capsules
     // Compact changes density only. Every notification still uses the shared Hiosly glass
     // renderer, so switching to Liquid never leaves a plain opaque card behind.
     val cardSurface = Modifier.wallpaperGlass(
@@ -401,26 +407,55 @@ fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: ((
             .then(cardSurface)
             .clickable { if (onClick != null) onClick() else openFromLock(item.contentIntent) }
             .graphicsLayer { alpha = contentAlpha() }
-            .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 9.dp else 14.dp),
+            .padding(horizontal = if (compact) 12.dp else (16 * k).dp, vertical = if (compact) 9.dp else (14 * k).dp),
         verticalAlignment = Alignment.Top,
     ) {
         val icon = item.appIcon
-        if (icon != null) Image(icon, null, Modifier.size(if (compact) 38.dp else 44.dp).clip(RoundedCornerShape(11.dp)))
-        else Box(Modifier.size(if (compact) 38.dp else 44.dp).clip(RoundedCornerShape(11.dp)).background(Color.White.copy(alpha = 0.25f)))
-        Spacer(Modifier.width(13.dp))
+        if (icon != null) Image(icon, null, Modifier.size(if (compact) 38.dp else (44 * k).dp).clip(RoundedCornerShape(11.dp)))
+        else Box(Modifier.size(if (compact) 38.dp else (44 * k).dp).clip(RoundedCornerShape(11.dp)).background(Color.White.copy(alpha = 0.25f)))
+        Spacer(Modifier.width((13 * k).dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (large && !compact) {
+                // iOS look: small caps app label + time on top, then title and text.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        item.header.uppercase(), color = Color.White.copy(alpha = 0.62f), modifier = Modifier.weight(1f, fill = false),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(agoLabel(item.time), color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp, maxLines = 1)
+                }
+                if (item.title.isNotBlank()) Text(
+                    item.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontSize = (17 * k).sp, fontWeight = FontWeight.SemiBold,
+                )
+            } else Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     item.title.ifBlank { item.header.ifBlank { "Notification" } }, color = Color.White, modifier = Modifier.weight(1f),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = if (compact) 15.sp else (17 * k).sp, fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.width(6.dp))
-                Text(SimpleDateFormat("HH.mm", Locale.getDefault()).format(Date(item.time)), color = Color.White.copy(alpha = 0.6f), fontSize = if (compact) 12.sp else 13.sp)
+                Text(SimpleDateFormat("HH.mm", Locale.getDefault()).format(Date(item.time)), color = Color.White.copy(alpha = 0.6f), fontSize = if (compact) 12.sp else (13 * k).sp)
             }
             val body = item.text.ifBlank { item.header }
-            if (body.isNotBlank()) Text(body, color = Color.White.copy(alpha = 0.9f), fontSize = if (compact) 13.sp else 15.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (body.isNotBlank()) Text(body, color = Color.White.copy(alpha = 0.9f), fontSize = if (compact) 13.sp else (15 * k).sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (extraCount > 0) Text("$extraCount more notifications", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp))
         }
+        val photo = item.largeIcon
+        if (large && !compact && photo != null) {
+            Spacer(Modifier.width(10.dp))
+            Image(photo, null, Modifier.size(44.dp).clip(RoundedCornerShape(50)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        }
+    }
+}
+
+private fun agoLabel(time: Long): String {
+    val m = ((System.currentTimeMillis() - time) / 60_000L).coerceAtLeast(0)
+    return when {
+        m < 1 -> "baru saja"
+        m < 60 -> "$m mnt lalu"
+        m < 60 * 24 -> "${m / 60} jam lalu"
+        else -> "${m / (60 * 24)} hari lalu"
     }
 }
 

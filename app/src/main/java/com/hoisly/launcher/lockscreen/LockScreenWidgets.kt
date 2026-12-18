@@ -441,6 +441,13 @@ fun LockBottomControls(
     }
 }
 
+/**
+ * Glass of the bottom row (flashlight, music capsule, camera). Plain black at low alpha over the blurred wallpaper: it only
+ * deepens the wallpaper's OWN colour (no foreign hue), so it never reads as white-on-white, and the edge is kept thin.
+ */
+internal val LockCapsuleTint = Color.Black.copy(alpha = 0.30f)
+internal val LockCapsuleBorder = Color.White.copy(alpha = 0.16f)
+
 @Composable
 internal fun RoundGlassButton(icon: Int, lit: Boolean, onClick: () -> Unit) {
     Box(
@@ -449,8 +456,8 @@ internal fun RoundGlassButton(icon: Int, lit: Boolean, onClick: () -> Unit) {
             // remain clearly visible even on a pale wallpaper.
             .wallpaperGlass(
                 CircleShape,
-                tint = if (lit) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.10f), // same glass tint as the music card
-                border = Color.White.copy(alpha = 0.34f),
+                tint = if (lit) Color.White.copy(alpha = 0.20f) else LockCapsuleTint, // same glass tint as the music capsule
+                border = LockCapsuleBorder,
             )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,

@@ -103,7 +103,7 @@ internal fun LockMusicCapsule(
                     alpha = (1f - a * 1.25f).coerceIn(0f, 1f)
                 }
                 // Blur / kaca mengikuti setelan Hoisly.
-                .wallpaperGlass(shape, tint = Color.Black.copy(alpha = 0.10f), border = Color.White.copy(alpha = 0.34f))
+                .wallpaperGlass(shape, tint = LockCapsuleTint, border = LockCapsuleBorder)
                 .clickable(enabled = state.t.value < 0.05f) { onOpenFull() }
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,

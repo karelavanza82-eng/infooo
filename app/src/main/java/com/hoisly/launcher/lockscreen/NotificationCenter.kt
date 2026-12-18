@@ -61,6 +61,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -500,8 +504,6 @@ internal class NcFeedGuard {
 private const val NC_BOTTOM_ZONE_DP = 190
 /** Height (dp, from the bottom edge) of the area where a swipe up closes the Notification Center: capsule + flashlight / camera row. */
 private const val NC_CLOSE_ZONE_DP = 110
-/** Height (dp, from the bottom edge) the notification feed leaves free, so the capsule row and shortcuts stay reachable. */
-private const val NC_FEED_BOTTOM_DP = 150
 
 /** While closing, the sheet moves this much faster than the finger so a short swipe is enough. */
 private const val CLOSE_GAIN_BOOST = 1.0f
@@ -974,19 +976,8 @@ private fun NotificationCenterContent(
     LaunchedEffect(expanded) {
         spreadT.animateTo(if (expanded) 1f else 0f, spring(dampingRatio = 1f, stiffness = 210f, visibilityThreshold = 0.0005f))
     }
-    // ---- notification feed (hidden = plain Notification Center; swipe UP in the reveal zone shows it)
-    val feedP = remember { androidx.compose.animation.core.Animatable(0f) }
-    var feedDrag by remember { mutableFloatStateOf(-1f) }
-    var feedShown by remember { mutableStateOf(false) }
-    val feedValue: () -> Float = { if (feedDrag >= 0f) feedDrag else feedP.value }
-    val feedVisible by remember { derivedStateOf { feedDrag > 0f || feedP.value > 0f } }
-    fun setFeed(open: Boolean, from: Float) {
-        feedShown = open
-        scope.launch {
-            feedP.snapTo(from); feedDrag = -1f
-            feedP.animateTo(if (open) 1f else 0f, spring(dampingRatio = 1f, stiffness = 170f, visibilityThreshold = 0.0005f))
-        }
-    }
+    // The old side-sliding notification feed is gone: notifications use the same stacked deck as the lock screen.
+    val feedValue: () -> Float = { 0f }
     var dragP by remember { mutableFloatStateOf(-1f) }
     val spreadValue: () -> Float = { if (dragP >= 0f) dragP else spreadT.value }
     val spreadRangePx = with(LocalDensity.current) { 300.dp.toPx() }
@@ -1050,47 +1041,7 @@ private fun NotificationCenterContent(
     val fixDensity = LocalDensity.current
     val ncClockColor = lockInk(LOCK_CLOCK_COLOR_ID) ?: lockClockTint(prefs.clockTint)
     BoxWithConstraints(
-        Modifier.fillMaxSize().pointerInput(editMode, landscape) {
-            // Swipe UP in the reveal zone (the music / widgets area, above the capsule row) shows the notification feed.
-            if (editMode || landscape) return@pointerInput
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                if (feedShown || state.fraction < 0.995f) return@awaitEachGesture
-                val h = size.height.toFloat().coerceAtLeast(1f)
-                if (down.position.y < h * 0.45f || down.position.y > h * 0.90f) return@awaitEachGesture
-                val tracker = VelocityTracker()
-                tracker.addPosition(down.uptimeMillis, down.position)
-                val slop = viewConfiguration.touchSlop
-                var claimed = false
-                var lastP = 0f
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!claimed && event.changes.size > 1) break
-                    tracker.addPosition(change.uptimeMillis, change.position)
-                    val dy = change.position.y - down.position.y
-                    val dx = change.position.x - down.position.x
-                    if (!change.pressed) {
-                        if (claimed) {
-                            val v = tracker.calculateVelocity().y
-                            val open = if (abs(v) > 900f) v < 0f else lastP > 0.35f
-                            setFeed(open, lastP)
-                        }
-                        break
-                    }
-                    if (!claimed) {
-                        if (abs(dx) > slop * 2f && abs(dx) > abs(dy) * 1.5f) break
-                        if (-dy > slop * 2f && -dy > abs(dx) * 0.8f) claimed = true
-                        else if (dy > slop * 2f) break
-                    }
-                    if (claimed) {
-                        change.consume()
-                        lastP = (-dy / (h * 0.40f)).coerceIn(0f, 1f)
-                        feedDrag = lastP
-                    }
-                }
-            }
-        }.pointerInput(canSpread) {
+        Modifier.fillMaxSize().pointerInput(canSpread) {
             if (!canSpread) return@pointerInput
             var spreading = false
             var lastDelta = 0f
@@ -1202,32 +1153,53 @@ private fun NotificationCenterContent(
           }
         }
         val lower: @Composable (Modifier) -> Unit = { feedModifier ->
-            LockFeed(
-                media = if (prefs.showMusic && !playingNow) media else null,
-                notifications = if (prefs.showNotifications && !playingNow) notifications else emptyList(),
-                expanded = expanded,
-                notificationStyle = prefs.notificationStyle,
-                onExpandedChange = { expanded = it },
-                modifier = feedModifier.padding(horizontal = 10.dp)
-                    .graphicsLayer { alpha = (1f - feedValue() * 1.6f).coerceIn(0f, 1f) }
-                    .onGloballyPositioned { c ->
-                        feedGuard.feed = c
-                        if (state.fraction >= 0.995f && spreadValue() < 0.001f) {
-                            val y = c.boundsInRoot().top
-                            if (y != feedTopPx) feedTopPx = y
+            Box(feedModifier) {
+                LockFeed(
+                    media = if (prefs.showMusic && !playingNow) media else null,
+                    notifications = if (prefs.showNotifications && !playingNow) notifications else emptyList(),
+                    expanded = expanded,
+                    notificationStyle = prefs.notificationStyle,
+                    onExpandedChange = { expanded = it },
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp)
+                        .graphicsLayer { alpha = (1f - feedValue() * 1.6f).coerceIn(0f, 1f) }
+                        .onGloballyPositioned { c ->
+                            feedGuard.feed = c
+                            if (state.fraction >= 0.995f && spreadValue() < 0.001f) {
+                                val y = c.boundsInRoot().top
+                                if (y != feedTopPx) feedTopPx = y
+                            }
                         }
-                    }
-                    .layout { measurable, constraints ->
-                        val extra = if (landscape) 0 else (feedGrowPx * spreadValue()).toInt()
-                        val h = constraints.maxHeight + extra
-                        val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
-                        layout(placeable.width, constraints.maxHeight) { placeable.place(0, -extra) }
-                    },
-                deck = feedDeck,
-                spreadProvider = if (canSpread) spreadValue else null,
-                onSpreadDrag = { spreadDrag(it) },
-                onSpreadRelease = { spreadRelease(it) },
-            )
+                        .layout { measurable, constraints ->
+                            val extra = if (landscape) 0 else (feedGrowPx * spreadValue()).toInt()
+                            val h = constraints.maxHeight + extra
+                            val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                            layout(placeable.width, constraints.maxHeight) { placeable.place(0, -extra) }
+                        },
+                    deck = feedDeck,
+                    spreadProvider = if (canSpread) spreadValue else null,
+                    onSpreadDrag = { spreadDrag(it) },
+                    onSpreadRelease = { spreadRelease(it) },
+                    large = true,
+                    topReserve = 46,
+                )
+
+                if (prefs.showNotifications && !playingNow && notifications.isNotEmpty()) Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 22.dp).height(40.dp)
+                        .graphicsLayer {
+                            alpha = ((spreadValue() - 0.3f) / 0.5f).coerceIn(0f, 1f)
+                            translationY = -feedGrowPx * spreadValue() + 6.dp.toPx()
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Pusat Notifikasi", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                    Box(
+                        Modifier.size(36.dp).wallpaperGlass(CircleShape, tint = LockCapsuleTint, border = LockCapsuleBorder)
+                            .clickable(enabled = spreadValue() > 0.9f) { NotifListener.instance?.dismissAll() },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("✕", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                }
+            }
             if (preset == LockPreset.IOS_GLASS) {
                 LockBottomControls(
                     notificationCount = notifications.size,
@@ -1287,25 +1259,6 @@ private fun NotificationCenterContent(
                 header()
                 lower(Modifier.weight(1f))
             }
-        }
-        if (feedVisible && !landscape && !editMode) {
-            NcNotificationPanel(
-                progress = feedValue,
-                shown = feedShown,
-                onHide = { setFeed(false, feedP.value) },
-                onOpen = { n ->
-                    // Open the notification's app; the Notification Center puts itself away (like a tap on a banner).
-                    val ok = runCatching { n.contentIntent?.send() }.isSuccess && n.contentIntent != null
-                    if (ok) {
-                        if (n.autoCancel && n.clearable) NotifListener.instance?.dismiss(n)
-                        onClose()
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-                    .height(screenHeight - NC_FEED_BOTTOM_DP.dp)
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(top = 6.dp),
-            )
         }
         if (editMode) {
             fun changeWallpaper(pickNew: Boolean) {
