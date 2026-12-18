@@ -205,6 +205,8 @@ private fun selectedLockFont(id: String, fallback: Int): Int = when (id) {
     "rothe" -> R.font.lock_rothefight
     "disclaimer" -> R.font.lock_disclaimer
     "hy" -> R.font.lock_hywenhei
+    "antonio" -> if (fallback == R.font.hoisly_lock_date) R.font.lock_sf_ui else R.font.lock_antonio
+    "bebas" -> if (fallback == R.font.hoisly_lock_date) R.font.lock_sf_ui else R.font.lock_bebas
     else -> fallback
 }
 
@@ -227,6 +229,7 @@ fun PresetHeader(preset: LockPreset, dateText: String, onUnlock: () -> Unit, pre
                     "rothe" -> LockRotheFont
                     "disclaimer" -> LockDisclaimerFont
                     "hy" -> LockHyFont
+                    "antonio", "bebas" -> LockSfFont
                     else -> LockSfFont
                 }, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
         }

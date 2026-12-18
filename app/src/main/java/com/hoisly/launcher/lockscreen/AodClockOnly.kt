@@ -33,6 +33,8 @@ internal fun AodClockOnly(
         "rothe" -> R.font.lock_rothefight
         "disclaimer" -> R.font.lock_disclaimer
         "hy" -> R.font.lock_hywenhei
+        "antonio" -> R.font.lock_antonio
+        "bebas" -> R.font.lock_bebas
         else -> R.font.hoisly_lock_clock
     }
     val dateFont = when (prefs.clockFont) {
@@ -40,6 +42,7 @@ internal fun AodClockOnly(
         "rothe" -> R.font.lock_rothefight
         "disclaimer" -> R.font.lock_disclaimer
         "hy" -> R.font.lock_hywenhei
+        "antonio", "bebas" -> R.font.lock_sf_ui
         else -> R.font.hoisly_lock_date
     }
     val clockHeight = if (prefs.clockStyle == "minimal") 124.dp

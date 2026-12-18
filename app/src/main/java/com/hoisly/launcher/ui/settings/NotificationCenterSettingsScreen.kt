@@ -306,6 +306,8 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
                 CheckRow("Rothefight", nc.clockFont == "rothe") { edit { it.copy(clockFont = "rothe") } }
                 CheckRow("Disclaimer", nc.clockFont == "disclaimer") { edit { it.copy(clockFont = "disclaimer") } }
                 CheckRow("Hywenhei", nc.clockFont == "hy") { edit { it.copy(clockFont = "hy") } }
+                CheckRow("Antonio", nc.clockFont == "antonio") { edit { it.copy(clockFont = "antonio") } }
+                CheckRow("Bebas Neue", nc.clockFont == "bebas") { edit { it.copy(clockFont = "bebas") } }
             }
             SectionFooter("Font jam.")
         }

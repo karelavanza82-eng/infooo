@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.statusBars
@@ -178,6 +181,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         WindowInsets.displayCutout.asPaddingValues().calculateTopPadding(),
     )
     val islandClearance = (LOCK_TOP_SAFE_DP.dp - reportedTop).coerceAtLeast(0.dp)
+    // The content column no longer pads the status bar itself (the clock position is set freely from the screen's top edge),
+    // so the automatic position adds the bar's height back and looks exactly as before.
+    val systemTop = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
     val context = LocalContext.current
     val launcherSettings by LauncherSettings.get(context).state.collectAsState()
     val activeGlassMode = resolveGlassMode(launcherSettings.effectiveGlassMode, Build.VERSION.SDK_INT, isLiquidGlassReady())
@@ -307,9 +313,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     // While a finger / the slider is moving the value is only held here; it is saved when the finger lifts.
     var liveStretch by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     var liveWeight by remember { mutableStateOf<Float?>(null) }
+    var liveGap by remember { mutableStateOf<Float?>(null) }
+    // While the corner handle is held the clock is only scaled on the GPU (cheap, smooth); the glass relief is rebuilt once on release.
+    var dragBase by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     var resizeStartSize by remember { mutableStateOf(0f to 0f) }
     LaunchedEffect(prefs.clockStretchX, prefs.clockStretchY) { liveStretch = null }
     LaunchedEffect(prefs.clockWeight) { liveWeight = null }
+    LaunchedEffect(prefs.clockGapDp) { liveGap = null }
     LaunchedEffect(Unit) { WidgetColors.load(context) }
     LaunchedEffect(exiting, showPinGate, aodActive) {
         if (exiting || showPinGate || aodActive) { editMode = false; colorPanelOpen = false; otherPanel = null; depthTileOpen = false }
@@ -533,6 +543,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 "rothe" -> R.font.lock_rothefight
                 "disclaimer" -> R.font.lock_disclaimer
                 "hy" -> R.font.lock_hywenhei
+                "antonio" -> R.font.lock_antonio
+                "bebas" -> R.font.lock_bebas
                 else -> R.font.hoisly_lock_clock
             }
             val clockWeight = liveWeight ?: prefs.clockWeight
@@ -548,10 +560,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 realScreen.second * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f
             }
             val clockFit = LockClockLayout.fit(clockBaseWpx, clockBaseHpx, clockInk.first, clockInk.second)
-            val clockSize = LockClockLayout.size(
+            val clockSizeLive = LockClockLayout.size(
                 clockBaseWpx, clockBaseHpx, clockInk.first, clockInk.second,
                 clockStretch.first, clockStretch.second, clockMaxWpx, clockMaxHpx,
             )
+            // Layout size: frozen at the size the drag started with, so nothing is re-laid out or re-rendered per finger move.
+            val frozenSize = dragBase
+            val clockSize = frozenSize ?: clockSizeLive
+            val previewScaleX = if (frozenSize != null && frozenSize.first > 0f) clockSizeLive.first / frozenSize.first else 1f
+            val previewScaleY = if (frozenSize != null && frozenSize.second > 0f) clockSizeLive.second / frozenSize.second else 1f
             val clockColor = WidgetColors.text(LOCK_CLOCK_COLOR_ID) ?: lockClockTint(prefs.clockTint)
             // The whole lock screen is a "sheet": it slides up with the finger and its bottom edge is a
             // rounded bottom edge (curved sides) with the real wallpaper showing underneath.
@@ -656,7 +673,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 }
             }
             Column(
-                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                     .graphicsLayer {
                         // The full player owns the screen: nothing of the lock UI shows through its blur.
                         // No fade while swiping: the clock just moves up behind the object.
@@ -674,7 +691,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 // Only the height changes: the clock keeps its size and shape, it is just lowered (see settings).
                 // The Dynamic Island overlay hangs below the status bar on most phones and used to cover the lock icon
                 // and the date. Whatever the device reports, the block starts at least LOCK_TOP_SAFE_DP from the top.
-                Spacer(Modifier.height(5.dp + islandClearance + prefs.clockOffsetY.dp))
+                // Free position: [LockScreenPreferences.clockGapDp] from the very top edge of the screen (slider in the editor), whatever the
+                // status bar does. Automatic (-1) = the old position below the status bar / island.
+                val clockGap = liveGap ?: prefs.clockGapDp
+                Spacer(Modifier.height(if (clockGap >= 0f) clockGap.dp else systemTop + 5.dp + islandClearance + prefs.clockOffsetY.dp))
                 if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                     if (prefs.showDate) {
                         LockDate(dateText, modifier = Modifier.graphicsLayer {
@@ -690,6 +710,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             "rothe" -> R.font.lock_rothefight
                             "disclaimer" -> R.font.lock_disclaimer
                             "hy" -> R.font.lock_hywenhei
+                            "antonio", "bebas" -> R.font.lock_sf_ui
                             else -> R.font.hoisly_lock_date
                         })
                         Spacer(Modifier.height(4.dp))
@@ -711,6 +732,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 "rothe" -> R.font.lock_rothefight
                                 "disclaimer" -> R.font.lock_disclaimer
                                 "hy" -> R.font.lock_hywenhei
+                                "antonio" -> R.font.lock_antonio
+                                "bebas" -> R.font.lock_bebas
                                 else -> R.font.hoisly_lock_clock
                             },
                             tint = lockClockTint(prefs.clockTint),
@@ -741,6 +764,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             GlassClock(
                                 klckText, prefs.clockBrightness,
                                 Modifier.size(with(clockDensity) { clockSize.first.toDp() }, with(clockDensity) { clockSize.second.toDp() })
+                                    .graphicsLayer { scaleX = previewScaleX; scaleY = previewScaleY; transformOrigin = TransformOrigin(0.5f, 0f) }
                                     .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r; if (musicT.value < 0.01f && spreadValue() < 0.01f) LockClockGeometry.save(context, r) } },
                                 fontRes = clockFontRes,
                                 tint = clockColor,
@@ -832,7 +856,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             if (editMode) {
                 LockEditOverlay(
                     dateBounds = dateBounds,
-                    clockBounds = clockBounds,
+                    clockBounds = if (frozenSize != null && !clockBounds.isEmpty) Rect(
+                        clockBounds.center.x - clockSizeLive.first / 2f, clockBounds.top,
+                        clockBounds.center.x + clockSizeLive.first / 2f, clockBounds.top + clockSizeLive.second,
+                    ) else clockBounds,
                     widgetsBounds = widgetsBounds,
                     shortcutsBounds = shortcutsBounds,
                     topInset = maxOf(reportedTop, LOCK_TOP_SAFE_DP.dp) + 4.dp,
@@ -854,7 +881,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             )
                         }
                     }) else null,
-                    onResizeStart = { resizeStartSize = clockSize },
+                    onResizeStart = { resizeStartSize = clockSize; dragBase = clockSize },
                     onResize = { dx, dy ->
                         liveStretch = LockClockLayout.stretchAfterDrag(
                             clockFit.first, clockFit.second, resizeStartSize.first, resizeStartSize.second,
@@ -864,36 +891,40 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     onResizeEnd = {
                         val st = liveStretch
                         if (st != null) LockScreenPreferences.update(context) { it.copy(clockStretchX = st.first, clockStretchY = st.second) }
+                        dragBase = null
                     },
                     onDone = { editMode = false },
                     onWallpaper = { pickNew -> WallpaperPickActivity.start(context, WallpaperPickActivity.TARGET_LOCK, pickNew) },
                 )
             }
             if (editMode && colorPanelOpen) {
-                // The very same panel as the colour tile of a Home Screen widget, plus the thickness of the digits.
-                WidgetColorPanel(
-                    forId = LOCK_CLOCK_COLOR_ID,
-                    onClose = { colorPanelOpen = false },
-                    extra = { ink ->
-                        LockClockPanelExtras(
-                            look = prefs.clockLook,
-                            onLook = { l -> LockScreenPreferences.update(context) { it.copy(clockLook = l) } },
-                            ink = ink,
-                            weight = clockWeight,
-                            onWeightChange = { liveWeight = it },
-                            onWeightDone = {
-                                val w = liveWeight
-                                if (w != null) LockScreenPreferences.update(context) { it.copy(clockWeight = w) }
-                            },
-                            onReset = {
-                                liveStretch = null
-                                liveWeight = null
-                                WidgetColors.set(LOCK_CLOCK_COLOR_ID, true, null)
-                                WidgetColors.save(context, LOCK_CLOCK_COLOR_ID)
-                                LockScreenPreferences.update(context) { it.copy(clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f) }
-                            },
-                        )
+                // The clock editor: "Font & Color" on frosted glass (fonts as "12", thickness, colours, dark / light).
+                LockClockFontColorPanel(
+                    font = prefs.clockFont,
+                    onFont = { f -> LockScreenPreferences.update(context) { it.copy(clockFont = f) } },
+                    weight = clockWeight,
+                    onWeightChange = { liveWeight = it },
+                    onWeightDone = {
+                        val w = liveWeight
+                        if (w != null) LockScreenPreferences.update(context) { it.copy(clockWeight = w) }
                     },
+                    look = prefs.clockLook,
+                    onLook = { l -> LockScreenPreferences.update(context) { it.copy(clockLook = l) } },
+                    gap = liveGap ?: (if (prefs.clockGapDp >= 0f) prefs.clockGapDp else (systemTop + 5.dp + islandClearance + prefs.clockOffsetY.dp).value),
+                    onGapChange = { liveGap = it },
+                    onGapDone = {
+                        val g = liveGap
+                        if (g != null) LockScreenPreferences.update(context) { it.copy(clockGapDp = g) }
+                    },
+                    onReset = {
+                        liveStretch = null
+                        liveWeight = null
+                        liveGap = null
+                        WidgetColors.set(LOCK_CLOCK_COLOR_ID, true, null)
+                        WidgetColors.save(context, LOCK_CLOCK_COLOR_ID)
+                        LockScreenPreferences.update(context) { it.copy(clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f, clockGapDp = CLOCK_GAP_AUTO) }
+                    },
+                    onClose = { WidgetColors.save(context, LOCK_CLOCK_COLOR_ID); colorPanelOpen = false },
                 )
             }
                 if (editMode && otherPanel != null) {

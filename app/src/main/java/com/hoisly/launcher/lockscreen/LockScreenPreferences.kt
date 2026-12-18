@@ -23,6 +23,11 @@ data class LockScreenPreferences(
      * How far (dp) the date + clock block is moved DOWN from the top of the lock screen.
      */
     val clockOffsetY: Float = DEFAULT_CLOCK_OFFSET_Y,
+    /**
+     * Distance (dp) from the top edge of the screen to the date + clock block, set freely in the lock-screen editor.
+     * Independent of the status bar and the island clearance. [CLOCK_GAP_AUTO] (negative) = the old automatic position.
+     */
+    val clockGapDp: Float = CLOCK_GAP_AUTO,
     /** Width of the large glass clock as a fraction of the available screen width. */
     val clockWidthFraction: Float = DEFAULT_CLOCK_WIDTH_FRACTION,
     /** Height of the large glass clock as a fraction of the available screen height. */
@@ -83,6 +88,7 @@ data class LockScreenPreferences(
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
         clockOffsetY = clockOffsetY.coerceIn(MIN_CLOCK_OFFSET_Y, MAX_CLOCK_OFFSET_Y),
+        clockGapDp = if (clockGapDp < 0f) CLOCK_GAP_AUTO else clockGapDp.coerceIn(0f, MAX_CLOCK_GAP_DP),
         clockWidthFraction = clockWidthFraction.coerceIn(MIN_CLOCK_WIDTH_FRACTION, MAX_CLOCK_WIDTH_FRACTION),
         clockHeightFraction = clockHeightFraction.coerceIn(MIN_CLOCK_HEIGHT_FRACTION, MAX_CLOCK_HEIGHT_FRACTION),
         clockTint = clockTint.takeIf { it in CLOCK_TINTS } ?: DEFAULT_CLOCK_TINT,
@@ -94,7 +100,7 @@ data class LockScreenPreferences(
         preset = LockPreset.from(preset).id,
         ownerName = ownerName.take(MAX_LOCK_TEXT),
         bannerText = bannerText.take(MAX_LOCK_TEXT),
-        clockFont = clockFont.takeIf { it in setOf("original", "sf", "rothe", "disclaimer", "hy") } ?: "original",
+        clockFont = clockFont.takeIf { it in setOf("original", "sf", "rothe", "disclaimer", "hy", "antonio", "bebas") } ?: "original",
         clockStyle = clockStyle.takeIf { it in setOf("preset", "glass", "minimal") } ?: "preset",
         notificationStyle = notificationStyle.takeIf { it in setOf("glass", "compact") } ?: "glass",
         shortcutApp1 = shortcutApp1.take(200),
@@ -111,6 +117,7 @@ data class LockScreenPreferences(
         private const val KEY_WALLPAPER = "v2_wallpaper_uri"
         private const val KEY_BRIGHTNESS = "v3_clock_brightness"
         private const val KEY_CLOCK_OFFSET = "v4_clock_offset_y"
+        private const val KEY_CLOCK_GAP = "v7_clock_gap_dp"
         private const val KEY_CLOCK_WIDTH = "v5_clock_width_fraction"
         private const val KEY_CLOCK_HEIGHT = "v5_clock_height_fraction"
         private const val KEY_CLOCK_TINT = "v6_clock_tint"
@@ -184,6 +191,7 @@ data class LockScreenPreferences(
                 wallpaperUri = "",
                 clockBrightness = p.getFloat(KEY_BRIGHTNESS, d.clockBrightness),
                 clockOffsetY = p.getFloat(KEY_CLOCK_OFFSET, d.clockOffsetY),
+                clockGapDp = p.getFloat(KEY_CLOCK_GAP, d.clockGapDp),
                 clockWidthFraction = p.getFloat(KEY_CLOCK_WIDTH, d.clockWidthFraction),
                 clockHeightFraction = p.getFloat(KEY_CLOCK_HEIGHT, d.clockHeightFraction),
                 clockTint = p.getString(KEY_CLOCK_TINT, d.clockTint) ?: d.clockTint,
@@ -246,6 +254,7 @@ data class LockScreenPreferences(
                 .remove(KEY_WALLPAPER)
                 .putFloat(KEY_BRIGHTNESS, n.clockBrightness)
                 .putFloat(KEY_CLOCK_OFFSET, n.clockOffsetY)
+                .putFloat(KEY_CLOCK_GAP, n.clockGapDp)
                 .putFloat(KEY_CLOCK_WIDTH, n.clockWidthFraction)
                 .putFloat(KEY_CLOCK_HEIGHT, n.clockHeightFraction)
                 .putString(KEY_CLOCK_TINT, n.clockTint)
@@ -292,6 +301,9 @@ const val DEFAULT_CLOCK_BRIGHTNESS = 0.35f
 const val MIN_CLOCK_OFFSET_Y = 0f
 const val MAX_CLOCK_OFFSET_Y = 120f
 const val DEFAULT_CLOCK_OFFSET_Y = 24f
+/** Free clock position (dp from the top edge of the screen); negative = automatic. */
+const val CLOCK_GAP_AUTO = -1f
+const val MAX_CLOCK_GAP_DP = 260f
 const val MIN_CLOCK_WIDTH_FRACTION = 0.45f
 const val MAX_CLOCK_WIDTH_FRACTION = 1.0f
 const val DEFAULT_CLOCK_WIDTH_FRACTION = 0.90f

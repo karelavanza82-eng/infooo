@@ -111,6 +111,9 @@ fun GlassClock(
     // the body, the silver stays faintly visible underneath, and the relief (blur, bevel, shadow) is untouched.
     val custom = tint.takeIf { it.isSpecified && it != Color.White }
     val cache = remember { ClockReliefCache() }
+    // Antonio / Bebas Neue: pulling the clock taller must not thicken the horizontal strokes (see [keepBarThickness]).
+    val strokeFix = stretch && isUniformStrokeFont(fontRes)
+    val barUnits = remember(typeface) { barThickness(typeface) }
     val silverLook = silver
     // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
     // show up as a hard line on the numerals, so inside the clock the rim and refraction are switched off;
@@ -141,11 +144,12 @@ fun GlassClock(
                     val bevelWidth = 2.2.dp.toPx()
                     // The glyph path and the relief bitmap do not depend on the colour, so dragging a colour slider
                     // (which redraws this every frame) only repaints the cheap fill below and never rebuilds them.
-                    val key = ReliefKey(outline.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod, prismalOn, klck, newClock)
+                    val key = ReliefKey(outline.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod, prismalOn, klck, newClock, strokeFix)
                     if (cache.key != key) {
-                        val glyph = Path(outline.first).apply {
+                        val glyphScaled = Path(outline.first).apply {
                             transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) })
                         }
+                        val glyph = if (strokeFix) keepBarThickness(glyphScaled, barUnits, scaleX, scaleY, weight) else glyphScaled
                         cache.clip = glyph.asComposePath()
                         // Everything outside the digits: a big rectangle with the digits cut out (even-odd fill).
                         cache.inverse = androidx.compose.ui.graphics.Path().apply {
@@ -327,7 +331,7 @@ private const val CUSTOM_INK_ALPHA = 0.68f
 private data class ReliefKey(
     val outline: Path, val w: Int, val h: Int, val sx: Float, val sy: Float, val dx: Float, val dy: Float,
     val liquid: Boolean, val b: Float, val aod: Boolean, val prismal: Boolean = false, val klck: Boolean = false,
-    val newClock: Boolean = false,
+    val newClock: Boolean = false, val strokeFix: Boolean = false,
 )
 
 private class ClockReliefCache {
@@ -443,6 +447,46 @@ private const val CLOCK_DESIGN_HEIGHT = 637f
 /** Half stroke (px at 1000 px text size) added / removed at full weight. The digit stems are about 22 px thick. */
 private const val CLOCK_BOLD_HALF_STROKE = 13f
 private const val CLOCK_THIN_HALF_STROKE = 8f
+
+/** Fonts whose strokes keep the same thickness when the clock is stretched (the two condensed "tall" fonts). */
+internal fun isUniformStrokeFont(fontRes: Int): Boolean = fontRes == R.font.lock_antonio || fontRes == R.font.lock_bebas
+
+/** Thickness of the horizontal strokes (px at 1000 px text size) of [typeface], measured on its hyphen. */
+private fun barThickness(typeface: android.graphics.Typeface): Float {
+    val paint = Paint().apply { this.typeface = typeface; textSize = 1000f }
+    val r = android.graphics.Rect()
+    paint.getTextBounds("-", 0, 1, r)
+    return r.height().toFloat().coerceIn(40f, 260f)
+}
+
+/**
+ * The digits were scaled by ([scaleX], [scaleY]) px per font unit. Scaling taller than wide makes the horizontal strokes
+ * (bars of 2, 5, 7, the arcs of 0 and 8) thicker than the vertical stems, which is what makes a stretched font look "molor".
+ * This takes that extra thickness away again, only in the vertical direction: the outline is eroded by a vertical segment
+ * (intersection of two copies shifted up and down), or grown by it (union) when the clock is squashed. Stems stay as they
+ * are, bars end up as thick as they are at the font's own proportions, and the result is scaled back to the same box.
+ */
+internal fun keepBarThickness(scaled: Path, thickness: Float, scaleX: Float, scaleY: Float, weight: Float): Path {
+    val w = weight.coerceIn(-1f, 1f)
+    val bars = (thickness + if (w >= 0f) w * 2f * CLOCK_BOLD_HALF_STROKE else w * 2f * CLOCK_THIN_HALF_STROKE).coerceAtLeast(20f)
+    val delta = bars * (scaleY - scaleX)
+    if (kotlin.math.abs(delta) < 1f) return scaled
+    val e = kotlin.math.abs(delta) / 2f
+    return runCatching {
+        val before = RectF()
+        @Suppress("DEPRECATION")
+        scaled.computeBounds(before, true)
+        val out = Path(scaled).apply { offset(0f, -e) }
+        val other = Path(scaled).apply { offset(0f, e) }
+        if (!out.op(other, if (delta > 0f) Path.Op.INTERSECT else Path.Op.UNION)) return@runCatching scaled
+        val after = RectF()
+        @Suppress("DEPRECATION")
+        out.computeBounds(after, true)
+        if (after.width() <= 1f || after.height() <= 1f) return@runCatching scaled
+        out.transform(Matrix().apply { setRectToRect(after, before, Matrix.ScaleToFit.FILL) })
+        out
+    }.getOrDefault(scaled)
+}
 
 /** Width and height (px at 1000 px text size) of the ink of [text]; the lock screen sizes the clock box from it. */
 @Composable

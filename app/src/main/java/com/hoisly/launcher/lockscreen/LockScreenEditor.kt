@@ -20,8 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import com.hoisly.launcher.ui.settings.IosSlider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -283,7 +282,19 @@ private fun clockHandleCorner(clock: Rect, pad: Float, margin: Float, width: Flo
  * so the digits are only rebuilt ~20 times over the whole slider) and "Atur ulang jam".
  */
 @Composable
-internal fun LockClockPanelExtras(ink: Color, weight: Float, onWeightChange: (Float) -> Unit, onWeightDone: () -> Unit, onReset: () -> Unit, look: String = "glass", onLook: (String) -> Unit = {}) {
+internal fun LockClockPanelExtras(
+    ink: Color,
+    weight: Float,
+    onWeightChange: (Float) -> Unit,
+    onWeightDone: () -> Unit,
+    onReset: () -> Unit,
+    look: String = "glass",
+    onLook: (String) -> Unit = {},
+    gap: Float = 0f,
+    /** Null = no position slider (the Notification Center follows the lock screen's clock). */
+    onGapChange: ((Float) -> Unit)? = null,
+    onGapDone: () -> Unit = {},
+) {
     Column(Modifier.fillMaxWidth()) {
         Text("Gaya jam", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
@@ -297,23 +308,49 @@ internal fun LockClockPanelExtras(ink: Color, weight: Float, onWeightChange: (Fl
                 )
             }
         }
+        if (onGapChange != null) {
+            // Distance of the date + clock block from the top of the screen, free of the status bar (the Hoisly slider, like in Settings).
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Jarak jam dari status bar", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("${gap.roundToInt()} dp", color = ink.copy(alpha = 0.7f), fontSize = 13.sp)
+            }
+            IosSlider(
+                value = gap.coerceIn(0f, MAX_CLOCK_GAP_DP),
+                onValueChange = { onGapChange(it.roundToInt().toFloat()) },
+                onValueChangeFinished = onGapDone,
+                onValueChangeCancelled = onGapDone,
+                valueRange = 0f..MAX_CLOCK_GAP_DP,
+                color = ink,
+                trackColor = ink.copy(alpha = 0.25f),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
+                Text("Atas", color = ink.copy(alpha = 0.7f), fontSize = 12.sp)
+                Text("Bawah", color = ink.copy(alpha = 0.7f), fontSize = 12.sp)
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Ketebalan angka jam", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text("Atur ulang", color = ink, fontSize = 14.sp, modifier = Modifier.clickable { onReset() }.padding(8.dp))
         }
-        Slider(
-            value = weight,
-            onValueChange = onWeightChange,
-            onValueChangeFinished = onWeightDone,
+        // The digits are only rebuilt ~20 times over the whole slider: the knob moves smoothly, the value is snapped.
+        val step = (MAX_CLOCK_WEIGHT - MIN_CLOCK_WEIGHT) / 20f
+        var local by remember { mutableStateOf(weight) }
+        var held by remember { mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(weight) { if (!held) local = weight }
+        IosSlider(
+            value = local,
+            onValueChange = { v ->
+                held = true
+                local = v
+                val snapped = (MIN_CLOCK_WEIGHT + Math.round((v - MIN_CLOCK_WEIGHT) / step) * step).coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT)
+                if (snapped != weight) onWeightChange(snapped)
+            },
+            onValueChangeFinished = { held = false; onWeightDone() },
+            onValueChangeCancelled = { held = false; onWeightDone() },
             valueRange = MIN_CLOCK_WEIGHT..MAX_CLOCK_WEIGHT,
-            steps = 19,
-            colors = SliderDefaults.colors(
-                thumbColor = ink,
-                activeTrackColor = ink,
-                inactiveTrackColor = ink.copy(alpha = 0.25f),
-                activeTickColor = Color.Transparent,
-                inactiveTickColor = Color.Transparent,
-            ),
+            color = ink,
+            trackColor = ink.copy(alpha = 0.25f),
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
             Text("Tipis", color = ink.copy(alpha = 0.7f), fontSize = 12.sp)

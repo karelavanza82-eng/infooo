@@ -99,6 +99,8 @@ fun IosSlider(
     onValueChangeCancelled: () -> Unit = {},
     thumbSize: Dp = ControlStyle.SliderKnobWidth,
     color: Color = Color.Unspecified,
+    /** Colour of the unfilled part of the track; Unspecified = the standard Hoisly track. */
+    trackColor: Color = Color.Unspecified,
 ) {
     val onChange by rememberUpdatedState(onValueChange)
     val onFinished by rememberUpdatedState(onValueChangeFinished)
@@ -155,7 +157,7 @@ fun IosSlider(
                 .padding(horizontal = knob / 2)
                 .fillMaxWidth()
                 .height(ControlStyle.SliderTrackHeight)
-                .background(ControlStyle.Track, CircleShape),
+                .background(if (trackColor.isSpecified) trackColor else ControlStyle.Track, CircleShape),
         )
         Box(
             Modifier

@@ -1328,6 +1328,8 @@ private fun ncFontRes(id: String, fallback: Int): Int = when (id) {
     "rothe" -> R.font.lock_rothefight
     "disclaimer" -> R.font.lock_disclaimer
     "hy" -> R.font.lock_hywenhei
+    "antonio" -> if (fallback == R.font.hoisly_lock_date) R.font.lock_sf_ui else R.font.lock_antonio
+    "bebas" -> if (fallback == R.font.hoisly_lock_date) R.font.lock_sf_ui else R.font.lock_bebas
     else -> fallback
 }
 
