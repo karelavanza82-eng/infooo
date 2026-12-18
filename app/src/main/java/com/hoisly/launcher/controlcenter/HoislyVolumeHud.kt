@@ -19,6 +19,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.PathInterpolator
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -117,10 +118,10 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
         val landscape = w > h
         val shortSide = min(w, h).toFloat()
         return if (landscape) {
-            val len = w * 0.40f
+            val len = w * 0.30f
             Geometry(true, len, shortSide * 0.095f, shortSide * 0.02f, (w - len) / 2f, h * 0.06f)
         } else {
-            val len = h * 0.22f
+            val len = h * 0.165f
             Geometry(false, len, shortSide * 0.11f, shortSide * 0.022f, w * 0.026f, (h - len) / 2f)
         }
     }
@@ -253,32 +254,55 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
         private var alphaAnim: ValueAnimator? = null
         private var visibleState = false
 
+        // One shared set of curves + durations so portrait and landscape feel identical.
+        private val easeOut = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+        private val easeIn = PathInterpolator(0.4f, 0f, 0.9f, 0.6f)
+        private val easeInOut = PathInterpolator(0.4f, 0f, 0.2f, 1f)
+        private var enter = 0f         // 0 = hidden (off the edge, transparent), 1 = fully in
+
+        init { alpha = 0f }   // starts invisible so there is no flash before the slide-in
+
         fun isShowing() = visibleState
+
+        /** Slide in from the screen edge (left in portrait, top in landscape) + fade + a tiny scale. */
+        private fun applyEnter(p: Float) {
+            enter = p
+            val k = 1f - p
+            val slide = thick * 0.8f * k
+            alpha = p.coerceIn(0f, 1f)
+            if (landscape) { translationX = 0f; translationY = -slide } else { translationX = -slide; translationY = 0f }
+            val sc = 1f - 0.06f * k
+            scaleX = sc; scaleY = sc
+        }
+
+        override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+            super.onSizeChanged(w, h, ow, oh)
+            if (landscape) { pivotX = w / 2f; pivotY = 0f } else { pivotX = 0f; pivotY = h / 2f }
+        }
 
         fun appear() {
             visibleState = true
-            alphaAnim?.cancel(); alpha = 0f
-            alphaAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 160; interpolator = DecelerateInterpolator()
-                addUpdateListener { alpha = it.animatedValue as Float }
-                start()
-            }
             wide = 1f; invalidate()
+            animateEnter(1f, 420, easeOut, null)
         }
 
-        fun shrink() { alphaAnim?.cancel(); alpha = 1f; animateWide(0f, 300) { host.onCollapsed() } }
+        fun shrink() { animateEnter(1f, 200, easeOut, null); animateWide(0f, 420, easeInOut) { host.onCollapsed() } }
 
         fun hide() {
             if (touching) return
             visibleState = false
+            animateEnter(0f, 320, easeIn) { host.onGone() }
+        }
+
+        private fun animateEnter(to: Float, ms: Long, ip: android.animation.TimeInterpolator, end: (() -> Unit)?) {
             alphaAnim?.cancel()
-            alphaAnim = ValueAnimator.ofFloat(alpha, 0f).apply {
-                duration = 260
-                addUpdateListener { alpha = it.animatedValue as Float }
-                addListener(object : android.animation.AnimatorListenerAdapter() {
+            alphaAnim = ValueAnimator.ofFloat(enter, to).apply {
+                duration = ms; interpolator = ip
+                addUpdateListener { applyEnter(it.animatedValue as Float) }
+                if (end != null) addListener(object : android.animation.AnimatorListenerAdapter() {
                     private var cancelled = false
                     override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
-                    override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled) host.onGone() }
+                    override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled) end() }
                 })
                 start()
             }
@@ -293,6 +317,8 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
         fun configure(landscape: Boolean, thick: Float, thin: Float) {
             this.landscape = landscape; this.thick = thick; this.thin = thin
             inkStroke.strokeWidth = thick * 0.045f
+            if (landscape) { pivotX = width / 2f; pivotY = 0f } else { pivotX = 0f; pivotY = height / 2f }
+            applyEnter(enter)
             invalidate()
         }
 
@@ -300,18 +326,18 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
             level = v.coerceIn(0f, 1f)
             levelAnim?.cancel()
             levelAnim = ValueAnimator.ofFloat(shown, level).apply {
-                duration = 90; interpolator = DecelerateInterpolator()
+                duration = 140; interpolator = DecelerateInterpolator()
                 addUpdateListener { shown = it.animatedValue as Float; invalidate() }
                 start()
             }
         }
 
-        fun expand() { alphaAnim?.cancel(); alpha = 1f; visibleState = true; animateWide(1f, 220, null) }
+        fun expand() { visibleState = true; animateEnter(1f, 200, easeOut, null); animateWide(1f, 340, easeOut, null) }
 
-        private fun animateWide(to: Float, ms: Long, end: (() -> Unit)?) {
+        private fun animateWide(to: Float, ms: Long, ip: android.animation.TimeInterpolator = easeOut, end: (() -> Unit)?) {
             anim?.cancel()
             anim = ValueAnimator.ofFloat(wide, to).apply {
-                duration = ms; interpolator = DecelerateInterpolator()
+                duration = ms; interpolator = ip
                 addUpdateListener { wide = it.animatedValue as Float; invalidate() }
                 if (end != null) addListener(object : android.animation.AnimatorListenerAdapter() {
                     private var cancelled = false
