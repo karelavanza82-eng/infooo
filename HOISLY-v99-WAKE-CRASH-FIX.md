@@ -20,3 +20,15 @@ Penyebab dan perbaikan:
    layar menyala bila fingerprint wallpaper berubah-ubah).
 
 Belum dibuild/diuji di perangkat (tidak ada Android SDK di sini): jalankan CI GitHub seperti biasa.
+
+
+## v101 - gaya jam dikembalikan ke v95
+Basis = v99 (semua perbaikan crash layar mati/nyala tetap) + strip di bawah baterai dan jam status bar disembunyikan
+di lockscreen (dari v98, tidak diubah). Pengaman jam v100 (ClockSafeMode) TIDAK dipakai.
+Hanya gaya jam yang diambil dari Hoisly-v95:
+- ClockGlassRelief.kt, LockScreenClock.kt (tanpa renderGlass / smoothing outline / blur kaca versi v98)
+- LockScreenPreferences.kt, NotificationCenterPreferences.kt (clockLook kembali "glass" atau "silver", default "glass")
+- LockScreenEditor.kt (pilihan "Kaca (preset)" dan "Silver" kembali)
+- LockScreenRoot.kt dan NotificationCenter.kt: silver = clockLook == "silver" (v98 memaksa true)
+Catatan: pilihan jam yang sudah tersimpan di HP sebagai "silver" tetap silver sampai diganti di editor.
+Belum dibuild/diuji.

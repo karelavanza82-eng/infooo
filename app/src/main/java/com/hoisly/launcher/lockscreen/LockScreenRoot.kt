@@ -746,9 +746,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 tint = clockColor,
                                 weight = clockWeight,
                                 stretch = true,
-                                // Lock-screen digits always use the crisp raised silver Liquid Glass finish.
-                                // This is independent from the Home glass mode and legacy clock-look toggle.
-                                silver = true,
+                                // Clock look chosen in the lock-screen editor: "glass" (Kaca preset) or "silver".
+                                silver = prefs.clockLook == "silver",
                                 klck = true,
                             )
                         }

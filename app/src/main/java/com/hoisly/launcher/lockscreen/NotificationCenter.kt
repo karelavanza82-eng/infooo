@@ -1088,7 +1088,7 @@ private fun NotificationCenterContent(
                         fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock),
                         tint = ncClockColor,
                         weight = prefs.clockWeight,
-                        silver = true,
+                        silver = lockPrefs.clockLook == "silver",
                     )
                 } else {
                     // Same size, thickness and colour as the lock screen (edit mode there changes both).
@@ -1125,7 +1125,7 @@ private fun NotificationCenterContent(
                             tint = ncClockColor,
                             weight = ncWeight,
                             stretch = true,
-                            silver = true,
+                            silver = prefs.clockLook == "silver",
                             klck = true,
                         )
                     }

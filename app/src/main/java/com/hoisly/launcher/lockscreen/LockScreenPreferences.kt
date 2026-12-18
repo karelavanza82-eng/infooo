@@ -78,7 +78,7 @@ data class LockScreenPreferences(
     /** Edit mode (tap the left widget): info | ring_battery | ring_storage | ring_day. */
     val lockWidgetKind: String = "info",
     /** glass (Liquid Fake preset: see-through frosted digits) or silver (polished silver digits). */
-    val clockLook: String = "silver",
+    val clockLook: String = "glass",
 ) {
     fun normalized(): LockScreenPreferences = copy(
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
@@ -89,7 +89,7 @@ data class LockScreenPreferences(
         clockWeight = clockWeight.coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT),
         clockStretchX = clockStretchX.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         clockStretchY = clockStretchY.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
-        clockLook = "silver", // the old "glass" (Liquid Fake) look is gone: Hiosly liquid glass is the only look
+        clockLook = clockLook.takeIf { it in setOf("glass", "silver") } ?: "glass",
         lockWidgetKind = lockWidgetKind.takeIf { it in setOf("info", "ring_battery", "ring_storage", "ring_day") } ?: "info",
         preset = LockPreset.from(preset).id,
         ownerName = ownerName.take(MAX_LOCK_TEXT),

@@ -287,8 +287,8 @@ internal fun LockClockPanelExtras(ink: Color, weight: Float, onWeightChange: (Fl
     Column(Modifier.fillMaxWidth()) {
         Text("Gaya jam", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-            listOf("silver" to "Liquid Glass Hiosly").forEach { (id, label) ->
-                val sel = true // Hiosly liquid glass is the only clock look now
+            listOf("glass" to "Kaca (preset)", "silver" to "Silver").forEach { (id, label) ->
+                val sel = id == look
                 Text(
                     label, color = if (sel) Color(0xFF1C1C1E) else ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(50))

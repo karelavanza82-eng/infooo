@@ -98,11 +98,7 @@ fun GlassClock(
     val newClock = fontRes == R.font.hoisly_lock_clock
     // Digit shapes: the old font digits (hoisly_lock_clock.otf) or the new own glyph paths. The new glass style stays either way.
     val ownGlyphs = newClock && CLOCK_OWN_GLYPHS
-    // The Hoisly clock font is a traced bitmap (coarse outline points), so its diagonals / curves are stair-stepped.
-    // The outline is smoothed (no outline is added, the shape just gets clean edges); other fonts are untouched.
-    val outline = remember(text, typeface, weight, ownGlyphs, newClock) { clockOutline(typeface, text, weight, ownGlyphs, smooth = newClock) }
-    // "Kaca" look of the lock clock: clear blurred glass like the iOS 26 reference, no rim / outline.
-    val glassLook = klck && newClock && !silver && !aod
+    val outline = remember(text, typeface, weight, ownGlyphs) { clockOutline(typeface, text, weight, ownGlyphs) }
     val b = brightness.coerceIn(0f, 1f)
     // The same decision the rest of Hoisly uses: Liquid only when asked for AND supported, else Frosted.
     val globalStyle = LocalGlassStyle.current
@@ -145,7 +141,7 @@ fun GlassClock(
                     val bevelWidth = 2.2.dp.toPx()
                     // The glyph path and the relief bitmap do not depend on the colour, so dragging a colour slider
                     // (which redraws this every frame) only repaints the cheap fill below and never rebuilds them.
-                    val key = ReliefKey(outline.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod, prismalOn, klck, newClock, glassLook)
+                    val key = ReliefKey(outline.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod, prismalOn, klck, newClock)
                     if (cache.key != key) {
                         val glyph = Path(outline.first).apply {
                             transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) })
@@ -162,8 +158,7 @@ fun GlassClock(
                                 // The relief (rim, shadow, glints) is sized in the new glyphs' design units (digit height 637).
                                 // The font digits are shorter (~450), so rescale to keep the glass look exactly the same.
                                 val unit = if (ownGlyphs) 1f else bounds.height() / CLOCK_DESIGN_HEIGHT
-                                if (glassLook) ClockGlassRelief.renderGlass(glyph, w, h, pad, (scaleX + scaleY) / 2f * unit)
-                                else ClockGlassRelief.render(glyph, w, h, pad, (scaleX + scaleY) / 2f * unit)
+                                ClockGlassRelief.render(glyph, w, h, pad, (scaleX + scaleY) / 2f * unit)
                             }
                             klck && !aod -> klckEdgeOverlay(glyph, w, h, pad, 1.4.dp.toPx())
                             else -> bevelOverlay(glyph, w, h, pad, bevelWidth, liquid, b)
@@ -172,10 +167,7 @@ fun GlassClock(
                             runCatching {
                                 prismalGlyphEffect(
                                     lensMask(glyph, w, h, 6.dp.toPx()),
-                                    amount = (if (glassLook) 14 else if (klck) 18 else 11).dp.toPx(),
-                                    dispersion = if (glassLook) 0.05f else 0.14f,
-                                    saturation = if (glassLook) 1.08f else if (klck) 1.15f else 1.45f,
-                                    blur = if (glassLook) GLASS_BLUR_DP.dp.toPx() else 0f,
+                                    amount = (if (klck) 18 else 11).dp.toPx(), dispersion = 0.14f, saturation = if (klck) 1.15f else 1.45f,
                                 )
                             }.getOrNull()
                         } else null
@@ -322,9 +314,6 @@ private fun klckEdgeOverlay(glyph: Path, w: Int, h: Int, pad: Int, bw: Float): B
     return bmp
 }
 
-/** Blur radius (dp) of the wallpaper seen through the "Kaca" lock clock. */
-private const val GLASS_BLUR_DP = 3.5f
-
 /** How strongly the wallpaper seen through the lock-screen digits is blurred (0 = clear, 1 = fully frosted). */
 private const val KLCK_BLUR = 0.85f
 
@@ -338,7 +327,7 @@ private const val CUSTOM_INK_ALPHA = 0.68f
 private data class ReliefKey(
     val outline: Path, val w: Int, val h: Int, val sx: Float, val sy: Float, val dx: Float, val dy: Float,
     val liquid: Boolean, val b: Float, val aod: Boolean, val prismal: Boolean = false, val klck: Boolean = false,
-    val newClock: Boolean = false, val glass: Boolean = false,
+    val newClock: Boolean = false,
 )
 
 private class ClockReliefCache {
@@ -389,7 +378,7 @@ half4 main(float2 coord) {
 """
 
 @androidx.annotation.RequiresApi(33)
-private fun prismalGlyphEffect(mask: Bitmap, amount: Float, dispersion: Float, saturation: Float, blur: Float = 0f): android.graphics.RenderEffect {
+private fun prismalGlyphEffect(mask: Bitmap, amount: Float, dispersion: Float, saturation: Float): android.graphics.RenderEffect {
     val shader = RuntimeShader(PRISMAL_GLYPH_AGSL)
     shader.setInputShader("mask", BitmapShader(mask, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP))
     shader.setFloatUniform("amount", amount)
@@ -398,13 +387,7 @@ private fun prismalGlyphEffect(mask: Bitmap, amount: Float, dispersion: Float, s
     val vibrancy = android.graphics.RenderEffect.createColorFilterEffect(
         ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(saturation) }),
     )
-    // Glass look: the wallpaper is blurred first, then bent by the lens (blur -> lens -> vibrancy).
-    val source = if (blur > 0.5f) {
-        android.graphics.RenderEffect.createChainEffect(
-            lens, android.graphics.RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP),
-        )
-    } else lens
-    return android.graphics.RenderEffect.createChainEffect(vibrancy, source)
+    return android.graphics.RenderEffect.createChainEffect(vibrancy, lens)
 }
 
 @Composable
@@ -421,13 +404,13 @@ private fun rememberClockTypeface(fontRes: Int): android.graphics.Typeface {
  * above 0 the outline is grown by a stroked copy of itself (union), below 0 it is eroded (difference), so the SAME
  * font is used and nothing but the boldness changes.
  */
-internal fun clockOutline(typeface: android.graphics.Typeface, text: String, weight: Float, newClock: Boolean = false, smooth: Boolean = false): Pair<Path, RectF> {
+internal fun clockOutline(typeface: android.graphics.Typeface, text: String, weight: Float, newClock: Boolean = false): Pair<Path, RectF> {
     if (newClock) return ClockGlassRelief.outline(text, weight)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.typeface = typeface
         textSize = 1000f
     }
-    var path = Path()
+    val path = Path()
     paint.getTextPath(text, 0, text.length, 0f, 0f, path)
     val w = weight.coerceIn(-1f, 1f)
     if (kotlin.math.abs(w) > 0.01f) {
@@ -442,8 +425,6 @@ internal fun clockOutline(typeface: android.graphics.Typeface, text: String, wei
         stroker.getFillPath(path, ring)
         path.op(ring, if (w > 0f) Path.Op.UNION else Path.Op.DIFFERENCE)
     }
-    // Smooth AFTER the weight change, so a thicker / thinner digit gets clean edges too (and the cheap path ops run first).
-    if (smooth) path = smoothGlyphPath(path)
     val bounds = RectF()
     @Suppress("DEPRECATION")
     path.computeBounds(bounds, true)
@@ -468,8 +449,8 @@ private const val CLOCK_THIN_HALF_STROKE = 8f
 fun rememberClockInk(text: String, fontRes: Int, weight: Float): Pair<Float, Float> {
     val typeface = rememberClockTypeface(fontRes)
     val ownGlyphs = fontRes == R.font.hoisly_lock_clock && CLOCK_OWN_GLYPHS
-    return remember(text, typeface, weight, ownGlyphs, fontRes) {
-        val bounds = clockOutline(typeface, text, weight, ownGlyphs, smooth = fontRes == R.font.hoisly_lock_clock).second
+    return remember(text, typeface, weight, ownGlyphs) {
+        val bounds = clockOutline(typeface, text, weight, ownGlyphs).second
         bounds.width() to bounds.height()
     }
 }
@@ -578,73 +559,4 @@ fun LockDate(text: String, modifier: Modifier = Modifier, fontRes: Int = R.font.
         style = TextStyle(fontFamily = selectedFont, fontSize = 20.sp, textAlign = TextAlign.Center),
         maxLines = 1,
     )
-}
-
-/**
- * Cleans the stair-stepped outline of the traced clock font. Every contour is sampled every ~1 px (at the 1000 px text
- * size), real corners are detected and kept, and the stretches between them are smoothed with a small Gaussian window.
- * The shape stays the same (the ink moves by a fraction of a pixel), the staircase on diagonals and curves is gone.
- * Nothing is stroked or added: it only re-draws the same outline with smooth edges.
- */
-internal fun smoothGlyphPath(src: Path, step: Float = 1f, sigma: Float = 3.4f, cornerDeg: Float = 42f): Path {
-    val out = Path().apply { fillType = src.fillType }
-    val pm = android.graphics.PathMeasure(src, false)
-    val pos = FloatArray(2)
-    do {
-        val len = pm.length
-        if (len < 6f) continue
-        val n = kotlin.math.ceil(len / step).toInt().coerceAtLeast(12)
-        val ds = len / n
-        val xs = FloatArray(n)
-        val ys = FloatArray(n)
-        for (i in 0 until n) {
-            pm.getPosTan(len * i / n, pos, null)
-            xs[i] = pos[0]; ys[i] = pos[1]
-        }
-        fun at(i: Int) = ((i % n) + n) % n
-
-        // corner = strong direction change between the way in and the way out, local maximum only
-        val k = kotlin.math.max(3, kotlin.math.round(6f / ds).toInt())
-        val turn = FloatArray(n)
-        for (i in 0 until n) {
-            val a = at(i - k); val b = at(i + k)
-            val v1x = xs[i] - xs[a]; val v1y = ys[i] - ys[a]
-            val v2x = xs[b] - xs[i]; val v2y = ys[b] - ys[i]
-            val l1 = kotlin.math.hypot(v1x, v1y); val l2 = kotlin.math.hypot(v2x, v2y)
-            turn[i] = if (l1 < 1e-3f || l2 < 1e-3f) 0f else {
-                val c = ((v1x * v2x + v1y * v2y) / (l1 * l2)).coerceIn(-1f, 1f)
-                Math.toDegrees(kotlin.math.acos(c.toDouble())).toFloat()
-            }
-        }
-        val corner = BooleanArray(n)
-        for (i in 0 until n) {
-            if (turn[i] < cornerDeg) continue
-            var isMax = true
-            for (d in 1..k) {
-                if (turn[at(i - d)] > turn[i] || turn[at(i + d)] >= turn[i]) { isMax = false; break }
-            }
-            corner[i] = isMax
-        }
-
-        val w = kotlin.math.ceil(2.5f * sigma / ds).toInt().coerceAtLeast(1)
-        val weights = FloatArray(w + 1) { d -> kotlin.math.exp(-((d * ds) * (d * ds)) / (2f * sigma * sigma)) }
-        val nx = FloatArray(n)
-        val ny = FloatArray(n)
-        for (i in 0 until n) {
-            if (corner[i]) { nx[i] = xs[i]; ny[i] = ys[i]; continue }
-            var sx = xs[i] * weights[0]; var sy = ys[i] * weights[0]; var sw = weights[0]
-            for (dir in intArrayOf(-1, 1)) {
-                for (d in 1..w) {
-                    val j = at(i + dir * d)
-                    sx += xs[j] * weights[d]; sy += ys[j] * weights[d]; sw += weights[d]
-                    if (corner[j]) break   // never smooth across a corner
-                }
-            }
-            nx[i] = sx / sw; ny[i] = sy / sw
-        }
-        out.moveTo(nx[0], ny[0])
-        for (i in 1 until n) out.lineTo(nx[i], ny[i])
-        out.close()
-    } while (pm.nextContour())
-    return out
 }
