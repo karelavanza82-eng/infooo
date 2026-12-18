@@ -394,6 +394,8 @@ fun LockBottomControls(
     shortcutApp1: String = "",
     shortcutApp2: String = "",
     showBattery: Boolean = true,
+    /** Spotify / TikTok (or custom) shortcut logos; false hides them (Notification Center while music plays). */
+    showShortcuts: Boolean = true,
     /** info (default battery strip) or one of the round ring widgets, see [LockRingWidget]. */
     widgetKind: String = "info",
     /** Double tap on the home bar: opens the lock-screen edit mode. */
@@ -415,11 +417,12 @@ fun LockBottomControls(
                 Modifier.padding(end = 4.dp, bottom = 2.dp).onGloballyPositioned { onShortcutsBounds(it.boundsInRoot()) },
                 color = lockInk(LOCK_SHORTCUT_COLOR_ID) ?: Color.White,
             )
-            else LockAppShortcuts(
+            else if (showShortcuts) LockAppShortcuts(
                 onOpenApp,
                 modifier = Modifier.onGloballyPositioned { onShortcutsBounds(it.boundsInRoot()) },
                 app1 = shortcutApp1, app2 = shortcutApp2,
             )
+            else Spacer(Modifier)
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {

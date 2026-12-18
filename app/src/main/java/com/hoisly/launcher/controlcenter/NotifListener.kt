@@ -40,6 +40,8 @@ data class NotifItem(
     val messages: List<Pair<String, String>> = emptyList(),
     /** Progress bar: 0..1, or -1 for indeterminate; null when there is none. */
     val progress: Float? = null,
+    /** Notification.category (CATEGORY_MESSAGE, CATEGORY_ALARM, ...); used by the Notification Center sections. */
+    val category: String? = null,
 ) {
     /** Whether expanding shows more than the collapsed card (the text may also just be ellipsized). */
     val hasMore: Boolean
@@ -216,6 +218,7 @@ class NotifListener : NotificationListenerService() {
             picture = picture(n),
             messages = history.takeLast(6),
             progress = progress(ex),
+            category = n.category,
         )
     }
 

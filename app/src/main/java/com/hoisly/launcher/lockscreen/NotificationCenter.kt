@@ -427,7 +427,9 @@ private fun Modifier.notificationCenterClose(state: NotificationCenterState, fee
         if (feed.listOwnsTouch(down.position)) return@awaitEachGesture
         // Same rule as the lock screen: with notifications, a swipe above the bottom zone spreads / scrolls them;
         // closing starts in the bottom zone (flashlight / camera / home bar).
-        if (feed.canSpread && state.fraction >= 0.995f && down.position.y < size.height - NC_BOTTOM_ZONE_DP.dp.toPx()) return@awaitEachGesture
+        // Closing has its OWN small area: the capsule / bottom controls row (circled by the user). A swipe anywhere else on the
+        // fully open sheet never closes it (that area is for revealing the notifications). A half-closed sheet can be grabbed anywhere.
+        if (state.fraction >= 0.995f && down.position.y < size.height - NC_CLOSE_ZONE_DP.dp.toPx()) return@awaitEachGesture
         val tracker = VelocityTracker()
         tracker.addPosition(down.uptimeMillis, down.position)
         val slop = viewConfiguration.touchSlop
@@ -455,7 +457,7 @@ private fun Modifier.notificationCenterClose(state: NotificationCenterState, fee
             val travel = change.position - down.position
             if (!claimed) {
                 if (abs(travel.x) > slop * 2f && abs(travel.x) > abs(travel.y) * 1.5f) break // sideways: not for us
-                val up = -travel.y > maxOf(slop, 14.dp.toPx()) && -travel.y > abs(travel.x) * 0.6f
+                val up = -travel.y > maxOf(slop * 1.5f, 24.dp.toPx()) && -travel.y > abs(travel.x) * 0.8f
                 // Downward only while the sheet is not fully open (a finger taking a half-closed sheet back down).
                 val downwards = travel.y > slop && travel.y > abs(travel.x) * 0.6f && state.fraction < 0.995f
                 if (up || downwards) {
@@ -496,9 +498,13 @@ internal class NcFeedGuard {
 }
 
 private const val NC_BOTTOM_ZONE_DP = 190
+/** Height (dp, from the bottom edge) of the area where a swipe up closes the Notification Center: capsule + flashlight / camera row. */
+private const val NC_CLOSE_ZONE_DP = 110
+/** Height (dp, from the bottom edge) the notification feed leaves free, so the capsule row and shortcuts stay reachable. */
+private const val NC_FEED_BOTTOM_DP = 150
 
 /** While closing, the sheet moves this much faster than the finger so a short swipe is enough. */
-private const val CLOSE_GAIN_BOOST = 1.5f
+private const val CLOSE_GAIN_BOOST = 1.0f
 /** A flick faster than this (dp/s) closes the sheet no matter how short. */
 private const val CLOSE_FLING_DP = 160f
 
@@ -543,16 +549,9 @@ fun NotificationCenterHost(
     // The player republishes itself (with a NEW artwork object) on every play / pause. The converted wallpaper is therefore
     // remembered per TRACK, not per object: the same picture comes back every time, so its blur is found in the cache and
     // nothing is rebuilt (that rebuild was what made all the glass blink).
-    val wpCache = remember { MusicWallpaperCache() }
-    val musicWallpaper: ImageBitmap? = if (playingItem == null || playingArt == null) null else {
-        val k = "${playingItem.key}|${playingItem.title}|${playingItem.artist}|${playingArt.width}x${playingArt.height}"
-        if (wpCache.key != k) {
-            wpCache.key = k
-            wpCache.bitmap = runCatching { artToScreenWallpaper(context, playingArt) }.getOrNull()
-        }
-        wpCache.bitmap
-    }
-    val musicOn = playingArt != null && musicWallpaper != null
+    // The song artwork no longer replaces the Notification Center wallpaper: it always keeps the wallpaper the user picked.
+    val musicWallpaper: ImageBitmap? = null
+    val musicOn = false
     val targetWallpaper: ImageBitmap? = if (musicOn) musicWallpaper else userWallpaper
     val backdrop = remember { LockBackdropState() }
     // The picture and its blurred copy change TOGETHER, in one step, once the blur is ready: the glass never samples a sharp
@@ -694,7 +693,7 @@ fun NotificationCenterGuide(topDp: Float, heightDp: Float) {
 // ------------------------------------------------------------------------------------------ sheet
 
 private const val NC_REF_WIDTH_DP = 390f
-private const val NC_DIM_AHEAD = 0.15f
+private const val NC_DIM_AHEAD = 0.30f
 private const val NC_REF_HEIGHT_DP = 844f
 private const val NC_MIN_SCALE = 0.72f
 private const val NC_MAX_SCALE = 1.35f
@@ -975,6 +974,19 @@ private fun NotificationCenterContent(
     LaunchedEffect(expanded) {
         spreadT.animateTo(if (expanded) 1f else 0f, spring(dampingRatio = 1f, stiffness = 210f, visibilityThreshold = 0.0005f))
     }
+    // ---- notification feed (hidden = plain Notification Center; swipe UP in the reveal zone shows it)
+    val feedP = remember { androidx.compose.animation.core.Animatable(0f) }
+    var feedDrag by remember { mutableFloatStateOf(-1f) }
+    var feedShown by remember { mutableStateOf(false) }
+    val feedValue: () -> Float = { if (feedDrag >= 0f) feedDrag else feedP.value }
+    val feedVisible by remember { derivedStateOf { feedDrag > 0f || feedP.value > 0f } }
+    fun setFeed(open: Boolean, from: Float) {
+        feedShown = open
+        scope.launch {
+            feedP.snapTo(from); feedDrag = -1f
+            feedP.animateTo(if (open) 1f else 0f, spring(dampingRatio = 1f, stiffness = 170f, visibilityThreshold = 0.0005f))
+        }
+    }
     var dragP by remember { mutableFloatStateOf(-1f) }
     val spreadValue: () -> Float = { if (dragP >= 0f) dragP else spreadT.value }
     val spreadRangePx = with(LocalDensity.current) { 300.dp.toPx() }
@@ -1022,6 +1034,9 @@ private fun NotificationCenterContent(
         SimpleDateFormat("EEEE", Locale.getDefault()).format(Date()).replaceFirstChar { it.titlecase(Locale.getDefault()) }
     }
     val media = mediaList.firstOrNull { it.playing } ?: mediaList.firstOrNull()
+    // While a song plays the Notification Center stays plain: no player card, no notifications, no device-info widget and no
+    // Spotify / TikTok shortcuts (only the date and the clock). The Lock Screen is not affected.
+    val playingNow = mediaList.any { it.playing }
     // The depth-effect PNG only shows while the sheet is completely open (it must not follow the pull).
     val subjectAlpha by remember(state) { derivedStateOf { if (state.fraction >= 0.995f) 1f else 0f } }
 
@@ -1035,7 +1050,47 @@ private fun NotificationCenterContent(
     val fixDensity = LocalDensity.current
     val ncClockColor = lockInk(LOCK_CLOCK_COLOR_ID) ?: lockClockTint(prefs.clockTint)
     BoxWithConstraints(
-        Modifier.fillMaxSize().pointerInput(canSpread) {
+        Modifier.fillMaxSize().pointerInput(editMode, landscape) {
+            // Swipe UP in the reveal zone (the music / widgets area, above the capsule row) shows the notification feed.
+            if (editMode || landscape) return@pointerInput
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                if (feedShown || state.fraction < 0.995f) return@awaitEachGesture
+                val h = size.height.toFloat().coerceAtLeast(1f)
+                if (down.position.y < h * 0.45f || down.position.y > h * 0.90f) return@awaitEachGesture
+                val tracker = VelocityTracker()
+                tracker.addPosition(down.uptimeMillis, down.position)
+                val slop = viewConfiguration.touchSlop
+                var claimed = false
+                var lastP = 0f
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!claimed && event.changes.size > 1) break
+                    tracker.addPosition(change.uptimeMillis, change.position)
+                    val dy = change.position.y - down.position.y
+                    val dx = change.position.x - down.position.x
+                    if (!change.pressed) {
+                        if (claimed) {
+                            val v = tracker.calculateVelocity().y
+                            val open = if (abs(v) > 900f) v < 0f else lastP > 0.35f
+                            setFeed(open, lastP)
+                        }
+                        break
+                    }
+                    if (!claimed) {
+                        if (abs(dx) > slop * 2f && abs(dx) > abs(dy) * 1.5f) break
+                        if (-dy > slop * 2f && -dy > abs(dx) * 0.8f) claimed = true
+                        else if (dy > slop * 2f) break
+                    }
+                    if (claimed) {
+                        change.consume()
+                        lastP = (-dy / (h * 0.40f)).coerceIn(0f, 1f)
+                        feedDrag = lastP
+                    }
+                }
+            }
+        }.pointerInput(canSpread) {
             if (!canSpread) return@pointerInput
             var spreading = false
             var lastDelta = 0f
@@ -1064,8 +1119,9 @@ private fun NotificationCenterContent(
         // whole header: the depth subject is drawn by the (still) box around the clock, so the digits slide up BEHIND the subject
         // instead of leaving the depth, exactly like on the lock screen.
         val spreadFx: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
-            alpha = (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
-            translationY = -150.dp.toPx() * spreadValue()
+            val sv = maxOf(spreadValue(), feedValue())
+            alpha = (1f - sv * 1.35f).coerceIn(0f, 1f)
+            translationY = -150.dp.toPx() * sv
         }
         val header: @Composable () -> Unit = {
           Column(
@@ -1147,12 +1203,13 @@ private fun NotificationCenterContent(
         }
         val lower: @Composable (Modifier) -> Unit = { feedModifier ->
             LockFeed(
-                media = if (prefs.showMusic) media else null,
-                notifications = if (prefs.showNotifications) notifications else emptyList(),
+                media = if (prefs.showMusic && !playingNow) media else null,
+                notifications = if (prefs.showNotifications && !playingNow) notifications else emptyList(),
                 expanded = expanded,
                 notificationStyle = prefs.notificationStyle,
                 onExpandedChange = { expanded = it },
                 modifier = feedModifier.padding(horizontal = 10.dp)
+                    .graphicsLayer { alpha = (1f - feedValue() * 1.6f).coerceIn(0f, 1f) }
                     .onGloballyPositioned { c ->
                         feedGuard.feed = c
                         if (state.fraction >= 0.995f && spreadValue() < 0.001f) {
@@ -1184,7 +1241,8 @@ private fun NotificationCenterContent(
                     showHello = prefs.showHello,
                     shortcutApp1 = prefs.shortcutApp1,
                     shortcutApp2 = prefs.shortcutApp2,
-                    showBattery = prefs.showWidgets,
+                    showBattery = prefs.showWidgets && !playingNow,
+                    showShortcuts = !playingNow,
                     widgetKind = prefs.lockWidgetKind,
                     onHomeBarDoubleTap = { if (state.fraction >= 0.995f) state.editing = true },
                     onWidgetsBounds = { widgetsBounds = it },
@@ -1229,6 +1287,25 @@ private fun NotificationCenterContent(
                 header()
                 lower(Modifier.weight(1f))
             }
+        }
+        if (feedVisible && !landscape && !editMode) {
+            NcNotificationPanel(
+                progress = feedValue,
+                shown = feedShown,
+                onHide = { setFeed(false, feedP.value) },
+                onOpen = { n ->
+                    // Open the notification's app; the Notification Center puts itself away (like a tap on a banner).
+                    val ok = runCatching { n.contentIntent?.send() }.isSuccess && n.contentIntent != null
+                    if (ok) {
+                        if (n.autoCancel && n.clearable) NotifListener.instance?.dismiss(n)
+                        onClose()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+                    .height(screenHeight - NC_FEED_BOTTOM_DP.dp)
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(top = 6.dp),
+            )
         }
         if (editMode) {
             fun changeWallpaper(pickNew: Boolean) {

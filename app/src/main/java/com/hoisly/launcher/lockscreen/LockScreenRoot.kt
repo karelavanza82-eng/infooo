@@ -61,6 +61,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -610,13 +611,28 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     )
                 }
             }
-            // Like the Notification Center: while the sheet is pulled up from the bottom, the wallpaper revealed behind it
-            // (and the whole picture) dims by 15%, growing with the pull.
+            // Same idea as the Notification Center: only the wallpaper the sheet has REVEALED (the strip below its curved
+            // bottom edge) is dimmed, by 25%. The sheet itself (widgets, notifications, buttons, glass) is cut out of the
+            // dim, so it stays fully bright.
             Box(
-                Modifier.fillMaxSize().graphicsLayer {
+                Modifier.fillMaxSize().drawBehind {
                     val pulled = maxOf(dragDistance, settle.value)
-                    alpha = (pulled / (unlockThresholdPx * 0.5f)).coerceIn(0f, 1f) * 0.15f
-                }.background(Color.Black),
+                    if (pulled <= 0f) return@drawBehind
+                    val k = (pulled / (unlockThresholdPx * 0.5f)).coerceIn(0f, 1f)
+                    val sheetBottom = (size.height - pulled).coerceAtLeast(0f)
+                    val passed = androidx.compose.ui.graphics.Path().apply {
+                        addRoundRect(
+                            androidx.compose.ui.geometry.RoundRect(
+                                0f, 0f, size.width, sheetBottom,
+                                bottomRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerPx, cornerPx),
+                                bottomLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerPx, cornerPx),
+                            ),
+                        )
+                    }
+                    clipPath(passed, androidx.compose.ui.graphics.ClipOp.Difference) {
+                        drawRect(Color.Black.copy(alpha = 0.25f * k))
+                    }
+                },
             )
             // Real glass plate that only exists while the sheet is pulled up. It sits UNDER the UI sheet and is
             // drawn by the shared Liquid/Frosted renderer, so the curved bottom edge is a thick lens that
