@@ -70,6 +70,7 @@ class StatusBarView(context: Context) : View(context) {
      * Off: the clock is boxed in a capsule in the service colour.
      */
     var islandOn: Boolean = true
+        set(value) { if (field != value) { field = value; invalidate() } }
 
     /** True while the Hoisly lock screen is showing: the clock is hidden and a thin silver strip sits under the right icons. */
     var lockMode: Boolean = false
@@ -91,7 +92,6 @@ class StatusBarView(context: Context) : View(context) {
         lockExit = exit
         if (lockMode) invalidate()
     }
-        set(value) { if (field != value) { field = value; invalidate() } }
 
     /** Screen recording reported outside [state] (system / HOISLY recorder). */
     var recordingActive: Boolean = false
