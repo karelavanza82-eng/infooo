@@ -184,7 +184,6 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                         }
                     }
                     // Flagship Glide: the exact reverse of its opening path, with its own fitted easing.
-                    cStyle == AppMotion.CLOSE_IOS26 -> progress.animateTo(0f, tween(ms, easing = AppMotion.closeEase(cStyle)))
                     else -> progress.animateTo(0f, tween(ms, easing = AppMotion.flagshipCloseEasing))
                 }
                 vm.endAppTransition(t.id)

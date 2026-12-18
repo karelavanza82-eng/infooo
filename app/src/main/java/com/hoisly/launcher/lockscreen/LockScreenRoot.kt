@@ -279,7 +279,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         snapshotFlow { maxOf(dragDistance, settle.value) to (if (latestExit != null) exitProgress.value else 0f) }
             .collect { (l, e) -> LockUiBus.set(l, e) }
     }
-    DisposableEffect(Unit) { onDispose { LockUiBus.set(0f, 0f) } }
+    DisposableEffect(Unit) {
+        LockUiBus.showing.value = true
+        onDispose { LockUiBus.set(0f, 0f); LockUiBus.showing.value = false }
+    }
     LaunchedEffect(exit) {
         val request = exit ?: return@LaunchedEffect
         UnlockMotion.playLock(exitProgress, request.speedPercent)
@@ -737,7 +740,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 stretch = true,
                                 // Lock-screen digits always use the crisp raised silver Liquid Glass finish.
                                 // This is independent from the Home glass mode and legacy clock-look toggle.
-                                silver = prefs.clockLook == "silver",
+                                silver = true,
                                 klck = true,
                             )
                         }

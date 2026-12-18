@@ -14,6 +14,13 @@ object LockUiBus {
 
     val state = MutableStateFlow(LockUi())
 
+    /**
+     * True while the Hoisly lock screen is on screen. The Hoisly lock is its own activity, so the system keyguard flag
+     * ([com.akira.island.core.IslandBus.keyguard]) is NOT set while it shows; the status bar needs this one to hide its
+     * clock and draw the silver strip.
+     */
+    val showing = MutableStateFlow(false)
+
     fun set(lift: Float, exit: Float) {
         val next = LockUi(lift, exit)
         if (state.value != next) state.value = next

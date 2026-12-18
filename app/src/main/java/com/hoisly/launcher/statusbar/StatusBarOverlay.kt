@@ -117,6 +117,10 @@ class StatusBarOverlay(
             scope.launch {
                 LockUiBus.state.collect { view?.setLockLift(it.lift, it.exit) }
             },
+            // The Hoisly lock screen (own activity) is up: clock hidden + strip, even though the system keyguard flag is off.
+            scope.launch {
+                LockUiBus.showing.collect { updateVisibility() }
+            },
         )
     }
 
@@ -240,7 +244,7 @@ class StatusBarOverlay(
             (!shadeOpenState || keyguardState || (landscape && landscapeGestureActive)) &&
             (!landscape || !prefs.hideInLandscape || landscapeGestureActive)
         val aod = LockScreenPreferences.aodActive
-        v.lockMode = keyguardState && screenOnState && !aod
+        v.lockMode = (keyguardState || LockUiBus.showing.value) && screenOnState && !aod
         val target = if (show && !aod) View.VISIBLE else View.INVISIBLE
         if (v.visibility != target) v.visibility = target
         SystemIconHider.apply(service, hide = aod || prefs.hideSystemIcons || (landscape && prefs.hideInLandscape))
