@@ -49,13 +49,12 @@ import com.hoisly.launcher.ui.widgets.WidgetColors
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Clock fonts offered in the editor, in the order of the preview row. */
+/**
+ * Clock fonts offered in the editor: the Hoisly default and the two tall ones. The second value is only the font used to DRAW
+ * the "12" preview (the Hoisly font's own digits are tiny there); the clock itself keeps the real font of each choice.
+ */
 private val FONT_CHOICES = listOf(
-    "original" to R.font.hoisly_lock_clock,
-    "sf" to R.font.lock_sf_ui,
-    "rothe" to R.font.lock_rothefight,
-    "disclaimer" to R.font.lock_disclaimer,
-    "hy" to R.font.lock_hywenhei,
+    "original" to R.font.lock_sf_ui,
     "antonio" to R.font.lock_antonio,
     "bebas" to R.font.lock_bebas,
 )
@@ -146,13 +145,14 @@ internal fun LockClockFontColorPanel(
             }
 
             // Fonts: just the digits "12", each in its own font.
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FONT_CHOICES.forEach { (id, res) ->
                     val sel = id == font
                     val family = remember(res) { FontFamily(Font(res)) }
                     Box(
                         Modifier
-                            .size(width = 70.dp, height = 58.dp)
+                            .weight(1f)
+                            .height(58.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .clickable { onFont(id) }
                             .then(if (sel) Modifier.border(1.5.dp, white.copy(alpha = 0.75f), RoundedCornerShape(14.dp)) else Modifier),

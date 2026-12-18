@@ -81,7 +81,7 @@ data class NotificationCenterPreferences(
         globalStripHeightDp = globalStripHeightDp.coerceIn(MIN_STRIP_HEIGHT_DP, MAX_STRIP_HEIGHT_DP),
         preset = LockPreset.from(preset).id,
         clockStyle = clockStyle.takeIf { it in setOf("preset", "glass", "minimal") } ?: "preset",
-        clockFont = clockFont.takeIf { it in setOf("original", "sf", "rothe", "disclaimer", "hy", "antonio", "bebas") } ?: "original",
+        clockFont = clockFont.takeIf { it in setOf("original", "antonio", "bebas") } ?: "original",
         clockTint = clockTint.takeIf { it in CLOCK_TINTS } ?: DEFAULT_CLOCK_TINT,
         clockBrightness = clockBrightness.coerceIn(MIN_CLOCK_BRIGHTNESS, MAX_CLOCK_BRIGHTNESS),
         clockOffsetY = clockOffsetY.coerceIn(MIN_NC_CLOCK_OFFSET_Y, MAX_NC_CLOCK_OFFSET_Y),

@@ -95,7 +95,9 @@ fun GlassClock(
     val typeface = rememberClockTypeface(fontRes)
     // The default lock-screen font is replaced by the newest clock (own glyph paths + silver glass relief);
     // the other fonts the user can pick keep their own digits.
-    val newClock = fontRes == R.font.hoisly_lock_clock
+    // Every font gets the SAME silver glass renderer as the default Hoisly clock (before, other fonts only got a faint
+    // see-through outline). The digit shapes still come from each font; only the look is shared.
+    val newClock = true
     // Digit shapes: the old font digits (hoisly_lock_clock.otf) or the new own glyph paths. The new glass style stays either way.
     val ownGlyphs = newClock && CLOCK_OWN_GLYPHS
     val outline = remember(text, typeface, weight, ownGlyphs) { clockOutline(typeface, text, weight, ownGlyphs) }
