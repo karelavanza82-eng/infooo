@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.DeleteSweep
@@ -144,6 +145,7 @@ private fun EditMenu(
             .padding(vertical = Tokens.MenuVerticalPadding),
     ) {
         EditMenuRow(Icons.Rounded.Widgets, stringResource(R.string.edit_add_widget), onAddWidget)
+        EditMenuRow(Icons.Rounded.Palette, "Warna ikon", onCustomize)
         EditMenuRow(Icons.Rounded.Wallpaper, stringResource(R.string.edit_wallpapers), onWallpapers)
         EditMenuRow(Icons.Rounded.DeleteSweep, stringResource(R.string.edit_manage_widgets), onManageWidgets)
         EditMenuRow(Icons.Rounded.DeleteSweep, stringResource(R.string.edit_remove_empty_pages), onRemoveEmptyPages)

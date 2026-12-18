@@ -210,9 +210,12 @@ class IconLoader(
                 }
             // The colour adjustment covers EVERY icon while a third-party pack is selected: pack art, apps the pack
             // does not have (their own icon), and icons the user replaced one by one.
-            val result = if (external && !spec.packColor.isNone) {
+            // Studio colour also covers bundled packs and the app's own icons; a custom icon only when the user allows it.
+            val recolor = !spec.packColor.isNone && !(stamp != null && !spec.styleCustomIcons)
+            val result = if (recolor) {
                 runCatching {
-                    val src = icon.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
+                    // Always work on a private copy: the recolor recycles its input.
+                    val src = icon.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, true)
                     applyPackColor(src, spec.packColor).asImageBitmap()
                 }.getOrDefault(icon)
             } else icon

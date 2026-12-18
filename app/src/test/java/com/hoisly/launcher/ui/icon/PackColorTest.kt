@@ -62,4 +62,27 @@ class PackColorTest {
         assertFalse(recolorTile(px, 100, 100, 0xFFFF0000.toInt(), 1f))
         assertTrue(px.contentEquals(copy))
     }
+
+    @Test
+    fun blackTileBecomesTheTintAndWhiteGlyphStays() {
+        val n = 100
+        val px = IntArray(n * n)
+        for (y in 5 until 95) for (x in 5 until 95) {
+            val l = 10 + (y - 5) * 20 / 90 // black gradient, 10..30
+            px[y * n + x] = (0xFF shl 24) or (l shl 16) or (l shl 8) or l
+        }
+        for (y in 40..60) for (x in 40..60) px[y * n + x] = 0xFFFFFFFF.toInt()
+        assertTrue(recolorDarkTile(px, n, n, 0xFF00807C.toInt(), 1f))
+        val tile = px[20 * n + 20]
+        val r = (tile shr 16) and 0xFF; val g = (tile shr 8) and 0xFF
+        assertTrue("black must turn teal, was #${Integer.toHexString(tile)}", g > 60 && g > r * 3)
+        assertTrue("glyph must stay bright", ((px[50 * n + 50] shr 16) and 0xFF) > 200)
+    }
+
+    @Test
+    fun lightTileIsNotTreatedAsBlack() {
+        val n = 100
+        val px = IntArray(n * n) { 0xFFEFEFEF.toInt() }
+        assertFalse(recolorDarkTile(px, n, n, 0xFF00807C.toInt(), 1f))
+    }
 }

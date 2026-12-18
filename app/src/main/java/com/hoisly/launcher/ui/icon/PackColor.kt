@@ -88,7 +88,8 @@ internal fun applyPackColor(src: Bitmap, color: PackColor): Bitmap {
         val w = bmp.width; val h = bmp.height
         val px = IntArray(w * h)
         bmp.getPixels(px, 0, w, 0, 0, w, h)
-        if (recolorTile(px, w, h, color.tint, color.tintAmount.coerceIn(0f, 1f))) {
+        val amount = color.tintAmount.coerceIn(0f, 1f)
+        if (recolorDarkTile(px, w, h, color.tint, amount) || recolorTile(px, w, h, color.tint, amount)) {
             val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             out.setPixels(px, 0, w, 0, 0, w, h)
             if (out !== bmp) bmp.recycle()
@@ -198,3 +199,96 @@ internal fun recolorTile(px: IntArray, w: Int, h: Int, tint: Int, amount: Float)
     }
     return true
 }
+
+
+// region Studio recolor (black icon packs)
+
+/** Tile pixels at or below this luma are fully recoloured; above [DARK_FAR] a pixel is glyph and stays. */
+private const val DARK_NEAR = 0.30f
+private const val DARK_FAR = 0.56f
+/** Pixels this saturated are coloured art (not black tile / white glyph) and are protected. */
+private const val CHROMA_NEAR = 0.28f
+private const val CHROMA_FAR = 0.55f
+/** Alpha from which a corner probe counts (clear / glass black packs have a see-through tile). */
+private const val PROBE_ALPHA = 36
+/** Share of [amount] by which the white glyph picks up the tile colour, like the glass glyphs of Icon Studio. */
+private const val GLYPH_TINT = 0.12f
+
+private fun smooth(edge0: Float, edge1: Float, x: Float): Float {
+    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+/**
+ * Icon-Studio style recolour of a BLACK (dark) tile: the black / near-black body of the icon is replaced by [tint]
+ * while its own gloss, gradient and rim light survive (a lighter black becomes a lighter tint, a darker black a
+ * darker tint), so the new colour never "loses" to the black underneath. Bright glyph pixels are kept.
+ *
+ * It works per pixel on luminance, not on one detected tile colour, so gradient glass tiles, clear packs and
+ * icons whose glyph covers a lot of the tile (clock, calendar, notes) are all handled. Returns false when the
+ * icon does not have a dark tile (the caller then tries [recolorTile]).
+ */
+internal fun recolorDarkTile(px: IntArray, w: Int, h: Int, tint: Int, amount: Float): Boolean {
+    if (w != h || amount <= 0f) return false
+    val box = opaqueBounds(px, w, PROBE_ALPHA) ?: return false
+    val bw = box.right - box.left; val bh = box.bottom - box.top
+    if (bw < w / 2 || bh < h / 2) return false
+    val aspect = bw.toFloat() / bh
+    if (aspect < 0.85f || aspect > 1.18f) return false
+
+    fun lumaAt(fx: Float, fy: Float): Float {
+        val x = (box.left + fx * (bw - 1)).toInt().coerceIn(0, w - 1)
+        val y = (box.top + fy * (bh - 1)).toInt().coerceIn(0, h - 1)
+        val p = px[y * w + x]
+        return if ((p ushr 24) < PROBE_ALPHA) -1f else luma(p)
+    }
+    // Corners and edge middles of the tile: a dark tile is dark at (almost) all of them.
+    val probes = listOf(0.13f to 0.13f, 0.87f to 0.13f, 0.13f to 0.87f, 0.87f to 0.87f,
+        0.5f to 0.08f, 0.5f to 0.92f, 0.08f to 0.5f, 0.92f to 0.5f)
+    val samples = probes.map { (fx, fy) -> lumaAt(fx, fy) }.filter { it >= 0f }
+    if (samples.size < 5) return false
+    val dark = samples.count { it < DARK_NEAR + 0.04f }
+    if (dark < samples.size - 1) return false
+    val baseL = samples.sorted()[samples.size / 2]
+
+    val tr = ((tint shr 16) and 0xFF) / 255f
+    val tg = ((tint shr 8) and 0xFF) / 255f
+    val tb = (tint and 0xFF) / 255f
+    for (i in px.indices) {
+        val p = px[i]
+        val a = p ushr 24
+        if (a == 0) continue
+        val r = ((p shr 16) and 0xFF) / 255f
+        val g = ((p shr 8) and 0xFF) / 255f
+        val b = (p and 0xFF) / 255f
+        val l = 0.2126f * r + 0.7152f * g + 0.0722f * b
+        val chroma = maxOf(r, g, b) - minOf(r, g, b)
+        val tile = (1f - smooth(DARK_NEAR, DARK_FAR, l)) * (1f - smooth(CHROMA_NEAR, CHROMA_FAR, chroma))
+        val weight = tile * amount
+        // Gloss of the old black is kept: lighter black -> lighter tint, darker black -> darker tint.
+        val shade = (0.66f + (l - baseL) * 2.4f).coerceIn(0.40f, 1.40f)
+        val nr = (tr * shade).coerceIn(0f, 1f)
+        val ng = (tg * shade).coerceIn(0f, 1f)
+        val nb = (tb * shade).coerceIn(0f, 1f)
+        if (weight <= 0.001f) {
+            // Bright glyph: only a whisper of the tile colour, so it sits in the tile like glass.
+            if (a >= BODY_ALPHA && l > DARK_FAR) {
+                val k = GLYPH_TINT * amount * (1f - l * 0.5f)
+                val or = ((r + (tr * 1.15f - r) * k).coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+                val og = ((g + (tg * 1.15f - g) * k).coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+                val ob = ((b + (tb * 1.15f - b) * k).coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+                px[i] = (a shl 24) or (or.coerceIn(0, 255) shl 16) or (og.coerceIn(0, 255) shl 8) or ob.coerceIn(0, 255)
+            }
+            continue
+        }
+        val or = ((r + (nr - r) * weight) * 255f + 0.5f).toInt().coerceIn(0, 255)
+        val og = ((g + (ng - g) * weight) * 255f + 0.5f).toInt().coerceIn(0, 255)
+        val ob = ((b + (nb - b) * weight) * 255f + 0.5f).toInt().coerceIn(0, 255)
+        // Clear / glass black tiles would let the wallpaper wash the new colour out: the tile body turns solid.
+        val na = if (a > 40) (a + ((255 - a) * weight)).toInt().coerceIn(0, 255) else a
+        px[i] = (na shl 24) or (or shl 16) or (og shl 8) or ob
+    }
+    return true
+}
+
+// endregion
