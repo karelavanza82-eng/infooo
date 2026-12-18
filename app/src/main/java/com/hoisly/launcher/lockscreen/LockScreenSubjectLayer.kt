@@ -76,7 +76,7 @@ object LockSubjectLayer {
         // Quantised so tiny decode differences do not change the key.
         for (c in px) h = 31 * h + ((c ushr 4) and 0x0F0F0F0F)
         if (tiny !== soft) tiny.recycle()
-        return "v2:${src.width}x${src.height}:$h"
+        return "v3:${src.width}x${src.height}:$h"
     }
 
     /** Copies the picked image into the app's storage (downscaled if huge). Returns false if it can't be read. */
@@ -286,14 +286,30 @@ object SubjectSolidify {
         }
     }
 
+    /** Halving steps (each one an exact 2x2 average) before the last resize: thin highlight lines between layers survive. */
+    private fun areaScale(src: Bitmap, w: Int, h: Int): Bitmap {
+        var cur = src
+        while (cur.width / 2 >= w && cur.height / 2 >= h) {
+            val next = Bitmap.createScaledBitmap(cur, cur.width / 2, cur.height / 2, true)
+            if (cur !== src) cur.recycle()
+            cur = next
+        }
+        val out = Bitmap.createScaledBitmap(cur, w, h, true)
+        if (cur !== src && cur !== out) cur.recycle()
+        return out
+    }
+
+    private class Land(val mask: BooleanArray, val w: Int, val h: Int)
+
     /**
-     * Landscapes (mountains, skylines) are not a "subject" for ML Kit. Finds the smooth sky from the top edge and returns
-     * what is not sky and reaches the bottom of the picture, or null when there is no clear sky.
+     * The FOREGROUND of layered wallpapers (mountains, skylines, and abstract ribbons / waves like the iOS ones): the smooth
+     * "sky" is flooded from the top edge and stops at every edge (a ridge, the thin bright line along a ribbon), what is not
+     * sky and reaches the bottom is foreground. Null when there is no clear sky. Works on a small copy of the picture.
      */
-    fun skyline(wallpaper: Bitmap): BooleanArray? {
-        val w = 270
+    private fun landLowRes(wallpaper: Bitmap): Land? {
+        val w = 360
         val h = (wallpaper.height * w / wallpaper.width).coerceAtLeast(1)
-        val small = Bitmap.createScaledBitmap(wallpaper, w, h, true)
+        val small = areaScale(wallpaper, w, h)
         val px = IntArray(w * h)
         small.getPixels(px, 0, w, 0, 0, w, h)
         fun diff(a: Int, b: Int) = (kotlin.math.abs((a shr 16 and 255) - (b shr 16 and 255)) +
@@ -307,7 +323,7 @@ object SubjectSolidify {
             val i = q[head++]
             val x = i % w
             val y = i / w
-            fun visit(j: Int) { if (!sky[j] && diff(px[i], px[j]) <= 7) { sky[j] = true; q[tail++] = j } }
+            fun visit(j: Int) { if (!sky[j] && diff(px[i], px[j]) <= 6) { sky[j] = true; q[tail++] = j } }
             if (x > 0) visit(i - 1)
             if (x < w - 1) visit(i + 1)
             if (y < h - 1) visit(i + w)
@@ -329,9 +345,45 @@ object SubjectSolidify {
             if (y < h - 1) visit(i + w)
         }
         clean(land, w, h)
+        return Land(land, w, h)
+    }
+
+    /** Hard full-resolution foreground mask (kept for callers that need a boolean). */
+    fun skyline(wallpaper: Bitmap): BooleanArray? {
+        val soft = skylineSoft(wallpaper) ?: return null
+        return BooleanArray(soft.size) { soft[it] >= 0.5f }
+    }
+
+    /**
+     * Foreground coverage 0..1 for every pixel of [wallpaper]. The mask is found on a small copy, smoothed, and enlarged with
+     * bilinear filtering, so its edge is a smooth, anti-aliased curve (the old version enlarged it nearest-neighbour: a visibly
+     * jagged, blocky boundary where the digits meet the foreground).
+     */
+    fun skylineSoft(wallpaper: Bitmap): FloatArray? {
+        val low = landLowRes(wallpaper) ?: return null
+        val w = low.w
+        val h = low.h
+        var a = FloatArray(w * h) { if (low.mask[it]) 1f else 0f }
+        var b = FloatArray(w * h)
+        // Two light 3x3 box passes round the stair-steps of the small grid without moving the edge by more than a pixel.
+        repeat(2) {
+            for (y in 0 until h) for (x in 0 until w) {
+                var sum = 0f
+                for (dy in -1..1) for (dx in -1..1) sum += a[(y + dy).coerceIn(0, h - 1) * w + (x + dx).coerceIn(0, w - 1)]
+                b[y * w + x] = sum / 9f
+            }
+            val t = a; a = b; b = t
+        }
+        val px = IntArray(w * h) { ((a[it] * 255f).toInt().coerceIn(0, 255) shl 24) or 0x00FFFFFF }
+        val small = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
         val fw = wallpaper.width
         val fh = wallpaper.height
-        return BooleanArray(fw * fh) { land[(it / fw) * h / fh * w + (it % fw) * w / fw] }
+        val big = Bitmap.createScaledBitmap(small, fw, fh, true)
+        val out = IntArray(fw * fh)
+        big.getPixels(out, 0, fw, 0, 0, fw, fh)
+        if (big !== small) big.recycle()
+        small.recycle()
+        return FloatArray(fw * fh) { (out[it] ushr 24) / 255f }
     }
 
     /** Removes the faint halo and keeps the soft anti-aliased edge (no jagged or dirty outline). */
@@ -383,23 +435,26 @@ object LockSubjectCutout {
             mask.rewind()
             if (mask.remaining() >= w * h) mask.get(conf)
         }
-        val solid = BooleanArray(w * h) { conf[it] >= 0.5f }
-        var top = h
-        for (i in solid.indices) if (solid[i]) { top = i / w; break }
-        // Nothing reaches the clock area: try the mountain / skyline cut.
-        val land = if (top > h * 0.45f) SubjectSolidify.skyline(wallpaper) else null
-        if (land != null) for (i in solid.indices) if (land[i]) solid[i] = true
-        SubjectSolidify.clean(solid, w, h)
+        val ml = BooleanArray(w * h) { conf[it] >= 0.5f }
+        // Layered wallpapers (mountains, ribbons, waves) are not a "subject" for ML Kit: ALWAYS add the foreground found from
+        // the smooth sky, so the digits go behind it whatever ML Kit made of the picture.
+        val land = SubjectSolidify.skylineSoft(wallpaper)
+        SubjectSolidify.clean(ml, w, h)
         var count = 0
-        for (b in solid) if (b) count++
+        for (i in 0 until w * h) if (ml[i] || (land != null && land[i] >= 0.5f)) count++
         val coverage = count.toFloat() / (w * h)
         if (coverage < 0.004f) { lastError = "objek tidak terdeteksi, pakai PNG manual di Pengaturan"; return null }
         if (coverage > 0.93f) { lastError = "objek menutupi seluruh layar, depth tidak berguna di wallpaper ini"; return null }
         val out = IntArray(w * h)
         wallpaper.getPixels(out, 0, w, 0, 0, w, h)
         for (i in out.indices) {
-            val alpha = if (!solid[i]) 0 else if (conf[i] >= 0.65f || conf[i] < 0.35f) 255
+            val mlAlpha = if (!ml[i]) 0 else if (conf[i] >= 0.65f || conf[i] < 0.35f) 255
             else (((conf[i] - 0.35f) / 0.3f) * 255).toInt()
+            // Foreground edge: a smooth ramp about one pixel wide, not a hard on/off step.
+            val l = if (land == null) 0f else land[i]
+            val t = ((l - 0.30f) / 0.40f).coerceIn(0f, 1f)
+            val landAlpha = (t * t * (3f - 2f * t) * 255f).toInt()
+            val alpha = maxOf(mlAlpha, landAlpha)
             out[i] = if (alpha == 0) 0 else (out[i] and 0x00FFFFFF) or (alpha shl 24)
         }
         return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)

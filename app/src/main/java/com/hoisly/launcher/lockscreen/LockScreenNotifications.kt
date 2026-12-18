@@ -28,6 +28,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.roundToInt
+import kotlin.math.max
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.ui.layout.ParentDataModifier
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Spring
@@ -100,6 +104,22 @@ class DeckScroll {
     val canScrollForward get() = y < max - 0.5f
 }
 
+
+/**
+ * Fraction (1 = full size, 0 = gone) of a card that is being removed. The deck reads it while measuring, so the cards
+ * below glide up into the gap (height AND the spacing above it shrink together) instead of jumping when the
+ * notification disappears from the list.
+ */
+private class CollapseData(val fraction: () -> Float)
+
+private class CollapseModifier(val fraction: () -> Float) : ParentDataModifier {
+    override fun Density.modifyParentData(parentData: Any?): Any = CollapseData(fraction)
+    override fun equals(other: Any?) = other is CollapseModifier && other.fraction === fraction
+    override fun hashCode() = System.identityHashCode(fraction)
+}
+
+private val CollapseEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
 /**
  * Music + notifications as ONE deck. Every card exists exactly once and its position is a pure function of the
  * spread value (0 = stacked in one place, 1 = list) and the scroll, so opening and closing travel the same path
@@ -126,6 +146,9 @@ fun LockFeed(
 ) {
     val compact = notificationStyle == "compact"
     val scope = rememberCoroutineScope()
+    // One collapse value per notification key; entries of notifications that are gone are dropped.
+    val collapses = remember { HashMap<String, Animatable<Float, AnimationVector1D>>() }
+    collapses.keys.retainAll(notifications.map { it.key }.toSet())
     var fling by remember { mutableStateOf<Job?>(null) }
     val own by animateFloatAsState(if (expanded) 1f else 0f, spring(dampingRatio = 1f, stiffness = 210f), label = "deck")
     val external = spreadProvider != null
@@ -193,15 +216,28 @@ fun LockFeed(
             }
             notifications.forEachIndexed { i, n ->
                 key(n.key) {
-                    Box {
+                    val collapse = collapses.getOrPut(n.key) { Animatable(1f) }
+                    val collapseFraction = remember(collapse) { { collapse.value } }
+                    Box(Modifier.then(CollapseModifier(collapseFraction))) {
                         NotificationCard(
                             n,
                             compact = compact,
                             onClick = if (i < 3) ({ if (spreadNow() < 0.5f && notifications.size > 1) onExpandedChange(true) else openFromLock(n.contentIntent) }) else null,
-                            onDismiss = if (n.clearable) ({ NotifListener.instance?.dismiss(n) }) else null,
+                            // The card has already slid out to the left: close the gap with a soft ease first, only then remove
+                            // the notification, so the cards below never jump.
+                            onDismiss = if (n.clearable) ({
+                                scope.launch {
+                                    collapse.animateTo(0f, tween(360, easing = CollapseEasing))
+                                    NotifListener.instance?.dismiss(n)
+                                }
+                                Unit
+                            }) else null,
                             // Text fades in only after the one-line peek label has faded out: never both at once.
                             contentAlpha = {
-                                val open = if (i == 0) 1f else ((spreadNow() - 0.25f) / 0.35f).coerceIn(0f, 1f)
+                                val spread = ((spreadNow() - 0.25f) / 0.35f).coerceIn(0f, 1f)
+                                // The card right behind a removed front card grows into the front: its text comes in with it.
+                                val promote = if (i == 1) 1f - (collapses[notifications.firstOrNull()?.key]?.value ?: 1f) else 0f
+                                val open = if (i == 0) 1f else max(spread, promote)
                                 open * (1f - 2f * deck.depth(i).floatValue).coerceIn(0f, 1f)
                             },
                         )
@@ -220,32 +256,47 @@ fun LockFeed(
         val width = constraints.maxWidth
         val height = constraints.maxHeight
         val items = measurables.map { it.measure(Constraints(minWidth = width, maxWidth = width)) }
+        // 1 = normal; < 1 = a card that is being removed. Read while measuring, so every frame of the collapse re-lays out.
+        val fr = FloatArray(items.size) { ((measurables[it].parentData as? CollapseData)?.fraction?.invoke() ?: 1f).coerceIn(0f, 1f) }
         val gap = 8.dp.roundToPx()
         val peek = STACK_PEEK_DP.dp.roundToPx()
         val padTop = 6.dp.roundToPx()
         val padBottom = 12.dp.roundToPx()
-        val total = padTop + padBottom + items.sumOf { it.height } + gap * (items.size - 1).coerceAtLeast(0)
+        // Height and the gap above a card shrink together while it is removed, so nothing is left to jump at the end.
+        val eff = FloatArray(items.size) { items[it].height * fr[it] }
+        val gapBefore = FloatArray(items.size) { if (it == 0) 0f else gap * fr[it] }
+        val total = padTop + padBottom + eff.sum() + gapBefore.sum()
         // A scrolling list keeps room for a two-card stack at the bottom: cards collect there instead of leaving.
         val reserve = if (total > height) 2 * peek else 0
-        deck.max = (total - height + reserve).coerceAtLeast(0).toFloat()
+        deck.max = (total - height + reserve).coerceAtLeast(0f)
         layout(width, height) {
             // Everything below is read in the placement phase: animating never re-measures or recomposes.
             val p = spreadNow().coerceIn(0f, 1f)
             val scroll = deck.y.coerceIn(0f, deck.max)
             val first = if (music) 1 else 0
             val count = items.size - first
-            val frontH = if (count > 0) items[first].height else 0
-            val behind = (count - 1).coerceIn(0, 1)
-            val stackTop = height - padBottom - frontH - behind * peek
-            var natural = (if (total < height) height - total else 0) + padTop - scroll
+            // The front card of the stack that is being removed (0 = gone). The others blend from "stack with it" to
+            // "stack without it", so the next card slides and grows into the front instead of snapping there.
+            val f0 = if (count > 0) fr[first] else 1f
+            fun stackY(index: Int, skip: Boolean): Float {
+                val fIdx = first + if (skip) 1 else 0
+                val cnt = count - if (skip) 1 else 0
+                val frontH = if (cnt > 0) items[fIdx].height else 0
+                val behind = (cnt - 1).coerceIn(0, 1)
+                val sTop = height - padBottom - frontH - behind * peek
+                val rank = index - fIdx
+                val h = items[index].height
+                return (if (rank < 0) (if (cnt > 0) sTop - gap - h else height - padBottom - h)
+                else sTop + frontH + rank.coerceIn(0, 1) * peek - h).toFloat()
+            }
+            fun stackR(index: Int, skip: Boolean) = (index - (first + if (skip) 1 else 0)).coerceIn(0, 1).toFloat()
+            var natural = (if (total < height) height - total else 0f) + padTop - scroll
             var covered = Float.NEGATIVE_INFINITY
             items.forEachIndexed { index, item ->
                 val rank = index - first
-                val r = rank.coerceIn(0, 1)
-                val stacked = when {
-                    rank < 0 -> (if (count > 0) stackTop - gap - item.height else height - padBottom - item.height)
-                    else -> stackTop + frontH + r * peek - item.height
-                }.toFloat()
+                val blend = f0 < 0.999f && index != first && count > 0
+                val stacked = if (blend) stackY(index, true) + (stackY(index, false) - stackY(index, true)) * f0 else stackY(index, false)
+                val r = if (rank < 0) 0f else if (blend) stackR(index, true) + (stackR(index, false) - stackR(index, true)) * f0 else stackR(index, false)
                 // How far this card is past the bottom stack line, in cards: 0 = free, 1 and 2 = tucked in the stack.
                 val limit = height - padBottom - reserve
                 val over = (natural + item.height - limit).coerceAtLeast(0f)
@@ -253,9 +304,10 @@ fun LockFeed(
                 val target = if (depth > 0f) limit + depth * peek - item.height else natural
                 if (rank >= 0) deck.depth(rank).floatValue = depth * p
                 val y = stacked + (target - stacked) * p
-                natural += item.height + gap
+                natural += eff[index] + (if (index + 1 < items.size) gapBefore[index + 1] else 0f)
                 val cut = (covered - y).coerceIn(0f, item.height.toFloat())
-                covered = maxOf(covered, y + item.height)
+                // A card that is being removed only covers what is left of it, so it never cuts the card below it.
+                covered = maxOf(covered, y + eff[index])
                 if (y > height || y + item.height < 0f || cut >= item.height) return@forEachIndexed
                 item.placeWithLayer(0, y.roundToInt(), zIndex = -index.toFloat()) {
                     val edge = if (y < 0f) (-y / (item.height * 0.8f)).coerceIn(0f, 1f) * p else 0f
@@ -321,7 +373,7 @@ fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: ((
             .onSizeChanged { cardWidth = it.width.coerceAtLeast(1) }
             .graphicsLayer {
                 translationX = swipe.value
-                alpha = (1f + swipe.value / cardWidth * 0.9f).coerceIn(0f, 1f)
+                alpha = (1f + swipe.value / cardWidth * 1.15f).coerceIn(0f, 1f)
             }
             .then(
                 if (onDismiss == null) Modifier else Modifier.pointerInput(item.key) {

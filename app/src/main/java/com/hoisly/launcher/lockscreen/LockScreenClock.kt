@@ -35,6 +35,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.BlendMode
 import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.glass.isLiquidGlassReady
@@ -176,7 +179,7 @@ fun GlassClock(
                         // preserving the clock typeface's crisp raised outline without sampling wallpaper.
                         val effect = cache.effect
                         if (aod) {
-                            clipPath(clip) { drawRect(Color.White) }
+                            drawPath(clip, Color.White)
                         } else if (klck) {
                             // Clear HD glass: nothing is blurred or resampled. The wallpaper behind stays at full
                             // resolution; the digits are a thin see-through fill on an anti-aliased path (no clipPath,
@@ -188,13 +191,13 @@ fun GlassClock(
                             val low = if (silver) 0.14f else 0.08f
                             val ink = custom ?: Color.White
                             // Lens: the unblurred wallpaper, bent along the inside of every digit.
-                            if (prismalOn && effect != null) clipPath(clip) {
+                            if (prismalOn && effect != null) aaClip(clip) {
                                 glassLayer.renderEffect = effect.asComposeRenderEffect()
                                 glassLayer.record(this@onDrawWithContent, layoutDirection, IntSize(w, h)) {
                                     this@onDrawWithContent.drawContent()
                                 }
                                 drawLayer(glassLayer)
-                            } else clipPath(clip) { this@onDrawWithContent.drawContent() }
+                            } else aaClip(clip) { this@onDrawWithContent.drawContent() }
                             if (!newClock) drawPath(
                                 clip,
                                 Brush.verticalGradient(
@@ -208,7 +211,7 @@ fun GlassClock(
                             // Prismal liquid glass: the sharp wallpaper seen through the digits is bent at the edges by the
                             // AGSL lens (arc-lift refraction + slight dispersion) and given Prismal's vibrancy; a faint veil
                             // and the picked colour (if any) sit on top. The raised bevel/specular below is unchanged.
-                            clipPath(clip) {
+                            aaClip(clip) {
                                 glassLayer.renderEffect = effect.asComposeRenderEffect()
                                 glassLayer.record(this@onDrawWithContent, layoutDirection, IntSize(w, h)) {
                                     this@onDrawWithContent.drawContent()
@@ -218,7 +221,7 @@ fun GlassClock(
                                 if (custom != null) drawRect(custom.copy(alpha = CUSTOM_INK_ALPHA))
                             }
                         } else {
-                            clipPath(clip) {
+                            aaClip(clip) {
                                 this@onDrawWithContent.drawContent()
                                 // Silver: almost opaque polished silver. Glass: only a faint white veil, the wallpaper shows through.
                                 if (silverLook) drawRect(silverBrush, alpha = silverAlpha) else drawRect(Color.White, alpha = 0.10f)
@@ -239,6 +242,22 @@ fun GlassClock(
                     else Modifier.glass(RoundedCornerShape(1.dp), tint = if (klck) Color.White.copy(alpha = 0.05f) else if (prismalOn) Color.White.copy(alpha = 0.06f) else if (silver) SilverMid.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.24f)),
                 ),
         )
+    }
+}
+
+/**
+ * Clips [block] to [mask] with an ANTI-ALIASED edge. Canvas.clipPath is hard (1-bit) on most GPUs, which is what made
+ * the diagonal and curved parts of the digits (the flag of the "1", the bowls of 3 / 6 / 8 / 9) look stair-stepped. Here the
+ * glass is drawn into a layer and the layer is cut with the path's own smooth coverage (DstIn), so the edge gets the
+ * ordinary sub-pixel falloff: crisper and cleaner, with no outline added.
+ */
+private inline fun DrawScope.aaClip(mask: androidx.compose.ui.graphics.Path, crossinline block: DrawScope.() -> Unit) {
+    val scope = this
+    drawIntoCanvas { canvas ->
+        canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, scope.size.width, scope.size.height), androidx.compose.ui.graphics.Paint())
+        scope.block()
+        scope.drawPath(mask, Color.Black, blendMode = BlendMode.DstIn)
+        canvas.restore()
     }
 }
 

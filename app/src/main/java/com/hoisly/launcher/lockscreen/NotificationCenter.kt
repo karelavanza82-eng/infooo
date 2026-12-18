@@ -538,7 +538,13 @@ fun NotificationCenterHost(
     // While a song PLAYS the sheet's wallpaper is the song's own artwork (moving, like an album video); when nothing plays it goes
     // straight back to the wallpaper the user picked for the Notification Center.
     val hostMedia by MediaRepo.items.collectAsState()
-    val playingArt = hostMedia.firstOrNull { it.playing }?.art
+    // The artwork stays as the wallpaper while the player session exists, also while it is PAUSED: pausing and playing used to swap
+    // the whole wallpaper (and with it the glass blur) back and forth, which showed as blinking. The held picture also covers the
+    // instant in which the player republishes itself without artwork. Only when the player is gone does the user's wallpaper return.
+    val artHolder = remember { arrayOfNulls<ImageBitmap>(1) }
+    val sessionArt = (hostMedia.firstOrNull { it.playing } ?: hostMedia.firstOrNull())?.art
+    if (hostMedia.isEmpty()) artHolder[0] = null else if (sessionArt != null) artHolder[0] = sessionArt
+    val playingArt = artHolder[0]
     // Cheap (a 512 px cover cropped + scaled), so it is done right away instead of on a background thread: no delay on song change.
     val musicWallpaper = remember(playingArt) { if (playingArt == null) null else runCatching { artToScreenWallpaper(context, playingArt) }.getOrNull() }
     val musicOn = playingArt != null && musicWallpaper != null
