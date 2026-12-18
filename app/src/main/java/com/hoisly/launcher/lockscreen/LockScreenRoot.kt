@@ -543,6 +543,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     )
                 } else {
             val screenHeight = maxHeight
+            val screenWidthDp = maxWidth
             val current = wallpaper
             // Clock geometry. Default (stretch 1 x 1) = exactly the old look: the font's digits fitted into the default box.
             // The finger-resize stretches that ink in width / height; the thickness only changes the strokes of the same font.
@@ -780,7 +781,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 weight = clockWeight, silver = prefs.clockLook == "silver",
                                 modifier = Modifier
                                     .requiredSize(with(clockDensity) { clockSize.first.toDp() }, with(clockDensity) { clockSize.second.toDp() })
-                                    .offset(x = maxWidth * (Hoisly2Layout.CLOCK_CENTER_X - 0.5f))
+                                    .offset(x = screenWidthDp * (Hoisly2Layout.CLOCK_CENTER_X - 0.5f))
                                     .graphicsLayer {
                                         val t = musicT.value.coerceIn(0f, 1f)
                                         alpha = 1f - t
