@@ -942,9 +942,12 @@ private fun NotificationCenterContent(
     // lock prefs. It used to read the lock screen's values directly, so none of the Notification Center settings had any effect.
     val prefs = remember(lockPrefs, ncLook) { ncLook.applyTo(lockPrefs) }
     val mediaList by MediaRepo.items.collectAsState()
-    // App notifications are blocked in the Notification Center: only the music player is shown here.
+    // Every app notification is gathered here (and on the lock screen). Music notifications never reach this list:
+    // NotifListener turns them into players. Time Sensitive first, the rest keep their order.
     val allNotifications by NotifListener.items.collectAsState()
-    val notifications = remember(allNotifications) { allNotifications.take(0) }
+    val notifications = remember(allNotifications) {
+        allNotifications.sortedBy { ncSectionOf(it).ordinal } // Time Sensitive first, then grouped by category
+    }
     var clockBounds by remember { mutableStateOf(Rect.Zero) }
     // ---- edit mode, the same overlay and tiles as the Lock Screen
     val editMode = state.editing
@@ -981,7 +984,7 @@ private fun NotificationCenterContent(
     var dragP by remember { mutableFloatStateOf(-1f) }
     val spreadValue: () -> Float = { if (dragP >= 0f) dragP else spreadT.value }
     val spreadRangePx = with(LocalDensity.current) { 300.dp.toPx() }
-    val canSpread = !landscape && !editMode && prefs.showNotifications && notifications.size > 1
+    val canSpread = !landscape && !editMode && prefs.showNotifications && notifications.isNotEmpty()
     SideEffect { feedGuard.canSpread = canSpread }
     fun spreadDrag(deltaY: Float) {
         if (!canSpread) return
@@ -1012,7 +1015,7 @@ private fun NotificationCenterContent(
             delay((60_000L - (now.second * 1_000L + now.nano / 1_000_000L)).coerceIn(500L, 60_000L))
         }
     }
-    LaunchedEffect(notifications.size) { if (notifications.size <= 1) expanded = false }
+    LaunchedEffect(notifications.size) { if (notifications.isEmpty()) expanded = false }
     LaunchedEffect(Unit) { WidgetColors.load(context) }
 
     val clock = remember(currentTime.hour, currentTime.minute, prefs.is24Hour) { clockParts(currentTime.hour, currentTime.minute, is24Hour = true) }
@@ -1155,13 +1158,43 @@ private fun NotificationCenterContent(
         val lower: @Composable (Modifier) -> Unit = { feedModifier ->
             Box(feedModifier) {
                 LockFeed(
-                    media = if (prefs.showMusic && !playingNow) media else null,
-                    notifications = if (prefs.showNotifications && !playingNow) notifications else emptyList(),
+                    // No music card in the notification feed, playing or not.
+                    media = null,
+                    notifications = if (prefs.showNotifications) notifications else emptyList(),
+                    // Plain until the user swipes up: the stack only appears once the finger starts spreading it.
+                    plainUntilSpread = true,
+                    sectionLabelOf = {
+                        when (ncSectionOf(it)) {
+                            NcSection.TIME -> "Time Sensitive"
+                            NcSection.MESSAGES -> "Messages"
+                            NcSection.MAIL -> "Mail"
+                            else -> null
+                        }
+                    },
+                    dividerBetween = { prev, cur ->
+                        val sec = ncSectionOf(cur)
+                        val prevSec = prev?.let { ncSectionOf(it) }
+                        when {
+                            sec == prevSec -> null
+                            sec == NcSection.TIME -> FeedHeader("Time Sensitive") { ncSectionOf(it) == NcSection.TIME }
+                            prevSec == NcSection.TIME -> FeedHeader("Notification Center") { ncSectionOf(it) != NcSection.TIME }
+                            else -> FeedHeader(
+                                when (sec) {
+                                    NcSection.MESSAGES -> "Messages"
+                                    NcSection.MAIL -> "Mail"
+                                    NcSection.SOCIAL -> "Social"
+                                    NcSection.PROMO -> "Promotions"
+                                    NcSection.UPDATES -> "Updates"
+                                    else -> "Other"
+                                },
+                            ) { ncSectionOf(it) == sec }
+                        }
+                    },
                     expanded = expanded,
                     notificationStyle = prefs.notificationStyle,
                     onExpandedChange = { expanded = it },
                     modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp)
-                        .graphicsLayer { alpha = (1f - feedValue() * 1.6f).coerceIn(0f, 1f) }
+                        .graphicsLayer { alpha = (1f - feedValue() * 1.6f).coerceIn(0f, 1f) * (spreadValue() / 0.08f).coerceIn(0f, 1f) }
                         .onGloballyPositioned { c ->
                             feedGuard.feed = c
                             if (state.fraction >= 0.995f && spreadValue() < 0.001f) {
@@ -1183,7 +1216,7 @@ private fun NotificationCenterContent(
                     topReserve = 46,
                 )
 
-                if (prefs.showNotifications && !playingNow && notifications.isNotEmpty()) Row(
+                if (prefs.showNotifications && notifications.isNotEmpty()) Row(
                     Modifier.fillMaxWidth().padding(horizontal = 22.dp).height(40.dp)
                         .graphicsLayer {
                             alpha = ((spreadValue() - 0.3f) / 0.5f).coerceIn(0f, 1f)
@@ -1192,7 +1225,7 @@ private fun NotificationCenterContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Pusat Notifikasi", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                    Text("Notification Center", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
                     Box(
                         Modifier.size(36.dp).wallpaperGlass(CircleShape, tint = LockCapsuleTint, border = LockCapsuleBorder)
                             .clickable(enabled = spreadValue() > 0.9f) { NotifListener.instance?.dismissAll() },
@@ -1208,7 +1241,7 @@ private fun NotificationCenterContent(
                     charging = battery.second,
                     onTorch = onTorch,
                     onCamera = onCamera,
-                    onNotifications = { if (notifications.size > 1) expanded = !expanded },
+                    onNotifications = { if (notifications.isNotEmpty()) expanded = !expanded },
                     onOpenApp = { packages -> if (onOpenApp(packages)) onClose() },
                     showHello = prefs.showHello,
                     shortcutApp1 = prefs.shortcutApp1,
@@ -1228,7 +1261,7 @@ private fun NotificationCenterContent(
                     torchOn = torchOn,
                     onTorch = onTorch,
                     onCamera = onCamera,
-                    onNotifications = { if (notifications.size > 1) expanded = !expanded },
+                    onNotifications = { if (notifications.isNotEmpty()) expanded = !expanded },
                 )
             }
         }

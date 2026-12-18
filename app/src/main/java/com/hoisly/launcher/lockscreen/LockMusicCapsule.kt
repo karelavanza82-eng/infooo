@@ -110,7 +110,7 @@ internal fun LockMusicCapsule(
         ) {
             Box(
                 Modifier.size(40.dp).onGloballyPositioned { onArtBounds(it.boundsInRoot()) }
-                    .graphicsLayer { alpha = artAlpha }.clip(CircleShape).background(Color.White.copy(alpha = 0.16f)),
+                    .graphicsLayer { alpha = artAlpha }.clip(CircleShape).background(Color.Black.copy(alpha = 0.30f)),
             ) {
                 val art = media.art
                 if (art != null) Image(art, null, Modifier.size(40.dp), contentScale = ContentScale.Crop)
@@ -118,7 +118,7 @@ internal fun LockMusicCapsule(
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {
                 Text(media.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(media.artist, color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(media.artist, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // Same transport buttons as the big music card: plain white glyphs, no extra disc.
             CapsuleTransport(if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 30.dp) {

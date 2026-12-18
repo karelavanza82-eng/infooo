@@ -33,6 +33,11 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.ui.layout.ParentDataModifier
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Icon
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -147,6 +152,12 @@ fun LockFeed(
     large: Boolean = false,
     /** Room (dp) kept free above the first card while spread, for a header drawn by the caller. */
     topReserve: Int = 0,
+    /** Notification Center: the stack is invisible and not tappable until the user starts spreading it. Works with one card too. */
+    plainUntilSpread: Boolean = false,
+    /** Notification Center: text that replaces the small app label of a card (e.g. "Time Sensitive"); null = app label. */
+    sectionLabelOf: ((NotifItem) -> String?)? = null,
+    /** Notification Center: header (title + clear button) drawn above a card that starts a new group; (previous or null, current) -> header or null. */
+    dividerBetween: ((NotifItem?, NotifItem) -> FeedHeader?)? = null,
 ) {
     val compact = notificationStyle == "compact"
     val scope = rememberCoroutineScope()
@@ -175,6 +186,16 @@ fun LockFeed(
         }
     }
     val music = media != null
+    // Clears a whole group: its cards slide shut together, then the notifications are dismissed.
+    val clearGroup: (FeedHeader) -> Unit = { h ->
+        scope.launch {
+            val targets = notifications.filter { it.clearable && h.clears(it) }
+            targets.map { t ->
+                launch { collapses[t.key]?.animateTo(0f, tween(360, easing = CollapseEasing)) }
+            }.joinAll()
+            targets.forEach { NotifListener.instance?.dismiss(it) }
+        }
+    }
     Layout(
         modifier = modifier
             .fillMaxWidth()
@@ -190,7 +211,7 @@ fun LockFeed(
             }
             .draggable(
                 drag, Orientation.Vertical,
-                enabled = notifications.size > 1 && (external || expanded),
+                enabled = (notifications.size > 1 || (plainUntilSpread && notifications.isNotEmpty())) && (external || expanded),
                 onDragStarted = { fling?.cancel() },
                 onDragStopped = { velocity ->
                     if (spreading) {
@@ -223,11 +244,34 @@ fun LockFeed(
                     val collapse = collapses.getOrPut(n.key) { Animatable(1f) }
                     val collapseFraction = remember(collapse) { { collapse.value } }
                     Box(Modifier.then(CollapseModifier(collapseFraction))) {
+                        val header = dividerBetween?.invoke(if (i > 0) notifications[i - 1] else null, n)
+                        Column {
+                        if (header != null) Row(
+                            Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 14.dp, bottom = 8.dp)
+                                .graphicsLayer {
+                                    // Only visible once the list is spread open; hidden while stacked or tucked into the bottom stack.
+                                    alpha = ((spreadNow() - 0.35f) / 0.3f).coerceIn(0f, 1f) *
+                                        (1f - 2f * deck.depth(i).floatValue).coerceIn(0f, 1f)
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(header.title, color = Color.White, fontSize = 22.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                            Box(
+                                Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.40f))
+                                    .clickable { if (spreadNow() > 0.6f) clearGroup(header) },
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(18.dp)) }
+                        }
                         NotificationCard(
                             n,
                             compact = compact,
                             large = large,
-                            onClick = if (i < 3) ({ if (spreadNow() < 0.5f && notifications.size > 1) onExpandedChange(true) else openFromLock(n.contentIntent) }) else null,
+                            sectionLabel = sectionLabelOf?.invoke(n),
+                            onClick = if (i < 3) ({
+                                if (plainUntilSpread && spreadNow() < 0.05f) Unit
+                                else if (spreadNow() < 0.5f && notifications.size > 1) onExpandedChange(true)
+                                else openFromLock(n.contentIntent)
+                            }) else null,
                             // The card has already slid out to the left: close the gap with a soft ease first, only then remove
                             // the notification, so the cards below never jump.
                             onDismiss = if (n.clearable) ({
@@ -246,6 +290,7 @@ fun LockFeed(
                                 open * (1f - 2f * deck.depth(i).floatValue).coerceIn(0f, 1f)
                             },
                         )
+                        }
                         if (i > 0) PeekLabel(
                             n,
                             Modifier.align(Alignment.BottomStart).graphicsLayer {
@@ -359,7 +404,7 @@ private fun PeekLabel(n: NotifItem, modifier: Modifier) {
 }
 
 @Composable
-fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, extraCount: Int = 0, compact: Boolean = false, large: Boolean = false, contentAlpha: () -> Float = { 1f }, onDismiss: (() -> Unit)? = null) {
+fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, extraCount: Int = 0, compact: Boolean = false, large: Boolean = false, contentAlpha: () -> Float = { 1f }, onDismiss: (() -> Unit)? = null, sectionLabel: String? = null) {
     val shape = if (compact) RoundedCornerShape(14.dp) else if (large) RoundedCornerShape(30.dp) else CardShape
     val k = if (large && !compact) 1.22f else 1f // size factor of the Notification Center capsules
     // Compact changes density only. Every notification still uses the shared Hiosly glass
@@ -419,7 +464,7 @@ fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: ((
                 // iOS look: small caps app label + time on top, then title and text.
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        item.header.uppercase(), color = Color.White.copy(alpha = 0.62f), modifier = Modifier.weight(1f, fill = false),
+                        (sectionLabel ?: item.header).uppercase(), color = Color.White.copy(alpha = 0.62f), modifier = Modifier.weight(1f, fill = false),
                         maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.width(8.dp))
@@ -477,3 +522,6 @@ private fun openFromLock(intent: android.app.PendingIntent?) {
     if (HoislyLockGuard.engaged) HoislyLockGuard.pendingNotification = intent
     else runCatching { intent.send() }
 }
+
+/** A group header in the Notification Center feed: [title] and a round X that clears every clearable notification for which [clears] is true. */
+class FeedHeader(val title: String, val clears: (NotifItem) -> Boolean)
