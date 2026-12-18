@@ -535,36 +535,39 @@ fun NotificationCenterHost(
     val activeGlassMode = resolveGlassMode(launcherSettings.effectiveGlassMode, Build.VERSION.SDK_INT, isLiquidGlassReady())
     // Own wallpaper of the Notification Center (set in its settings), else the same picture as Home / Lock Screen.
     val userWallpaper by rememberNotificationCenterWallpaper(ncPrefs.wallpaperVersion)
-    // While a song PLAYS the sheet's wallpaper is the song's own artwork (moving, like an album video); when nothing plays it goes
-    // straight back to the wallpaper the user picked for the Notification Center.
+    // While a song PLAYS the sheet's wallpaper is the song's own artwork (moving, like an album video); when it is paused or
+    // nothing plays it goes straight back to the wallpaper the user picked for the Notification Center.
     val hostMedia by MediaRepo.items.collectAsState()
-    // The artwork stays as the wallpaper while the player session exists, also while it is PAUSED: pausing and playing used to swap
-    // the whole wallpaper (and with it the glass blur) back and forth, which showed as blinking. The held picture also covers the
-    // instant in which the player republishes itself without artwork. Only when the player is gone does the user's wallpaper return.
-    val artHolder = remember { arrayOfNulls<ImageBitmap>(1) }
-    val sessionArt = (hostMedia.firstOrNull { it.playing } ?: hostMedia.firstOrNull())?.art
-    if (hostMedia.isEmpty()) artHolder[0] = null else if (sessionArt != null) artHolder[0] = sessionArt
-    val playingArt = artHolder[0]
-    // Cheap (a 512 px cover cropped + scaled), so it is done right away instead of on a background thread: no delay on song change.
-    val musicWallpaper = remember(playingArt) { if (playingArt == null) null else runCatching { artToScreenWallpaper(context, playingArt) }.getOrNull() }
+    val playingItem = hostMedia.firstOrNull { it.playing }
+    val playingArt = playingItem?.art
+    // The player republishes itself (with a NEW artwork object) on every play / pause. The converted wallpaper is therefore
+    // remembered per TRACK, not per object: the same picture comes back every time, so its blur is found in the cache and
+    // nothing is rebuilt (that rebuild was what made all the glass blink).
+    val wpCache = remember { MusicWallpaperCache() }
+    val musicWallpaper: ImageBitmap? = if (playingItem == null || playingArt == null) null else {
+        val k = "${playingItem.key}|${playingItem.title}|${playingItem.artist}|${playingArt.width}x${playingArt.height}"
+        if (wpCache.key != k) {
+            wpCache.key = k
+            wpCache.bitmap = runCatching { artToScreenWallpaper(context, playingArt) }.getOrNull()
+        }
+        wpCache.bitmap
+    }
     val musicOn = playingArt != null && musicWallpaper != null
-    val wallpaper: ImageBitmap? = if (musicOn) musicWallpaper else userWallpaper
+    val targetWallpaper: ImageBitmap? = if (musicOn) musicWallpaper else userWallpaper
     val backdrop = remember { LockBackdropState() }
-    // Same rule as the lock screen: only Frosted builds a blurred backdrop, Liquid samples the sharp wallpaper.
-    LaunchedEffect(wallpaper, launcherSettings.blurEffect, activeGlassMode) {
-        val source = wallpaper
-        backdrop.blurred = if (source == null || !launcherSettings.blurEffect) {
+    // The picture and its blurred copy change TOGETHER, in one step, once the blur is ready: the glass never samples a sharp
+    // picture (or the old picture's blur) for a moment, which is what showed as blinking on every object.
+    var wallpaper by remember { mutableStateOf(targetWallpaper) }
+    LaunchedEffect(targetWallpaper, launcherSettings.blurEffect, activeGlassMode) {
+        val source = targetWallpaper
+        val blurred = if (source == null || !launcherSettings.blurEffect) {
             null
         } else {
-            // One CPU blur per wallpaper picture (shared with the lock screen), never again on every Home start / screen-on.
             val liquid = activeGlassMode == GlassMode.Liquid
-            val cached = GlassBodyCache.peek(source, liquid)
-            if (cached == null) {
-                // Until the new blur is ready the glass samples the NEW sharp picture; before, it kept the old picture's blur (visible delay).
-                backdrop.blurred = null
-                withContext(Dispatchers.Default) { GlassBodyCache.compute(source, liquid) }
-            } else cached
+            GlassBodyCache.peek(source, liquid) ?: withContext(Dispatchers.Default) { GlassBodyCache.compute(source, liquid) }
         }
+        backdrop.blurred = blurred
+        wallpaper = source
     }
     // Depth effect: the subject of the picture the sheet really shows (its own wallpaper, else Home's) is cut out automatically,
     // once per picture, just like the Lock Screen does. Nothing runs while the switch is off.
@@ -1386,6 +1389,9 @@ private fun openShortcutApp(context: Context, packages: List<String>): Boolean {
     return WallpaperPickActivity.openApp(context, pkg)
 }
 
+
+/** The song artwork already converted to a wallpaper, kept per track. */
+private class MusicWallpaperCache { var key: String? = null; var bitmap: ImageBitmap? = null }
 
 /** Centre-crops the song artwork to the screen's proportions at the size the glass shader expects (screen / [LOCK_WALLPAPER_DOWNSCALE]). */
 private fun artToScreenWallpaper(context: Context, art: ImageBitmap): ImageBitmap {

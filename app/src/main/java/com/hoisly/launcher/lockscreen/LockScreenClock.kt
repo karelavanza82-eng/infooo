@@ -147,6 +147,12 @@ fun GlassClock(
                             transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) })
                         }
                         cache.clip = glyph.asComposePath()
+                        // Everything outside the digits: a big rectangle with the digits cut out (even-odd fill).
+                        cache.inverse = androidx.compose.ui.graphics.Path().apply {
+                            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                            addRect(androidx.compose.ui.geometry.Rect(-pad.toFloat(), -pad.toFloat(), size.width + pad, size.height + pad))
+                            addPath(cache.clip!!)
+                        }
                         cache.relief = (when {
                             klck && !aod && newClock -> {
                                 // The relief (rim, shadow, glints) is sized in the new glyphs' design units (digit height 637).
@@ -168,6 +174,7 @@ fun GlassClock(
                         cache.key = key
                     }
                     val clip = cache.clip!!
+                    val inverse = cache.inverse!!
                     val relief = cache.relief!!
                     val silverBrush = Brush.verticalGradient(
                         0f to SilverTop, 0.5f to SilverMid, 1f to SilverBottom,
@@ -191,13 +198,13 @@ fun GlassClock(
                             val low = if (silver) 0.14f else 0.08f
                             val ink = custom ?: Color.White
                             // Lens: the unblurred wallpaper, bent along the inside of every digit.
-                            if (prismalOn && effect != null) aaClip(clip) {
+                            if (prismalOn && effect != null) aaClip(inverse) {
                                 glassLayer.renderEffect = effect.asComposeRenderEffect()
                                 glassLayer.record(this@onDrawWithContent, layoutDirection, IntSize(w, h)) {
                                     this@onDrawWithContent.drawContent()
                                 }
                                 drawLayer(glassLayer)
-                            } else aaClip(clip) { this@onDrawWithContent.drawContent() }
+                            } else aaClip(inverse) { this@onDrawWithContent.drawContent() }
                             if (!newClock) drawPath(
                                 clip,
                                 Brush.verticalGradient(
@@ -211,7 +218,7 @@ fun GlassClock(
                             // Prismal liquid glass: the sharp wallpaper seen through the digits is bent at the edges by the
                             // AGSL lens (arc-lift refraction + slight dispersion) and given Prismal's vibrancy; a faint veil
                             // and the picked colour (if any) sit on top. The raised bevel/specular below is unchanged.
-                            aaClip(clip) {
+                            aaClip(inverse) {
                                 glassLayer.renderEffect = effect.asComposeRenderEffect()
                                 glassLayer.record(this@onDrawWithContent, layoutDirection, IntSize(w, h)) {
                                     this@onDrawWithContent.drawContent()
@@ -221,7 +228,7 @@ fun GlassClock(
                                 if (custom != null) drawRect(custom.copy(alpha = CUSTOM_INK_ALPHA))
                             }
                         } else {
-                            aaClip(clip) {
+                            aaClip(inverse) {
                                 this@onDrawWithContent.drawContent()
                                 // Silver: almost opaque polished silver. Glass: only a faint white veil, the wallpaper shows through.
                                 if (silverLook) drawRect(silverBrush, alpha = silverAlpha) else drawRect(Color.White, alpha = 0.10f)
@@ -246,17 +253,17 @@ fun GlassClock(
 }
 
 /**
- * Clips [block] to [mask] with an ANTI-ALIASED edge. Canvas.clipPath is hard (1-bit) on most GPUs, which is what made
- * the diagonal and curved parts of the digits (the flag of the "1", the bowls of 3 / 6 / 8 / 9) look stair-stepped. Here the
- * glass is drawn into a layer and the layer is cut with the path's own smooth coverage (DstIn), so the edge gets the
- * ordinary sub-pixel falloff: crisper and cleaner, with no outline added.
+ * Clips [block] to the digits with an ANTI-ALIASED edge. Canvas.clipPath is hard (1-bit), which is what made the diagonal and
+ * curved parts (the flag of the "1") stair-stepped. The glass is drawn into a layer, then EVERYTHING OUTSIDE the digits is erased
+ * with [outside] (the digits' path inverted, blend Clear). Edge pixels lose only their uncovered share, so they keep smooth
+ * sub-pixel coverage. No outline is added and nothing outside the digits stays visible.
  */
-private inline fun DrawScope.aaClip(mask: androidx.compose.ui.graphics.Path, crossinline block: DrawScope.() -> Unit) {
+private inline fun DrawScope.aaClip(outside: androidx.compose.ui.graphics.Path, crossinline block: DrawScope.() -> Unit) {
     val scope = this
     drawIntoCanvas { canvas ->
         canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, scope.size.width, scope.size.height), androidx.compose.ui.graphics.Paint())
         scope.block()
-        scope.drawPath(mask, Color.Black, blendMode = BlendMode.DstIn)
+        scope.drawPath(outside, Color.Black, blendMode = BlendMode.Clear)
         canvas.restore()
     }
 }
@@ -326,6 +333,7 @@ private data class ReliefKey(
 private class ClockReliefCache {
     var key: ReliefKey? = null
     var clip: androidx.compose.ui.graphics.Path? = null
+    var inverse: androidx.compose.ui.graphics.Path? = null
     var relief: ImageBitmap? = null
     var effect: android.graphics.RenderEffect? = null
     var blur: android.graphics.RenderEffect? = null
