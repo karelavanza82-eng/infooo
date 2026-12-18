@@ -446,7 +446,7 @@ internal fun RoundGlassButton(icon: Int, lit: Boolean, onClick: () -> Unit) {
             // remain clearly visible even on a pale wallpaper.
             .wallpaperGlass(
                 CircleShape,
-                tint = Color.White.copy(alpha = if (lit) 0.22f else 0.07f),
+                tint = if (lit) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.10f), // same glass tint as the music card
                 border = Color.White.copy(alpha = 0.34f),
             )
             .clickable(onClick = onClick),

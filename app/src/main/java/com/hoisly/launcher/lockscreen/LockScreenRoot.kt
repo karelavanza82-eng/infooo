@@ -790,9 +790,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 artAlpha = 1f - musicT.value,
                                 onArtBounds = { r -> if (!cardShown && musicT.value == 0f && r != musicArtBounds) musicArtBounds = r },
                                 onOpenFull = { musicFull = true },
-                                expanded = expanded,
-                                canExpand = notifications.size > 1,
-                                onExpandedChange = { if (it != expanded) expanded = it },
                             )
                         },
                         onWidgetsBounds = { r -> if (r != widgetsBounds) widgetsBounds = r },

@@ -1,6 +1,10 @@
 package com.hoisly.launcher.lockscreen
 
 import androidx.compose.runtime.MutableFloatState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import com.hoisly.launcher.controlcenter.NotifListener
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateDecay
@@ -194,6 +198,7 @@ fun LockFeed(
                             n,
                             compact = compact,
                             onClick = if (i < 3) ({ if (spreadNow() < 0.5f && notifications.size > 1) onExpandedChange(true) else openFromLock(n.contentIntent) }) else null,
+                            onDismiss = if (n.clearable) ({ NotifListener.instance?.dismiss(n) }) else null,
                             // Text fades in only after the one-line peek label has faded out: never both at once.
                             contentAlpha = {
                                 val open = if (i == 0) 1f else ((spreadNow() - 0.25f) / 0.35f).coerceIn(0f, 1f)
@@ -297,7 +302,7 @@ private fun PeekLabel(n: NotifItem, modifier: Modifier) {
 }
 
 @Composable
-fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, extraCount: Int = 0, compact: Boolean = false, contentAlpha: () -> Float = { 1f }) {
+fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, extraCount: Int = 0, compact: Boolean = false, contentAlpha: () -> Float = { 1f }, onDismiss: (() -> Unit)? = null) {
     val shape = if (compact) RoundedCornerShape(14.dp) else CardShape
     // Compact changes density only. Every notification still uses the shared Hiosly glass
     // renderer, so switching to Liquid never leaves a plain opaque card behind.
@@ -306,8 +311,42 @@ fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: ((
         tint = Color.Black.copy(alpha = if (compact) 0.055f else 0.075f),
         border = Color.White.copy(alpha = if (compact) 0.16f else 0.20f),
     )
+    // Swipe LEFT = delete this notification (lock screen). Only notification cards use it, the music card has no such gesture.
+    val swipe = remember { Animatable(0f) }
+    val swipeScope = rememberCoroutineScope()
+    var cardWidth by remember { mutableIntStateOf(1) }
+    val dismissNow by rememberUpdatedState(onDismiss)
     Row(
-        modifier.fillMaxWidth().then(cardSurface)
+        modifier.fillMaxWidth()
+            .onSizeChanged { cardWidth = it.width.coerceAtLeast(1) }
+            .graphicsLayer {
+                translationX = swipe.value
+                alpha = (1f + swipe.value / cardWidth * 0.9f).coerceIn(0f, 1f)
+            }
+            .then(
+                if (onDismiss == null) Modifier else Modifier.pointerInput(item.key) {
+                    var last = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { last = 0f },
+                        onDragEnd = {
+                            swipeScope.launch {
+                                val gone = swipe.value < -cardWidth * 0.35f || (last < -12f && swipe.value < -cardWidth * 0.12f)
+                                if (gone) {
+                                    swipe.animateTo(-cardWidth.toFloat(), tween(180))
+                                    dismissNow?.invoke()
+                                } else swipe.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 420f))
+                            }
+                        },
+                        onDragCancel = { swipeScope.launch { swipe.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 420f)) } },
+                        onHorizontalDrag = { change, d ->
+                            change.consume()
+                            last = d
+                            swipeScope.launch { swipe.snapTo((swipe.value + d).coerceAtMost(0f)) }
+                        },
+                    )
+                },
+            )
+            .then(cardSurface)
             .clickable { if (onClick != null) onClick() else openFromLock(item.contentIntent) }
             .graphicsLayer { alpha = contentAlpha() }
             .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 9.dp else 14.dp),

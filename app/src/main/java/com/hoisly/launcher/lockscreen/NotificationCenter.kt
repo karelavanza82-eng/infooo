@@ -539,9 +539,8 @@ fun NotificationCenterHost(
     // straight back to the wallpaper the user picked for the Notification Center.
     val hostMedia by MediaRepo.items.collectAsState()
     val playingArt = hostMedia.firstOrNull { it.playing }?.art
-    val musicWallpaper by produceState<ImageBitmap?>(initialValue = null, playingArt) {
-        value = if (playingArt == null) null else withContext(Dispatchers.Default) { runCatching { artToScreenWallpaper(context, playingArt) }.getOrNull() }
-    }
+    // Cheap (a 512 px cover cropped + scaled), so it is done right away instead of on a background thread: no delay on song change.
+    val musicWallpaper = remember(playingArt) { if (playingArt == null) null else runCatching { artToScreenWallpaper(context, playingArt) }.getOrNull() }
     val musicOn = playingArt != null && musicWallpaper != null
     val wallpaper: ImageBitmap? = if (musicOn) musicWallpaper else userWallpaper
     val backdrop = remember { LockBackdropState() }
@@ -553,7 +552,12 @@ fun NotificationCenterHost(
         } else {
             // One CPU blur per wallpaper picture (shared with the lock screen), never again on every Home start / screen-on.
             val liquid = activeGlassMode == GlassMode.Liquid
-            GlassBodyCache.peek(source, liquid) ?: withContext(Dispatchers.Default) { GlassBodyCache.compute(source, liquid) }
+            val cached = GlassBodyCache.peek(source, liquid)
+            if (cached == null) {
+                // Until the new blur is ready the glass samples the NEW sharp picture; before, it kept the old picture's blur (visible delay).
+                backdrop.blurred = null
+                withContext(Dispatchers.Default) { GlassBodyCache.compute(source, liquid) }
+            } else cached
         }
     }
     // Depth effect: the subject of the picture the sheet really shows (its own wallpaper, else Home's) is cut out automatically,

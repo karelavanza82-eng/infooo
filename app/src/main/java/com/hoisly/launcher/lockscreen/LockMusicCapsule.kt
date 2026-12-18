@@ -52,16 +52,16 @@ import com.hoisly.launcher.controlcenter.MediaRepo
 import kotlinx.coroutines.launch
 
 class MusicCardState {
+    /** 0 = capsule at the bottom (default), 1 = the music card sits above the app notifications and the capsule area is empty. */
     val t = Animatable(0f)
-    /** 0 = capsule in place, 1 = capsule slid away to the left (notifications are spread open, its area is empty). */
-    val away = Animatable(0f)
 }
 
 /**
  * Kapsul musik di antara senter dan kamera.
- *  - Geser kapsul ke KIRI: kapsul bergeser keluar dan notifikasi naik (terbuka); area kapsul jadi kosong.
- *  - Geser ke KANAN di area kosong itu: kapsul kembali kecil seperti semula dan notifikasi menutup.
- *  - Ketuk = pemutar besar + lirik.
+ *  - Geser kapsul ke KIRI: kapsul bergeser keluar dan kartu musik muncul di ATAS notifikasi aplikasi. Area kapsul jadi kosong.
+ *  - Geser ke KANAN di area kosong itu: kartu musik kembali jadi kapsul kecil.
+ *  - Ketuk kapsul = pemutar besar + lirik.
+ * Notifikasi aplikasi tidak ikut terbuka; hanya kartu musik yang pindah.
  */
 @Composable
 internal fun LockMusicCapsule(
@@ -70,36 +70,25 @@ internal fun LockMusicCapsule(
     artAlpha: Float,
     onArtBounds: (Rect) -> Unit,
     onOpenFull: () -> Unit,
-    expanded: Boolean = false,
-    canExpand: Boolean = false,
-    onExpandedChange: (Boolean) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val media by rememberUpdatedState(item)
-    val canOpen by rememberUpdatedState(canExpand)
     val shape = RoundedCornerShape(50)
     // iOS-like spring: soft, slightly damped, no bounce overshoot at the end.
     val spec = spring<Float>(dampingRatio = 0.82f, stiffness = 330f)
-    fun settle(to: Float) {
-        val target = if (to >= 1f && !canOpen) 0f else to
-        scope.launch { state.away.animateTo(target, spec) }
-        onExpandedChange(target >= 1f)
-    }
-    // Follows the notification spread when it is opened / closed some other way (tap on the stack, swipe on the list).
-    LaunchedEffect(expanded) { state.away.animateTo(if (expanded) 1f else 0f, spec) }
+    fun settle(to: Float) { scope.launch { state.t.animateTo(to, spec) } }
     Box(
         Modifier.fillMaxWidth().height(52.dp).pointerInput(Unit) {
             var last = 0f
             detectHorizontalDragGestures(
                 onDragStart = { last = 0f },
-                onDragEnd = { settle(if (last < -3f) 1f else if (last > 3f) 0f else if (state.away.value > 0.5f) 1f else 0f) },
-                onDragCancel = { settle(if (state.away.value > 0.5f) 1f else 0f) },
+                onDragEnd = { settle(if (last < -3f) 1f else if (last > 3f) 0f else if (state.t.value > 0.5f) 1f else 0f) },
+                onDragCancel = { settle(if (state.t.value > 0.5f) 1f else 0f) },
                 onHorizontalDrag = { change, d ->
                     change.consume()
                     last = d
-                    // Finger left = capsule leaves, finger right = capsule comes back (resistance when nothing can open).
-                    val k = if (!canOpen && d < 0f) 0.25f else 1f
-                    scope.launch { state.away.snapTo((state.away.value - d * k / size.width.toFloat()).coerceIn(0f, 1f)) }
+                    // Finger left = card comes up, finger right = back to the capsule.
+                    scope.launch { state.t.snapTo((state.t.value - d / size.width.toFloat()).coerceIn(0f, 1f)) }
                 },
             )
         },
@@ -107,8 +96,7 @@ internal fun LockMusicCapsule(
         Row(
             Modifier.fillMaxSize()
                 .graphicsLayer {
-                    val a = state.away.value.coerceIn(0f, 1f)
-                    // Slides out to the left while it shrinks and fades; comes back the same way.
+                    val a = state.t.value.coerceIn(0f, 1f)
                     translationX = -a * size.width * 0.55f
                     val sc = 1f - 0.12f * a
                     scaleX = sc; scaleY = sc
@@ -116,7 +104,7 @@ internal fun LockMusicCapsule(
                 }
                 // Blur / kaca mengikuti setelan Hoisly.
                 .wallpaperGlass(shape, tint = Color.Black.copy(alpha = 0.10f), border = Color.White.copy(alpha = 0.34f))
-                .clickable(enabled = state.away.value < 0.05f) { onOpenFull() }
+                .clickable(enabled = state.t.value < 0.05f) { onOpenFull() }
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
