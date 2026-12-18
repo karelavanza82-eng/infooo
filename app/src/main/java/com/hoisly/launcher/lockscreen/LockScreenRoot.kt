@@ -610,6 +610,14 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     )
                 }
             }
+            // Like the Notification Center: while the sheet is pulled up from the bottom, the wallpaper revealed behind it
+            // (and the whole picture) dims by 15%, growing with the pull.
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    val pulled = maxOf(dragDistance, settle.value)
+                    alpha = (pulled / (unlockThresholdPx * 0.5f)).coerceIn(0f, 1f) * 0.15f
+                }.background(Color.Black),
+            )
             // Real glass plate that only exists while the sheet is pulled up. It sits UNDER the UI sheet and is
             // drawn by the shared Liquid/Frosted renderer, so the curved bottom edge is a thick lens that
             // magnifies and bends the wallpaper (maximum refraction while swiping), and the renderer draws
@@ -646,6 +654,14 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         translationY = -lift
                         shape = sheetShape
                         clip = true
+                        // Unlock exit: ONE fade + shrink for the whole sheet, so the clock, date, notifications and the
+                        // shortcuts / flashlight / camera row all leave at the same moment, never one part before another.
+                        val fx = exitFx.value
+                        if (fx != null && settle.value <= unlockThresholdPx) {
+                            scaleX = fx.contentScale
+                            scaleY = fx.contentScale
+                            alpha = fx.contentAlpha
+                        }
                     }
                     // Faint, thin silhouette line along the curved sides/bottom: only a hint of the edge,
                     // the depth itself comes from the glass plate underneath.
@@ -678,13 +694,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         // The full player owns the screen: nothing of the lock UI shows through its blur.
                         // No fade while swiping: the clock just moves up behind the object.
                         alpha = (1f - musicT.value * 1.6f).coerceIn(0f, 1f)
-                        val fx = exitFx.value
-                        // Already swiped away: no second "fade into the screen" animation.
-                        if (fx != null && settle.value <= unlockThresholdPx) {
-                            scaleX = fx.contentScale
-                            scaleY = fx.contentScale
-                            alpha *= fx.contentAlpha
-                        }
                     },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

@@ -100,7 +100,7 @@ data class LockScreenPreferences(
         preset = LockPreset.from(preset).id,
         ownerName = ownerName.take(MAX_LOCK_TEXT),
         bannerText = bannerText.take(MAX_LOCK_TEXT),
-        clockFont = clockFont.takeIf { it in setOf("original", "antonio", "bebas") } ?: "original",
+        clockFont = "original",
         clockStyle = clockStyle.takeIf { it in setOf("preset", "glass", "minimal") } ?: "preset",
         notificationStyle = notificationStyle.takeIf { it in setOf("glass", "compact") } ?: "glass",
         shortcutApp1 = shortcutApp1.take(200),

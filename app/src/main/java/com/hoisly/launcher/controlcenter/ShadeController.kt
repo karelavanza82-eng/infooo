@@ -1,6 +1,7 @@
 package com.hoisly.launcher.controlcenter
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -42,16 +43,42 @@ class ShadeController(
     val entrance = Animatable(0f)
     private var entranceJob: Job? = null
 
+    /** True while the opening clock is still running (see [openProgress]). */
+    @Volatile private var entranceRunning = false
+
+    /**
+     * Opening progress of the panel. While the entrance clock runs, the panel can never be AHEAD of it, so a fast swipe
+     * no longer makes the panel appear fully at once (only the tiles animating afterwards); everything plays together.
+     * Slower pulls still follow the finger. Once the clock is done (or a close started) it behaves as before.
+     */
+    fun openProgress(fingerProgress: Float): Float =
+        if (entranceRunning) minOf(fingerProgress, entrance.value) else maxOf(fingerProgress, entrance.value)
+
+    /**
+     * Frame-driven (not wall-clock): each frame advances the clock by at most ~18 ms. The first frames of a freshly shown
+     * panel are heavy (compose + blur) and used to eat the animation, so it looked like it only started at the bottom.
+     */
     private fun startEntrance() {
         entranceJob?.cancel()
+        entranceRunning = true
         entranceJob = scope.launch {
             entrance.snapTo(0f)
-            entrance.animateTo(1f, tween(ENTRANCE_MS, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)))
+            val ease = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+            var t = 0f
+            var last = -1L
+            while (t < 1f) {
+                val now = withFrameNanos { it }
+                if (last >= 0L) t += ((now - last) / 1_000_000f).coerceAtMost(18f) / ENTRANCE_MS
+                last = now
+                entrance.snapTo(ease.transform(t.coerceAtMost(1f)))
+            }
+            entranceRunning = false
         }
     }
 
     private fun resetEntrance() {
         entranceJob?.cancel()
+        entranceRunning = false
         entranceJob = scope.launch { entrance.snapTo(0f) }
     }
     private var job: Job? = null
@@ -166,7 +193,7 @@ class ShadeController(
     fun isSettled(): Boolean = !expansion.isRunning && abs(expansion.value - expansion.value.roundToInt()) < 0.001f
 
     private companion object {
-        const val ENTRANCE_MS = 520
+        const val ENTRANCE_MS = 560f
         const val CLOSE_STIFFNESS = 900f
         const val CLOSE_THRESHOLD = 0.02f
     }

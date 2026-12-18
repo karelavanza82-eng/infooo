@@ -438,7 +438,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     val springOvershoot = ((rawExpansion - 1f).coerceIn(0f, 0.10f)) * 0.16f
                                     val landscapeStage = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                                     // Portrait: the entrance clock (started with the pull) keeps the panel moving from frame one.
-                                    val progress = if (landscapeStage) frac(o, 1f, 2f) else maxOf(frac(o, 0f, 1f), controller.entrance.value)
+                                    val progress = if (landscapeStage) frac(o, 1f, 2f) else controller.openProgress(frac(o, 0f, 1f))
                                     // Ease-out on the motion only: the finger still drives `progress` 1:1,
                                     // but the panel glides in and settles softly instead of stopping dead.
                                     val eased = if (ccPrefs.animationStyle == 0) {
@@ -524,7 +524,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     IosStatusRow(
                         Modifier.align(Alignment.TopCenter).width((360f - 56f).u).height(statusBarDp.dp)
                             .graphicsLayer {
-                                val o = maxOf(controller.expansion.value.coerceIn(0f, 1f), controller.entrance.value)
+                                val o = controller.openProgress(controller.expansion.value.coerceIn(0f, 1f))
                                 val eased = 1f - (1f - o) * (1f - o) * (1f - o)
                                 alpha = frac(o, 0f, 0.2f)
                                 translationY = -(1f - eased) * 56f * pxPerU + ccPrefs.offsetY * pxPerU

@@ -56,8 +56,6 @@ import kotlin.math.roundToInt
  */
 private val FONT_CHOICES = listOf(
     "original" to R.font.lock_sf_ui,
-    "antonio" to R.font.lock_antonio,
-    "bebas" to R.font.lock_bebas,
 )
 
 /** Colour choices. null = the default silver glass of the clock; 1..3 are white / grey / black, the rest are hues. */
@@ -109,18 +107,22 @@ internal fun LockClockFontColorPanel(
     onGapDone: () -> Unit,
     onReset: () -> Unit,
     onClose: () -> Unit,
+    /** Which stored colour this panel edits (the lock screen and the Notification Center keep their own). */
+    colorId: String = LOCK_CLOCK_COLOR_ID,
+    /** The "distance from the status bar" slider only exists on the lock screen. */
+    showGap: Boolean = true,
 ) {
     val context = LocalContext.current
     val white = Color.White
-    var selected by remember { mutableIntStateOf(initialColorIndex(WidgetColors.text(LOCK_CLOCK_COLOR_ID))) }
+    var selected by remember { mutableIntStateOf(initialColorIndex(WidgetColors.text(colorId))) }
     var shade by remember { mutableFloatStateOf(0.5f) }
     // After "Atur ulang" the colour is the default again: follow it.
-    val stored = WidgetColors.text(LOCK_CLOCK_COLOR_ID)
+    val stored = WidgetColors.text(colorId)
     LaunchedEffect(stored == null) { if (stored == null && selected != 0) selected = 0 }
 
     fun applyColor(index: Int, s: Float) {
         val base = PALETTE[index]
-        WidgetColors.set(LOCK_CLOCK_COLOR_ID, true, if (base == null) null else shaded(base, s))
+        WidgetColors.set(colorId, true, if (base == null) null else shaded(base, s))
     }
 
     Box(
@@ -178,7 +180,7 @@ internal fun LockClockFontColorPanel(
                             .clickable {
                                 selected = i
                                 applyColor(i, shade)
-                                WidgetColors.save(context, LOCK_CLOCK_COLOR_ID)
+                                WidgetColors.save(context, colorId)
                             }
                             .then(if (sel) Modifier.border(2.dp, white, CircleShape) else Modifier)
                             .padding(5.dp)
@@ -197,8 +199,8 @@ internal fun LockClockFontColorPanel(
                 IosSlider(
                     value = shade,
                     onValueChange = { shade = it; applyColor(selected, it) },
-                    onValueChangeFinished = { WidgetColors.save(context, LOCK_CLOCK_COLOR_ID) },
-                    onValueChangeCancelled = { WidgetColors.save(context, LOCK_CLOCK_COLOR_ID) },
+                    onValueChangeFinished = { WidgetColors.save(context, colorId) },
+                    onValueChangeCancelled = { WidgetColors.save(context, colorId) },
                     valueRange = 0f..1f,
                     color = white.copy(alpha = 0.9f),
                     trackColor = white.copy(alpha = 0.25f),
@@ -206,7 +208,7 @@ internal fun LockClockFontColorPanel(
             }
 
             // Distance of the date + clock block from the top of the screen.
-            Column(Modifier.fillMaxWidth()) {
+            if (showGap) Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Jarak jam dari status bar", color = white.copy(alpha = 0.85f), fontSize = 13.sp)
                     Text("${gap.roundToInt()} dp", color = white.copy(alpha = 0.6f), fontSize = 12.sp)

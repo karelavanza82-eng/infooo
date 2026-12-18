@@ -1276,7 +1276,35 @@ private fun NotificationCenterContent(
                 onWallpaper = { changeWallpaper(it) },
             )
             val target = panel
-            if (target != null) {
+            if (target == LOCK_CLOCK_COLOR_ID) {
+                // Same "Font & Color" sheet as the lock screen (it edits the Notification Center's own colour + look).
+                val ncClockColorId = ncColorId(LOCK_CLOCK_COLOR_ID)
+                LockClockFontColorPanel(
+                    font = "original",
+                    onFont = { f -> NotificationCenterPreferences.update(context) { it.copy(clockFont = f) } },
+                    weight = liveWeight ?: ncLook.clockWeight,
+                    onWeightChange = { liveWeight = it },
+                    onWeightDone = {
+                        val w = liveWeight
+                        if (w != null) NotificationCenterPreferences.update(context) { it.copy(clockWeight = w) }
+                    },
+                    look = ncLook.clockLook,
+                    onLook = { l -> NotificationCenterPreferences.update(context) { it.copy(clockLook = l) } },
+                    gap = 0f,
+                    onGapChange = {},
+                    onGapDone = {},
+                    onReset = {
+                        liveStretch = null
+                        liveWeight = null
+                        WidgetColors.set(ncClockColorId, true, null)
+                        WidgetColors.save(context, ncClockColorId)
+                        NotificationCenterPreferences.update(context) { it.copy(clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f) }
+                    },
+                    onClose = { WidgetColors.save(context, ncClockColorId); panel = null },
+                    colorId = ncClockColorId,
+                    showGap = false,
+                )
+            } else if (target != null) {
                 WidgetColorPanel(
                     forId = ncColorId(target),
                     onClose = { panel = null },

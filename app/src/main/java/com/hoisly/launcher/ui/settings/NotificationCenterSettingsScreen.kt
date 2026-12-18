@@ -302,8 +302,6 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
         item {
             SettingsCard {
                 CheckRow("Font asli Hoisly", nc.clockFont == "original") { edit { it.copy(clockFont = "original") } }
-                CheckRow("Antonio", nc.clockFont == "antonio") { edit { it.copy(clockFont = "antonio") } }
-                CheckRow("Bebas Neue", nc.clockFont == "bebas") { edit { it.copy(clockFont = "bebas") } }
             }
             SectionFooter("Font jam.")
         }
