@@ -170,7 +170,7 @@ fun GlassClock(
                     val bevelWidth = 2.2.dp.toPx()
                     // The glyph path and the relief bitmap do not depend on the colour, so dragging a colour slider
                     // (which redraws this every frame) only repaints the cheap fill below and never rebuilds them.
-                    val key = ReliefKey(live.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod || solidOn, prismalOn, klck, newClock, strokeFix, glassV2)
+                    val key = ReliefKey(live.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod || solidOn, prismalOn, klck, newClock, strokeFix, glassV2, custom == null)
                     if (cache.key != key) {
                         val glyphScaled = Path(live.first).apply {
                             transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) })
@@ -189,7 +189,7 @@ fun GlassClock(
                                 // The relief (rim, shadow, glints) is sized in the new glyphs' design units (digit height 637).
                                 // The font digits are shorter (~450), so rescale to keep the glass look exactly the same.
                                 val unit = if (ownGlyphs) 1f else bounds.height() / CLOCK_DESIGN_HEIGHT
-                                ClockGlassRelief.render(glyph, w, h, pad, (scaleX + scaleY) / 2f * unit)
+                                ClockGlassRelief.render(glyph, w, h, pad, (scaleX + scaleY) / 2f * unit, tinted = custom == null)
                             }
                             klck && !aod && !solidOn -> klckEdgeOverlay(glyph, w, h, pad, 1.4.dp.toPx())
                             else -> bevelOverlay(glyph, w, h, pad, bevelWidth, liquid, b)
@@ -234,6 +234,12 @@ fun GlassClock(
                         startY = 0f, endY = size.height,
                     )
                     val silverAlpha = lerp(0.74f, 0.86f, b)
+                    val bodyBrush = if (custom != null) Brush.verticalGradient(
+                        0f to lerp(custom, Color.White, 0.20f).copy(alpha = 0.97f),
+                        0.5f to custom.copy(alpha = 0.97f),
+                        1f to lerp(custom, Color.Black, 0.16f).copy(alpha = 0.97f),
+                        startY = 0f, endY = size.height,
+                    ) else silverBrush
                     val fbAlpha = LiquidClock.veilFor(ClockGlassParams.clarity).let { if (custom != null) maxOf(it, 0.70f) else it }
                     val fbColor = custom ?: Color(1f, 0.96f, 0.94f)
                     onDrawWithContent {
@@ -301,11 +307,13 @@ fun GlassClock(
                                 if (custom != null) drawRect(custom.copy(alpha = CUSTOM_INK_ALPHA))
                             }
                         }
+                        // A picked colour is the BODY of the digits (solid, bright), the relief (rim, glints, shadow) sits on top of it.
+                        // Before it was a 50 % overlay on the translucent silver, so every colour ended up looking silver.
+                        if (klck && !aod && !glassV2 && custom != null) drawPath(clip, bodyBrush)
                         if (glassV2) {
                             // Liquid glass: veil, tint, bevel light and the Tepi gain are all inside the AGSL pass (LiquidGlassClock.kt).
                         } else drawImage(relief, topLeft = Offset(-pad.toFloat(), -pad.toFloat()))
                         // New clock: a picked colour tints the silver glass (cheap overlay, so the colour slider never rebuilds the relief).
-                        if (newClock && klck && !aod && !glassV2 && custom != null) drawPath(clip, custom.copy(alpha = 0.5f))
                     }
                 }
                 // The numerals themselves are the glass: no rectangular plate is drawn around them. Only a thin
@@ -394,7 +402,7 @@ private const val CUSTOM_INK_ALPHA = 0.68f
 private data class ReliefKey(
     val outline: Path, val w: Int, val h: Int, val sx: Float, val sy: Float, val dx: Float, val dy: Float,
     val liquid: Boolean, val b: Float, val aod: Boolean, val prismal: Boolean = false, val klck: Boolean = false,
-    val newClock: Boolean = false, val strokeFix: Boolean = false, val glassV2: Boolean = false,
+    val newClock: Boolean = false, val strokeFix: Boolean = false, val glassV2: Boolean = false, val tinted: Boolean = true,
 )
 
 private class ClockReliefCache {
@@ -664,7 +672,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 fun LockDate(
     text: String,
     modifier: Modifier = Modifier,
-    fontRes: Int = R.font.hoisly_lock_date,
+    fontRes: Int = R.font.ios_bold_tann,
     lockColor: Boolean = true,
     /** Which stored colour the edit mode of the lock screen changes (Hoisly 3 has its own). */
     colorId: String = com.hoisly.launcher.ui.widgets.LOCK_DATE_COLOR_ID,

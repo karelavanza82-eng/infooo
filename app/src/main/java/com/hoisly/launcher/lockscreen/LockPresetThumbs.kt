@@ -66,10 +66,10 @@ internal fun LockPresetThumb(
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.16f), 0.3f to Color.Transparent, 0.72f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.3f))))
         val k = w / 390f
         val dateY = if (preset == LockPreset.HOISLY_2 && p.clockGapDp >= 0f) k * p.clockGapDp
-        else if (preset == LockPreset.HOISLY_2) h * 0.062f + k * p.clockOffsetY else h * 0.062f
+        else if (preset == LockPreset.HOISLY_2) h * 0.062f + k * p.clockOffsetY else if (preset == LockPreset.IOS_GLASS && p.clockGapDp >= 0f) k * p.clockGapDp else h * 0.062f
         if (p.showDate && preset != LockPreset.HOISLY_3) Text(
             dateText, color = Color.White.copy(alpha = 0.74f), maxLines = 1,
-            style = TextStyle(fontSize = with(LocalDensity.current) { (w * 0.05f).toSp() }, textAlign = TextAlign.Center),
+            style = TextStyle(fontFamily = remember { androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.ios_bold_tann)) }, fontSize = with(LocalDensity.current) { (w * 0.05f).toSp() }, textAlign = TextAlign.Center),
             modifier = Modifier.fillMaxWidth().offset(y = dateY),
         )
         // The widgets of THIS preset, with live data: the same slots and the same drawing the real lock screen uses.
@@ -101,14 +101,36 @@ internal fun LockPresetThumb(
 private fun androidx.compose.foundation.layout.BoxScope.HorizontalThumb(
     clock: ClockParts, w: Dp, h: Dp, p: LockScreenPreferences, subject: ImageBitmap?, slots: List<LockSlot>, live: LockLive,
 ) {
+    // The SAME clock as the real lock screen: real time, the user's font / thickness / stretch / colour, the silver look,
+    // sized and placed with the same rules (ink fitted into the base box, hanging under the date).
+    val font = when (p.clockFont) {
+        "sf" -> R.font.lock_sf_ui
+        "rothe" -> R.font.lock_rothefight
+        "disclaimer" -> R.font.lock_disclaimer
+        "hy" -> R.font.lock_hywenhei
+        "antonio" -> R.font.lock_antonio
+        "bebas" -> R.font.lock_bebas
+        else -> R.font.hoisly_lock_clock
+    }
+    val ink = rememberClockInk(clock.text, font, p.clockWeight)
+    val wPx = w.value
+    val hPx = h.value
+    val size = LockClockLayout.size(
+        wPx * 0.96f, hPx * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f, ink.first, ink.second,
+        p.clockStretchX, p.clockStretchY, wPx, hPx * 0.62f,
+    )
+    val kk = w / 390f
+    val dateTop = if (p.clockGapDp >= 0f) kk * p.clockGapDp else h * 0.062f
     GlassClock(
-        clock.text, 0.35f,
-        Modifier.align(Alignment.TopCenter).offset(y = h * 0.105f).size(w * 0.94f, h * 0.37f).alpha(0.85f),
-        stretch = true, aod = true,
+        clock.text, p.clockBrightness,
+        Modifier.align(Alignment.TopCenter).offset(y = dateTop + kk * 32f).size(size.first.dp, size.second.dp),
+        fontRes = font,
+        tint = WidgetColors.text(LOCK_CLOCK_COLOR_ID) ?: lockClockTint(p.clockTint),
+        weight = p.clockWeight, stretch = true, klck = true,
     )
     if (p.clockDepth && subject != null) Image(subject, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     val k = w / 390f
-    ThumbSlots(slots, live, SlotLayout.ROW, w, x = w * 0.056f, y = h - k * 200f, widthDp = 390f - 44f)
+    ThumbSlots(slots, live, SlotLayout.ROW, w, x = w * 0.056f, y = h - k * 152f, widthDp = 390f - 44f)
 }
 
 /** The real [LockSlotsBlock], laid out on the 390 dp lock screen and scaled down to the card. */

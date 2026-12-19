@@ -791,14 +791,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             scaleY = 1f - 0.035f * t
                         }.onGloballyPositioned { c ->
                             val r = c.boundsInRoot(); if (r != dateBounds) dateBounds = r
-                        }, fontRes = if (h3) R.font.ios_sf_bold else when (prefs.clockFont) {
-                            "sf" -> R.font.lock_sf_ui
-                            "rothe" -> R.font.lock_rothefight
-                            "disclaimer" -> R.font.lock_disclaimer
-                            "hy" -> R.font.lock_hywenhei
-                            "antonio", "bebas" -> R.font.lock_sf_ui
-                            else -> R.font.hoisly_lock_date
-                        },
+                        }, fontRes = if (h3) R.font.ios_sf_bold else R.font.ios_bold_tann,
                         colorId = if (h3) LOCK_H3_DATE_COLOR_ID else LOCK_DATE_COLOR_ID,
                         defaultColor = if (h3) Hoisly3Layout.SILVER else Color.White.copy(alpha = 0.74f),
                         fontWeight = if (h3) FontWeight.Bold else null,

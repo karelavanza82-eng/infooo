@@ -20,9 +20,9 @@ import android.graphics.Shader
  */
 internal object ClockGlassRelief {
     // GlassStyle.CLOCK dari HoislyLockScreen
-    private const val TINT_TOP = 215
-    private const val TINT_MID = 122
-    private const val TINT_BOTTOM = 52
+    private const val TINT_TOP = 238
+    private const val TINT_MID = 168
+    private const val TINT_BOTTOM = 100
     private const val RIM_TOP = 170
     private const val RIM_MID = 75
     private const val RIM_BOTTOM = 120
@@ -90,7 +90,7 @@ internal object ClockGlassRelief {
      * @param glyph bentuk jam dalam px, relatif terhadap kotak jam
      * @param u px per satuan desain
      */
-    fun render(glyph: Path, w: Int, h: Int, pad: Int, u: Float): Bitmap {
+    fun render(glyph: Path, w: Int, h: Int, pad: Int, u: Float, tinted: Boolean = true): Bitmap {
         val bmp = Bitmap.createBitmap(w + 2 * pad, h + 2 * pad, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.translate(pad.toFloat(), pad.toFloat())
@@ -102,23 +102,33 @@ internal object ClockGlassRelief {
         p.color = black(DROP_SHADOW); p.maskFilter = BlurMaskFilter((9f * u).coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
         c.drawPath(glyph, p); c.restore(); p.maskFilter = null
 
-        // 2. gradien permukaan silver
-        p.shader = vertical(b, TINT_TOP, TINT_MID, TINT_BOTTOM)
-        c.drawPath(glyph, p)
+        if (tinted) {
+            // 2. gradien permukaan silver
+            p.shader = vertical(b, TINT_TOP, TINT_MID, TINT_BOTTOM)
+            c.drawPath(glyph, p)
 
-        // 3. cahaya sudut kiri atas, sedikit kehijauan seperti pantulan wallpaper
-        p.shader = RadialGradient(
-            b.left + 60f * u, b.top + 30f * u, 250f * u,
-            intArrayOf(white(CORNER_LIGHT), white(CORNER_LIGHT * 2 / 3), Color.argb(0, 190, 255, 248)),
-            floatArrayOf(0f, .35f, 1f), Shader.TileMode.CLAMP,
-        )
-        c.drawPath(glyph, p)
-        p.shader = RadialGradient(
-            b.left, b.top + 90f * u, 200f * u,
-            intArrayOf(Color.argb(150, 90, 215, 200), Color.argb(0, 90, 215, 200)),
-            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP,
-        )
-        c.drawPath(glyph, p)
+            // 3. cahaya sudut kiri atas, sedikit kehijauan seperti pantulan wallpaper
+            p.shader = RadialGradient(
+                b.left + 60f * u, b.top + 30f * u, 250f * u,
+                intArrayOf(white(CORNER_LIGHT), white(CORNER_LIGHT * 2 / 3), Color.argb(0, 190, 255, 248)),
+                floatArrayOf(0f, .35f, 1f), Shader.TileMode.CLAMP,
+            )
+            c.drawPath(glyph, p)
+            p.shader = RadialGradient(
+                b.left, b.top + 90f * u, 200f * u,
+                intArrayOf(Color.argb(150, 90, 215, 200), Color.argb(0, 90, 215, 200)),
+                floatArrayOf(0f, 1f), Shader.TileMode.CLAMP,
+            )
+            c.drawPath(glyph, p)
+        } else {
+            // A picked colour paints the body itself (GlassClock); only a soft white corner light is kept, no silver or green tint.
+            p.shader = RadialGradient(
+                b.left + 60f * u, b.top + 30f * u, 250f * u,
+                intArrayOf(white(110), white(50), white(0)),
+                floatArrayOf(0f, .35f, 1f), Shader.TileMode.CLAMP,
+            )
+            c.drawPath(glyph, p)
+        }
 
         // 4. refleksi lingkungan miring
         p.shader = LinearGradient(

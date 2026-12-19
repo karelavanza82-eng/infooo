@@ -67,7 +67,7 @@ private val PICKED_WHITE = Color(0xFFFEFEFE)
 /** Colour choices. null = the default silver glass of the clock; 1..3 are white / grey / black, the rest are hues. */
 private val PALETTE: List<Color?> = listOf(
     null,
-    PICKED_WHITE, Color(0xFF8E8E93), Color.Black,
+    PICKED_WHITE, Color(0xFFBFBFC4), Color.Black,
     Color(0xFFFF3B30), Color(0xFFFF6B3D), Color(0xFFFF9500), Color(0xFFFFCC00), Color(0xFFC6E03A), Color(0xFF34C759),
     Color(0xFF00C7A0), Color(0xFF30D5C8), Color(0xFF32ADE6), Color(0xFF4FA3F0), Color(0xFF007AFF), Color(0xFF5856D6),
     Color(0xFF7A7CEB), Color(0xFFAF52DE), Color(0xFFC77DF0), Color(0xFFFF2D9B), Color(0xFFFF6FB5), Color(0xFFFF8FA3),
@@ -207,6 +207,10 @@ internal fun LockClockFontColorPanel(
             }
 
             // Dark / light of the picked colour.
+            if (selected != 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Gelap", color = white.copy(alpha = 0.7f), fontSize = 12.sp)
+                Text("Terang", color = white.copy(alpha = 0.7f), fontSize = 12.sp)
+            }
             if (selected != 0) {
                 IosSlider(
                     value = shade,

@@ -9,3 +9,6 @@
 - v116: jam HANYA Silver (mode Kaca, tombol Kaca/Silver, slider Transparansi/Tepi/Refraksi dihapus dari panel; clockLook dipaksa "silver").
 - Slider gelap/terang: putih pilihan tidak lagi dianggap "default" (sebelumnya sisi kanan slider jadi gelap).
 - Swipe unlock tanpa PIN: unlock sistem dimulai langsung bersamaan dengan slide (slide 220 -> 150 ms), bukan setelah slide.
+- v117: warna jam = badan solid cerah (bukan overlay 50% di atas silver); putih jauh lebih cerah; abu-abu lebih terang; silver bawaan lebih cerah; label Gelap/Terang di slider.
+- Thumbnail Hoisly 1 meniru lockscreen asli (jam real-time dengan font/ketebalan/warna/stretch, posisi widget turun ke posisi asli).
+- Tanggal pakai font iOS Bold TANN (sama dengan font Dev widget).
