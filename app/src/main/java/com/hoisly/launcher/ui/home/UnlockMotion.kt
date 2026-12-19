@@ -95,7 +95,7 @@ object UnlockMotion {
     private const val LOCK_MS = 120
 
     /** Length of the Home half in seconds; the progress value runs 0..1 linearly over it. */
-    const val HOME_TOTAL_S = 0.75f
+    const val HOME_TOTAL_S = 0.92f
 
     private const val LOCK_WALLPAPER_ZOOM = 0.12f
     private const val LOCK_CONTENT_SHRINK = 0.08f
@@ -178,24 +178,42 @@ object UnlockMotion {
     // back slowly (a long soft tail), and the top row dips later and lands last. One curve per screen height:
     // top row (y ~ 0.16), middle (y ~ 0.39) and lower rows (y ~ 0.77); in between they are blended.
     private const val KEY_DT = 1f / 30f
-    private val ROW_MID = floatArrayOf(3.9f, 1.60f, 1.16f, 0.98f, 0.90f, 0.87f, 0.88f, 0.90f, 0.93f, 0.96f, 0.98f, 1.0f, 1f, 1f, 1f, 1f)
+    // The last keyframes decay slowly to 1 (0.99 -> 0.997 -> 1.0) instead of stopping at 1.0 in full motion: with the slowest
+    // icons (top row, outer columns, stretched ~1.9x) the old ending made them stop dead ("tek"); now they ease in.
+    private val ROW_MID = floatArrayOf(3.9f, 1.60f, 1.16f, 0.98f, 0.90f, 0.87f, 0.88f, 0.90f, 0.93f, 0.955f, 0.975f, 0.990f, 0.997f, 1.0f, 1f, 1f)
 
-    // Measured per column too: icons at the SIDES start about one frame later than the inner ones (in every row) and
-    // the rows above and below the middle play the SAME curve slower (top row lands at ~0.65-0.7 s, the middle at
-    // 0.37 s, the lower rows at ~0.43-0.53 s), the outer top icons being the slowest of all.
-    private const val H_DELAY_S = 0.044f      // x |dx| (0 = centre column, 0.75 = outer column) = ~0.033 s at the sides
-    private const val STRETCH_TOP = 0.35f     // extra time factor of the top row (y ~ 0.16) over the middle
-    private const val STRETCH_LOW = 0.15f     // ... of the lowest row (y ~ 0.77)
-    private const val STRETCH_SIDE = 0.45f    // x |dx| x row weight: outer icons of the top/lower rows are slower again
-    private const val MID_Y = 0.39f
+    // Every one of the 24 icons of the reference was tracked on its own (its scale in each frame, fitted to ROW_MID by a
+    // start delay d and a time factor k: k > 1 plays the curve slower). The grid is symmetric left/right, but the rows
+    // are NOT alike, and the outer columns (1 and 4) differ from the inner ones (2 and 3) differently in every row:
+    //   row 1 (top)  inner d .012 k 1.82 | outer d .047 k 1.92  -> the very last to land (0.62 s / 0.75 s)
+    //   row 2        inner d .020 k 1.04 | outer d .020 k 1.32
+    //   row 3        inner d 0    k 1.00 | outer d .045 k 1.35  -> middle columns are the fastest; the outer ones are made CLEARLY visible (about 0.15 s later; the video itself only shows ~0.03 s)
+    //   rows 4, 5, 6 (the low rows) all animate exactly like the bottom row: inner d .025 k 1.08 | outer d .035 k 1.30
+    // So the outer top icons and the outer bottom icons do NOT move together: the top ones are far slower.
+    private val ROW_Y = floatArrayOf(0.0872f, 0.2198f, 0.3537f, 0.4863f, 0.6181f, 0.7521f)
+    private val D_IN = floatArrayOf(0.012f, 0.020f, 0.000f, 0.025f, 0.025f, 0.025f)
+    private val D_OUT = floatArrayOf(0.047f, 0.020f, 0.045f, 0.035f, 0.035f, 0.035f)
+    private val K_IN = floatArrayOf(1.82f, 1.04f, 1.00f, 1.08f, 1.08f, 1.08f)
+    private val K_OUT = floatArrayOf(1.92f, 1.32f, 1.35f, 1.30f, 1.30f, 1.30f)
 
-    /** Time factor of an element (1 = the middle row): > 1 plays the same curve slower. */
-    private fun stretchFor(yNorm: Float, dxNorm: Float): Float {
-        val v = if (yNorm < MID_Y) STRETCH_TOP * ((MID_Y - yNorm) / 0.23f).coerceIn(0f, 1.3f)
-                else STRETCH_LOW * ((yNorm - MID_Y) / 0.38f).coerceIn(0f, 1.3f)
-        val w = (kotlin.math.abs(yNorm - MID_Y) / 0.3f).coerceIn(0f, 1f)
-        return 1f + v + STRETCH_SIDE * kotlin.math.abs(dxNorm) * w
+    private fun pick(inner: FloatArray, outer: FloatArray, yNorm: Float, dxNorm: Float): Float {
+        // 0 = inner column (|dx| .25), 1 = outer column (|dx| .75)
+        val o = ((kotlin.math.abs(dxNorm) - 0.25f) / 0.5f).coerceIn(0f, 1f)
+        fun at(i: Int) = inner[i] + (outer[i] - inner[i]) * o
+        if (yNorm <= ROW_Y[0]) return at(0)
+        for (i in 1 until ROW_Y.size) {
+            if (yNorm <= ROW_Y[i]) {
+                val t = (yNorm - ROW_Y[i - 1]) / (ROW_Y[i] - ROW_Y[i - 1])
+                return at(i - 1) + (at(i) - at(i - 1)) * t
+            }
+        }
+        return at(ROW_Y.size - 1)
     }
+
+    /** Start delay (s) of an icon at [yNorm] (0 = top .. 1 = bottom) in the column at [dxNorm] (-1..1 from the centre). */
+    fun delayFor(yNorm: Float, dxNorm: Float): Float = pick(D_IN, D_OUT, yNorm, dxNorm)
+
+    private fun stretchFor(yNorm: Float, dxNorm: Float): Float = pick(K_IN, K_OUT, yNorm, dxNorm)
 
     /** Catmull-Rom through the keyframes in log space (a zoom is multiplicative), so the fast first drop stays smooth. */
     private fun sampleRow(row: FloatArray, sec: Float): Float {
@@ -214,7 +232,7 @@ object UnlockMotion {
 
     /** Zoom of an element at [yNorm] (0 = top .. 1 = bottom) and [dxNorm] (-1..1 from the centre column) [sec] s after its own start. */
     fun zoomAt(sec: Float, yNorm: Float, dxNorm: Float): Float =
-        sampleRow(ROW_MID, sec / stretchFor(yNorm, dxNorm))
+        sampleRow(ROW_MID, sec / stretchFor(yNorm, dxNorm))  // [sec] already has the element's own delay taken off
 
     /** Seconds into the Home half for a linear [progress] 0..1. */
     fun homeSeconds(progress: Float): Float = unit(progress) * HOME_TOTAL_S
@@ -236,7 +254,7 @@ object UnlockMotion {
         // Own start time: icons at the sides of the screen start a little later than the ones in the middle columns
         // (measured: about one frame at the outer columns), widgets a little later again.
         val dx = (centerX - rootWidth / 2f) / (rootWidth / 2f)
-        val delay = H_DELAY_S * kotlin.math.abs(dx) + if (isWidget) WIDGET_DELAY_S else 0f
+        val delay = delayFor(centerY / rootHeight, dx) + if (isWidget) WIDGET_DELAY_S else 0f
         val sec = (homeSeconds(progress) - delay).coerceAtLeast(0f)
         val scale = zoomAt(sec, centerY / rootHeight, dx)
         return UnlockElementFx(
