@@ -321,6 +321,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     // Only the clock can be customised for now: its size (finger drag on the corner handle), thickness and colour.
     var editMode by remember { mutableStateOf(false) }
     var stockOpen by remember { mutableStateOf(false) }
+    var stockTarget by remember { mutableStateOf(0) }
     // Hold the lock screen: the Hoisly 1 / Hoisly 2 picker.
     var presetPickerOpen by remember { mutableStateOf(false) }
     // Hoisly 2: real height (px) of the space between the date and the bottom controls, which the stacked clock fills.
@@ -942,7 +943,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         shortcutApp2 = prefs.shortcutApp2,
                         showBattery = prefs.showWidgets && !stacked,
                         showWidgetSlots = preset == LockPreset.IOS_GLASS,
-                        onWidgetSlot = { stockOpen = true },
+                        onWidgetSlot = { slot -> stockTarget = slot; stockOpen = true },
                         showShortcuts = !stacked,
                         widgetKind = prefs.lockWidgetKind,
                         editing = editMode,
@@ -978,7 +979,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // as soon as the sheet is pulled up and during the unlock animation, so it never follows the swipe.
             // Hoisly 2: the side widgets (device battery, Spotify, TikTok shortcuts) were removed on purpose.
             LockMusicFull(musicT.value, media, musicArtBounds, clock.text, dateText, onClose = { musicFull = false }, modifier = Modifier.fillMaxSize())
-            if (stockOpen && preset == LockPreset.IOS_GLASS) LockWidgetStockSheet(onClose = { stockOpen = false })
+            if (stockOpen && preset == LockPreset.IOS_GLASS) LockWidgetStockSheet(target = stockTarget, onClose = { stockOpen = false })
             if (presetPickerOpen && !editMode) {
                 LockPresetPicker(
                     current = preset, wallpaper = wallpaper, clock = clock, dateText = dateText,
