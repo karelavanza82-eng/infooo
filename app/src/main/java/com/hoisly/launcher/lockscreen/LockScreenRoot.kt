@@ -588,7 +588,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // Clock geometry. Default (stretch 1 x 1) = exactly the old look: the font's digits fitted into the default box.
             // The finger-resize stretches that ink in width / height; the thickness only changes the strokes of the same font.
             val clockDensity = LocalDensity.current
-            val clockFontRes = R.font.lock_sf_ui
+            val clockFontRes = if (h3) R.font.ios_sf_bold else when (prefs.clockFont) {
+                "sf" -> R.font.lock_sf_ui
+                "rothe" -> R.font.lock_rothefight
+                "disclaimer" -> R.font.lock_disclaimer
+                "hy" -> R.font.lock_hywenhei
+                "antonio" -> R.font.lock_antonio
+                "bebas" -> R.font.lock_bebas
+                else -> R.font.hoisly_lock_clock
+            }
             val clockWeight = liveWeight ?: prefs.clockWeight
             val clockStretch = liveStretch ?: (prefs.clockStretchX to prefs.clockStretchY)
             // 24-hour format with a two-digit hour (01:55), as the lock screen clock already is.
@@ -854,7 +862,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 scaleY = 1f - 0.045f * t
                             }
                                 .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
-                            fontRes = R.font.lock_sf_ui,
+                            fontRes = when (prefs.clockFont) {
+                                "sf" -> R.font.lock_sf_ui
+                                "rothe" -> R.font.lock_rothefight
+                                "disclaimer" -> R.font.lock_disclaimer
+                                "hy" -> R.font.lock_hywenhei
+                                "antonio" -> R.font.lock_antonio
+                                "bebas" -> R.font.lock_bebas
+                                else -> R.font.hoisly_lock_clock
+                            },
                             tint = lockClockTint(prefs.clockTint),
                         )
                     } else {

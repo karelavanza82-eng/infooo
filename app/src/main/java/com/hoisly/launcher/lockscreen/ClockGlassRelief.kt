@@ -12,23 +12,38 @@ import android.graphics.RectF
 import android.graphics.Shader
 
 /**
- * Raised clear/silver glass clock material.
+ * Jam terbaru (source HoislyLockScreen): digit dari glyph path sendiri ([ClockGlyph]) dengan material kaca silver
+ * (gradien permukaan, cahaya sudut kiri atas kehijauan, refleksi miring, garis tepi, kilau atas/bawah).
  *
- * The digit silhouette is kept separate from the material: the same glyph path is used for
- * the fill, the offset body, the inner bevel and the specular rim. This avoids the "hollow
- * outline" appearance produced when only a transparent stroke is drawn around the digits.
+ * Pembiasan wallpaper tetap dikerjakan lensa Prismal di GlassClock; objek ini hanya membuat bentuk digit
+ * dan lapisan relief kaca (bitmap transparan) yang digambar di atasnya.
  */
 internal object ClockGlassRelief {
+    // GlassStyle.CLOCK dari HoislyLockScreen
+    private const val TINT_TOP = 215
+    private const val TINT_MID = 122
+    private const val TINT_BOTTOM = 52
+    private const val RIM_TOP = 170
+    private const val RIM_MID = 75
+    private const val RIM_BOTTOM = 120
+    private const val REFLECTION = 38
+    private const val DROP_SHADOW = 80
+    private const val CORNER_LIGHT = 225
+
+    // Tata letak glyph (satuan desain): lebar digit 119, jarak antar digit 26, titik dua di tengah celah 84.
     private const val DIGIT_GAP = 26f
     private const val COLON_HALF_GAP = 42f
     private const val COLON_R = 22f
     private val COLON_Y = floatArrayOf(185f, 451f)
+
+    // Ketebalan weight: dikali ukuran stroke baru (36.5) terhadap stroke font lama (~22).
     private const val BOLD_HALF_STROKE = 21.5f
     private const val THIN_HALF_STROKE = 13f
 
     private fun white(a: Int) = Color.argb(a.coerceIn(0, 255), 255, 255, 255)
     private fun black(a: Int) = Color.argb(a.coerceIn(0, 255), 0, 0, 0)
 
+    /** Bentuk jam dari [text] ("01:55", "01", "55", ...) dalam satuan desain, plus batas tintanya. */
     fun outline(text: String, weight: Float): Pair<Path, RectF> {
         val all = Path()
         var x = 0f
@@ -66,136 +81,73 @@ internal object ClockGlassRelief {
     }
 
     private fun vertical(b: RectF, top: Int, mid: Int, bottom: Int) = LinearGradient(
-        0f, b.top, 0f, b.bottom,
-        intArrayOf(white(top), white(mid), white(bottom)),
-        floatArrayOf(0f, .48f, 1f), Shader.TileMode.CLAMP,
+        0f, b.top, 0f, b.bottom, intArrayOf(white(top), white(mid), white(bottom)),
+        floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP,
     )
 
     /**
-     * Multi-layer glass relief. [glyph] is already transformed into screen pixels.
-     * The offset silhouette supplies physical thickness; opposing bevel strips provide
-     * top-left light and bottom-right shade; the body remains translucent rather than hollow.
+     * Lapisan relief kaca, [pad] px lebih besar di semua sisi supaya bayangan tidak terpotong.
+     * @param glyph bentuk jam dalam px, relatif terhadap kotak jam
+     * @param u px per satuan desain
      */
     fun render(glyph: Path, w: Int, h: Int, pad: Int, u: Float): Bitmap {
         val bmp = Bitmap.createBitmap(w + 2 * pad, h + 2 * pad, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.translate(pad.toFloat(), pad.toFloat())
         val b = RectF().also { glyph.computeBounds(it, true) }
-        val unit = u.coerceAtLeast(0.35f)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            strokeJoin = Paint.Join.ROUND
-            strokeCap = Paint.Cap.ROUND
-        }
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        // 1. Soft cast shadow, kept outside the actual glass silhouette.
-        c.save()
-        c.clipOutPath(glyph)
-        c.save()
-        c.translate(0f, 3.4f * unit)
-        p.style = Paint.Style.FILL
-        p.color = black(118)
-        p.maskFilter = BlurMaskFilter((7.5f * unit).coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
-        c.drawPath(glyph, p)
-        c.restore()
-        c.restore()
-        p.maskFilter = null
+        // 1. bayangan ambient, hanya di luar kaca
+        c.save(); c.clipOutPath(glyph); c.translate(0f, 7f * u)
+        p.color = black(DROP_SHADOW); p.maskFilter = BlurMaskFilter((9f * u).coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
+        c.drawPath(glyph, p); c.restore(); p.maskFilter = null
 
-        // 2. Visible glass thickness: a small darkened extrusion on the lower-right edge.
-        val extruded = Path(glyph).apply { offset(2.2f * unit, 3.0f * unit) }
-        val thickness = Path().apply {
-            op(extruded, glyph, Path.Op.DIFFERENCE)
-        }
-        p.style = Paint.Style.FILL
-        p.shader = LinearGradient(
-            b.left, b.top, b.right, b.bottom,
-            intArrayOf(Color.argb(178, 30, 38, 48), Color.argb(112, 78, 88, 102), Color.argb(28, 255, 255, 255)),
-            floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP,
-        )
-        c.drawPath(thickness, p)
-        p.shader = null
-
-        // 3. Actual translucent body. More than a faint outline: the centre of each digit
-        // carries a restrained silver veil while the wallpaper remains visible underneath.
-        p.style = Paint.Style.FILL
-        p.shader = vertical(b, 218, 164, 105)
+        // 2. gradien permukaan silver
+        p.shader = vertical(b, TINT_TOP, TINT_MID, TINT_BOTTOM)
         c.drawPath(glyph, p)
 
-        // 4. Broad reflected sky/light, clipped to the glass surface.
-        c.save()
-        c.clipPath(glyph)
-        p.shader = LinearGradient(
-            b.left, b.top, b.right * .82f, b.bottom * .72f,
-            intArrayOf(
-                Color.argb(112, 255, 255, 255),
-                Color.argb(48, 226, 241, 255),
-                Color.argb(12, 255, 255, 255),
-                Color.argb(58, 255, 255, 255),
-                Color.argb(8, 255, 255, 255),
-            ),
-            floatArrayOf(0f, .20f, .43f, .72f, 1f), Shader.TileMode.CLAMP,
-        )
-        c.drawRect(b, p)
+        // 3. cahaya sudut kiri atas, sedikit kehijauan seperti pantulan wallpaper
         p.shader = RadialGradient(
-            b.left + b.width() * .19f, b.top + b.height() * .12f,
-            (b.width() * .48f).coerceAtLeast(1f),
-            intArrayOf(Color.argb(105, 255, 255, 255), Color.argb(24, 235, 247, 255), Color.TRANSPARENT),
-            floatArrayOf(0f, .48f, 1f), Shader.TileMode.CLAMP,
+            b.left + 60f * u, b.top + 30f * u, 250f * u,
+            intArrayOf(white(CORNER_LIGHT), white(CORNER_LIGHT * 2 / 3), Color.argb(0, 190, 255, 248)),
+            floatArrayOf(0f, .35f, 1f), Shader.TileMode.CLAMP,
         )
-        c.drawRect(b, p)
-        c.restore()
-        p.shader = null
+        c.drawPath(glyph, p)
+        p.shader = RadialGradient(
+            b.left, b.top + 90f * u, 200f * u,
+            intArrayOf(Color.argb(150, 90, 215, 200), Color.argb(0, 90, 215, 200)),
+            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP,
+        )
+        c.drawPath(glyph, p)
 
-        // 5. Bevel strips: one bright upper/left edge and one shaded lower/right edge.
-        val shift = 2.0f * unit
-        val downRight = Path(glyph).apply { offset(shift, shift) }
-        val upLeft = Path(glyph).apply { offset(-shift, -shift) }
-        val lightRim = Path().apply { op(glyph, downRight, Path.Op.DIFFERENCE) }
-        val darkRim = Path().apply { op(glyph, upLeft, Path.Op.DIFFERENCE) }
-
-        p.style = Paint.Style.FILL
+        // 4. refleksi lingkungan miring
         p.shader = LinearGradient(
             b.left, b.top, b.right, b.bottom,
-            intArrayOf(Color.argb(235, 255, 255, 255), Color.argb(100, 236, 247, 255), Color.argb(12, 255, 255, 255)),
-            floatArrayOf(0f, .56f, 1f), Shader.TileMode.CLAMP,
+            intArrayOf(white(0), white(REFLECTION), white(0), white(0), white(REFLECTION / 2), white(0)),
+            floatArrayOf(.14f, .24f, .36f, .68f, .80f, .90f), Shader.TileMode.CLAMP,
         )
-        c.drawPath(lightRim, p)
-        p.shader = LinearGradient(
-            b.left, b.top, b.right, b.bottom,
-            intArrayOf(Color.argb(12, 15, 22, 32), Color.argb(82, 36, 46, 60), Color.argb(172, 20, 27, 38)),
-            floatArrayOf(0f, .48f, 1f), Shader.TileMode.CLAMP,
-        )
-        c.drawPath(darkRim, p)
+        c.drawPath(glyph, p)
         p.shader = null
 
-        // 6. Crisp outer contour plus a softer inner highlight, not a uniform cartoon outline.
+        // 5. garis tepi terang
         p.style = Paint.Style.STROKE
-        p.strokeWidth = (1.05f * unit).coerceAtLeast(.7f)
-        p.shader = LinearGradient(
-            b.left, b.top, b.right, b.bottom,
-            intArrayOf(Color.argb(220, 255, 255, 255), Color.argb(82, 238, 246, 255), Color.argb(145, 255, 255, 255)),
-            floatArrayOf(0f, .52f, 1f), Shader.TileMode.CLAMP,
-        )
+        p.color = Color.WHITE; p.strokeWidth = 1.2f * u
+        p.shader = vertical(b, RIM_TOP, RIM_MID, RIM_BOTTOM)
         c.drawPath(glyph, p)
-        p.shader = null
 
-        p.strokeWidth = (2.6f * unit).coerceAtLeast(1f)
-        p.color = Color.argb(74, 255, 255, 255)
-        p.maskFilter = BlurMaskFilter((1.0f * unit).coerceAtLeast(.5f), BlurMaskFilter.Blur.NORMAL)
-        c.drawPath(glyph, p)
-        p.maskFilter = null
-
-        // 7. Small specular catches on the top-left and bottom-right, creating a rounded lens edge.
+        // 6. kilau lembut di tepi atas dan bawah
         p.style = Paint.Style.FILL
-        p.shader = LinearGradient(
-            b.left, b.top, b.right, b.bottom,
-            intArrayOf(Color.argb(190, 255, 255, 255), Color.argb(24, 255, 255, 255), Color.argb(135, 255, 255, 255)),
-            floatArrayOf(0f, .52f, 1f), Shader.TileMode.CLAMP,
-        )
-        val inner = Path().apply {
-            val inset = Path(glyph).apply { offset(0f, 1.0f * unit) }
-            op(glyph, inset, Path.Op.DIFFERENCE)
+        p.color = Color.WHITE
+        p.shader = vertical(b, 105, 120, 60) // bagian bawah lebih redup
+        p.maskFilter = BlurMaskFilter((1.6f * u).coerceAtLeast(0.5f), BlurMaskFilter.Blur.NORMAL)
+        c.save(); c.clipPath(glyph)
+        for (dy in floatArrayOf(2f * u, -2f * u)) {
+            val shifted = Path(glyph).apply { offset(0f, dy) }
+            val glint = Path().apply { op(glyph, shifted, Path.Op.DIFFERENCE) }
+            c.drawPath(glint, p)
         }
-        c.drawPath(inner, p)
+        c.restore()
+        p.maskFilter = null
         p.shader = null
         return bmp
     }

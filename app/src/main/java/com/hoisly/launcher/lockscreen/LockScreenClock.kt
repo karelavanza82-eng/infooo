@@ -56,6 +56,7 @@ import com.hoisly.launcher.R
 import kotlin.math.min
 import android.content.Context
 import android.graphics.Typeface
+import java.util.Locale
 import kotlin.math.roundToInt
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
@@ -84,7 +85,7 @@ fun GlassClock(
     text: String,
     brightness: Float,
     modifier: Modifier = Modifier,
-    fontRes: Int = R.font.lock_sf_ui,
+    fontRes: Int = R.font.hoisly_lock_clock,
     tint: Color = Color.White,
     aod: Boolean = false,
     /** Hoisly 3: flat, solid fill in this colour (no glass, no relief). Unspecified = the normal glass clock. */
@@ -124,15 +125,15 @@ fun GlassClock(
     // the body, the silver stays faintly visible underneath, and the relief (blur, bevel, shadow) is untouched.
     val custom = tint.takeIf { it.isSpecified && it != Color.White }
     val cache = remember { ClockReliefCache() }
-    // One clock typeface only. Keep the stroke-correction path for the selected SF clock when it is stretched.
-    val clockContext = LocalContext.current
+    // Antonio / Bebas Neue: pulling the clock taller must not thicken the horizontal strokes (see [keepBarThickness]).
+    val glassContext = LocalContext.current
     val strokeFix = stretch && isUniformStrokeFont(fontRes)
     val barUnits = remember(typeface) { barThickness(typeface) }
     val silverLook = silver
-    // Always use the raised multi-layer relief renderer for the lock-screen clock.
-    // The old AGSL "clear glass" branch only drew a thin edge overlay and caused the hollow-outline look.
-    val glassV2 = false
-    LaunchedEffect(Unit) { ClockGlassParams.load(clockContext) }
+    // New clear-glass look (SDF bevel + refraction + lighting in one AGSL pass). Only the Kaca look of the KLCK clock, API 33+.
+    // The lock clock is ALWAYS the embossed liquid glass now (the old silver / outline-only looks are gone).
+    val glassV2 = klck && !aod && !solidOn && Build.VERSION.SDK_INT >= 33
+    LaunchedEffect(Unit) { ClockGlassParams.load(glassContext) }
     // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
     // show up as a hard line on the numerals, so inside the clock the rim and refraction are switched off;
     // the bevel below is drawn along the real digit outline instead.
@@ -676,9 +677,9 @@ fun LockDate(
 
 /** Settings of the Kaca clock (editor sliders "Transparansi" and "Tepi", switch "Refraksi"). Persisted, shared by every clock. */
 internal object ClockGlassParams {
-    private const val FILE = "hoisly_clock_glass_v2"
+    private const val FILE = "hoisly_clock_glass_v3"
     /** 1 = fully clear glass, 0 = milky / strongly tinted. */
-    var clarity by mutableFloatStateOf(0.70f)
+    var clarity by mutableFloatStateOf(0.55f)
     /** Extra crisp rim line round the digits (0 = none, the look of the reference). */
     var rim by mutableFloatStateOf(0f)
     var refraction by mutableStateOf(true)
@@ -688,7 +689,7 @@ internal object ClockGlassParams {
         if (loaded) return
         loaded = true
         val sp = c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        clarity = sp.getFloat("clarity", 0.70f)
+        clarity = sp.getFloat("clarity", 0.55f)
         rim = sp.getFloat("rim", 0f)
         refraction = sp.getBoolean("refraction", true)
     }
@@ -721,7 +722,7 @@ private fun edt1d(f: FloatArray, n: Int, d: FloatArray, v: IntArray, z: FloatArr
     }
 }
 
-/** Builds the height map of [glyph] (box pixel coordinates, [w] x [h]). Bevel width = 70 % of the thickest half-stroke. */
+/** Builds the height map of [glyph] (box pixel coordinates, [w] x [h]). Bevel width = 92 % of the thickest half-stroke. */
 internal fun buildGlassHeight(glyph: Path, w: Int, h: Int): GlassHeight {
     val ds = 0.5f
     val pad = 3
@@ -751,7 +752,7 @@ internal fun buildGlassHeight(glyph: Path, w: Int, h: Int): GlassHeight {
     }
     var dmax2 = 0f
     for (i in g.indices) if (g[i] < inf * 0.5f && g[i] > dmax2) dmax2 = g[i]
-    val bevel = (((kotlin.math.sqrt(dmax2) - 0.5f) / ds) * 0.7f).coerceAtLeast(2f)
+    val bevel = (((kotlin.math.sqrt(dmax2) - 0.5f) / ds) * 0.92f).coerceAtLeast(2f)
     val hb = Bitmap.createBitmap(bw, bh, Bitmap.Config.ALPHA_8)
     val hrb = hb.rowBytes
     val out = ByteArray(hrb * bh)
@@ -770,44 +771,61 @@ internal fun buildGlassHeight(glyph: Path, w: Int, h: Int): GlassHeight {
 private const val CLOCK_GLASS_AGSL = """
 uniform shader content;
 uniform shader heightMap;
-uniform float refraction;
+uniform float refraction;   // max offset at the rim, pixels
 uniform float lightGain;
-uniform float slopeStep;
+uniform float slopeStep;    // slope sample distance, pixels
+uniform float chroma;       // 0..1 share of the offset used for the colour split
+
+// Light from the top-left, slightly in front (screen y grows downward).
+const float3 LIGHT = float3(-0.4467, -0.7444, 0.4963);
+const float3 HALF_VEC = float3(-0.2582, -0.4303, 0.8650);
+const float SHADE = 0.06;      // bevel brighten (lit side) / darken (far side)
+const float SPECULAR = 0.45;   // glossy highlight strength
+const float SHININESS = 16.0;  // highlight tightness
+const float FRESNEL = 0.40;    // rim glow strength
+
+float heightAt(float2 p) { return heightMap.eval(p).a; }
+
+half4 lit(half4 color, float3 n, float edge) {
+    float3 rgb = float3(color.rgb);
+    float facing = dot(n, LIGHT) - LIGHT.z;
+    rgb *= 1.0 + SHADE * lightGain * facing;
+    float spec = pow(max(dot(n, HALF_VEC), 0.0), SHININESS) * SPECULAR;
+    float fres = edge * edge * edge * FRESNEL;
+    rgb += (spec + fres) * lightGain * float(color.a);
+    return half4(half3(clamp(rgb, 0.0, 1.0)), color.a);
+}
 
 half4 main(float2 coord) {
-    half4 here = content.eval(coord);
-    float c = heightMap.eval(coord).a;
-    if (c < 0.02) { return here; }
-    // 0 deep inside .. 1 on the outline
+    float c = heightAt(coord);
+    if (c < 0.01) { return content.eval(coord); }
+    // 0 deep inside .. 1 on the outline (alpha 0.5 there)
     float edge = clamp(2.0 * (1.0 - c), 0.0, 1.0);
-    float s = slopeStep;
-    float2 g = float2(
-        heightMap.eval(coord + float2(s, 0.0)).a - heightMap.eval(coord - float2(s, 0.0)).a,
-        heightMap.eval(coord + float2(0.0, s)).a - heightMap.eval(coord - float2(0.0, s)).a);
-    float gl = length(g);
-    float3 n = float3(0.0, 0.0, 1.0);
-    float2 inward = float2(0.0, 0.0);
-    if (gl > 0.0004) {
-        inward = g / gl;
-        float rise = sqrt(max(1.0 - edge * edge, 0.0)) + 0.02;
-        n = normalize(float3(-inward * edge, rise));
+    if (edge <= 0.0) {
+        half4 face = content.eval(coord);
+        float gloss = pow(HALF_VEC.z, SHININESS) * SPECULAR * lightGain;
+        return half4(half3(clamp(float3(face.rgb) + gloss * float(face.a), 0.0, 1.0)), face.a);
     }
-    // refraction: near the rim the wallpaper is taken from further inside, with a hint of colour dispersion
-    float bend = (1.0 - n.z) * refraction;
-    float2 p = coord + inward * bend;
-    half4 col = content.eval(p);
-    float2 sp = inward * bend * 0.12;
-    col.r = content.eval(p + sp).r;
-    col.b = content.eval(p - sp).b;
-    // light from the top-left
-    float3 L = float3(-0.5514, -0.7017, 0.4511);
-    float3 H = float3(-0.3237, -0.4119, 0.8518);
-    float facing = dot(n, L) - L.z;
-    float3 rgb = float3(col.rgb) * (1.0 + 0.10 * lightGain * facing);
-    float spec = pow(max(dot(n, H), 0.0), 18.0) * 0.5;
-    float fres = edge * edge * edge * 0.30;
-    rgb += (spec + fres) * lightGain * float(col.a);
-    return half4(half3(clamp(rgb, 0.0, 1.0)), col.a);
+    float s = slopeStep;
+    float2 slope = float2(
+        heightAt(coord + float2(s, 0.0)) - heightAt(coord - float2(s, 0.0)),
+        heightAt(coord + float2(0.0, s)) - heightAt(coord - float2(0.0, s)));
+    float len = length(slope);
+    if (len < 0.0005) { return lit(content.eval(coord), float3(0.0, 0.0, 1.0), edge); }
+    float2 inward = slope / len;
+    // Circular bevel: the surface tilts outward more and more toward the outline.
+    float rise = sqrt(max(0.0, 1.0 - edge * edge));
+    float3 normal = normalize(float3(-inward * edge, rise));
+    // Refraction: the wallpaper is pulled from further inside near the rim, split slightly per colour channel.
+    float bend = (1.0 - rise) * refraction;
+    float2 base = coord + inward * bend;
+    half4 mid = content.eval(base);
+    if (chroma > 0.0) {
+        float2 split = inward * bend * chroma;
+        mid.r = content.eval(base + split).r;
+        mid.b = content.eval(base - split).b;
+    }
+    return lit(mid, normal, edge);
 }
 """
 
@@ -821,5 +839,6 @@ internal fun clockGlassEffect(hm: GlassHeight, refractionPx: Float): android.gra
     shader.setFloatUniform("refraction", refractionPx)
     shader.setFloatUniform("lightGain", 1f)
     shader.setFloatUniform("slopeStep", 2.5f)
+    shader.setFloatUniform("chroma", 0.18f)
     return android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content")
 }

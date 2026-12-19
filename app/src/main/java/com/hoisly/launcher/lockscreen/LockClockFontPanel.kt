@@ -52,7 +52,10 @@ import com.hoisly.launcher.ui.widgets.WidgetColors
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Hiosly uses one carefully tuned iOS-style clock typeface. */
+/**
+ * Clock fonts offered in the editor: the Hoisly default and the two tall ones. The second value is only the font used to DRAW
+ * the "12" preview (the Hoisly font's own digits are tiny there); the clock itself keeps the real font of each choice.
+ */
 private val FONT_CHOICES = listOf(
     "original" to R.font.lock_sf_ui,
 )
@@ -148,7 +151,8 @@ internal fun LockClockFontColorPanel(
             }
 
             // Fonts: just the digits "12", each in its own font.
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Only the Hoisly clock font is left, so there is nothing to choose: the chooser stays hidden.
+            if (FONT_CHOICES.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FONT_CHOICES.forEach { (id, res) ->
                     val sel = id == font
                     val family = remember(res) { FontFamily(Font(res)) }
@@ -208,7 +212,7 @@ internal fun LockClockFontColorPanel(
             }
 
             // Kaca (clear glass): transparency, extra rim and refraction.
-            if (look == "glass") {
+            run {
                 LaunchedEffect(Unit) { ClockGlassParams.load(context) }
                 GlassParamSlider("Transparansi", ClockGlassParams.clarity, { ClockGlassParams.clarity = it }) { ClockGlassParams.save(context) }
                 GlassParamSlider("Tepi", ClockGlassParams.rim, { ClockGlassParams.rim = it }) { ClockGlassParams.save(context) }
@@ -236,20 +240,6 @@ internal fun LockClockFontColorPanel(
                     color = white.copy(alpha = 0.9f),
                     trackColor = white.copy(alpha = 0.25f),
                 )
-            }
-
-            // Glass / Solid of the iOS sheet = Kaca (preset) / Silver.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("glass" to "Kaca", "silver" to "Silver").forEach { (id, label) ->
-                    val sel = id == look
-                    Text(
-                        label, color = white.copy(alpha = if (sel) 1f else 0.6f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(50))
-                            .background(if (sel) white.copy(alpha = 0.22f) else Color.Transparent)
-                            .clickable { onLook(id) }.padding(vertical = 9.dp),
-                    )
-                }
             }
         }
     }
