@@ -137,7 +137,7 @@ fun GlassClock(
     // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
     // show up as a hard line on the numerals, so inside the clock the rim and refraction are switched off;
     // the bevel below is drawn along the real digit outline instead.
-    CompositionLocalProvider(LocalGlassStyle provides style.copy(edge = false, refraction = 0f, blurStrength = if (klck) (if (glassV2) (1f - ClockGlassParams.clarity) * 0.5f else KLCK_BLUR) else style.blurStrength)) {
+    CompositionLocalProvider(LocalGlassStyle provides style.copy(edge = false, refraction = 0f, blurStrength = if (klck) KLCK_BLUR else style.blurStrength)) {
         Spacer(
             modifier
                 .drawWithCache {
@@ -205,7 +205,7 @@ fun GlassClock(
                     if (glassV2) {
                         val hm = cache.height
                         if (hm != null) {
-                            val refrPx = if (ClockGlassParams.refraction) 11.dp.toPx() else 0f
+                            val refrPx = if (ClockGlassParams.refraction) 10.dp.toPx() else 0f
                             if (cache.v2Key != refrPx || cache.effect == null) {
                                 cache.effect = runCatching { clockGlassEffect(hm, refrPx) }.getOrNull()
                                 cache.v2Key = refrPx
@@ -677,9 +677,9 @@ fun LockDate(
 
 /** Settings of the Kaca clock (editor sliders "Transparansi" and "Tepi", switch "Refraksi"). Persisted, shared by every clock. */
 internal object ClockGlassParams {
-    private const val FILE = "hoisly_clock_glass_v3"
+    private const val FILE = "hoisly_clock_glass_v5"
     /** 1 = fully clear glass, 0 = milky / strongly tinted. */
-    var clarity by mutableFloatStateOf(0.55f)
+    var clarity by mutableFloatStateOf(0.75f)
     /** Extra crisp rim line round the digits (0 = none, the look of the reference). */
     var rim by mutableFloatStateOf(0f)
     var refraction by mutableStateOf(true)
@@ -689,7 +689,7 @@ internal object ClockGlassParams {
         if (loaded) return
         loaded = true
         val sp = c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        clarity = sp.getFloat("clarity", 0.55f)
+        clarity = sp.getFloat("clarity", 0.75f)
         rim = sp.getFloat("rim", 0f)
         refraction = sp.getBoolean("refraction", true)
     }
@@ -722,7 +722,7 @@ private fun edt1d(f: FloatArray, n: Int, d: FloatArray, v: IntArray, z: FloatArr
     }
 }
 
-/** Builds the height map of [glyph] (box pixel coordinates, [w] x [h]). Bevel width = 92 % of the thickest half-stroke. */
+/** Builds the height map of [glyph] (box pixel coordinates, [w] x [h]). Bevel width = fixed 0.63 % of the clock width (flat face). */
 internal fun buildGlassHeight(glyph: Path, w: Int, h: Int): GlassHeight {
     val ds = 0.5f
     val pad = 3
@@ -752,20 +752,42 @@ internal fun buildGlassHeight(glyph: Path, w: Int, h: Int): GlassHeight {
     }
     var dmax2 = 0f
     for (i in g.indices) if (g[i] < inf * 0.5f && g[i] > dmax2) dmax2 = g[i]
-    val bevel = (((kotlin.math.sqrt(dmax2) - 0.5f) / ds) * 0.92f).coerceAtLeast(2f)
+    // Fixed, narrow bevel (0.63 % of the clock width): the middle of every stroke stays FLAT. A bevel relative to the
+    // thickest part (the colon dots) was wider than the thin strokes and left a pointed ridge down their centre.
+    val maxDepth = ((kotlin.math.sqrt(dmax2) - 0.5f) / ds).coerceAtLeast(2f)
+    val bevel = (w * 0.0063f).coerceIn(2f, maxDepth * 0.9f)
     val hb = Bitmap.createBitmap(bw, bh, Bitmap.Config.ALPHA_8)
     val hrb = hb.rowBytes
     val out = ByteArray(hrb * bh)
-    for (y in 0 until bh) for (x in 0 until bw) {
-        val d2 = g[y * bw + x]
+    // Height as floats first, then softened: the raw distance field has creases along the stroke centre line.
+    val hf = FloatArray(bw * bh)
+    for (i in hf.indices) {
+        val d2 = g[i]
         if (d2 > 0f) {
             val dBox = (kotlin.math.sqrt(d2) - 0.5f) / ds
-            out[y * hrb + x] = ((0.5f + 0.5f * min(dBox, bevel) / bevel) * 255f).roundToInt().coerceIn(0, 255).toByte()
+            hf[i] = 0.5f + 0.5f * min(dBox, bevel) / bevel
         }
+    }
+    repeat(2) { boxBlur1(hf, bw, bh) }
+    for (y in 0 until bh) for (x in 0 until bw) {
+        out[y * hrb + x] = (hf[y * bw + x] * 255f).roundToInt().coerceIn(0, 255).toByte()
     }
     hb.copyPixelsFromBuffer(ByteBuffer.wrap(out))
     maskBmp.recycle()
     return GlassHeight(hb, ds, pad)
+}
+
+/** One 3x3-style box blur pass (radius 1, separable) on a [w] x [h] float image, in place. */
+private fun boxBlur1(a: FloatArray, w: Int, h: Int) {
+    val t = FloatArray(a.size)
+    for (y in 0 until h) for (x in 0 until w) {
+        val l = a[y * w + (x - 1).coerceAtLeast(0)]; val c = a[y * w + x]; val rr = a[y * w + (x + 1).coerceAtMost(w - 1)]
+        t[y * w + x] = (l + c + rr) / 3f
+    }
+    for (y in 0 until h) for (x in 0 until w) {
+        val u = t[(y - 1).coerceAtLeast(0) * w + x]; val c = t[y * w + x]; val d = t[(y + 1).coerceAtMost(h - 1) * w + x]
+        a[y * w + x] = (u + c + d) / 3f
+    }
 }
 
 private const val CLOCK_GLASS_AGSL = """
@@ -779,10 +801,10 @@ uniform float chroma;       // 0..1 share of the offset used for the colour spli
 // Light from the top-left, slightly in front (screen y grows downward).
 const float3 LIGHT = float3(-0.4467, -0.7444, 0.4963);
 const float3 HALF_VEC = float3(-0.2582, -0.4303, 0.8650);
-const float SHADE = 0.06;      // bevel brighten (lit side) / darken (far side)
-const float SPECULAR = 0.45;   // glossy highlight strength
-const float SHININESS = 16.0;  // highlight tightness
-const float FRESNEL = 0.40;    // rim glow strength
+const float SHADE = 0.10;      // bevel brighten (lit side) / darken (far side)
+const float SPECULAR = 0.35;   // glossy highlight strength
+const float SHININESS = 14.0;  // highlight tightness
+const float FRESNEL = 0.18;    // rim glow strength
 
 float heightAt(float2 p) { return heightMap.eval(p).a; }
 
