@@ -132,8 +132,9 @@ fun GlassClock(
     val barUnits = remember(typeface) { barThickness(typeface) }
     val silverLook = silver
     // New clear-glass look (SDF bevel + refraction + lighting in one AGSL pass). Only the Kaca look of the KLCK clock, API 33+.
-    // The lock clock is ALWAYS the embossed liquid glass now (the old silver / outline-only looks are gone).
-    val glassV2 = klck && !aod && !solidOn && Build.VERSION.SDK_INT >= 33
+    // Two looks again, chosen in the editor (clockLook): "glass" = the clear liquid glass that follows the font (this SDF pass),
+    // "silver" = the polished silver relief (Prismal lens + ClockGlassRelief).
+    val glassV2 = klck && !silver && !aod && !solidOn && Build.VERSION.SDK_INT >= 33
     LaunchedEffect(Unit) { ClockGlassParams.load(glassContext) }
     // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
     // show up as a hard line on the numerals, so inside the clock the rim and refraction are switched off;
@@ -207,7 +208,9 @@ fun GlassClock(
                         val hm = cache.height
                         if (hm != null) {
                             val refrPx = if (ClockGlassParams.refraction) LiquidClock.REFRACTION_DP.dp.toPx() else 0f
-                            val veilA = LiquidClock.veilFor(ClockGlassParams.clarity)
+                            // A picked colour reaches the glass ONLY through this veil, so with the default Transparansi (0.40) it was washed out by
+                            // the wallpaper and looked unchanged. With a colour picked the veil gets a floor, so the colour is clearly visible.
+                            val veilA = LiquidClock.veilFor(ClockGlassParams.clarity).let { if (custom != null) maxOf(it, 0.70f) else it }
                             val gain = LiquidClock.edgeGainFor(ClockGlassParams.rim)
                             val tintArgb = custom?.toArgb() ?: 0
                             val frostPx = size.width * LiquidClock.FROST_FRAC

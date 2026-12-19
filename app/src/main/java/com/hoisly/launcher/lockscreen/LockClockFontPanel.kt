@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hoisly.launcher.R
@@ -148,6 +149,26 @@ internal fun LockClockFontColorPanel(
                     "Atur ulang", color = white.copy(alpha = 0.75f), fontSize = 13.sp,
                     modifier = Modifier.align(Alignment.CenterEnd).clickable { onReset() }.padding(4.dp),
                 )
+            }
+
+            // Clock look: clear glass (follows the font) or polished silver.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("glass" to "Kaca", "silver" to "Silver").forEach { (id, label) ->
+                    val sel = id == look
+                    Text(
+                        label,
+                        color = if (sel) Color(0xFF1C1C1E) else white,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (sel) white else white.copy(alpha = 0.16f))
+                            .clickable { onLook(id) }
+                            .padding(vertical = 8.dp),
+                    )
+                }
             }
 
             // Fonts: just the digits "12", each in its own font.
