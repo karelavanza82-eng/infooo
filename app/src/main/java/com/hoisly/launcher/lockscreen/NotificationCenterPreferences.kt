@@ -68,7 +68,7 @@ data class NotificationCenterPreferences(
     /** The clock passes BEHIND the subject of the Notification Center wallpaper (cut out automatically, like the Lock Screen). */
     val clockDepth: Boolean = false,
     /** "glass" or "silver" digits. */
-    val clockLook: String = "glass",
+    val clockLook: String = "silver",
     /** Left widget, see LockRingWidget. */
     val widgetKind: String = "info",
 ) {
@@ -266,7 +266,7 @@ data class NotificationCenterPreferences(
                     clockStretchX = p.getFloat(KEY_STRETCH_X, LockScreenPreferences.state.value.clockStretchX),
                     clockStretchY = p.getFloat(KEY_STRETCH_Y, LockScreenPreferences.state.value.clockStretchY),
                     clockDepth = p.getBoolean(KEY_CLOCK_DEPTH, LockScreenPreferences.state.value.clockDepth),
-                    clockLook = p.getString("clock_look", null) ?: LockScreenPreferences.state.value.clockLook,
+                    clockLook = "silver",
                     widgetKind = p.getString("widget_kind", null) ?: LockScreenPreferences.state.value.lockWidgetKind,
                 ).normalized()
             }

@@ -524,8 +524,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                         val offscreen = size.height.toFloat()
                                         scope.launch {
                                             settle.snapTo(pulled); dragDistance = 0f
-                                            settle.animateTo(offscreen, tween(durationMillis = 220, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                                            // No Hoisly PIN: ask Android to unlock RIGHT NOW, in parallel with the slide, instead of after it
+                                            // (waiting for the slide first left ~1 s of bare wallpaper before Home appeared).
                                             actions.unlock()
+                                            settle.animateTo(offscreen, tween(durationMillis = 150, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
                                             // Unlock cancelled (system PIN dismissed): bring the lock screen back.
                                             delay(1_500L)
                                             if (latestExit == null) settle.snapTo(0f)

@@ -102,6 +102,8 @@ fun GlassClock(
     /** true = the KLCK preset look (iOS 26 beta2 by Alan): pastel gradient colour + blur + a bright edge highlight. Only the lock-screen big clock sets this. */
     klck: Boolean = false,
 ) {
+    // The glass look is gone: the clock is always the polished silver one.
+    @Suppress("NAME_SHADOWING") val silver = true
     val solidOn = solid.isSpecified
     val prismalOn = (prismal || klck) && !aod && !solidOn && Build.VERSION.SDK_INT >= 33
     val glassLayer = rememberGraphicsLayer()
@@ -218,7 +220,8 @@ fun GlassClock(
                             if (cache.v2Key != liquidKey || cache.effect == null) {
                                 // Warm white veil by default; a colour picked by the user replaces it.
                                 val rgb = if (custom != null) floatArrayOf(custom.red, custom.green, custom.blue) else floatArrayOf(1f, 0.96f, 0.94f)
-                                cache.effect = runCatching { LiquidClock.effect(hm, refrPx, frostPx, veilA, rgb, gain) }.getOrNull()
+                                cache.effect = runCatching { LiquidClock.effect(hm, refrPx, frostPx, veilA, rgb, gain) }
+                                    .onFailure { android.util.Log.e("LiquidClock", "glass shader failed", it) }.getOrNull()
                                 cache.v2Key = liquidKey
                             }
                         }
@@ -231,6 +234,8 @@ fun GlassClock(
                         startY = 0f, endY = size.height,
                     )
                     val silverAlpha = lerp(0.74f, 0.86f, b)
+                    val fbAlpha = LiquidClock.veilFor(ClockGlassParams.clarity).let { if (custom != null) maxOf(it, 0.70f) else it }
+                    val fbColor = custom ?: Color(1f, 0.96f, 0.94f)
                     onDrawWithContent {
                         // AOD uses a solid white digit fill; the original relief bitmap remains on top,
                         // preserving the clock typeface's crisp raised outline without sampling wallpaper.
@@ -260,7 +265,11 @@ fun GlassClock(
                                     this@onDrawWithContent.drawContent()
                                 }
                                 drawLayer(glassLayer)
-                            } else aaClip(inverse) { this@onDrawWithContent.drawContent() }
+                            } else aaClip(inverse) {
+                                this@onDrawWithContent.drawContent()
+                                // Shader unavailable / failed: still show the veil and the picked colour, so the colour never silently does nothing.
+                                if (glassV2) drawRect(fbColor, alpha = fbAlpha)
+                            }
                             if (!newClock) drawPath(
                                 clip,
                                 Brush.verticalGradient(

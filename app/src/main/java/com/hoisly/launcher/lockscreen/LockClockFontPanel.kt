@@ -61,10 +61,13 @@ private val FONT_CHOICES = listOf(
     "original" to R.font.lock_sf_ui,
 )
 
+/** Almost-white that GlassClock still sees as a picked colour (declared BEFORE PALETTE: top-level vals initialise in file order). */
+private val PICKED_WHITE = Color(0xFFFEFEFE)
+
 /** Colour choices. null = the default silver glass of the clock; 1..3 are white / grey / black, the rest are hues. */
 private val PALETTE: List<Color?> = listOf(
     null,
-    Color.White, Color(0xFF8E8E93), Color.Black,
+    PICKED_WHITE, Color(0xFF8E8E93), Color.Black,
     Color(0xFFFF3B30), Color(0xFFFF6B3D), Color(0xFFFF9500), Color(0xFFFFCC00), Color(0xFFC6E03A), Color(0xFF34C759),
     Color(0xFF00C7A0), Color(0xFF30D5C8), Color(0xFF32ADE6), Color(0xFF4FA3F0), Color(0xFF007AFF), Color(0xFF5856D6),
     Color(0xFF7A7CEB), Color(0xFFAF52DE), Color(0xFFC77DF0), Color(0xFFFF2D9B), Color(0xFFFF6FB5), Color(0xFFFF8FA3),
@@ -72,8 +75,12 @@ private val PALETTE: List<Color?> = listOf(
 )
 
 /** Dark .. the colour .. light, as one slider: left half blends the colour into black, right half into white. */
-private fun shaded(base: Color, s: Float): Color =
-    if (s < 0.5f) lerp(Color.Black, base, s * 2f) else lerp(base, Color.White, (s - 0.5f) * 2f)
+private fun shaded(base: Color, s: Float): Color {
+    val c = if (s < 0.5f) lerp(Color.Black, base, s * 2f) else lerp(base, Color.White, (s - 0.5f) * 2f)
+    // GlassClock treats exactly Color.White as "no colour picked" (default silver, darker). A picked white / light end must stay a colour.
+    return if (c == Color.White) PICKED_WHITE else c
+}
+
 
 private fun initialColorIndex(current: Color?): Int {
     if (current == null) return 0
@@ -151,26 +158,6 @@ internal fun LockClockFontColorPanel(
                 )
             }
 
-            // Clock look: clear glass (follows the font) or polished silver.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("glass" to "Kaca", "silver" to "Silver").forEach { (id, label) ->
-                    val sel = id == look
-                    Text(
-                        label,
-                        color = if (sel) Color(0xFF1C1C1E) else white,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (sel) white else white.copy(alpha = 0.16f))
-                            .clickable { onLook(id) }
-                            .padding(vertical = 8.dp),
-                    )
-                }
-            }
-
             // Fonts: just the digits "12", each in its own font.
             // Only the Hoisly clock font is left, so there is nothing to choose: the chooser stays hidden.
             if (FONT_CHOICES.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -230,20 +217,6 @@ internal fun LockClockFontColorPanel(
                     color = white.copy(alpha = 0.9f),
                     trackColor = white.copy(alpha = 0.25f),
                 )
-            }
-
-            // Kaca (clear glass): transparency, extra rim and refraction.
-            run {
-                LaunchedEffect(Unit) { ClockGlassParams.load(context) }
-                GlassParamSlider("Transparansi", ClockGlassParams.clarity, { ClockGlassParams.clarity = it }) { ClockGlassParams.save(context) }
-                GlassParamSlider("Tepi", ClockGlassParams.rim, { ClockGlassParams.rim = it }) { ClockGlassParams.save(context) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Refraksi", color = white.copy(alpha = 0.85f), fontSize = 13.sp)
-                    IosSwitch(
-                        checked = ClockGlassParams.refraction,
-                        onCheckedChange = { ClockGlassParams.refraction = it; ClockGlassParams.save(context) },
-                    )
-                }
             }
 
             // Distance of the date + clock block from the top of the screen.

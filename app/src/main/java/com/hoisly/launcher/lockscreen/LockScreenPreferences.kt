@@ -85,7 +85,7 @@ data class LockScreenPreferences(
     /** Widget under the clock: "auto" (Hoisly 3 = its widget row, others = none), "none" or any id of [LockWidgetOptions]. */
     val clockWidget: String = LOCK_CLOCK_WIDGET_AUTO,
     /** glass (Liquid Fake preset: see-through frosted digits) or silver (polished silver digits). */
-    val clockLook: String = "glass",
+    val clockLook: String = "silver",
     /**
      * Clock size / thickness / position of the preset that is NOT on screen. Hoisly 1 (horizontal clock) and Hoisly 2
      * (stacked clock) each keep their own; switching preset swaps these with the live clock fields (see [switchPreset]).
@@ -126,7 +126,7 @@ data class LockScreenPreferences(
         clockWeight = clockWeight.coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT),
         clockStretchX = clockStretchX.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         clockStretchY = clockStretchY.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
-        clockLook = clockLook.takeIf { it in setOf("glass", "silver") } ?: "glass",
+        clockLook = "silver",
         altClockStretchX = altClockStretchX.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         altClockStretchY = altClockStretchY.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         altClockWeight = altClockWeight.coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT),
@@ -264,7 +264,7 @@ data class LockScreenPreferences(
                 clockDepth = p.getBoolean(KEY_CLOCK_DEPTH, d.clockDepth),
                 lockWidgetKind = p.getString(KEY_WIDGET_KIND, d.lockWidgetKind) ?: d.lockWidgetKind,
                 clockWidget = p.getString(KEY_CLOCK_WIDGET, d.clockWidget) ?: d.clockWidget,
-                clockLook = p.getString(KEY_CLOCK_LOOK, d.clockLook) ?: d.clockLook,
+                clockLook = "silver",
                 altClockStretchX = p.getFloat(KEY_ALT_STRETCH_X, d.altClockStretchX),
                 altClockStretchY = p.getFloat(KEY_ALT_STRETCH_Y, d.altClockStretchY),
                 altClockWeight = p.getFloat(KEY_ALT_WEIGHT, d.altClockWeight),
