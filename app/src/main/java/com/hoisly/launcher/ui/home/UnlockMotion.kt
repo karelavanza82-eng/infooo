@@ -27,7 +27,7 @@ import kotlin.math.sqrt
  *   do not take the same time: the further DOWN an element sits, the shorter its zoom. Lower rows land first,
  *   the top row lands last, so the cascade runs from the bottom up and the top icons are "behind".
  *   The shrink is an under-damped SPRING, not an ease: every element passes 1x, dips a few percent below it
- *   (it "bounces" like on iOS) and then settles, see [bounce].
+ *   (it "bounces" like on iOS) and then settles, see [zoomAt] (measured keyframes).
  * - Home half, dock: the dock does not zoom at all. It rises from below the screen on a damped spring that
  *   overshoots upwards by about 17 % of its travel and then settles.
  *
@@ -92,37 +92,28 @@ object UnlockMotion {
     private const val SPRING_SLOWEST_FACTOR = 2.0f
     private const val SPRING_FASTEST_FACTOR = 0.5f
 
-    private const val LOCK_MS = 220
+    private const val LOCK_MS = 120
 
     /** Length of the Home half in seconds; the progress value runs 0..1 linearly over it. */
-    const val HOME_TOTAL_S = 0.85f
+    const val HOME_TOTAL_S = 0.75f
 
     private const val LOCK_WALLPAPER_ZOOM = 0.12f
     private const val LOCK_CONTENT_SHRINK = 0.08f
-    private const val HOME_START_SCALE = 3f
     private const val HOME_BLUR_DP = 9f
-    private const val WALLPAPER_SETTLE_S = 0.65f
-    private const val WALLPAPER_BLUR_FADE_S = 0.50f
-    private const val ALPHA_RAMP_S = 0.12f
+    private const val WALLPAPER_SETTLE_S = 0.45f
+    private const val WALLPAPER_BLUR_FADE_S = 0.22f
+    private const val ALPHA_RAMP_S = 0.05f
 
     // Every element has its own start time (the reference shows no robotic "all at once"). Icons and widgets keep the
     // measured landing order (lower rows land first) but start in a ripple from the screen centre; widgets start a
     // little after the icons next to them; the dock starts slightly after the first icons, its glass fades in on its
     // own and its icons enter one after another.
-    private const val CASCADE_DELAY_S = 0.035f
-    private const val WIDGET_DELAY_S = 0.03f
+    private const val WIDGET_DELAY_S = 0.012f
     private const val DOCK_START_S = 0.03f
     private const val DOCK_GLASS_FADE_S = 0.20f
     private const val DOCK_ICON_STAGGER_S = 0.03f
     private const val DOCK_ICON_S = 0.38f
     private const val DOCK_ICON_RISE_DP = 10f
-
-    // Zoom duration of an element = ELEMENT_MIN_S below the row at ELEMENT_FULL_Y, growing with the square of how
-    // far above that row it sits (fits the measured landings: 0.30 s lowest rows ... 0.90 s top row).
-    private const val ELEMENT_MIN_S = 0.32f
-    private const val ELEMENT_MAX_S = 0.70f
-    private const val ELEMENT_K = 3.5f
-    private const val ELEMENT_FULL_Y = 0.43f
 
     // Dock: damped spring fitted to the recording (first zero crossing 0.165 s, peak 0.25 s, overshoot 1.6 % of the
     // window height): damping ratio 0.485, 14.4 rad/s, starting 9.2 % of the window height below its rest position.
@@ -181,37 +172,52 @@ object UnlockMotion {
         )
     }
 
-    // Bounce of the icons and widgets: an under-damped spring in NORMALISED time u = 0..1 (1 = the element's
-    // own duration). ζ = 0.72 gives an overshoot of about 4 % of the travel, i.e. with a 3x start the element dips
-    // to roughly 0.92x before it comes back to 1x. The spring first crosses 1x at u = 0.5 and has died away by u = 1.
-    private const val BOUNCE_ZETA = 0.72f
-    private const val BOUNCE_CROSS_U = 0.5f
+    // Zoom of an icon/widget, measured frame by frame (30 fps) on the reference video by matching every frame to the
+    // settled Home screen (scale about the screen centre). It is NOT a symmetric textbook spring: the zoom falls
+    // very fast (about 4x -> 1.6x in one frame, 1x after ~0.1 s), then DIPS well below 1x (~0.86x) and creeps
+    // back slowly (a long soft tail), and the top row dips later and lands last. One curve per screen height:
+    // top row (y ~ 0.16), middle (y ~ 0.39) and lower rows (y ~ 0.77); in between they are blended.
+    private const val KEY_DT = 1f / 30f
+    private val ROW_MID = floatArrayOf(3.9f, 1.60f, 1.16f, 0.98f, 0.90f, 0.87f, 0.88f, 0.90f, 0.93f, 0.96f, 0.98f, 1.0f, 1f, 1f, 1f, 1f)
 
-    /** Remaining distance to rest, 1 at u = 0, passes 0 at u = [BOUNCE_CROSS_U], goes slightly negative, ends at 0. */
-    fun bounce(u: Float): Float {
-        val x = unit(u)
-        if (x >= 1f) return 0f
-        val z = BOUNCE_ZETA
-        val root = sqrt(1f - z * z)
-        // first zero crossing of cos(wd t) + (z / root) sin(wd t) is at wd t = PI - atan(root / z)
-        val firstCross = (Math.PI.toFloat() - kotlin.math.atan(root / z))
-        val wd = firstCross / BOUNCE_CROSS_U
-        val w0 = wd / root
-        val raw = exp(-z * w0 * x) * (cos(wd * x) + (z / root) * sin(wd * x))
-        // the last few percent of the time fade the tiny residue away, so nothing pops when the animation ends
-        val tail = ((x - 0.8f) / 0.2f).coerceIn(0f, 1f)
-        val smooth = tail * tail * (3f - 2f * tail)
-        return raw * (1f - smooth)
+    // Measured per column too: icons at the SIDES start about one frame later than the inner ones (in every row) and
+    // the rows above and below the middle play the SAME curve slower (top row lands at ~0.65-0.7 s, the middle at
+    // 0.37 s, the lower rows at ~0.43-0.53 s), the outer top icons being the slowest of all.
+    private const val H_DELAY_S = 0.044f      // x |dx| (0 = centre column, 0.75 = outer column) = ~0.033 s at the sides
+    private const val STRETCH_TOP = 0.35f     // extra time factor of the top row (y ~ 0.16) over the middle
+    private const val STRETCH_LOW = 0.15f     // ... of the lowest row (y ~ 0.77)
+    private const val STRETCH_SIDE = 0.45f    // x |dx| x row weight: outer icons of the top/lower rows are slower again
+    private const val MID_Y = 0.39f
+
+    /** Time factor of an element (1 = the middle row): > 1 plays the same curve slower. */
+    private fun stretchFor(yNorm: Float, dxNorm: Float): Float {
+        val v = if (yNorm < MID_Y) STRETCH_TOP * ((MID_Y - yNorm) / 0.23f).coerceIn(0f, 1.3f)
+                else STRETCH_LOW * ((yNorm - MID_Y) / 0.38f).coerceIn(0f, 1.3f)
+        val w = (kotlin.math.abs(yNorm - MID_Y) / 0.3f).coerceIn(0f, 1f)
+        return 1f + v + STRETCH_SIDE * kotlin.math.abs(dxNorm) * w
     }
+
+    /** Catmull-Rom through the keyframes in log space (a zoom is multiplicative), so the fast first drop stays smooth. */
+    private fun sampleRow(row: FloatArray, sec: Float): Float {
+        val f = sec / KEY_DT
+        if (f <= 0f) return row[0]
+        val last = row.size - 1
+        if (f >= last) return row[last]
+        val i = f.toInt()
+        val u = f - i
+        fun lg(k: Int) = kotlin.math.ln(row[k.coerceIn(0, last)])
+        val p0 = lg(i - 1); val p1 = lg(i); val p2 = lg(i + 1); val p3 = lg(i + 2)
+        val u2 = u * u; val u3 = u2 * u
+        val v = 0.5f * ((2f * p1) + (-p0 + p2) * u + (2f * p0 - 5f * p1 + 4f * p2 - p3) * u2 + (-p0 + 3f * p1 - 3f * p2 + p3) * u3)
+        return exp(v)
+    }
+
+    /** Zoom of an element at [yNorm] (0 = top .. 1 = bottom) and [dxNorm] (-1..1 from the centre column) [sec] s after its own start. */
+    fun zoomAt(sec: Float, yNorm: Float, dxNorm: Float): Float =
+        sampleRow(ROW_MID, sec / stretchFor(yNorm, dxNorm))
 
     /** Seconds into the Home half for a linear [progress] 0..1. */
     fun homeSeconds(progress: Float): Float = unit(progress) * HOME_TOTAL_S
-
-    /** How long an element whose centre sits at [yNorm] (0 = top of the screen, 1 = bottom) takes to zoom to 1x. */
-    fun elementDuration(yNorm: Float): Float {
-        val d = (ELEMENT_FULL_Y - yNorm).coerceAtLeast(0f)
-        return (ELEMENT_MIN_S + ELEMENT_K * d * d).coerceAtMost(ELEMENT_MAX_S)
-    }
 
     /**
      * One icon or widget. [centerX]/[centerY] is the element's centre in window pixels as laid out at rest,
@@ -227,22 +233,18 @@ object UnlockMotion {
         isWidget: Boolean = false,
     ): UnlockElementFx {
         if (rootWidth <= 0f || rootHeight <= 0f) return UnlockElementFx()
-        // Own start time: 0 at the screen centre up to CASCADE_DELAY_S in the corners (a ripple from the centre),
-        // widgets a little later again.
+        // Own start time: icons at the sides of the screen start a little later than the ones in the middle columns
+        // (measured: about one frame at the outer columns), widgets a little later again.
         val dx = (centerX - rootWidth / 2f) / (rootWidth / 2f)
-        val dy = (centerY - rootHeight / 2f) / (rootHeight / 2f)
-        val dist = (sqrt(dx * dx + dy * dy) / 1.4142135f).coerceIn(0f, 1f)
-        val delay = CASCADE_DELAY_S * dist + if (isWidget) WIDGET_DELAY_S else 0f
+        val delay = H_DELAY_S * kotlin.math.abs(dx) + if (isWidget) WIDGET_DELAY_S else 0f
         val sec = (homeSeconds(progress) - delay).coerceAtLeast(0f)
-        val x = unit(sec / elementDuration(centerY / rootHeight))
-        val scale = 1f + (HOME_START_SCALE - 1f) * bounce(x)
+        val scale = zoomAt(sec, centerY / rootHeight, dx)
         return UnlockElementFx(
             scale = scale,
             translationX = (scale - 1f) * (centerX - rootWidth / 2f),
             translationY = (scale - 1f) * (centerY - rootHeight / 2f),
             alpha = smoother(sec / ALPHA_RAMP_S),
-            blurDp = HOME_BLUR_DP * (1f - smoother(x / 0.45f)),
-
+            blurDp = HOME_BLUR_DP * smoother((scale - 1f) / 1.8f),
         )
     }
 
@@ -282,11 +284,11 @@ object UnlockMotion {
      */
     fun homeFx(t: Float): UnlockHomeFx {
         val sec = homeSeconds(t)
-        val x = unit(sec / elementDuration(0.5f))
         val w = unit(sec / WALLPAPER_SETTLE_S)
+        val zoom = zoomAt(sec, 0.45f, 0f)
         return UnlockHomeFx(
-            contentScale = 1f + (HOME_START_SCALE - 1f) * bounce(x),
-            contentBlurDp = HOME_BLUR_DP * (1f - smoother(x / 0.45f)),
+            contentScale = zoom,
+            contentBlurDp = HOME_BLUR_DP * smoother((zoom - 1f) / 1.8f),
             contentAlpha = smoother(sec / ALPHA_RAMP_S),
             contentTranslationYDp = 0f,
             wallpaperScale = 1f + LOCK_WALLPAPER_ZOOM * (1f - smoother(w)),
@@ -298,14 +300,14 @@ object UnlockMotion {
 
     /** Plays the lock half on [progress]; 0 -> 1. */
     suspend fun playLock(progress: Animatable<Float, AnimationVector1D>, springPercent: Int) {
-        val ms = (LOCK_MS * springFactor(springPercent)).roundToInt().coerceAtLeast(1)
+        val ms = (LOCK_MS * springFactor(springPercent) / SPRING_BASE_FACTOR).roundToInt().coerceAtLeast(1)
         progress.snapTo(0f)
         progress.animateTo(1f, tween(ms, easing = LockEase))
     }
 
     /** Plays the Home half on [progress]: a LINEAR 0 -> 1 over [HOME_TOTAL_S]; each element shapes its own motion from it. */
     suspend fun playHome(progress: Animatable<Float, AnimationVector1D>, springPercent: Int) {
-        val totalNs = HOME_TOTAL_S * 1_000_000_000f * springFactor(springPercent)
+        val totalNs = HOME_TOTAL_S * 1_000_000_000f * springFactor(springPercent) / SPRING_BASE_FACTOR
         progress.snapTo(0f)
         // Own clock instead of tween(): a tween follows wall time, so when the first frames are slow (Home was
         // just resumed, layers and blur are created) the animation JUMPS ahead and the start looks stuck, then

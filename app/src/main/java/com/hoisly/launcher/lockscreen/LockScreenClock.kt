@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp as colorLerp
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.toArgb
@@ -235,9 +236,9 @@ fun GlassClock(
                     )
                     val silverAlpha = lerp(0.74f, 0.86f, b)
                     val bodyBrush = if (custom != null) Brush.verticalGradient(
-                        0f to lerp(custom, Color.White, 0.20f).copy(alpha = 0.97f),
+                        0f to colorLerp(custom, Color.White, 0.20f).copy(alpha = 0.97f),
                         0.5f to custom.copy(alpha = 0.97f),
-                        1f to lerp(custom, Color.Black, 0.16f).copy(alpha = 0.97f),
+                        1f to colorLerp(custom, Color.Black, 0.16f).copy(alpha = 0.97f),
                         startY = 0f, endY = size.height,
                     ) else silverBrush
                     val fbAlpha = LiquidClock.veilFor(ClockGlassParams.clarity).let { if (custom != null) maxOf(it, 0.70f) else it }
