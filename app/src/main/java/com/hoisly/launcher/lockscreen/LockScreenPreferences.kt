@@ -137,7 +137,7 @@ data class LockScreenPreferences(
         preset = LockPreset.from(preset).id,
         ownerName = ownerName.take(MAX_LOCK_TEXT),
         bannerText = bannerText.take(MAX_LOCK_TEXT),
-        clockFont = "original",
+        clockFont = clockFont.takeIf { it in CLOCK_FONT_IDS } ?: "original",
         clockStyle = clockStyle.takeIf { it in setOf("preset", "glass", "minimal") } ?: "preset",
         notificationStyle = notificationStyle.takeIf { it in setOf("glass", "compact") } ?: "glass",
         shortcutApp1 = shortcutApp1.take(200),
@@ -429,3 +429,6 @@ const val DEFAULT_NC_ZONE_TOP_DP = 36f
 const val MIN_NC_ZONE_HEIGHT_DP = 40f
 const val MAX_NC_ZONE_HEIGHT_DP = 260f
 const val DEFAULT_NC_ZONE_HEIGHT_DP = 76f
+
+/** Font ids the clock editor can save. Anything else falls back to "original". */
+internal val CLOCK_FONT_IDS = setOf("original", "flex")

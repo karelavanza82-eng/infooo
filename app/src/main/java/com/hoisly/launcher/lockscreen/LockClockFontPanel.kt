@@ -58,11 +58,6 @@ import kotlin.math.roundToInt
 private val FONT_CHOICES = listOf(
     "original" to R.font.lock_sf_ui,
     "flex" to R.font.lock_sf_ui,
-    "antonio" to R.font.lock_antonio,
-    "bebas" to R.font.lock_bebas,
-    "rothe" to R.font.lock_rothefight,
-    "disclaimer" to R.font.lock_disclaimer,
-    "hy" to R.font.lock_hywenhei,
 )
 
 /** Colour choices. null = the default silver glass of the clock; 1..3 are white / grey / black, the rest are hues. */
