@@ -117,7 +117,7 @@ private fun androidx.compose.foundation.layout.BoxScope.ThumbSlots(
     slots: List<LockSlot>, live: LockLive, layout: SlotLayout, w: Dp, x: Dp, y: Dp, widthDp: Float,
 ) {
     if (slots.isEmpty()) return
-    val k = w / 390f
+    val k = w.value / 390f
     val rows = slotRows(slots, layout).size
     val heightDp = rows * 72f + (rows - 1) * 8f
     Box(
