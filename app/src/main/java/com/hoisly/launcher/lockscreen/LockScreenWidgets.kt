@@ -89,7 +89,7 @@ private val LockSfRegular = FontFamily(Font(R.font.ios_sf_regular, FontWeight.No
 
 /** The iPhone silhouette used by the iOS "Batteries" widget (rounded body + Dynamic Island), drawn as vectors. */
 @Composable
-private fun IPhoneGlyph(color: Color, modifier: Modifier = Modifier) {
+internal fun IPhoneGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val w = size.width * 0.58f
         val h = size.height * 0.94f
@@ -297,13 +297,13 @@ fun LockBottomControls(
     /** Where the widget (left) and the shortcut / hello widget (right) are on screen, for the edit-mode frames. */
     onWidgetsBounds: (Rect) -> Unit = {},
     onShortcutsBounds: (Rect) -> Unit = {},
-    /** Hoisly 1 only: the 4 widget slots above the flashlight / camera row (preview gallery, nothing can be added yet). */
+    /** Hoisly 1 only: the widget slots above the flashlight / camera row. Nothing is drawn until a slot was added in edit mode. */
     showWidgetSlots: Boolean = false,
-    onWidgetSlot: (Int) -> Unit = {},
+    onSlotsBounds: (List<Rect>) -> Unit = {},
     center: @Composable () -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (showWidgetSlots) LockWidgetSlots(onWidgetSlot, Modifier.padding(horizontal = 22.dp))
+        if (showWidgetSlots) LockWidgetSlots(editing, onSlotsBounds, Modifier.padding(horizontal = 22.dp))
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundGlassButton(R.drawable.lock_ic_flashlight, lit = torchOn, onClick = onTorch)

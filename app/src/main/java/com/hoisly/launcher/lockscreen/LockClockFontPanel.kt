@@ -125,6 +125,7 @@ internal fun LockClockFontColorPanel(
         WidgetColors.set(colorId, true, if (base == null) null else shaded(base, s))
     }
 
+    LockGlassStyle {
     Box(
         Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onClose() } },
         contentAlignment = Alignment.BottomCenter,
@@ -134,7 +135,7 @@ internal fun LockClockFontColorPanel(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 12.dp)
-                .glass(RoundedCornerShape(36.dp), tint = white.copy(alpha = 0.10f), profile = GlassProfile.Panel)
+                .lockTile(RoundedCornerShape(36.dp))
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -238,6 +239,7 @@ internal fun LockClockFontColorPanel(
                 }
             }
         }
+    }
     }
 }
 

@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.widgets
 
+import com.hoisly.launcher.ui.glass.glass
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -103,14 +104,14 @@ internal object WidgetColors {
 
 /** iOS-style colour panel at the bottom of the home screen; tap outside to close. */
 @Composable
-internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, extra: (@Composable (Color) -> Unit)? = null, inline: Boolean = false) {
+internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, extra: (@Composable (Color) -> Unit)? = null, inline: Boolean = false, glassStyle: Boolean = false) {
     val id = forId ?: WidgetColors.editing ?: return
     val context = LocalContext.current
     val wallpaper = rememberWallpaperTint()
     // The lock-screen clock has no card, only its digits take a colour: open straight on the text tab.
     var textTarget by remember(id) { mutableStateOf(isLockColorId(id)) }
     var darkPanel by remember(id) { mutableStateOf(false) }
-    val ink = if (darkPanel) Color.White else Color(0xFF3A3A3C)
+    val ink = if (darkPanel || glassStyle) Color.White else Color(0xFF3A3A3C)
 
     fun close() {
         WidgetColors.save(context, id)
@@ -141,8 +142,10 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
             Modifier
                 .fillMaxWidth()
                 .padding(6.dp)
-                .clip(RoundedCornerShape(36.dp))
-                .background(if (darkPanel) Color(0xE61C1C1E) else Color(0xE6E5E1E6))
+                .then(
+                    if (glassStyle) Modifier.glass(RoundedCornerShape(36.dp), tint = Color.White.copy(alpha = 0.14f), profile = com.hoisly.launcher.ui.glass.GlassProfile.Panel)
+                    else Modifier.clip(RoundedCornerShape(36.dp)).background(if (darkPanel) Color(0xE61C1C1E) else Color(0xE6E5E1E6)),
+                )
                 .padding(horizontal = 22.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {

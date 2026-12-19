@@ -26,7 +26,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.hoisly.launcher.ui.glass.GlassMode
+import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -128,6 +133,11 @@ internal fun LockEditOverlay(
     onShortcutsTap: () -> Unit,
     onExtraTap: () -> Unit = {},
     depthTile: (@Composable () -> Unit)? = null,
+    /** Hoisly 1: on-screen rectangles of the widget slots (edit mode) and the tap on one of them. */
+    slotRects: List<Rect> = emptyList(),
+    onSlotTap: (Int) -> Unit = {},
+    /** Hoisly 1: the layers button and its menus (Depth Effect, Slot Widget). */
+    layers: (@Composable () -> Unit)? = null,
     onResizeStart: () -> Unit,
     onResize: (Float, Float) -> Unit,
     onResizeEnd: () -> Unit,
@@ -149,6 +159,8 @@ internal fun LockEditOverlay(
     val shortcuts by rememberUpdatedState(shortcutsBounds)
     val extra by rememberUpdatedState(extraBounds)
     val extraTap by rememberUpdatedState(onExtraTap)
+    val slotsNow by rememberUpdatedState(slotRects)
+    val slotTap by rememberUpdatedState(onSlotTap)
     val clockTap by rememberUpdatedState(onClockTap)
     val clockHold by rememberUpdatedState(onClockHold)
     val dateTap by rememberUpdatedState(onDateTap)
@@ -195,6 +207,8 @@ internal fun LockEditOverlay(
                             up.consume()
                             when {
                                 onClock -> clockTap()
+                                slotsNow.indexOfFirst { it.inflate(framePad).contains(at) } >= 0 ->
+                                    slotTap(slotsNow.indexOfFirst { it.inflate(framePad).contains(at) })
                                 !date.isEmpty && date.inflate(framePad).contains(at) -> dateTap()
                                 !extra.isEmpty && extra.inflate(framePad).contains(at) -> extraTap()
                                 !widgets.isEmpty && widgets.inflate(framePad).contains(at) -> widgetsTap()
@@ -273,7 +287,10 @@ internal fun LockEditOverlay(
                 }
             }
         }
-        depthTile?.invoke()
+        LockGlassStyle {
+            depthTile?.invoke()
+            layers?.invoke()
+        }
     }
 }
 
@@ -378,7 +395,7 @@ internal fun LockDepthTile(enabled: Boolean, busy: Boolean, failed: Boolean, err
     Row(
         modifier
             .heightIn(min = 54.dp)
-            .glass(androidx.compose.foundation.shape.RoundedCornerShape(16.dp), tint = Color.Transparent, profile = GlassProfile.Tile)
+            .lockTile(RoundedCornerShape(24.dp))
             .clickable { onToggle() }
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -399,3 +416,22 @@ internal fun LockDepthTile(enabled: Boolean, busy: Boolean, failed: Boolean, err
         )
     }
 }
+
+
+// ------------------------------------------------------------------ one tile style for the whole lock-screen editor
+
+/**
+ * Every tile of the lock-screen editor (layers menu, slot sizes, widget gallery, clock and colour tiles) is the same
+ * blurred Hoisly glass: a rounded, frosted pane over the blurred wallpaper with white text. This provider forces the
+ * Liquid glass with a fully blurred body and the edge highlight (rim) for everything inside, whatever the global glass mode
+ * is. Android 12 or a failed shader falls back to the plain frosted blur automatically.
+ */
+@Composable
+internal fun LockGlassStyle(content: @Composable () -> Unit) {
+    val style = LocalGlassStyle.current
+    CompositionLocalProvider(LocalGlassStyle provides style.copy(mode = GlassMode.Liquid, blurStrength = 1f, edge = true), content = content)
+}
+
+/** The frosted Hoisly glass pane of an editor tile. Use inside [LockGlassStyle]. */
+internal fun Modifier.lockTile(shape: Shape = RoundedCornerShape(30.dp)): Modifier =
+    this.glass(shape, tint = Color.White.copy(alpha = 0.14f), profile = GlassProfile.Panel)
