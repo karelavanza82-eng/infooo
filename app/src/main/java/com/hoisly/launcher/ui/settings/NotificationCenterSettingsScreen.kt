@@ -35,8 +35,6 @@ import com.hoisly.launcher.lockscreen.MIN_NC_ZONE_HEIGHT_DP
 import com.hoisly.launcher.lockscreen.MIN_NC_ZONE_TOP_DP
 import com.hoisly.launcher.lockscreen.NcFeel
 import com.hoisly.launcher.lockscreen.NotificationCenterPreferences
-import com.hoisly.launcher.lockscreen.ShortcutAppPickerDialog
-import com.hoisly.launcher.lockscreen.loadShortcutLabel
 
 /**
  * Notification Center settings. Completely separate from the Lock Screen page: everything here is stored in the
@@ -87,14 +85,6 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
     val cutProgress by LockSubjectCutout.status.collectAsState()
     val cutFailure by NotificationCenterSubject.failure.collectAsState()
 
-    var pickingShortcut by remember { mutableStateOf(0) }
-    if (pickingShortcut != 0) {
-        ShortcutAppPickerDialog(
-            title = if (pickingShortcut == 1) "Pintasan kiri (bawaan: Spotify)" else "Pintasan kanan (bawaan: TikTok)",
-            onPick = { pkg -> edit { if (pickingShortcut == 1) it.copy(shortcutApp1 = pkg) else it.copy(shortcutApp2 = pkg) } },
-            onDismiss = { pickingShortcut = 0 },
-        )
-    }
 
     SettingsPage(title = "Notification Center", onBack = onBack) {
         item {
@@ -372,33 +362,11 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
         item {
             SettingsCard {
                 SwitchRow("Tampilkan tanggal", nc.showDate, { v -> edit { it.copy(showDate = v) } })
-                SwitchRow("Widget (baterai, cuaca, hari)", nc.showWidgets, { v -> edit { it.copy(showWidgets = v) } })
                 SwitchRow("Kartu musik", nc.showMusic, { v -> edit { it.copy(showMusic = v) } })
                 SwitchRow("Daftar notifikasi", nc.showNotifications, { v -> edit { it.copy(showNotifications = v) } })
                 CheckRow("Notifikasi gaya kaca", nc.notificationStyle == "glass") { edit { it.copy(notificationStyle = "glass") } }
                 CheckRow("Notifikasi gaya ringkas", nc.notificationStyle == "compact") { edit { it.copy(notificationStyle = "compact") } }
             }
-        }
-        item {
-            SettingsCard {
-                SwitchRow(
-                    title = "Widget hello",
-                    description = "Tulisan hello di kanan bawah. Menggantikan dua pintasan aplikasi.",
-                    checked = nc.showHello,
-                    onCheckedChange = { v -> edit { it.copy(showHello = v) } },
-                )
-                NavRow(
-                    Icons.Rounded.Settings, "Pintasan aplikasi kiri",
-                    value = if (nc.shortcutApp1.isBlank()) "Spotify" else (loadShortcutLabel(context, nc.shortcutApp1) ?: nc.shortcutApp1),
-                    onClick = { pickingShortcut = 1 },
-                )
-                NavRow(
-                    Icons.Rounded.Settings, "Pintasan aplikasi kanan",
-                    value = if (nc.shortcutApp2.isBlank()) "TikTok" else (loadShortcutLabel(context, nc.shortcutApp2) ?: nc.shortcutApp2),
-                    onClick = { pickingShortcut = 2 },
-                )
-            }
-            SectionFooter("Pintasan aplikasi tampil di kanan bawah selama widget hello mati.")
         }
         item {
             SettingsCard {

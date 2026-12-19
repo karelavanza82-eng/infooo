@@ -218,8 +218,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val h3 = preset == LockPreset.HOISLY_3
     val glassLike = preset == LockPreset.IOS_GLASS || h3
     val clockColorId = if (h3) LOCK_H3_CLOCK_COLOR_ID else LOCK_CLOCK_COLOR_ID
-    remember(context) { Hoisly3WidgetPrefs.init(context) }
-    val h3Widget by Hoisly3WidgetPrefs.state.collectAsState()
     val weather = rememberLockWeather()
     val backdrop = remember { LockBackdropState() }
     var dragDistance by remember { mutableFloatStateOf(0f) }
@@ -895,25 +893,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         }
                     }
                     if (!stacked) Spacer(Modifier.height(8.dp))
-                    // Widget slot under the clock: any widget (Hoisly 1 or Hoisly 3 ones) on Hoisly 1 and 3; "auto" = Hoisly 3's row on Hoisly 3 only.
-                    val clockWidgetKind = resolveClockWidget(prefs.clockWidget, h3)
-                    if (glassLike && (clockWidgetKind != LOCK_WIDGET_NONE || editMode)) {
-                        // The widget moves / fades with the clock while the music player or the notification list opens.
-                        Spacer(Modifier.height((Hoisly3Layout.WIDGET_GAP_DP - 8).dp))
-                        LockClockWidgetSlot(
-                            kind = clockWidgetKind,
-                            h3 = h3,
-                            level = battery.first,
-                            charging = battery.second,
-                            editing = editMode,
-                            modifier = Modifier.graphicsLayer {
-                                val t = musicT.value.coerceIn(0f, 1f)
-                                alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
-                                translationY = -72.dp.toPx() * t - 150.dp.toPx() * spreadValue()
-                            },
-                            onBounds = { r -> if (r != h3Bounds) h3Bounds = r },
-                        )
-                    }
                 } else {
                     PresetHeader(preset, presetDate, requestUnlock, prefs)
                     Spacer(Modifier.height(6.dp))
@@ -958,7 +937,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         onNotifications = { if (notifications.size > 1) expanded = !expanded },
                         onOpenApp = { packages -> if (actions.openApp(packages)) requestUnlock() },
                         // Hoisly 2 moves the battery widget and the logos to the right side of the screen.
-                        showHello = prefs.showHello && !stacked,
                         shortcutApp1 = prefs.shortcutApp1,
                         shortcutApp2 = prefs.shortcutApp2,
                         showBattery = prefs.showWidgets && !stacked,
@@ -1088,20 +1066,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             }
                 if (editMode && otherPanel != null) {
                     val target = otherPanel!!
-                    val isWidgetSlot = target == LOCK_WIDGET_COLOR_ID || target == LOCK_H3_WIDGET_COLOR_ID
-                    if (isWidgetSlot && !widgetColorsOpen) {
-                        LockWidgetGallery(
-                            kind = if (target == LOCK_WIDGET_COLOR_ID) prefs.lockWidgetKind else resolveClockWidget(prefs.clockWidget, h3),
-                            level = battery.first,
-                            charging = battery.second,
-                            onKind = { id ->
-                                if (target == LOCK_WIDGET_COLOR_ID) LockScreenPreferences.update(context) { it.copy(lockWidgetKind = id) }
-                                else LockScreenPreferences.update(context) { it.copy(clockWidget = id) }
-                            },
-                            onColors = { widgetColorsOpen = true },
-                            onClose = { otherPanel = null },
-                        )
-                    } else WidgetColorPanel(
+                    WidgetColorPanel(
                         forId = target,
                         onClose = { otherPanel = null },
                         extra = when (target) {

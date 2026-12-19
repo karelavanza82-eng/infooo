@@ -1247,7 +1247,6 @@ private fun NotificationCenterContent(
                     onCamera = onCamera,
                     onNotifications = { if (notifications.isNotEmpty()) expanded = !expanded },
                     onOpenApp = { packages -> if (onOpenApp(packages)) onClose() },
-                    showHello = prefs.showHello,
                     shortcutApp1 = prefs.shortcutApp1,
                     shortcutApp2 = prefs.shortcutApp2,
                     showBattery = prefs.showWidgets && !playingNow,
@@ -1371,15 +1370,6 @@ private fun NotificationCenterContent(
                     onClose = { WidgetColors.save(context, ncClockColorId); panel = null },
                     colorId = ncClockColorId,
                     showGap = false,
-                )
-            } else if (target == LOCK_WIDGET_COLOR_ID && !widgetColorsOpen) {
-                LockWidgetGallery(
-                    kind = ncLook.widgetKind,
-                    level = battery.first,
-                    charging = battery.second,
-                    onKind = { id -> NotificationCenterPreferences.update(context) { it.copy(widgetKind = id) } },
-                    onColors = { widgetColorsOpen = true },
-                    onClose = { panel = null },
                 )
             } else if (target != null) {
                 WidgetColorPanel(

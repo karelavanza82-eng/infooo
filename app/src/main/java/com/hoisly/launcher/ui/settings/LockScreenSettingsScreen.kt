@@ -35,8 +35,6 @@ import androidx.compose.ui.platform.LocalContext
 import com.hoisly.launcher.lockscreen.LockScreenPreferences
 import com.hoisly.launcher.lockscreen.LockSubjectLayer
 import com.hoisly.launcher.lockscreen.LockWallpaperInstaller
-import com.hoisly.launcher.lockscreen.ShortcutAppPickerDialog
-import com.hoisly.launcher.lockscreen.loadShortcutLabel
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.rounded.Delete
@@ -84,16 +82,6 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
             ownMessage = if (ok != null) "Wallpaper lockscreen terpasang." else "Gagal membaca gambar itu."
             ownBusy = false
         }
-    }
-    var pickingShortcut by remember { mutableStateOf(0) }
-    if (pickingShortcut != 0) {
-        ShortcutAppPickerDialog(
-            title = if (pickingShortcut == 1) "Pintasan kiri (bawaan: Spotify)" else "Pintasan kanan (bawaan: TikTok)",
-            onPick = { pkg ->
-                LockScreenPreferences.update(context) { if (pickingShortcut == 1) it.copy(shortcutApp1 = pkg) else it.copy(shortcutApp2 = pkg) }
-            },
-            onDismiss = { pickingShortcut = 0 },
-        )
     }
     // The PIN is created / changed on the lock screen itself; when the user comes back, read the result again.
     var pinTick by remember { mutableStateOf(0) }
@@ -187,29 +175,6 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                     "dan PNG depth lama otomatis dihapus." +
                     if (installMessage.isNotEmpty()) "\n\n$installMessage" else "",
             )
-        }
-        item {
-            SettingsCard {
-                SwitchRow(
-                    title = "Widget hello",
-                    description = "Tulisan hello di kanan bawah. Menggantikan dua pintasan aplikasi.",
-                    checked = prefs.showHello,
-                    onCheckedChange = { v -> LockScreenPreferences.update(context) { it.copy(showHello = v) } },
-                )
-                NavRow(
-                    Icons.Rounded.Settings,
-                    "Pintasan aplikasi kiri",
-                    value = if (prefs.shortcutApp1.isBlank()) "Spotify" else (loadShortcutLabel(context, prefs.shortcutApp1) ?: prefs.shortcutApp1),
-                    onClick = { pickingShortcut = 1 },
-                )
-                NavRow(
-                    Icons.Rounded.Settings,
-                    "Pintasan aplikasi kanan",
-                    value = if (prefs.shortcutApp2.isBlank()) "TikTok" else (loadShortcutLabel(context, prefs.shortcutApp2) ?: prefs.shortcutApp2),
-                    onClick = { pickingShortcut = 2 },
-                )
-            }
-            SectionFooter("Pintasan aplikasi tampil di kanan bawah selama widget hello mati.")
         }
         item {
             SettingsCard {

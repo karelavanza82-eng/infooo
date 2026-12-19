@@ -174,7 +174,6 @@ private fun androidx.compose.foundation.layout.BoxScope.Hoisly3Thumb(
     clock: ClockParts, w: Dp, h: Dp, p: LockScreenPreferences, subject: ImageBitmap?,
 ) {
     val k = w / 390f
-    val widget by Hoisly3WidgetPrefs.state.collectAsState()
     val dateText = remember { java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()).format(java.util.Date()) }
     val red = WidgetColors.text(LOCK_H3_CLOCK_COLOR_ID) ?: Hoisly3Layout.SILVER
     val dateY = h * 0.062f
@@ -191,12 +190,6 @@ private fun androidx.compose.foundation.layout.BoxScope.Hoisly3Thumb(
         Modifier.align(Alignment.TopCenter).offset(y = clockTop).size(clockW, clockH),
         fontRes = R.font.ios_sf_bold, weight = p.clockWeight, stretch = true, klck = true, solid = red,
     )
-    // The real widget row, laid out at its true 390 dp width and shrunk onto the card.
-    val rowScale = w.value / 390f
-    Box(
-        Modifier.offset(y = clockTop + clockH + k * Hoisly3Layout.WIDGET_GAP_DP).requiredSize(390.dp, Hoisly3Layout.ROW_HEIGHT)
-            .graphicsLayer { scaleX = rowScale; scaleY = rowScale; transformOrigin = TransformOrigin(0f, 0f) },
-    ) { Hoisly3WidgetRow(widget) }
     if (p.clockDepth && subject != null) {
         Image(subject, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }

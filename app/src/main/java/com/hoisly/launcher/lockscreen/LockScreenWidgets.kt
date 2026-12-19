@@ -266,132 +266,6 @@ private fun Transport(icon: androidx.compose.ui.graphics.vector.ImageVector, siz
 
 // ---------------------------------------------------------------- bottom widgets (iOS lock-screen widgets)
 
-/** Packages of the app shortcuts above the camera; the first one that is installed is opened. */
-private val SPOTIFY_PACKAGES = listOf("com.spotify.music")
-private val TIKTOK_PACKAGES = listOf("com.ss.android.ugc.trill", "com.zhiliaoapp.musically")
-
-/**
- * The iOS "33 % / Anita's iPhone" lock-screen widget: battery icon and percent, the phone's name and a
- * thin bar that fills with the charge. Text only, no card, like the iOS lock-screen accessory widgets.
- */
-@Composable
-fun LockBatteryStrip(
-    level: Int,
-    charging: Boolean,
-    modifier: Modifier = Modifier,
-    colorId: String = LOCK_WIDGET_COLOR_ID,
-    defaultInk: Color = Color.White,
-) {
-    val context = LocalContext.current
-    val ink = lockInk(colorId) ?: defaultInk
-    val name = remember { deviceTypeName(context) }
-    val fraction = if (level < 0) 0f else (level / 100f).coerceIn(0f, 1f)
-    val fill = when {
-        charging -> Color(0xFF4CD964)
-        level in 0..19 -> Color(0xFFFF453A)
-        else -> ink
-    }
-    Column(modifier.width(112.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IPhoneGlyph(ink, Modifier.size(17.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(
-                if (level < 0) "—" else "$level%", color = ink, maxLines = 1,
-                style = TextStyle(fontFamily = LockSfMedium, fontSize = 20.sp, lineHeight = 22.sp, letterSpacing = (-0.3).sp),
-            )
-        }
-        Text(
-            name, color = ink.copy(alpha = 0.92f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFamily = LockSfMedium, fontSize = 17.sp, lineHeight = 21.sp, letterSpacing = (-0.3).sp),
-        )
-        Spacer(Modifier.height(7.dp))
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(ink.copy(alpha = 0.28f))) {
-            Box(Modifier.fillMaxWidth(fraction).height(6.dp).clip(CircleShape).background(fill))
-        }
-    }
-}
-
-
-/**
- * Round lock-screen widgets (iOS "circular" accessory style): a ring with a value in the middle.
- * [kind]: ring_battery (charge), ring_storage (used internal storage), ring_day (how much of today has passed).
- */
-@Composable
-fun LockRingWidget(
-    kind: String,
-    level: Int,
-    charging: Boolean,
-    modifier: Modifier = Modifier,
-    colorId: String = LOCK_WIDGET_COLOR_ID,
-    defaultInk: Color = Color.White,
-    /** False (gallery pictures): a plain translucent disc instead of the wallpaper glass. */
-    glass: Boolean = true,
-) {
-    val ink = lockInk(colorId) ?: defaultInk
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(kind) { while (true) { now = System.currentTimeMillis(); delay(30_000L) } }
-    val (fraction, label) = remember(kind, level, now) {
-        when (kind) {
-            "ring_storage" -> {
-                val st = runCatching { android.os.StatFs(android.os.Environment.getDataDirectory().path) }.getOrNull()
-                val f = if (st == null || st.blockCountLong <= 0L) 0f else 1f - st.availableBlocksLong.toFloat() / st.blockCountLong
-                f.coerceIn(0f, 1f) to "Disk"
-            }
-            "ring_day" -> {
-                val c = java.util.Calendar.getInstance().apply { timeInMillis = now }
-                val minutes = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
-                (minutes / 1440f).coerceIn(0f, 1f) to "Hari"
-            }
-            else -> (if (level < 0) 0f else level / 100f) to (if (charging) "Cas" else "Baterai")
-        }
-    }
-    val ringColor = if (kind == "ring_battery" && charging) Color(0xFF4CD964) else ink
-    val disc = if (glass) Modifier.wallpaperGlass(CircleShape, tint = Color.Black.copy(alpha = 0.18f), border = Color.White.copy(alpha = 0.20f))
-    else Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.16f))
-    Box(modifier.size(64.dp).then(disc), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(58.dp)) {
-            val w = 4.dp.toPx()
-            val inset = w / 2f
-            val arcSize = Size(size.width - w, size.height - w)
-            drawArc(ink.copy(alpha = 0.22f), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(w))
-            drawArc(ringColor, -90f, 360f * fraction, false, Offset(inset, inset), arcSize, style = Stroke(w, cap = StrokeCap.Round))
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${(fraction * 100).toInt()}", color = ink, style = TextStyle(fontFamily = LockSfBold, fontSize = 19.sp, lineHeight = 20.sp))
-            Text(label, color = ink.copy(alpha = 0.8f), style = TextStyle(fontFamily = LockSfMedium, fontSize = 9.sp, lineHeight = 10.sp))
-        }
-    }
-}
-
-/**
- * The Spotify and TikTok shortcuts (iOS "app" lock-screen controls). They sit on the same global glass as the
- * flashlight and camera buttons, so they are blurred in Frosted mode and a lens in Liquid mode.
- * Tapping one asks to unlock, then opens that app.
- */
-@Composable
-fun LockAppShortcuts(
-    onOpen: (List<String>) -> Unit,
-    modifier: Modifier = Modifier,
-    app1: String = "",
-    app2: String = "",
-    /** Space between the two logos. */
-    gap: androidx.compose.ui.unit.Dp = 12.dp,
-) {
-    val ink = lockInk(LOCK_SHORTCUT_COLOR_ID)
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
-        if (app1.isBlank()) AppGlassButton(R.drawable.lock_ic_spotify, ink) { onOpen(SPOTIFY_PACKAGES) }
-        else LockCustomAppButton(app1, 34.dp) { onOpen(listOf(app1)) }
-        if (app2.isBlank()) AppGlassButton(R.drawable.lock_ic_tiktok, ink) { onOpen(TIKTOK_PACKAGES) }
-        else LockCustomAppButton(app2, 34.dp) { onOpen(listOf(app2)) }
-    }
-}
-
-/** App logo without a circle (see [LockAppLogo]): flat white in Frosted mode, a liquid-glass logo in Liquid mode. */
-@Composable
-private fun AppGlassButton(glyph: Int, ink: Color?, onClick: () -> Unit) {
-    LockAppLogo(glyph, height = 34.dp, onClick = onClick, tintColor = ink)
-}
-
 // ---------------------------------------------------------------- bottom controls
 
 /**
@@ -409,7 +283,6 @@ fun LockBottomControls(
     onNotifications: () -> Unit,
     onOpenApp: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
-    showHello: Boolean = false,
     shortcutApp1: String = "",
     shortcutApp2: String = "",
     showBattery: Boolean = true,
@@ -427,25 +300,6 @@ fun LockBottomControls(
     center: @Composable () -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 22.dp),
-            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom,
-        ) {
-            if (showBattery) LockSideWidget(
-                widgetKind, batteryLevel, charging, editing,
-                Modifier.onGloballyPositioned { onWidgetsBounds(it.boundsInRoot()) },
-            ) else Spacer(Modifier)
-            if (showHello) LockHelloWidget(
-                Modifier.padding(end = 4.dp, bottom = 2.dp).onGloballyPositioned { onShortcutsBounds(it.boundsInRoot()) },
-                color = lockInk(LOCK_SHORTCUT_COLOR_ID) ?: Color.White,
-            )
-            else if (showShortcuts) LockAppShortcuts(
-                onOpenApp,
-                modifier = Modifier.onGloballyPositioned { onShortcutsBounds(it.boundsInRoot()) },
-                app1 = shortcutApp1, app2 = shortcutApp2,
-            )
-            else Spacer(Modifier)
-        }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundGlassButton(R.drawable.lock_ic_flashlight, lit = torchOn, onClick = onTorch)
