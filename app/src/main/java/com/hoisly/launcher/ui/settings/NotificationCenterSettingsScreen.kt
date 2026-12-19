@@ -285,7 +285,7 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
         }
         item {
             SettingsCard {
-                LockPreset.values().filter { it != LockPreset.HOISLY_2 }.forEach { p ->
+                LockPreset.values().filter { it != LockPreset.HOISLY_2 && it != LockPreset.HOISLY_3 }.forEach { p ->
                     CheckRow("${p.label} - ${p.hint}", selected = nc.preset == p.id, onClick = { edit { it.copy(preset = p.id) } })
                 }
             }

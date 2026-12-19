@@ -606,4 +606,5 @@
     <string name="lock_picker_customize">Customize</string>
     <string name="lock_preset_hoisly_1" translatable="false">Hoisly 1</string>
     <string name="lock_preset_hoisly_2" translatable="false">Hoisly 2</string>
+    <string name="lock_preset_hoisly_3" translatable="false">Hoisly 3</string>
 </resources>

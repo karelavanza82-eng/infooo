@@ -66,6 +66,12 @@ enum class LockPreset(val id: String, val label: String, val hint: String) {
     IOS_GLASS("ios_glass", "Hoisly 1", "Jam mendatar 02:27 + notifikasi + widget baterai"),
     /** Hoisly 2: jam disusun ke bawah (02 / 27) di kiri, tanpa notifikasi; logo Spotify + TikTok dan widget baterai di kanan. */
     HOISLY_2("hoisly_2", "Hoisly 2", "Jam disusun ke bawah (02 / 27), tanpa notifikasi"),
+    /**
+     * Hoisly 3: the same as Hoisly 1 (notifications, music, battery widget, shortcuts, flashlight / camera) but with a simple
+     * solid red SF bold look: date on top, the clock, and a row of three editable widgets (countdown, points ring, prayer time)
+     * right below the clock.
+     */
+    HOISLY_3("hoisly_3", "Hoisly 3", "Seperti Hoisly 1, jam & tanggal SF bold merah + widget di bawah jam"),
     COLOROS_V1("coloros_v1", "ColorOS 16 V1", "Jam tumpuk jam/menit, widget baterai + cuaca"),
     COLOROS_V2("coloros_v2", "ColorOS 16 V2", "Jam emas mendatar, teks banner"),
     COLOROS_V3("coloros_v3", "ColorOS 16 V3", "Jam tegak + kolom cuaca, hari, baterai");
@@ -73,8 +79,8 @@ enum class LockPreset(val id: String, val label: String, val hint: String) {
     companion object {
         fun from(id: String): LockPreset = values().firstOrNull { it.id == id } ?: IOS_GLASS
 
-        /** The two presets the lock-screen picker offers (the old ColorOS presets are no longer offered). */
-        val picker: List<LockPreset> = listOf(IOS_GLASS, HOISLY_2)
+        /** The presets the lock-screen picker offers (the old ColorOS presets are no longer offered). */
+        val picker: List<LockPreset> = listOf(IOS_GLASS, HOISLY_2, HOISLY_3)
     }
 }
 
@@ -249,7 +255,7 @@ fun PresetBody(preset: LockPreset, data: PresetData, prefs: LockScreenPreference
         LockPreset.COLOROS_V1 -> BodyV1(data, prefs, owner, modifier)
         LockPreset.COLOROS_V2 -> BodyV2(data, prefs, owner, modifier)
         LockPreset.COLOROS_V3 -> BodyV3(data, prefs, owner, modifier)
-        LockPreset.IOS_GLASS, LockPreset.HOISLY_2 -> Unit
+        LockPreset.IOS_GLASS, LockPreset.HOISLY_2, LockPreset.HOISLY_3 -> Unit
     }
 }
 

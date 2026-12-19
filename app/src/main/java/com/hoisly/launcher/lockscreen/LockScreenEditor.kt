@@ -118,12 +118,15 @@ internal fun LockEditOverlay(
     clockBounds: Rect,
     widgetsBounds: Rect,
     shortcutsBounds: Rect,
+    /** Hoisly 3: the widget row under the clock (Rect.Zero = none). */
+    extraBounds: Rect = Rect.Zero,
     topInset: Dp,
     onClockTap: () -> Unit,
     onClockHold: () -> Unit,
     onDateTap: () -> Unit,
     onWidgetsTap: () -> Unit,
     onShortcutsTap: () -> Unit,
+    onExtraTap: () -> Unit = {},
     depthTile: (@Composable () -> Unit)? = null,
     onResizeStart: () -> Unit,
     onResize: (Float, Float) -> Unit,
@@ -144,6 +147,8 @@ internal fun LockEditOverlay(
     val date by rememberUpdatedState(dateBounds)
     val widgets by rememberUpdatedState(widgetsBounds)
     val shortcuts by rememberUpdatedState(shortcutsBounds)
+    val extra by rememberUpdatedState(extraBounds)
+    val extraTap by rememberUpdatedState(onExtraTap)
     val clockTap by rememberUpdatedState(onClockTap)
     val clockHold by rememberUpdatedState(onClockHold)
     val dateTap by rememberUpdatedState(onDateTap)
@@ -191,6 +196,7 @@ internal fun LockEditOverlay(
                             when {
                                 onClock -> clockTap()
                                 !date.isEmpty && date.inflate(framePad).contains(at) -> dateTap()
+                                !extra.isEmpty && extra.inflate(framePad).contains(at) -> extraTap()
                                 !widgets.isEmpty && widgets.inflate(framePad).contains(at) -> widgetsTap()
                                 !shortcuts.isEmpty && shortcuts.inflate(framePad).contains(at) -> shortcutsTap()
                                 else -> done()
@@ -217,6 +223,7 @@ internal fun LockEditOverlay(
             frame(dateBounds, false)
             frame(widgetsBounds, false)
             frame(shortcutsBounds, false)
+            frame(extraBounds, false)
             frame(clockBounds, true)
             if (!clockBounds.isEmpty) {
                 // The resize handle: a thick, curved corner hugging the bottom-right of the clock frame.

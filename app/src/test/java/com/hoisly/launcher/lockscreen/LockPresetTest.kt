@@ -21,8 +21,10 @@ class LockPresetTest {
         assertEquals(LockPreset.IOS_GLASS.id, LockScreenPreferences(preset = "bad").normalized().preset)
     }
 
-    @Test fun pickerOffersOnlyHoisly1AndHoisly2() {
-        assertEquals(listOf(LockPreset.IOS_GLASS, LockPreset.HOISLY_2), LockPreset.picker)
+    @Test fun pickerOffersHoisly1Hoisly2AndHoisly3() {
+        assertEquals(listOf(LockPreset.IOS_GLASS, LockPreset.HOISLY_2, LockPreset.HOISLY_3), LockPreset.picker)
+        assertEquals("Hoisly 3", LockPreset.HOISLY_3.label)
+        assertEquals(LockPreset.HOISLY_3, LockPreset.from("hoisly_3"))
         assertEquals("Hoisly 1", LockPreset.IOS_GLASS.label)
         assertEquals("Hoisly 2", LockPreset.HOISLY_2.label)
         assertEquals(LockPreset.HOISLY_2, LockPreset.from("hoisly_2"))
@@ -40,7 +42,35 @@ class LockPresetTest {
         assertEquals(1.2f, back.clockStretchX, 0f)
         assertEquals(0.8f, back.clockStretchY, 0f)
         assertEquals(40f, back.clockGapDp, 0f)
-        assertEquals(1.4f, back.altClockStretchY, 0f)
+        assertEquals(1.4f, back.parkedClocks.getValue(LockPreset.HOISLY_2.id).stretchY, 0f)
         assertEquals(one.withPreset(one.preset), one)
+    }
+
+    @Test fun threePresetsEachKeepTheirOwnClockGeometry() {
+        val one = LockScreenPreferences(clockStretchX = 1.2f, clockGapDp = 40f)
+        val three = one.withPreset(LockPreset.HOISLY_3.id).copy(clockStretchX = 0.7f, clockGapDp = 90f)
+        val two = three.withPreset(LockPreset.HOISLY_2.id)
+        // Hoisly 2 was never touched: defaults, not the values of Hoisly 1 or 3.
+        assertEquals(1f, two.clockStretchX, 0f)
+        assertEquals(CLOCK_GAP_AUTO, two.clockGapDp, 0f)
+        val backToThree = two.withPreset(LockPreset.HOISLY_3.id)
+        assertEquals(0.7f, backToThree.clockStretchX, 0f)
+        assertEquals(90f, backToThree.clockGapDp, 0f)
+        val backToOne = backToThree.withPreset(LockPreset.IOS_GLASS.id)
+        assertEquals(1.2f, backToOne.clockStretchX, 0f)
+        assertEquals(40f, backToOne.clockGapDp, 0f)
+    }
+
+    @Test fun parkedClockSlotsSurviveEncoding() {
+        val map = mapOf(LockPreset.HOISLY_3.id to ClockSlot(0.7f, 1.1f, 0.25f, 90f), LockPreset.IOS_GLASS.id to ClockSlot())
+        assertEquals(map, ClockSlot.decodeAll(ClockSlot.encodeAll(map)))
+        assertEquals(null, ClockSlot.decodeAll(null))
+    }
+
+    @Test fun hoisly3WidgetTextsAreClipped() {
+        val w = Hoisly3Widget(days = "9".repeat(80), title = "T".repeat(80)).normalized()
+        assertEquals(MAX_H3_TEXT, w.days.length)
+        assertEquals(MAX_H3_TEXT, w.title.length)
+        assertEquals("Bahrain GP", Hoisly3Widget().title)
     }
 }

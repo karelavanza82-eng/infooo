@@ -92,17 +92,23 @@ data class LockScreenPreferences(
     val altClockStretchY: Float = 1f,
     val altClockWeight: Float = 0f,
     val altClockGapDp: Float = CLOCK_GAP_AUTO,
+    /**
+     * Clock size / thickness / position of every preset that is NOT on screen, by preset id (Hoisly 1, 2 and 3 each keep their own).
+     * Replaces the single "alt" slot, which could only hold one other preset.
+     */
+    val parkedClocks: Map<String, ClockSlot> = emptyMap(),
 ) {
-    /** The same settings with [presetId] on screen; the clock size / thickness / position are swapped with the other preset's. */
+    /** The same settings with [presetId] on screen; the clock size / thickness / position are swapped with that preset's own. */
     fun withPreset(presetId: String): LockScreenPreferences {
         val target = LockPreset.from(presetId).id
         if (preset == target) return this
+        val here = ClockSlot(clockStretchX, clockStretchY, clockWeight, clockGapDp)
+        val there = parkedClocks[target] ?: ClockSlot()
         return copy(
             preset = target,
-            clockStretchX = altClockStretchX, clockStretchY = altClockStretchY,
-            clockWeight = altClockWeight, clockGapDp = altClockGapDp,
-            altClockStretchX = clockStretchX, altClockStretchY = clockStretchY,
-            altClockWeight = clockWeight, altClockGapDp = clockGapDp,
+            clockStretchX = there.stretchX, clockStretchY = there.stretchY,
+            clockWeight = there.weight, clockGapDp = there.gapDp,
+            parkedClocks = parkedClocks - target + (preset to here),
         )
     }
 
@@ -122,6 +128,7 @@ data class LockScreenPreferences(
         altClockWeight = altClockWeight.coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT),
         altClockGapDp = if (altClockGapDp < 0f) CLOCK_GAP_AUTO else altClockGapDp.coerceIn(0f, MAX_CLOCK_GAP_DP),
         lockWidgetKind = lockWidgetKind.takeIf { it in setOf("info", "ring_battery", "ring_storage", "ring_day") } ?: "info",
+        parkedClocks = parkedClocks.mapValues { it.value.normalized() },
         preset = LockPreset.from(preset).id,
         ownerName = ownerName.take(MAX_LOCK_TEXT),
         bannerText = bannerText.take(MAX_LOCK_TEXT),
@@ -178,6 +185,7 @@ data class LockScreenPreferences(
         private const val KEY_ALT_STRETCH_Y = "alt_clock_stretch_y_v1"
         private const val KEY_ALT_WEIGHT = "alt_clock_weight_v1"
         private const val KEY_ALT_GAP = "alt_clock_gap_v1"
+        private const val KEY_PARKED = "parked_clocks_v1"
         private const val LEGACY_KEY_PIN_HASH = "hoisly_pin_hash"
 
         private val mutable = MutableStateFlow(LockScreenPreferences())
@@ -254,6 +262,15 @@ data class LockScreenPreferences(
                 altClockStretchY = p.getFloat(KEY_ALT_STRETCH_Y, d.altClockStretchY),
                 altClockWeight = p.getFloat(KEY_ALT_WEIGHT, d.altClockWeight),
                 altClockGapDp = p.getFloat(KEY_ALT_GAP, d.altClockGapDp),
+                parkedClocks = ClockSlot.decodeAll(p.getString(KEY_PARKED, null)) ?: run {
+                    // First start after the update: the old single "alt" slot belonged to the other of Hoisly 1 / Hoisly 2.
+                    val activeId = LockPreset.from(p.getString(KEY_PRESET, d.preset) ?: d.preset).id
+                    val otherId = if (activeId == LockPreset.HOISLY_2.id) LockPreset.IOS_GLASS.id else LockPreset.HOISLY_2.id
+                    mapOf(otherId to ClockSlot(
+                        p.getFloat(KEY_ALT_STRETCH_X, 1f), p.getFloat(KEY_ALT_STRETCH_Y, 1f),
+                        p.getFloat(KEY_ALT_WEIGHT, 0f), p.getFloat(KEY_ALT_GAP, CLOCK_GAP_AUTO),
+                    ))
+                },
             ).normalized()
             // The Hoisly-only PIN was removed: drop any stored hash.
             if (p.contains(LEGACY_KEY_PIN_HASH) || p.contains(LEGACY_KEY_SHIZUKU_LOCK)) {
@@ -272,7 +289,7 @@ data class LockScreenPreferences(
         }
 
         /**
-         * Chooses the lock-screen preset ("Hoisly 1" / "Hoisly 2"). Each preset keeps its own clock size, thickness and position:
+         * Chooses the lock-screen preset ("Hoisly 1" / "Hoisly 2" / "Hoisly 3"). Each preset keeps its own clock size, thickness and position:
          * the live values are put away and the other preset's values come back. Everything else (wallpaper, depth effect,
          * clock colour / look, date) is shared and stays as it is.
          */
@@ -328,8 +345,39 @@ data class LockScreenPreferences(
                 .putFloat(KEY_ALT_STRETCH_Y, n.altClockStretchY)
                 .putFloat(KEY_ALT_WEIGHT, n.altClockWeight)
                 .putFloat(KEY_ALT_GAP, n.altClockGapDp)
+                .putString(KEY_PARKED, ClockSlot.encodeAll(n.parkedClocks))
                 .apply()
         }
+    }
+}
+
+/** Clock size / thickness / position of one lock-screen preset, kept while another preset is on screen. */
+data class ClockSlot(
+    val stretchX: Float = 1f,
+    val stretchY: Float = 1f,
+    val weight: Float = 0f,
+    val gapDp: Float = CLOCK_GAP_AUTO,
+) {
+    fun normalized() = ClockSlot(
+        stretchX.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
+        stretchY.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
+        weight.coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT),
+        if (gapDp < 0f) CLOCK_GAP_AUTO else gapDp.coerceIn(0f, MAX_CLOCK_GAP_DP),
+    )
+
+    companion object {
+        /** "id=sx;sy;w;gap|id=..."; null when nothing was stored yet. */
+        fun decodeAll(text: String?): Map<String, ClockSlot>? {
+            if (text == null) return null
+            return text.split('|').filter { it.contains('=') }.mapNotNull { entry ->
+                val (id, v) = entry.split('=', limit = 2)
+                val f = v.split(';').mapNotNull { it.toFloatOrNull() }
+                if (f.size == 4) id to ClockSlot(f[0], f[1], f[2], f[3]) else null
+            }.toMap()
+        }
+
+        fun encodeAll(map: Map<String, ClockSlot>): String =
+            map.entries.joinToString("|") { (id, c) -> "$id=${c.stretchX};${c.stretchY};${c.weight};${c.gapDp}" }
     }
 }
 
@@ -359,7 +407,7 @@ const val DEFAULT_CLOCK_TINT = "white"
 /** Edit-mode clock: thickness of the digits (-1 thin .. 1 bold) and the finger-resize stretch range. */
 const val MIN_CLOCK_WEIGHT = -1f
 const val MAX_CLOCK_WEIGHT = 1f
-const val MIN_CLOCK_STRETCH = 0.15f
+const val MIN_CLOCK_STRETCH = 0.35f
 const val MAX_CLOCK_STRETCH = 2.6f
 val CLOCK_TINTS = setOf("white", "black", "ice", "mint", "blue", "violet", "amber", "pink", "rose", "rainbow")
 

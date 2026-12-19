@@ -7,6 +7,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +35,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hoisly.launcher.R
 import com.hoisly.launcher.ui.widgets.LOCK_CLOCK_COLOR_ID
+import com.hoisly.launcher.ui.widgets.LOCK_H3_CLOCK_COLOR_ID
+import com.hoisly.launcher.ui.widgets.LOCK_H3_DATE_COLOR_ID
 import com.hoisly.launcher.ui.widgets.WidgetColors
 
 /** Width / height of the phone-shaped card the presets are previewed on (the lock screen was tuned on 390 x 844). */
@@ -58,12 +66,16 @@ internal fun LockPresetThumb(
         val k = w / 390f
         val dateY = if (preset == LockPreset.HOISLY_2 && p.clockGapDp >= 0f) k * p.clockGapDp
         else if (preset == LockPreset.HOISLY_2) h * 0.062f + k * p.clockOffsetY else h * 0.062f
-        if (p.showDate) Text(
+        if (p.showDate && preset != LockPreset.HOISLY_3) Text(
             dateText, color = Color.White.copy(alpha = 0.74f), maxLines = 1,
             style = TextStyle(fontSize = with(LocalDensity.current) { (w * 0.05f).toSp() }, textAlign = TextAlign.Center),
             modifier = Modifier.fillMaxWidth().offset(y = dateY),
         )
-        if (preset == LockPreset.HOISLY_2) StackedThumb(clock, w, h, p, dateY, subject) else HorizontalThumb(clock, w, h)
+        when (preset) {
+            LockPreset.HOISLY_2 -> StackedThumb(clock, w, h, p, dateY, subject)
+            LockPreset.HOISLY_3 -> Hoisly3Thumb(clock, w, h, p, subject)
+            else -> HorizontalThumb(clock, w, h)
+        }
         // Flashlight and camera, then the home bar: the same in both presets.
         listOf(0.095f to R.drawable.lock_ic_flashlight, 0.905f to R.drawable.lock_ic_camera).forEach { (x, icon) ->
             Box(
@@ -85,8 +97,14 @@ private fun androidx.compose.foundation.layout.BoxScope.HorizontalThumb(clock: C
     GlassClock(
         clock.text, 0.35f,
         Modifier.align(Alignment.TopCenter).offset(y = h * 0.105f).size(w * 0.94f, h * 0.37f).alpha(0.85f),
-        stretch = true, aod = true, fontRes = R.font.lock_sf_ui,
+        stretch = true, aod = true,
     )
+    HorizontalExtras(w, h)
+}
+
+/** Notification, battery widget and the two logos of Hoisly 1 (Hoisly 3 has the same ones). */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.HorizontalExtras(w: Dp, h: Dp) {
     Box(
         Modifier.offset(x = w * 0.04f, y = h * 0.727f).size(w * 0.92f, h * 0.082f)
             .clip(RoundedCornerShape(w * 0.07f)).background(Color.White.copy(alpha = 0.3f)),
@@ -116,7 +134,7 @@ private fun androidx.compose.foundation.layout.BoxScope.StackedThumb(
         "hy" -> R.font.lock_hywenhei
         "antonio" -> R.font.lock_antonio
         "bebas" -> R.font.lock_bebas
-        else -> R.font.lock_sf_ui // Hoisly 2 uses the iOS clock font, same as the real lock screen
+        else -> R.font.hoisly_lock_clock
     }
     val hoursInk = rememberClockInk(clock.hours, font, p.clockWeight)
     val minutesInk = rememberClockInk(clock.minutes, font, p.clockWeight)
@@ -145,4 +163,42 @@ private fun androidx.compose.foundation.layout.BoxScope.Logos(w: Dp, h: Dp, left
     listOf(leftX to R.drawable.lock_ic_spotify, rightX to R.drawable.lock_ic_tiktok).forEach { (x, logo) ->
         Image(painterResource(logo), null, Modifier.offset(x = w * x - w * 0.045f, y = h * centerY - w * 0.045f).size(w * 0.09f), contentScale = ContentScale.Fit)
     }
+}
+
+/**
+ * Hoisly 3: red date, red SF bold clock and the widget row under it, then the same notification, battery widget and logos as
+ * Hoisly 1. The widget row is the real one, scaled down to the card.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.Hoisly3Thumb(
+    clock: ClockParts, w: Dp, h: Dp, p: LockScreenPreferences, subject: ImageBitmap?,
+) {
+    val k = w / 390f
+    val widget by Hoisly3WidgetPrefs.state.collectAsState()
+    val dateText = remember { java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()).format(java.util.Date()) }
+    val red = WidgetColors.text(LOCK_H3_CLOCK_COLOR_ID) ?: Hoisly3Layout.SILVER
+    val dateY = h * 0.062f
+    val clockTop = dateY + k * 40f
+    val clockW = w * Hoisly3Layout.CLOCK_WIDTH * p.clockStretchX
+    val clockH = w * Hoisly3Layout.CLOCK_WIDTH * Hoisly3Layout.CLOCK_ASPECT * p.clockStretchY
+    if (p.showDate) Text(
+        dateText, color = WidgetColors.text(LOCK_H3_DATE_COLOR_ID) ?: Hoisly3Layout.SILVER, maxLines = 1,
+        style = TextStyle(fontFamily = Hoisly3Font, fontWeight = FontWeight.Bold, fontSize = with(LocalDensity.current) { (w * 0.054f).toSp() }, textAlign = TextAlign.Center),
+        modifier = Modifier.fillMaxWidth().offset(y = dateY),
+    )
+    GlassClock(
+        clock.text, 0.35f,
+        Modifier.align(Alignment.TopCenter).offset(y = clockTop).size(clockW, clockH),
+        fontRes = R.font.ios_sf_bold, weight = p.clockWeight, stretch = true, klck = true, solid = red,
+    )
+    // The real widget row, laid out at its true 390 dp width and shrunk onto the card.
+    val rowScale = w.value / 390f
+    Box(
+        Modifier.offset(y = clockTop + clockH + k * Hoisly3Layout.WIDGET_GAP_DP).requiredSize(390.dp, Hoisly3Layout.ROW_HEIGHT)
+            .graphicsLayer { scaleX = rowScale; scaleY = rowScale; transformOrigin = TransformOrigin(0f, 0f) },
+    ) { Hoisly3WidgetRow(widget) }
+    if (p.clockDepth && subject != null) {
+        Image(subject, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    }
+    HorizontalExtras(w, h)
 }

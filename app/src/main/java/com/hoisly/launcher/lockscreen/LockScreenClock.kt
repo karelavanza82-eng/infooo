@@ -79,6 +79,8 @@ fun GlassClock(
     fontRes: Int = R.font.hoisly_lock_clock,
     tint: Color = Color.White,
     aod: Boolean = false,
+    /** Hoisly 3: flat, solid fill in this colour (no glass, no relief). Unspecified = the normal glass clock. */
+    solid: Color = Color.Unspecified,
     /** -1 = thinnest .. 0 = the font as it is .. 1 = boldest. Same typeface, only the outline is grown / eroded. */
     weight: Float = 0f,
     /** True: the digits fill the box exactly (width and height stretched independently) instead of keeping the font's proportions. */
@@ -90,7 +92,8 @@ fun GlassClock(
     /** true = the KLCK preset look (iOS 26 beta2 by Alan): pastel gradient colour + blur + a bright edge highlight. Only the lock-screen big clock sets this. */
     klck: Boolean = false,
 ) {
-    val prismalOn = (prismal || klck) && !aod && Build.VERSION.SDK_INT >= 33
+    val solidOn = solid.isSpecified
+    val prismalOn = (prismal || klck) && !aod && !solidOn && Build.VERSION.SDK_INT >= 33
     val glassLayer = rememberGraphicsLayer()
     val typeface = rememberClockTypeface(fontRes)
     // The default lock-screen font is replaced by the newest clock (own glyph paths + silver glass relief);
@@ -146,7 +149,7 @@ fun GlassClock(
                     val bevelWidth = 2.2.dp.toPx()
                     // The glyph path and the relief bitmap do not depend on the colour, so dragging a colour slider
                     // (which redraws this every frame) only repaints the cheap fill below and never rebuilds them.
-                    val key = ReliefKey(outline.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod, prismalOn, klck, newClock, strokeFix)
+                    val key = ReliefKey(outline.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod || solidOn, prismalOn, klck, newClock, strokeFix)
                     if (cache.key != key) {
                         val glyphScaled = Path(outline.first).apply {
                             transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) })
@@ -160,13 +163,13 @@ fun GlassClock(
                             addPath(cache.clip!!)
                         }
                         cache.relief = (when {
-                            klck && !aod && newClock -> {
+                            klck && !aod && !solidOn && newClock -> {
                                 // The relief (rim, shadow, glints) is sized in the new glyphs' design units (digit height 637).
                                 // The font digits are shorter (~450), so rescale to keep the glass look exactly the same.
                                 val unit = if (ownGlyphs) 1f else bounds.height() / CLOCK_DESIGN_HEIGHT
                                 ClockGlassRelief.render(glyph, w, h, pad, (scaleX + scaleY) / 2f * unit)
                             }
-                            klck && !aod -> klckEdgeOverlay(glyph, w, h, pad, 1.4.dp.toPx())
+                            klck && !aod && !solidOn -> klckEdgeOverlay(glyph, w, h, pad, 1.4.dp.toPx())
                             else -> bevelOverlay(glyph, w, h, pad, bevelWidth, liquid, b)
                         }).asImageBitmap()
                         cache.effect = if (prismalOn) {
@@ -191,6 +194,12 @@ fun GlassClock(
                         // AOD uses a solid white digit fill; the original relief bitmap remains on top,
                         // preserving the clock typeface's crisp raised outline without sampling wallpaper.
                         val effect = cache.effect
+                        if (solidOn) {
+                            // Hoisly 3: solid digit fill (silver gradient or the picked colour). Nothing else is drawn (no relief bitmap).
+                            // Default Hoisly 3 colour = the polished Hoisly silver; a colour picked in the editor is drawn flat.
+                            if (solid == Hoisly3Layout.SILVER) drawPath(clip, silverBrush) else drawPath(clip, solid)
+                            return@onDrawWithContent
+                        }
                         if (aod) {
                             drawPath(clip, Color.White)
                         } else if (klck) {
@@ -251,7 +260,7 @@ fun GlassClock(
                 // silver tint here (the colour is painted above, so it never depends on the glass renderer).
                 .then(
                     // The KLCK clock now blurs the backdrop seen through the digits (frosted glass), like the other glass.
-                    if (aod) Modifier
+                    if (aod || solidOn) Modifier
                     else Modifier.glass(RoundedCornerShape(1.dp), tint = if (klck) Color.White.copy(alpha = 0.05f) else if (prismalOn) Color.White.copy(alpha = 0.06f) else if (silver) SilverMid.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.24f)),
                 ),
         )
@@ -450,13 +459,8 @@ private const val CLOCK_DESIGN_HEIGHT = 637f
 private const val CLOCK_BOLD_HALF_STROKE = 13f
 private const val CLOCK_THIN_HALF_STROKE = 8f
 
-/**
- * Every clock font keeps the same stroke thickness when the clock is stretched, like the iOS 18 clock: pulling it taller
- * makes the digits taller and narrower, but the horizontal bars never get thicker than the vertical stems.
- * (Before, only Antonio and Bebas had this, so the default font looked "molor" when pulled down.)
- */
-@Suppress("UNUSED_PARAMETER")
-internal fun isUniformStrokeFont(fontRes: Int): Boolean = true
+/** Fonts whose strokes keep the same thickness when the clock is stretched (the two condensed "tall" fonts). */
+internal fun isUniformStrokeFont(fontRes: Int): Boolean = fontRes == R.font.lock_antonio || fontRes == R.font.lock_bebas
 
 /** Thickness of the horizontal strokes (px at 1000 px text size) of [typeface], measured on its hyphen. */
 private fun barThickness(typeface: android.graphics.Typeface): Float {
@@ -599,15 +603,25 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 
 /** "Senin, 2 Nov" above the clock, SF Pro Rounded, white at 74 % like the preset. */
 @Composable
-fun LockDate(text: String, modifier: Modifier = Modifier, fontRes: Int = R.font.hoisly_lock_date, lockColor: Boolean = true) {
-    val selectedFont = remember(fontRes) { FontFamily(Font(fontRes)) }
+fun LockDate(
+    text: String,
+    modifier: Modifier = Modifier,
+    fontRes: Int = R.font.hoisly_lock_date,
+    lockColor: Boolean = true,
+    /** Which stored colour the edit mode of the lock screen changes (Hoisly 3 has its own). */
+    colorId: String = com.hoisly.launcher.ui.widgets.LOCK_DATE_COLOR_ID,
+    defaultColor: Color = Color.White.copy(alpha = 0.74f),
+    fontWeight: androidx.compose.ui.text.font.FontWeight? = null,
+    fontSize: androidx.compose.ui.unit.TextUnit = 20.sp,
+) {
+    val selectedFont = remember(fontRes, fontWeight) { FontFamily(Font(fontRes, fontWeight ?: androidx.compose.ui.text.font.FontWeight.Normal)) }
     // The colour picked in the lock-screen edit mode (shared by the lock screen and the Notification Center).
-    val picked = if (lockColor) com.hoisly.launcher.ui.widgets.lockInk(com.hoisly.launcher.ui.widgets.LOCK_DATE_COLOR_ID) else null
+    val picked = if (lockColor) com.hoisly.launcher.ui.widgets.lockInk(colorId) else null
     Text(
         text,
         modifier = modifier,
-        color = picked ?: Color.White.copy(alpha = 0.74f),
-        style = TextStyle(fontFamily = selectedFont, fontSize = 20.sp, textAlign = TextAlign.Center),
+        color = picked ?: defaultColor,
+        style = TextStyle(fontFamily = selectedFont, fontSize = fontSize, fontWeight = fontWeight, textAlign = TextAlign.Center),
         maxLines = 1,
     )
 }

@@ -149,7 +149,9 @@ fun IconGrid(
                 (widgetGrid.rowHeight ?: (metrics.iconSize + (if (frame.showLabels) metrics.labelBlock else 0.dp) + Tokens.GridRowGapDefault)).toPx()
             }
             // Icon rows under the widgets start right below them (plus the "widgets to icons" gap), whatever the icons' row gap is.
-            val shiftPx = 0f
+            // Pulled up (negative) by [Tokens.WidgetToIconPullUp]: the rows under the widgets move as one block, so the pitch between
+            // rows and columns is untouched. A page without widgets has nothing to pull towards and stays where it is.
+            val shiftPx = if (widgetRows > 0) -with(density) { Tokens.WidgetToIconPullUp.toPx() } else 0f
             val shiftFrom = if (shiftPx == 0f) Int.MAX_VALUE else widgetRows
             Box(
                 Modifier

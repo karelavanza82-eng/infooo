@@ -43,6 +43,10 @@ internal const val LOCK_CLOCK_COLOR_ID = "lock_clock"
 internal const val LOCK_DATE_COLOR_ID = "lock_date"
 internal const val LOCK_WIDGET_COLOR_ID = "lock_widget"
 internal const val LOCK_SHORTCUT_COLOR_ID = "lock_shortcut"
+/** Hoisly 3 keeps its own colours (red by default) so picking one never changes Hoisly 1 / 2. */
+internal const val LOCK_H3_CLOCK_COLOR_ID = "lock_h3_clock"
+internal const val LOCK_H3_DATE_COLOR_ID = "lock_h3_date"
+internal const val LOCK_H3_WIDGET_COLOR_ID = "lock_h3_widget"
 
 /** True inside the Notification Center: its elements may carry colours of their own. */
 internal val LocalNcColors = androidx.compose.runtime.staticCompositionLocalOf { false }

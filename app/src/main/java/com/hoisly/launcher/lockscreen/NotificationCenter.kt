@@ -967,8 +967,8 @@ private fun NotificationCenterContent(
     // Depth effect: the Notification Center's own PNG (picked by hand), see NotificationCenterSubject.
     val subjectLayer by rememberNotificationCenterSubject(ownWallpaper = ncLook.wallpaperVersion > 0L)
     val battery = rememberBattery(context)
-    // Hoisly 2 has no notifications: the Notification Center always keeps the Hoisly 1 look.
-    val preset = LockPreset.from(prefs.preset).let { if (it == LockPreset.HOISLY_2) LockPreset.IOS_GLASS else it }
+    // Hoisly 2 has no notifications (and Hoisly 3 is a lock-screen-only look): the Notification Center always keeps the Hoisly 1 look.
+    val preset = LockPreset.from(prefs.preset).let { if (it == LockPreset.HOISLY_2 || it == LockPreset.HOISLY_3) LockPreset.IOS_GLASS else it }
     val weather = rememberLockWeather()
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }

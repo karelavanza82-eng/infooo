@@ -43,7 +43,7 @@ import com.hoisly.launcher.R
 import kotlin.math.absoluteValue
 
 /**
- * Opened by holding the lock screen: both presets side by side on the user's wallpaper ("Hoisly 1", "Hoisly 2"). Swipe to
+ * Opened by holding the lock screen: the presets side by side on the user's wallpaper ("Hoisly 1", "Hoisly 2", "Hoisly 3"). Swipe to
  * choose, tap a card to use it, or tap Customize to use it and go straight to the lock-screen editor. Depth effect, clock
  * look and the wallpaper are shared, so they keep working in either preset.
  */
@@ -108,7 +108,13 @@ internal fun LockPresetPicker(
         }
         Spacer(Modifier.height(14.dp))
         Text(
-            stringResource(if (presets[pager.currentPage] == LockPreset.HOISLY_2) R.string.lock_preset_hoisly_2 else R.string.lock_preset_hoisly_1),
+            stringResource(
+                when (presets[pager.currentPage]) {
+                    LockPreset.HOISLY_2 -> R.string.lock_preset_hoisly_2
+                    LockPreset.HOISLY_3 -> R.string.lock_preset_hoisly_3
+                    else -> R.string.lock_preset_hoisly_1
+                },
+            ),
             color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp,
         )
         Spacer(Modifier.height(14.dp))
