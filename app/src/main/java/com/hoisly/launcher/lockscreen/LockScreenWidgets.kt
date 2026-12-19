@@ -297,9 +297,13 @@ fun LockBottomControls(
     /** Where the widget (left) and the shortcut / hello widget (right) are on screen, for the edit-mode frames. */
     onWidgetsBounds: (Rect) -> Unit = {},
     onShortcutsBounds: (Rect) -> Unit = {},
+    /** Hoisly 1 only: the 4 widget slots above the flashlight / camera row (preview gallery, nothing can be added yet). */
+    showWidgetSlots: Boolean = false,
+    onWidgetSlot: (Int) -> Unit = {},
     center: @Composable () -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (showWidgetSlots) LockWidgetSlots(onWidgetSlot, Modifier.padding(horizontal = 22.dp))
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundGlassButton(R.drawable.lock_ic_flashlight, lit = torchOn, onClick = onTorch)
