@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.geometry.Offset
@@ -190,7 +191,7 @@ fun GlassClock(
                             klck && !aod && !solidOn -> klckEdgeOverlay(glyph, w, h, pad, 1.4.dp.toPx())
                             else -> bevelOverlay(glyph, w, h, pad, bevelWidth, liquid, b)
                         }).asImageBitmap()
-                        cache.height = if (glassV2) buildGlassHeight(glyph, w, h) else null
+                        cache.height = if (glassV2) buildGlassHeight(glyph, w, h, LiquidClock.BEVEL_FRAC) else null
                         cache.v2Key = null
                         cache.effect = if (prismalOn && !glassV2) {
                             runCatching {
@@ -205,10 +206,17 @@ fun GlassClock(
                     if (glassV2) {
                         val hm = cache.height
                         if (hm != null) {
-                            val refrPx = if (ClockGlassParams.refraction) 10.dp.toPx() else 0f
-                            if (cache.v2Key != refrPx || cache.effect == null) {
-                                cache.effect = runCatching { clockGlassEffect(hm, refrPx) }.getOrNull()
-                                cache.v2Key = refrPx
+                            val refrPx = if (ClockGlassParams.refraction) LiquidClock.REFRACTION_DP.dp.toPx() else 0f
+                            val veilA = LiquidClock.veilFor(ClockGlassParams.clarity)
+                            val gain = LiquidClock.edgeGainFor(ClockGlassParams.rim)
+                            val tintArgb = custom?.toArgb() ?: 0
+                            val frostPx = size.width * LiquidClock.FROST_FRAC
+                            val liquidKey = listOf(refrPx, veilA, gain, tintArgb, frostPx)
+                            if (cache.v2Key != liquidKey || cache.effect == null) {
+                                // Warm white veil by default; a colour picked by the user replaces it.
+                                val rgb = if (custom != null) floatArrayOf(custom.red, custom.green, custom.blue) else floatArrayOf(1f, 0.96f, 0.94f)
+                                cache.effect = runCatching { LiquidClock.effect(hm, refrPx, frostPx, veilA, rgb, gain) }.getOrNull()
+                                cache.v2Key = liquidKey
                             }
                         }
                     }
@@ -282,12 +290,7 @@ fun GlassClock(
                             }
                         }
                         if (glassV2) {
-                            // Clear glass: the AGSL pass above already bent and lit the wallpaper. Here only the veil
-                            // (Transparansi slider) and, if asked for, the extra rim (Tepi slider).
-                            val clarity = ClockGlassParams.clarity
-                            val ink = custom ?: Color.White
-                            drawPath(clip, ink.copy(alpha = if (custom != null) lerp(0.55f, 0.12f, clarity) else lerp(0.26f, 0.05f, clarity)))
-                            if (ClockGlassParams.rim > 0.01f) drawImage(relief, topLeft = Offset(-pad.toFloat(), -pad.toFloat()), alpha = ClockGlassParams.rim)
+                            // Liquid glass: veil, tint, bevel light and the Tepi gain are all inside the AGSL pass (LiquidGlassClock.kt).
                         } else drawImage(relief, topLeft = Offset(-pad.toFloat(), -pad.toFloat()))
                         // New clock: a picked colour tints the silver glass (cheap overlay, so the colour slider never rebuilds the relief).
                         if (newClock && klck && !aod && !glassV2 && custom != null) drawPath(clip, custom.copy(alpha = 0.5f))
@@ -390,7 +393,7 @@ private class ClockReliefCache {
     var effect: android.graphics.RenderEffect? = null
     var blur: android.graphics.RenderEffect? = null
     var height: GlassHeight? = null
-    var v2Key: Float? = null
+    var v2Key: Any? = null
 }
 
 /** Soft white copy of the digits: ~0.5 on the outline, 1 deep inside. The lens shader reads its gradient as the edge normal. */
@@ -460,6 +463,7 @@ private fun rememberClockTypeface(fontRes: Int): android.graphics.Typeface {
  */
 internal fun clockOutline(typeface: android.graphics.Typeface, text: String, weight: Float, newClock: Boolean = false): Pair<Path, RectF> {
     if (newClock) return ClockGlassRelief.outline(text, weight)
+    if (text.contains(':')) return LiquidClock.outline(typeface, text, weight)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.typeface = typeface
         textSize = 1000f
@@ -677,7 +681,7 @@ fun LockDate(
 
 /** Settings of the Kaca clock (editor sliders "Transparansi" and "Tepi", switch "Refraksi"). Persisted, shared by every clock. */
 internal object ClockGlassParams {
-    private const val FILE = "hoisly_clock_glass_v5"
+    private const val FILE = "hoisly_clock_glass_v6"
     /** 1 = fully clear glass, 0 = milky / strongly tinted. */
     var clarity by mutableFloatStateOf(0.75f)
     /** Extra crisp rim line round the digits (0 = none, the look of the reference). */
@@ -701,7 +705,7 @@ internal object ClockGlassParams {
 }
 
 /** Height map of the digits as an ALPHA_8 bitmap at [ds] scale with [pad] px of empty border (bitmap px -> box px: (x - pad) / ds). */
-internal class GlassHeight(val bitmap: Bitmap, val ds: Float, val pad: Int)
+internal class GlassHeight(val bitmap: Bitmap, val ds: Float, val pad: Int, val bevel: Float = 0f)
 
 /** Felzenszwalb 1D squared euclidean distance transform of [f] (n values) into [d]. */
 private fun edt1d(f: FloatArray, n: Int, d: FloatArray, v: IntArray, z: FloatArray) {
@@ -723,7 +727,7 @@ private fun edt1d(f: FloatArray, n: Int, d: FloatArray, v: IntArray, z: FloatArr
 }
 
 /** Builds the height map of [glyph] (box pixel coordinates, [w] x [h]). Bevel width = fixed 0.63 % of the clock width (flat face). */
-internal fun buildGlassHeight(glyph: Path, w: Int, h: Int): GlassHeight {
+internal fun buildGlassHeight(glyph: Path, w: Int, h: Int, bevelFrac: Float = 0.0063f): GlassHeight {
     val ds = 0.5f
     val pad = 3
     val bw = (w * ds).roundToInt().coerceAtLeast(2) + 2 * pad
@@ -755,7 +759,7 @@ internal fun buildGlassHeight(glyph: Path, w: Int, h: Int): GlassHeight {
     // Fixed, narrow bevel (0.63 % of the clock width): the middle of every stroke stays FLAT. A bevel relative to the
     // thickest part (the colon dots) was wider than the thin strokes and left a pointed ridge down their centre.
     val maxDepth = ((kotlin.math.sqrt(dmax2) - 0.5f) / ds).coerceAtLeast(2f)
-    val bevel = (w * 0.0063f).coerceIn(2f, maxDepth * 0.9f)
+    val bevel = (w * bevelFrac).coerceIn(2f, maxDepth * 0.9f)
     val hb = Bitmap.createBitmap(bw, bh, Bitmap.Config.ALPHA_8)
     val hrb = hb.rowBytes
     val out = ByteArray(hrb * bh)
@@ -774,7 +778,7 @@ internal fun buildGlassHeight(glyph: Path, w: Int, h: Int): GlassHeight {
     }
     hb.copyPixelsFromBuffer(ByteBuffer.wrap(out))
     maskBmp.recycle()
-    return GlassHeight(hb, ds, pad)
+    return GlassHeight(hb, ds, pad, bevel)
 }
 
 /** One 3x3-style box blur pass (radius 1, separable) on a [w] x [h] float image, in place. */

@@ -74,7 +74,7 @@ data class LockScreenPreferences(
     /** Draw a faint guide over the swipe zone on Home while the user is adjusting it. */
     val ncShowGuide: Boolean = false,
     /** Edit mode (double tap on the home bar): thickness of the clock digits. -1 = thinnest, 0 = the font as it is, 1 = boldest. */
-    val clockWeight: Float = 0.05f,
+    val clockWeight: Float = 0f,
     /** Edit mode: finger-resized clock. 1 = the original size; width and height are stretched independently. */
     val clockStretchX: Float = 1f,
     val clockStretchY: Float = 1f,
