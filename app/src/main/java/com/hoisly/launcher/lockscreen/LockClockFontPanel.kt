@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,6 +58,11 @@ import kotlin.math.roundToInt
 private val FONT_CHOICES = listOf(
     "original" to R.font.lock_sf_ui,
     "flex" to R.font.lock_sf_ui,
+    "antonio" to R.font.lock_antonio,
+    "bebas" to R.font.lock_bebas,
+    "rothe" to R.font.lock_rothefight,
+    "disclaimer" to R.font.lock_disclaimer,
+    "hy" to R.font.lock_hywenhei,
 )
 
 /** Colour choices. null = the default silver glass of the clock; 1..3 are white / grey / black, the rest are hues. */
@@ -150,13 +156,13 @@ internal fun LockClockFontColorPanel(
             }
 
             // Fonts: just the digits "12", each in its own font.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FONT_CHOICES.forEach { (id, res) ->
                     val sel = id == font
                     val family = remember(res) { FontFamily(Font(res)) }
                     Box(
                         Modifier
-                            .weight(1f)
+                            .width(76.dp)
                             .height(58.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .clickable { onFont(id) }
