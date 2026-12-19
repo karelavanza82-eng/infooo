@@ -46,6 +46,7 @@ import com.hoisly.launcher.R
 import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.glass
 import com.hoisly.launcher.ui.settings.IosSlider
+import com.hoisly.launcher.ui.settings.IosSwitch
 import com.hoisly.launcher.ui.widgets.LOCK_CLOCK_COLOR_ID
 import com.hoisly.launcher.ui.widgets.WidgetColors
 import kotlin.math.abs
@@ -210,6 +211,20 @@ internal fun LockClockFontColorPanel(
                 )
             }
 
+            // Kaca (clear glass): transparency, extra rim and refraction.
+            if (look == "glass") {
+                LaunchedEffect(Unit) { ClockGlassParams.load(context) }
+                GlassParamSlider("Transparansi", ClockGlassParams.clarity, { ClockGlassParams.clarity = it }) { ClockGlassParams.save(context) }
+                GlassParamSlider("Tepi", ClockGlassParams.rim, { ClockGlassParams.rim = it }) { ClockGlassParams.save(context) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Refraksi", color = white.copy(alpha = 0.85f), fontSize = 13.sp)
+                    IosSwitch(
+                        checked = ClockGlassParams.refraction,
+                        onCheckedChange = { ClockGlassParams.refraction = it; ClockGlassParams.save(context) },
+                    )
+                }
+            }
+
             // Distance of the date + clock block from the top of the screen.
             if (showGap) Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -266,4 +281,21 @@ private fun WeightSlider(weight: Float, onChange: (Float) -> Unit, onDone: () ->
         color = Color.White.copy(alpha = 0.9f),
         trackColor = Color.White.copy(alpha = 0.25f),
     )
+}
+
+/** One labelled 0..1 slider of the Kaca look; the value is written live, saved when the finger lifts. */
+@Composable
+private fun GlassParamSlider(label: String, value: Float, onChange: (Float) -> Unit, onDone: () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+        IosSlider(
+            value = value,
+            onValueChange = onChange,
+            onValueChangeFinished = onDone,
+            onValueChangeCancelled = onDone,
+            valueRange = 0f..1f,
+            color = Color.White.copy(alpha = 0.9f),
+            trackColor = Color.White.copy(alpha = 0.25f),
+        )
+    }
 }

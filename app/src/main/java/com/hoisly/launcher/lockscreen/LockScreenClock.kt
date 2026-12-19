@@ -58,6 +58,11 @@ import android.content.Context
 import android.graphics.Typeface
 import java.util.Locale
 import kotlin.math.roundToInt
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import java.nio.ByteBuffer
 
 /** SF Pro Rounded Semibold — the date / label font of the "PRESET V11 iOS GLASS" KLCK preset. */
 val LockRoundedFont = FontFamily(Font(R.font.hoisly_lock_date))
@@ -128,10 +133,13 @@ fun GlassClock(
     val strokeFix = stretch && (flex || isUniformStrokeFont(fontRes))
     val barUnits = remember(typeface, flex) { if (flex) FlexClock.BAR_UNITS else barThickness(typeface) }
     val silverLook = silver
+    // New clear-glass look (SDF bevel + refraction + lighting in one AGSL pass). Only the Kaca look of the KLCK clock, API 33+.
+    val glassV2 = klck && !silver && !aod && !solidOn && Build.VERSION.SDK_INT >= 33
+    LaunchedEffect(Unit) { ClockGlassParams.load(flexContext) }
     // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
     // show up as a hard line on the numerals, so inside the clock the rim and refraction are switched off;
     // the bevel below is drawn along the real digit outline instead.
-    CompositionLocalProvider(LocalGlassStyle provides style.copy(edge = false, refraction = 0f, blurStrength = if (klck) KLCK_BLUR else style.blurStrength)) {
+    CompositionLocalProvider(LocalGlassStyle provides style.copy(edge = false, refraction = 0f, blurStrength = if (klck) (if (glassV2) (1f - ClockGlassParams.clarity) * 0.5f else KLCK_BLUR) else style.blurStrength)) {
         Spacer(
             modifier
                 .drawWithCache {
@@ -163,7 +171,7 @@ fun GlassClock(
                     val bevelWidth = 2.2.dp.toPx()
                     // The glyph path and the relief bitmap do not depend on the colour, so dragging a colour slider
                     // (which redraws this every frame) only repaints the cheap fill below and never rebuilds them.
-                    val key = ReliefKey(live.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod || solidOn, prismalOn, klck, newClock, strokeFix)
+                    val key = ReliefKey(live.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod || solidOn, prismalOn, klck, newClock, strokeFix, glassV2)
                     if (cache.key != key) {
                         val glyphScaled = Path(live.first).apply {
                             transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) })
@@ -177,6 +185,7 @@ fun GlassClock(
                             addPath(cache.clip!!)
                         }
                         cache.relief = (when {
+                            glassV2 -> klckEdgeOverlay(glyph, w, h, pad, 1.4.dp.toPx())
                             klck && !aod && !solidOn && newClock -> {
                                 // The relief (rim, shadow, glints) is sized in the new glyphs' design units (digit height 637).
                                 // The font digits are shorter (~450), so rescale to keep the glass look exactly the same.
@@ -186,7 +195,9 @@ fun GlassClock(
                             klck && !aod && !solidOn -> klckEdgeOverlay(glyph, w, h, pad, 1.4.dp.toPx())
                             else -> bevelOverlay(glyph, w, h, pad, bevelWidth, liquid, b)
                         }).asImageBitmap()
-                        cache.effect = if (prismalOn) {
+                        cache.height = if (glassV2) buildGlassHeight(glyph, w, h) else null
+                        cache.v2Key = null
+                        cache.effect = if (prismalOn && !glassV2) {
                             runCatching {
                                 prismalGlyphEffect(
                                     lensMask(glyph, w, h, 6.dp.toPx()),
@@ -195,6 +206,16 @@ fun GlassClock(
                             }.getOrNull()
                         } else null
                         cache.key = key
+                    }
+                    if (glassV2) {
+                        val hm = cache.height
+                        if (hm != null) {
+                            val refrPx = if (ClockGlassParams.refraction) 11.dp.toPx() else 0f
+                            if (cache.v2Key != refrPx || cache.effect == null) {
+                                cache.effect = runCatching { clockGlassEffect(hm, refrPx) }.getOrNull()
+                                cache.v2Key = refrPx
+                            }
+                        }
                     }
                     val clip = cache.clip!!
                     val inverse = cache.inverse!!
@@ -265,9 +286,16 @@ fun GlassClock(
                                 if (custom != null) drawRect(custom.copy(alpha = CUSTOM_INK_ALPHA))
                             }
                         }
-                        drawImage(relief, topLeft = Offset(-pad.toFloat(), -pad.toFloat()))
+                        if (glassV2) {
+                            // Clear glass: the AGSL pass above already bent and lit the wallpaper. Here only the veil
+                            // (Transparansi slider) and, if asked for, the extra rim (Tepi slider).
+                            val clarity = ClockGlassParams.clarity
+                            val ink = custom ?: Color.White
+                            drawPath(clip, ink.copy(alpha = if (custom != null) lerp(0.55f, 0.12f, clarity) else lerp(0.26f, 0.05f, clarity)))
+                            if (ClockGlassParams.rim > 0.01f) drawImage(relief, topLeft = Offset(-pad.toFloat(), -pad.toFloat()), alpha = ClockGlassParams.rim)
+                        } else drawImage(relief, topLeft = Offset(-pad.toFloat(), -pad.toFloat()))
                         // New clock: a picked colour tints the silver glass (cheap overlay, so the colour slider never rebuilds the relief).
-                        if (newClock && klck && !aod && custom != null) drawPath(clip, custom.copy(alpha = 0.5f))
+                        if (newClock && klck && !aod && !glassV2 && custom != null) drawPath(clip, custom.copy(alpha = 0.5f))
                     }
                 }
                 // The numerals themselves are the glass: no rectangular plate is drawn around them. Only a thin
@@ -356,7 +384,7 @@ private const val CUSTOM_INK_ALPHA = 0.68f
 private data class ReliefKey(
     val outline: Path, val w: Int, val h: Int, val sx: Float, val sy: Float, val dx: Float, val dy: Float,
     val liquid: Boolean, val b: Float, val aod: Boolean, val prismal: Boolean = false, val klck: Boolean = false,
-    val newClock: Boolean = false, val strokeFix: Boolean = false,
+    val newClock: Boolean = false, val strokeFix: Boolean = false, val glassV2: Boolean = false,
 )
 
 private class ClockReliefCache {
@@ -366,6 +394,8 @@ private class ClockReliefCache {
     var relief: ImageBitmap? = null
     var effect: android.graphics.RenderEffect? = null
     var blur: android.graphics.RenderEffect? = null
+    var height: GlassHeight? = null
+    var v2Key: Float? = null
 }
 
 /** Soft white copy of the digits: ~0.5 on the outline, 1 deep inside. The lens shader reads its gradient as the edge normal. */
@@ -789,4 +819,162 @@ internal object FlexClock {
         val b = outlineAt(c, text, 60f, wght(weight)).second
         return b.width() to b.height()
     }
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// Clear-glass clock (Kaca): signed-distance bevel + refraction + lighting in ONE AGSL pass (API 33+).
+// Own implementation of a common technique: the digit outline becomes a height map (0 outside, 0.5 on the outline,
+// 1 deep inside); its slope is the inward direction, the bevel normal comes from a circular profile, the wallpaper
+// seen through the digit is pulled from further inside near the rim (refraction) and lit from the top-left.
+// ---------------------------------------------------------------------------------------------
+
+/** Settings of the Kaca clock (editor sliders "Transparansi" and "Tepi", switch "Refraksi"). Persisted, shared by every clock. */
+internal object ClockGlassParams {
+    private const val FILE = "hoisly_clock_glass_v2"
+    /** 1 = fully clear glass, 0 = milky / strongly tinted. */
+    var clarity by mutableFloatStateOf(0.70f)
+    /** Extra crisp rim line round the digits (0 = none, the look of the reference). */
+    var rim by mutableFloatStateOf(0f)
+    var refraction by mutableStateOf(true)
+    private var loaded = false
+
+    fun load(c: Context) {
+        if (loaded) return
+        loaded = true
+        val sp = c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        clarity = sp.getFloat("clarity", 0.70f)
+        rim = sp.getFloat("rim", 0f)
+        refraction = sp.getBoolean("refraction", true)
+    }
+
+    fun save(c: Context) {
+        c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putFloat("clarity", clarity).putFloat("rim", rim).putBoolean("refraction", refraction).apply()
+    }
+}
+
+/** Height map of the digits as an ALPHA_8 bitmap at [ds] scale with [pad] px of empty border (bitmap px -> box px: (x - pad) / ds). */
+internal class GlassHeight(val bitmap: Bitmap, val ds: Float, val pad: Int)
+
+/** Felzenszwalb 1D squared euclidean distance transform of [f] (n values) into [d]. */
+private fun edt1d(f: FloatArray, n: Int, d: FloatArray, v: IntArray, z: FloatArray) {
+    val big = 1e9f
+    fun inter(q: Int, p: Int): Float = ((f[q] + q.toFloat() * q) - (f[p] + p.toFloat() * p)) / (2f * q - 2f * p)
+    var k = 0
+    v[0] = 0; z[0] = -big; z[1] = big
+    for (q in 1 until n) {
+        var s = inter(q, v[k])
+        while (s <= z[k]) { k--; s = inter(q, v[k]) }
+        k++; v[k] = q; z[k] = s; z[k + 1] = big
+    }
+    k = 0
+    for (q in 0 until n) {
+        while (z[k + 1] < q) k++
+        val dq = (q - v[k]).toFloat()
+        d[q] = dq * dq + f[v[k]]
+    }
+}
+
+/** Builds the height map of [glyph] (box pixel coordinates, [w] x [h]). Bevel width = 70 % of the thickest half-stroke. */
+internal fun buildGlassHeight(glyph: Path, w: Int, h: Int): GlassHeight {
+    val ds = 0.5f
+    val pad = 3
+    val bw = (w * ds).roundToInt().coerceAtLeast(2) + 2 * pad
+    val bh = (h * ds).roundToInt().coerceAtLeast(2) + 2 * pad
+    val maskBmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ALPHA_8)
+    Canvas(maskBmp).apply {
+        translate(pad.toFloat(), pad.toFloat())
+        scale(ds, ds)
+        drawPath(glyph, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+    }
+    val rb = maskBmp.rowBytes
+    val raw = ByteBuffer.allocate(rb * bh).also { maskBmp.copyPixelsToBuffer(it) }.array()
+    val inf = 1e6f
+    val g = FloatArray(bw * bh) { i -> if ((raw[(i / bw) * rb + i % bw].toInt() and 0xFF) >= 128) inf else 0f }
+    val n = maxOf(bw, bh)
+    val f = FloatArray(n); val d = FloatArray(n); val v = IntArray(n); val z = FloatArray(n + 1)
+    for (x in 0 until bw) {
+        for (y in 0 until bh) f[y] = g[y * bw + x]
+        edt1d(f, bh, d, v, z)
+        for (y in 0 until bh) g[y * bw + x] = d[y]
+    }
+    for (y in 0 until bh) {
+        for (x in 0 until bw) f[x] = g[y * bw + x]
+        edt1d(f, bw, d, v, z)
+        for (x in 0 until bw) g[y * bw + x] = d[x]
+    }
+    var dmax2 = 0f
+    for (i in g.indices) if (g[i] < inf * 0.5f && g[i] > dmax2) dmax2 = g[i]
+    val bevel = (((kotlin.math.sqrt(dmax2) - 0.5f) / ds) * 0.7f).coerceAtLeast(2f)
+    val hb = Bitmap.createBitmap(bw, bh, Bitmap.Config.ALPHA_8)
+    val hrb = hb.rowBytes
+    val out = ByteArray(hrb * bh)
+    for (y in 0 until bh) for (x in 0 until bw) {
+        val d2 = g[y * bw + x]
+        if (d2 > 0f) {
+            val dBox = (kotlin.math.sqrt(d2) - 0.5f) / ds
+            out[y * hrb + x] = ((0.5f + 0.5f * min(dBox, bevel) / bevel) * 255f).roundToInt().coerceIn(0, 255).toByte()
+        }
+    }
+    hb.copyPixelsFromBuffer(ByteBuffer.wrap(out))
+    maskBmp.recycle()
+    return GlassHeight(hb, ds, pad)
+}
+
+private const val CLOCK_GLASS_AGSL = """
+uniform shader content;
+uniform shader heightMap;
+uniform float refraction;
+uniform float lightGain;
+uniform float slopeStep;
+
+half4 main(float2 coord) {
+    half4 here = content.eval(coord);
+    float c = heightMap.eval(coord).a;
+    if (c < 0.02) { return here; }
+    // 0 deep inside .. 1 on the outline
+    float edge = clamp(2.0 * (1.0 - c), 0.0, 1.0);
+    float s = slopeStep;
+    float2 g = float2(
+        heightMap.eval(coord + float2(s, 0.0)).a - heightMap.eval(coord - float2(s, 0.0)).a,
+        heightMap.eval(coord + float2(0.0, s)).a - heightMap.eval(coord - float2(0.0, s)).a);
+    float gl = length(g);
+    float3 n = float3(0.0, 0.0, 1.0);
+    float2 inward = float2(0.0, 0.0);
+    if (gl > 0.0004) {
+        inward = g / gl;
+        float rise = sqrt(max(1.0 - edge * edge, 0.0)) + 0.02;
+        n = normalize(float3(-inward * edge, rise));
+    }
+    // refraction: near the rim the wallpaper is taken from further inside, with a hint of colour dispersion
+    float bend = (1.0 - n.z) * refraction;
+    float2 p = coord + inward * bend;
+    half4 col = content.eval(p);
+    float2 sp = inward * bend * 0.12;
+    col.r = content.eval(p + sp).r;
+    col.b = content.eval(p - sp).b;
+    // light from the top-left
+    float3 L = float3(-0.5514, -0.7017, 0.4511);
+    float3 H = float3(-0.3237, -0.4119, 0.8518);
+    float facing = dot(n, L) - L.z;
+    float3 rgb = float3(col.rgb) * (1.0 + 0.10 * lightGain * facing);
+    float spec = pow(max(dot(n, H), 0.0), 18.0) * 0.5;
+    float fres = edge * edge * edge * 0.30;
+    rgb += (spec + fres) * lightGain * float(col.a);
+    return half4(half3(clamp(rgb, 0.0, 1.0)), col.a);
+}
+"""
+
+@androidx.annotation.RequiresApi(33)
+internal fun clockGlassEffect(hm: GlassHeight, refractionPx: Float): android.graphics.RenderEffect {
+    val shader = RuntimeShader(CLOCK_GLASS_AGSL)
+    val bs = BitmapShader(hm.bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    bs.filterMode = BitmapShader.FILTER_MODE_LINEAR
+    bs.setLocalMatrix(Matrix().apply { setScale(1f / hm.ds, 1f / hm.ds); preTranslate(-hm.pad.toFloat(), -hm.pad.toFloat()) })
+    shader.setInputShader("heightMap", bs)
+    shader.setFloatUniform("refraction", refractionPx)
+    shader.setFloatUniform("lightGain", 1f)
+    shader.setFloatUniform("slopeStep", 2.5f)
+    return android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content")
 }
