@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hoisly.launcher.R
+import androidx.compose.ui.platform.LocalContext
 import com.hoisly.launcher.ui.widgets.LOCK_CLOCK_COLOR_ID
 import com.hoisly.launcher.ui.widgets.LOCK_H3_CLOCK_COLOR_ID
 import com.hoisly.launcher.ui.widgets.LOCK_H3_DATE_COLOR_ID
@@ -71,10 +72,14 @@ internal fun LockPresetThumb(
             style = TextStyle(fontSize = with(LocalDensity.current) { (w * 0.05f).toSp() }, textAlign = TextAlign.Center),
             modifier = Modifier.fillMaxWidth().offset(y = dateY),
         )
+        // The widgets of THIS preset, with live data: the same slots and the same drawing the real lock screen uses.
+        val context = LocalContext.current
+        val slots = remember(preset) { LockWidgetSlotsPrefs.read(context, preset.id) }
+        val live = rememberLockLive(slots.map { it.kind }.toSet())
         when (preset) {
-            LockPreset.HOISLY_2 -> StackedThumb(clock, w, h, p, dateY, subject)
-            LockPreset.HOISLY_3 -> Hoisly3Thumb(clock, w, h, p, subject)
-            else -> HorizontalThumb(clock, w, h)
+            LockPreset.HOISLY_2 -> StackedThumb(clock, w, h, p, dateY, subject, slots, live)
+            LockPreset.HOISLY_3 -> Hoisly3Thumb(clock, w, h, p, subject, slots, live)
+            else -> HorizontalThumb(clock, w, h, p, subject, slots, live)
         }
         // Flashlight and camera, then the home bar: the same in both presets.
         listOf(0.095f to R.drawable.lock_ic_flashlight, 0.905f to R.drawable.lock_ic_camera).forEach { (x, icon) ->
@@ -91,31 +96,34 @@ internal fun LockPresetThumb(
     }
 }
 
-/** Hoisly 1: "02:27" across the screen, a notification, the battery widget and the two logos at the bottom. */
+/** Hoisly 1: "02:27" across the screen and the real widget slots above the flashlight / camera row. No notification. */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.HorizontalThumb(clock: ClockParts, w: Dp, h: Dp) {
+private fun androidx.compose.foundation.layout.BoxScope.HorizontalThumb(
+    clock: ClockParts, w: Dp, h: Dp, p: LockScreenPreferences, subject: ImageBitmap?, slots: List<LockSlot>, live: LockLive,
+) {
     GlassClock(
         clock.text, 0.35f,
         Modifier.align(Alignment.TopCenter).offset(y = h * 0.105f).size(w * 0.94f, h * 0.37f).alpha(0.85f),
         stretch = true, aod = true,
     )
-    HorizontalExtras(w, h)
+    if (p.clockDepth && subject != null) Image(subject, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    val k = w / 390f
+    ThumbSlots(slots, live, SlotLayout.ROW, w, x = w * 0.056f, y = h - k * 200f, widthDp = 390f - 44f)
 }
 
-/** Notification, battery widget and the two logos of Hoisly 1 (Hoisly 3 has the same ones). */
+/** The real [LockSlotsBlock], laid out on the 390 dp lock screen and scaled down to the card. */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.HorizontalExtras(w: Dp, h: Dp) {
+private fun androidx.compose.foundation.layout.BoxScope.ThumbSlots(
+    slots: List<LockSlot>, live: LockLive, layout: SlotLayout, w: Dp, x: Dp, y: Dp, widthDp: Float,
+) {
+    if (slots.isEmpty()) return
+    val k = w / 390f
+    val rows = slotRows(slots, layout).size
+    val heightDp = rows * 72f + (rows - 1) * 8f
     Box(
-        Modifier.offset(x = w * 0.04f, y = h * 0.727f).size(w * 0.92f, h * 0.082f)
-            .clip(RoundedCornerShape(w * 0.07f)).background(Color.White.copy(alpha = 0.3f)),
-    ) {
-        Box(Modifier.align(Alignment.CenterStart).offset(x = w * 0.045f).size(w * 0.1f).clip(RoundedCornerShape(w * 0.025f)).background(Color(0xFFE1306C)))
-        Box(Modifier.align(Alignment.CenterStart).offset(x = w * 0.19f, y = -(h * 0.013f)).size(w * 0.3f, h * 0.007f).clip(CircleShape).background(Color.White))
-        Box(Modifier.align(Alignment.CenterStart).offset(x = w * 0.19f, y = h * 0.009f).size(w * 0.5f, h * 0.006f).clip(CircleShape).background(Color.White.copy(alpha = 0.8f)))
-    }
-    Box(Modifier.offset(x = w * 0.06f, y = h * 0.862f).size(w * 0.28f, h * 0.007f).clip(CircleShape).background(Color.White.copy(alpha = 0.3f)))
-    Box(Modifier.offset(x = w * 0.06f, y = h * 0.862f).size(w * 0.18f, h * 0.007f).clip(CircleShape).background(Color(0xFF4CD964)))
-    Logos(w, h, 0.72f, 0.89f, 0.872f)
+        Modifier.offset(x = x, y = y).requiredSize(widthDp.dp, heightDp.dp)
+            .graphicsLayer { scaleX = k; scaleY = k; transformOrigin = TransformOrigin(0f, 0f) },
+    ) { LockSlotsBlock(slots, live, layout, false, {}) }
 }
 
 /**
@@ -125,7 +133,7 @@ private fun androidx.compose.foundation.layout.BoxScope.HorizontalExtras(w: Dp, 
  */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.StackedThumb(
-    clock: ClockParts, w: Dp, h: Dp, p: LockScreenPreferences, dateY: Dp, subject: ImageBitmap?,
+    clock: ClockParts, w: Dp, h: Dp, p: LockScreenPreferences, dateY: Dp, subject: ImageBitmap?, slots: List<LockSlot>, live: LockLive,
 ) {
     val font = when (p.clockFont) {
         "sf" -> R.font.lock_sf_ui
@@ -156,13 +164,8 @@ private fun androidx.compose.foundation.layout.BoxScope.StackedThumb(
     if (p.clockDepth && subject != null) {
         Image(subject, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
-}
-
-@Composable
-private fun androidx.compose.foundation.layout.BoxScope.Logos(w: Dp, h: Dp, leftX: Float, rightX: Float, centerY: Float) {
-    listOf(leftX to R.drawable.lock_ic_spotify, rightX to R.drawable.lock_ic_tiktok).forEach { (x, logo) ->
-        Image(painterResource(logo), null, Modifier.offset(x = w * x - w * 0.045f, y = h * centerY - w * 0.045f).size(w * 0.09f), contentScale = ContentScale.Fit)
-    }
+    // The real widget slots: a text widget on top, two round ones below (drawn over the depth cut-out, like the lock screen).
+    ThumbSlots(slots, live, SlotLayout.GRID2, w, x = w * Hoisly2Layout.SLOTS_LEFT, y = slotTop + h * Hoisly2Layout.SLOTS_TOP_OFFSET, widthDp = 390f * Hoisly2Layout.SLOTS_WIDTH)
 }
 
 /**
@@ -171,7 +174,7 @@ private fun androidx.compose.foundation.layout.BoxScope.Logos(w: Dp, h: Dp, left
  */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.Hoisly3Thumb(
-    clock: ClockParts, w: Dp, h: Dp, p: LockScreenPreferences, subject: ImageBitmap?,
+    clock: ClockParts, w: Dp, h: Dp, p: LockScreenPreferences, subject: ImageBitmap?, slots: List<LockSlot>, live: LockLive,
 ) {
     val k = w / 390f
     val dateText = remember { java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()).format(java.util.Date()) }
@@ -193,5 +196,6 @@ private fun androidx.compose.foundation.layout.BoxScope.Hoisly3Thumb(
     if (p.clockDepth && subject != null) {
         Image(subject, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
-    HorizontalExtras(w, h)
+    // The real widget slots in a row right under the clock.
+    ThumbSlots(slots, live, SlotLayout.ROW, w, x = k * 18f, y = clockTop + clockH + k * Hoisly3Layout.WIDGET_GAP_DP, widthDp = 390f - 36f)
 }

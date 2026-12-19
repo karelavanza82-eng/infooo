@@ -149,7 +149,7 @@ private fun BatteryBarCard(name: String, level: Int, modifier: Modifier = Modifi
     PresetCard(modifier) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (showIcon) {
-                Icon(Icons.Rounded.Smartphone, null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(34.dp))
+                Icon(Icons.Rounded.Smartphone, null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(46.dp))
                 Spacer(Modifier.width(8.dp))
             }
             Column(Modifier.weight(1f)) {
@@ -170,7 +170,7 @@ private fun WeatherWideCard(weather: WeatherState, modifier: Modifier = Modifier
     PresetCard(modifier) {
         val f = weather.forecast
         Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(conditionIcon(f?.condition ?: WeatherCondition.Cloudy), null, tint = Color.White, modifier = Modifier.size(34.dp))
+            Icon(conditionIcon(f?.condition ?: WeatherCondition.Cloudy), null, tint = Color.White, modifier = Modifier.size(46.dp))
             Spacer(Modifier.width(8.dp))
             Column {
                 Text(tempText(weather), color = Color.White, style = TextStyle(fontFamily = LockSfFont, fontSize = 17.sp, fontWeight = FontWeight.Bold))
@@ -187,7 +187,7 @@ private fun SideColumn(data: PresetData, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         PresetCard(Modifier.width(78.dp).height(62.dp)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(conditionIcon(data.weather.forecast?.condition ?: WeatherCondition.Cloudy), null, tint = Color.White, modifier = Modifier.size(22.dp))
+                Icon(conditionIcon(data.weather.forecast?.condition ?: WeatherCondition.Cloudy), null, tint = Color.White, modifier = Modifier.size(30.dp))
                 Text(tempText(data.weather), color = Color.White, style = TextStyle(fontFamily = LockSfFont, fontSize = 15.sp, fontWeight = FontWeight.Bold))
             }
         }

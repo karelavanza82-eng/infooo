@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.padding
@@ -216,6 +217,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val stacked = preset == LockPreset.HOISLY_2
     // Hoisly 3: Hoisly 1 with a solid red SF bold date + clock and a row of three widgets under the clock.
     val h3 = preset == LockPreset.HOISLY_3
+    // Hoisly 1, 2 and 3 all have the layers menu (Depth Effect, Slot Widget) and the widget slots.
+    val slotPreset = preset == LockPreset.IOS_GLASS || stacked || h3
+    // Each preset keeps its own slots: switch to the ones of the preset on screen before anything reads them.
+    remember(preset) { LockWidgetSlotsPrefs.select(context, preset.id) }
     val glassLike = preset == LockPreset.IOS_GLASS || h3
     val clockColorId = if (h3) LOCK_H3_CLOCK_COLOR_ID else LOCK_CLOCK_COLOR_ID
     val weather = rememberLockWeather()
@@ -578,6 +583,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 } else {
             val screenHeight = maxHeight
             val screenWidthDp = maxWidth
+            val screenHeightDpNow = maxHeight
             val current = wallpaper
             // Clock geometry. Default (stretch 1 x 1) = exactly the old look: the font's digits fitted into the default box.
             // The finger-resize stretches that ink in width / height; the thickness only changes the strokes of the same font.
@@ -801,7 +807,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         // Hoisly 2: "02" over "27" in the left half. The slot takes all the room between the date and the bottom row.
                         Box(
                             Modifier.fillMaxWidth().weight(1f)
-                                .onSizeChanged { if (it.height > 0 && (stackedSlotOpen || stackedSlotPx <= 0f) && kotlin.math.abs(it.height - stackedSlotPx) > 1f) stackedSlotPx = it.height.toFloat() }
+                                .onSizeChanged { if (it.height > 0 && (stackedSlotOpen || stackedSlotPx <= 0f) && kotlin.math.abs(it.height - stackedSlotPx) > 1f) stackedSlotPx = it.height.toFloat() },
+                        ) {
+                        Box(
+                            Modifier.fillMaxSize()
                                 .subjectInFront(
                                     if (prefs.clockDepth) subjectLayer else null,
                                     liftPx = { maxOf(dragDistance, settle.value) },
@@ -830,6 +839,16 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                     }
                                     .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
                             )
+                        }
+                        // Hoisly 2: the slot widgets sit on the right, next to the stacked clock (a text widget on top, two round ones below).
+                        LockWidgetSlots(
+                            editMode, { r -> if (r != slotRects) slotRects = r },
+                            Modifier.align(Alignment.TopStart)
+                                .offset(x = screenWidthDp * Hoisly2Layout.SLOTS_LEFT, y = screenHeightDpNow * Hoisly2Layout.SLOTS_TOP_OFFSET)
+                                .width(screenWidthDp * Hoisly2Layout.SLOTS_WIDTH)
+                                .graphicsLayer { alpha = 1f - musicT.value.coerceIn(0f, 1f) },
+                            layout = SlotLayout.GRID2,
+                        )
                         }
                     } else if (!h3 && prefs.clockStyle == "minimal") {
                         GlassClock(
@@ -896,6 +915,18 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         }
                     }
                     if (!stacked) Spacer(Modifier.height(8.dp))
+                    if (h3) {
+                        // Hoisly 3: the slot widgets in a row right under the clock.
+                        Spacer(Modifier.height(Hoisly3Layout.WIDGET_GAP_DP.dp))
+                        LockWidgetSlots(
+                            editMode, { r -> if (r != slotRects) slotRects = r },
+                            Modifier.padding(horizontal = 18.dp).graphicsLayer {
+                                val t = musicT.value.coerceIn(0f, 1f)
+                                alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
+                            },
+                            layout = SlotLayout.ROW,
+                        )
+                    }
                 } else {
                     PresetHeader(preset, presetDate, requestUnlock, prefs)
                     Spacer(Modifier.height(6.dp))
@@ -1008,9 +1039,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     onDateTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = if (h3) LOCK_H3_DATE_COLOR_ID else LOCK_DATE_COLOR_ID },
                     onWidgetsTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = LOCK_WIDGET_COLOR_ID },
                     onShortcutsTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = LOCK_SHORTCUT_COLOR_ID },
-                    slotRects = if (preset == LockPreset.IOS_GLASS) slotRects else emptyList(),
+                    slotRects = if (slotPreset) slotRects else emptyList(),
                     onSlotTap = { i -> colorPanelOpen = false; otherPanel = null; depthTileOpen = false; galleryIndex = i },
-                    layers = if (preset == LockPreset.IOS_GLASS) ({
+                    layers = if (slotPreset) ({
                         LockLayersLayer(
                             depthOn = prefs.clockDepth,
                             depthBusy = depthBusy, depthFailed = depthFailed, depthError = depthError,
@@ -1036,7 +1067,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     onWallpaper = { pickNew -> WallpaperPickActivity.start(context, WallpaperPickActivity.TARGET_LOCK, pickNew) },
                 )
             }
-            if (editMode && galleryIndex >= 0 && preset == LockPreset.IOS_GLASS) {
+            if (editMode && galleryIndex >= 0 && slotPreset) {
                 LockGlassStyle { LockWidgetStockSheet(index = galleryIndex, onClose = { galleryIndex = -1 }) }
             }
             if (editMode && colorPanelOpen) {

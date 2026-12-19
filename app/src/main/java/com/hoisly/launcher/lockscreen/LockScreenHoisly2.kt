@@ -49,6 +49,11 @@ internal object Hoisly2Layout {
     const val WIDGET_WIDTH = 0.305f
     const val WIDGET_HEIGHT = 0.105f
 
+    /** The slot widgets (a text widget on top, two round ones below): left edge, top (fraction of the screen height, from the clock slot) and width. */
+    const val SLOTS_LEFT = 0.60f
+    const val SLOTS_TOP_OFFSET = 0.10f
+    const val SLOTS_WIDTH = 0.37f
+
     /** Touch size of one logo (see [LockAppLogo]). */
     val LOGO_SLOT = 52.dp
 }

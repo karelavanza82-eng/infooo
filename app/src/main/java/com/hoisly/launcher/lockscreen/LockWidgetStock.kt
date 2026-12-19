@@ -152,26 +152,68 @@ internal fun decodeSlots(raw: String): List<LockSlot> {
     return out
 }
 
+/**
+ * The slots of every preset are saved separately (Hoisly 1, 2 and 3 each keep their own), 4 areas each.
+ * Hoisly 1 keeps its old key; Hoisly 2 starts with a text widget + two round ones, Hoisly 3 with four round ones.
+ */
 internal object LockWidgetSlotsPrefs {
     private const val FILE = "hoisly1_widget_slots"
-    private const val KEY = "slots_v2"
     private val mutable = MutableStateFlow<List<LockSlot>>(emptyList())
     val state: StateFlow<List<LockSlot>> = mutable
-    @Volatile private var loaded = false
+    @Volatile private var activeId: String = LockPreset.IOS_GLASS.id
+    @Volatile private var loadedId: String? = null
 
-    fun init(context: Context) {
-        if (loaded) return
-        loaded = true
-        val raw = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, "") ?: ""
-        mutable.value = decodeSlots(raw)
+    private fun keyOf(id: String) = if (id == LockPreset.IOS_GLASS.id) "slots_v2" else "slots_v2_$id"
+
+    private fun defaultsOf(id: String): String = when (id) {
+        LockPreset.HOISLY_2.id -> "t:bat,r:tmp,r:uv"
+        LockPreset.HOISLY_3.id -> "r:bat,r:tmp,r:pre,r:uv"
+        else -> ""
     }
+
+    /** The saved slots of [presetId] (its default set the first time), for previews. */
+    fun read(context: Context, presetId: String): List<LockSlot> {
+        val sp = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val key = keyOf(presetId)
+        val raw = if (sp.contains(key)) sp.getString(key, "") ?: "" else defaultsOf(presetId)
+        return decodeSlots(raw)
+    }
+
+    /** Makes [presetId] the preset whose slots [state] and [update] work on. Cheap when it already is. */
+    fun select(context: Context, presetId: String) {
+        val id = LockPreset.from(presetId).id
+        if (loadedId == id) return
+        activeId = id
+        loadedId = id
+        mutable.value = read(context, id)
+    }
+
+    fun init(context: Context) { select(context, activeId) }
 
     fun update(context: Context, change: (List<LockSlot>) -> List<LockSlot>) {
         init(context)
         val next = change(mutable.value)
         mutable.value = next
-        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(KEY, encodeSlots(next)).apply()
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(keyOf(activeId), encodeSlots(next)).apply()
     }
+}
+
+/** How the slots are arranged: one row across the screen (Hoisly 1 and 3) or a block of two columns (Hoisly 2). */
+internal enum class SlotLayout { ROW, GRID2 }
+
+internal fun slotLayoutOf(preset: LockPreset): SlotLayout = if (preset == LockPreset.HOISLY_2) SlotLayout.GRID2 else SlotLayout.ROW
+
+/** Groups the slot indices into rows: everything in one row, or rows of at most 2 areas. */
+internal fun slotRows(slots: List<LockSlot>, layout: SlotLayout): List<List<Int>> {
+    if (layout == SlotLayout.ROW) return listOf(slots.indices.toList())
+    val rows = ArrayList<MutableList<Int>>()
+    var used = 0
+    slots.forEachIndexed { i, slot ->
+        if (rows.isEmpty() || used + slot.width > 2) { rows.add(mutableListOf()); used = 0 }
+        rows.last().add(i)
+        used += slot.width
+    }
+    return rows
 }
 
 // ------------------------------------------------------------------ the row of slots on the lock screen
@@ -182,35 +224,54 @@ internal object LockWidgetSlotsPrefs {
  * The rectangles of the slots are reported so the edit overlay can open the gallery when one is tapped.
  */
 @Composable
-internal fun LockWidgetSlots(editing: Boolean, onBounds: (List<Rect>) -> Unit, modifier: Modifier = Modifier) {
+internal fun LockWidgetSlots(editing: Boolean, onBounds: (List<Rect>) -> Unit, modifier: Modifier = Modifier, layout: SlotLayout = SlotLayout.ROW) {
     val context = LocalContext.current
     remember(context) { LockWidgetSlotsPrefs.init(context) }
     val slots by LockWidgetSlotsPrefs.state.collectAsState()
     LaunchedEffect(slots.isEmpty()) { if (slots.isEmpty()) onBounds(emptyList()) }
     if (slots.isEmpty()) return
     val live = rememberLockLive(slots.map { it.kind }.toSet())
+    LockSlotsBlock(slots, live, layout, editing, onBounds, modifier)
+}
+
+/** The slots drawn with live data. Also used by the preset previews, so they show exactly what the lock screen shows. */
+@Composable
+internal fun LockSlotsBlock(
+    slots: List<LockSlot>, live: LockLive, layout: SlotLayout, editing: Boolean,
+    onBounds: (List<Rect>) -> Unit, modifier: Modifier = Modifier,
+) {
+    if (slots.isEmpty()) return
     val rects = remember(slots.size) { arrayOfNulls<Rect>(slots.size) }
-    val spare = (LOCK_SLOT_AREAS - slotAreas(slots)) / 2f
-    Row(modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (spare > 0f) Spacer(Modifier.weight(spare))
-        slots.forEachIndexed { index, slot ->
-            Box(
-                Modifier.weight(slot.width.toFloat()).height(72.dp).onGloballyPositioned {
-                    rects[index] = it.boundsInRoot()
-                    if (rects.all { r -> r != null }) onBounds(rects.map { r -> r!! })
-                },
-                contentAlignment = Alignment.Center,
-            ) {
-                val kind = Kinds[slot.kind]
-                if (kind == null) {
-                    if (editing) EmptySlot(slot.wide)
-                } else {
-                    val content = if (slot.wide) kind.text else kind.round
-                    Box(Modifier.fillMaxWidth(), contentAlignment = if (slot.wide) Alignment.CenterStart else Alignment.Center) { content?.invoke(live) }
+    val rows = remember(slots, layout) { slotRows(slots, layout) }
+    val capacity = if (layout == SlotLayout.GRID2) 2 else LOCK_SLOT_AREAS
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rows.forEach { row ->
+            val used = row.sumOf { slots[it].width }
+            val spare = (capacity - used).toFloat()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (layout == SlotLayout.ROW && spare > 0f) Spacer(Modifier.weight(spare / 2f))
+                row.forEach { index ->
+                    val slot = slots[index]
+                    Box(
+                        Modifier.weight(slot.width.toFloat()).height(72.dp).onGloballyPositioned {
+                            rects[index] = it.boundsInRoot()
+                            if (rects.all { r -> r != null }) onBounds(rects.map { r -> r!! })
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val kind = Kinds[slot.kind]
+                        if (kind == null) {
+                            if (editing) EmptySlot(slot.wide)
+                        } else {
+                            val content = if (slot.wide) kind.text else kind.round
+                            Box(Modifier.fillMaxWidth(), contentAlignment = if (slot.wide) Alignment.CenterStart else Alignment.Center) { content?.invoke(live) }
+                        }
+                    }
                 }
+                if (layout == SlotLayout.ROW && spare > 0f) Spacer(Modifier.weight(spare / 2f))
+                if (layout == SlotLayout.GRID2 && spare > 0f) Spacer(Modifier.weight(spare))
             }
         }
-        if (spare > 0f) Spacer(Modifier.weight(spare))
     }
 }
 
@@ -335,8 +396,9 @@ private fun Section(title: String, note: String? = null, content: @Composable ()
 }
 
 @Composable
-private fun Ico(icon: ImageVector, size: Dp = 18.dp, alpha: Float = 1f) {
-    Icon(icon, null, tint = Color.White.copy(alpha = alpha), modifier = Modifier.size(size))
+private fun Ico(icon: ImageVector, size: Dp = 18.dp, alpha: Float = 1f, scale: Float = 1.5f) {
+    // Widget logos are drawn 1.5x bigger than the size asked for (editor buttons pass scale = 1).
+    Icon(icon, null, tint = Color.White.copy(alpha = alpha), modifier = Modifier.size(size * scale))
 }
 
 /** Value + small label in a round widget. */
@@ -363,8 +425,8 @@ private fun TextActivity(kcal: String, min: String, hrs: String) {
 /** Moon phase icon drawn from the real illumination: outline, crescent, half, gibbous or full. */
 @Composable
 private fun MoonIcon(illumination: Float, waxing: Boolean) {
-    Canvas(Modifier.size(14.dp)) {
-        val sw = 1.6.dp.toPx()
+    Canvas(Modifier.size(21.dp)) {
+        val sw = 2.4.dp.toPx()
         val r = (size.width - sw) / 2f
         val c = Offset(size.width / 2f, size.height / 2f)
         drawCircle(Color.White, r, c, style = Stroke(sw))
@@ -384,7 +446,7 @@ private fun MoonIcon(illumination: Float, waxing: Boolean) {
 @Composable
 private fun TextBattery(percent: String, fraction: Float, name: String) {
     Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) { IPhoneGlyph(Color.White, Modifier.size(22.dp)); Spacer(Modifier.width(6.dp)); T(percent, 12, bold = true) }
+        Row(verticalAlignment = Alignment.CenterVertically) { IPhoneGlyph(Color.White, Modifier.size(30.dp)); Spacer(Modifier.width(6.dp)); T(percent, 12, bold = true) }
         T(name, 12, alpha = 0.9f)
         Spacer(Modifier.height(4.dp))
         Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f))) {
@@ -486,7 +548,7 @@ private val KindList = listOf(
         round = { l ->
             val off = l.level <= 0
             Round(if (l.level < 0) 0f else l.level / 100f, full = true, dim = off, strokeWidth = 5.5.dp) {
-                IPhoneGlyph(Color.White.copy(alpha = if (off) 0.6f else 1f), Modifier.size(28.dp))
+                IPhoneGlyph(Color.White.copy(alpha = if (off) 0.6f else 1f), Modifier.size(36.dp))
                 if (l.charging) Box(Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 10.dp)) { Ico(Icons.Rounded.Bolt, 12.dp) }
             }
         },
@@ -652,7 +714,7 @@ internal fun LockLayersLayer(depthOn: Boolean, depthBusy: Boolean, depthFailed: 
                 .liquidPress(CircleShape) { step = if (step == 0) 1 else 0 }
                 .glass(CircleShape, profile = GlassProfile.SmallButton),
             contentAlignment = Alignment.Center,
-        ) { Ico(Icons.Rounded.Layers, 22.dp) }
+        ) { Ico(Icons.Rounded.Layers, 22.dp, scale = 1f) }
         if (step == 1) {
             Column(
                 Modifier.align(Alignment.TopStart).offset(x = 20.dp, y = (y - 150.dp).coerceAtLeast(70.dp)).width(290.dp)
@@ -711,12 +773,12 @@ private fun TileRow(icon: ImageVector, label: String, checked: Boolean = false, 
         Modifier.fillMaxWidth().liquidPress(RoundedCornerShape(26.dp), onClick = onClick).padding(horizontal = 22.dp, vertical = 17.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Ico(icon, 26.dp)
+        Ico(icon, 26.dp, scale = 1f)
         Spacer(Modifier.width(18.dp))
         Column(Modifier.weight(1f)) {
             T(label, 19)
             if (note != null) T(note, 11, alpha = 0.6f)
         }
-        if (checked) Ico(Icons.Rounded.Check, 20.dp)
+        if (checked) Ico(Icons.Rounded.Check, 20.dp, scale = 1f)
     }
 }

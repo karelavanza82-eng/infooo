@@ -164,15 +164,15 @@ fun DeviceBatteryWidget(level: Int, charging: Boolean, modifier: Modifier = Modi
             level in 0..19 -> Color(0xFFFF453A)
             else -> Color.White
         }
-        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(40.dp)) {
+        Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(50.dp)) {
                 val w = 5.5.dp.toPx()
                 val inset = w / 2f
                 val arcSize = Size(size.width - w, size.height - w)
                 drawArc(Color.White.copy(alpha = 0.22f), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(w))
                 drawArc(ringColor, -90f, 360f * fraction, false, Offset(inset, inset), arcSize, style = Stroke(w, cap = StrokeCap.Round))
             }
-            IPhoneGlyph(Color.White, Modifier.size(20.dp))
+            IPhoneGlyph(Color.White, Modifier.size(30.dp))
         }
         Spacer(Modifier.width(10.dp))
         Column {

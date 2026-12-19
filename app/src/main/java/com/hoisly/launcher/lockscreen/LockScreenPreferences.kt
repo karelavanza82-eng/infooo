@@ -104,12 +104,14 @@ data class LockScreenPreferences(
     fun withPreset(presetId: String): LockScreenPreferences {
         val target = LockPreset.from(presetId).id
         if (preset == target) return this
-        val here = ClockSlot(clockStretchX, clockStretchY, clockWeight, clockGapDp)
+        val here = ClockSlot(clockStretchX, clockStretchY, clockWeight, clockGapDp, clockDepth)
         val there = parkedClocks[target] ?: ClockSlot()
         return copy(
             preset = target,
             clockStretchX = there.stretchX, clockStretchY = there.stretchY,
             clockWeight = there.weight, clockGapDp = there.gapDp,
+            // Depth effect is separate per preset: Hoisly 1 / 2 / 3 each keep their own on / off.
+            clockDepth = there.depth,
             parkedClocks = parkedClocks - target + (preset to here),
         )
     }
@@ -363,12 +365,15 @@ data class ClockSlot(
     val stretchY: Float = 1f,
     val weight: Float = 0f,
     val gapDp: Float = CLOCK_GAP_AUTO,
+    /** Depth effect of this preset (on / off). */
+    val depth: Boolean = false,
 ) {
     fun normalized() = ClockSlot(
         stretchX.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         stretchY.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         weight.coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT),
         if (gapDp < 0f) CLOCK_GAP_AUTO else gapDp.coerceIn(0f, MAX_CLOCK_GAP_DP),
+        depth,
     )
 
     companion object {
@@ -378,12 +383,12 @@ data class ClockSlot(
             return text.split('|').filter { it.contains('=') }.mapNotNull { entry ->
                 val (id, v) = entry.split('=', limit = 2)
                 val f = v.split(';').mapNotNull { it.toFloatOrNull() }
-                if (f.size == 4) id to ClockSlot(f[0], f[1], f[2], f[3]) else null
+                when (f.size) { 4 -> id to ClockSlot(f[0], f[1], f[2], f[3]); 5 -> id to ClockSlot(f[0], f[1], f[2], f[3], f[4] > 0.5f); else -> null }
             }.toMap()
         }
 
         fun encodeAll(map: Map<String, ClockSlot>): String =
-            map.entries.joinToString("|") { (id, c) -> "$id=${c.stretchX};${c.stretchY};${c.weight};${c.gapDp}" }
+            map.entries.joinToString("|") { (id, c) -> "$id=${c.stretchX};${c.stretchY};${c.weight};${c.gapDp};${if (c.depth) 1 else 0}" }
     }
 }
 
