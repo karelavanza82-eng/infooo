@@ -173,8 +173,11 @@ internal fun Hoisly3WidgetRow(
     widget: Hoisly3Widget,
     modifier: Modifier = Modifier,
     onBounds: (Rect) -> Unit = {},
+    defaultInk: Color = Hoisly3Layout.SILVER,
+    /** Fixed colour (the gallery pictures); null = the colour picked for the slot, else [defaultInk]. */
+    ink: Color? = null,
 ) {
-    val ink = lockInk(LOCK_H3_WIDGET_COLOR_ID) ?: Hoisly3Layout.SILVER
+    val ink = ink ?: lockInk(LOCK_H3_WIDGET_COLOR_ID) ?: defaultInk
     BoxWithConstraints(modifier.fillMaxWidth().height(Hoisly3Layout.ROW_HEIGHT)) {
         val w = maxWidth
         // Invisible marker: the rectangle the editor draws its frame around.
@@ -183,50 +186,65 @@ internal fun Hoisly3WidgetRow(
                 .size(w * (1f - 2f * Hoisly3Layout.LEFT_X), Hoisly3Layout.ROW_HEIGHT)
                 .onGloballyPositioned { onBounds(it.boundsInRoot()) },
         )
-        // Left: countdown.
-        Column(Modifier.align(Alignment.CenterStart).offset(x = w * Hoisly3Layout.LEFT_X)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(widget.days, color = ink, style = h3Text(33f, FontWeight.Bold).copy(textAlign = TextAlign.Start), maxLines = 1)
-                Spacer(Modifier.width(6.dp))
-                Column {
-                    Text(widget.daysLabel, color = ink.copy(alpha = 0.85f), style = h3Text(11f, FontWeight.Medium).copy(textAlign = TextAlign.Start), maxLines = 1)
-                    Text(widget.title, color = ink, style = h3Text(13.5f, FontWeight.Bold).copy(textAlign = TextAlign.Start), maxLines = 1)
-                }
-            }
-            Text(widget.subtitle, color = ink.copy(alpha = 0.85f), style = h3Text(10.5f, FontWeight.Medium).copy(textAlign = TextAlign.Start), maxLines = 1)
-        }
-        // Middle: thin ring with the points inside.
-        Box(
-            Modifier.align(Alignment.CenterStart).offset(x = w * Hoisly3Layout.RING_CENTER_X - Hoisly3Layout.RING_SIZE / 2f).size(Hoisly3Layout.RING_SIZE),
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(Modifier.size(Hoisly3Layout.RING_SIZE)) {
-                val stroke = 1.2.dp.toPx()
-                val inset = stroke / 2f + 1.dp.toPx()
-                val arcSize = Size(size.width - 2f * inset, size.height - 2f * inset)
-                drawArc(ink.copy(alpha = 0.22f), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
-                drawArc(ink.copy(alpha = 0.9f), -90f, 252f, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(widget.ringTop, color = ink, style = h3Text(9.5f, FontWeight.Bold), maxLines = 1)
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(widget.ringValue, color = ink, style = h3Text(14f, FontWeight.Bold), maxLines = 1)
-                    Spacer(Modifier.width(1.5.dp))
-                    Text(widget.ringUnit, color = ink.copy(alpha = 0.85f), modifier = Modifier.padding(bottom = 1.dp), style = h3Text(6.5f, FontWeight.Bold), maxLines = 1)
-                }
-                Text(widget.ringBottom, color = ink, style = h3Text(10f, FontWeight.Bold), maxLines = 1)
+        Hoisly3Countdown(widget, ink, Modifier.align(Alignment.CenterStart).offset(x = w * Hoisly3Layout.LEFT_X))
+        Hoisly3Ring(
+            widget, ink,
+            Modifier.align(Alignment.CenterStart).offset(x = w * Hoisly3Layout.RING_CENTER_X - Hoisly3Layout.RING_SIZE / 2f),
+        )
+        Hoisly3Prayer(
+            widget, ink,
+            Modifier.align(Alignment.CenterStart).offset(x = w * Hoisly3Layout.PRAYER_CENTER_X - Hoisly3Layout.PRAYER_WIDTH / 2f),
+        )
+    }
+}
+
+/** The countdown widget ("72 days to go / Bahrain GP / March 02, 20:00"). Usable on its own in any widget slot. */
+@Composable
+internal fun Hoisly3Countdown(widget: Hoisly3Widget, ink: Color, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(widget.days, color = ink, style = h3Text(33f, FontWeight.Bold).copy(textAlign = TextAlign.Start), maxLines = 1)
+            Spacer(Modifier.width(6.dp))
+            Column {
+                Text(widget.daysLabel, color = ink.copy(alpha = 0.85f), style = h3Text(11f, FontWeight.Medium).copy(textAlign = TextAlign.Start), maxLines = 1)
+                Text(widget.title, color = ink, style = h3Text(13.5f, FontWeight.Bold).copy(textAlign = TextAlign.Start), maxLines = 1)
             }
         }
-        // Right: prayer time.
-        Column(
-            Modifier.align(Alignment.CenterStart).offset(x = w * Hoisly3Layout.PRAYER_CENTER_X - Hoisly3Layout.PRAYER_WIDTH / 2f).width(Hoisly3Layout.PRAYER_WIDTH),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Crescent(ink, Modifier.size(11.dp))
-            Spacer(Modifier.height(2.dp))
-            Text(widget.prayer, color = ink, style = h3Text(15f, FontWeight.Medium), maxLines = 1)
-            Text(widget.prayerTime, color = ink, style = h3Text(14f, FontWeight.Normal), maxLines = 1)
+        Text(widget.subtitle, color = ink.copy(alpha = 0.85f), style = h3Text(10.5f, FontWeight.Medium).copy(textAlign = TextAlign.Start), maxLines = 1)
+    }
+}
+
+/** The thin ring with the points inside. Usable on its own in any widget slot. */
+@Composable
+internal fun Hoisly3Ring(widget: Hoisly3Widget, ink: Color, modifier: Modifier = Modifier) {
+    Box(modifier.size(Hoisly3Layout.RING_SIZE), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(Hoisly3Layout.RING_SIZE)) {
+            val stroke = 1.2.dp.toPx()
+            val inset = stroke / 2f + 1.dp.toPx()
+            val arcSize = Size(size.width - 2f * inset, size.height - 2f * inset)
+            drawArc(ink.copy(alpha = 0.22f), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
+            drawArc(ink.copy(alpha = 0.9f), -90f, 252f, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
         }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(widget.ringTop, color = ink, style = h3Text(9.5f, FontWeight.Bold), maxLines = 1)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(widget.ringValue, color = ink, style = h3Text(14f, FontWeight.Bold), maxLines = 1)
+                Spacer(Modifier.width(1.5.dp))
+                Text(widget.ringUnit, color = ink.copy(alpha = 0.85f), modifier = Modifier.padding(bottom = 1.dp), style = h3Text(6.5f, FontWeight.Bold), maxLines = 1)
+            }
+            Text(widget.ringBottom, color = ink, style = h3Text(10f, FontWeight.Bold), maxLines = 1)
+        }
+    }
+}
+
+/** The prayer time (crescent, name and time). Usable on its own in any widget slot. */
+@Composable
+internal fun Hoisly3Prayer(widget: Hoisly3Widget, ink: Color, modifier: Modifier = Modifier) {
+    Column(modifier.width(Hoisly3Layout.PRAYER_WIDTH), horizontalAlignment = Alignment.CenterHorizontally) {
+        Crescent(ink, Modifier.size(11.dp))
+        Spacer(Modifier.height(2.dp))
+        Text(widget.prayer, color = ink, style = h3Text(15f, FontWeight.Medium), maxLines = 1)
+        Text(widget.prayerTime, color = ink, style = h3Text(14f, FontWeight.Normal), maxLines = 1)
     }
 }
 

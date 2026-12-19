@@ -332,6 +332,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     var colorPanelOpen by remember { mutableStateOf(false) }
     // Colour tile of another element (date / left widget / right shortcuts) and the small depth tile (hold the clock).
     var otherPanel by remember { mutableStateOf<String?>(null) }
+    // A widget slot opens its picture gallery first; "Warna" there switches to the colour panel of the slot.
+    var widgetColorsOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(otherPanel) { widgetColorsOpen = false }
     var depthTileOpen by remember { mutableStateOf(false) }
     var depthBusy by remember { mutableStateOf(false) }
     var depthFailed by remember { mutableStateOf(false) }
@@ -340,7 +343,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     var widgetsBounds by remember { mutableStateOf(Rect.Zero) }
     var shortcutsBounds by remember { mutableStateOf(Rect.Zero) }
     var h3Bounds by remember { mutableStateOf(Rect.Zero) }
-    LaunchedEffect(h3) { if (!h3) h3Bounds = Rect.Zero }
     // While a finger / the slider is moving the value is only held here; it is saved when the finger lifts.
     var liveStretch by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     var liveWeight by remember { mutableStateOf<Float?>(null) }
@@ -787,7 +789,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             "hy" -> R.font.lock_hywenhei
                             "antonio", "bebas" -> R.font.lock_sf_ui
                             else -> R.font.hoisly_lock_date
-                        , colorId = if (h3) LOCK_H3_DATE_COLOR_ID else LOCK_DATE_COLOR_ID,
+                        },
+                        colorId = if (h3) LOCK_H3_DATE_COLOR_ID else LOCK_DATE_COLOR_ID,
                         defaultColor = if (h3) Hoisly3Layout.SILVER else Color.White.copy(alpha = 0.74f),
                         fontWeight = if (h3) FontWeight.Bold else null,
                         fontSize = if (h3) 21.sp else 20.sp)
@@ -892,11 +895,17 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         }
                     }
                     if (!stacked) Spacer(Modifier.height(8.dp))
-                    if (h3) {
-                        // The widget row under the clock moves / fades with the clock while the music player or the notification list opens.
+                    // Widget slot under the clock: any widget (Hoisly 1 or Hoisly 3 ones) on Hoisly 1 and 3; "auto" = Hoisly 3's row on Hoisly 3 only.
+                    val clockWidgetKind = resolveClockWidget(prefs.clockWidget, h3)
+                    if (glassLike && (clockWidgetKind != LOCK_WIDGET_NONE || editMode)) {
+                        // The widget moves / fades with the clock while the music player or the notification list opens.
                         Spacer(Modifier.height((Hoisly3Layout.WIDGET_GAP_DP - 8).dp))
-                        Hoisly3WidgetRow(
-                            h3Widget,
+                        LockClockWidgetSlot(
+                            kind = clockWidgetKind,
+                            h3 = h3,
+                            level = battery.first,
+                            charging = battery.second,
+                            editing = editMode,
                             modifier = Modifier.graphicsLayer {
                                 val t = musicT.value.coerceIn(0f, 1f)
                                 alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
@@ -955,6 +964,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         showBattery = prefs.showWidgets && !stacked,
                         showShortcuts = !stacked,
                         widgetKind = prefs.lockWidgetKind,
+                        editing = editMode,
                         onHomeBarDoubleTap = { if (exit == null && lift == 0f) editMode = true },
                         center = {
                             val item = if (prefs.showMusic) media else null
@@ -1078,18 +1088,23 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             }
                 if (editMode && otherPanel != null) {
                     val target = otherPanel!!
-                    WidgetColorPanel(
+                    val isWidgetSlot = target == LOCK_WIDGET_COLOR_ID || target == LOCK_H3_WIDGET_COLOR_ID
+                    if (isWidgetSlot && !widgetColorsOpen) {
+                        LockWidgetGallery(
+                            kind = if (target == LOCK_WIDGET_COLOR_ID) prefs.lockWidgetKind else resolveClockWidget(prefs.clockWidget, h3),
+                            level = battery.first,
+                            charging = battery.second,
+                            onKind = { id ->
+                                if (target == LOCK_WIDGET_COLOR_ID) LockScreenPreferences.update(context) { it.copy(lockWidgetKind = id) }
+                                else LockScreenPreferences.update(context) { it.copy(clockWidget = id) }
+                            },
+                            onColors = { widgetColorsOpen = true },
+                            onClose = { otherPanel = null },
+                        )
+                    } else WidgetColorPanel(
                         forId = target,
                         onClose = { otherPanel = null },
                         extra = when (target) {
-                            LOCK_WIDGET_COLOR_ID -> ({ ink ->
-                                LockWidgetKindExtras(ink, prefs.lockWidgetKind) { kind ->
-                                    LockScreenPreferences.update(context) { it.copy(lockWidgetKind = kind) }
-                                }
-                            })
-                            LOCK_H3_WIDGET_COLOR_ID -> ({ ink ->
-                                Hoisly3WidgetEditor(ink, h3Widget) { change -> Hoisly3WidgetPrefs.update(context, change) }
-                            })
                             else -> null
                         },
                     )

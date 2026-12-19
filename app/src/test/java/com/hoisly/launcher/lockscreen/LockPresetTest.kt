@@ -73,4 +73,23 @@ class LockPresetTest {
         assertEquals(MAX_H3_TEXT, w.title.length)
         assertEquals("Bahrain GP", Hoisly3Widget().title)
     }
+
+    @Test fun clockWidgetAutoIsTheHoisly3RowOnlyOnHoisly3() {
+        assertEquals("h3_row", resolveClockWidget(LOCK_CLOCK_WIDGET_AUTO, h3 = true))
+        assertEquals(LOCK_WIDGET_NONE, resolveClockWidget(LOCK_CLOCK_WIDGET_AUTO, h3 = false))
+        assertEquals("ring_day", resolveClockWidget("ring_day", h3 = true))
+        assertEquals("h3_prayer", resolveClockWidget("h3_prayer", h3 = false))
+    }
+
+    @Test fun everyWidgetCanGoInEverySlot() {
+        val p = LockScreenPreferences(lockWidgetKind = "h3_countdown", clockWidget = "info").normalized()
+        assertEquals("h3_countdown", p.lockWidgetKind)
+        assertEquals("info", p.clockWidget)
+        val none = LockScreenPreferences(lockWidgetKind = LOCK_WIDGET_NONE, clockWidget = LOCK_WIDGET_NONE).normalized()
+        assertEquals(LOCK_WIDGET_NONE, none.lockWidgetKind)
+        assertEquals(LOCK_WIDGET_NONE, none.clockWidget)
+        val bad = LockScreenPreferences(lockWidgetKind = "x", clockWidget = "y").normalized()
+        assertEquals("info", bad.lockWidgetKind)
+        assertEquals(LOCK_CLOCK_WIDGET_AUTO, bad.clockWidget)
+    }
 }

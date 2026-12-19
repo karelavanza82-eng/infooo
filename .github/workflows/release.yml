@@ -121,6 +121,22 @@ jobs:
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
 
+          # Release only, version 2.2.1: never publish a debug build or another version name.
+          if [ "${{ steps.version.outputs.name }}" != "2.2.1" ]; then
+            echo "::error::versionName must stay 2.2.1 (found ${{ steps.version.outputs.name }})"
+            exit 1
+          fi
+          if [ ! -f "$APK" ]; then
+            echo "::error::Release APK was not generated"
+            find app/build/outputs -type f
+            exit 1
+          fi
+          AAPT2="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name aapt2 | sort -V | tail -n 1)"
+          if [ -n "$AAPT2" ] && "$AAPT2" dump badging "$APK" | grep -q "application-debuggable"; then
+            echo "::error::This APK is debuggable. Only release builds may be published."
+            exit 1
+          fi
+
           if [ ! -f "$APK" ]; then
             echo "::error::Release APK was not generated"
             find app/build/outputs -type f

@@ -952,6 +952,9 @@ private fun NotificationCenterContent(
     // ---- edit mode, the same overlay and tiles as the Lock Screen
     val editMode = state.editing
     var panel by remember { mutableStateOf<String?>(null) }
+    // The widget slot opens its picture gallery first; "Warna" there switches to the colour panel.
+    var widgetColorsOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(panel) { widgetColorsOpen = false }
     var depthTileOpen by remember { mutableStateOf(false) }
     var dateBounds by remember { mutableStateOf(Rect.Zero) }
     var widgetsBounds by remember { mutableStateOf(Rect.Zero) }
@@ -1250,6 +1253,7 @@ private fun NotificationCenterContent(
                     showBattery = prefs.showWidgets && !playingNow,
                     showShortcuts = !playingNow,
                     widgetKind = prefs.lockWidgetKind,
+                    editing = editMode,
                     onHomeBarDoubleTap = { if (state.fraction >= 0.995f) state.editing = true },
                     onWidgetsBounds = { widgetsBounds = it },
                     onShortcutsBounds = { shortcutsBounds = it },
@@ -1368,6 +1372,15 @@ private fun NotificationCenterContent(
                     colorId = ncClockColorId,
                     showGap = false,
                 )
+            } else if (target == LOCK_WIDGET_COLOR_ID && !widgetColorsOpen) {
+                LockWidgetGallery(
+                    kind = ncLook.widgetKind,
+                    level = battery.first,
+                    charging = battery.second,
+                    onKind = { id -> NotificationCenterPreferences.update(context) { it.copy(widgetKind = id) } },
+                    onColors = { widgetColorsOpen = true },
+                    onClose = { panel = null },
+                )
             } else if (target != null) {
                 WidgetColorPanel(
                     forId = ncColorId(target),
@@ -1394,11 +1407,6 @@ private fun NotificationCenterContent(
                                     NotificationCenterPreferences.update(context) { it.copy(clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f) }
                                 },
                             )
-                        })
-                        LOCK_WIDGET_COLOR_ID -> ({ ink ->
-                            LockWidgetKindExtras(ink, ncLook.widgetKind) { kind ->
-                                NotificationCenterPreferences.update(context) { it.copy(widgetKind = kind) }
-                            }
                         })
                         else -> null
                     },

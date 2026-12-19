@@ -399,27 +399,3 @@ internal fun LockDepthTile(enabled: Boolean, busy: Boolean, failed: Boolean, err
         )
     }
 }
-
-/** Options of the left widget in its colour tile: info card or one of the round rings. */
-@Composable
-internal fun LockWidgetKindExtras(ink: Color, kind: String, onKind: (String) -> Unit) {
-    val items = listOf("info" to "Info device", "ring_battery" to "Ring baterai", "ring_storage" to "Ring disk", "ring_day" to "Ring hari")
-    Column(Modifier.fillMaxWidth()) {
-        Text("Jenis widget", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-            items.forEach { (id, label) ->
-                val sel = id == kind
-                Text(
-                    label, color = if (sel) Color(0xFF1C1C1E) else ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                        .background(if (sel) Color.White else ink.copy(alpha = 0.12f))
-                        .clickable { onKind(id) }
-                        .padding(vertical = 8.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-            }
-        }
-    }
-}

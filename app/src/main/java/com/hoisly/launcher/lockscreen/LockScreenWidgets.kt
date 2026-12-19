@@ -275,9 +275,15 @@ private val TIKTOK_PACKAGES = listOf("com.ss.android.ugc.trill", "com.zhiliaoapp
  * thin bar that fills with the charge. Text only, no card, like the iOS lock-screen accessory widgets.
  */
 @Composable
-fun LockBatteryStrip(level: Int, charging: Boolean, modifier: Modifier = Modifier) {
+fun LockBatteryStrip(
+    level: Int,
+    charging: Boolean,
+    modifier: Modifier = Modifier,
+    colorId: String = LOCK_WIDGET_COLOR_ID,
+    defaultInk: Color = Color.White,
+) {
     val context = LocalContext.current
-    val ink = lockInk(LOCK_WIDGET_COLOR_ID) ?: Color.White
+    val ink = lockInk(colorId) ?: defaultInk
     val name = remember { deviceTypeName(context) }
     val fraction = if (level < 0) 0f else (level / 100f).coerceIn(0f, 1f)
     val fill = when {
@@ -311,8 +317,17 @@ fun LockBatteryStrip(level: Int, charging: Boolean, modifier: Modifier = Modifie
  * [kind]: ring_battery (charge), ring_storage (used internal storage), ring_day (how much of today has passed).
  */
 @Composable
-fun LockRingWidget(kind: String, level: Int, charging: Boolean, modifier: Modifier = Modifier) {
-    val ink = lockInk(LOCK_WIDGET_COLOR_ID) ?: Color.White
+fun LockRingWidget(
+    kind: String,
+    level: Int,
+    charging: Boolean,
+    modifier: Modifier = Modifier,
+    colorId: String = LOCK_WIDGET_COLOR_ID,
+    defaultInk: Color = Color.White,
+    /** False (gallery pictures): a plain translucent disc instead of the wallpaper glass. */
+    glass: Boolean = true,
+) {
+    val ink = lockInk(colorId) ?: defaultInk
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(kind) { while (true) { now = System.currentTimeMillis(); delay(30_000L) } }
     val (fraction, label) = remember(kind, level, now) {
@@ -331,7 +346,9 @@ fun LockRingWidget(kind: String, level: Int, charging: Boolean, modifier: Modifi
         }
     }
     val ringColor = if (kind == "ring_battery" && charging) Color(0xFF4CD964) else ink
-    Box(modifier.size(64.dp).wallpaperGlass(CircleShape, tint = Color.Black.copy(alpha = 0.18f), border = Color.White.copy(alpha = 0.20f)), contentAlignment = Alignment.Center) {
+    val disc = if (glass) Modifier.wallpaperGlass(CircleShape, tint = Color.Black.copy(alpha = 0.18f), border = Color.White.copy(alpha = 0.20f))
+    else Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.16f))
+    Box(modifier.size(64.dp).then(disc), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(58.dp)) {
             val w = 4.dp.toPx()
             val inset = w / 2f
@@ -400,6 +417,8 @@ fun LockBottomControls(
     showShortcuts: Boolean = true,
     /** info (default battery strip) or one of the round ring widgets, see [LockRingWidget]. */
     widgetKind: String = "info",
+    /** True while the lock screen is being edited: an empty widget slot then shows a + so a widget can be put back. */
+    editing: Boolean = false,
     /** Double tap on the home bar: opens the lock-screen edit mode. */
     onHomeBarDoubleTap: () -> Unit = {},
     /** Where the widget (left) and the shortcut / hello widget (right) are on screen, for the edit-mode frames. */
@@ -412,9 +431,10 @@ fun LockBottomControls(
             Modifier.fillMaxWidth().padding(horizontal = 22.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom,
         ) {
-            if (showBattery && widgetKind == "info") LockBatteryStrip(batteryLevel, charging, Modifier.onGloballyPositioned { onWidgetsBounds(it.boundsInRoot()) })
-            else if (showBattery) LockRingWidget(widgetKind, batteryLevel, charging, Modifier.onGloballyPositioned { onWidgetsBounds(it.boundsInRoot()) })
-            else Spacer(Modifier)
+            if (showBattery) LockSideWidget(
+                widgetKind, batteryLevel, charging, editing,
+                Modifier.onGloballyPositioned { onWidgetsBounds(it.boundsInRoot()) },
+            ) else Spacer(Modifier)
             if (showHello) LockHelloWidget(
                 Modifier.padding(end = 4.dp, bottom = 2.dp).onGloballyPositioned { onShortcutsBounds(it.boundsInRoot()) },
                 color = lockInk(LOCK_SHORTCUT_COLOR_ID) ?: Color.White,
