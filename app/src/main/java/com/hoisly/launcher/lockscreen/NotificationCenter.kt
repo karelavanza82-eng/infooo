@@ -1090,7 +1090,7 @@ private fun NotificationCenterContent(
             if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                 if (prefs.showDate) {
                     Box(Modifier.graphicsLayer(spreadFx).onGloballyPositioned { dateBounds = it.boundsInRoot() }) {
-                        LockDate(dateText, fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_date).takeIf { it != FLEX_CLOCK_FONT } ?: R.font.hoisly_lock_date)
+                        LockDate(dateText, fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_date))
                     }
                     Spacer(Modifier.height(4.dp))
                 }
@@ -1414,7 +1414,6 @@ private class NcClockInfo {
 }
 
 private fun ncFontRes(id: String, fallback: Int): Int = when (id) {
-    "flex" -> FLEX_CLOCK_FONT
     "sf" -> R.font.lock_sf_ui
     "rothe" -> R.font.lock_rothefight
     "disclaimer" -> R.font.lock_disclaimer

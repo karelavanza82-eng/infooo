@@ -52,13 +52,9 @@ import com.hoisly.launcher.ui.widgets.WidgetColors
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * Clock fonts offered in the editor: the Hoisly default and the two tall ones. The second value is only the font used to DRAW
- * the "12" preview (the Hoisly font's own digits are tiny there); the clock itself keeps the real font of each choice.
- */
+/** Hiosly uses one carefully tuned iOS-style clock typeface. */
 private val FONT_CHOICES = listOf(
     "original" to R.font.lock_sf_ui,
-    "flex" to R.font.lock_sf_ui,
 )
 
 /** Colour choices. null = the default silver glass of the clock; 1..3 are white / grey / black, the rest are hues. */

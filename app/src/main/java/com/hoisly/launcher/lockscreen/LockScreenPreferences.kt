@@ -431,4 +431,4 @@ const val MAX_NC_ZONE_HEIGHT_DP = 260f
 const val DEFAULT_NC_ZONE_HEIGHT_DP = 76f
 
 /** Font ids the clock editor can save. Anything else falls back to "original". */
-internal val CLOCK_FONT_IDS = setOf("original", "flex")
+internal val CLOCK_FONT_IDS = setOf("original")
