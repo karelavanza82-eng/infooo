@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Bolt
@@ -65,6 +66,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -82,6 +85,8 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hoisly.launcher.R
+import com.hoisly.launcher.data.WeatherCondition
+import com.hoisly.launcher.data.displayTemperature
 import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.glass
 import kotlinx.coroutines.delay
@@ -90,6 +95,7 @@ import kotlinx.coroutines.flow.StateFlow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -103,49 +109,6 @@ import kotlin.math.sin
  *  - Tapping a slot (edit mode) opens the widget gallery. Each widget appears ONCE: the 0 % / 50 % / 100 % pictures
  *    are only the journey of one widget (it follows the real state), they are not separate choices.
  */
-
-// ------------------------------------------------------------------ live values
-
-/** Everything a widget can show live. [Sample] is what the gallery draws. */
-internal class LockLive(
-    val level: Int,
-    val charging: Boolean,
-    val timeText: String,
-    val dayText: String,
-    val alarmText: String?,
-    val deviceName: String,
-) {
-    companion object {
-        val Sample = LockLive(50, false, "9:38", "Sat 19", "6:00", "Phone")
-    }
-}
-
-private fun nextAlarmText(context: Context): String? {
-    val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return null
-    val at = runCatching { am.nextAlarmClock?.triggerTime }.getOrNull() ?: return null
-    return timeText(context, at)
-}
-
-private fun timeText(context: Context, millis: Long): String {
-    val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm"
-    return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(millis))
-}
-
-@Composable
-private fun rememberLockLive(): LockLive {
-    val context = LocalContext.current
-    val battery = rememberBattery(context)
-    val name = remember(context) { deviceTypeName(context) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(60_000L - now % 60_000L + 50L)
-        }
-    }
-    val day = remember(now) { SimpleDateFormat("EEE d", Locale.getDefault()).format(Date(now)) }
-    return LockLive(battery.first, battery.second, timeText(context, now), day, nextAlarmText(context), name)
-}
 
 // ------------------------------------------------------------------ the slots (saved)
 
@@ -225,7 +188,7 @@ internal fun LockWidgetSlots(editing: Boolean, onBounds: (List<Rect>) -> Unit, m
     val slots by LockWidgetSlotsPrefs.state.collectAsState()
     LaunchedEffect(slots.isEmpty()) { if (slots.isEmpty()) onBounds(emptyList()) }
     if (slots.isEmpty()) return
-    val live = rememberLockLive()
+    val live = rememberLockLive(slots.map { it.kind }.toSet())
     val rects = remember(slots.size) { arrayOfNulls<Rect>(slots.size) }
     val spare = (LOCK_SLOT_AREAS - slotAreas(slots)) / 2f
     Row(modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -272,14 +235,18 @@ private fun EmptySlot(wide: Boolean) {
  * The project has no SF UI SemiBold file yet, so SF UI Text Bold is registered as SemiBold here. When a real
  * `sf_ui_semibold.ttf` is added to res/font, change only this line to R.font.sf_ui_semibold.
  */
-private val StockFont = FontFamily(Font(R.font.ios_sf_bold, FontWeight.SemiBold))
+private val StockFont = FontFamily(Font(R.font.ios_bold_tann, FontWeight.Bold))
+
+/** Text size multiplier: big for the wide text widgets, a bit smaller inside the round ones (set by [Round]). */
+private val LocalStockScale = androidx.compose.runtime.compositionLocalOf { 1.3f }
 
 /** Every text of the stock widgets goes through here: always SF UI SemiBold (the [bold] flag is kept only so callers need no change). */
 @Composable
 private fun T(text: String, size: Int = 12, bold: Boolean = false, alpha: Float = 1f, modifier: Modifier = Modifier) {
+    val k = LocalStockScale.current
     Text(
-        text, color = Color.White.copy(alpha = alpha), fontSize = size.sp, lineHeight = (size + 3).sp,
-        fontFamily = StockFont, fontWeight = FontWeight.SemiBold, modifier = modifier,
+        text, color = Color.White.copy(alpha = alpha), fontSize = (size * k).sp, lineHeight = ((size + 3) * k).sp,
+        fontFamily = StockFont, fontWeight = FontWeight.Bold, modifier = modifier,
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
 }
@@ -304,8 +271,8 @@ private fun Round(
         Canvas(Modifier.fillMaxSize()) {
             if (disc && !gauge) drawCircle(Color.White.copy(alpha = 0.14f))
             if (progress != null) {
-                val sw = (strokeWidth ?: if (gauge) 3.dp else 3.5.dp).toPx()
-                val inset = sw / 2f + (if (gauge) 4.dp else 2.dp).toPx()
+                val sw = (strokeWidth ?: 5.5.dp).toPx()
+                val inset = sw / 2f + (if (gauge) 3.dp else 2.dp).toPx()
                 val topLeft = Offset(inset, inset)
                 val box = Size(size.width - inset * 2, size.height - inset * 2)
                 val start = if (full) -90f else 135f
@@ -317,11 +284,11 @@ private fun Round(
                     val angle = Math.toRadians((start + total * p).toDouble())
                     val r = box.width / 2f
                     val c = Offset(size.width / 2f + r * cos(angle).toFloat(), size.height / 2f + r * sin(angle).toFloat())
-                    drawCircle(Color.White.copy(alpha = a), 3.6.dp.toPx(), c)
+                    drawCircle(Color.White.copy(alpha = a), 4.5.dp.toPx(), c)
                 }
             }
         }
-        content()
+        androidx.compose.runtime.CompositionLocalProvider(LocalStockScale provides 1.1f) { content() }
     }
 }
 
@@ -386,43 +353,49 @@ private fun Value(big: String, small: String? = null, dim: Boolean = false) {
 
 @Composable
 private fun TextActivity(kcal: String, min: String, hrs: String) {
-    Column(Modifier.width(130.dp)) {
+    Column(Modifier.fillMaxWidth()) {
         listOf("→" to ("KCAL" to kcal), "»" to ("MIN" to min), "↑" to ("HRS" to hrs)).forEach { (sym, pair) ->
-            Row { T(sym, 12, bold = true, modifier = Modifier.width(16.dp)); T(pair.first, 12, bold = true, modifier = Modifier.width(44.dp)); T(pair.second, 12) }
+            Row { T(sym, 12, bold = true, modifier = Modifier.width(22.dp)); T(pair.first, 12, bold = true, modifier = Modifier.width(60.dp)); T(pair.second, 12) }
         }
     }
 }
 
-/** Moon phase icon: 0 = new moon (outline), 1 = first quarter (right half filled), 2 = full moon (filled). */
+/** Moon phase icon drawn from the real illumination: outline, crescent, half, gibbous or full. */
 @Composable
-private fun MoonIcon(phase: Int) {
+private fun MoonIcon(illumination: Float, waxing: Boolean) {
     Canvas(Modifier.size(14.dp)) {
         val sw = 1.6.dp.toPx()
         val r = (size.width - sw) / 2f
         val c = Offset(size.width / 2f, size.height / 2f)
-        if (phase == 2) drawCircle(Color.White, r + sw / 2f, c)
-        else {
-            if (phase == 1) drawArc(Color.White, -90f, 180f, true, Offset(c.x - r, c.y - r), Size(r * 2, r * 2))
-            drawCircle(Color.White, r, c, style = Stroke(sw))
+        drawCircle(Color.White, r, c, style = Stroke(sw))
+        if (illumination > 0.97f) drawCircle(Color.White, r, c)
+        else if (illumination > 0.03f) {
+            val disc = Path().apply { addOval(Rect(c.x - r, c.y - r, c.x + r, c.y + r)) }
+            val half = Path().apply { addRect(if (waxing) Rect(c.x, c.y - r, c.x + r, c.y + r) else Rect(c.x - r, c.y - r, c.x, c.y + r)) }
+            val k = abs(1f - 2f * illumination) * r
+            val ellipse = Path().apply { addOval(Rect(c.x - k, c.y - r, c.x + k, c.y + r)) }
+            val lit = Path.combine(PathOperation.Intersect, disc, half)
+            val shape = if (illumination < 0.5f) Path.combine(PathOperation.Difference, lit, ellipse) else Path.combine(PathOperation.Union, lit, ellipse)
+            drawPath(shape, Color.White)
         }
     }
 }
 
 @Composable
 private fun TextBattery(percent: String, fraction: Float, name: String) {
-    Column(Modifier.width(150.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { IPhoneGlyph(Color.White, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); T(percent, 12, bold = true) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) { IPhoneGlyph(Color.White, Modifier.size(22.dp)); Spacer(Modifier.width(6.dp)); T(percent, 12, bold = true) }
         T(name, 12, alpha = 0.9f)
         Spacer(Modifier.height(4.dp))
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f))) {
-            if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction).height(4.dp).clip(CircleShape).background(Color.White))
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f))) {
+            if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction).height(6.dp).clip(CircleShape).background(Color.White))
         }
     }
 }
 
 @Composable
 private fun TextLines(vararg lines: Triple<String, Int, Float>, width: Dp = 150.dp) {
-    Column(Modifier.width(width)) { lines.forEach { (t, size, alpha) -> T(t, size, bold = size > 14, alpha = alpha) } }
+    Column(Modifier.fillMaxWidth()) { lines.forEach { (t, size, alpha) -> T(t, size, bold = size > 14, alpha = alpha) } }
 }
 
 // ------------------------------------------------------------------ the stock (every widget has an id)
@@ -434,18 +407,57 @@ private fun CenterCol(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun MoonText(phase: Int, name: String) {
-    Column(Modifier.width(150.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { MoonIcon(phase); Spacer(Modifier.width(6.dp)); T(name, 12) }
-        T("Moonrise 14:38", 12)
-        T("17HRS 33MIN", 11, alpha = 0.55f)
+private fun MoonText(now: Long) {
+    val m = moonInfo(now)
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) { MoonIcon(m.illumination, m.waxing); Spacer(Modifier.width(6.dp)); T(m.name, 12) }
+        T("Illumination ${(m.illumination * 100f).toInt()}%", 12)
+        T("${m.nextName} in ${m.nextDays} days", 11, alpha = 0.55f)
     }
 }
 
 @Composable
+private fun WorldClock(l: LockLive) {
+    val local = java.util.TimeZone.getDefault().getOffset(l.nowMillis)
+    Column(Modifier.fillMaxWidth()) {
+        listOf("TOK" to "Asia/Tokyo", "LON" to "Europe/London", "NYC" to "America/New_York").forEach { (label, id) ->
+            val zone = java.util.TimeZone.getTimeZone(id)
+            val format = java.text.SimpleDateFormat(if (l.is24) "HH:mm" else "h:mm", java.util.Locale.getDefault()).apply { timeZone = zone }
+            val diff = (zone.getOffset(l.nowMillis) - local) / 3_600_000.0
+            val diffText = if (diff == Math.floor(diff)) String.format(java.util.Locale.ROOT, "%+d", diff.toInt()) else String.format(java.util.Locale.ROOT, "%+.1f", diff)
+            Row { T(label, 12, modifier = Modifier.width(60.dp)); T(format.format(java.util.Date(l.nowMillis)), 12, modifier = Modifier.width(76.dp)); T(diffText, 12) }
+        }
+    }
+}
+
+private fun conditionName(c: WeatherCondition): String = when (c) {
+    WeatherCondition.Clear -> "Clear"
+    WeatherCondition.MainlyClear -> "Mostly Clear"
+    WeatherCondition.PartlyCloudy -> "Partly Cloudy"
+    WeatherCondition.Cloudy -> "Cloudy"
+    WeatherCondition.Fog -> "Fog"
+    WeatherCondition.Drizzle -> "Drizzle"
+    WeatherCondition.Rain -> "Rain"
+    WeatherCondition.FreezingRain -> "Freezing Rain"
+    WeatherCondition.Snow -> "Snow"
+    WeatherCondition.Showers -> "Showers"
+    WeatherCondition.SnowShowers -> "Snow Showers"
+    WeatherCondition.Thunderstorm -> "Thunderstorm"
+}
+
+private fun conditionIcon(c: WeatherCondition?): ImageVector = when (c) {
+    WeatherCondition.Clear, WeatherCondition.MainlyClear -> Icons.Rounded.WbSunny
+    WeatherCondition.Drizzle, WeatherCondition.Rain, WeatherCondition.Showers, WeatherCondition.FreezingRain, WeatherCondition.Thunderstorm -> Icons.Rounded.Umbrella
+    WeatherCondition.Snow, WeatherCondition.SnowShowers -> Icons.Rounded.AcUnit
+    else -> Icons.Rounded.Cloud
+}
+
+private fun tempText(l: LockLive, c: Double?): String = if (c == null) "--" else displayTemperature(c, l.fahrenheit).toString()
+
+@Composable
 private fun IconLines(icon: ImageVector, title: String, big: String, small: String? = null, dim: Boolean = false, bigSize: Int = 20) {
     val a = if (dim) 0.6f else 1f
-    Column(Modifier.width(150.dp)) {
+    Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) { Ico(icon, 12.dp, a); Spacer(Modifier.width(4.dp)); T(title, 12) }
         T(big, bigSize, alpha = a)
         if (small != null) T(small, 11, alpha = 0.6f)
@@ -459,15 +471,18 @@ private class Kind(
     val title: String,
     val round: (@Composable (LockLive) -> Unit)? = null,
     val text: (@Composable (LockLive) -> Unit)? = null,
-    /** Honest label: true = follows real phone data, false = a fixed example for now. */
-    val live: Boolean = false,
+    /** What the widget needs to show real data (shown in the gallery). */
+    val note: String? = null,
 )
 
 private val KindList = listOf(
-    Kind("act", "Activity",
-        round = { ActivityRound(0.6f, 0.5f, 0.75f) },
-        text = { TextActivity("300/350", "30/60", "6/8") }),
-    Kind("bat", "Battery", live = true,
+    Kind("act", "Activity", note = "Perkiraan dari sensor langkah (butuh izin aktivitas fisik).",
+        round = { l ->
+            val k = l.kcal; val m = l.minutes
+            ActivityRound((k ?: 0) / 350f, (m ?: 0) / 60f, l.standHours / 8f, dim = k == null)
+        },
+        text = { l -> TextActivity(l.kcal?.let { "$it/350" } ?: "--/--", l.minutes?.let { "$it/60" } ?: "--/--", if (l.steps == null) "--/--" else "${l.standHours}/8") }),
+    Kind("bat", "Battery",
         round = { l ->
             val off = l.level <= 0
             Round(if (l.level < 0) 0f else l.level / 100f, full = true, dim = off, strokeWidth = 5.5.dp) {
@@ -476,32 +491,60 @@ private val KindList = listOf(
             }
         },
         text = { l -> TextBattery(if (l.level < 0) "-- %" else "${l.level} %", if (l.level < 0) 0f else l.level / 100f, l.deviceName) }),
-    Kind("tmp", "Temperature", round = { Round(0.6f, disc = false, gauge = true) { Value("23", "15 26") } }),
-    Kind("aqi", "Air Quality", round = { Round(0.24f, disc = false, gauge = true) { Value("24", "AQI") } }),
-    Kind("pre", "Precipitation", round = { Round(0.25f, disc = false, gauge = true) { CenterCol { T("25 %", 17); Ico(Icons.Rounded.Umbrella, 10.dp) } } }),
-    Kind("clk", "Digital Clock", live = true,
-        round = { l -> Round { Value(l.timeText) } },
-        text = { l -> TextLines(Triple(l.dayText, 12, 1f), Triple(l.timeText, 28, 1f)) }),
-    Kind("cal", "Calendar",
-        round = { Round { CenterCol { Ico(Icons.Rounded.CalendarToday, 12.dp); T("10:30", 13) } } },
-        text = {
-            Row {
-                Box(Modifier.width(2.dp).height(46.dp).background(Color.White))
-                Spacer(Modifier.width(8.dp))
-                TextLines(Triple("11:00-12:00", 12, 1f), Triple("Design Review", 12, 1f), Triple("UX Lab", 12, 0.55f))
-            }
-        }),
-    Kind("wea", "Weather Condition", text = {
-        Column(Modifier.width(160.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Ico(Icons.Rounded.Cloud, 16.dp); Spacer(Modifier.width(4.dp)); T("22°", 13) }
-            T("Partly Cloudy", 13)
-            T("H:31° L:18°", 12, alpha = 0.55f)
+    Kind("tmp", "Temperature", note = "Butuh lokasi atau kota di setelan cuaca.", round = { l ->
+        val t = l.tempC; val lo = l.minC; val hi = l.maxC
+        val p = if (t != null && lo != null && hi != null && hi > lo) ((t - lo) / (hi - lo)).toFloat() else 0f
+        Round(p, disc = false, gauge = true, dim = t == null) { Value(tempText(l, t), "${tempText(l, lo)} ${tempText(l, hi)}", dim = t == null) }
+    }),
+    Kind("aqi", "Air Quality", note = "Butuh lokasi atau kota di setelan cuaca.", round = { l ->
+        val a = l.aqi
+        Round(((a ?: 0) / 300f).coerceIn(0f, 1f), disc = false, gauge = true, dim = a == null) { Value(a?.toString() ?: "--", "AQI", dim = a == null) }
+    }),
+    Kind("pre", "Precipitation", note = "Butuh lokasi atau kota di setelan cuaca.", round = { l ->
+        val p = l.precip
+        val alpha = if (p == null) 0.6f else 1f
+        Round(((p ?: 0) / 100f).coerceIn(0f, 1f), disc = false, gauge = true, dim = p == null) {
+            CenterCol { T(if (p == null) "-- %" else "$p %", 17, alpha = alpha); Ico(Icons.Rounded.Umbrella, 10.dp, alpha) }
         }
     }),
-    Kind("uv", "UV Index", round = { Round(0.55f, disc = false, gauge = true) { CenterCol { T("6", 19); Ico(Icons.Rounded.WbSunny, 10.dp) } } }),
-    Kind("sun", "Sunrise / Sunset", round = { Round { CenterCol { Ico(Icons.Rounded.WbTwilight, 14.dp); T("19:32", 13) } } }),
-    Kind("moon", "Moon", text = { MoonText(1, "First Quarter") }),
-    Kind("alm", "Next Alarm", live = true,
+    Kind("clk", "Digital Clock",
+        round = { l -> Round { Value(l.timeText) } },
+        text = { l -> TextLines(Triple(l.dayText, 12, 1f), Triple(l.timeText, 28, 1f)) }),
+    Kind("cal", "Calendar", note = "Butuh izin kalender.",
+        round = { l ->
+            val e = l.event?.takeIf { it.today }
+            Round(dim = !l.calendarAllowed) { CenterCol { Ico(Icons.Rounded.CalendarToday, 12.dp); T(e?.start ?: if (l.calendarAllowed) "None" else "--", 13) } }
+        },
+        text = { l ->
+            val e = l.event?.takeIf { it.today }
+            if (!l.calendarAllowed) TextLines(Triple(l.dayText, 12, 1f), Triple("Izinkan akses kalender", 12, 0.55f))
+            else if (e == null) TextLines(Triple(l.dayText, 12, 1f), Triple("No events today", 12, 1f), Triple("Your day is clear", 12, 0.55f))
+            else Row {
+                Box(Modifier.width(2.dp).height(46.dp).background(Color.White))
+                Spacer(Modifier.width(8.dp))
+                TextLines(Triple(e.range, 12, 1f), Triple(e.title, 12, 1f))
+            }
+        }),
+    Kind("wea", "Weather Condition", note = "Butuh lokasi atau kota di setelan cuaca.", text = { l ->
+        Column(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) { Ico(conditionIcon(l.condition), 16.dp); Spacer(Modifier.width(4.dp)); T(if (l.tempC == null) "--°" else "${tempText(l, l.tempC)}°", 13) }
+            T(l.condition?.let { conditionName(it) } ?: "--", 13)
+            T("H:${tempText(l, l.maxC)}° L:${tempText(l, l.minC)}°", 12, alpha = 0.55f)
+        }
+    }),
+    Kind("uv", "UV Index", note = "Butuh lokasi atau kota di setelan cuaca.", round = { l ->
+        val u = l.uv
+        val alpha = if (u == null) 0.6f else 1f
+        Round(((u ?: 0) / 11f).coerceIn(0f, 1f), disc = false, gauge = true, dim = u == null) {
+            CenterCol { T(u?.toString() ?: "--", 19, alpha = alpha); Ico(Icons.Rounded.WbSunny, 10.dp, alpha) }
+        }
+    }),
+    Kind("sun", "Sunrise / Sunset", note = "Butuh lokasi atau kota di setelan cuaca.", round = { l ->
+        val a = if (l.sunText == null) 0.6f else 1f
+        Round(dim = l.sunText == null) { CenterCol { Ico(Icons.Rounded.WbTwilight, 14.dp, a); T(l.sunText ?: "--", 13, alpha = a); T(if (l.sunIsRise) "Sunrise" else "Sunset", 9, alpha = 0.8f * a) } }
+    }),
+    Kind("moon", "Moon", text = { l -> MoonText(l.nowMillis) }),
+    Kind("alm", "Next Alarm",
         round = { l ->
             val on = l.alarmText != null
             Round(dim = !on) { CenterCol { Ico(Icons.Rounded.Alarm, 14.dp, if (on) 1f else 0.6f); T(l.alarmText ?: "OFF", 13, alpha = if (on) 1f else 0.6f) } }
@@ -510,26 +553,7 @@ private val KindList = listOf(
             if (l.alarmText == null) Row(verticalAlignment = Alignment.CenterVertically) { Ico(Icons.Rounded.Alarm, 14.dp); Spacer(Modifier.width(6.dp)); T("Alarms off", 13) }
             else Column { Row(verticalAlignment = Alignment.CenterVertically) { Ico(Icons.Rounded.Alarm, 14.dp); Spacer(Modifier.width(6.dp)); T("Alarm", 12) }; T(l.alarmText, 28) }
         }),
-    Kind("wld", "World Clock", text = {
-        Column(Modifier.width(160.dp)) {
-            listOf(Triple("CUP", "1:02", "-9"), Triple("TOK", "17:02", "+7"), Triple("SYD", "18:02", "+8")).forEach { (c, t, d) ->
-                Row { T(c, 12, modifier = Modifier.width(44.dp)); T(t, 12, modifier = Modifier.width(58.dp)); T(d, 12) }
-            }
-        }
-    }),
-    Kind("hl", "HomeKit Lights",
-        round = { Round(0.5f, full = true) { CenterCol { Ico(Icons.Rounded.Lightbulb, 14.dp); T("2", 15) } } },
-        text = { IconLines(Icons.Rounded.Lightbulb, "Lights", "2 On", "of 5 lights") }),
-    Kind("hk", "HomeKit",
-        round = { Round(0.6f, disc = false, gauge = true) { CenterCol { T("22°", 17); Ico(Icons.Rounded.Home, 10.dp) } } },
-        text = { IconLines(Icons.Rounded.Lightbulb, "Lights", "2 On", "2 No Response") }),
-    Kind("rem", "Reminders", text = {
-        Column(Modifier.width(150.dp)) {
-            listOf("Task 1", "Task 2", "Task 3").forEach { task ->
-                Row(verticalAlignment = Alignment.CenterVertically) { Ico(Icons.Rounded.RadioButtonUnchecked, 11.dp); Spacer(Modifier.width(5.dp)); T(task, 12) }
-            }
-        }
-    }),
+    Kind("wld", "World Clock", text = { l -> WorldClock(l) }),
 )
 
 private val Kinds: Map<String, Kind> = KindList.associateBy { it.id }
@@ -544,7 +568,7 @@ internal fun kindFits(kind: String, wide: Boolean): Boolean {
 @Composable
 private fun PickItem(kind: Kind, wide: Boolean, onPick: (String) -> Unit) {
     val content = (if (wide) kind.text else kind.round) ?: return
-    Box(Modifier.clip(RoundedCornerShape(16.dp)).clickable { onPick(kind.id) }.padding(2.dp)) { content(LockLive.Sample) }
+    Box(Modifier.liquidPress(RoundedCornerShape(16.dp)) { onPick(kind.id) }.padding(2.dp)) { content(LockLive.sample()) }
 }
 
 /** The gallery that opens when slot [index] is tapped in edit mode: pick one widget for that slot. */
@@ -567,7 +591,7 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 T("Widget", 22, modifier = Modifier.weight(1f))
-                T("Tutup", 14, modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).clickable { onClose() }.padding(horizontal = 16.dp, vertical = 8.dp))
+                T("Tutup", 14, modifier = Modifier.liquidPress(RoundedCornerShape(50)) { onClose() }.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 16.dp, vertical = 8.dp))
             }
             T(
                 if (slot.wide) "Slot teks (2 area). Pilih widget; tampilannya mengikuti keadaan sebenarnya." else "Slot bulat (1 area). Pilih widget; tampilannya mengikuti keadaan sebenarnya.",
@@ -575,18 +599,18 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
                 if (slot.kind.isNotEmpty()) {
-                    T("Kosongkan", 13, modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).clickable {
+                    T("Kosongkan", 13, modifier = Modifier.liquidPress(RoundedCornerShape(50)) {
                         LockWidgetSlotsPrefs.update(context) { setSlotKind(it, index, "") }
-                    }.padding(horizontal = 14.dp, vertical = 7.dp))
+                    }.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 7.dp))
                 }
-                T("Hapus slot", 13, modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x55FF453A)).clickable {
+                T("Hapus slot", 13, modifier = Modifier.liquidPress(RoundedCornerShape(50)) {
                     LockWidgetSlotsPrefs.update(context) { removeSlot(it, index) }
                     onClose()
-                }.padding(horizontal = 14.dp, vertical = 7.dp))
+                }.clip(RoundedCornerShape(50)).background(Color(0x55FF453A)).padding(horizontal = 14.dp, vertical = 7.dp))
             }
             Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState())) {
                 KindList.filter { kindFits(it.id, slot.wide) }.forEach { kind ->
-                    Section(kind.title, if (kind.live) null else "Contoh tampilan tetap, belum membaca data asli.") {
+                    Section(kind.title, kind.note) {
                         Row(Modifier.padding(bottom = 10.dp)) {
                             PickItem(kind, slot.wide) { id ->
                                 LockWidgetSlotsPrefs.update(context) { setSlotKind(it, index, id) }
@@ -606,24 +630,27 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
 /**
  * The layers button of the edit mode and what it opens: a small menu with "Depth Effect" and "Slot Widget"; "Slot Widget" opens
  * the tile with the two slot sizes (round = 1 area, rectangle = 2 areas). Adding a size only creates an EMPTY slot.
- * [anchorTopPx] = top of the slot row on screen (0 = no slot yet).
+ * The button ALWAYS sits at the same place (fixed distance above the bottom of the screen), with or without slots.
  */
+/** Fixed distance of the layers button above the bottom of the screen. */
+private val LAYERS_BUTTON_FROM_BOTTOM = 300.dp
+
 @Composable
-internal fun LockLayersLayer(anchorTopPx: Float, depthOn: Boolean, onDepth: () -> Unit) {
+internal fun LockLayersLayer(depthOn: Boolean, depthBusy: Boolean, depthFailed: Boolean, depthError: String, onDepth: () -> Unit) {
     val context = LocalContext.current
     remember(context) { LockWidgetSlotsPrefs.init(context) }
     val slots by LockWidgetSlotsPrefs.state.collectAsState()
     var step by remember { mutableStateOf(0) } // 0 = closed, 1 = menu, 2 = slot sizes
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val y = (if (anchorTopPx > 0f) with(density) { anchorTopPx.toDp() } - 60.dp else maxHeight - 270.dp).coerceAtLeast(120.dp)
+        val y = maxHeight - LAYERS_BUTTON_FROM_BOTTOM
         if (step != 0) {
             Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { step = 0 })
         }
         Box(
             Modifier.align(Alignment.TopStart).offset(x = 26.dp, y = y).size(44.dp)
-                .glass(CircleShape, profile = GlassProfile.SmallButton)
-                .clickable { step = if (step == 0) 1 else 0 },
+                .liquidPress(CircleShape) { step = if (step == 0) 1 else 0 }
+                .glass(CircleShape, profile = GlassProfile.SmallButton),
             contentAlignment = Alignment.Center,
         ) { Ico(Icons.Rounded.Layers, 22.dp) }
         if (step == 1) {
@@ -631,7 +658,13 @@ internal fun LockLayersLayer(anchorTopPx: Float, depthOn: Boolean, onDepth: () -
                 Modifier.align(Alignment.TopStart).offset(x = 20.dp, y = (y - 150.dp).coerceAtLeast(70.dp)).width(290.dp)
                     .lockTile(RoundedCornerShape(34.dp)).padding(vertical = 8.dp),
             ) {
-                TileRow(Icons.Rounded.BlurOn, "Depth Effect", checked = depthOn) { onDepth(); step = 0 }
+                val progress by LockSubjectCutout.status.collectAsState()
+                val depthNote = when {
+                    depthBusy -> progress.ifBlank { "Memproses…" }
+                    depthFailed -> if (depthError.isBlank()) "Gagal, ketuk lagi" else "Gagal: $depthError"
+                    else -> null
+                }
+                TileRow(Icons.Rounded.BlurOn, "Depth Effect", checked = depthOn && !depthBusy, note = depthNote) { onDepth(); if (!depthBusy) step = 0 }
                 TileRow(Icons.Rounded.Widgets, "Slot Widget") { step = 2 }
             }
         }
@@ -659,7 +692,7 @@ internal fun LockLayersLayer(anchorTopPx: Float, depthOn: Boolean, onDepth: () -
 private fun SizeChoice(label: String, wide: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val shape = if (wide) RoundedCornerShape(22.dp) else CircleShape
     Column(
-        Modifier.alpha(if (enabled) 1f else 0.35f).clip(RoundedCornerShape(20.dp)).clickable(enabled = enabled) { onClick() }.padding(10.dp),
+        Modifier.alpha(if (enabled) 1f else 0.35f).liquidPress(RoundedCornerShape(20.dp), enabled = enabled, onClick = onClick).padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -671,16 +704,19 @@ private fun SizeChoice(label: String, wide: Boolean, enabled: Boolean, onClick: 
     }
 }
 
-/** One row of an editor tile, like the Home Screen menu: white icon on the left, white text. */
+/** One row of an editor tile, like the Home Screen menu: white icon on the left, white text. Swells when pressed. */
 @Composable
-private fun TileRow(icon: ImageVector, label: String, checked: Boolean = false, onClick: () -> Unit) {
+private fun TileRow(icon: ImageVector, label: String, checked: Boolean = false, note: String? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).clickable { onClick() }.padding(horizontal = 22.dp, vertical = 17.dp),
+        Modifier.fillMaxWidth().liquidPress(RoundedCornerShape(26.dp), onClick = onClick).padding(horizontal = 22.dp, vertical = 17.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Ico(icon, 26.dp)
         Spacer(Modifier.width(18.dp))
-        T(label, 19, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            T(label, 19)
+            if (note != null) T(note, 11, alpha = 0.6f)
+        }
         if (checked) Ico(Icons.Rounded.Check, 20.dp)
     }
 }

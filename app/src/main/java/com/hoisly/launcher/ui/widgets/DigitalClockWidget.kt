@@ -59,7 +59,7 @@ import kotlin.math.min
  */
 
 private val TimeFont = FontFamily(Font(R.font.sfpro_compressed_soft, FontWeight.Bold))
-private val LabelFont = FontFamily(Font(R.font.ios_sf_bold, FontWeight.Bold))
+private val LabelFont = FontFamily(Font(R.font.ios_bold_tann, FontWeight.Bold))
 
 /** A city the widget can show: label in the picker, 3 letter code on the card, time zone. */
 private class ClockCity(val name: String, val code: String, val zone: String)

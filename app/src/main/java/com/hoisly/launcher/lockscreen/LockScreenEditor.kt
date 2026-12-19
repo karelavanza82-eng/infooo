@@ -26,7 +26,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -127,12 +134,10 @@ internal fun LockEditOverlay(
     extraBounds: Rect = Rect.Zero,
     topInset: Dp,
     onClockTap: () -> Unit,
-    onClockHold: () -> Unit,
     onDateTap: () -> Unit,
     onWidgetsTap: () -> Unit,
     onShortcutsTap: () -> Unit,
     onExtraTap: () -> Unit = {},
-    depthTile: (@Composable () -> Unit)? = null,
     /** Hoisly 1: on-screen rectangles of the widget slots (edit mode) and the tap on one of them. */
     slotRects: List<Rect> = emptyList(),
     onSlotTap: (Int) -> Unit = {},
@@ -162,7 +167,6 @@ internal fun LockEditOverlay(
     val slotsNow by rememberUpdatedState(slotRects)
     val slotTap by rememberUpdatedState(onSlotTap)
     val clockTap by rememberUpdatedState(onClockTap)
-    val clockHold by rememberUpdatedState(onClockHold)
     val dateTap by rememberUpdatedState(onDateTap)
     val widgetsTap by rememberUpdatedState(onWidgetsTap)
     val shortcutsTap by rememberUpdatedState(onShortcutsTap)
@@ -196,14 +200,9 @@ internal fun LockEditOverlay(
                     } else {
                         val at = down.position
                         val onClock = !c.isEmpty && c.inflate(framePad).contains(at)
-                        // Holding the clock opens the depth tile; a quick tap on it opens the colour tile.
-                        var timedOut = true
-                        val up = if (onClock) withTimeoutOrNull(holdMs) { waitForUpOrCancellation().also { timedOut = false } } else waitForUpOrCancellation()
-                        if (onClock && timedOut) {
-                            // timed out with the finger still down = long press
-                            clockHold()
-                            waitForUpOrCancellation()
-                        } else if (up != null) {
+                        // A quick tap on the clock opens the colour tile (holding it does nothing: Depth Effect lives in the layers menu).
+                        val up = waitForUpOrCancellation()
+                        if (up != null) {
                             up.consume()
                             when {
                                 onClock -> clockTap()
@@ -288,7 +287,6 @@ internal fun LockEditOverlay(
             }
         }
         LockGlassStyle {
-            depthTile?.invoke()
             layers?.invoke()
         }
     }
@@ -435,3 +433,22 @@ internal fun LockGlassStyle(content: @Composable () -> Unit) {
 /** The frosted Hoisly glass pane of an editor tile. Use inside [LockGlassStyle]. */
 internal fun Modifier.lockTile(shape: Shape = RoundedCornerShape(30.dp)): Modifier =
     this.glass(shape, tint = Color.White.copy(alpha = 0.14f), profile = GlassProfile.Panel)
+
+/**
+ * Press effect of every editor tile (like the Control Center in the reference video): while the finger is down the tile swells
+ * and the glass turns into a brighter, touch-reactive lens (the highlight follows the finger); on release it springs back
+ * with a small bounce. Use inside [LockGlassStyle].
+ */
+internal fun Modifier.liquidPress(shape: Shape, enabled: Boolean = true, onClick: () -> Unit): Modifier = composed {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (pressed) 1.08f else 1f,
+        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "tilePress",
+    )
+    this
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .then(if (pressed) Modifier.glass(shape, tint = Color.White.copy(alpha = 0.22f), profile = GlassProfile.Button) else Modifier)
+        .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
+}

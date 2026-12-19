@@ -96,6 +96,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import com.hoisly.launcher.ui.theme.Motion
+import com.hoisly.launcher.ui.glass.GlassProfile
+import com.hoisly.launcher.ui.glass.glass
+import com.hoisly.launcher.lockscreen.LockGlassStyle
 
 /**
  * iOS-style long-press menu.
@@ -231,16 +234,18 @@ internal fun MenuCard(
     val shape = ContinuousRoundedShape(Tokens.MenuRadius)
     // Every item can be turned off in settings: then only the lifted icon is shown.
     if (entries.isEmpty() && header == null) return
-    Column(
-        modifier
-            .width(Tokens.MenuWidth)
-            .clip(shape)
-            .background(Tokens.MenuBackground)
-            .shapeBorder(1.dp, Tokens.MenuStroke, shape)
-            .padding(vertical = Tokens.MenuVerticalPadding),
-    ) {
-        header?.invoke()
-        entries.forEach { MenuRow(it, repository) }
+    // Same liquid glass as the lock-screen tiles (blurred wallpaper + depth lens). The open/close animation is unchanged.
+    LockGlassStyle {
+        Column(
+            modifier
+                .width(Tokens.MenuWidth)
+                .clip(shape)
+                .glass(shape, tint = Color.White.copy(alpha = 0.14f), profile = GlassProfile.Panel)
+                .padding(vertical = Tokens.MenuVerticalPadding),
+        ) {
+            header?.invoke()
+            entries.forEach { MenuRow(it, repository) }
+        }
     }
 }
 

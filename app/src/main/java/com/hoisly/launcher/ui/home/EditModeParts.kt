@@ -42,6 +42,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Popup
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.hoisly.launcher.lockscreen.LockGlassStyle
+import com.hoisly.launcher.ui.glass.LocalGlassWindowOrigin
 import androidx.compose.ui.window.PopupProperties
 import com.hoisly.launcher.R
 import com.hoisly.launcher.data.AppInfo
@@ -70,13 +83,14 @@ fun EditTopBar(
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    var anchor by remember { mutableStateOf(Offset.Zero) }
     Row(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Box {
+        Box(Modifier.onGloballyPositioned { anchor = it.positionInWindow() }) {
             GlassPill(stringResource(R.string.edit_edit), onClick = { menuOpen = true })
             if (menuOpen) {
                 Popup(
@@ -84,6 +98,8 @@ fun EditTopBar(
                     onDismissRequest = { menuOpen = false },
                     properties = PopupProperties(focusable = true),
                 ) {
+                    // The popup is its own window: tell the glass where it sits so it samples the right wallpaper slice.
+                    CompositionLocalProvider(LocalGlassWindowOrigin provides Offset(anchor.x, anchor.y + 120f)) {
                     EditMenu(
                         onAddWidget = { menuOpen = false; onAddWidget() },
                         onCustomize = { menuOpen = false; onCustomize() },
@@ -95,6 +111,7 @@ fun EditTopBar(
                         // The menu closes so the switch-on effect plays on a clear screen.
                         onPerformanceMode = { on -> menuOpen = false; onPerformanceMode(on) },
                     )
+                    }
                 }
             }
         }
@@ -135,20 +152,34 @@ private fun EditMenu(
     onPerformanceMode: (Boolean) -> Unit,
 ) {
     val shape = ContinuousRoundedShape(Tokens.MenuRadius)
-    Column(
-        Modifier
-            .width(260.dp)
-            .clip(shape)
-            .background(Tokens.MenuBackground)
-            .shapeBorder(1.dp, Tokens.MenuStroke, shape)
-            .padding(vertical = Tokens.MenuVerticalPadding),
-    ) {
-        EditMenuRow(Icons.Rounded.Widgets, stringResource(R.string.edit_add_widget), onAddWidget)
-        EditMenuRow(Icons.Rounded.Wallpaper, stringResource(R.string.edit_wallpapers), onWallpapers)
-        EditMenuRow(Icons.Rounded.DeleteSweep, stringResource(R.string.edit_manage_widgets), onManageWidgets)
-        EditMenuRow(Icons.Rounded.DeleteSweep, stringResource(R.string.edit_remove_empty_pages), onRemoveEmptyPages)
-        EditMenuRow(Icons.Rounded.Save, "Simpan preset", onSavePreset)
-        EditMenuSwitchRow(Icons.Rounded.Speed, stringResource(R.string.edit_performance_mode), performanceMode, onPerformanceMode)
+    // Same entrance as the lock-screen tiles: a bouncy spring that swells a little past full size.
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        appear.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+    }
+    LockGlassStyle {
+        Column(
+            Modifier
+                .graphicsLayer {
+                    val p = appear.value
+                    val scale = 0.6f + 0.4f * p
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = (p * 1.5f).coerceIn(0f, 1f)
+                    transformOrigin = TransformOrigin(0f, 0f)
+                }
+                .width(260.dp)
+                .clip(shape)
+                .glass(shape, tint = Color.White.copy(alpha = 0.14f), profile = GlassProfile.Panel)
+                .padding(vertical = Tokens.MenuVerticalPadding),
+        ) {
+            EditMenuRow(Icons.Rounded.Widgets, stringResource(R.string.edit_add_widget), onAddWidget)
+            EditMenuRow(Icons.Rounded.Wallpaper, stringResource(R.string.edit_wallpapers), onWallpapers)
+            EditMenuRow(Icons.Rounded.DeleteSweep, stringResource(R.string.edit_manage_widgets), onManageWidgets)
+            EditMenuRow(Icons.Rounded.DeleteSweep, stringResource(R.string.edit_remove_empty_pages), onRemoveEmptyPages)
+            EditMenuRow(Icons.Rounded.Save, "Simpan preset", onSavePreset)
+            EditMenuSwitchRow(Icons.Rounded.Speed, stringResource(R.string.edit_performance_mode), performanceMode, onPerformanceMode)
+        }
     }
 }
 
@@ -172,11 +203,14 @@ private fun EditMenuSwitchRow(icon: ImageVector, text: String, checked: Boolean,
 
 @Composable
 private fun EditMenuRow(icon: ImageVector, text: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     Row(
         Modifier
             .fillMaxWidth()
             .height(Tokens.MenuItemHeight)
-            .clickable(onClick = onClick)
+            .then(if (pressed) Modifier.glass(RoundedCornerShape(14.dp), tint = Color.White.copy(alpha = 0.22f), profile = GlassProfile.Button) else Modifier)
+            .clickable(interaction, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

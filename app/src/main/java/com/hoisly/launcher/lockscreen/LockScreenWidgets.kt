@@ -80,12 +80,12 @@ import com.hoisly.launcher.ui.widgets.WidgetColors
 import kotlinx.coroutines.delay
 
 /** Inter Bold — the music widget font of the KLCK preset. */
-private val InterBold = FontFamily(Font(R.font.inter_bold, FontWeight.Bold))
+private val InterBold = FontFamily(Font(R.font.ios_bold_tann, FontWeight.Bold))
 
 /** SF (San Francisco) text faces: the lock-screen accessory widgets on iOS are set in SF, not in Roboto/Inter. */
-internal val LockSfBold = FontFamily(Font(R.font.ios_sf_bold, FontWeight.Bold))
-internal val LockSfMedium = FontFamily(Font(R.font.ios_sf_medium, FontWeight.Medium))
-private val LockSfRegular = FontFamily(Font(R.font.ios_sf_regular, FontWeight.Normal))
+internal val LockSfBold = FontFamily(Font(R.font.ios_bold_tann, FontWeight.Bold))
+internal val LockSfMedium = FontFamily(Font(R.font.ios_bold_tann, FontWeight.Bold))
+private val LockSfRegular = FontFamily(Font(R.font.ios_bold_tann, FontWeight.Bold))
 
 /** The iPhone silhouette used by the iOS "Batteries" widget (rounded body + Dynamic Island), drawn as vectors. */
 @Composable
@@ -166,7 +166,7 @@ fun DeviceBatteryWidget(level: Int, charging: Boolean, modifier: Modifier = Modi
         }
         Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(40.dp)) {
-                val w = 3.6.dp.toPx()
+                val w = 5.5.dp.toPx()
                 val inset = w / 2f
                 val arcSize = Size(size.width - w, size.height - w)
                 drawArc(Color.White.copy(alpha = 0.22f), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(w))
@@ -178,11 +178,11 @@ fun DeviceBatteryWidget(level: Int, charging: Boolean, modifier: Modifier = Modi
         Column {
             Text(
                 name, color = Color.White.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = LockSfMedium, fontSize = 13.sp),
+                style = TextStyle(fontFamily = LockSfMedium, fontSize = 17.sp),
             )
             Text(
                 if (level < 0) "—" else "$level%", color = Color.White, maxLines = 1,
-                style = TextStyle(fontFamily = LockSfBold, fontSize = 21.sp, lineHeight = 22.sp),
+                style = TextStyle(fontFamily = LockSfBold, fontSize = 27.sp, lineHeight = 28.sp),
             )
         }
     }

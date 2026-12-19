@@ -104,7 +104,7 @@ internal class GlassNode(
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
-        val pos = coordinates.positionInWindow()
+        val pos = coordinates.positionInWindow() + currentValueOf(LocalGlassWindowOrigin)
         if (pos != windowPos) {
             windowPos = pos
             invalidateDraw()

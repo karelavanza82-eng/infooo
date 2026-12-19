@@ -68,7 +68,7 @@ import com.hoisly.launcher.R
 import com.hoisly.launcher.panels.control.NowPlaying
 import kotlinx.coroutines.delay
 
-private val LyricFont = FontFamily(Font(R.font.ios_sf_bold, FontWeight.Bold))
+private val LyricFont = FontFamily(Font(R.font.ios_bold_tann, FontWeight.Bold))
 private val CoverSize = 102.dp
 
 /** Lyrics reach the screen slightly early, so a line has settled by the time it is sung. */

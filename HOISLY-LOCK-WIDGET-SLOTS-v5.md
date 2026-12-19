@@ -27,3 +27,18 @@ SUDAH
 BELUM
 - Tombol pil "Wallpaper" / "Selesai" dan bulatan tombol lapisan masih pakai kaca tombol Hoisly yang lama.
 - Belum dilihat di perangkat: tingkat blur dan terang tile perlu dicek di beberapa wallpaper.
+
+## Update v8: widget real-time, efek tekan tile, tombol lapisan tetap
+SUDAH
+- Semua widget di galeri memakai data nyata: Battery, Digital Clock, Next Alarm (tiap menit), Temperature, Weather Condition, Precipitation (peluang hujan jam ini), UV Index, Air Quality (US AQI), Sunrise/Sunset (hitung lokal dari lokasi), Moon (fase, iluminasi, hari ke bulan purnama/baru; dihitung lokal), Calendar (acara berikutnya), World Clock (TOK, LON, NYC + selisih jam), Activity.
+- Cuaca/UV/AQI memakai Open-Meteo, diperbarui tiap 10-20 menit selama widget cuaca ada di slot. Data hanya dibaca untuk widget yang sedang terpasang.
+- Efek tekan seperti video: tile membesar dengan pantulan pegas, kaca jadi lensa lebih terang yang mengikuti jari, lalu kembali. Dipakai di menu lapisan, tombol lapisan, pilihan ukuran slot, galeri widget, tombol Tutup/Kosongkan/Hapus slot.
+- Tile Depth Effect saat tahan jam DIHAPUS. Status proses/gagal Depth Effect kini tampil di baris Depth Effect pada menu lapisan.
+- Tombol lapisan selalu di posisi tetap (300dp dari bawah layar), sama saat belum/sudah ada widget.
+BELUM
+- HomeKit, HomeKit Lights, dan Reminders DIHAPUS dari galeri: tidak ada sumber data di Android, jadi tidak bisa real-time.
+- Activity hanya perkiraan dari sensor langkah: kkal = langkah x 0,04, menit = langkah / 110, jam berdiri = jumlah jam yang ada langkahnya. Butuh izin aktivitas fisik. Angka resmi seperti Apple Watch tidak tersedia.
+- Cuaca/UV/AQI/Sunrise butuh lokasi atau kota di setelan cuaca; tanpa itu tampil "--". Calendar butuh izin kalender.
+- Moonrise (jam terbit bulan) tidak ada; diganti iluminasi dan hari ke fase berikutnya.
+- Efek tekan belum dipasang di tile edit jam dan tile warna (slider dan swatch), hanya di tile slot/widget/menu.
+- Belum di-build dan belum dites di perangkat.

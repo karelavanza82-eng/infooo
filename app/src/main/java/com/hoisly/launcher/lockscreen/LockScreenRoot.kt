@@ -1005,29 +1005,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     onExtraTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = LOCK_H3_WIDGET_COLOR_ID },
                     topInset = maxOf(reportedTop, LOCK_TOP_SAFE_DP.dp) + 4.dp,
                     onClockTap = { otherPanel = null; depthTileOpen = false; colorPanelOpen = true },
-                    onClockHold = { colorPanelOpen = false; otherPanel = null; depthFailed = false; depthTileOpen = true },
                     onDateTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = if (h3) LOCK_H3_DATE_COLOR_ID else LOCK_DATE_COLOR_ID },
                     onWidgetsTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = LOCK_WIDGET_COLOR_ID },
                     onShortcutsTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = LOCK_SHORTCUT_COLOR_ID },
-                    depthTile = if (depthTileOpen) ({
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                            val density = LocalDensity.current
-                            LockDepthTile(
-                                enabled = prefs.clockDepth, busy = depthBusy, failed = depthFailed, error = depthError,
-                                onToggle = {
-                                    depthFailed = false
-                                    LockScreenPreferences.update(context) { it.copy(clockDepth = !it.clockDepth) }
-                                },
-                                modifier = Modifier.padding(top = with(density) { (if (stacked) clockBounds.top + 40.dp.toPx() else clockBounds.bottom).toDp() } + 14.dp),
-                            )
-                        }
-                    }) else null,
                     slotRects = if (preset == LockPreset.IOS_GLASS) slotRects else emptyList(),
                     onSlotTap = { i -> colorPanelOpen = false; otherPanel = null; depthTileOpen = false; galleryIndex = i },
                     layers = if (preset == LockPreset.IOS_GLASS) ({
                         LockLayersLayer(
-                            anchorTopPx = slotRects.minOfOrNull { it.top } ?: 0f,
                             depthOn = prefs.clockDepth,
+                            depthBusy = depthBusy, depthFailed = depthFailed, depthError = depthError,
                             onDepth = {
                                 depthFailed = false
                                 LockScreenPreferences.update(context) { it.copy(clockDepth = !it.clockDepth) }

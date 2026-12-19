@@ -25,6 +25,9 @@ import com.hoisly.launcher.ui.theme.Tokens
 /** Blurred wallpaper shared by all glass surfaces. `null` means no access: a flat tint is drawn instead. */
 val LocalGlassSource = compositionLocalOf<GlassSource?> { null }
 
+/** Where this composition's window starts, in the main window's pixels. Non-zero only inside a Popup (a window of its own). */
+val LocalGlassWindowOrigin = compositionLocalOf { Offset.Zero }
+
 /**
  * User-adjustable look of glass surfaces: [tintAlpha] of the default white tint, the [edge]
  * highlight, the rendering [mode] and, for Liquid glass, the [refraction] strength (0..1).
