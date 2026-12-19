@@ -450,8 +450,13 @@ private const val CLOCK_DESIGN_HEIGHT = 637f
 private const val CLOCK_BOLD_HALF_STROKE = 13f
 private const val CLOCK_THIN_HALF_STROKE = 8f
 
-/** Fonts whose strokes keep the same thickness when the clock is stretched (the two condensed "tall" fonts). */
-internal fun isUniformStrokeFont(fontRes: Int): Boolean = fontRes == R.font.lock_antonio || fontRes == R.font.lock_bebas
+/**
+ * Every clock font keeps the same stroke thickness when the clock is stretched, like the iOS 18 clock: pulling it taller
+ * makes the digits taller and narrower, but the horizontal bars never get thicker than the vertical stems.
+ * (Before, only Antonio and Bebas had this, so the default font looked "molor" when pulled down.)
+ */
+@Suppress("UNUSED_PARAMETER")
+internal fun isUniformStrokeFont(fontRes: Int): Boolean = true
 
 /** Thickness of the horizontal strokes (px at 1000 px text size) of [typeface], measured on its hyphen. */
 private fun barThickness(typeface: android.graphics.Typeface): Float {

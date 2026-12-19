@@ -35,7 +35,7 @@ internal fun AodClockOnly(
         "hy" -> R.font.lock_hywenhei
         "antonio" -> R.font.lock_antonio
         "bebas" -> R.font.lock_bebas
-        else -> R.font.hoisly_lock_clock
+        else -> R.font.lock_sf_ui // same iOS clock font as the lock screen
     }
     val dateFont = when (prefs.clockFont) {
         "sf" -> R.font.lock_sf_ui

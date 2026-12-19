@@ -85,7 +85,7 @@ private fun androidx.compose.foundation.layout.BoxScope.HorizontalThumb(clock: C
     GlassClock(
         clock.text, 0.35f,
         Modifier.align(Alignment.TopCenter).offset(y = h * 0.105f).size(w * 0.94f, h * 0.37f).alpha(0.85f),
-        stretch = true, aod = true,
+        stretch = true, aod = true, fontRes = R.font.lock_sf_ui,
     )
     Box(
         Modifier.offset(x = w * 0.04f, y = h * 0.727f).size(w * 0.92f, h * 0.082f)
@@ -116,7 +116,7 @@ private fun androidx.compose.foundation.layout.BoxScope.StackedThumb(
         "hy" -> R.font.lock_hywenhei
         "antonio" -> R.font.lock_antonio
         "bebas" -> R.font.lock_bebas
-        else -> R.font.hoisly_lock_clock
+        else -> R.font.lock_sf_ui // Hoisly 2 uses the iOS clock font, same as the real lock screen
     }
     val hoursInk = rememberClockInk(clock.hours, font, p.clockWeight)
     val minutesInk = rememberClockInk(clock.minutes, font, p.clockWeight)

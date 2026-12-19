@@ -571,7 +571,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 "hy" -> R.font.lock_hywenhei
                 "antonio" -> R.font.lock_antonio
                 "bebas" -> R.font.lock_bebas
-                else -> R.font.hoisly_lock_clock
+                // Both presets (Hoisly 1 and Hoisly 2) use the iOS clock font (SF).
+                else -> R.font.lock_sf_ui
             }
             val clockWeight = liveWeight ?: prefs.clockWeight
             val clockStretch = liveStretch ?: (prefs.clockStretchX to prefs.clockStretchY)
@@ -584,7 +585,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val hoursInk = if (stacked) rememberClockInk(clock.hours, clockFontRes, clockWeight) else clockInk
             val minutesInk = if (stacked) rememberClockInk(clock.minutes, clockFontRes, clockWeight) else clockInk
             val referenceInk = if (stacked) rememberClockInk("08", clockFontRes, clockWeight) else clockInk
-            val clockMaxHpx = realScreen.second * (if (stacked) 0.92f else 0.62f)
+            val clockMaxHpx = realScreen.second * (if (stacked) 1.0f else 0.62f)
             val clockBaseWpx = if (stacked) realScreen.first * Hoisly2Layout.CLOCK_WIDTH else clockMaxWpx * maxOf(DEFAULT_CLOCK_WIDTH_FRACTION, 0.96f)
             val clockBaseHpx = if (stacked) {
                 // The block fills the space between the date and the bottom controls (the sketch's top and bottom lines).

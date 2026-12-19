@@ -359,8 +359,8 @@ const val DEFAULT_CLOCK_TINT = "white"
 /** Edit-mode clock: thickness of the digits (-1 thin .. 1 bold) and the finger-resize stretch range. */
 const val MIN_CLOCK_WEIGHT = -1f
 const val MAX_CLOCK_WEIGHT = 1f
-const val MIN_CLOCK_STRETCH = 0.35f
-const val MAX_CLOCK_STRETCH = 1.6f
+const val MIN_CLOCK_STRETCH = 0.15f
+const val MAX_CLOCK_STRETCH = 2.6f
 val CLOCK_TINTS = setOf("white", "black", "ice", "mint", "blue", "violet", "amber", "pink", "rose", "rainbow")
 
 /** Notification Center swipe zone on Home (dp from the top edge). The default sits just under the status bar. */
