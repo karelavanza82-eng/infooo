@@ -134,6 +134,8 @@ internal fun LockEditOverlay(
     extraBounds: Rect = Rect.Zero,
     topInset: Dp,
     onClockTap: () -> Unit,
+    /** Holding the clock (the Notification Center opens its Depth Effect tile from here). Default: nothing. */
+    onClockHold: () -> Unit = {},
     onDateTap: () -> Unit,
     onWidgetsTap: () -> Unit,
     onShortcutsTap: () -> Unit,
@@ -143,6 +145,8 @@ internal fun LockEditOverlay(
     onSlotTap: (Int) -> Unit = {},
     /** Hoisly 1: the layers button and its menus (Depth Effect, Slot Widget). */
     layers: (@Composable () -> Unit)? = null,
+    /** Optional tile drawn over the editor (the Notification Center's Depth Effect tile). */
+    depthTile: (@Composable () -> Unit)? = null,
     onResizeStart: () -> Unit,
     onResize: (Float, Float) -> Unit,
     onResizeEnd: () -> Unit,
@@ -167,6 +171,7 @@ internal fun LockEditOverlay(
     val slotsNow by rememberUpdatedState(slotRects)
     val slotTap by rememberUpdatedState(onSlotTap)
     val clockTap by rememberUpdatedState(onClockTap)
+    val clockHold by rememberUpdatedState(onClockHold)
     val dateTap by rememberUpdatedState(onDateTap)
     val widgetsTap by rememberUpdatedState(onWidgetsTap)
     val shortcutsTap by rememberUpdatedState(onShortcutsTap)
@@ -201,8 +206,13 @@ internal fun LockEditOverlay(
                         val at = down.position
                         val onClock = !c.isEmpty && c.inflate(framePad).contains(at)
                         // A quick tap on the clock opens the colour tile (holding it does nothing: Depth Effect lives in the layers menu).
-                        val up = waitForUpOrCancellation()
-                        if (up != null) {
+                        var held = false
+                        val up = if (onClock) {
+                            var finished = false
+                            val r = withTimeoutOrNull(holdMs) { waitForUpOrCancellation().also { finished = true } }
+                            if (!finished) { held = true; clockHold(); waitForUpOrCancellation() } else r
+                        } else waitForUpOrCancellation()
+                        if (up != null && !held) {
                             up.consume()
                             when {
                                 onClock -> clockTap()
@@ -288,6 +298,7 @@ internal fun LockEditOverlay(
         }
         LockGlassStyle {
             layers?.invoke()
+            depthTile?.invoke()
         }
     }
 }
