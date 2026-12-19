@@ -54,6 +54,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import com.hoisly.launcher.R
 import kotlin.math.min
+import android.content.Context
+import android.graphics.Typeface
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /** SF Pro Rounded Semibold — the date / label font of the "PRESET V11 iOS GLASS" KLCK preset. */
 val LockRoundedFont = FontFamily(Font(R.font.hoisly_lock_date))
@@ -119,8 +123,10 @@ fun GlassClock(
     // Antonio / Bebas Neue: pulling the clock taller must not thicken the horizontal strokes (see [keepBarThickness]).
     val flex = fontRes == FLEX_CLOCK_FONT
     val flexContext = LocalContext.current
-    val strokeFix = stretch && !flex && isUniformStrokeFont(fontRes)
-    val barUnits = remember(typeface) { barThickness(typeface) }
+    // Flex: the width axis only goes down to wdth 25. Beyond that the remaining height is scaleY, which fattens the
+    // horizontal strokes (video test: bars ~2x the stems), so the same bar-thickness correction is applied to the rest.
+    val strokeFix = stretch && (flex || isUniformStrokeFont(fontRes))
+    val barUnits = remember(typeface, flex) { if (flex) FlexClock.BAR_UNITS else barThickness(typeface) }
     val silverLook = silver
     // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
     // show up as a hard line on the numerals, so inside the clock the rim and refraction are switched off;
@@ -130,7 +136,11 @@ fun GlassClock(
             modifier
                 .drawWithCache {
                     // Variable-font clock: the box aspect picks the font's own width, then the glyphs are scaled uniformly.
-                    val live = if (flex && stretch && size.height > 0f) FlexClock.fit(flexContext, text, size.width / size.height, weight) else outline
+                    val flexFit = if (flex && stretch && size.width > 0f && size.height > 0f) FlexClock.fitStem(flexContext, text, size.width, size.height, weight) else null
+                    val live = flexFit?.let { it.path to it.bounds } ?: outline
+                    // Flex: the bar thickness already follows the weight slider (wght is derived from the constant stem thickness).
+                    val liveBars = flexFit?.barUnits ?: barUnits
+                    val liveWeight = if (flexFit != null) 0f else weight
                     val bounds = live.second
                     if (bounds.width() <= 0f || bounds.height() <= 0f || size.width <= 0f || size.height <= 0f) {
                         return@drawWithCache onDrawWithContent { drawContent() }
@@ -158,7 +168,7 @@ fun GlassClock(
                         val glyphScaled = Path(live.first).apply {
                             transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) })
                         }
-                        val glyph = if (strokeFix) keepBarThickness(glyphScaled, barUnits, scaleX, scaleY, weight) else glyphScaled
+                        val glyph = if (strokeFix) keepBarThickness(glyphScaled, liveBars, scaleX, scaleY, liveWeight) else glyphScaled
                         cache.clip = glyph.asComposePath()
                         // Everything outside the digits: a big rectangle with the digits cut out (even-odd fill).
                         cache.inverse = androidx.compose.ui.graphics.Path().apply {
@@ -634,4 +644,149 @@ fun LockDate(
         style = TextStyle(fontFamily = selectedFont, fontSize = fontSize, fontWeight = fontWeight, textAlign = TextAlign.Center),
         maxLines = 1,
     )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Roboto Flex clock (was FlexClock.kt, merged here: delete FlexClock.kt)
+// ---------------------------------------------------------------------------------------------
+
+/** Sentinel "font resource" for the variable Roboto Flex clock (assets/fonts/RobotoFlex.ttf). */
+internal const val FLEX_CLOCK_FONT = -7001
+
+/** Result of [FlexClock.fitStem]: digit outline (at 1000 px text size), its ink bounds and the bar thickness actually used. */
+internal class FlexFit(val path: Path, val bounds: RectF, val barUnits: Float)
+
+/**
+ * Lock-screen clock from a VARIABLE font (Roboto Flex: wdth 25..151, wght 100..1000).
+ *
+ * Pulling the clock taller used to make the vertical stems fatter: the narrower `wdth` made the glyphs smaller, so the
+ * uniform scale to the box went UP and scaled the stems with it (wght was fixed). Now the stem thickness on screen is a
+ * constant (a fraction of the box WIDTH, set by the weight slider) and `wght` is derived from it every frame:
+ *   stem on screen = stemUnits(wght, wdth) * scale   ->   wght = inverse(stemPx / scale)
+ * so the digits get taller and narrower while the stems keep exactly the same thickness, like the reference clock.
+ * `wdth` is solved for the box aspect, both are continuous (no quantised steps, so nothing jumps while dragging).
+ */
+internal object FlexClock {
+    const val WDTH_MIN = 25f
+    const val WDTH_MAX = 151f
+    const val WGHT_MIN = 100f
+    const val WGHT_MAX = 1000f
+    /** Bar thickness at wght 700 (px at 1000 px text size); only the initial value before [fitStem] measures the real one. */
+    const val BAR_UNITS = 138f
+    private const val OPSZ = 144f
+    /** Default stem thickness as a fraction of the box width (weight slider 0), +-STEM_RANGE at the slider ends. */
+    private const val STEM_FRACTION = 0.050f
+    private const val STEM_RANGE = 0.025f
+
+    // Measured with fontTools on RobotoFlex.ttf (opsz 144): thickness in px at 1000 px text size.
+    // Rows = wdth 25 / 60 / 100 / 151, columns = WGHTS. STEM = vertical stem (glyph "l"), BAR = horizontal bar (glyph "-").
+    private val WDTHS = floatArrayOf(25f, 60f, 100f, 151f)
+    private val WGHTS = floatArrayOf(100f, 150f, 200f, 250f, 300f, 400f, 500f, 600f, 700f, 800f, 900f, 1000f)
+    private val STEM = arrayOf(
+        floatArrayOf(2.9f, 9.8f, 16.8f, 23.7f, 30.6f, 44.4f, 77.2f, 110.0f, 142.8f, 175.6f, 208.4f, 241.2f),
+        floatArrayOf(3.8f, 11.2f, 18.6f, 26.0f, 33.3f, 48.1f, 83.8f, 119.5f, 155.2f, 191.0f, 226.7f, 262.4f),
+        floatArrayOf(4.9f, 12.8f, 20.7f, 28.6f, 36.5f, 52.2f, 91.3f, 130.4f, 169.4f, 208.5f, 247.6f, 286.6f),
+        floatArrayOf(4.4f, 12.3f, 20.2f, 28.1f, 36.0f, 51.8f, 90.8f, 129.9f, 168.9f, 208.0f, 247.1f, 286.1f),
+    )
+    private val BAR = arrayOf(
+        floatArrayOf(2.9f, 11.0f, 19.0f, 27.1f, 35.2f, 51.3f, 81.4f, 111.5f, 141.6f, 171.7f, 201.8f, 231.9f),
+        floatArrayOf(3.8f, 11.3f, 18.7f, 26.1f, 33.5f, 48.3f, 78.0f, 107.8f, 137.5f, 167.2f, 197.0f, 226.7f),
+        floatArrayOf(4.9f, 11.6f, 18.2f, 24.9f, 31.6f, 44.9f, 74.2f, 103.5f, 132.8f, 162.1f, 191.4f, 220.7f),
+        floatArrayOf(4.9f, 12.9f, 20.8f, 28.8f, 36.8f, 52.7f, 82.8f, 113.0f, 143.1f, 173.2f, 203.3f, 233.4f),
+    )
+
+    private var base: Typeface? = null
+    private val outlines = HashMap<String, Pair<Path, RectF>>()
+
+    @Synchronized
+    private fun baseFace(c: Context): Typeface =
+        base ?: (runCatching { Typeface.createFromAsset(c.applicationContext.assets, "fonts/RobotoFlex.ttf") }.getOrNull()
+            ?: Typeface.create("sans-serif-condensed", Typeface.BOLD)).also { base = it }
+
+    private fun fmt(v: Float) = String.format(Locale.US, "%.1f", v)
+
+    /** Outline of [text] at 1000 px for continuous [wdth] / [wght] (cache key steps are 0.5 / 1, far below what the eye sees). */
+    @Synchronized
+    fun outlineAt(c: Context, text: String, wdth: Float, wght: Float): Pair<Path, RectF> {
+        val wd = (wdth.coerceIn(WDTH_MIN, WDTH_MAX) * 2f).roundToInt() / 2f
+        val wg = wght.coerceIn(WGHT_MIN, WGHT_MAX).roundToInt().toFloat()
+        if (outlines.size > 600) outlines.clear() // the time text changes every minute: keep the cache bounded
+        return outlines.getOrPut("$text|$wd|$wg") {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = baseFace(c)
+                textSize = 1000f
+                // Java setter returns Boolean, so Kotlin property syntax is not available here.
+                setFontVariationSettings("'wdth' ${fmt(wd)}, 'wght' ${fmt(wg)}, 'opsz' ${fmt(OPSZ)}, 'GRAD' 0, 'slnt' 0")
+            }
+            val path = Path()
+            paint.getTextPath(text, 0, text.length, 0f, 0f, path)
+            val b = RectF()
+            @Suppress("DEPRECATION") path.computeBounds(b, true)
+            path to b
+        }
+    }
+
+    /** -1..1 (editor slider) -> wght. Only used for the default box size ([referenceInk]). */
+    fun wght(weight: Float): Float = 700f + weight.coerceIn(-1f, 1f) * 250f
+
+    /** Bilinear lookup in a (wdth x wght) table. */
+    private fun lookup(t: Array<FloatArray>, wdth: Float, wght: Float): Float {
+        val wd = wdth.coerceIn(WDTH_MIN, WDTH_MAX)
+        var r = 0
+        while (r < WDTHS.size - 2 && wd > WDTHS[r + 1]) r++
+        val fr = ((wd - WDTHS[r]) / (WDTHS[r + 1] - WDTHS[r])).coerceIn(0f, 1f)
+        val wg = wght.coerceIn(WGHT_MIN, WGHT_MAX)
+        var k = 0
+        while (k < WGHTS.size - 2 && wg > WGHTS[k + 1]) k++
+        val fk = ((wg - WGHTS[k]) / (WGHTS[k + 1] - WGHTS[k])).coerceIn(0f, 1f)
+        fun row(i: Int) = t[i][k] + (t[i][k + 1] - t[i][k]) * fk
+        return row(r) + (row(r + 1) - row(r)) * fr
+    }
+
+    /** wght whose vertical stem is [stem1000] px at 1000 px text size (table is monotonic in wght: bisection). */
+    private fun wghtForStem(stem1000: Float, wdth: Float): Float {
+        var lo = WGHT_MIN; var hi = WGHT_MAX
+        repeat(18) {
+            val mid = (lo + hi) / 2f
+            if (lookup(STEM, wdth, mid) < stem1000) lo = mid else hi = mid
+        }
+        return (lo + hi) / 2f
+    }
+
+    /** wdth whose ink aspect (w/h) at [wght] is closest to [boxAspect]; ink aspect falls monotonically with wdth. */
+    private fun wdthForAspect(c: Context, text: String, boxAspect: Float, wght: Float): Float {
+        var lo = WDTH_MIN; var hi = WDTH_MAX
+        repeat(12) {
+            val mid = (lo + hi) / 2f
+            val b = outlineAt(c, text, mid, wght).second
+            if (b.width() / b.height() > boxAspect) hi = mid else lo = mid
+        }
+        return (lo + hi) / 2f
+    }
+
+    /**
+     * Digits for a [boxW] x [boxH] px box whose vertical stems are the SAME thickness on screen at every height.
+     * [weight] (-1..1, editor slider) only sets that constant thickness (as a fraction of the box width).
+     */
+    fun fitStem(c: Context, text: String, boxW: Float, boxH: Float, weight: Float): FlexFit {
+        val stemPx = boxW * (STEM_FRACTION + weight.coerceIn(-1f, 1f) * STEM_RANGE)
+        val aspect = boxW / boxH
+        var wdth = 60f
+        var wght = 500f
+        // wght depends on the scale, the scale on wdth, wdth on wght: three passes settle it far below one pixel.
+        repeat(3) {
+            val inkH = outlineAt(c, text, wdth, wght).second.height()
+            val scale = boxH / inkH
+            wght = wghtForStem(stemPx / scale, wdth)
+            wdth = wdthForAspect(c, text, aspect, wght)
+        }
+        val o = outlineAt(c, text, wdth, wght)
+        return FlexFit(o.first, o.second, lookup(BAR, wdth, wght))
+    }
+
+    /** Reference ink for sizing the default box (the width the clock has when it is not stretched). */
+    fun referenceInk(c: Context, text: String, weight: Float): Pair<Float, Float> {
+        val b = outlineAt(c, text, 60f, wght(weight)).second
+        return b.width() to b.height()
+    }
 }
