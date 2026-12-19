@@ -306,6 +306,8 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         }
     }
     LaunchedEffect(vm) {
+        // Create the blur effects the unlock needs now (idle), not during its first, heaviest frames.
+        UnlockMotion.prewarmBlur()
         suspend fun playUnlock(jumpToMainPage: Boolean = true, springPercent: Int = unlockSpringPercent) {
             if (unlockRunning.value) return
             unlockRunning.value = true

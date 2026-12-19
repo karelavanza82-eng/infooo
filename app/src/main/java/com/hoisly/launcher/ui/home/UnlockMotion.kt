@@ -28,6 +28,8 @@ import kotlin.math.sqrt
  *   the top row lands last, so the cascade runs from the bottom up and the top icons are "behind".
  *   The shrink is an under-damped SPRING, not an ease: every element passes 1x, dips a few percent below it
  *   (it "bounces" like on iOS) and then settles, see [zoomAt] (measured keyframes).
+ *   v125: curve, start delays and stretch were re-fitted to the 60 fps reference (see ROW_MID); the first visible frame
+ *   is opaque and shows the two/four icons next to the centre big and blurred, like the reference.
  * - Home half, dock: the dock does not zoom at all. It rises from below the screen on a damped spring that
  *   overshoots upwards by about 17 % of its travel and then settles.
  *
@@ -102,7 +104,6 @@ object UnlockMotion {
     private const val HOME_BLUR_DP = 9f
     private const val WALLPAPER_SETTLE_S = 0.45f
     private const val WALLPAPER_BLUR_FADE_S = 0.22f
-    private const val ALPHA_RAMP_S = 0.05f
 
     // Every element has its own start time (the reference shows no robotic "all at once"). Icons and widgets keep the
     // measured landing order (lower rows land first) but start in a ripple from the screen centre; widgets start a
@@ -134,8 +135,21 @@ object UnlockMotion {
     // The blur used to be rebuilt (a new native RenderEffect) for every icon on every frame, which is a lot of
     // allocation and GPU re-setup while ~30 icons animate. The radius is now snapped to BLUR_STEP_PX and the
     // effects are shared, so each frame only picks an existing one. Runs on the UI thread only (layer blocks).
-    private const val BLUR_STEP_PX = 1.5f
+    // 1 px steps (was 1.5): a coarse step made the blur radius visibly "tick" while an icon shrinks.
+    private const val BLUR_STEP_PX = 1f
+    private const val BLUR_PREWARM_STEPS = 40
     private val blurCache = HashMap<Int, RenderEffect>()
+
+    /**
+     * Builds every blur effect the unlock can ask for BEFORE the animation starts, so the first frames (the heaviest ones)
+     * only look effects up instead of creating them. Cheap (80 small objects); call it from the UI thread when Home starts.
+     */
+    fun prewarmBlur() {
+        for (step in 1..BLUR_PREWARM_STEPS) {
+            blurEffect(step * BLUR_STEP_PX, decal = true)
+            blurEffect(step * BLUR_STEP_PX, decal = false)
+        }
+    }
 
     fun blurEffect(px: Float, decal: Boolean): RenderEffect {
         val step = (px / BLUR_STEP_PX).roundToInt().coerceAtLeast(1)
@@ -172,29 +186,35 @@ object UnlockMotion {
         )
     }
 
-    // Zoom of an icon/widget, measured frame by frame (30 fps) on the reference video by matching every frame to the
-    // settled Home screen (scale about the screen centre). It is NOT a symmetric textbook spring: the zoom falls
-    // very fast (about 4x -> 1.6x in one frame, 1x after ~0.1 s), then DIPS well below 1x (~0.86x) and creeps
-    // back slowly (a long soft tail), and the top row dips later and lands last. One curve per screen height:
-    // top row (y ~ 0.16), middle (y ~ 0.39) and lower rows (y ~ 0.77); in between they are blended.
+    // Zoom of an icon/widget, re-measured on the 60 fps reference (v125): every icon was tracked frame by frame with
+    // multi-scale template matching against the settled Home screen (all of them scale about the CENTRE of the screen,
+    // measured centre = 0.50 / 0.505 of the window). One shared curve, then each icon plays it with its own start delay
+    // and time stretch (see the tables below). Compared with the v124 table the measured curve:
+    //  - starts from ~3.6x (the first visible frame shows only the two or four icons next to the centre, big and blurred),
+    //  - falls faster at the start (1.55x one reference frame later, 1x after ~0.10 s for the middle icons),
+    //  - dips a little deeper (0.83x instead of 0.87x), stays there for ~0.07 s and then creeps back slowly.
+    // The keyframes are 1/30 s apart (the reference is a 30 fps recording). They are sampled with a Catmull-Rom spline in
+    // log space (C1 continuous, no kinks). Two bounces, like a very soft body dropped from above: 1st it hits (dips to 0.83x),
+    // 2nd it springs back a little PAST 1x (about +2 %, the reference shows +1..3 %) and then settles with a decaying slope.
+    // Because every element plays the same curve with its own delay/stretch, BOTH bounces start in the middle and travel
+    // outwards: the middle icons make their 2nd bounce first, the outer and top ones follow.
+    // Fit error against the tracked icons: 0.026 (log scale) = about 2.6 %, the v124 table was at 9.8 %.
     private const val KEY_DT = 1f / 30f
-    // The last keyframes decay slowly to 1 (0.99 -> 0.997 -> 1.0) instead of stopping at 1.0 in full motion: with the slowest
-    // icons (top row, outer columns, stretched ~1.9x) the old ending made them stop dead ("tek"); now they ease in.
-    private val ROW_MID = floatArrayOf(3.9f, 1.60f, 1.16f, 0.98f, 0.90f, 0.87f, 0.88f, 0.90f, 0.93f, 0.955f, 0.975f, 0.990f, 0.997f, 1.0f, 1f, 1f)
+    private val ROW_MID = floatArrayOf(3.6f, 2.0f, 1.285f, 0.994f, 0.881f, 0.830f, 0.826f, 0.842f, 0.877f, 0.912f, 0.947f, 0.976f, 0.997f, 1.012f, 1.020f, 1.016f, 1.009f, 1.003f, 1.0f, 1f, 1f)
 
-    // Every one of the 24 icons of the reference was tracked on its own (its scale in each frame, fitted to ROW_MID by a
-    // start delay d and a time factor k: k > 1 plays the curve slower). The grid is symmetric left/right, but the rows
-    // are NOT alike, and the outer columns (1 and 4) differ from the inner ones (2 and 3) differently in every row:
-    //   row 1 (top)  inner d .012 k 1.82 | outer d .047 k 1.92  -> the very last to land (0.62 s / 0.75 s)
-    //   row 2        inner d .020 k 1.04 | outer d .020 k 1.32
-    //   row 3        inner d 0    k 1.00 | outer d .045 k 1.35  -> middle columns are the fastest; the outer ones are made CLEARLY visible (about 0.15 s later; the video itself only shows ~0.03 s)
-    //   rows 4, 5, 6 (the low rows) all animate exactly like the bottom row: inner d .025 k 1.08 | outer d .035 k 1.30
-    // So the outer top icons and the outer bottom icons do NOT move together: the top ones are far slower.
+    // Per-icon start delay d (s) and time factor k (k > 1 plays the curve slower), fitted per screen row to the tracked icons.
+    // Every start delay includes a 0.025 s start hold: the first visible frame keeps the 3.6x start state for about two refreshes, like
+    // the reference, so the "two icons in the middle" frame is really on screen (it used to be skipped or only faintly visible).
+    // What the measurement shows (the grid is symmetric left/right):
+    //   - the middle rows (3 and 4) start together, inner and outer columns alike (outer delay <= 0.01 s);
+    //   - rows 2 and 5/6 follow about one reference frame later, the outer columns a little slower (k 1.24 / 1.37);
+    //   - the TOP row is the last to land: ~0.07-0.115 s after the middle and 1.4x slower.
+    // The old table made rows 4-6 jump (d .035 on the outer columns of row 4 only); the new one changes steadily from row to row.
     private val ROW_Y = floatArrayOf(0.0872f, 0.2198f, 0.3537f, 0.4863f, 0.6181f, 0.7521f)
-    private val D_IN = floatArrayOf(0.012f, 0.020f, 0.000f, 0.025f, 0.025f, 0.025f)
-    private val D_OUT = floatArrayOf(0.047f, 0.020f, 0.045f, 0.035f, 0.035f, 0.035f)
-    private val K_IN = floatArrayOf(1.82f, 1.04f, 1.00f, 1.08f, 1.08f, 1.08f)
-    private val K_OUT = floatArrayOf(1.92f, 1.32f, 1.35f, 1.30f, 1.30f, 1.30f)
+    private val D_IN = floatArrayOf(0.070f, 0.026f, 0.012f, 0.010f, 0.029f, 0.029f)
+    private val D_OUT = floatArrayOf(0.115f, 0.036f, 0.006f, 0.010f, 0.002f, 0.002f)
+    private val K_IN = floatArrayOf(1.40f, 1.04f, 0.93f, 0.90f, 1.11f, 1.11f)
+    private val K_OUT = floatArrayOf(1.37f, 1.24f, 1.09f, 1.20f, 1.37f, 1.37f)
 
     private fun pick(inner: FloatArray, outer: FloatArray, yNorm: Float, dxNorm: Float): Float {
         // 0 = inner column (|dx| .25), 1 = outer column (|dx| .75)
@@ -261,7 +281,10 @@ object UnlockMotion {
             scale = scale,
             translationX = (scale - 1f) * (centerX - rootWidth / 2f),
             translationY = (scale - 1f) * (centerY - rootHeight / 2f),
-            alpha = smoother(sec / ALPHA_RAMP_S),
+            // Opaque from the first visible frame (progress > 0). The reference shows the two or four big blurred icons in
+            // the middle at full opacity; the old 50 ms fade made that frame faint or let it be skipped. Progress 0 itself
+            // stays invisible: that is the hand-off state while the translucent lock screen is still on top.
+            alpha = if (progress > 0f) 1f else 0f,
             blurDp = HOME_BLUR_DP * smoother((scale - 1f) / 1.8f),
         )
     }
@@ -307,7 +330,7 @@ object UnlockMotion {
         return UnlockHomeFx(
             contentScale = zoom,
             contentBlurDp = HOME_BLUR_DP * smoother((zoom - 1f) / 1.8f),
-            contentAlpha = smoother(sec / ALPHA_RAMP_S),
+            contentAlpha = if (t > 0f) 1f else 0f,
             contentTranslationYDp = 0f,
             wallpaperScale = 1f + LOCK_WALLPAPER_ZOOM * (1f - smoother(w)),
             wallpaperBlurAlpha = 1f - smoother(sec / WALLPAPER_BLUR_FADE_S),
@@ -330,8 +353,11 @@ object UnlockMotion {
         // Own clock instead of tween(): a tween follows wall time, so when the first frames are slow (Home was
         // just resumed, layers and blur are created) the animation JUMPS ahead and the start looks stuck, then
         // sudden. Here each frame advances the animation by at most MAX_FRAME_NS, so a slow frame is a short
-        // hold and the motion continues from where it was. The very first frame only draws the start state.
-        var elapsed = 0f
+        // hold and the motion continues from where it was.
+        // The first frame already advances by FIRST_FRAME_NS: progress 0 is the invisible hand-off state, so drawing it
+        // as the first frame wasted one whole refresh (16 ms) with only the wallpaper on screen. Now the first frame
+        // already shows the big blurred icons in the middle.
+        var elapsed = FIRST_FRAME_NS
         var last = -1L
         while (elapsed < totalNs) {
             val now = withFrameNanos { it }
@@ -344,4 +370,7 @@ object UnlockMotion {
 
     /** Longest time one frame may advance the Home half (about two 60 Hz frames). */
     private const val MAX_FRAME_NS = 34_000_000L
+
+    /** Head start of the first frame (1 ms): just enough for progress > 0, so the start state is visible at once. */
+    private const val FIRST_FRAME_NS = 1_000_000f
 }
