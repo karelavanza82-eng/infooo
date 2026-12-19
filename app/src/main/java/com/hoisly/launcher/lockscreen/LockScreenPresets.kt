@@ -77,10 +77,13 @@ enum class LockPreset(val id: String, val label: String, val hint: String) {
     COLOROS_V3("coloros_v3", "ColorOS 16 V3", "Jam tegak + kolom cuaca, hari, baterai");
 
     companion object {
-        fun from(id: String): LockPreset = values().firstOrNull { it.id == id } ?: IOS_GLASS
+        /** Hoisly 2 and Hoisly 3 were removed: a saved choice of either one falls back to Hoisly 1. */
+        private val removed = setOf(HOISLY_2.id, HOISLY_3.id)
 
-        /** The presets the lock-screen picker offers (the old ColorOS presets are no longer offered). */
-        val picker: List<LockPreset> = listOf(IOS_GLASS, HOISLY_2, HOISLY_3)
+        fun from(id: String): LockPreset = if (id in removed) IOS_GLASS else values().firstOrNull { it.id == id } ?: IOS_GLASS
+
+        /** The presets the lock-screen picker offers (Hoisly 2, Hoisly 3 and the old ColorOS presets are no longer offered). */
+        val picker: List<LockPreset> = listOf(IOS_GLASS)
     }
 }
 

@@ -117,7 +117,9 @@ fun GlassClock(
     val custom = tint.takeIf { it.isSpecified && it != Color.White }
     val cache = remember { ClockReliefCache() }
     // Antonio / Bebas Neue: pulling the clock taller must not thicken the horizontal strokes (see [keepBarThickness]).
-    val strokeFix = stretch && isUniformStrokeFont(fontRes)
+    val flex = fontRes == FLEX_CLOCK_FONT
+    val flexContext = LocalContext.current
+    val strokeFix = stretch && !flex && isUniformStrokeFont(fontRes)
     val barUnits = remember(typeface) { barThickness(typeface) }
     val silverLook = silver
     // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
@@ -127,7 +129,9 @@ fun GlassClock(
         Spacer(
             modifier
                 .drawWithCache {
-                    val bounds = outline.second
+                    // Variable-font clock: the box aspect picks the font's own width, then the glyphs are scaled uniformly.
+                    val live = if (flex && stretch && size.height > 0f) FlexClock.fit(flexContext, text, size.width / size.height, weight) else outline
+                    val bounds = live.second
                     if (bounds.width() <= 0f || bounds.height() <= 0f || size.width <= 0f || size.height <= 0f) {
                         return@drawWithCache onDrawWithContent { drawContent() }
                     }
@@ -149,9 +153,9 @@ fun GlassClock(
                     val bevelWidth = 2.2.dp.toPx()
                     // The glyph path and the relief bitmap do not depend on the colour, so dragging a colour slider
                     // (which redraws this every frame) only repaints the cheap fill below and never rebuilds them.
-                    val key = ReliefKey(outline.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod || solidOn, prismalOn, klck, newClock, strokeFix)
+                    val key = ReliefKey(live.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod || solidOn, prismalOn, klck, newClock, strokeFix)
                     if (cache.key != key) {
-                        val glyphScaled = Path(outline.first).apply {
+                        val glyphScaled = Path(live.first).apply {
                             transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) })
                         }
                         val glyph = if (strokeFix) keepBarThickness(glyphScaled, barUnits, scaleX, scaleY, weight) else glyphScaled
@@ -409,6 +413,7 @@ private fun prismalGlyphEffect(mask: Bitmap, amount: Float, dispersion: Float, s
 private fun rememberClockTypeface(fontRes: Int): android.graphics.Typeface {
     val context = LocalContext.current
     return remember(fontRes) {
+        if (fontRes == FLEX_CLOCK_FONT) return@remember android.graphics.Typeface.DEFAULT_BOLD
         runCatching { ResourcesCompat.getFont(context, fontRes) }.getOrNull()
             ?: android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
     }
@@ -460,7 +465,10 @@ private const val CLOCK_BOLD_HALF_STROKE = 13f
 private const val CLOCK_THIN_HALF_STROKE = 8f
 
 /** Fonts whose strokes keep the same thickness when the clock is stretched (the two condensed "tall" fonts). */
-internal fun isUniformStrokeFont(fontRes: Int): Boolean = fontRes == R.font.lock_antonio || fontRes == R.font.lock_bebas
+internal fun isUniformStrokeFont(fontRes: Int): Boolean =
+    fontRes == R.font.lock_antonio || fontRes == R.font.lock_bebas ||
+    // SF UI Display Bold / iOS SF Bold: static fonts without a height axis, so bars are kept at the font's own thickness when stretched.
+    fontRes == R.font.lock_sf_ui || fontRes == R.font.ios_sf_bold
 
 /** Thickness of the horizontal strokes (px at 1000 px text size) of [typeface], measured on its hyphen. */
 private fun barThickness(typeface: android.graphics.Typeface): Float {
@@ -502,6 +510,8 @@ internal fun keepBarThickness(scaled: Path, thickness: Float, scaleX: Float, sca
 /** Width and height (px at 1000 px text size) of the ink of [text]; the lock screen sizes the clock box from it. */
 @Composable
 fun rememberClockInk(text: String, fontRes: Int, weight: Float): Pair<Float, Float> {
+    val flexCtx = LocalContext.current
+    if (fontRes == FLEX_CLOCK_FONT) return remember(text, weight) { FlexClock.referenceInk(flexCtx, text, weight) }
     val typeface = rememberClockTypeface(fontRes)
     val ownGlyphs = fontRes == R.font.hoisly_lock_clock && CLOCK_OWN_GLYPHS
     return remember(text, typeface, weight, ownGlyphs) {
