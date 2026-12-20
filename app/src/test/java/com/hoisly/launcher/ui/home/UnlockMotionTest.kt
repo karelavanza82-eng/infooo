@@ -24,11 +24,11 @@ class UnlockMotionTest {
     @Test
     fun startsFullScreenAroundTheScreenCentre() {
         val fx = UnlockMotion.elementFx(0f, 270f, 0.25f * h, w, h)
-        // v127: the first frame is ~4x, so one app fills the whole screen before it shrinks into the grid.
-        assertEquals(4f, fx.scale, 1e-4f)
+        // v127: the first frame is ~6x, so one app fills the whole screen before it shrinks into the grid.
+        assertEquals(6f, fx.scale, 1e-4f)
         // scaled about the centre: an element left of / above the centre is pushed further left / up
-        assertEquals((4f - 1f) * (270f - w / 2f), fx.translationX, 1e-2f)
-        assertEquals((4f - 1f) * (0.25f * h - h / 2f), fx.translationY, 1e-2f)
+        assertEquals((6f - 1f) * (270f - w / 2f), fx.translationX, 1e-2f)
+        assertEquals((6f - 1f) * (0.25f * h - h / 2f), fx.translationY, 1e-2f)
     }
 
     @Test
@@ -51,7 +51,7 @@ class UnlockMotionTest {
         assertTrue(UnlockMotion.elementDuration(0.24f) < UnlockMotion.elementDuration(0.14f))
         // early in the Home half the very top row (y = 0.08, the last to land) is still visibly zoomed and
         // further out than the row below it, while a low row has already reached 1x and is bouncing back.
-        val early = 0.2f
+        val early = 0.28f
         assertTrue(UnlockMotion.elementFx(early, 300f, 0.08f * h, w, h).scale > 1.1f)
         assertTrue(
             UnlockMotion.elementFx(early, 300f, 0.08f * h, w, h).scale >
@@ -111,5 +111,31 @@ class UnlockMotionTest {
         // the first 3 frames at 60 Hz leave the start zoom gradually: no sudden drop between two frames
         val z = (0..6).map { UnlockMotion.zoomAt(it / 60f * 0.4f, 0.45f, 0f) }
         for (i in 1 until z.size) assertTrue(z[i] <= z[i - 1] + 1e-4f)
+    }
+
+    @Test
+    fun iconsAreNeverBlurredSoNoOffscreenBlurPassRuns() {
+        var p = 0f
+        while (p <= 1f) {
+            assertEquals(0f, UnlockMotion.elementFx(p, 270f, 0.45f * h, w, h).blurDp, 1e-4f)
+            p += 0.02f
+        }
+    }
+
+    @Test
+    fun middleBlockMovesTogetherAndOtherRowsFollowLater() {
+        val rowYs = floatArrayOf(0.0872f, 0.2198f, 0.3537f, 0.4863f, 0.6181f, 0.7521f)
+        // columns 2 and 3 (dx = -.25 / +.25): the three middle rows start at exactly the same moment
+        for (dx in listOf(-0.25f, 0.25f)) {
+            val d2 = UnlockMotion.delayFor(rowYs[2], dx)
+            assertEquals(d2, UnlockMotion.delayFor(rowYs[3], dx), 1e-6f)
+            assertEquals(d2, UnlockMotion.delayFor(rowYs[4], dx), 1e-6f)
+            // the row above and the row below follow about one reference frame (0.025 s measured) later, the widget row later still
+            assertEquals(d2 + 0.025f, UnlockMotion.delayFor(rowYs[1], dx), 2e-3f)
+            assertEquals(d2 + 0.025f, UnlockMotion.delayFor(rowYs[5], dx), 2e-3f)
+            assertTrue(UnlockMotion.delayFor(rowYs[0], dx) > UnlockMotion.delayFor(rowYs[1], dx) + 0.03f)
+        }
+        // outer columns trail the middle ones a little
+        assertTrue(UnlockMotion.delayFor(rowYs[3], 0.75f) > UnlockMotion.delayFor(rowYs[3], 0.25f))
     }
 }

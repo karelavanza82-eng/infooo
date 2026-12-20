@@ -51,7 +51,7 @@ internal fun UnlockWallpaperLayer(
     // Prepare the identical soft layer on a worker while the lock screen is still visible.
     val softState = produceState<ImageBitmap?>(initialValue = null, key1 = wallpaper) {
         value = withContext(Dispatchers.Default) {
-            runCatching { softCopy(wallpaper) }.getOrNull()
+            runCatching { softCopy(wallpaper).also { it.asAndroidBitmap().prepareToDraw() } }.getOrNull()
         }
     }
     val soft = softState.value
@@ -60,13 +60,10 @@ internal fun UnlockWallpaperLayer(
     // a worker); the low-res preview is only the stand-in until it is ready.
     val context = LocalContext.current
     val fullState = produceState<ImageBitmap?>(initialValue = null, key1 = wallpaper) {
-        value = WallpaperBlur.loadFull(context)
+        // prepareToDraw(): the texture is uploaded now, on the worker, not in the first frame of the unlock (that upload was a hitch).
+        value = WallpaperBlur.loadFull(context)?.also { runCatching { it.asAndroidBitmap().prepareToDraw() } }
     }
     val full = fullState.value
-    val effect = remember(density) {
-        val px = with(density) { UnlockMotion.WALLPAPER_BLUR_DP.dp.toPx() }
-        BlurEffect(px, px, TileMode.Clamp)
-    }
     // Two layers that always share the SAME scale, so they stay perfectly aligned while the scale settles:
     // an opaque sharp copy (hides the unscaled system wallpaper behind it, no double image) and the soft copy on top.
     val sharpDst = IntSize(wallpaper.width * WallpaperBlur.PREVIEW_DOWNSCALE, wallpaper.height * WallpaperBlur.PREVIEW_DOWNSCALE)
@@ -100,7 +97,9 @@ internal fun UnlockWallpaperLayer(
                 alpha = fx.wallpaperBlurAlpha
                 scaleX = fx.wallpaperScale
                 scaleY = fx.wallpaperScale
-                renderEffect = if (soft == null && alpha > 0f) effect else null
+                // No full-screen GPU blur fallback any more: it ran every frame while the soft copy was not ready. The low-res preview
+                // bitmap drawn below is already soft when enlarged, which is the same look without the cost.
+                renderEffect = null
                 compositingStrategy = CompositingStrategy.ModulateAlpha
                 clip = true
             }

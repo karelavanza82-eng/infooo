@@ -35,3 +35,33 @@ Mau lebih/kurang penuh: ubah `START_SCALE` (7f - 12f masuk akal). Mau frame besa
 - Badge notifikasi: `UnlockBadgeGate.visible` (ui/icon/IconBadge.kt) = 0 selama fase besar, `UnlockMotion.badgeGate` memunculkannya halus
   antara 0.18 s - 0.43 s. Di-set di `playHome` (selalu kembali ke 1 di `finally`). Badge di luar unlock tidak terpengaruh.
 - Menyetel: `START_EASE_S` (lebih besar = awal lebih lambat/lebih lama terlihat), `BADGE_FADE_START_S`/`BADGE_FADE_S`.
+
+## v128e (anti-hitch setelah PIN)
+Penyebab hitch: di frame-frame pertama Home (paling berat) ada blur GPU per ikon (satu offscreen pass per ikon/widget) + blur layar penuh
+untuk wallpaper selama salinan "soft" belum siap + upload tekstur wallpaper full-res di frame pertama.
+- `startBlurFactor` = 0: ikon tidak di-blur sama sekali (tidak ada renderEffect), sesuai referensi yang tajam.
+- `UnlockWallpaperLayer`: fallback `BlurEffect` layar penuh dihapus (bitmap preview resolusi rendah yang diperbesar sudah lembut).
+- `prepareToDraw()` untuk salinan soft dan wallpaper full-res di worker, supaya tekstur sudah di-upload sebelum animasi mulai.
+- Tes baru: `iconsAreNeverBlurredSoNoOffscreenBlurPassRuns`.
+
+## v128f (awal besar benar-benar terlihat)
+- Alpha ikon sudah 1.0 sejak frame pertama; "samar" berasal dari ukuran (4x hanya menampilkan potongan) dan durasi (hanya ~3 frame).
+- `START_SCALE` 4 -> 6, `START_EASE_S` 0.12 -> 0.24: ikon besar (> 2x) bertahan ~130 ms dengan gerak yang tetap mulus (tanpa hold).
+  Seluruh animasi mulai 120 ms lebih lambat: `HOME_TOTAL_S` 1.04, `DOCK_START_S` 0.15, `BADGE_FADE_START_S` 0.24.
+- Menyetel: `START_SCALE` (5 - 8) untuk ukuran, `START_EASE_S` (0.18 - 0.35) untuk lama fase besar.
+
+## v128g (jatuh satu per satu, gelombang dari tengah)
+- `staggerFor(dx, dy)`: tiap ikon/widget mulai jatuh sedikit setelah tetangganya yang lebih dekat ke tengah (jarak radial, sumbu Y dikali 0.75),
+  total sebaran `STAGGER_S = 0.14`. Kurva tiap ikon tidak berubah, hanya waktu mulainya.
+- `HOME_TOTAL_S` 1.04 -> 1.25 supaya ikon terluar tetap mendarat tepat di 1.0x; `BADGE_FADE_START_S` 0.36, `BADGE_FADE_S` 0.30.
+- Menyetel: `STAGGER_S` (0.08 = hampir bersamaan, 0.25 = jelas satu per satu). Ubah rumus jarak di `staggerFor` untuk urutan lain (mis. atas ke bawah).
+- Tes baru: `iconsFallOneAfterAnotherFromTheCentreOutwards`.
+
+## v128h (urutan baris diukur dari referensi slowmo, menggantikan gelombang radial v128g)
+Diukur dengan template matching tiap ikon (6 baris x 4 kolom) di frame referensi slowmo:
+- Kolom tengah 2-3, TIGA baris tengah (baris 3, 4, 5 dari 6): skala identik di tiap frame -> delay 0 untuk ketiganya (barengan).
+- Baris di atas (2) dan di bawah (6) mencapai skala yang sama persis ~1 frame referensi kemudian (0.025 s). Baris widget paling atas ~0.10 s.
+- Kolom luar 1 dan 4 menyusul sedikit (0.010 s di baris tengah).
+Perubahan: `D_IN` / `D_OUT` di `UnlockMotion.kt` diganti; `staggerFor` / `STAGGER_S` dihapus; `HOME_TOTAL_S` 1.12.
+Verifikasi (port Python): baris tengah 1.79/1.75 -> 1.33/1.30 -> 1.05/1.03 (referensi 1.8/1.7 -> 1.3/1.2 -> 1.1/1.0).
+Tes: `middleBlockMovesTogetherAndOtherRowsFollowLater` menggantikan tes gelombang radial.

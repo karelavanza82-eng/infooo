@@ -98,7 +98,7 @@ object UnlockMotion {
     private const val LOCK_MS = 120
 
     /** Length of the Home half in seconds; the progress value runs 0..1 linearly over it. */
-    const val HOME_TOTAL_S = 0.98f
+    const val HOME_TOTAL_S = 1.12f
 
     private const val LOCK_WALLPAPER_ZOOM = 0.12f
     private const val LOCK_CONTENT_SHRINK = 0.08f
@@ -111,7 +111,7 @@ object UnlockMotion {
     // little after the icons next to them; the dock starts slightly after the first icons, its glass fades in on its
     // own and its icons enter one after another.
     private const val WIDGET_DELAY_S = 0.012f
-    private const val DOCK_START_S = 0.09f  // 0.03 + START_EASE_S / 2
+    private const val DOCK_START_S = 0.15f  // 0.03 + START_EASE_S / 2
     private const val DOCK_GLASS_FADE_S = 0.20f
     private const val DOCK_ICON_STAGGER_S = 0.03f
     private const val DOCK_ICON_S = 0.38f
@@ -211,9 +211,15 @@ object UnlockMotion {
     //   - rows 2 and 5/6 follow about one reference frame later, the outer columns a little slower (k 1.24 / 1.37);
     //   - the TOP row is the last to land: ~0.07-0.115 s after the middle and 1.4x slower.
     // The old table made rows 4-6 jump (d .035 on the outer columns of row 4 only); the new one changes steadily from row to row.
+    // v128 (re-measured on the slow-motion frames of the reference, template matching of every icon, 6 rows x 4 columns):
+    //   - the three middle rows (rows 3, 4, 5 of the 6) of the middle columns 2 and 3 move TOGETHER (same scale on every frame:
+    //     1.8x / 1.7x, then 1.3x / 1.2x, then 1.1x / 1.0x): delay 0 for all three;
+    //   - the row above (2) and the row below (6) reach those same values exactly ONE reference frame later (1/30 s);
+    //   - the very top row (the widgets) is the last, about three frames later;
+    //   - the outer columns 1 and 4 trail the middle ones by about a third of a frame.
     private val ROW_Y = floatArrayOf(0.0872f, 0.2198f, 0.3537f, 0.4863f, 0.6181f, 0.7521f)
-    private val D_IN = floatArrayOf(0.070f, 0.026f, 0.012f, 0.010f, 0.029f, 0.029f)
-    private val D_OUT = floatArrayOf(0.115f, 0.036f, 0.006f, 0.010f, 0.002f, 0.002f)
+    private val D_IN = floatArrayOf(0.100f, 0.025f, 0.000f, 0.000f, 0.000f, 0.025f)
+    private val D_OUT = floatArrayOf(0.125f, 0.040f, 0.010f, 0.010f, 0.010f, 0.040f)
     private val K_IN = floatArrayOf(1.40f, 1.04f, 0.93f, 0.90f, 1.11f, 1.11f)
     private val K_OUT = floatArrayOf(1.37f, 1.24f, 1.09f, 1.20f, 1.37f, 1.37f)
 
@@ -243,7 +249,7 @@ object UnlockMotion {
      * (see [sampleRow]): from the second keyframe (2.0x) on, the curve, the dips, the bounces and the timing are exactly
      * the measured ones, so the spring itself feels the same as before.
      */
-    private const val START_SCALE = 4f
+    private const val START_SCALE = 6f
 
     /**
      * v128: smooth start instead of a hold. The big first frame used to be held and then dropped, which felt like a stutter.
@@ -251,7 +257,7 @@ object UnlockMotion {
      * leaves its big start state gently, with no jump in speed), then runs at the measured speed. Everything starts
      * [START_EASE_S] / 2 later in total; the measured curve itself is unchanged.
      */
-    private const val START_EASE_S = 0.12f
+    private const val START_EASE_S = 0.24f
 
     private fun easeStart(x: Float): Float = when {
         x <= 0f -> 0f
@@ -260,12 +266,16 @@ object UnlockMotion {
     }
 
     /** Badges stay hidden while icons are big and fade in as they settle (0 -> 1). */
-    private const val BADGE_FADE_START_S = 0.18f
-    private const val BADGE_FADE_S = 0.25f
+    private const val BADGE_FADE_START_S = 0.36f
+    private const val BADGE_FADE_S = 0.30f
     fun badgeGate(progress: Float): Float = smoother((homeSeconds(progress) - BADGE_FADE_START_S) / BADGE_FADE_S)
 
-    /** v128: the reference icons are SHARP while they are big (several whole icons clearly readable), so the zoom blur is cut to 20 %. */
-    private fun startBlurFactor(@Suppress("UNUSED_PARAMETER") scale: Float): Float = 0.2f
+    /**
+     * v128: the reference icons are SHARP while they are big, and a blurred icon costs an offscreen GPU pass per icon in the
+     * heaviest frames of the whole unlock (that was the hitch right after the PIN). So the icon blur is off: 0 = no
+     * renderEffect layer at all (HomeIcon only creates one when blurDp > 0.5).
+     */
+    private fun startBlurFactor(@Suppress("UNUSED_PARAMETER") scale: Float): Float = 0f
     private const val START_FALL_POWER = 1.5f  // > 1: the extra zoom has zero slope where it joins the measured curve
 
     /** Catmull-Rom through the keyframes in log space (a zoom is multiplicative), so the fast first drop stays smooth. */
