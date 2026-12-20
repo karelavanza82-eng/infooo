@@ -118,9 +118,13 @@ fun GlassClock(
     // Every font gets the SAME silver glass renderer as the default Hoisly clock (before, other fonts only got a faint
     // see-through outline). The digit shapes still come from each font; only the look is shared.
     val newClock = true
-    // Digit shapes: the old font digits (hoisly_lock_clock.otf) or the new own glyph paths. The new glass style stays either way.
+    // Digit shapes: the old font digits (hoisly_lock_clock.ttf) or the new own glyph paths. The new glass style stays either way.
     val ownGlyphs = newClock && CLOCK_OWN_GLYPHS
-    val outline = remember(text, typeface, weight, ownGlyphs) { clockOutline(typeface, text, weight, ownGlyphs) }
+    // v132: the default clock font is SF Pro VARIABLE (like jam-tarik-sfpro.html): pulling the clock changes wght / wdth, see [fitVariableClock].
+    val variableClock = isVariableClockFont(fontRes)
+    val defaultVariation = if (variableClock) varSettings(VF_WGHT_DEFAULT, VF_WDTH_DEFAULT) else null
+    val outline = remember(text, typeface, weight, ownGlyphs, defaultVariation) { clockOutline(typeface, text, weight, ownGlyphs, defaultVariation) }
+    val varCache = remember { VarOutlineCache() }
     val b = brightness.coerceIn(0f, 1f)
     // The same decision the rest of Hoisly uses: Liquid only when asked for AND supported, else Frosted.
     val globalStyle = LocalGlassStyle.current
@@ -167,7 +171,8 @@ fun GlassClock(
             modifier
                 .onGloballyPositioned { winPos.value = it.positionInWindow() + windowOrigin }
                 .drawWithCache {
-                    val live = outline
+                    val live = if (variableClock && stretch && size.width > 0f && size.height > 0f)
+                        varCache.get(typeface, text, weight, size.width, size.height) else outline
                     val liveBars = barUnits
                     val liveWeight = weight
                     val bounds = live.second
@@ -543,12 +548,13 @@ private fun rememberClockTypeface(fontRes: Int): android.graphics.Typeface {
  * above 0 the outline is grown by a stroked copy of itself (union), below 0 it is eroded (difference), so the SAME
  * font is used and nothing but the boldness changes.
  */
-internal fun clockOutline(typeface: android.graphics.Typeface, text: String, weight: Float, newClock: Boolean = false): Pair<Path, RectF> {
+internal fun clockOutline(typeface: android.graphics.Typeface, text: String, weight: Float, newClock: Boolean = false, variation: String? = null): Pair<Path, RectF> {
     if (newClock) return ClockGlassRelief.outline(text, weight)
-    if (text.contains(':')) return LiquidClock.outline(typeface, text, weight)
+    if (text.contains(':')) return LiquidClock.outline(typeface, text, weight, variation)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.typeface = typeface
         textSize = 1000f
+        if (variation != null) fontVariationSettings = variation
     }
     val path = Path()
     paint.getTextPath(text, 0, text.length, 0f, 0f, path)
@@ -572,7 +578,7 @@ internal fun clockOutline(typeface: android.graphics.Typeface, text: String, wei
 }
 
 /**
- * false = the default lock clock keeps the old digits from the font file (hoisly_lock_clock.otf) but still gets the new silver glass look.
+ * false = the default lock clock keeps the old digits from the font file (hoisly_lock_clock.ttf) but still gets the new silver glass look.
  * true = the new own glyph paths (ClockGlyph).
  */
 private const val CLOCK_OWN_GLYPHS = false
@@ -583,6 +589,69 @@ private const val CLOCK_DESIGN_HEIGHT = 637f
 /** Half stroke (px at 1000 px text size) added / removed at full weight. The digit stems are about 22 px thick. */
 private const val CLOCK_BOLD_HALF_STROKE = 13f
 private const val CLOCK_THIN_HALF_STROKE = 8f
+
+// ---------------------------------------------------------------------------------------------------------------
+// v132 — SF Pro VARIABLE clock, ported 1:1 from jam-tarik-sfpro.html.
+// Box width stays W; pulling the box taller (h: 130 -> 480 in the html) makes the digits taller AND
+//   wght = round(760 - 480 * t^0.8)   with t = (h - 130) / (480 - 130)     (thinner while pulled, so stems stay even)
+//   wdth = the widest value in 30..150 whose ink still fits the box width (binary search); if even that is too wide the ink is squeezed.
+// Here h is taken as 130 * (box aspect / default-instance aspect), so the default 1 x 1 box = t 0.
+// ---------------------------------------------------------------------------------------------------------------
+internal const val VF_WGHT_DEFAULT = 760
+internal const val VF_WDTH_DEFAULT = 100f
+private const val VF_H0 = 130f
+private const val VF_H1 = 480f
+private const val VF_FIT = 520f / 528f // html: W - 8 of W 528
+
+internal fun isVariableClockFont(fontRes: Int): Boolean = fontRes == R.font.hoisly_lock_clock
+
+internal fun varSettings(wght: Int, wdth: Float): String =
+    String.format(Locale.US, "'wght' %d, 'wdth' %.1f", wght, wdth)
+
+private fun varInk(p: Paint, text: String, wght: Int, wdth: Float): android.graphics.Rect {
+    p.fontVariationSettings = varSettings(wght, wdth)
+    val r = android.graphics.Rect()
+    p.getTextBounds(text, 0, text.length, r)
+    return r
+}
+
+/** Variation (wght, wdth) for [text] drawn in a box of [boxW] x [boxH] px. */
+internal fun fitVariableClock(typeface: android.graphics.Typeface, text: String, boxW: Float, boxH: Float): Pair<Int, Float> {
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = 1000f }
+    val ref = varInk(p, text, VF_WGHT_DEFAULT, VF_WDTH_DEFAULT)
+    if (ref.width() <= 0 || ref.height() <= 0) return VF_WGHT_DEFAULT to VF_WDTH_DEFAULT
+    val a0 = ref.height().toFloat() / ref.width()
+    val ratio = (boxH / boxW) / a0
+    val t = ((VF_H0 * ratio - VF_H0) / (VF_H1 - VF_H0)).coerceIn(0f, 1f)
+    val wght = Math.round(760f - 480f * Math.pow(t.toDouble(), 0.8).toFloat())
+    var lo = 30f
+    var hi = 150f
+    var w = lo
+    for (i in 0 until 12) {
+        w = (lo + hi) / 2f
+        val r = varInk(p, text, wght, w)
+        if (r.height() <= 0) break
+        // digits are scaled so their height fills the box: scale = boxH / r.height(); the width must then stay within the box.
+        val widthAtBox = r.width() * (boxH / r.height())
+        if (widthAtBox > boxW * VF_FIT) hi = w else lo = w
+    }
+    return wght to lo
+}
+
+/** Remembers the last outline built for a box size, so a colour slider or a redraw never rebuilds it. */
+internal class VarOutlineCache {
+    private var key: List<Any>? = null
+    private var value: Pair<Path, RectF>? = null
+    fun get(typeface: android.graphics.Typeface, text: String, weight: Float, boxW: Float, boxH: Float): Pair<Path, RectF> {
+        val k = listOf(typeface, text, weight, Math.round(boxW), Math.round(boxH))
+        val v = value
+        if (k == key && v != null) return v
+        val (wght, wdth) = fitVariableClock(typeface, text, boxW, boxH)
+        val out = clockOutline(typeface, text, weight, false, varSettings(wght, wdth))
+        key = k; value = out
+        return out
+    }
+}
 
 /** Fonts whose strokes keep the same thickness when the clock is stretched (the two condensed "tall" fonts). */
 internal fun isUniformStrokeFont(fontRes: Int): Boolean =
@@ -632,8 +701,9 @@ internal fun keepBarThickness(scaled: Path, thickness: Float, scaleX: Float, sca
 fun rememberClockInk(text: String, fontRes: Int, weight: Float): Pair<Float, Float> {
     val typeface = rememberClockTypeface(fontRes)
     val ownGlyphs = fontRes == R.font.hoisly_lock_clock && CLOCK_OWN_GLYPHS
-    return remember(text, typeface, weight, ownGlyphs) {
-        val bounds = clockOutline(typeface, text, weight, ownGlyphs).second
+    val variation = if (isVariableClockFont(fontRes)) varSettings(VF_WGHT_DEFAULT, VF_WDTH_DEFAULT) else null
+    return remember(text, typeface, weight, ownGlyphs, variation) {
+        val bounds = clockOutline(typeface, text, weight, ownGlyphs, variation).second
         bounds.width() to bounds.height()
     }
 }

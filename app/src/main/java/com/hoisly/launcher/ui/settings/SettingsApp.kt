@@ -37,7 +37,7 @@ enum class SettingsRoute {
     Main, HomeBehavior, General, Grid, Transition, Animations, Glass, Icons, HomeScreen, ContextMenu,
     HiddenApps, AppIcons, AppNames, License, About, Weather, FinishSetup, Language,
     HomeIcons, DockIcons, FolderIcons, Folders,
-    AppLibrary, LibraryPinned, LibraryCategories, LibraryCategory, Island, Curves, CurveEditor,
+    AppLibrary, LibraryPinned, LibraryCategories, LibraryCategory, Island,
     Backup, StatusBar, HideStatusBar, Lab, LockScreen, NotificationCenter, ControlCenter, HomeSetups, Keyboard,
 }
 
@@ -62,8 +62,6 @@ fun SettingsApp(vm: SettingsViewModel, actions: SettingsActions, initialRoute: S
     BackHandler(enabled = stack.size > 1, onBack = back)
     // Category open in the editor; null while it is a new one, not created yet.
     var editingCategory by rememberSaveable { mutableStateOf<String?>(null) }
-    // Animation target open in the curve editor.
-    var editingMotion by rememberSaveable { mutableStateOf("app_open") }
     // Group names follow the UI language, read from the Activity like the launcher does.
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
@@ -103,9 +101,7 @@ fun SettingsApp(vm: SettingsViewModel, actions: SettingsActions, initialRoute: S
             SettingsRoute.General -> GeneralSettingsScreen(vm, actions, back)
             SettingsRoute.Grid -> GridSettingsScreen(vm, back)
             SettingsRoute.Transition -> TransitionSettingsScreen(vm, back)
-            SettingsRoute.Animations -> AnimationSettingsScreen(vm, back, onOpenCurves = { navigate(SettingsRoute.Curves) })
-            SettingsRoute.Curves -> MotionCurveHubScreen(onOpen = { editingMotion = it; navigate(SettingsRoute.CurveEditor) }, onBack = back)
-            SettingsRoute.CurveEditor -> MotionCurveEditorScreen(vm, editingMotion, back)
+            SettingsRoute.Animations -> AnimationSettingsScreen(vm, back)
             SettingsRoute.Glass -> GlassSettingsScreen(vm, actions, back)
             SettingsRoute.Icons -> IconSettingsScreen(vm, actions, onOpenArea = { navigate(it.route) }, onBack = back)
             SettingsRoute.HomeIcons -> AreaIconsScreen(vm, IconArea.Home, back)

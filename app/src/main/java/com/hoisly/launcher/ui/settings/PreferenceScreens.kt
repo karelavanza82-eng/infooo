@@ -223,7 +223,7 @@ private fun MiniPage(apps: List<AppInfo>, modifier: Modifier = Modifier) {
 // region App animations
 
 @Composable
-fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, onOpenCurves: () -> Unit = {}) {
+fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val settings by vm.settings.state.collectAsStateWithLifecycle()
     val apps by vm.repository.apps.collectAsStateWithLifecycle()
     val wallpaper by vm.wallpaper.collectAsStateWithLifecycle()
@@ -249,14 +249,14 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, onOpenCur
                 )
                 AnimationStylePicker(
                     title = "Animasi buka app",
-                    description = "Pilih gaya saat app dibuka: Hoisly Signature, Flagship Glide, atau Hoisly Elastic (pantulan seperti video, semua kurvanya bisa diedit).",
+                    description = "Pilih gaya saat app dibuka: Hoisly Signature atau Flagship Glide.",
                     options = com.hoisly.launcher.ui.home.AppMotion.openNames,
                     selectedIndex = settings.openAnimationStyle,
                     onSelect = vm.settings::setOpenAnimationStyle,
                 )
                 AnimationStylePicker(
                     title = "Animasi tutup app",
-                    description = "Pilih gaya saat app ditutup: Hoisly Signature, Dynamic Island, Flagship Glide, atau Hoisly Elastic.",
+                    description = "Pilih gaya saat app ditutup: Hoisly Signature, Dynamic Island, atau Flagship Glide.",
                     options = com.hoisly.launcher.ui.home.AppMotion.closeNames,
                     selectedIndex = settings.closeAnimationStyle,
                     onSelect = vm.settings::setCloseAnimationStyle,
@@ -300,18 +300,6 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, onOpenCur
                     valueRange = 0f..100f,
                 )
             }
-        }
-        item {
-            SectionHeader("Kurva animasi")
-            SettingsCard {
-                NavRow(
-                    com.hoisly.launcher.ui.settings.AnimIcons.Curves,
-                    "Editor kurva animasi",
-                    onClick = onOpenCurves,
-                    value = if (com.hoisly.launcher.ui.theme.MotionCurves.anyCustom) "Diubah" else null,
-                )
-            }
-            SectionFooter("Atur Bezier, Spring, scale, blur, delay dan durasi untuk app, folder, tile, Control Center, unlock dan lainnya, lengkap dengan pratinjau langsung.")
         }
         item {
             Text(
@@ -372,7 +360,7 @@ private fun AppAnimationStylePreview(
         }
     }
     var previewClosing by remember { mutableStateOf(false) }
-    LaunchedEffect(prefs.animationSpeedPercent, prefs.openAnimationStyle, prefs.closeAnimationStyle, com.hoisly.launcher.ui.theme.MotionCurves.version) {
+    LaunchedEffect(prefs.animationSpeedPercent, prefs.openAnimationStyle, prefs.closeAnimationStyle) {
         val sig = com.hoisly.launcher.ui.home.SignatureMotion
         val motion = com.hoisly.launcher.ui.home.AppMotion
         val o = prefs.openAnimationStyle

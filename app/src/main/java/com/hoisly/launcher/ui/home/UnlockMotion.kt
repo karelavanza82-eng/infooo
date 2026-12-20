@@ -11,8 +11,6 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.TileMode
 import com.hoisly.launcher.ui.icon.UnlockBadgeGate
-import com.hoisly.launcher.ui.theme.CurveEasing
-import com.hoisly.launcher.ui.theme.MotionCurves
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.roundToInt
@@ -88,29 +86,29 @@ object UnlockMotion {
     private const val SPRING_SLOWEST_FACTOR = 2.0f
     private const val SPRING_FASTEST_FACTOR = 0.5f
 
-    private val LOCK_MS: Int get() = MotionCurves.prop("unlock_lock.exit").effDurMs
+    private const val LOCK_MS: Int = 120
 
     /** Length of the Home half in seconds; the progress value runs 0..1 linearly over it. */
-    val HOME_TOTAL_S: Float get() = MotionCurves.value("unlock_home.total")
+    const val HOME_TOTAL_S: Float = 1.12f
 
-    private val LOCK_CONTENT_SHRINK: Float get() = MotionCurves.value("unlock_lock.shrink")
-    private val HOME_BLUR_DP: Float get() = MotionCurves.value("unlock_home.blur")
+    private const val LOCK_CONTENT_SHRINK: Float = 0.08f
+    private const val HOME_BLUR_DP: Float = 9f
 
     // Every element has its own start time (the reference shows no robotic "all at once"). Icons and widgets keep the
     // measured landing order (lower rows land first) but start in a ripple from the screen centre; widgets start a
     // little after the icons next to them; the dock starts slightly after the first icons, its glass fades in on its
     // own and its icons enter one after another.
     private const val WIDGET_DELAY_S = 0.012f
-    private val DOCK_START_S: Float get() = MotionCurves.value("unlock_dock.delay")
-    private val DOCK_GLASS_FADE_S: Float get() = MotionCurves.value("unlock_dock.glass_fade")
-    private val DOCK_ICON_STAGGER_S: Float get() = MotionCurves.value("unlock_dock_icons.stagger")
-    private val DOCK_ICON_S: Float get() = MotionCurves.prop("unlock_dock_icons.enter").effDurMs / 1000f
-    private val DOCK_ICON_RISE_DP: Float get() = MotionCurves.value("unlock_dock_icons.rise_dp")
-    private val DOCK_ICON_SCALE_FROM: Float get() = MotionCurves.value("unlock_dock_icons.scale_from")
+    private const val DOCK_START_S: Float = 0.15f
+    private const val DOCK_GLASS_FADE_S: Float = 0.2f
+    private const val DOCK_ICON_STAGGER_S: Float = 0.03f
+    private const val DOCK_ICON_S: Float = 0.38f
+    private const val DOCK_ICON_RISE_DP: Float = 10f
+    private const val DOCK_ICON_SCALE_FROM: Float = 0.82f
 
     // Dock: damped spring fitted to the recording (first zero crossing 0.165 s, peak 0.25 s, overshoot 1.6 % of the
     // window height): damping ratio 0.485, 14.4 rad/s, starting 9.2 % of the window height below its rest position.
-    private val DOCK_TRAVEL: Float get() = MotionCurves.value("unlock_dock.travel")
+    private const val DOCK_TRAVEL: Float = 0.092f
     private const val DOCK_ZETA = 0.42f
     private const val DOCK_OMEGA = 14.4f
 
@@ -165,8 +163,7 @@ object UnlockMotion {
     /** [progress] runs 0..1 over [LOCK_MS]. */
     fun lockFx(progress: Float): UnlockLockFx {
         val p = unit(progress)
-        val lockPm = MotionCurves.prop("unlock_lock.exit")
-        val e = if (MotionCurves.isCustom("unlock_lock.exit")) lockPm.curve.at(p) else LockEase.transform(p)
+        val e = LockEase.transform(p)
         return UnlockLockFx(
             contentScale = 1f - LOCK_CONTENT_SHRINK * e,
             contentAlpha = 1f - smoother(p / 0.8f),
@@ -235,7 +232,7 @@ object UnlockMotion {
      * (see [sampleRow]): from the second keyframe (2.0x) on, the curve, the dips, the bounces and the timing are exactly
      * the measured ones, so the spring itself feels the same as before.
      */
-    private val START_SCALE: Float get() = MotionCurves.value("unlock_home.start_scale")
+    private const val START_SCALE: Float = 6f
 
     /**
      * v128: smooth start instead of a hold. The big first frame used to be held and then dropped, which felt like a stutter.
@@ -243,7 +240,7 @@ object UnlockMotion {
      * leaves its big start state gently, with no jump in speed), then runs at the measured speed. Everything starts
      * [START_EASE_S] / 2 later in total; the measured curve itself is unchanged.
      */
-    private val START_EASE_S: Float get() = MotionCurves.value("unlock_home.start_ease")
+    private const val START_EASE_S: Float = 0.24f
 
     private fun easeStart(x: Float): Float = when {
         x <= 0f -> 0f
@@ -335,10 +332,6 @@ object UnlockMotion {
     /** The dock rises from below the screen: [DOCK_TRAVEL] of the window height at the start, a damped spring to 0. */
     fun dockOffsetPx(progress: Float, rootHeight: Float): Float {
         val tau = (homeSeconds(progress) - DOCK_START_S).coerceAtLeast(0f)
-        if (MotionCurves.isCustom("unlock_dock.rise")) {
-            val k = MotionCurves.prop("unlock_dock.rise").valueAtMs(tau * 1000f * MotionCurves.speed("unlock_dock"))
-            return DOCK_TRAVEL * rootHeight * (1f - k)
-        }
         val z = DOCK_ZETA
         val root = sqrt(1f - z * z)
         val wd = DOCK_OMEGA * root
@@ -358,8 +351,7 @@ object UnlockMotion {
         val sec = homeSeconds(progress) - DOCK_START_S - index * DOCK_ICON_STAGGER_S
         val t = unit(sec / DOCK_ICON_S)
         val inv = 1f - t
-        val e = if (MotionCurves.isCustom("unlock_dock_icons.enter")) MotionCurves.prop("unlock_dock_icons.enter").curve.at(t)
-        else 1f - inv * inv * inv // cubic ease-out: natural deceleration
+        val e = 1f - inv * inv * inv // cubic ease-out: natural deceleration
         return UnlockElementFx(
             scale = DOCK_ICON_SCALE_FROM + (1f - DOCK_ICON_SCALE_FROM) * e,
             translationY = (1f - e) * DOCK_ICON_RISE_DP * density,
@@ -384,16 +376,15 @@ object UnlockMotion {
 
     /** Plays the lock half on [progress]; 0 -> 1. */
     suspend fun playLock(progress: Animatable<Float, AnimationVector1D>, springPercent: Int) {
-        val ms = (LOCK_MS * springFactor(springPercent) / SPRING_BASE_FACTOR / MotionCurves.speed("unlock_lock")).roundToInt().coerceAtLeast(1)
-        val ease: androidx.compose.animation.core.Easing =
-            if (MotionCurves.isCustom("unlock_lock.exit")) CurveEasing(MotionCurves.prop("unlock_lock.exit").curve) else LockEase
+        val ms = (LOCK_MS * springFactor(springPercent) / SPRING_BASE_FACTOR).roundToInt().coerceAtLeast(1)
+        val ease: androidx.compose.animation.core.Easing = LockEase
         progress.snapTo(0f)
         progress.animateTo(1f, tween(ms, easing = ease))
     }
 
     /** Plays the Home half on [progress]: a LINEAR 0 -> 1 over [HOME_TOTAL_S]; each element shapes its own motion from it. */
     suspend fun playHome(progress: Animatable<Float, AnimationVector1D>, springPercent: Int) {
-        val totalNs = HOME_TOTAL_S * 1_000_000_000f * springFactor(springPercent) / SPRING_BASE_FACTOR / MotionCurves.speed("unlock_home")
+        val totalNs = HOME_TOTAL_S * 1_000_000_000f * springFactor(springPercent) / SPRING_BASE_FACTOR
         progress.snapTo(0f)
         // Own clock instead of tween(): a tween follows wall time, so when the first frames are slow (Home was
         // just resumed, layers and blur are created) the animation JUMPS ahead and the start looks stuck, then

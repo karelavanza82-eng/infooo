@@ -186,8 +186,6 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                             progress.animateTo(0f, tween(ms, easing = SignatureMotion.islandCloseEasing))
                         }
                     }
-                    // Hoisly Elastic: linear clock, every part runs its own curve.
-                    cStyle == 3 -> progress.animateTo(0f, tween(ms, easing = androidx.compose.animation.core.LinearEasing))
                     // Flagship Glide: the exact reverse of its opening path, with its own fitted easing.
                     else -> progress.animateTo(0f, tween(ms, easing = AppMotion.flagshipCloseEasing))
                 }

@@ -51,8 +51,8 @@ internal object LiquidClock {
      * Bentuk jam: digit dari font (textSize 1000) + ':' diganti dua oval. Tanpa ':' hasilnya sama dengan jalur lama.
      * Ketebalan ([weight]) hanya mengubah digit.
      */
-    fun outline(typeface: android.graphics.Typeface, text: String, weight: Float): Pair<Path, RectF> {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = 1000f }
+    fun outline(typeface: android.graphics.Typeface, text: String, weight: Float, variation: String? = null): Pair<Path, RectF> {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = 1000f; if (variation != null) fontVariationSettings = variation }
         val digits = Path()
         val colonX = ArrayList<Float>()
         var x = 0f

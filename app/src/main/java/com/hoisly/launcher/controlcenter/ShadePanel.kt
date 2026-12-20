@@ -197,7 +197,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     // While any overlay (zoom card, preset list, big connectivity view) is open, the Control Center behind it is really blurred.
     val overlayOpen = focusPresets.open || connExpand.open || tileZoom.request != null
     val overlayBlur by androidx.compose.animation.core.animateDpAsState(
-        if (overlayOpen) 26.dp else 0.dp, com.hoisly.launcher.ui.theme.MotionCurves.spec("cc_blur", androidx.compose.animation.core.tween(240)), label = "overlayBlur",
+        if (overlayOpen) 26.dp else 0.dp, androidx.compose.animation.core.tween(240), label = "overlayBlur",
     )
     var page by remember { mutableIntStateOf(0) }
     // Continuous page position (1.0 = page 1): follows the finger while dragging, then springs to the page.
@@ -222,7 +222,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             androidx.compose.animation.core.animate(
                 initialValue = pagePos, targetValue = target.toFloat(),
                 initialVelocity = vPages.coerceIn(-6f, 6f),
-                animationSpec = com.hoisly.launcher.ui.theme.MotionCurves.spec("cc_page", spring(dampingRatio = CC_PAGE_BOUNCE, stiffness = 260f * k * k), k * k, 1f),
+                animationSpec = spring(dampingRatio = CC_PAGE_BOUNCE, stiffness = 260f * k * k),
             ) { v, _ -> pagePos = v }
         }
     }
@@ -355,7 +355,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     // frame; only one that lands late fades in. Its alpha follows the opening clock either way.
                     if (backdropImage == null) reveal.snapTo(0f)
                     else if (controller.entrance.value < 0.25f) reveal.snapTo(1f)
-                    else reveal.animateTo(1f, com.hoisly.launcher.ui.theme.MotionCurves.spec("cc_reveal", tween(140)))
+                    else reveal.animateTo(1f, tween(140))
                 }
                 // The backdrop is a picture of the screen from BEFORE the shade opened (the app keeps moving underneath).
                 // Fading it with the close spring left that old picture ghosting over the live app, "colliding" with it.
@@ -365,7 +365,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 LaunchedEffect(controller) {
                     snapshotFlow { controller.wantsOpenState.value }.collectLatest { wants ->
                         if (wants) backdropLife.snapTo(1f)
-                        else backdropLife.animateTo(0f, com.hoisly.launcher.ui.theme.MotionCurves.spec("cc_backdrop", tween(BACKDROP_CLOSE_MS, easing = androidx.compose.animation.core.LinearEasing)))
+                        else backdropLife.animateTo(0f, tween(BACKDROP_CLOSE_MS, easing = androidx.compose.animation.core.LinearEasing))
                     }
                 }
                 val standIn by remember { derivedStateOf { reveal.value < 1f } }
@@ -402,7 +402,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                             // Still opening: the late picture melts into the one already there (both are blurred), no jump.
                             incoming = backdropImage
                             incomingAlpha.snapTo(0f)
-                            incomingAlpha.animateTo(1f, com.hoisly.launcher.ui.theme.MotionCurves.spec("cc_incoming", tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing)))
+                            incomingAlpha.animateTo(1f, tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                             base = backdropImage
                             incoming = null
                         } else {
@@ -457,7 +457,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 }
 
                 // Control Center only: the notification page that used to sit to the side is gone. The Notification Center holds every notification.
-                val zoomBlur by androidx.compose.animation.core.animateDpAsState(if (tileZoom.request != null) 16.dp else 0.dp, com.hoisly.launcher.ui.theme.MotionCurves.spec("cc_zoom_blur", tween(220)), label = "zoomBlur")
+                val zoomBlur by androidx.compose.animation.core.animateDpAsState(if (tileZoom.request != null) 16.dp else 0.dp, tween(220), label = "zoomBlur")
                 Box(Modifier.fillMaxSize().then(if (zoomBlur > 0.5.dp) Modifier.blur(zoomBlur) else Modifier)) {
                         Box(
                             Modifier

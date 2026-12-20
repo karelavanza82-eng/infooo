@@ -66,7 +66,7 @@ private fun pressScale(source: MutableInteractionSource, pressed: Float): Float 
     val isPressed by source.collectIsPressedAsState()
     val s by animateFloatAsState(
         if (isPressed) pressed else 1f,
-        com.hoisly.launcher.ui.theme.MotionCurves.spec("cc_toggle", spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 440f)),
+        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 440f),
         label = "press",
     )
     return s
@@ -272,7 +272,7 @@ fun VerticalSlider(
                     // A tap on the icon toggles auto brightness / mute, as on OxygenOS.
                     if (moved < 8f && down.position.y > h - (iconBox + iconBottom).toPx()) currentOnIcon()
                     dragValue = -1f
-                    scope.launch { stretch.animateTo(0f, com.hoisly.launcher.ui.theme.MotionCurves.spec("cc_stretch", spring(dampingRatio = 0.7f, stiffness = 500f))) }
+                    scope.launch { stretch.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f)) }
                 }
             },
     ) {

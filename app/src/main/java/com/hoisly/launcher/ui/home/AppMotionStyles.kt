@@ -54,17 +54,17 @@ import kotlin.math.sqrt
  * pixels. The frame the user sees is a pure function of time.
  */
 object AppMotion {
-    val openNames = listOf("Hoisly Signature", "Flagship Glide", "Hoisly Elastic")
-    val closeNames = listOf("Hoisly Signature", "Dynamic Island", "Flagship Glide", "Hoisly Elastic")
+    val openNames = listOf("Hoisly Signature", "Flagship Glide")
+    val closeNames = listOf("Hoisly Signature", "Dynamic Island", "Flagship Glide")
 
-    const val OPEN_STYLE_MAX = 2
-    const val CLOSE_STYLE_MAX = 3
+    const val OPEN_STYLE_MAX = 1
+    const val CLOSE_STYLE_MAX = 2
 
     /** 1 for the Flagship open style, 0 for Signature. */
-    fun openLookId(style: Int): Int = when (style) { 1 -> 1; 2 -> 2; else -> 0 }
+    fun openLookId(style: Int): Int = if (style == 1) 1 else 0
 
     /** 1 for the Flagship close style (close style 2), 0 otherwise. */
-    fun closeLookId(style: Int): Int = when (style) { 2 -> 1; 3 -> 2; else -> 0 }
+    fun closeLookId(style: Int): Int = if (style == 2) 1 else 0
 
     /** Close style that flies into the Dynamic Island. */
     fun isIslandClose(style: Int): Boolean = style == 1
@@ -87,34 +87,23 @@ object AppMotion {
 
     fun openBaseMs(style: Int): Int = when (style) {
         1 -> FLAGSHIP_OPEN_MS
-        2 -> ElasticMotion.totalMs(true)
         else -> SignatureMotion.OPEN_MS
     }
     fun closeBaseMs(style: Int): Int = when (style) {
         0 -> SignatureMotion.CLOSE_MS
         1 -> SignatureMotion.CLOSE_ISLAND_MS
-        3 -> ElasticMotion.totalMs(false)
         else -> FLAGSHIP_CLOSE_MS
     }
 
-    /** True for Hoisly Elastic: its length comes from its own curves, not from the speed slider. */
-    fun isElasticOpen(style: Int): Boolean = style == 2
-    fun isElasticClose(style: Int): Boolean = style == 3
+    /** Real duration of the open / close animation: the style's base time scaled by the speed slider. */
+    fun openMs(style: Int, speedPercent: Int): Int = SignatureMotion.durationMs(openBaseMs(style), speedPercent)
+    fun closeMs(style: Int, speedPercent: Int): Int = SignatureMotion.durationMs(closeBaseMs(style), speedPercent)
 
-    /** Real duration of the open animation: Elastic uses its curves (per-target speed), the others the speed slider. */
-    fun openMs(style: Int, speedPercent: Int): Int =
-        if (style == 2) ElasticMotion.totalMs(true) else SignatureMotion.durationMs(openBaseMs(style), speedPercent)
-    fun closeMs(style: Int, speedPercent: Int): Int =
-        if (style == 3) ElasticMotion.totalMs(false) else SignatureMotion.durationMs(closeBaseMs(style), speedPercent)
-
-    /** Home blur 0..1 while an app is up. [closing] picks the Elastic curve set. */
-    fun homeBlurFor(lookId: Int, closing: Boolean, progress: Float): Float =
-        if (lookId == 2) ElasticMotion.frame(!closing, progress).homeBlur.coerceIn(0f, 1f) else homeBlur(lookId, progress)
+    /** Home blur 0..1 while an app is up. */
+    fun homeBlurFor(lookId: Int, closing: Boolean, progress: Float): Float = homeBlur(lookId, progress)
 
     /** Scale factor of Home behind the app (1 = normal). */
-    fun homeScaleFor(lookId: Int, closing: Boolean, progress: Float): Float =
-        if (lookId == 2) (1f - ElasticMotion.frame(!closing, progress).homeScale).coerceIn(0.5f, 1.2f)
-        else 1f - homeShrink(lookId) * progress
+    fun homeScaleFor(lookId: Int, closing: Boolean, progress: Float): Float = 1f - homeShrink(lookId) * progress
 
     /** Opening: the exact step response of the user's SpringAnimation (zeta 0.78, a ~2 % overshoot past full screen). */
     val flagshipOpenEasing: Easing = SpringEasing(FLAGSHIP_OMEGA, FLAGSHIP_OPEN_ZETA, FLAGSHIP_SETTLE_SEC)
@@ -124,13 +113,11 @@ object AppMotion {
 
     fun openEase(style: Int): Easing = when (openLookId(style)) {
         0 -> SignatureMotion.openEasing
-        2 -> androidx.compose.animation.core.LinearEasing
         else -> flagshipOpenEasing
     }
     fun closeEase(style: Int): Easing = when (style) {
         0 -> SignatureMotion.closeEasing
         1 -> SignatureMotion.islandCloseEasing
-        3 -> androidx.compose.animation.core.LinearEasing
         else -> flagshipCloseEasing
     }
 
@@ -226,8 +213,7 @@ fun DrawScope.drawAppOpen(
     origin: Offset = Offset.Zero,
     snapshot: ImageBitmap? = null,
 ) {
-    if (style == 2) drawElastic(true, bounds, icon, color, progress, origin, 0f, snapshot)
-    else if (AppMotion.openLookId(style) == 0) drawHoislySignature(bounds, icon, color, progress, origin, 0f, snapshot)
+    if (AppMotion.openLookId(style) == 0) drawHoislySignature(bounds, icon, color, progress, origin, 0f, snapshot)
     // Flagship opens with the animation and the logo only: the app's saved picture is not used.
     else drawFlagship(bounds, icon, color, progress, origin, 0f, null)
 }
@@ -247,7 +233,6 @@ fun DrawScope.drawAppClose(
     when (style) {
         0 -> drawHoislySignature(bounds, icon, color, progress, origin, turnDeg, snapshot)
         1 -> drawIslandSuck(icon, color, progress, island, turnDeg, snapshot)
-        3 -> drawElastic(false, bounds, icon, color, progress, origin, turnDeg, snapshot)
         else -> drawFlagship(bounds, icon, color, progress, origin, turnDeg, snapshot)
     }
 }
