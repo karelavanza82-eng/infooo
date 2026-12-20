@@ -85,7 +85,7 @@ data class LockScreenPreferences(
     /** Widget under the clock: "auto" (Hoisly 3 = its widget row, others = none), "none" or any id of [LockWidgetOptions]. */
     val clockWidget: String = LOCK_CLOCK_WIDGET_AUTO,
     /** glass (Liquid Fake preset: see-through frosted digits) or silver (polished silver digits). */
-    val clockLook: String = "silver",
+    val clockLook: String = "glass",
     /**
      * Clock size / thickness / position of the preset that is NOT on screen. Hoisly 1 (horizontal clock) and Hoisly 2
      * (stacked clock) each keep their own; switching preset swaps these with the live clock fields (see [switchPreset]).
@@ -126,7 +126,7 @@ data class LockScreenPreferences(
         clockWeight = clockWeight.coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT),
         clockStretchX = clockStretchX.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         clockStretchY = clockStretchY.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
-        clockLook = "silver",
+        clockLook = clockLook.takeIf { it == "glass" || it == "silver" } ?: "glass",
         altClockStretchX = altClockStretchX.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         altClockStretchY = altClockStretchY.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         altClockWeight = altClockWeight.coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT),
@@ -186,7 +186,7 @@ data class LockScreenPreferences(
         private const val KEY_CLOCK_DEPTH = "clock_depth_v1"
         private const val KEY_WIDGET_KIND = "lock_widget_kind_v1"
         private const val KEY_CLOCK_WIDGET = "lock_clock_widget_v1"
-        private const val KEY_CLOCK_LOOK = "clock_look_v1"
+        private const val KEY_CLOCK_LOOK = "clock_look_v2"
         private const val KEY_ALT_STRETCH_X = "alt_clock_stretch_x_v1"
         private const val KEY_ALT_STRETCH_Y = "alt_clock_stretch_y_v1"
         private const val KEY_ALT_WEIGHT = "alt_clock_weight_v1"
@@ -264,7 +264,7 @@ data class LockScreenPreferences(
                 clockDepth = p.getBoolean(KEY_CLOCK_DEPTH, d.clockDepth),
                 lockWidgetKind = p.getString(KEY_WIDGET_KIND, d.lockWidgetKind) ?: d.lockWidgetKind,
                 clockWidget = p.getString(KEY_CLOCK_WIDGET, d.clockWidget) ?: d.clockWidget,
-                clockLook = "silver",
+                clockLook = p.getString(KEY_CLOCK_LOOK, d.clockLook) ?: d.clockLook,
                 altClockStretchX = p.getFloat(KEY_ALT_STRETCH_X, d.altClockStretchX),
                 altClockStretchY = p.getFloat(KEY_ALT_STRETCH_Y, d.altClockStretchY),
                 altClockWeight = p.getFloat(KEY_ALT_WEIGHT, d.altClockWeight),

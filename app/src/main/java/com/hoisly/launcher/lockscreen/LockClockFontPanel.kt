@@ -178,6 +178,25 @@ internal fun LockClockFontColorPanel(
                 }
             }
 
+            // Look of the digits: clear liquid glass (Kaca) or the polished silver relief.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("glass" to "Kaca", "silver" to "Silver").forEach { (id, label) ->
+                    val sel = id == look
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(white.copy(alpha = if (sel) 0.22f else 0.08f))
+                            .clickable { onLook(id) }
+                            .then(if (sel) Modifier.border(1.5.dp, white.copy(alpha = 0.75f), RoundedCornerShape(14.dp)) else Modifier),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, color = white, fontSize = 14.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
+                    }
+                }
+            }
+
             // Thickness of the digits.
             WeightSlider(weight, onWeightChange, onWeightDone)
 

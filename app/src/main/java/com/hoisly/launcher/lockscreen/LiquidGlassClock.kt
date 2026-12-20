@@ -28,8 +28,8 @@ import androidx.annotation.RequiresApi
 internal object LiquidClock {
     /** Lebar bevel = 1,05 % lebar kotak jam. */
     const val BEVEL_FRAC = 0.0105f
-    /** Sigma blur frosted = 0,65 % lebar kotak jam (ditambahkan di atas blur glass() yang sudah ada). */
-    const val FROST_FRAC = 0.0065f
+    /** Sigma blur frosted = 1,1 % lebar kotak jam (ditambahkan di atas blur glass() yang sudah ada). Di foto target isi digit tampak jauh lebih buram dari 0,65 %. */
+    const val FROST_FRAC = 0.011f
     const val REFRACTION_DP = 1.2f
     const val SLOPE_STEP = 2.0f
 

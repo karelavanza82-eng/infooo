@@ -103,8 +103,7 @@ fun GlassClock(
     /** true = the KLCK preset look (iOS 26 beta2 by Alan): pastel gradient colour + blur + a bright edge highlight. Only the lock-screen big clock sets this. */
     klck: Boolean = false,
 ) {
-    // The glass look is gone: the clock is always the polished silver one.
-    @Suppress("NAME_SHADOWING") val silver = true
+    // Two looks again: [silver] = polished silver relief, otherwise the clear liquid glass (glassV2 below).
     val solidOn = solid.isSpecified
     val prismalOn = (prismal || klck) && !aod && !solidOn && Build.VERSION.SDK_INT >= 33
     val glassLayer = rememberGraphicsLayer()
