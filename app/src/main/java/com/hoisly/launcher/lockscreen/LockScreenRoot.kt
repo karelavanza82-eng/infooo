@@ -868,10 +868,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         Box(
                             Modifier.fillMaxWidth().height(with(clockDensity) { maxOf(clockBaseHpx, clockSize.second).toDp() }).graphicsLayer {
                                 val t = musicT.value.coerceIn(0f, 1f)
-                                alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
-                                translationY = -72.dp.toPx() * t - 150.dp.toPx() * spreadValue()
-                                scaleX = 1f - 0.055f * t
-                                scaleY = 1f - 0.055f * t
+                                // v134: swiping the notifications up no longer makes the clock vanish: it shrinks UP (squeezed toward its top edge,
+                                // like the compressed clock of the reference photo) and stays visible. Only the music player still fades it.
+                                val sp = spreadValue().coerceIn(0f, 1f)
+                                val ease = sp * sp * (3f - 2f * sp)
+                                alpha = (1f - t) * (1f - 0.30f * ease)
+                                transformOrigin = TransformOrigin(0.5f, 0f)
+                                translationY = -72.dp.toPx() * t - 26.dp.toPx() * ease
+                                scaleX = (1f - 0.055f * t) * (1f - 0.10f * ease)
+                                scaleY = (1f - 0.055f * t) * (1f - 0.58f * ease)
                             },
                             contentAlignment = Alignment.TopCenter,
                         ) {
@@ -884,6 +889,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 tint = clockColor,
                                 weight = clockWeight,
                                 stretch = true,
+                                lite = dragBase != null && isVariableClockFont(clockFontRes),
                                 // Clock look chosen in the lock-screen editor: "glass" (Kaca preset) or "silver".
                                 silver = prefs.clockLook == "silver",
                                 klck = true,

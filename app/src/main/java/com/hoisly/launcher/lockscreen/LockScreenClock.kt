@@ -107,6 +107,8 @@ fun GlassClock(
     prismal: Boolean = true,
     /** true = the KLCK preset look (iOS 26 beta2 by Alan): pastel gradient colour + blur + a bright edge highlight. Only the lock-screen big clock sets this. */
     klck: Boolean = false,
+    /** v134: while the finger resizes the clock, draw only a cheap flat glass fill (no relief / height-map rebuild per frame) so the drag is smooth. The full glass returns on release. */
+    lite: Boolean = false,
 ) {
     // Two looks again: [silver] = polished silver relief, otherwise the clear liquid glass (glassV2 below).
     val solidOn = solid.isSpecified
@@ -191,6 +193,11 @@ fun GlassClock(
                     }
                     val dx = if (stretch) -bounds.left * scaleX else (size.width - bounds.width() * scaleX) / 2f - bounds.left * scaleX
                     val dy = -bounds.top * scaleY
+                    if (lite && !solidOn && !aod) {
+                        val litePath = Path(live.first).apply { transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) }) }.asComposePath()
+                        val liteInk = (custom ?: Color.White).copy(alpha = 0.90f)
+                        return@drawWithCache onDrawWithContent { drawPath(litePath, liteInk) }
+                    }
                     val pad = 18.dp.toPx().toInt()
                     val w = size.width.toInt().coerceAtLeast(1)
                     val h = size.height.toInt().coerceAtLeast(1)
@@ -548,9 +555,9 @@ private fun rememberClockTypeface(fontRes: Int): android.graphics.Typeface {
  * above 0 the outline is grown by a stroked copy of itself (union), below 0 it is eroded (difference), so the SAME
  * font is used and nothing but the boldness changes.
  */
-internal fun clockOutline(typeface: android.graphics.Typeface, text: String, weight: Float, newClock: Boolean = false, variation: String? = null): Pair<Path, RectF> {
+internal fun clockOutline(typeface: android.graphics.Typeface, text: String, weight: Float, newClock: Boolean = false, variation: String? = null, boxW: Float = 0f, boxH: Float = 0f): Pair<Path, RectF> {
     if (newClock) return ClockGlassRelief.outline(text, weight)
-    if (text.contains(':')) return LiquidClock.outline(typeface, text, weight, variation)
+    if (text.contains(':')) return LiquidClock.outline(typeface, text, weight, variation, boxW, boxH)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.typeface = typeface
         textSize = 1000f
@@ -558,6 +565,7 @@ internal fun clockOutline(typeface: android.graphics.Typeface, text: String, wei
     }
     val path = Path()
     paint.getTextPath(text, 0, text.length, 0f, 0f, path)
+    if (variation != null) LiquidClock.simplifyOverlaps(path)
     val w = weight.coerceIn(-1f, 1f)
     if (kotlin.math.abs(w) > 0.01f) {
         val half = if (w > 0f) w * CLOCK_BOLD_HALF_STROKE else -w * CLOCK_THIN_HALF_STROKE
@@ -654,7 +662,7 @@ internal class VarOutlineCache {
         val rk = listOf(typeface, text)
         if (rk != refKey) { refA0 = variableRefAspect(typeface, text); refKey = rk }
         val (wght, wdth) = fitVariableClock(typeface, text, boxW, boxH, refA0)
-        val out = clockOutline(typeface, text, weight, false, varSettings(wght, wdth))
+        val out = clockOutline(typeface, text, weight, false, varSettings(wght, wdth), boxW, boxH)
         key = k; value = out
         return out
     }

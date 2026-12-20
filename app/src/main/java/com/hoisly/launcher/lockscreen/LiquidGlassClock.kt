@@ -44,6 +44,35 @@ internal object LiquidClock {
     private const val DOT_Y1 = 0.2925f
     private const val DOT_Y2 = 0.7075f
 
+
+    /** Removes self-overlap of a glyph path (union with a copy of itself, shifted by a hair so Skia really runs the boolean op). */
+    internal fun simplifyOverlaps(path: Path) {
+        runCatching {
+            path.fillType = Path.FillType.WINDING
+            val copy = Path(path).apply { offset(0.001f, 0f) }
+            val u = Path(path)
+            if (u.op(copy, Path.Op.UNION)) { path.rewind(); path.addPath(u); path.fillType = Path.FillType.WINDING }
+        }
+    }
+
+    /** (left stem width, top bar height) of the digit 0 in [paint]'s current font instance, at text size 1000. 0 if it cannot be measured. */
+    internal fun zeroMetrics(paint: Paint): Pair<Float, Float> = runCatching {
+        val z = Path()
+        paint.getTextPath("0", 0, 1, 0f, 0f, z)
+        val b = RectF()
+        @Suppress("DEPRECATION")
+        z.computeBounds(b, true)
+        val cx = b.centerX(); val cy = b.centerY()
+        val stemStrip = Path().apply { addRect(b.left - 1f, cy - 1f, cx, cy + 1f, Path.Direction.CW) }
+        val barStrip = Path().apply { addRect(cx - 1f, b.top - 1f, cx + 1f, cy, Path.Direction.CW) }
+        val sp = Path(z); val bp = Path(z)
+        val sb = RectF(); val bb = RectF()
+        var stem = 0f; var bar = 0f
+        if (sp.op(stemStrip, Path.Op.INTERSECT)) { @Suppress("DEPRECATION") sp.computeBounds(sb, true); stem = sb.width() }
+        if (bp.op(barStrip, Path.Op.INTERSECT)) { @Suppress("DEPRECATION") bp.computeBounds(bb, true); bar = bb.height() }
+        stem to bar
+    }.getOrDefault(0f to 0f)
+
     private const val CLOCK_BOLD_HALF_STROKE = 13f
     private const val CLOCK_THIN_HALF_STROKE = 8f
 
@@ -51,7 +80,7 @@ internal object LiquidClock {
      * Bentuk jam: digit dari font (textSize 1000) + ':' diganti dua oval. Tanpa ':' hasilnya sama dengan jalur lama.
      * Ketebalan ([weight]) hanya mengubah digit.
      */
-    fun outline(typeface: android.graphics.Typeface, text: String, weight: Float, variation: String? = null): Pair<Path, RectF> {
+    fun outline(typeface: android.graphics.Typeface, text: String, weight: Float, variation: String? = null, boxW: Float = 0f, boxH: Float = 0f): Pair<Path, RectF> {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = 1000f; if (variation != null) fontVariationSettings = variation }
         val digits = Path()
         val colonX = ArrayList<Float>()
@@ -76,13 +105,42 @@ internal object LiquidClock {
             stroker.getFillPath(digits, ring)
             digits.op(ring, if (w > 0f) Path.Op.UNION else Path.Op.DIFFERENCE)
         }
+        // v134: variable fonts draw a digit from OVERLAPPING contours (stem over bowl). Drawn as is, the overlap leaves a nub / notch
+        // ("kroak") on 6, 9 and others, especially at the thin weights. Union the path with a copy of itself so it is one clean outline.
+        simplifyOverlaps(digits)
         val db = RectF()
         @Suppress("DEPRECATION")
         digits.computeBounds(db, true)
-        val out = Path(digits)
+        // Stem (left side of the 0) and top bar of the same font instance, in font units.
+        val (stem, bar) = zeroMetrics(paint)
+        var out = Path(digits)
+        var sx = 1f; var sy = 1f
+        if (boxW > 0f && boxH > 0f && db.width() > 0f && db.height() > 0f) { sx = boxW / db.width(); sy = boxH / db.height() }
+        // v134: when the clock is pulled to the limit even wdth 30 is wider than the box, so the digits are squeezed sideways: stems get
+        // thinner than the top/bottom bars (the "top and bottom look bigger" look). Take the extra bar thickness away again, vertically only.
+        if (variation != null && bar > 0f && sx < sy * 0.98f) {
+            val e = bar * (1f - sx / sy) / 2f
+            runCatching {
+                val up = Path(digits).apply { offset(0f, -e) }
+                val down = Path(digits).apply { offset(0f, e) }
+                val eroded = Path(up)
+                if (eroded.op(down, Path.Op.INTERSECT)) {
+                    val nb = RectF()
+                    @Suppress("DEPRECATION")
+                    eroded.computeBounds(nb, true)
+                    if (nb.width() > 1f && nb.height() > 1f) {
+                        eroded.transform(Matrix().apply { setRectToRect(nb, db, Matrix.ScaleToFit.FILL) })
+                        out = eroded
+                    }
+                }
+            }
+        }
         if (colonX.isNotEmpty() && db.width() > 0f && db.height() > 0f) {
-            val rx = DOT_W * db.width() / 2f
-            val ry = DOT_H * db.height() / 2f
+            // v134: the dots are ROUND on screen (diameter = stem thickness), whatever the box shape. They used to be a fraction of the ink
+            // width and height, which made them flat ovals in a wide box. The font-space radius is divided by the box scale to cancel the stretch.
+            val d = (if (stem > 0f) stem else DOT_H * db.height()) * 0.92f * (if (boxW > 0f) sx else 1f)
+            val rx = d / 2f / sx
+            val ry = d / 2f / sy
             for (cx in colonX) for (fy in floatArrayOf(DOT_Y1, DOT_Y2)) {
                 val cy = db.top + fy * db.height()
                 out.addOval(RectF(cx - rx, cy - ry, cx + rx, cy + ry), Path.Direction.CW)
