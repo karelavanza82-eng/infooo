@@ -237,7 +237,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
                 value = query,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = TextStyle(color = Tokens.TextPrimary, fontSize = 16.sp),
+                textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Tokens.TextPrimary, fontSize = 16.sp),
                 cursorBrush = SolidColor(LocalAccent.current.primary),
                 modifier = Modifier.fillMaxWidth(),
             )

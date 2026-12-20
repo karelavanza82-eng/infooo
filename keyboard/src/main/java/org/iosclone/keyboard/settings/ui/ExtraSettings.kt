@@ -376,7 +376,7 @@ fun ColorPickerDialog(title: String, initial: Int, onCancel: () -> Unit, onPick:
                     }
                 },
                 singleLine = true,
-                textStyle = TextStyle(color = text, fontSize = 15.sp, fontFamily = FontFamily.Monospace),
+                textStyle = TextStyle(color = text, fontSize = 15.sp, fontFamily = org.iosclone.keyboard.view.HoislyKbFonts.SfUiFamily),
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                     .background(if (dark) Color(0xFF2C2C2E) else Color(0xFFEFEFF4)).padding(10.dp).testTag("hex_field")
             )
@@ -702,7 +702,7 @@ fun LayoutTextEditor(title: String, initial: String, onCancel: () -> Unit, onSav
             BasicTextField(
                 value = value,
                 onValueChange = { value = it },
-                textStyle = TextStyle(color = text, fontSize = 15.sp, fontFamily = FontFamily.Monospace, lineHeight = 22.sp),
+                textStyle = TextStyle(color = text, fontSize = 15.sp, fontFamily = org.iosclone.keyboard.view.HoislyKbFonts.SfUiFamily, lineHeight = 22.sp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 260.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (dark) Color(0xFF2C2C2E) else Color(0xFFEFEFF4)).padding(10.dp).testTag("layout_text")
             )

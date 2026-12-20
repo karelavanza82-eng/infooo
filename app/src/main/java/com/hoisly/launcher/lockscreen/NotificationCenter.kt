@@ -1012,11 +1012,7 @@ private fun NotificationCenterContent(
     }
     var feedTopPx by remember { mutableFloatStateOf(0f) }
     val topInsetPx = statusBarTop
-    // v139: the list grows only up to just below the clock; cards slide "into" that line instead of passing over the digits.
-    val feedGrowPx = with(LocalDensity.current) {
-        val full = (feedTopPx - topInsetPx.toPx() - 4.dp.toPx()).coerceAtLeast(0f)
-        if (clockBounds.isEmpty) full else minOf(full, (feedTopPx - clockBounds.bottom - 10.dp.toPx()).coerceAtLeast(0f))
-    }
+    val feedGrowPx = with(LocalDensity.current) { (feedTopPx - topInsetPx.toPx() - 4.dp.toPx()).coerceAtLeast(0f) }
     LaunchedEffect(Unit) {
         while (true) {
             // Hours and minutes only: wake once a minute, on the minute (a per-second tick recomposed the whole sheet for nothing).
@@ -1098,9 +1094,9 @@ private fun NotificationCenterContent(
             Spacer(Modifier.height(((if (landscape) 0.dp else statusBarTop) + (if (landscape) 4.dp else 5.dp) + islandClearance + prefs.clockOffsetY.dp + with(fixDensity) { clockFix.toDp() }).coerceAtLeast(0.dp)))
             if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                 if (prefs.showDate) {
-                    Box(Modifier.onGloballyPositioned { dateBounds = it.boundsInRoot() }) { // v139: the date stays while the list spreads
+                    Box(Modifier.graphicsLayer(spreadFx).onGloballyPositioned { dateBounds = it.boundsInRoot() }) {
                         LockDate(
-                            dateText, fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_date),
+                            dateText, fontRes = R.font.ios_bold_tann,
                             lockColor = !(smithDate.enabled && smithDate.color != 0L),
                             defaultColor = if (smithDate.enabled) (if (smithDate.color != 0L) smithColor(smithDate.color) else Color.White).copy(alpha = smithDate.alpha) else Color.White.copy(alpha = 0.74f),
                             fontWeight = if (smithDate.enabled) (if (smithDate.bold) FontWeight.Bold else FontWeight.Normal) else null,
@@ -1113,7 +1109,7 @@ private fun NotificationCenterContent(
                     GlassClock(
                         clock.text,
                         prefs.clockBrightness,
-                        Modifier.fillMaxWidth().height(if (landscape) 96.dp else 124.dp).padding(vertical = 8.dp).then(clockModifier),
+                        Modifier.fillMaxWidth().height(if (landscape) 96.dp else 124.dp).padding(vertical = 8.dp).graphicsLayer(spreadFx).then(clockModifier),
                         fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock),
                         tint = ncClockColor,
                         weight = prefs.clockWeight,
@@ -1145,7 +1141,7 @@ private fun NotificationCenterContent(
                     // The subject box itself never moves or fades; only the clock inside it does. It stays visible while the notifications
                     // spread (no "&& spread < 0.01" any more), so the clock keeps passing behind the subject the whole way.
                     Box(Modifier.subjectInFront(if (prefs.clockDepth && !musicOn) subjectLayer else null, liftPx = { 0f }, visible = { subjectAlpha > 0f })) {
-                    Box(Modifier.fillMaxWidth().height(with(ncDensity) { maxOf(ncBaseH, ncSize.second).toDp() }), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.fillMaxWidth().height(with(ncDensity) { maxOf(ncBaseH, ncSize.second).toDp() }).graphicsLayer(spreadFx), contentAlignment = Alignment.TopCenter) {
                         GlassClock(
                             clock.text, prefs.clockBrightness,
                             Modifier.size(with(ncDensity) { ncSize.first.toDp() }, with(ncDensity) { ncSize.second.toDp() })
@@ -1156,12 +1152,6 @@ private fun NotificationCenterContent(
                             stretch = true,
                             silver = prefs.clockLook == "silver",
                             klck = true,
-                        )
-                        // v139: same user-made clock decoration as on the lock screen.
-                        val ncDecor = rememberClockDecor()
-                        if (ncDecor != null) SmithWidgetView(
-                            ncDecor, remember { LockLive() }, Modifier.matchParentSize(),
-                            unit = ncMaxWidth.value / SMITH_WIDE_DP,
                         )
                     }
                     }

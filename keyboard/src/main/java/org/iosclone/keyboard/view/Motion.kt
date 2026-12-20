@@ -22,7 +22,7 @@ object Motion {
     /** A duration in real milliseconds (0 when motion is off). */
     fun durationMs(ms: Long): Long = if (speed <= 0f) 0L else (ms / speed).toLong()
 
-    @Volatile var keyTypeface: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    @Volatile var keyTypeface: Typeface = HoislyKbFonts.sfUi()
         private set
     private var fontChoice = "system"
     @Volatile private var bundledBoldTypeface: Typeface? = null
@@ -47,7 +47,7 @@ object Motion {
     private val customCache = HashMap<String, Typeface>()
 
     fun typefaceFor(choice: String): Typeface = when {
-        choice.startsWith("custom:") -> custom(choice) ?: Typeface.create("sans-serif", Typeface.NORMAL)
+        choice.startsWith("custom:") -> custom(choice) ?: HoislyKbFonts.sfUi()
         else -> builtIn(choice)
     }
 
@@ -59,15 +59,10 @@ object Motion {
     }
 
     private fun builtIn(choice: String): Typeface = when (choice) {
-        "regular" -> Typeface.create("sans-serif", Typeface.NORMAL)
-        "light" -> Typeface.create("sans-serif-light", Typeface.NORMAL)
-        "medium" -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        "bold" -> Typeface.create("sans-serif", Typeface.BOLD)
-        "condensed" -> Typeface.create("sans-serif-condensed", Typeface.NORMAL)
-        "serif" -> Typeface.create("serif", Typeface.NORMAL)
-        "mono" -> Typeface.create("monospace", Typeface.NORMAL)
-        "rounded" -> Typeface.create("casual", Typeface.NORMAL)
-        else -> bundledBoldTypeface ?: Typeface.create("sans-serif", Typeface.NORMAL)
+        // v139: only the two Hoisly fonts; the old system-font choices map onto them.
+        "regular", "light", "medium", "bold" -> HoislyKbFonts.sfUi()
+        "condensed", "serif", "mono", "rounded" -> HoislyKbFonts.tann()
+        else -> bundledBoldTypeface ?: HoislyKbFonts.tann()
     }
 
     fun apply(animation: String, font: String) {

@@ -24,8 +24,8 @@ import org.iosclone.keyboard.theme.ThemeColors
  */
 class GlassUi(private val context: Context, var theme: ThemeColors) {
     val d = context.resources.displayMetrics.density
-    val semibold: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    val regular: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    val semibold: Typeface = org.iosclone.keyboard.view.HoislyKbFonts.tann(context)
+    val regular: Typeface = org.iosclone.keyboard.view.HoislyKbFonts.sfUi(context)
 
     fun dp(v: Float) = (v * d).toInt()
 

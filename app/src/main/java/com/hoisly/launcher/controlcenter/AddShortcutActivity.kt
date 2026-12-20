@@ -71,7 +71,7 @@ class AddShortcutActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val pickRecorder = intent.getBooleanExtra(EXTRA_RECORDER, false)
-        setContent { GlassScreen { Content(pickRecorder, onClose = { finish() }) } }
+        setContent { com.hoisly.launcher.ui.theme.HoislyFontScope { GlassScreen { Content(pickRecorder, onClose = { finish() }) }  }}
     }
 
     companion object {
@@ -137,7 +137,7 @@ private fun Content(pickRecorder: Boolean, onClose: () -> Unit) {
             Spacer(Modifier.size(10.dp))
             BasicTextField(
                 query, { query = it }, singleLine = true,
-                textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.White, fontSize = 16.sp),
                 cursorBrush = SolidColor(Color.White),
                 modifier = Modifier.weight(1f),
                 decorationBox = { inner ->

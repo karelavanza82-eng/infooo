@@ -129,7 +129,7 @@ private fun offsetLabel(now: Long, zone: ZoneId, local: ZoneId): String {
 /** An iOS-style analog dial: minute ticks, numerals 1–12, black hands, orange second hand. */
 @Composable
 private fun ClockDial(now: State<Long>, zone: ZoneId, measurer: TextMeasurer, seconds: Boolean, modifier: Modifier) {
-    val numeralStyle = remember { TextStyle(color = ClockInk, fontWeight = FontWeight.Medium) }
+    val numeralStyle = remember { TextStyle(color = ClockInk, fontWeight = FontWeight.Medium, fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.Tann) }
     Canvas(modifier) {
         val radius = size.minDimension / 2
         drawCircle(ClockFace, radius)

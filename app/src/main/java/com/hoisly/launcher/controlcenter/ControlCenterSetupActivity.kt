@@ -45,7 +45,7 @@ class ControlCenterSetupActivity : ComponentActivity() {
         applyDemoExtra(intent)
         try { Shizuku.addRequestPermissionResultListener(shizukuListener) } catch (_: Throwable) {}
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        setContent { IosStandalone { Screen(tick) } }
+        setContent { com.hoisly.launcher.ui.theme.HoislyFontScope { IosStandalone { Screen(tick) }  }}
     }
 
     // The setup screen is often already on top when the command arrives; handle it here too.

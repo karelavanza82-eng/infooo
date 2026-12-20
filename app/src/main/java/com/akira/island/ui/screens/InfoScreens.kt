@@ -429,7 +429,7 @@ private fun DumpScreen(title: String, intro: String, empty: String, items: List<
             }
             items.forEach { dump ->
                 Text(
-                    dump, color = Ui.Text, fontSize = 12.sp, lineHeight = 17.sp, fontFamily = FontFamily.Monospace,
+                    dump, color = Ui.Text, fontSize = 12.sp, lineHeight = 17.sp, fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi,
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Ui.Card).padding(16.dp),
                 )
             }

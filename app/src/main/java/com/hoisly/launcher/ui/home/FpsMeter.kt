@@ -65,7 +65,7 @@ fun FpsMeter() {
             color = color,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi,
             modifier = Modifier
                 .padding(top = 6.dp, end = 10.dp)
                 .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(10.dp))

@@ -160,7 +160,7 @@ class StatusBarView(context: Context) : View(context) {
     // Must be declared BEFORE the init block below: init -> applyPrefs() -> font() reads fontCache. Declared further
     // down it was still null at that point and the Status Bar settings screen (which builds a preview view) crashed.
     private val fontCache = HashMap<Int, Typeface>(4)
-    private val mediumBold: Typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+    private val mediumBold: Typeface = com.hoisly.launcher.ui.theme.HoislyTypefaces.sfUi(context)
 
     // Three independent layout sets (see StatusBarPreferences): the clock has its own, and the right-hand icons
     // use the normal set or the duo set. While the duo morph runs the two icon sets are blended with [duoBlend],
@@ -213,13 +213,13 @@ class StatusBarView(context: Context) : View(context) {
     private val batteryCutoutPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         color = Color.WHITE
-        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        typeface = com.hoisly.launcher.ui.theme.HoislyTypefaces.sfUi(context)
         xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
     }
     private val figmaTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         color = Color.WHITE
-        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        typeface = com.hoisly.launcher.ui.theme.HoislyTypefaces.sfUi(context)
     }
     private val slashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -265,12 +265,8 @@ class StatusBarView(context: Context) : View(context) {
         syncRightScale()
         clockScaleNow = if (duoT > 0.5f) value.clockDuoScale else value.clockScale
         clockPaint.textSize = cdp(Metrics.CLOCK_TEXT)
-        clockPaint.typeface = when (if (value.duoMode) value.clockDuoWeight else value.clockWeight) {
-            400 -> Typeface.create("sans-serif", Typeface.NORMAL)
-            500 -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            600 -> Typeface.create("sans-serif", Typeface.BOLD)
-            else -> Typeface.create("sans-serif", Typeface.BOLD)
-        }
+        // v139: one Hoisly font for every clock weight (SF UI Text Bold), never the phone's system font.
+        clockPaint.typeface = com.hoisly.launcher.ui.theme.HoislyTypefaces.sfUi(context)
         clockPaint.letterSpacing = -0.015f
         netPaint.textSize = u(Metrics.NET_TEXT)
         netPaint.typeface = font(600)
@@ -859,7 +855,7 @@ class StatusBarView(context: Context) : View(context) {
                 val t = cy - h / 2f
                 val layer = canvas.saveLayer(l - 1f, t - 1f, l + w + 1f, t + h + 1f, null)
                 canvas.drawRoundRect(l, t, l + w, t + h, h * 0.3f, h * 0.3f, shapePaint)
-                batteryCutoutPaint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                batteryCutoutPaint.typeface = com.hoisly.launcher.ui.theme.HoislyTypefaces.sfUi(context)
                 batteryCutoutPaint.textSize = h * 0.66f
                 batteryCutoutPaint.alpha = 255
                 batteryCutoutPaint.getTextBounds("VPN", 0, 3, bounds)
@@ -1749,19 +1745,14 @@ class StatusBarView(context: Context) : View(context) {
 
     /** Cached: loading a font resource inside onDraw ran on every frame and made scrolling stutter. */
     private val battery5Font: Typeface by lazy {
-        androidx.core.content.res.ResourcesCompat.getFont(context, R.font.ios_sf_bold) ?: Typeface.DEFAULT_BOLD
+        com.hoisly.launcher.ui.theme.HoislyTypefaces.sfUi(context)
     }
 
     private fun font(weight: Int): Typeface = fontCache.getOrPut(weight) { loadFont(weight) }
 
     private fun loadFont(weight: Int): Typeface {
-        val res = when {
-            weight >= 700 -> R.font.inter_bold
-            weight >= 600 -> R.font.inter_semibold
-            weight >= 500 -> R.font.inter_medium
-            else -> R.font.inter_regular
-        }
-        return ResourcesCompat.getFont(context, res) ?: Typeface.DEFAULT
+        // v139: every status bar weight uses SF UI Text Bold (Hoisly font).
+        return com.hoisly.launcher.ui.theme.HoislyTypefaces.sfUi(context)
     }
 
     /**

@@ -65,7 +65,7 @@ class KeyCustomizationActivity : ComponentActivity() {
         store = AppearanceStore(this)
         prefs = KeyboardPreferences(this)
         org.iosclone.keyboard.i18n.I18n.init(this)
-        setContent { IOSSettingsTheme { Screen() } }
+        setContent { org.iosclone.keyboard.view.HoislyKbFontScope { IOSSettingsTheme { Screen() } } }
     }
 
     /** Copies the picked image into app storage, downscaled to at most 256 px. */

@@ -75,7 +75,7 @@ internal fun SettingsTextField(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
-                textStyle = TextStyle(color = Color.White, fontSize = SettingsStyle.TitleSize),
+                textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.White, fontSize = SettingsStyle.TitleSize),
                 cursorBrush = SolidColor(LocalAccent.current.primary),
                 keyboardOptions = KeyboardOptions(imeAction = imeAction),
                 keyboardActions = KeyboardActions(onDone = { onDone() }, onSearch = { onDone() }),

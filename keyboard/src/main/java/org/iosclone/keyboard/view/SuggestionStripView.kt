@@ -82,7 +82,7 @@ class SuggestionStripView @JvmOverloads constructor(
     private val incognitoIcon: Drawable? by lazy { drawable("ic_t_incognito") }
     private var pressed: Int = NONE
     private val clipboardIcon: Drawable? = drawable("ic_clipboard")
-    private val regular: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    private val regular: Typeface = org.iosclone.keyboard.view.HoislyKbFonts.sfUi()
     private val emojiTypeface: Typeface? get() = EmojiTextView.getBundledTypeface(context)
 
     private fun drawable(name: String): Drawable? {
@@ -337,7 +337,7 @@ class SuggestionStripView @JvmOverloads constructor(
         textPaint.textSize = sizeSp * d
         textPaint.typeface = when {
             emoji -> emojiTypeface ?: Typeface.DEFAULT
-            bold -> Typeface.DEFAULT_BOLD
+            bold -> org.iosclone.keyboard.view.HoislyKbFonts.tann()
             else -> regular
         }
         val avail = area.width() - 10f * d

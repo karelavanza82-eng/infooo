@@ -50,7 +50,7 @@ class SettingsActivity : ComponentActivity() {
         }.isSuccess
         if (forwarded) { finish(); return }
         // Standalone fallback (the keyboard installed without the launcher).
-        setContent { MaterialTheme { EmojiSettings() } }
+        setContent { org.iosclone.keyboard.view.HoislyKbFontScope { MaterialTheme { EmojiSettings() } } }
     }
 }
 

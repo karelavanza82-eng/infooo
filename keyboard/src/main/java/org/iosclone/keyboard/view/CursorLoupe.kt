@@ -30,7 +30,7 @@ class CursorLoupe(private val density: Float) {
     /** Bounds of the capsule after the last draw (for tests). */
     val bounds = RectF()
 
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create("sans-serif", Typeface.NORMAL) }
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = HoislyKbFonts.sfUi() }
     private val caret = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clip = Path()
     private val glass = GlassBubble(density)

@@ -18,7 +18,7 @@ object HomeSetupPreviewRenderer {
         val height = 1440
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { typeface = com.hoisly.launcher.ui.theme.HoislyTypefaces.sfUi() }
         drawWallpaper(context, canvas, paint, width, height)
 
         val byKey = apps.associateBy { it.key }

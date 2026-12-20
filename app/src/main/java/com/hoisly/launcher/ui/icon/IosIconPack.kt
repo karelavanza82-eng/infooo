@@ -459,11 +459,11 @@ object IosIconPack {
             color = 0xFFFFFFFF.toInt()
             textAlign = Paint.Align.CENTER
         }
-        paint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        paint.typeface = com.hoisly.launcher.ui.theme.HoislyTypefaces.tann()
         paint.textSize = s * 0.15f
         paint.alpha = 215
         canvas.drawText(weekday, s / 2f, s * 0.33f, paint)
-        paint.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        paint.typeface = com.hoisly.launcher.ui.theme.HoislyTypefaces.tann()
         paint.textSize = s * 0.56f
         paint.alpha = 255
         canvas.drawText(day, s / 2f, s * 0.80f, paint)

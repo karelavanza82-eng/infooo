@@ -37,14 +37,8 @@ internal fun AodClockOnly(
         "bebas" -> R.font.lock_bebas
         else -> R.font.hoisly_lock_clock
     }
-    val dateFont = when (prefs.clockFont) {
-        "sf" -> R.font.lock_sf_ui
-        "rothe" -> R.font.lock_rothefight
-        "disclaimer" -> R.font.lock_disclaimer
-        "hy" -> R.font.lock_hywenhei
-        "antonio", "bebas" -> R.font.lock_sf_ui
-        else -> R.font.hoisly_lock_date
-    }
+    // v139: the date is plain text, so it always uses the Hoisly TANN font (only the clock digits follow the chosen clock face).
+    val dateFont = R.font.ios_bold_tann
     val clockHeight = if (prefs.clockStyle == "minimal") 124.dp
         else screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION
 

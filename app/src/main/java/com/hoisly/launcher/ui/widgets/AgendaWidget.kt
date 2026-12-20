@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.TextUnit
  */
 
 private val SfBold = FontFamily(Font(R.font.ios_bold_tann, FontWeight.Bold))
-private val SfRegular = FontFamily(Font(R.font.ios_sf_regular, FontWeight.Normal))
+private val SfRegular = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi
 private val WeekdayRed = Color(0xFFFF453A)
 private const val AGENDA_DAYS = 45
 

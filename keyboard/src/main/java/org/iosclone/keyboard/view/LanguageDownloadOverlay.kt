@@ -24,11 +24,11 @@ class LanguageDownloadOverlay(context: Context) : FrameLayout(context) {
     private val d = resources.displayMetrics.density
     private val card = LinearLayout(context)
     private val spinner = ActivityIndicator(context)
-    private val title = TextView(context)
-    private val subtitle = TextView(context)
+    private val title = TextView(context).apply { typeface = HoislyKbFonts.sfUi() }
+    private val subtitle = TextView(context).apply { typeface = HoislyKbFonts.sfUi() }
     private val buttons = LinearLayout(context)
-    private val retry = TextView(context)
-    private val back = TextView(context)
+    private val retry = TextView(context).apply { typeface = HoislyKbFonts.sfUi() }
+    private val back = TextView(context).apply { typeface = HoislyKbFonts.sfUi() }
 
     var onRetry: (() -> Unit)? = null
     var onUsePrevious: (() -> Unit)? = null
@@ -46,7 +46,7 @@ class LanguageDownloadOverlay(context: Context) : FrameLayout(context) {
         card.setPadding((22 * d).toInt(), (18 * d).toInt(), (22 * d).toInt(), (18 * d).toInt())
         card.addView(spinner, LinearLayout.LayoutParams((34 * d).toInt(), (34 * d).toInt()).apply { bottomMargin = (10 * d).toInt() })
         title.textSize = 17f
-        title.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        title.typeface = org.iosclone.keyboard.view.HoislyKbFonts.tann()
         title.gravity = Gravity.CENTER
         title.maxWidth = (300 * d).toInt()
         card.addView(title)
@@ -59,7 +59,7 @@ class LanguageDownloadOverlay(context: Context) : FrameLayout(context) {
         buttons.visibility = View.GONE
         for (b in listOf(retry, back)) {
             b.textSize = 15f
-            b.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            b.typeface = org.iosclone.keyboard.view.HoislyKbFonts.tann()
             b.gravity = Gravity.CENTER
             b.setPadding((16 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (8 * d).toInt())
             buttons.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = (6 * d).toInt(); marginEnd = (6 * d).toInt() })

@@ -213,7 +213,7 @@ class IOSKeyboardView @JvmOverloads constructor(
 
     private val shadowRect = RectF()
     private val tmpRect = RectF()
-    private val tagTypeface = Typeface.create("sans-serif-condensed", Typeface.NORMAL)
+    private val tagTypeface = org.iosclone.keyboard.view.HoislyKbFonts.sfUi()
 
     // Caches
     private val iconCache = HashMap<String, Drawable>()

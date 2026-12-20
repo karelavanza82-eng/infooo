@@ -294,7 +294,7 @@ fun SavePresetDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
                 value = name,
                 onValueChange = { name = it.take(40) },
                 singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = Tokens.TextPrimary, fontSize = 16.sp),
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Tokens.TextPrimary, fontSize = 16.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                 modifier = Modifier.fillMaxWidth().height(48.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.10f)).padding(horizontal = 18.dp),
                 decorationBox = { inner ->

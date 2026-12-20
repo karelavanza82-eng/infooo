@@ -104,8 +104,7 @@ data class WallpaperTint(val color: Int?)
 fun SettingsState.iconSpec(baseSizePx: Int, nightMode: Boolean, wallpaper: WallpaperTint?): IconSpec? {
     // Icon pack (APK) in auto mode: frosted glass in the wallpaper colour, followed live.
     val autoPack = packAuto && iconPackPackage != null &&
-        com.hoisly.launcher.ui.icon.IosIconPack.Variant.fromId(iconPackPackage) == null &&
-        com.hoisly.launcher.ui.icon.CuteIconPack.Theme.fromId(iconPackPackage) == null
+        com.hoisly.launcher.ui.icon.IosIconPack.Variant.fromId(iconPackPackage) == null
     val style = when (iconAppearance.effective(nightMode)) {
         IconAppearance.Dark -> IconStyle.Dark
         IconAppearance.Tinted -> {
@@ -121,8 +120,7 @@ fun SettingsState.iconSpec(baseSizePx: Int, nightMode: Boolean, wallpaper: Wallp
     // A manually selected Tinted appearance must recolour every third-party APK icon-pack
     // drawable too (including icons supplied by the pack and fallback app icons). The loader
     // applies this duotone after resolving the source drawable, so no app is skipped.
-    val externalPack = iconPackPackage != null && IosIconPack.Variant.fromId(iconPackPackage) == null &&
-        com.hoisly.launcher.ui.icon.CuteIconPack.Theme.fromId(iconPackPackage) == null
+    val externalPack = iconPackPackage != null && IosIconPack.Variant.fromId(iconPackPackage) == null
     // Icon colouring was removed: icon packs are always shown with their own colours.
     val packColor = PackColor.None
     // External icon-pack assets are colour-adjusted once, after source resolution in IconLoader.

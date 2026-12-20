@@ -84,9 +84,5 @@ internal object Hoisly3Layout {
     val PRAYER_WIDTH = 72.dp
 }
 
-/** SF (the iOS system font) in the three weights Hoisly 3 uses. */
-internal val Hoisly3Font = FontFamily(
-    Font(R.font.ios_sf_regular, FontWeight.Normal),
-    Font(R.font.ios_sf_medium, FontWeight.Medium),
-    Font(R.font.ios_sf_bold, FontWeight.Bold),
-)
+/** v139: Hoisly 3 text uses the SF UI Text Bold Hoisly font. */
+internal val Hoisly3Font: FontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi

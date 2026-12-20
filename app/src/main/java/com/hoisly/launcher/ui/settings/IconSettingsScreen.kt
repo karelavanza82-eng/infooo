@@ -165,8 +165,7 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
             }
         }
         // Colour of icons from an installed icon pack (APK): the pack's own art is fixed, so it is recoloured here.
-        if (settings.iconPackPackage != null && IosIconPack.Variant.fromId(settings.iconPackPackage) == null &&
-            com.hoisly.launcher.ui.icon.CuteIconPack.Theme.fromId(settings.iconPackPackage) == null) {
+        if (settings.iconPackPackage != null && IosIconPack.Variant.fromId(settings.iconPackPackage) == null) {
             item { SectionHeader("Warna icon pack") }
             item {
                 SettingsCard {
@@ -275,7 +274,6 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
 private fun iconPackName(context: android.content.Context, pack: String?): String {
     if (pack == null) return "Hoisly default"
     IosIconPack.Variant.fromId(pack)?.let { return it.title }
-    com.hoisly.launcher.ui.icon.CuteIconPack.Theme.fromId(pack)?.let { return it.title }
     return runCatching {
         context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(pack, 0)).toString()
     }.getOrDefault(pack)

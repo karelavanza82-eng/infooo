@@ -87,7 +87,7 @@ enum class LockPreset(val id: String, val label: String, val hint: String) {
     }
 }
 
-val LockSfFont = FontFamily(Font(R.font.lock_sf_ui))
+val LockSfFont: FontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi
 val LockRotheFont = FontFamily(Font(R.font.lock_rothefight))
 val LockDisclaimerFont = FontFamily(Font(R.font.lock_disclaimer))
 val LockHyFont = FontFamily(Font(R.font.lock_hywenhei))

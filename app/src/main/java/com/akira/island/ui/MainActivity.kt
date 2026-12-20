@@ -135,7 +135,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
-        setContent { IslandTheme { AppRoot(launcherSettingsRequest) } }
+        setContent { com.hoisly.launcher.ui.theme.HoislyFontScope { IslandTheme { AppRoot(launcherSettingsRequest) }  }}
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -14,6 +14,8 @@ import kotlinx.coroutines.launch
 class IslandApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        com.hoisly.launcher.ui.theme.HoislyTypefaces.init(this)
+        org.iosclone.keyboard.view.HoislyKbFonts.init(this)
         com.hoisly.launcher.controlcenter.A11yKeeper.ensure(this)
         SettingsRepo.init(this)
         com.akira.island.data.ExtrasRepo.init(this)

@@ -49,7 +49,7 @@ fun KindIcon(kind: WidgetKind, size: Dp) {
                 color = Color(0xFF1C1C1E),
                 fontSize = (size.value * 0.34f).sp,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                fontFamily = androidx.compose.ui.text.font.FontFamily(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)),
+                fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.Tann,
                 maxLines = 1,
             )
         }

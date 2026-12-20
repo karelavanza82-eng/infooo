@@ -154,7 +154,7 @@ class LockScreenActivity : ComponentActivity() {
         ScreenStateController.addListener(screenListener)
         if (intent?.getBooleanExtra(EXTRA_EDIT, false) == true) settingsSignal = 1
         pinSetup = pinSetupOf(intent)
-        setContent {
+        setContent { com.hoisly.launcher.ui.theme.HoislyFontScope {
             HoislyLockScreen(
                 actions = LockActions(
                     unlock = { requestSystemUnlock() },
@@ -170,7 +170,7 @@ class LockScreenActivity : ComponentActivity() {
                 // Back to Settings once the PIN was created, changed, removed or the pad was dismissed.
                 onPinSetupDone = { pinSetup = null; finishAndRemoveTask() },
             )
-        }
+         }}
     }
 
     private var pinSetup by mutableStateOf<PinSetupAction?>(null)

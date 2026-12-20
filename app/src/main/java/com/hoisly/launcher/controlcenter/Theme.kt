@@ -95,7 +95,7 @@ object Op {
     /** OxygenOS tile colour transition: 200 ms, PathInterpolator(0.33, 0, 0.67, 1). */
     val ColorEasing = CubicBezierEasing(0.33f, 0f, 0.67f, 1f)
 
-    // Pixel ships Google Sans; it is the closest system font to OnePlus Sans.
-    val Display: FontFamily = FontFamily(Typeface.create("google-sans", Typeface.NORMAL))
-    val Body: FontFamily = FontFamily(Typeface.create("google-sans-text", Typeface.NORMAL))
+    // v139: Hoisly fonts only (TANN for titles, SF UI Text for body), never the phone's system font.
+    val Display: FontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.Tann
+    val Body: FontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi
 }

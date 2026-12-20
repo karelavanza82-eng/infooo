@@ -74,7 +74,7 @@ class IOSContextMenu(
     private fun row(item: Item): View = TextView(context).apply {
         text = tr(item.title)
         textSize = 17f
-        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        typeface = org.iosclone.keyboard.view.HoislyKbFonts.sfUi()
         setTextColor(theme.textPrimary)
         gravity = Gravity.CENTER_VERTICAL
         val ph = (16 * d).toInt()

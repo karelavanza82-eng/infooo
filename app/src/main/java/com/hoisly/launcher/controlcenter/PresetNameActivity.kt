@@ -57,7 +57,7 @@ class PresetNameActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val renameId = intent.getStringExtra(EXTRA_RENAME_ID)
         val initial = intent.getStringExtra(EXTRA_INITIAL).orEmpty()
-        setContent { GlassScreen { Panel(renameId, initial) } }
+        setContent { com.hoisly.launcher.ui.theme.HoislyFontScope { GlassScreen { Panel(renameId, initial) }  }}
     }
 
     private fun submit(renameId: String?, name: String) {
@@ -105,7 +105,7 @@ class PresetNameActivity : ComponentActivity() {
                 }
                 BasicTextField(
                     field, { field = it },
-                    textStyle = TextStyle(color = Color.White, fontSize = 17.sp),
+                    textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.White, fontSize = 17.sp),
                     cursorBrush = SolidColor(Color.White),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),

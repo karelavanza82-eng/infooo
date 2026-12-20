@@ -48,7 +48,7 @@ import kotlinx.coroutines.launch
  * clock, font, widget, music and notification components.
  */
 @Composable
-fun LockScreenSettingsScreen(onBack: () -> Unit, onOpenSmith: () -> Unit = {}, onOpenStudio: () -> Unit = {}) {
+fun LockScreenSettingsScreen(onBack: () -> Unit, onOpenSmith: () -> Unit = {}) {
     val context = LocalContext.current
     LockScreenPreferences.init(context)
     val prefs by LockScreenPreferences.state.collectAsState()
@@ -97,24 +97,38 @@ fun LockScreenSettingsScreen(onBack: () -> Unit, onOpenSmith: () -> Unit = {}, o
     var pinEnabled by remember(pinTick) { mutableStateOf(HoislyPinSecurity.isEnabled(context)) }
     val hasPin = remember(pinTick) { HoislyPinSecurity.isConfigured(context) }
     SettingsPage(title = "Lock Screen", onBack = onBack) {
-        // v139: menu diringkas jadi 4 kelompok: Utama, Tampilan, Wallpaper, Keamanan.
         item {
-            SectionHeader("Utama")
             SettingsCard {
                 SwitchRow(
-                    title = "Lock Screen Hoisly",
-                    description = "Tampil saat layar menyala. Geser ke atas untuk membuka.",
+                    title = "Aktifkan Lock Screen Hoisly",
+                    description = "Tampil otomatis saat layar menyala. Setelah reboot, pastikan layanan Aksesibilitas Hoisly dan fitur ini tetap aktif.",
                     checked = prefs.enabled,
                     onCheckedChange = { v -> LockScreenPreferences.update(context) { it.copy(enabled = v) } },
                 )
+            }
+            SectionFooter("Geser ke atas atau ketuk cincin sidik jari untuk membuka.")
+        }
+        item {
+            SettingsCard {
                 SwitchRow(
-                    title = "AOD",
-                    description = "Ketuk 2 kali untuk masuk/keluar. Hanya hari, tanggal, dan jam, latar hitam.",
+                    title = "Aktifkan AOD",
+                    description = "Ketuk layar 2 kali pada Lockscreen Hiosly untuk masuk atau keluar dari AOD. Saat aktif, hanya hari, tanggal, bulan, dan jam yang terlihat.",
                     checked = prefs.aodEnabled,
                     onCheckedChange = { enabled ->
                         LockScreenPreferences.update(context) { it.copy(aodEnabled = enabled) }
                     },
                 )
+            }
+            SectionFooter("AOD menampilkan hari, tanggal, bulan, dan jam Hiosly saja dengan latar hitam total. Fitur ini dapat digunakan pada layar IPS maupun OLED.")
+        }
+        item {
+            SettingsCard {
+                NavRow(Icons.Rounded.Widgets, "Smith (widget & tanggal custom)", onClick = onOpenSmith)
+            }
+            SectionFooter("Buat widget layar kunci sesukamu (teks, emoji, cincin, bar, gambar) dan ubah tanggal jadi template sendiri dengan emoji.")
+        }
+        item {
+            SettingsCard {
                 NavRow(Icons.Rounded.PlayArrow, "Preview Lock Screen", onClick = {
                     val intent = Intent(context, LockScreenActivity::class.java)
                         .putExtra(LockScreenActivity.EXTRA_PREVIEW, true)
@@ -133,54 +147,57 @@ fun LockScreenSettingsScreen(onBack: () -> Unit, onOpenSmith: () -> Unit = {}, o
                     },
                 )
             }
-            SectionFooter("Status terakhir: $status\n\nKalau tidak muncul saat layar menyala, aktifkan izin di atas dan layanan Aksesibilitas Hoisly.")
+            SectionFooter("Status terakhir: $status\n\nKalau lockscreen tidak muncul saat layar menyala, aktifkan izin \"tampil di atas aplikasi lain\" dan pastikan layanan Aksesibilitas Hoisly menyala.")
         }
         item {
-            SectionHeader("Tampilan")
-            SettingsCard {
-                NavRow(Icons.Rounded.Image, "Studio Lockscreen (preview langsung)", onClick = onOpenStudio)
-                NavRow(Icons.Rounded.Widgets, "Smith: widget, tanggal & riasan jam", onClick = onOpenSmith)
-            }
-            SectionFooter("Bikin widget, tanggal, dan riasan jam (kalung, kuping kucing, stiker) dari nol.")
-        }
-        item {
-            SectionHeader("Wallpaper")
             SettingsCard {
                 NavRow(
                     Icons.Rounded.Image,
-                    "Wallpaper khusus Lock Screen",
+                    "Wallpaper lockscreen sendiri",
                     value = if (ownBusy) "Memproses…" else if (ownVersion > 0L) "Terpasang" else "Ikut sistem",
                     onClick = { if (!ownBusy) pickOwnWallpaper.launch("image/*") },
                 )
                 if (ownVersion > 0L) NavRow(
                     Icons.Rounded.Image,
-                    "Hapus wallpaper khusus",
+                    "Hapus wallpaper lockscreen sendiri",
                     onClick = { com.hoisly.launcher.lockscreen.LockScreenOwnWallpaper.remove(context); ownMessage = "Lockscreen kembali ikut wallpaper sistem." },
                 )
+            }
+            SectionFooter(
+                "Wallpaper khusus Lock Screen, terpisah dari Home Screen dan Notification Center." +
+                    if (ownMessage.isNotEmpty()) "\n\n$ownMessage" else "",
+            )
+        }
+        item {
+            SettingsCard {
                 NavRow(
                     Icons.Rounded.Image,
-                    "Pasang wallpaper ke Home + Lock Screen",
+                    "Pasang wallpaper",
                     value = if (installBusy) "Memproses…" else null,
                     onClick = { if (!installBusy) pickWallpaper.launch("image/*") },
                 )
             }
             SectionFooter(
-                "Wallpaper khusus hanya untuk Lock Screen. \"Pasang wallpaper\" memasang gambar yang sama ke Home dan Lock Screen." +
-                    (if (ownMessage.isNotEmpty()) "\n\n$ownMessage" else "") +
-                    (if (installMessage.isNotEmpty()) "\n\n$installMessage" else ""),
+                "Wallpaper dipasang ke Home Screen dan Lock Screen sekaligus dengan ukuran yang sama persis, " +
+                    "dan PNG depth lama otomatis dihapus." +
+                    if (installMessage.isNotEmpty()) "\n\n$installMessage" else "",
             )
         }
         item {
-            SectionHeader("Keamanan")
             SettingsCard {
+                androidx.compose.material3.Text(
+                    "Keamanan PIN Hoisly",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    fontWeight = FontWeight.SemiBold,
+                )
                 SwitchRow(
-                    title = "PIN Hoisly saat unlock",
+                    title = "Gunakan PIN saat unlock",
                     checked = pinEnabled,
                     onCheckedChange = { enabled ->
                         pinEnabled = enabled
                         HoislyPinSecurity.setEnabled(context, enabled)
                     },
-                    description = "OFF melewati PIN. PIN tetap tersimpan.",
+                    description = "OFF melewati PIN Hoisly. PIN tersimpan dan bisa digunakan lagi saat ON.",
                 )
                 NavRow(Icons.Rounded.Lock, if (hasPin) "Ganti PIN" else "Atur PIN", onClick = {
                     context.startActivity(
@@ -191,15 +208,19 @@ fun LockScreenSettingsScreen(onBack: () -> Unit, onOpenSmith: () -> Unit = {}, o
                 })
                 if (hasPin) {
                     NavRow(Icons.Rounded.Refresh, "Reset / hapus PIN", onClick = {
-                        context.startActivity(
-                            Intent(context, LockScreenActivity::class.java)
-                                .putExtra(LockScreenActivity.EXTRA_PIN_SETUP, "Reset")
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    })
+                    context.startActivity(
+                        Intent(context, LockScreenActivity::class.java)
+                            .putExtra(LockScreenActivity.EXTRA_PIN_SETUP, "Reset")
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                })
                 }
             }
-            SectionFooter("Ganti dan reset PIN meminta PIN lama. Ini hanya PIN internal Hoisly, bukan keamanan layar kunci Android.")
+            SectionFooter("Ganti PIN memerlukan PIN lama. Reset akan menghapus PIN Hoisly setelah PIN lama diverifikasi. Sakelar ON/OFF hanya mengatur PIN internal Hoisly, bukan keamanan layar kunci Android.")
         }
+
     }
+
+
 }
+

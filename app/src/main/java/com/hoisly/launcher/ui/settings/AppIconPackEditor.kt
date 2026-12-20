@@ -192,7 +192,7 @@ fun AppIconPackEditor(app: AppInfo, onReset: (() -> Unit)?, onDismiss: () -> Uni
                                     if (query.isEmpty()) Text("Cari ikon…", color = Color.White.copy(alpha = 0.6f), fontSize = 15.sp)
                                     BasicTextField(
                                         value = query, onValueChange = { query = it }, singleLine = true,
-                                        textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
+                                        textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.White, fontSize = 15.sp),
                                         cursorBrush = SolidColor(Color.White),
                                         modifier = Modifier.fillMaxWidth(),
                                     )

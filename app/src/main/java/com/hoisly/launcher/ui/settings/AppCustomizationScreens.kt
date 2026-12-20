@@ -222,7 +222,7 @@ private fun RenameDialog(originalLabel: String, currentLabel: String, onDismiss:
                     value = text,
                     onValueChange = { text = it },
                     singleLine = true,
-                    textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                    textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.White, fontSize = 16.sp),
                     cursorBrush = SolidColor(LocalAccent.current.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onSave(text.text) }),

@@ -51,13 +51,13 @@ class TranslatePanelView(context: Context, private var theme: ThemeColors) : Lin
     private val fromPill = LinearLayout(context)
     private val toPill = LinearLayout(context)
     private val card = LinearLayout(context)
-    private val sourceTv = TextView(context)
+    private val sourceTv = TextView(context).apply { typeface = HoislyKbFonts.sfUi() }
     private val resultRow = LinearLayout(context)
-    private val resultTv = TextView(context)
+    private val resultTv = TextView(context).apply { typeface = HoislyKbFonts.sfUi() }
     private val spinner = ProgressBar(context, null, android.R.attr.progressBarStyleSmall)
     private val insertBtn = ImageView(context)
     private val divider = View(context)
-    private val pastePill = TextView(context)
+    private val pastePill = TextView(context).apply { typeface = HoislyKbFonts.sfUi() }
     private val resultScroll = android.widget.ScrollView(context)
 
     private val source = StringBuilder()
@@ -82,7 +82,7 @@ class TranslatePanelView(context: Context, private var theme: ThemeColors) : Lin
         header.orientation = HORIZONTAL
         header.gravity = Gravity.CENTER_VERTICAL
         header.addView(fromPill)
-        header.addView(TextView(context).apply {
+        header.addView(TextView(context).apply { typeface = HoislyKbFonts.sfUi();
             text = "⇄"; textSize = 16f; gravity = Gravity.CENTER
             layoutParams = LayoutParams(ui.dp(34f), ui.dp(30f))
             contentDescription = tr("Swap languages")

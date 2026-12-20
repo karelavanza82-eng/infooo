@@ -158,7 +158,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
         icons = iconLoader
         this.iconSizePx = iconSizePx
 
-        setContent {
+        setContent { com.hoisly.launcher.ui.theme.HoislyFontScope {
             val glass by vm.glass.collectAsStateWithLifecycle()
             val settings by vm.settings.state.collectAsStateWithLifecycle()
             val editMode by vm.editMode.collectAsStateWithLifecycle()
@@ -203,7 +203,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
                     HomeScreen(vm, actions = this@MainActivity)
                 }
             }
-        }
+         }}
         WallpaperManager.getInstance(this)
             .addOnColorsChangedListener(wallpaperListener, Handler(Looper.getMainLooper()))
         trackTilt()

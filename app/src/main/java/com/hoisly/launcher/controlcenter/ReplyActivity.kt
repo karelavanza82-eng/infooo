@@ -64,11 +64,11 @@ class ReplyActivity : ComponentActivity() {
             return
         }
         val item = NotifListener.items.value.flatMap { listOf(it) + it.children }.firstOrNull { it.key == key }
-        setContent {
+        setContent { com.hoisly.launcher.ui.theme.HoislyFontScope {
             CompositionLocalProvider(LocalPalette provides ShadePalette.from(this)) {
                 Panel(item, action, input)
             }
-        }
+         }}
     }
 
     private fun send(action: Notification.Action, input: RemoteInput, text: String) {
@@ -113,7 +113,7 @@ class ReplyActivity : ComponentActivity() {
                 Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     BasicTextField(
                         text, { text = it },
-                        textStyle = TextStyle(color = P.text, fontSize = 16.sp),
+                        textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = P.text, fontSize = 16.sp),
                         cursorBrush = SolidColor(P.text),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { if (text.isNotBlank()) send(action, input, text) }),

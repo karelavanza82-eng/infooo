@@ -263,13 +263,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     }
     var feedTopPx by remember { mutableFloatStateOf(0f) }
     val topInsetPx = WindowInsets.systemBars.getTop(LocalDensity.current)
-    // v139: the notification list may only grow up to just BELOW the clock (never over it). Cards that scroll past that line
-    // slide "into" it (shrink + fade, see LockFeed) instead of passing over the digits.
-    val feedGrowPx = run {
-        val full = (feedTopPx - topInsetPx - with(LocalDensity.current) { 4.dp.toPx() }).coerceAtLeast(0f)
-        if (clockBounds.isEmpty) full
-        else minOf(full, (feedTopPx - clockBounds.bottom - with(LocalDensity.current) { 10.dp.toPx() }).coerceAtLeast(0f))
-    }
+    val feedGrowPx = (feedTopPx - topInsetPx - with(LocalDensity.current) { 4.dp.toPx() }).coerceAtLeast(0f)
     var musicFull by remember { mutableStateOf(false) }
     // Musik: 0 = kapsul di bawah (bawaan), 1 = kartu di atas notifikasi.
     val musicCard = remember { MusicCardState() }
@@ -788,14 +782,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     if (prefs.showDate) {
                         LockDate(if (h3) h3DateText else dateText, modifier = Modifier.graphicsLayer {
                             val t = musicT.value.coerceIn(0f, 1f)
-                            // v139: the date stays put while the notifications are spread (only the music player moves it).
-                            alpha = (1f - t)
-                            translationY = -36.dp.toPx() * t
+                            alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
+                            translationY = -36.dp.toPx() * t - (if (feedGrowPx > 0f) feedGrowPx else 150.dp.toPx()) * spreadValue()
                             scaleX = 1f - 0.035f * t
                             scaleY = 1f - 0.035f * t
                         }.onGloballyPositioned { c ->
                             val r = c.boundsInRoot(); if (r != dateBounds) dateBounds = r
-                        }, fontRes = if (h3) R.font.ios_sf_bold else R.font.ios_bold_tann,
+                        }, fontRes = if (h3) R.font.sfui_text_bold else R.font.ios_bold_tann,
                         colorId = if (h3) LOCK_H3_DATE_COLOR_ID else LOCK_DATE_COLOR_ID,
                         lockColor = !(smithDate.enabled && smithDate.color != 0L),
                         defaultColor = if (smithDate.enabled) (if (smithDate.color != 0L) smithColor(smithDate.color) else Color.White).copy(alpha = smithDate.alpha)
@@ -840,8 +833,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                     }
                                     .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
                             )
-                            val stackDecor = rememberClockDecor()
-                            if (stackDecor != null) SmithWidgetView(stackDecor, remember { LockLive() }, Modifier.matchParentSize(), unit = screenWidthDp.value / SMITH_WIDE_DP)
                         }
                         // Hoisly 2: the slot widgets sit on the right, next to the stacked clock (a text widget on top, two round ones below).
                         LockWidgetSlots(
@@ -854,14 +845,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         )
                         }
                     } else if (!h3 && prefs.clockStyle == "minimal") {
-                        Box {
                         GlassClock(
                             clock.text,
                             prefs.clockBrightness,
                             Modifier.fillMaxWidth().height(124.dp).padding(vertical = 8.dp).graphicsLayer {
                                 val t = musicT.value.coerceIn(0f, 1f)
-                                alpha = (1f - t)
-                                translationY = -54.dp.toPx() * t
+                                alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
+                                translationY = -54.dp.toPx() * t - 150.dp.toPx() * spreadValue()
                                 scaleX = 1f - 0.045f * t
                                 scaleY = 1f - 0.045f * t
                             }
@@ -877,9 +867,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             },
                             tint = lockClockTint(prefs.clockTint),
                         )
-                        val minDecor = rememberClockDecor()
-                        if (minDecor != null) SmithWidgetView(minDecor, remember { LockLive() }, Modifier.matchParentSize(), unit = screenWidthDp.value / SMITH_WIDE_DP)
-                        }
                     } else {
                         // The slot keeps the old height (so everything below stays where it was) and only grows when the clock does.
                         Box(Modifier.subjectInFront(
@@ -896,16 +883,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         Box(
                             Modifier.fillMaxWidth().height(with(clockDensity) { maxOf(clockBaseHpx, clockSize.second).toDp() }).graphicsLayer {
                                 val t = musicT.value.coerceIn(0f, 1f)
-                                // v134: swiping the notifications up no longer makes the clock vanish: it shrinks UP (squeezed toward its top edge,
-                                // like the compressed clock of the reference photo) and stays visible. Only the music player still fades it.
+                                // v139: the clock is NOT squeezed any more. When the notification list is swiped up the clock keeps its exact
+                                // size and shape and rides UP together with the list (same distance the list rises), then fades out cleanly.
                                 val sp = spreadValue().coerceIn(0f, 1f)
-                                // v139: the clock no longer shrinks or fades when the notifications spread; the list stops below it instead.
-                                val ease = 0f * sp
-                                alpha = (1f - t) * (1f - 0.30f * ease)
+                                val riseDistance = if (feedGrowPx > 0f) feedGrowPx else 150.dp.toPx()
+                                alpha = (1f - t) * (1f - sp * 1.35f).coerceIn(0f, 1f)
                                 transformOrigin = TransformOrigin(0.5f, 0f)
-                                translationY = -72.dp.toPx() * t - 26.dp.toPx() * ease
-                                scaleX = (1f - 0.055f * t) * (1f - 0.10f * ease)
-                                scaleY = (1f - 0.055f * t) * (1f - 0.58f * ease)
+                                translationY = -72.dp.toPx() * t - riseDistance * sp
+                                scaleX = 1f - 0.055f * t
+                                scaleY = 1f - 0.055f * t
                             },
                             contentAlignment = Alignment.TopCenter,
                         ) {
@@ -924,12 +910,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 klck = true,
                                 // Hoisly 3: flat red digits, nothing of the glass.
                                 solid = if (h3) clockColor else Color.Unspecified,
-                            )
-                            // v139: the user's own clock decoration (necklace, cat ears, bow ...), built in Pengaturan > Smith > Riasan jam.
-                            val clockDecor = rememberClockDecor()
-                            if (clockDecor != null) SmithWidgetView(
-                                clockDecor, remember { LockLive() }, Modifier.matchParentSize(),
-                                unit = screenWidthDp.value / SMITH_WIDE_DP,
                             )
                         }
                         }

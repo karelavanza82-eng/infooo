@@ -108,7 +108,7 @@ fun WeatherSettingsScreen(onBack: () -> Unit) {
                             value = query,
                             onValueChange = { query = it },
                             singleLine = true,
-                            textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                            textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.White, fontSize = 16.sp),
                             cursorBrush = SolidColor(LocalAccent.current.primary),
                             modifier = Modifier.fillMaxWidth(),
                         )

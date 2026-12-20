@@ -373,7 +373,7 @@ class IslandService : ShadeService() {
         backdropClosed = false
         val compose = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-            setContent {
+            setContent { com.hoisly.launcher.ui.theme.HoislyFontScope {
                 IslandTheme {
                     LangScope {
                         // «У камеры» в альбомной ориентации: остров повёрнут к краю с камерой, как будто экран не поворачивали
@@ -397,7 +397,7 @@ class IslandService : ShadeService() {
                         }
                     }
                 }
-            }
+             }}
         }
         val drawRoot = object : FrameLayout(this) {
             // Пока вводят ответ, окно острова в фокусе и «Назад» приходит сюда: закрываем ввод, а не глотаем жест

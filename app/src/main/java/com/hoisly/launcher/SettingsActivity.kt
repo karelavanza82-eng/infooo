@@ -90,7 +90,7 @@ class SettingsActivity : ComponentActivity(), SettingsActions {
             else -> null
         }
 
-        setContent {
+        setContent { com.hoisly.launcher.ui.theme.HoislyFontScope {
             val settings by vm.settings.state.collectAsStateWithLifecycle()
             val glass by vm.glass.collectAsStateWithLifecycle()
             val wallpaperVersion = com.hoisly.launcher.ui.glass.rememberWallpaperVersion()
@@ -113,7 +113,7 @@ class SettingsActivity : ComponentActivity(), SettingsActions {
                     }
                 }
             }
-        }
+         }}
     }
 
     override fun onResume() {

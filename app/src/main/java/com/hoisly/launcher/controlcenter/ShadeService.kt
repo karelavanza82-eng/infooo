@@ -482,13 +482,13 @@ open class ShadeService : AccessibilityService(), TileHost {
         owner.attach(shadeRoot)
         val compose = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindowOrReleasedFromPool)
-            setContent {
+            setContent { com.hoisly.launcher.ui.theme.HoislyFontScope {
                 ShadePanel(
                     controller = controller,
                     tiles = tiles,
                     host = this@ShadeService,
                 )
-            }
+             }}
         }
         shadeRoot.addView(compose, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         shadeRoot.visibility = View.GONE
@@ -1162,7 +1162,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         owner.attach(switcherRoot)
         val compose = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindowOrReleasedFromPool)
-            setContent {
+            setContent { com.hoisly.launcher.ui.theme.HoislyFontScope {
                 RecentsSwitcher(
                     state = switcherState,
                     onOpen = ::openTask,
@@ -1185,7 +1185,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                     onClose = { hideSwitcher() },
                     onHidden = ::finishHidingSwitcher,
                 )
-            }
+             }}
         }
         switcherRoot.addView(compose, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         switcherRoot.visibility = View.GONE
@@ -1230,7 +1230,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         owner.attach(root)
         val compose = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindowOrReleasedFromPool)
-            setContent { com.hoisly.launcher.ui.home.LaunchFxLayer() }
+            setContent { com.hoisly.launcher.ui.theme.HoislyFontScope { com.hoisly.launcher.ui.home.LaunchFxLayer()  }}
         }
         root.addView(compose, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         val params = baseParams(
@@ -1384,7 +1384,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         owner.attach(ncRoot)
         val compose = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindowOrReleasedFromPool)
-            setContent {
+            setContent { com.hoisly.launcher.ui.theme.HoislyFontScope {
                 val nc by NotificationCenterPreferences.state.collectAsState()
                 val lock by LockScreenPreferences.state.collectAsState()
                 NotificationCenterHost(
@@ -1393,7 +1393,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                     handleBack = false, // not an Activity: the window's own key handler above closes it
                     overlayMode = true,
                 )
-            }
+             }}
         }
         ncRoot.addView(compose, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         ncRoot.visibility = View.GONE

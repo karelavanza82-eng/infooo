@@ -347,7 +347,7 @@ private fun NameField(value: String, cursor: Color, onChange: (String) -> Unit) 
         value = value,
         onValueChange = { onChange(it.take(40)) },
         singleLine = true,
-        textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+        textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.White, fontSize = 16.sp),
         cursorBrush = SolidColor(cursor),
         modifier = Modifier.fillMaxWidth().height(50.dp).glass(CircleShape).padding(horizontal = 20.dp),
         decorationBox = { inner ->

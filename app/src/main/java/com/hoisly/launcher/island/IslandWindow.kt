@@ -143,7 +143,7 @@ internal class IslandWindow(
             setViewTreeLifecycleOwner(lifecycle)
             setViewTreeSavedStateRegistryOwner(lifecycle)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent { IslandContent(render, geometry, blur.supported, actions, ::resize, ::glass, ::exited) }
+            setContent { com.hoisly.launcher.ui.theme.HoislyFontScope { IslandContent(render, geometry, blur.supported, actions, ::resize, ::glass, ::exited)  }}
         }
         val size = drawingSize()
         val layout = overlay(size, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE).apply {

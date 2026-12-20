@@ -167,7 +167,7 @@ class PermissionsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
+        setContent { com.hoisly.launcher.ui.theme.HoislyFontScope {
             IosStandalone {
                 val tick = refresh
                 SettingsPage(title = "Perizinan", onBack = { finish() }) {
@@ -190,6 +190,6 @@ class PermissionsActivity : ComponentActivity() {
                     }
                 }
             }
-        }
+         }}
     }
 }

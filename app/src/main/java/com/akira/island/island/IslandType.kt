@@ -54,7 +54,7 @@ object IslandType {
             family = when (s.islandFont) {
                 IslandFont.INTER -> Inter
                 // Шрифт системы — тот, что выбран в настройках телефона (у многих оболочек — свой)
-                IslandFont.SYSTEM -> FontFamily.Default
+                IslandFont.SYSTEM -> com.hoisly.launcher.ui.theme.HoislyFonts.Tann
                 IslandFont.CUSTOM -> customFamily(context, s.customFontFile) ?: Inter
             }
         }

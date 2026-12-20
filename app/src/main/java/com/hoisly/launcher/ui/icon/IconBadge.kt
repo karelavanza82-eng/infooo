@@ -189,7 +189,7 @@ private class BadgeNode(private var count: Long, private var dot: Boolean, priva
 private val BadgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     color = Tokens.BadgeText.toArgb()
     textAlign = Paint.Align.CENTER
-    typeface = Typeface.create(Typeface.DEFAULT, BADGE_FONT_WEIGHT, false)
+    typeface = com.hoisly.launcher.ui.theme.HoislyTypefaces.tann()
 }
 
 private const val BADGE_FONT_WEIGHT = Typeface.BOLD

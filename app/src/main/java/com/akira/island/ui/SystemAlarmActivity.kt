@@ -12,7 +12,7 @@ import com.akira.island.core.tr
 internal class SystemAlarmActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
+        setContent { com.hoisly.launcher.ui.theme.HoislyFontScope {
             IslandTheme {
                 var failure by remember { mutableStateOf<String?>(null) }
                 SystemAlarmDialog(onDismiss = { finish() }, error = failure, onConfirm = { request ->
@@ -23,6 +23,6 @@ internal class SystemAlarmActivity : ComponentActivity() {
                     }
                 })
             }
-        }
+         }}
     }
 }

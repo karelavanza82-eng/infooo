@@ -69,7 +69,7 @@ import androidx.compose.runtime.setValue
 import java.nio.ByteBuffer
 
 /** SF Pro Rounded Semibold — the date / label font of the "PRESET V11 iOS GLASS" KLCK preset. */
-val LockRoundedFont = FontFamily(Font(R.font.hoisly_lock_date))
+val LockRoundedFont: FontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.Tann
 
 /** Glass source reserved for the lock-screen clock digits; when set it wins over [com.hoisly.launcher.ui.glass.LocalGlassSource] (see HOISLY-CLOCK-STICKY-GLASS). */
 internal val LocalClockGlassSource = androidx.compose.runtime.staticCompositionLocalOf<com.hoisly.launcher.ui.glass.GlassSource?> { null }

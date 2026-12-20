@@ -40,7 +40,7 @@ object QrCodec {
         val bmp = Bitmap.createBitmap(cell * columns, header + cell * rows, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.WHITE)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 30f; isFakeBoldText = true }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 30f; typeface = com.hoisly.launcher.ui.theme.HoislyTypefaces.sfUi() }
         canvas.drawText("HOISLY  •  $title  •  ${frames.size} QR - scan semua", 18f, 62f, paint)
         frames.forEachIndexed { i, f ->
             val q = render(f, cell - 24)

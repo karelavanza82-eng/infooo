@@ -141,7 +141,7 @@ class EmojiPickerView @JvmOverloads constructor(
         // 2. Section title + emoji grid (horizontal, like iOS)
         sectionTitle = TextView(context).apply {
             textSize = 11.5f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            typeface = org.iosclone.keyboard.view.HoislyKbFonts.tann()
             letterSpacing = 0.02f
             maxLines = 1
             setPadding((12 * d).toInt(), 0, (12 * d).toInt(), (2 * d).toInt())
@@ -189,7 +189,7 @@ class EmojiPickerView @JvmOverloads constructor(
             text = tr("ABC")
             textSize = 15f
             gravity = Gravity.CENTER
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            typeface = org.iosclone.keyboard.view.HoislyKbFonts.tann()
             layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT)
             setPadding((8 * d).toInt(), 0, (8 * d).toInt(), 0)
             setOnClickListener { onBackToAlphaClicked?.invoke() }
@@ -529,7 +529,7 @@ class EmojiPickerView @JvmOverloads constructor(
             val larpText = TextView(context).apply {
                 text = tr("🍎 Larp? (iOS Sticker)")
                 textSize = 14f
-                typeface = Typeface.DEFAULT_BOLD
+                typeface = org.iosclone.keyboard.view.HoislyKbFonts.tann()
                 setTextColor(currentTheme.returnKeyText)
             }
             larpBtn.addView(larpText)
@@ -568,7 +568,7 @@ class EmojiPickerView @JvmOverloads constructor(
             val applyText = TextView(context).apply {
                 text = tr("🚀 Auto-Apply iOS Emojis ($shortBrand)")
                 textSize = 14f
-                typeface = Typeface.DEFAULT_BOLD
+                typeface = org.iosclone.keyboard.view.HoislyKbFonts.tann()
                 setTextColor(currentTheme.returnKeyText)
             }
             applyBtn.addView(applyText)

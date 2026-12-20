@@ -262,7 +262,7 @@ private fun FolderTitle(
         value = name,
         onValueChange = onNameChange,
         singleLine = true,
-        textStyle = style,
+        textStyle = style.copy(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi),
         cursorBrush = SolidColor(LocalAccent.current.primary),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
@@ -275,6 +275,7 @@ private fun FolderTitle(
 }
 
 internal fun folderTitleStyle(scale: Float): TextStyle = TextStyle(
+    fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi,
     color = Tokens.TextPrimary,
     fontSize = Tokens.FolderTitleSize * scale,
     fontWeight = FontWeight.Normal,

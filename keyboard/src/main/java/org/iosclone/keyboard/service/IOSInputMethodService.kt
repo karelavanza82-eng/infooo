@@ -176,6 +176,7 @@ class IOSInputMethodService : InputMethodService(), KeyboardActionListener {
 
     override fun onCreate() {
         super.onCreate()
+        org.iosclone.keyboard.view.HoislyKbFonts.init(this)
         running = java.lang.ref.WeakReference(this)
         org.iosclone.keyboard.view.Motion.fontDir = org.iosclone.keyboard.settings.CustomFonts.dir(this)
         org.iosclone.keyboard.view.Motion.installBundledFont(this)
