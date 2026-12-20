@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
 
@@ -78,7 +79,7 @@ internal fun Modifier.liquidGlassEdge(shape: Shape, strength: Float = 1f): Modif
     onDrawWithContent {
         drawContent()
         // Stroke along the outline, half of it inside (same as GlassTileView's inset round rect).
-        androidx.compose.ui.graphics.drawscope.withTransform({
+        withTransform({
             val sx = ((size.width - 2f * inset) / size.width).coerceAtLeast(0.01f)
             val sy = ((size.height - 2f * inset) / size.height).coerceAtLeast(0.01f)
             scale(sx, sy, pivot = Offset(size.width / 2f, size.height / 2f))
