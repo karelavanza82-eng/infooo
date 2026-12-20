@@ -76,7 +76,9 @@ internal fun LockPresetThumb(
         // The widgets of THIS preset, with live data: the same slots and the same drawing the real lock screen uses.
         val context = LocalContext.current
         val slots = remember(preset) { LockWidgetSlotsPrefs.read(context, preset.id) }
-        val live = rememberLockLive(slots.map { it.kind }.toSet())
+        remember(context) { SmithStore.init(context) }
+        val smithDesigns by SmithStore.designs.collectAsState()
+        val live = rememberLockLive(remember(slots, smithDesigns) { lockLiveKinds(context, slots) })
         when (preset) {
             LockPreset.HOISLY_2 -> StackedThumb(clock, w, h, p, dateY, subject, slots, live)
             LockPreset.HOISLY_3 -> Hoisly3Thumb(clock, w, h, p, subject, slots, live)

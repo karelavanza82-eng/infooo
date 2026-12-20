@@ -1025,9 +1025,12 @@ private fun NotificationCenterContent(
     LaunchedEffect(Unit) { WidgetColors.load(context) }
 
     val clock = remember(currentTime.hour, currentTime.minute, prefs.is24Hour) { clockParts(currentTime.hour, currentTime.minute, is24Hour = true) }
-    val dateText = remember(currentTime.toLocalDate(), prefs.datePattern) {
-        val locale = Locale.getDefault()
-        SimpleDateFormat(prefs.datePattern, locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
+    val smithDate = rememberSmithDate()
+    val dateText = remember(currentTime.toLocalDate(), prefs.datePattern, smithDate, currentTime.hour, currentTime.minute) {
+        if (smithDate.enabled) smithDateText(smithDate, System.currentTimeMillis()) else {
+            val locale = Locale.getDefault()
+            SimpleDateFormat(prefs.datePattern, locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
+        }
     }
     val presetDate = remember(currentTime.toLocalDate()) { SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date()) }
     val dayName = remember(currentTime.toLocalDate()) {
@@ -1092,7 +1095,13 @@ private fun NotificationCenterContent(
             if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                 if (prefs.showDate) {
                     Box(Modifier.graphicsLayer(spreadFx).onGloballyPositioned { dateBounds = it.boundsInRoot() }) {
-                        LockDate(dateText, fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_date))
+                        LockDate(
+                            dateText, fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_date),
+                            lockColor = !(smithDate.enabled && smithDate.color != 0L),
+                            defaultColor = if (smithDate.enabled) (if (smithDate.color != 0L) smithColor(smithDate.color) else Color.White).copy(alpha = smithDate.alpha) else Color.White.copy(alpha = 0.74f),
+                            fontWeight = if (smithDate.enabled) (if (smithDate.bold) FontWeight.Bold else FontWeight.Normal) else null,
+                            fontSize = if (smithDate.enabled) smithDate.size.sp else 20.sp,
+                        )
                     }
                     Spacer(Modifier.height(4.dp))
                 }

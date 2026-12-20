@@ -418,17 +418,23 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     LaunchedEffect(notifications.size) { if (notifications.size <= 1) expanded = false }
 
     val clock = remember(currentTime.hour, currentTime.minute, prefs.is24Hour) { clockParts(currentTime.hour, currentTime.minute, is24Hour = true) }
-    val dateText = remember(currentTime.toLocalDate(), prefs.datePattern) {
-        val locale = Locale.getDefault()
-        SimpleDateFormat(prefs.datePattern, locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
+    // v138 Smith Date: when on, the date above the clock is the user's own template (emoji / text + live {tokens}).
+    val smithDate = rememberSmithDate()
+    val dateText = remember(currentTime.toLocalDate(), prefs.datePattern, smithDate, currentTime.hour, currentTime.minute) {
+        if (smithDate.enabled) smithDateText(smithDate, System.currentTimeMillis()) else {
+            val locale = Locale.getDefault()
+            SimpleDateFormat(prefs.datePattern, locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
+        }
     }
     val aodDateText = remember(currentTime.toLocalDate()) {
         val locale = Locale.getDefault()
         SimpleDateFormat("EEEE, d MMMM", locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
     }
-    val h3DateText = remember(currentTime.toLocalDate()) {
-        val locale = Locale.getDefault()
-        SimpleDateFormat("EEEE, d MMMM", locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
+    val h3DateText = remember(currentTime.toLocalDate(), smithDate, currentTime.hour, currentTime.minute) {
+        if (smithDate.enabled) smithDateText(smithDate, System.currentTimeMillis()) else {
+            val locale = Locale.getDefault()
+            SimpleDateFormat("EEEE, d MMMM", locale).format(Date()).replaceFirstChar { it.titlecase(locale) }
+        }
     }
     val presetDate = remember(currentTime.toLocalDate()) { SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date()) }
     val dayName = remember(currentTime.toLocalDate()) {
@@ -784,9 +790,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             val r = c.boundsInRoot(); if (r != dateBounds) dateBounds = r
                         }, fontRes = if (h3) R.font.ios_sf_bold else R.font.ios_bold_tann,
                         colorId = if (h3) LOCK_H3_DATE_COLOR_ID else LOCK_DATE_COLOR_ID,
-                        defaultColor = if (h3) Hoisly3Layout.SILVER else Color.White.copy(alpha = 0.74f),
-                        fontWeight = if (h3) FontWeight.Bold else null,
-                        fontSize = if (h3) 21.sp else 20.sp)
+                        lockColor = !(smithDate.enabled && smithDate.color != 0L),
+                        defaultColor = if (smithDate.enabled) (if (smithDate.color != 0L) smithColor(smithDate.color) else Color.White).copy(alpha = smithDate.alpha)
+                            else if (h3) Hoisly3Layout.SILVER else Color.White.copy(alpha = 0.74f),
+                        fontWeight = if (smithDate.enabled) (if (smithDate.bold) FontWeight.Bold else FontWeight.Normal) else if (h3) FontWeight.Bold else null,
+                        fontSize = if (smithDate.enabled) smithDate.size.sp else if (h3) 21.sp else 20.sp)
                         Spacer(Modifier.height(if (h3) Hoisly3Layout.DATE_GAP_DP.dp else 4.dp))
                     }
                     if (stacked) {

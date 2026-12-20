@@ -6,6 +6,7 @@ import android.provider.Settings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Widgets
 import com.hoisly.launcher.lockscreen.LockScreenActivity
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
@@ -47,7 +48,7 @@ import kotlinx.coroutines.launch
  * clock, font, widget, music and notification components.
  */
 @Composable
-fun LockScreenSettingsScreen(onBack: () -> Unit) {
+fun LockScreenSettingsScreen(onBack: () -> Unit, onOpenSmith: () -> Unit = {}) {
     val context = LocalContext.current
     LockScreenPreferences.init(context)
     val prefs by LockScreenPreferences.state.collectAsState()
@@ -119,6 +120,12 @@ fun LockScreenSettingsScreen(onBack: () -> Unit) {
                 )
             }
             SectionFooter("AOD menampilkan hari, tanggal, bulan, dan jam Hiosly saja dengan latar hitam total. Fitur ini dapat digunakan pada layar IPS maupun OLED.")
+        }
+        item {
+            SettingsCard {
+                NavRow(Icons.Rounded.Widgets, "Smith (widget & tanggal custom)", onClick = onOpenSmith)
+            }
+            SectionFooter("Buat widget layar kunci sesukamu (teks, emoji, cincin, bar, gambar) dan ubah tanggal jadi template sendiri dengan emoji.")
         }
         item {
             SettingsCard {

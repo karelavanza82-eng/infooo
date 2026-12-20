@@ -230,7 +230,9 @@ internal fun LockWidgetSlots(editing: Boolean, onBounds: (List<Rect>) -> Unit, m
     val slots by LockWidgetSlotsPrefs.state.collectAsState()
     LaunchedEffect(slots.isEmpty()) { if (slots.isEmpty()) onBounds(emptyList()) }
     if (slots.isEmpty()) return
-    val live = rememberLockLive(slots.map { it.kind }.toSet())
+    remember(context) { SmithStore.init(context) }
+    val smithDesigns by SmithStore.designs.collectAsState()
+    val live = rememberLockLive(remember(slots, smithDesigns) { lockLiveKinds(context, slots) })
     LockSlotsBlock(slots, live, layout, editing, onBounds, modifier)
 }
 
@@ -241,6 +243,9 @@ internal fun LockSlotsBlock(
     onBounds: (List<Rect>) -> Unit, modifier: Modifier = Modifier,
 ) {
     if (slots.isEmpty()) return
+    val blockContext = LocalContext.current
+    remember(blockContext) { SmithStore.init(blockContext) }
+    val smithDesigns by SmithStore.designs.collectAsState()
     val rects = remember(slots.size) { arrayOfNulls<Rect>(slots.size) }
     val rows = remember(slots, layout) { slotRows(slots, layout) }
     val capacity = if (layout == SlotLayout.GRID2) 2 else LOCK_SLOT_AREAS
@@ -260,7 +265,14 @@ internal fun LockSlotsBlock(
                         contentAlignment = Alignment.Center,
                     ) {
                         val kind = Kinds[slot.kind]
-                        if (kind == null) {
+                        val smith = if (isSmithKind(slot.kind)) smithDesigns.firstOrNull { it.id == slot.kind } else null
+                        if (smith != null) {
+                            // v138 Smith: a widget the user built freely (Settings > Lock Screen > Smith).
+                            SmithWidgetView(
+                                smith, live,
+                                if (slot.wide) Modifier.fillMaxWidth().height(SMITH_HEIGHT_DP.dp) else Modifier.size(SMITH_ROUND_DP.dp),
+                            )
+                        } else if (kind == null) {
                             if (editing) EmptySlot(slot.wide)
                         } else {
                             val content = if (slot.wide) kind.text else kind.round
@@ -621,6 +633,7 @@ private val KindList = listOf(
 private val Kinds: Map<String, Kind> = KindList.associateBy { it.id }
 
 internal fun kindFits(kind: String, wide: Boolean): Boolean {
+    if (isSmithKind(kind)) return smithKindFits(kind, wide)
     val k = Kinds[kind] ?: return false
     return if (wide) k.text != null else k.round != null
 }
@@ -639,6 +652,8 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
     val context = LocalContext.current
     remember(context) { LockWidgetSlotsPrefs.init(context) }
     val slots by LockWidgetSlotsPrefs.state.collectAsState()
+    remember(context) { SmithStore.init(context) }
+    val smithDesigns by SmithStore.designs.collectAsState()
     val slot = slots.getOrNull(index)
     if (slot == null) { LaunchedEffect(Unit) { onClose() }; return }
     Box(
@@ -671,6 +686,38 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
                 }.clip(RoundedCornerShape(50)).background(Color(0x55FF453A)).padding(horizontal = 14.dp, vertical = 7.dp))
             }
             Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState())) {
+                // v138 Smith: the widgets the user designed (same size as this slot), then a shortcut to make a new one.
+                Section("Smith (buatanmu)", "Widget bebas: teks, emoji, cincin, bar, bentuk, gambar. Dibuat di Pengaturan > Lock Screen > Smith.") {
+                    Column(Modifier.padding(bottom = 10.dp)) {
+                        smithDesigns.filter { it.wide == slot.wide }.forEach { d ->
+                            Box(
+                                Modifier.padding(bottom = 8.dp)
+                                    .liquidPress(RoundedCornerShape(16.dp)) {
+                                        LockWidgetSlotsPrefs.update(context) { setSlotKind(it, index, d.id) }
+                                        onClose()
+                                    }.padding(2.dp),
+                            ) {
+                                SmithWidgetView(
+                                    d, LockLive.sample(),
+                                    if (slot.wide) Modifier.fillMaxWidth().height(SMITH_HEIGHT_DP.dp) else Modifier.size(SMITH_ROUND_DP.dp),
+                                )
+                            }
+                        }
+                        if (smithDesigns.none { it.wide == slot.wide }) T("Belum ada widget Smith ukuran ini.", 11, alpha = 0.55f, modifier = Modifier.padding(bottom = 8.dp))
+                        T(
+                            "Buat widget Smith baru", 13,
+                            modifier = Modifier.liquidPress(RoundedCornerShape(50)) {
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent(context, com.hoisly.launcher.SettingsActivity::class.java)
+                                            .putExtra(com.hoisly.launcher.SettingsActivity.EXTRA_ROUTE, com.hoisly.launcher.SettingsActivity.ROUTE_SMITH)
+                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }
+                            }.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 7.dp),
+                        )
+                    }
+                }
                 KindList.filter { kindFits(it.id, slot.wide) }.forEach { kind ->
                     Section(kind.title, kind.note) {
                         Row(Modifier.padding(bottom = 10.dp)) {

@@ -120,7 +120,7 @@ fun GlassClock(
     // Every font gets the SAME silver glass renderer as the default Hoisly clock (before, other fonts only got a faint
     // see-through outline). The digit shapes still come from each font; only the look is shared.
     val newClock = true
-    // Digit shapes: the old font digits (hoisly_lock_clock.ttf) or the new own glyph paths. The new glass style stays either way.
+    // Digit shapes: the old font digits (hoisly_lock_clock.otf) or the new own glyph paths. The new glass style stays either way.
     val ownGlyphs = newClock && CLOCK_OWN_GLYPHS
     // v132: the default clock font is SF Pro VARIABLE (like jam-tarik-sfpro.html): pulling the clock changes wght / wdth, see [fitVariableClock].
     val variableClock = isVariableClockFont(fontRes)
@@ -591,7 +591,7 @@ internal fun clockOutline(typeface: android.graphics.Typeface, text: String, wei
 }
 
 /**
- * false = the default lock clock keeps the old digits from the font file (hoisly_lock_clock.ttf) but still gets the new silver glass look.
+ * false = the default lock clock keeps the old digits from the font file (hoisly_lock_clock.otf) but still gets the new silver glass look.
  * true = the new own glyph paths (ClockGlyph).
  */
 private const val CLOCK_OWN_GLYPHS = false
@@ -616,7 +616,8 @@ private const val VF_H0 = 130f
 private const val VF_H1 = 480f
 private const val VF_FIT = 520f / 528f // html: W - 8 of W 528
 
-internal fun isVariableClockFont(fontRes: Int): Boolean = fontRes == R.font.hoisly_lock_clock
+// v137: the default clock font is the ORIGINAL Hoisly clock font again (hoisly_lock_clock.otf from v129l), a static font. The SF Pro variable path stays in the code but is switched off.
+internal fun isVariableClockFont(fontRes: Int): Boolean = false
 
 /**
  * v136: text used for everything that must NOT change while the time changes: the clock box, the pull limit and the wght curve.

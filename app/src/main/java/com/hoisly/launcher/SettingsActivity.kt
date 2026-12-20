@@ -86,6 +86,7 @@ class SettingsActivity : ComponentActivity(), SettingsActions {
             ROUTE_WEATHER -> SettingsRoute.Weather
             ROUTE_KEYBOARD -> SettingsRoute.Keyboard
             ROUTE_PRESETS -> SettingsRoute.HomeSetups
+            ROUTE_SMITH -> SettingsRoute.SmithWidgets
             else -> null
         }
 
@@ -205,5 +206,6 @@ class SettingsActivity : ComponentActivity(), SettingsActions {
         const val ROUTE_WEATHER: String = "weather"
         const val ROUTE_KEYBOARD: String = "keyboard"
         const val ROUTE_PRESETS: String = "presets"
+        const val ROUTE_SMITH: String = "smith"
     }
 }
