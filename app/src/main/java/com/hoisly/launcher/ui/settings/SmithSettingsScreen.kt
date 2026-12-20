@@ -53,7 +53,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hoisly.launcher.lockscreen.LockLive
+import com.hoisly.launcher.lockscreen.SMITH_CLOCK_DECOR_ID
+import com.hoisly.launcher.lockscreen.SMITH_CLOCK_DECOR_RATIO
 import com.hoisly.launcher.lockscreen.SMITH_HEIGHT_DP
+import com.hoisly.launcher.lockscreen.SmithStickers
+import com.hoisly.launcher.lockscreen.smithStickerHome
 import com.hoisly.launcher.lockscreen.SMITH_ROUND_DP
 import com.hoisly.launcher.lockscreen.SMITH_WIDE_DP
 import com.hoisly.launcher.lockscreen.SmithDate
@@ -88,10 +92,9 @@ private val SmithPalette = listOf(
     0xFF0A84FFL, 0xFFBF5AF2L, 0xFFFF375FL, 0xFF8E8E93L, 0xFF000000L,
 )
 
-private val SmithEmoji = listOf("😀", "😍", "🔥", "✨", "❤️", "🌙", "☀️", "⭐", "🎧", "🌸", "⚡", "🔋", "📅", "☁️", "🎮", "🍀")
-
 private const val PAGE_HOME = "home"
 private const val PAGE_DATE = "date"
+private const val PAGE_CLOCK = "clock"
 private const val PAGE_DESIGN = "d:"
 
 @Composable
@@ -104,26 +107,38 @@ fun SmithSettingsScreen(onBack: () -> Unit) {
     val goBack: () -> Unit = { if (page != PAGE_HOME) page = PAGE_HOME else onBack() }
     when {
         page == PAGE_DATE -> SmithDatePage(goBack)
+        page == PAGE_CLOCK -> {
+            val decor = designs.firstOrNull { it.id == SMITH_CLOCK_DECOR_ID }
+                ?: SmithDesign(id = SMITH_CLOCK_DECOR_ID, name = "Riasan jam", wide = true, bgAlpha = 0f, elements = emptyList())
+            SmithDesignPage(decor, goBack, decor = true)
+        }
         page.startsWith(PAGE_DESIGN) -> {
             val design = designs.firstOrNull { it.id == page.removePrefix(PAGE_DESIGN) }
             if (design == null) LaunchedEffect(Unit) { page = PAGE_HOME } else SmithDesignPage(design, goBack)
         }
-        else -> SmithHomePage(designs, onOpenDate = { page = PAGE_DATE }, onOpenDesign = { page = PAGE_DESIGN + it }, onBack = onBack)
+        else -> SmithHomePage(designs.filter { it.id != SMITH_CLOCK_DECOR_ID }, onOpenClock = { page = PAGE_CLOCK }, onOpenDate = { page = PAGE_DATE }, onOpenDesign = { page = PAGE_DESIGN + it }, onBack = onBack)
     }
 }
 
 // ------------------------------------------------------------------------------------------------ home
 
 @Composable
-private fun SmithHomePage(designs: List<SmithDesign>, onOpenDate: () -> Unit, onOpenDesign: (String) -> Unit, onBack: () -> Unit) {
+private fun SmithHomePage(designs: List<SmithDesign>, onOpenClock: () -> Unit, onOpenDate: () -> Unit, onOpenDesign: (String) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val date = rememberSmithDate()
     SettingsPage(title = "Smith", onBack = onBack) {
         item {
+            SectionHeader("Riasan jam")
+            SettingsCard {
+                NavRow(icon = Icons.Rounded.Add, title = "Rias jam layar kunci", onClick = onOpenClock)
+            }
+            SectionFooter("Pasang kalung, kuping kucing, pita, kacamata, dan stiker lain di atas jam. Tampilan jam tetap sama, kamu yang mendandaninya.")
+        }
+        item {
             SettingsCard {
                 SwitchRow(
                     title = "Tanggal Smith",
-                    description = "Tanggal di atas jam memakai templatemu sendiri (emoji, teks apa saja) dan tetap real-time.",
+                    description = "Tanggal di atas jam pakai templatemu sendiri dan tetap real-time.",
                     checked = date.enabled,
                     onCheckedChange = { SmithStore.setDate(context, date.copy(enabled = it)) },
                 )
@@ -151,34 +166,17 @@ private fun SmithHomePage(designs: List<SmithDesign>, onOpenDate: () -> Unit, on
                 })
             }
             SectionFooter(
-                "Rakit widget sesukamu: teks, emoji, cincin, bar, bentuk, gambar. Geser elemennya di preview.\n\n" +
+                "Mulai dari kanvas kosong: tambah teks, stiker, bentuk, gambar, atau data (cincin / bar) sesukamu. Geser elemennya di preview.\n\n" +
                     "Cara memasang: layar kunci > ketuk dua kali home bar (mode edit) > tombol layers > Slot Widget > pilih ukuran > ketuk slot > pilih widget Smith.",
             )
         }
     }
 }
 
-private fun smithStarter(wide: Boolean): SmithDesign {
-    fun id() = SmithStore.newElementId()
-    return if (!wide) {
-        SmithDesign(
-            id = SmithStore.newId(false), name = "Smith bulat", wide = false,
-            elements = listOf(
-                SmithElement(id = id(), type = "ring", size = 56f, sizeB = 5f, source = "bat"),
-                SmithElement(id = id(), type = "text", text = "{bat}", size = 13f),
-            ),
-        )
-    } else {
-        SmithDesign(
-            id = SmithStore.newId(true), name = "Smith teks", wide = true, corner = 24f,
-            elements = listOf(
-                SmithElement(id = id(), type = "text", text = "✨ {EEEE}", x = 0.34f, y = 0.34f, size = 15f),
-                SmithElement(id = id(), type = "text", text = "{d MMMM}", x = 0.34f, y = 0.68f, size = 12f, alpha = 0.7f),
-                SmithElement(id = id(), type = "ring", x = 0.82f, y = 0.5f, size = 44f, sizeB = 4f, source = "bat"),
-            ),
-        )
-    }
-}
+/** v139: a new widget starts EMPTY (no ring, no text, no emoji): the user builds it from zero. */
+private fun smithStarter(wide: Boolean): SmithDesign =
+    if (!wide) SmithDesign(id = SmithStore.newId(false), name = "Widget bulat", wide = false, elements = emptyList())
+    else SmithDesign(id = SmithStore.newId(true), name = "Widget teks", wide = true, corner = 24f, elements = emptyList())
 
 // ------------------------------------------------------------------------------------------------ date
 
@@ -215,7 +213,7 @@ private fun SmithDatePage(onBack: () -> Unit) {
                 Column(Modifier.padding(16.dp)) {
                     OutlinedTextField(
                         value = draft.template, onValueChange = { draft = draft.copy(template = it) },
-                        label = { Text("Contoh: 📅 {EEEE}, {d} {MMM} ✨") },
+                        label = { Text("Contoh: {EEEE}, {d} {MMM}  (emoji? ketik sendiri)") },
                         textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -224,9 +222,6 @@ private fun SmithDatePage(onBack: () -> Unit) {
                     SmithDateTokens.forEach { (token, label) ->
                         SmithChip(label) { draft = draft.copy(template = draft.template + "{" + token + "}") }
                     }
-                }
-                SmithChipRow("Emoji") {
-                    SmithEmoji.forEach { e -> SmithChip(e) { draft = draft.copy(template = draft.template + e) } }
                 }
                 SmithChipRow(null) {
                     SmithChip("Kembalikan template bawaan") { draft = draft.copy(template = SmithDate.DEFAULT_TEMPLATE) }
@@ -250,7 +245,7 @@ private fun SmithDatePage(onBack: () -> Unit) {
 // ------------------------------------------------------------------------------------------------ designer
 
 @Composable
-private fun SmithDesignPage(initial: SmithDesign, onBack: () -> Unit) {
+private fun SmithDesignPage(initial: SmithDesign, onBack: () -> Unit, decor: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var draft by remember(initial.id) { mutableStateOf(initial) }
@@ -277,7 +272,9 @@ private fun SmithDesignPage(initial: SmithDesign, onBack: () -> Unit) {
         }
     }
 
-    val unit = if (draft.wide) 1.7f else 2.4f
+    val unit = if (decor) 2f else if (draft.wide) 1.7f else 2.4f
+    val boxW = if (decor) SMITH_WIDE_DP * unit else (if (draft.wide) SMITH_WIDE_DP else SMITH_ROUND_DP) * unit
+    val boxH = if (decor) boxW * SMITH_CLOCK_DECOR_RATIO else SMITH_HEIGHT_DP * unit
     val liveSample = remember { LockLive.sample() }
     var boxPx by remember { mutableStateOf(IntSize.Zero) }
     val curDraft by rememberUpdatedState(draft)
@@ -286,12 +283,12 @@ private fun SmithDesignPage(initial: SmithDesign, onBack: () -> Unit) {
 
     SettingsPage(title = draft.name.ifBlank { "Smith" }, onBack = onBack) {
         item {
-            SectionHeader("Pratinjau (geser elemen yang dipilih)")
+            SectionHeader(if (decor) "Pratinjau jam (geser stiker yang dipilih)" else "Pratinjau (geser elemen yang dipilih)")
             SettingsCard {
                 Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
                     Box(
                         Modifier
-                            .size(((if (draft.wide) SMITH_WIDE_DP else SMITH_ROUND_DP) * unit).dp, (SMITH_HEIGHT_DP * unit).dp)
+                            .size(boxW.dp, boxH.dp)
                             .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(6.dp))
                             .onSizeChanged { boxPx = it }
                             .pointerInput(Unit) {
@@ -319,19 +316,33 @@ private fun SmithDesignPage(initial: SmithDesign, onBack: () -> Unit) {
                                 }
                             },
                     ) {
+                        // Riasan jam: a faint sample clock shows where the stickers sit on the real clock.
+                        if (decor) Text(
+                            "12:30", color = Color.White.copy(alpha = 0.22f), fontSize = (boxH * 0.55f).sp,
+                            fontWeight = FontWeight.Bold, softWrap = false, modifier = Modifier.align(Alignment.Center),
+                        )
                         SmithWidgetView(draft, liveSample, Modifier.fillMaxSize(), unit = unit, highlight = selected)
                     }
                 }
             }
-            SectionHeader("Tambah elemen")
+            SectionHeader("Tambah")
             SettingsCard {
-                SmithChipRow(null) {
-                    SmithChip("＋ Teks") { add(SmithElement(id = SmithStore.newElementId(), type = "text", text = "Halo", size = 16f)) }
-                    SmithChip("＋ Emoji") { add(SmithElement(id = SmithStore.newElementId(), type = "text", text = "😀", size = 30f)) }
-                    SmithChip("＋ Cincin") { add(SmithElement(id = SmithStore.newElementId(), type = "ring", size = 40f, sizeB = 4f)) }
-                    SmithChip("＋ Bar") { add(SmithElement(id = SmithStore.newElementId(), type = "bar", size = 60f, sizeB = 6f)) }
-                    SmithChip("＋ Bentuk") { add(SmithElement(id = SmithStore.newElementId(), type = "shape", size = 40f, sizeB = 20f, alpha = 0.35f)) }
+                SmithChipRow("Stiker lucu (ketuk untuk menambah)") {
+                    SmithStickers.forEachIndexed { i, st ->
+                        SmithChip(st.first) {
+                            val (hx, hy, hs) = smithStickerHome(i, decor)
+                            add(SmithElement(id = SmithStore.newElementId(), type = "sticker", style = i, x = hx, y = hy, size = hs, color = 0xFFFF8FB8L))
+                        }
+                    }
+                }
+                SmithChipRow("Lainnya") {
+                    SmithChip("＋ Teks") { add(SmithElement(id = SmithStore.newElementId(), type = "text", text = "Ketik di sini", size = 16f)) }
                     SmithChip("＋ Gambar") { replaceImage = false; pickImage.launch("image/*") }
+                    SmithChip("＋ Bentuk") { add(SmithElement(id = SmithStore.newElementId(), type = "shape", size = 40f, sizeB = 20f, alpha = 0.35f)) }
+                    if (!decor) {
+                        SmithChip("＋ Data bulat") { add(SmithElement(id = SmithStore.newElementId(), type = "ring", size = 40f, sizeB = 4f)) }
+                        SmithChip("＋ Data bar") { add(SmithElement(id = SmithStore.newElementId(), type = "bar", size = 60f, sizeB = 6f)) }
+                    }
                 }
                 if (draft.elements.isNotEmpty()) SmithChipRow("Elemen (ketuk untuk memilih)") {
                     draft.elements.forEach { e ->
@@ -348,6 +359,14 @@ private fun SmithDesignPage(initial: SmithDesign, onBack: () -> Unit) {
                     "ring" -> SmithRingEditor(sel, ::update)
                     "bar" -> SmithBarEditor(sel, ::update)
                     "shape" -> SmithShapeEditor(sel, draft.wide, ::update)
+                    "sticker" -> {
+                        SmithChipRow("Ganti stiker") {
+                            SmithStickers.forEachIndexed { i, st -> SmithChip(st.first, selected = sel.style == i) { update(sel.copy(style = i)) } }
+                        }
+                        SmithSlider("Ukuran", sel.size, 12f..(if (decor) 300f else 120f), "${sel.size.roundToInt()} dp") { update(sel.copy(size = it)) }
+                        SmithSlider("Transparansi", sel.alpha, 0.1f..1f, "${(sel.alpha * 100).roundToInt()}%") { update(sel.copy(alpha = it)) }
+                        SmithColorPicker("Warna", sel.color, allowDefault = false) { update(sel.copy(color = it)) }
+                    }
                     "image" -> {
                         Column(Modifier.padding(16.dp)) {
                             SmithChip("Ganti gambar") { replaceImage = true; pickImage.launch("image/*") }
@@ -374,8 +393,8 @@ private fun SmithDesignPage(initial: SmithDesign, onBack: () -> Unit) {
             }
         }
         item {
-            SectionHeader("Latar & nama")
-            SettingsCard {
+            if (!decor) SectionHeader("Latar & nama")
+            if (!decor) SettingsCard {
                 Column(Modifier.padding(16.dp)) {
                     OutlinedTextField(
                         value = draft.name, onValueChange = { draft = draft.copy(name = it.take(24)) },
@@ -388,13 +407,13 @@ private fun SmithDesignPage(initial: SmithDesign, onBack: () -> Unit) {
                 SmithColorPicker("Warna latar", draft.bgColor, allowDefault = false) { draft = draft.copy(bgColor = it) }
             }
             SettingsCard {
-                NavRow(icon = Icons.Rounded.Delete, title = "Hapus widget ini", titleColor = Color(0xFFFF453A), onClick = {
+                NavRow(icon = Icons.Rounded.Delete, title = if (decor) "Hapus semua riasan jam" else "Hapus widget ini", titleColor = Color(0xFFFF453A), onClick = {
                     deleted[0] = true
                     SmithStore.delete(context, draft.id)
                     onBack()
                 })
             }
-            SectionFooter("Perubahan tersimpan otomatis. Slot di layar kunci yang memakai widget ini ikut berubah.")
+            SectionFooter(if (decor) "Riasan tersimpan otomatis dan langsung tampil di jam layar kunci dan Notification Center." else "Perubahan tersimpan otomatis. Slot di layar kunci yang memakai widget ini ikut berubah.")
         }
     }
 }
@@ -405,6 +424,7 @@ private fun smithElementLabel(e: SmithElement): String = when (e.type) {
     "bar" -> "▬ Bar"
     "shape" -> "◼ Bentuk"
     "image" -> "▣ Gambar"
+    "sticker" -> "★ " + (SmithStickers.getOrNull(e.style)?.first ?: "Stiker")
     else -> e.type
 }
 
@@ -415,7 +435,7 @@ private fun SmithTextEditor(e: SmithElement, update: (SmithElement) -> Unit) {
     Column(Modifier.padding(16.dp)) {
         OutlinedTextField(
             value = e.text, onValueChange = { update(e.copy(text = it)) },
-            label = { Text("Teks / emoji (boleh {token} live)") }, maxLines = 4,
+            label = { Text("Teks (emoji ketik sendiri, boleh {token} live)") }, maxLines = 4,
             textStyle = TextStyle(color = Color.White, fontSize = 16.sp), modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -425,7 +445,6 @@ private fun SmithTextEditor(e: SmithElement, update: (SmithElement) -> Unit) {
     SmithChipRow("Tanggal & jam") {
         SmithDateTokens.forEach { (t, label) -> SmithChip(label) { update(e.copy(text = e.text + "{" + t + "}")) } }
     }
-    SmithChipRow("Emoji") { SmithEmoji.forEach { em -> SmithChip(em) { update(e.copy(text = e.text + em)) } } }
     SmithSlider("Ukuran", e.size, 8f..64f, "${e.size.roundToInt()} sp") { update(e.copy(size = it)) }
     SwitchRow(title = "Tebal", checked = e.bold, onCheckedChange = { update(e.copy(bold = it)) })
     SmithSegment("Font", listOf("Hoisly", "Sans", "Mono", "Serif", "Script"), e.style.coerceIn(0, 4)) { update(e.copy(style = it)) }

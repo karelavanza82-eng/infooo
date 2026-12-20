@@ -33,6 +33,11 @@ import kotlin.math.max
 internal const val SMITH_ROUND_PREFIX = "smr_"
 internal const val SMITH_WIDE_PREFIX = "smt_"
 
+/** Id of the single "clock decoration" design (stickers laid over the lock-screen clock). Not a slot widget: no prefix, hidden from the widget list. */
+internal const val SMITH_CLOCK_DECOR_ID = "smclock"
+/** Height / width of the decoration canvas; matches the clock box on the lock screen. */
+internal const val SMITH_CLOCK_DECOR_RATIO = 0.55f
+
 internal fun isSmithKind(kind: String): Boolean = kind.startsWith(SMITH_ROUND_PREFIX) || kind.startsWith(SMITH_WIDE_PREFIX)
 
 internal fun smithKindFits(kind: String, wide: Boolean): Boolean =
@@ -228,7 +233,8 @@ internal object SmithStore {
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             val id = o.optString("id")
-            if (!isSmithKind(id)) continue
+            // v140: the clock decoration ("smclock") is not a slot kind, but it must survive an app restart too.
+            if (!isSmithKind(id) && id != SMITH_CLOCK_DECOR_ID) continue
             val els = o.optJSONArray("elements")
             val elements = ArrayList<SmithElement>()
             if (els != null) for (j in 0 until els.length()) els.optJSONObject(j)?.let { elements.add(decodeElement(it)) }

@@ -193,7 +193,8 @@ class IconLoader(
         return withContext(Dispatchers.IO) {
             val density = resources.displayMetrics.densityDpi
             val variant = IosIconPack.Variant.fromId(pack)
-            val external = pack != null && variant == null
+            val cute = CuteIconPack.Theme.fromId(pack)
+            val external = pack != null && variant == null && cute == null
             // Parsed once per pack; a failure is not cached so the next draw tries again.
             val mapping = if (external) packMapping(pack!!) else null
             val mappingFailed = external && mapping == null
@@ -204,6 +205,8 @@ class IconLoader(
                         ?: own(app.info.getIcon(density), spec)
                     // Every app changes: those without pack art are redrawn from their own icon as the same single-colour
                     // glyph. No edge highlight here, or it would count as part of the glyph and spoil its size.
+                    // v139: bundled Cute (girl) / Cool (boy) packs; apps without art keep their own icon.
+                    cute != null -> CuteIconPack.render(app.packageName, sizePx, cute) ?: own(app.info.getIcon(density), spec)
                     variant != null -> IosIconPack.load(resources, app.packageName, sizePx, variant)
                         ?: IosIconPack.whiten(own(app.info.getIcon(density), spec.copy(style = IconStyle.Plain, edge = false)), variant)
                     else -> IosIconPack.load(resources, app.packageName, sizePx) ?: own(app.info.getIcon(density), spec)

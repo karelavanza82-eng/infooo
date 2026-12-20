@@ -38,7 +38,7 @@ enum class SettingsRoute {
     HiddenApps, AppIcons, AppNames, License, About, Weather, FinishSetup, Language,
     HomeIcons, DockIcons, FolderIcons, Folders,
     AppLibrary, LibraryPinned, LibraryCategories, LibraryCategory, Island,
-    Backup, StatusBar, HideStatusBar, Lab, LockScreen, NotificationCenter, ControlCenter, HomeSetups, Keyboard, SmithWidgets,
+    Backup, StatusBar, HideStatusBar, Lab, LockScreen, NotificationCenter, ControlCenter, HomeSetups, Keyboard, SmithWidgets, LockStudio,
 }
 
 /** Size settings page of each icon area. */
@@ -131,12 +131,13 @@ fun SettingsApp(vm: SettingsViewModel, actions: SettingsActions, initialRoute: S
             )
             SettingsRoute.LibraryCategory -> CategoryEditorScreen(vm, editingCategory, onCreated = { editingCategory = it }, onBack = back)
             SettingsRoute.Lab -> UiLabScreen(vm, back)
-            SettingsRoute.LockScreen -> LockScreenSettingsScreen(back, onOpenSmith = { navigate(SettingsRoute.SmithWidgets) })
+            SettingsRoute.LockScreen -> LockScreenSettingsScreen(back, onOpenSmith = { navigate(SettingsRoute.SmithWidgets) }, onOpenStudio = { navigate(SettingsRoute.LockStudio) })
             SettingsRoute.NotificationCenter -> NotificationCenterSettingsScreen(back)
             SettingsRoute.ControlCenter -> com.hoisly.launcher.controlcenter.ControlCenterAppearanceSettingsScreen(back)
             SettingsRoute.HomeSetups -> HomeSetupsScreen(vm, back)
             SettingsRoute.Keyboard -> KeyboardSettingsScreen(back)
             SettingsRoute.SmithWidgets -> SmithSettingsScreen(back)
+            SettingsRoute.LockStudio -> LockStudioScreen(back)
         }
         }
     }

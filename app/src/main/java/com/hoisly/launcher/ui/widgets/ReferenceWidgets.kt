@@ -122,7 +122,7 @@ internal data class RefConfig(
     private fun clean(value: String) = value.replace('|', ' ').replace('\n', ' ')
 
     companion object {
-        fun default(): RefConfig = RefConfig("Work from home", LocalDate.now().toEpochDay() - 239, RefMode.PASSED, RefPalette.STYLE, RefText.DEFAULT, "🏡")
+        fun default(): RefConfig = RefConfig("Work from home", LocalDate.now().toEpochDay() - 239, RefMode.PASSED, RefPalette.STYLE, RefText.DEFAULT, "")
 
         /** [keepBlank] is for the editor, where the title may be empty while typing. */
         fun parse(raw: String?, keepBlank: Boolean = false): RefConfig {
@@ -151,9 +151,9 @@ internal const val REF_LIST_ROWS = 3
 internal fun refRows(raw: String?): List<RefConfig> {
     val today = LocalDate.now()
     val defaults = listOf(
-        RefConfig("Peach", today.toEpochDay() - 321, RefMode.AGE, RefPalette.BLUE, RefText.DEFAULT, "🐱"),
+        RefConfig("Peach", today.toEpochDay() - 321, RefMode.AGE, RefPalette.BLUE, RefText.DEFAULT, ""),
         RefConfig("${today.year}", today.toEpochDay(), RefMode.YEAR, RefPalette.BLUE, RefText.DEFAULT, ""),
-        RefConfig("Work from home", today.toEpochDay() - 239, RefMode.PASSED, RefPalette.BLUE, RefText.DEFAULT, "🏡"),
+        RefConfig("Work from home", today.toEpochDay() - 239, RefMode.PASSED, RefPalette.BLUE, RefText.DEFAULT, ""),
     )
     val lines = raw?.split('\n').orEmpty()
     return List(REF_LIST_ROWS) { i -> lines.getOrNull(i)?.takeIf { it.isNotBlank() }?.let { RefConfig.parse(it) } ?: defaults[i] }

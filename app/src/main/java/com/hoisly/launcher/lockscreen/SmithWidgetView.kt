@@ -26,6 +26,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -101,6 +105,7 @@ internal fun SmithWidgetView(
                         "bar" -> SmithBarElement(e, live, unit)
                         "shape" -> SmithShapeElement(e, unit)
                         "image" -> SmithImageElement(e, unit)
+                        "sticker" -> SmithStickerElement(e, unit)
                     }
                 }
             }
@@ -195,7 +200,8 @@ private fun SmithImageElement(e: SmithElement, unit: Float) {
     } else {
         Image(
             bmp, null, Modifier.size(d).clip(shape).graphicsLayer { alpha = e.alpha.coerceIn(0f, 1f) },
-            contentScale = ContentScale.Crop,
+            // Plain (style 0) keeps the whole picture, so a transparent PNG sticker is not cropped and has no background.
+            contentScale = if (e.style == 0) ContentScale.Fit else ContentScale.Crop,
         )
     }
 }
@@ -207,4 +213,133 @@ internal fun rememberSmithDate(): SmithDate {
     remember(context) { SmithStore.init(context) }
     val date by SmithStore.date.collectAsState()
     return date
+}
+
+
+// ------------------------------------------------------------------------------------------------ stickers (v139)
+// Cute vector stickers drawn in code (no emoji, no bitmaps): the user places and colours them himself.
+
+/** Name + height/width ratio of every sticker. [SmithElement.style] of a "sticker" element is the index in this list. */
+internal val SmithStickers: List<Pair<String, Float>> = listOf(
+    "Hati" to 1f, "Bintang" to 1f, "Bunga" to 1f, "Awan" to 0.65f, "Pita" to 0.6f, "Bulan" to 1f, "Kilau" to 1f,
+    "Kupu-kupu" to 0.85f, "Cakar" to 1f, "Mahkota" to 0.8f, "Petir" to 1f, "Tetes" to 1f,
+    "Kalung" to 0.7f, "Kacamata" to 0.45f, "Kuping kucing" to 0.5f,
+)
+
+/** Where a freshly added sticker lands (fractions of the canvas): necklace low, ears at the top, glasses in the middle. */
+internal fun smithStickerHome(kind: Int, decor: Boolean): Triple<Float, Float, Float> = if (!decor) Triple(0.5f, 0.5f, 36f) else when (SmithStickers.getOrNull(kind)?.first) {
+    "Kalung" -> Triple(0.5f, 0.9f, 190f)
+    "Kuping kucing" -> Triple(0.5f, 0.04f, 150f)
+    "Kacamata" -> Triple(0.5f, 0.5f, 220f)
+    "Pita" -> Triple(0.14f, 0.1f, 70f)
+    "Mahkota" -> Triple(0.5f, 0.0f, 90f)
+    else -> Triple(0.5f, 0.5f, 56f)
+}
+
+@Composable
+private fun SmithStickerElement(e: SmithElement, unit: Float) {
+    val kind = e.style.coerceIn(0, SmithStickers.size - 1)
+    val ratio = SmithStickers[kind].second
+    val color = smithColor(e.color).copy(alpha = e.alpha.coerceIn(0f, 1f))
+    val w = (e.size * unit).coerceAtLeast(4f)
+    Canvas(Modifier.size(w.dp, (w * ratio).dp)) {
+        scale(scaleX = size.width / 100f, scaleY = size.width / 100f, pivot = Offset.Zero) {
+            drawSticker(kind, color)
+        }
+    }
+}
+
+private fun smithPoly(vararg pts: Float): Path = Path().apply {
+    moveTo(pts[0], pts[1])
+    var i = 2
+    while (i < pts.size) { lineTo(pts[i], pts[i + 1]); i += 2 }
+    close()
+}
+
+/** Everything is drawn in a 100-unit wide space. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSticker(kind: Int, c: Color) {
+    val soft = androidx.compose.ui.graphics.lerp(c, Color.White, 0.65f).copy(alpha = c.alpha)
+    when (SmithStickers[kind].first) {
+        "Hati" -> drawPath(Path().apply {
+            moveTo(50f, 90f); cubicTo(-12f, 46f, 18f, 2f, 50f, 30f); cubicTo(82f, 2f, 112f, 46f, 50f, 90f); close()
+        }, c)
+        "Bintang" -> {
+            val pts = FloatArray(20)
+            for (i in 0 until 10) {
+                val r = if (i % 2 == 0) 48f else 20f
+                val a = Math.toRadians((-90 + i * 36).toDouble())
+                pts[i * 2] = 50f + r * cos(a).toFloat(); pts[i * 2 + 1] = 52f + r * sin(a).toFloat()
+            }
+            drawPath(smithPoly(*pts), c)
+        }
+        "Bunga" -> {
+            for (i in 0 until 6) {
+                val a = Math.toRadians((i * 60).toDouble())
+                drawCircle(c, 20f, Offset(50f + 28f * cos(a).toFloat(), 50f + 28f * sin(a).toFloat()))
+            }
+            drawCircle(soft, 14f, Offset(50f, 50f))
+        }
+        "Awan" -> {
+            drawCircle(c, 22f, Offset(32f, 48f)); drawCircle(c, 28f, Offset(55f, 38f)); drawCircle(c, 20f, Offset(78f, 50f))
+            drawRoundRect(c, Offset(10f, 48f), Size(80f, 24f), CornerRadius(12f, 12f))
+        }
+        "Pita" -> {
+            drawPath(smithPoly(50f, 30f, 6f, 6f, 6f, 54f), c); drawPath(smithPoly(50f, 30f, 94f, 6f, 94f, 54f), c)
+            drawCircle(soft, 9f, Offset(50f, 30f))
+        }
+        "Bulan" -> {
+            val outer = Path().apply { addOval(Rect(8f, 8f, 92f, 92f)) }
+            val cut = Path().apply { addOval(Rect(30f, 0f, 108f, 78f)) }
+            drawPath(Path.combine(PathOperation.Difference, outer, cut), c)
+        }
+        "Kilau" -> drawPath(Path().apply {
+            moveTo(50f, 4f); quadraticBezierTo(50f, 50f, 96f, 50f); quadraticBezierTo(50f, 50f, 50f, 96f)
+            quadraticBezierTo(50f, 50f, 4f, 50f); quadraticBezierTo(50f, 50f, 50f, 4f); close()
+        }, c)
+        "Kupu-kupu" -> {
+            drawOval(c, Offset(4f, 8f), Size(44f, 44f)); drawOval(c, Offset(52f, 8f), Size(44f, 44f))
+            drawOval(soft, Offset(14f, 46f), Size(34f, 38f)); drawOval(soft, Offset(52f, 46f), Size(34f, 38f))
+            drawRoundRect(c, Offset(46.5f, 14f), Size(7f, 70f), CornerRadius(3.5f, 3.5f))
+        }
+        "Cakar" -> {
+            drawOval(c, Offset(24f, 48f), Size(52f, 42f))
+            drawOval(c, Offset(4f, 34f), Size(20f, 26f)); drawOval(c, Offset(24f, 8f), Size(20f, 28f))
+            drawOval(c, Offset(56f, 8f), Size(20f, 28f)); drawOval(c, Offset(76f, 34f), Size(20f, 26f))
+        }
+        "Mahkota" -> drawPath(smithPoly(8f, 88f, 4f, 24f, 30f, 52f, 50f, 8f, 70f, 52f, 96f, 24f, 92f, 88f), c)
+        "Petir" -> drawPath(smithPoly(60f, 2f, 18f, 56f, 46f, 56f, 36f, 98f, 82f, 40f, 54f, 40f), c)
+        "Tetes" -> drawPath(Path().apply {
+            moveTo(50f, 4f); cubicTo(70f, 34f, 84f, 52f, 84f, 68f); cubicTo(84f, 88f, 68f, 96f, 50f, 96f)
+            cubicTo(32f, 96f, 16f, 88f, 16f, 68f); cubicTo(16f, 52f, 30f, 34f, 50f, 4f); close()
+        }, c)
+        "Kalung" -> {
+            // A string of beads hanging in a curve, with a round pendant in the middle.
+            val steps = 16
+            for (i in 0..steps) {
+                val t = i / steps.toFloat()
+                val x = (1 - t) * (1 - t) * 3f + 2 * (1 - t) * t * 50f + t * t * 97f
+                val y = (1 - t) * (1 - t) * 6f + 2 * (1 - t) * t * 78f + t * t * 6f
+                drawCircle(c, 4.2f, Offset(x, y))
+            }
+            drawCircle(soft, 8f, Offset(50f, 46f))
+        }
+        "Kacamata" -> {
+            val sw = Stroke(width = 5f)
+            drawCircle(c, 20f, Offset(25f, 24f), style = sw); drawCircle(c, 20f, Offset(75f, 24f), style = sw)
+            drawLine(c, Offset(45f, 22f), Offset(55f, 22f), strokeWidth = 5f)
+        }
+        "Kuping kucing" -> {
+            drawPath(smithPoly(6f, 48f, 12f, 2f, 40f, 30f), c); drawPath(smithPoly(94f, 48f, 88f, 2f, 60f, 30f), c)
+            drawPath(smithPoly(16f, 32f, 18f, 14f, 30f, 26f), soft); drawPath(smithPoly(84f, 32f, 82f, 14f, 70f, 26f), soft)
+        }
+    }
+}
+
+/** The user's own decoration of the lock-screen clock (null / empty = none). Built in Pengaturan > Smith > Riasan jam. */
+@Composable
+internal fun rememberClockDecor(): SmithDesign? {
+    val context = LocalContext.current
+    remember(context) { SmithStore.init(context) }
+    val all by SmithStore.designs.collectAsState()
+    return all.firstOrNull { it.id == SMITH_CLOCK_DECOR_ID }?.takeIf { it.elements.isNotEmpty() }
 }

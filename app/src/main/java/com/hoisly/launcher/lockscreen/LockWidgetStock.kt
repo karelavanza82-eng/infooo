@@ -689,7 +689,7 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
                 // v138 Smith: the widgets the user designed (same size as this slot), then a shortcut to make a new one.
                 Section("Smith (buatanmu)", "Widget bebas: teks, emoji, cincin, bar, bentuk, gambar. Dibuat di Pengaturan > Lock Screen > Smith.") {
                     Column(Modifier.padding(bottom = 10.dp)) {
-                        smithDesigns.filter { it.wide == slot.wide }.forEach { d ->
+                        smithDesigns.filter { it.wide == slot.wide && isSmithKind(it.id) }.forEach { d ->
                             Box(
                                 Modifier.padding(bottom = 8.dp)
                                     .liquidPress(RoundedCornerShape(16.dp)) {
@@ -703,7 +703,7 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
                                 )
                             }
                         }
-                        if (smithDesigns.none { it.wide == slot.wide }) T("Belum ada widget Smith ukuran ini.", 11, alpha = 0.55f, modifier = Modifier.padding(bottom = 8.dp))
+                        if (smithDesigns.none { it.wide == slot.wide && isSmithKind(it.id) }) T("Belum ada widget Smith ukuran ini.", 11, alpha = 0.55f, modifier = Modifier.padding(bottom = 8.dp))
                         T(
                             "Buat widget Smith baru", 13,
                             modifier = Modifier.liquidPress(RoundedCornerShape(50)) {

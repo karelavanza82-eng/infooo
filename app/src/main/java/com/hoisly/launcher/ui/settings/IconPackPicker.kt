@@ -211,6 +211,20 @@ internal fun IconPackPicker(
                             onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onSelect(frosted.id) },
                         )
                     }
+                    item { SectionLabel("LUCU & KEREN") }
+                    com.hoisly.launcher.ui.icon.CuteIconPack.Theme.values().forEach { theme ->
+                        item {
+                            PackCard(
+                                pack = theme.id,
+                                title = theme.title,
+                                subtitle = theme.subtitle,
+                                badge = null,
+                                apps = apps,
+                                selected = selected == theme.id,
+                                onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onSelect(theme.id) },
+                            )
+                        }
+                    }
                     item { SectionLabel("TERPASANG DI HP") }
                     if (packs.isEmpty()) {
                         item {
