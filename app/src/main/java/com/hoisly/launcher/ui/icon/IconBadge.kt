@@ -9,6 +9,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -40,6 +42,15 @@ import kotlinx.coroutines.launch
 
 /** Whether an icon draws its notification badge: never, now, or not now (edit mode: it shrinks away). */
 enum class IconBadge { None, Shown, Hidden }
+
+/**
+ * v128: while the unlock zoom plays, every icon is several times too big and a notification badge would fill the screen
+ * with red. The Home half of the unlock keeps this at 0 during the big phase and fades it to 1 as the icons settle
+ * (see UnlockMotion.badgeGate). Always 1 outside the unlock. Read in the draw phase, so a change only redraws badges.
+ */
+object UnlockBadgeGate {
+    var visible by mutableFloatStateOf(1f)
+}
 
 /**
  * Badge counts for launcher icons. [counts] is read only inside each icon's derived state, so
@@ -144,7 +155,7 @@ private class BadgeNode(private var count: Long, private var dot: Boolean, priva
 
     override fun ContentDrawScope.draw() {
         drawContent()
-        val progress = scale?.value ?: return
+        val progress = (scale?.value ?: return) * UnlockBadgeGate.visible
         if (progress <= 0f || shown <= 0L) return
         val icon = size.minDimension
         val height = icon * if (dot) Tokens.BadgeDotRatio else Tokens.BadgeSizeRatio

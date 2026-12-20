@@ -10,6 +10,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.TileMode
+import com.hoisly.launcher.ui.icon.UnlockBadgeGate
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.roundToInt
@@ -97,7 +98,7 @@ object UnlockMotion {
     private const val LOCK_MS = 120
 
     /** Length of the Home half in seconds; the progress value runs 0..1 linearly over it. */
-    const val HOME_TOTAL_S = 0.92f
+    const val HOME_TOTAL_S = 0.98f
 
     private const val LOCK_WALLPAPER_ZOOM = 0.12f
     private const val LOCK_CONTENT_SHRINK = 0.08f
@@ -110,7 +111,7 @@ object UnlockMotion {
     // little after the icons next to them; the dock starts slightly after the first icons, its glass fades in on its
     // own and its icons enter one after another.
     private const val WIDGET_DELAY_S = 0.012f
-    private const val DOCK_START_S = 0.03f
+    private const val DOCK_START_S = 0.09f  // 0.03 + START_EASE_S / 2
     private const val DOCK_GLASS_FADE_S = 0.20f
     private const val DOCK_ICON_STAGGER_S = 0.03f
     private const val DOCK_ICON_S = 0.38f
@@ -235,8 +236,54 @@ object UnlockMotion {
 
     private fun stretchFor(yNorm: Float, dxNorm: Float): Float = pick(K_IN, K_OUT, yNorm, dxNorm)
 
+    /**
+     * v127: how big the very first frame is. The measured curve starts at 3.6x (an icon is about a third of the screen
+     * wide), but the effect people want is "the whole screen is ONE app, then it shrinks into the grid": the first frames
+     * must be completely full-screen. START_SCALE is that first-frame zoom. Only the first keyframe interval is lifted
+     * (see [sampleRow]): from the second keyframe (2.0x) on, the curve, the dips, the bounces and the timing are exactly
+     * the measured ones, so the spring itself feels the same as before.
+     */
+    private const val START_SCALE = 4f
+
+    /**
+     * v128: smooth start instead of a hold. The big first frame used to be held and then dropped, which felt like a stutter.
+     * Now each element's own clock starts at speed 0 and speeds up linearly to normal speed over [START_EASE_S] (so the zoom
+     * leaves its big start state gently, with no jump in speed), then runs at the measured speed. Everything starts
+     * [START_EASE_S] / 2 later in total; the measured curve itself is unchanged.
+     */
+    private const val START_EASE_S = 0.12f
+
+    private fun easeStart(x: Float): Float = when {
+        x <= 0f -> 0f
+        x < START_EASE_S -> x * x / (2f * START_EASE_S)
+        else -> x - START_EASE_S / 2f
+    }
+
+    /** Badges stay hidden while icons are big and fade in as they settle (0 -> 1). */
+    private const val BADGE_FADE_START_S = 0.18f
+    private const val BADGE_FADE_S = 0.25f
+    fun badgeGate(progress: Float): Float = smoother((homeSeconds(progress) - BADGE_FADE_START_S) / BADGE_FADE_S)
+
+    /** v128: the reference icons are SHARP while they are big (several whole icons clearly readable), so the zoom blur is cut to 20 %. */
+    private fun startBlurFactor(@Suppress("UNUSED_PARAMETER") scale: Float): Float = 0.2f
+    private const val START_FALL_POWER = 1.5f  // > 1: the extra zoom has zero slope where it joins the measured curve
+
     /** Catmull-Rom through the keyframes in log space (a zoom is multiplicative), so the fast first drop stays smooth. */
     private fun sampleRow(row: FloatArray, sec: Float): Float {
+        val f = sec / KEY_DT
+        if (f <= 0f) return maxOf(row[0], START_SCALE)
+        val last = row.size - 1
+        if (f >= last) return row[last]
+        if (f < 1f) {
+            // First interval: the measured value, multiplied by an extra zoom that is START_SCALE / row[0] at f = 0 and
+            // eases to exactly 1 (with zero slope) at f = 1, so the join with the untouched rest of the curve is C1.
+            val boost = kotlin.math.ln(maxOf(row[0], START_SCALE) / row[0]) * Math.pow((1f - f).toDouble(), START_FALL_POWER.toDouble()).toFloat()
+            return sampleRowMeasured(row, sec) * exp(boost)
+        }
+        return sampleRowMeasured(row, sec)
+    }
+
+    private fun sampleRowMeasured(row: FloatArray, sec: Float): Float {
         val f = sec / KEY_DT
         if (f <= 0f) return row[0]
         val last = row.size - 1
@@ -275,7 +322,7 @@ object UnlockMotion {
         // (measured: about one frame at the outer columns), widgets a little later again.
         val dx = (centerX - rootWidth / 2f) / (rootWidth / 2f)
         val delay = delayFor(centerY / rootHeight, dx) + if (isWidget) WIDGET_DELAY_S else 0f
-        val sec = (homeSeconds(progress) - delay).coerceAtLeast(0f)
+        val sec = easeStart(homeSeconds(progress) - delay)
         val scale = zoomAt(sec, centerY / rootHeight, dx)
         return UnlockElementFx(
             scale = scale,
@@ -285,7 +332,7 @@ object UnlockMotion {
             // the middle at full opacity; the old 50 ms fade made that frame faint or let it be skipped. Progress 0 itself
             // stays invisible: that is the hand-off state while the translucent lock screen is still on top.
             alpha = if (progress > 0f) 1f else 0f,
-            blurDp = HOME_BLUR_DP * smoother((scale - 1f) / 1.8f),
+            blurDp = HOME_BLUR_DP * smoother((scale - 1f) / 1.8f) * startBlurFactor(scale),
         )
     }
 
@@ -326,10 +373,10 @@ object UnlockMotion {
     fun homeFx(t: Float): UnlockHomeFx {
         val sec = homeSeconds(t)
         val w = unit(sec / WALLPAPER_SETTLE_S)
-        val zoom = zoomAt(sec, 0.45f, 0f)
+        val zoom = zoomAt(easeStart(sec), 0.45f, 0f)
         return UnlockHomeFx(
             contentScale = zoom,
-            contentBlurDp = HOME_BLUR_DP * smoother((zoom - 1f) / 1.8f),
+            contentBlurDp = HOME_BLUR_DP * smoother((zoom - 1f) / 1.8f) * startBlurFactor(zoom),
             contentAlpha = if (t > 0f) 1f else 0f,
             contentTranslationYDp = 0f,
             wallpaperScale = 1f + LOCK_WALLPAPER_ZOOM * (1f - smoother(w)),
@@ -359,16 +406,23 @@ object UnlockMotion {
         // already shows the big blurred icons in the middle.
         var elapsed = FIRST_FRAME_NS
         var last = -1L
-        while (elapsed < totalNs) {
-            val now = withFrameNanos { it }
-            if (last >= 0L) elapsed += (now - last).coerceIn(0L, MAX_FRAME_NS).toFloat()
-            last = now
-            progress.snapTo((elapsed / totalNs).coerceIn(0f, 1f))
+        UnlockBadgeGate.visible = 0f
+        try {
+            while (elapsed < totalNs) {
+                val now = withFrameNanos { it }
+                if (last >= 0L) elapsed += (now - last).coerceIn(0L, MAX_FRAME_NS).toFloat()
+                last = now
+                val p = (elapsed / totalNs).coerceIn(0f, 1f)
+                progress.snapTo(p)
+                UnlockBadgeGate.visible = badgeGate(p)
+            }
+            progress.snapTo(1f)
+        } finally {
+            UnlockBadgeGate.visible = 1f
         }
-        progress.snapTo(1f)
     }
 
-    /** Longest time one frame may advance the Home half (about two 60 Hz frames). */
+    /** Longest time one frame may advance the Home half (about four 60 Hz frames). */
     private const val MAX_FRAME_NS = 34_000_000L
 
     /** Head start of the first frame (1 ms): just enough for progress > 0, so the start state is visible at once. */

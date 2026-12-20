@@ -22,12 +22,25 @@ class UnlockMotionTest {
     }
 
     @Test
-    fun startsAboutThreeTimesTooBigAroundTheScreenCentre() {
+    fun startsFullScreenAroundTheScreenCentre() {
         val fx = UnlockMotion.elementFx(0f, 270f, 0.25f * h, w, h)
-        assertEquals(3f, fx.scale, 1e-4f)
+        // v127: the first frame is ~4x, so one app fills the whole screen before it shrinks into the grid.
+        assertEquals(4f, fx.scale, 1e-4f)
         // scaled about the centre: an element left of / above the centre is pushed further left / up
-        assertEquals((3f - 1f) * (270f - w / 2f), fx.translationX, 1e-2f)
-        assertEquals((3f - 1f) * (0.25f * h - h / 2f), fx.translationY, 1e-2f)
+        assertEquals((4f - 1f) * (270f - w / 2f), fx.translationX, 1e-2f)
+        assertEquals((4f - 1f) * (0.25f * h - h / 2f), fx.translationY, 1e-2f)
+    }
+
+    @Test
+    fun fallsFromFullScreenWithoutGoingBackUp() {
+        var prev = Float.MAX_VALUE
+        var sec = 0f
+        // until the first dip the zoom only ever decreases (no hump where the lifted start meets the measured curve)
+        while (sec <= 0.12f) {
+            val z = UnlockMotion.zoomAt(sec, 0.45f, 0f)
+            assertTrue("zoom rose at $sec s: $z > $prev", z <= prev + 1e-4f)
+            prev = z; sec += 0.002f
+        }
     }
 
     @Test
@@ -81,5 +94,22 @@ class UnlockMotionTest {
         assertTrue(UnlockMotion.springFactor(10) > UnlockMotion.springFactor(20))
         assertTrue(UnlockMotion.springFactor(60) < UnlockMotion.springFactor(20))
         assertEquals(0.5f, UnlockMotion.springFactor(100), 1e-4f)
+    }
+
+    @Test
+    fun badgesStayHiddenWhileBigAndAreBackWhenSettled() {
+        assertEquals(0f, UnlockMotion.badgeGate(0f), 1e-4f)
+        assertEquals(0f, UnlockMotion.badgeGate(0.1f), 1e-4f)
+        assertEquals(1f, UnlockMotion.badgeGate(1f), 1e-4f)
+        var prev = 0f
+        var p = 0f
+        while (p <= 1f) { val g = UnlockMotion.badgeGate(p); assertTrue(g >= prev - 1e-4f); prev = g; p += 0.01f }
+    }
+
+    @Test
+    fun startIsSmoothNotHeld() {
+        // the first 3 frames at 60 Hz leave the start zoom gradually: no sudden drop between two frames
+        val z = (0..6).map { UnlockMotion.zoomAt(it / 60f * 0.4f, 0.45f, 0f) }
+        for (i in 1 until z.size) assertTrue(z[i] <= z[i - 1] + 1e-4f)
     }
 }
