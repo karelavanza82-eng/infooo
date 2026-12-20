@@ -902,6 +902,8 @@ private fun NotificationCenterSheet(
             CompositionLocalProvider(
                 LocalDensity provides scaled,
                 LocalGlassSource provides if (wallpaperOn) glassSource else null,
+                // HOISLY-CLOCK-STICKY-GLASS: the clock digits keep their Hoisly glass even before the wallpaper has "arrived".
+                LocalClockGlassSource provides glassSource,
                 LocalGlassStyle provides if (wallpaperOn) glassStyle else glassStyle.copy(fallback = Color.Black.copy(alpha = .28f)),
             ) {
                 CompositionLocalProvider(LocalNcColors provides true) {

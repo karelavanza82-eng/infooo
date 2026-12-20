@@ -142,7 +142,7 @@ object ShadeBackdrop {
     private fun glassFrom(soft: Bitmap): com.hoisly.launcher.ui.glass.GlassSource? {
         val base = glassBase(soft)
         return try {
-            com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(base)
+            com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(base, WallpaperBlur.CC_BODY_RADIUS)
         } finally {
             if (base !== soft) base.recycle()
         }
@@ -207,7 +207,7 @@ object ShadeBackdrop {
         // Blur it here, off the main thread, so showing it later costs nothing.
         wallBackdropRadius = blurRadiusPx()
         wallBackdrop = wallSmall?.let { w -> runCatching { WallpaperBlur.blurCopy(w, wallBackdropRadius).asImageBitmap() }.getOrNull() }
-        wallGlass = runCatching { WallpaperBlur.fromScreenshot(soft) }.getOrNull()
+        wallGlass = runCatching { WallpaperBlur.fromScreenshot(soft, WallpaperBlur.CC_BODY_RADIUS) }.getOrNull()
         mutableStandIn.value = wallBackdrop
         if (wallSmall !== soft) soft.recycle()
     }
@@ -289,6 +289,8 @@ object ShadeBackdrop {
      */
     fun onForegroundChanged(service: AccessibilityService) {
         lastService = service
+        fgChangedAt = SystemClock.uptimeMillis()
+        keptTrusted.value = false
         if (liveActive) { staleOnClose = true; return }
         invalidate()
         schedulePrefetch(service, PREFETCH_DELAY_MS)
@@ -430,6 +432,7 @@ object ShadeBackdrop {
         busySince = now
         lastRequest = now
         val myId = ++captureSeq
+        lastShotStart = now
         val startedEpoch = epoch
         var usedWindow = false
         val callback = object : AccessibilityService.TakeScreenshotCallback {
@@ -528,7 +531,22 @@ object ShadeBackdrop {
     @Volatile private var freshAfterSeq = 0
     private val freshTimeout = Runnable { fresh.value = true }
 
+    /**
+     * HOISLY-CC-STALE-BACKDROP-FIX: when the app in front changed (A -> B), the kept blurred picture can still be of A, because the
+     * accessibility event of the new window arrives late and the first pictures are taken while the app transition still plays.
+     * [keptShotAt] = when the shot behind the kept picture was STARTED; [fgChangedAt] = last time another app came to the front.
+     * The kept picture is only trusted when it was taken clearly AFTER the last app change had settled. Otherwise the panel does not
+     * draw it at all and waits for the fresh picture (a short fade-in) instead of showing the previous app and replacing it later.
+     */
+    @Volatile private var keptShotAt = 0L
+    @Volatile private var fgChangedAt = 0L
+    @Volatile private var lastShotStart = 0L
+    val keptTrusted = kotlinx.coroutines.flow.MutableStateFlow(true)
+
+    private fun keptTrustedNow(): Boolean = fgChangedAt == 0L || keptShotAt >= fgChangedAt + FG_SETTLE_MS
+
     private fun beginOpening() {
+        keptTrusted.value = keptTrustedNow()
         freshAfterSeq = captureSeq
         fresh.value = false
         main.removeCallbacks(freshTimeout)
@@ -594,6 +612,7 @@ object ShadeBackdrop {
                         lastSmall = smallBmp
                         mutableSnapshot.value = smallBmp.asImageBitmap()
                         mutableBackdrop.value = blurred
+                        keptShotAt = lastShotStart
                     }
                 }
                 val firstFresh = changed && liveActive && !freshSinceOpen
@@ -657,6 +676,8 @@ object ShadeBackdrop {
     private const val GLASS_MIN_INTERVAL_MS = 250L
     private const val OPEN_GLASS_LOCK_MS = 700L
     private const val PREFETCH_DELAY_MS = 500L
+    /** An app change needs this long to settle (its open / close motion) before a picture of it can be trusted. */
+    private const val FG_SETTLE_MS = 450L
     private const val REFRESH_DELAY_MS = 320L
     private const val LIVE_INTERVAL_MS = 340L
     /** A request that never answered is treated as dead after this long, so it can never block the next one. */

@@ -105,9 +105,8 @@ internal fun MusicPageLarge(media: List<MediaItem>, host: ShadeService) {
                 Text("Hiosly Control Center", color = Color.White.copy(alpha = 0.55f), fontSize = 12.us, fontFamily = Op.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(item?.title ?: "Not Playing", color = Color.White, fontSize = 19.us, fontFamily = Op.Display, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(item?.artist.orEmpty(), color = Color.White.copy(alpha = 0.65f), fontSize = 14.us, fontFamily = Op.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                // Fixed height: this column scrolls, so the lyrics cannot take "the rest".
-                CcLyricsPane(item, Modifier.height(72.u).fillMaxWidth().padding(top = 6.u))
-                Spacer(Modifier.height(6.u))
+                // HOISLY-MUSIC-PAGE-NO-LYRICS: the lyrics live on the lock screen and in the long-press big tile, not on this page.
+                Spacer(Modifier.height(14.u))
                 SeekRow(item)
                 Spacer(Modifier.height(8.u))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -140,7 +139,7 @@ fun TallMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
                 onClick = {}, onLongClick = { zoomHost?.openMedia(item, host, bounds) },
             ),
     ) {
-        TallMediaContent(item, Modifier.fillMaxSize().padding(16.u))
+        TallMediaContent(item, Modifier.fillMaxSize().padding(16.u), showLyrics = false)
     }
 }
 
@@ -149,7 +148,7 @@ fun TallMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
  * Used as the body of the long-press zoom of the front-page music tile (the card draws the glass around it).
  */
 @Composable
-fun TallMediaContent(item: MediaItem?, modifier: Modifier) {
+fun TallMediaContent(item: MediaItem?, modifier: Modifier, showLyrics: Boolean = true) {
     val ctx = LocalContext.current
     val enabled = item != null
     // Play/pause answers at once (optimistic) and then follows the real player state. The command is decided from what
@@ -197,8 +196,10 @@ fun TallMediaContent(item: MediaItem?, modifier: Modifier) {
                 item?.artist.orEmpty(), color = Color.White.copy(alpha = 0.6f), fontSize = 15.us, fontFamily = Op.Body,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            // Animated lyrics under the artist name, filling the free space above the seek bar.
-            CcLyricsPane(item, Modifier.weight(1f).fillMaxWidth().padding(top = 8.u, bottom = 4.u))
+            // Animated lyrics under the artist name, filling the free space above the seek bar (big-tile zoom only).
+            // The music PAGE passes showLyrics = false: an empty spacer keeps seek bar, transport and volume at the bottom.
+            if (showLyrics) CcLyricsPane(item, Modifier.weight(1f).fillMaxWidth().padding(top = 8.u, bottom = 4.u))
+            else Spacer(Modifier.weight(1f).fillMaxWidth())
             SeekRow(item)
             Spacer(Modifier.height(6.u))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {

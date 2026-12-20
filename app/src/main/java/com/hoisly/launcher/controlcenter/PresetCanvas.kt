@@ -289,11 +289,8 @@ internal fun Modifier.ccStagger(entrance: (() -> Float)?, y: Float): Modifier {
         val s = 0.78f + 0.22f * e
         scaleX = s
         scaleY = s
-        if (android.os.Build.VERSION.SDK_INT >= 31) {
-            val r = (1f - local) * 16f * density
-            if (r > 0.5f) renderEffect = BlurEffect(r, r, TileMode.Decal)
-        }
+        // The blur of the entrance is one effect on the whole page now (ccEntranceBlur in PageLag.kt), not one per tile.
     }
 }
 
-private const val STAGGER_SPREAD = 0.34f
+private const val STAGGER_SPREAD = 0.24f

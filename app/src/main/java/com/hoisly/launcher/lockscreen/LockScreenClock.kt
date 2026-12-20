@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -68,6 +70,9 @@ import java.nio.ByteBuffer
 
 /** SF Pro Rounded Semibold — the date / label font of the "PRESET V11 iOS GLASS" KLCK preset. */
 val LockRoundedFont = FontFamily(Font(R.font.hoisly_lock_date))
+
+/** Glass source reserved for the lock-screen clock digits; when set it wins over [com.hoisly.launcher.ui.glass.LocalGlassSource] (see HOISLY-CLOCK-STICKY-GLASS). */
+internal val LocalClockGlassSource = androidx.compose.runtime.staticCompositionLocalOf<com.hoisly.launcher.ui.glass.GlassSource?> { null }
 
 /**
  * The fixed big iOS-Glass clock: the preset's own tall, narrow "MyFontlarge" digits, filling the
@@ -119,6 +124,21 @@ fun GlassClock(
     val b = brightness.coerceIn(0f, 1f)
     // The same decision the rest of Hoisly uses: Liquid only when asked for AND supported, else Frosted.
     val globalStyle = LocalGlassStyle.current
+    // Glass source, light and window origin of the Hoisly glass renderer: the digits are drawn with the same shader maths (HoislyGlyphGlass).
+    // HOISLY-CLOCK-STICKY-GLASS: the clock must never drop back to the old shader look. Its glass source can be null for a moment
+    // (wallpaper reloading after screen on/off, blur slider rebuilding the body, Notification Center before the wallpaper arrived).
+    // So it prefers the clock's own source (LocalClockGlassSource, always provided by the Notification Center) and otherwise keeps
+    // the LAST complete source it ever saw instead of flipping to the old look for a few frames.
+    val liveGlassSource = LocalClockGlassSource.current ?: com.hoisly.launcher.ui.glass.LocalGlassSource.current
+    val lastGoodSource = remember { arrayOfNulls<com.hoisly.launcher.ui.glass.GlassSource>(1) }
+    val liveComplete = liveGlassSource?.takeIf { it.sharp != null && it.body != null }
+    if (liveComplete != null) lastGoodSource[0] = liveComplete
+    val glassSource = liveComplete ?: lastGoodSource[0] ?: liveGlassSource
+    val glassLight = com.hoisly.launcher.ui.glass.LocalGlassLight.current
+    val windowOrigin = com.hoisly.launcher.ui.glass.LocalGlassWindowOrigin.current
+    val winPos = remember { mutableStateOf(Offset.Zero) }
+    val glyphTone = remember { com.hoisly.launcher.ui.glass.GlassTone() }
+    val glyphParams = remember { HoislyGlyphGlass.Params() }
     // The digits are glass of the shared Hoisly renderer (always Liquid here) and use the GLOBAL blur strength of the
     // glass settings, like every other glass surface. The relief below only adds the bevel along the digit outline.
     val style = globalStyle.copy(mode = GlassMode.Liquid, edge = false, refraction = 0f)
@@ -136,6 +156,8 @@ fun GlassClock(
     // Two looks again, chosen in the editor (clockLook): "glass" = the clear liquid glass that follows the font (this SDF pass),
     // "silver" = the polished silver relief (Prismal lens + ClockGlassRelief).
     val glassV2 = klck && !silver && !aod && !solidOn && Build.VERSION.SDK_INT >= 33
+    // Clear-glass look on a device that can draw Hoisly Liquid glass: the digits use the Hoisly glass maths and the GLOBAL blur.
+    val useHoisly = glassV2 && glassSource?.sharp != null && glassSource.body != null
     LaunchedEffect(Unit) { ClockGlassParams.load(glassContext) }
     // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
     // show up as a hard line on the numerals, so inside the clock the rim and refraction are switched off;
@@ -143,6 +165,7 @@ fun GlassClock(
     CompositionLocalProvider(LocalGlassStyle provides style.copy(edge = false, refraction = 0f, blurStrength = style.blurStrength)) {
         Spacer(
             modifier
+                .onGloballyPositioned { winPos.value = it.positionInWindow() + windowOrigin }
                 .drawWithCache {
                     val live = outline
                     val liveBars = barUnits
@@ -169,7 +192,7 @@ fun GlassClock(
                     val bevelWidth = 2.2.dp.toPx()
                     // The glyph path and the relief bitmap do not depend on the colour, so dragging a colour slider
                     // (which redraws this every frame) only repaints the cheap fill below and never rebuilds them.
-                    val key = ReliefKey(live.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod || solidOn, prismalOn, klck, newClock, strokeFix, glassV2, custom == null)
+                    val key = ReliefKey(live.first, w, h, scaleX, scaleY, dx, dy, liquid, b, aod || solidOn, prismalOn, klck, newClock, strokeFix, glassV2, custom == null, useHoisly)
                     if (cache.key != key) {
                         val glyphScaled = Path(live.first).apply {
                             transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) })
@@ -193,7 +216,8 @@ fun GlassClock(
                             klck && !aod && !solidOn -> klckEdgeOverlay(glyph, w, h, pad, 1.4.dp.toPx())
                             else -> bevelOverlay(glyph, w, h, pad, bevelWidth, liquid, b)
                         }).asImageBitmap()
-                        cache.height = if (glassV2) buildGlassHeight(glyph, w, h, LiquidClock.BEVEL_FRAC) else null
+                        cache.height = if (glassV2) buildGlassHeight(glyph, w, h, if (useHoisly) HoislyGlyphGlass.BEVEL_DP.dp.toPx() / w else LiquidClock.BEVEL_FRAC) else null
+                        cache.glyph = null
                         cache.v2Key = null
                         cache.effect = if (prismalOn && !glassV2) {
                             runCatching {
@@ -208,6 +232,10 @@ fun GlassClock(
                     if (glassV2) {
                         val hm = cache.height
                         if (hm != null) {
+                            if (useHoisly && cache.glyph == null) {
+                                cache.glyph = runCatching { HoislyGlyphGlass(hm) }
+                                    .onFailure { android.util.Log.e("HoislyGlyphGlass", "digit glass shader failed", it) }.getOrNull()
+                            }
                             val refrPx = if (ClockGlassParams.refraction) LiquidClock.REFRACTION_DP.dp.toPx() else 0f
                             // A picked colour reaches the glass ONLY through this veil, so with the default Transparansi (0.40) it was washed out by
                             // the wallpaper and looked unchanged. With a colour picked the veil gets a floor, so the colour is clearly visible.
@@ -263,6 +291,35 @@ fun GlassClock(
                             val mid = if (silver) 0.09f else 0.05f
                             val low = if (silver) 0.14f else 0.08f
                             val ink = custom ?: Color.White
+                            val glyphGlass = cache.glyph
+                            val src = glassSource
+                            if (useHoisly && glyphGlass != null && src != null) {
+                                // Hoisly Liquid glass on the digits: global blur, Hoisly tone, rim and refraction.
+                                aaClip(inverse) {
+                                    val k = src.downscale.toFloat()
+                                    val pos = winPos.value
+                                    val lum = src.luminance?.mean(pos.x / k, pos.y / k, (pos.x + size.width) / k, (pos.y + size.height) / k) ?: 0.5f
+                                    if (custom != null) {
+                                        com.hoisly.launcher.ui.glass.fixedTone(custom.red, custom.green, custom.blue, maxOf(0.70f, LiquidClock.veilFor(ClockGlassParams.clarity)), lum, glyphTone)
+                                    } else {
+                                        com.hoisly.launcher.ui.glass.glassTone(lum, globalStyle.tintAlpha, glyphTone)
+                                        // Transparansi slider: default (0.75) = tint Hoisly apa adanya.
+                                        glyphTone.alpha = (glyphTone.alpha * LiquidClock.veilFor(ClockGlassParams.clarity) / LiquidClock.veilFor(0.75f)).coerceIn(0f, 1f)
+                                    }
+                                    val gp = glyphParams
+                                    gp.blur = globalStyle.blurStrength
+                                    gp.origin = pos
+                                    gp.refractionPx = if (ClockGlassParams.refraction)
+                                        minOf(hmBevel(cache) * com.hoisly.launcher.ui.theme.LiquidGlassTokens.MaxRefraction * globalStyle.refraction.coerceIn(0f, 1f), hmBevel(cache) * 1.5f)
+                                    else 0f
+                                    gp.tintR = glyphTone.red; gp.tintG = glyphTone.green; gp.tintB = glyphTone.blue; gp.tintA = glyphTone.alpha
+                                    gp.rimStrength = if (globalStyle.edge && globalStyle.refraction > 0f)
+                                        com.hoisly.launcher.ui.theme.LiquidGlassTokens.HighlightStrength * glyphTone.highlight * LiquidClock.edgeGainFor(ClockGlassParams.rim)
+                                    else 0f
+                                    gp.lightAngle = glassLight.angle
+                                    glyphGlass.draw(this, src, gp)
+                                }
+                            } else
                             // Lens: the unblurred wallpaper, bent along the inside of every digit.
                             if (prismalOn && effect != null) aaClip(inverse) {
                                 glassLayer.renderEffect = effect.asComposeRenderEffect()
@@ -398,8 +455,10 @@ private const val CUSTOM_INK_ALPHA = 0.68f
 private data class ReliefKey(
     val outline: Path, val w: Int, val h: Int, val sx: Float, val sy: Float, val dx: Float, val dy: Float,
     val liquid: Boolean, val b: Float, val aod: Boolean, val prismal: Boolean = false, val klck: Boolean = false,
-    val newClock: Boolean = false, val strokeFix: Boolean = false, val glassV2: Boolean = false, val tinted: Boolean = true,
+    val newClock: Boolean = false, val strokeFix: Boolean = false, val glassV2: Boolean = false, val tinted: Boolean = true, val hoisly: Boolean = false,
 )
+
+private fun hmBevel(cache: ClockReliefCache): Float = cache.height?.bevel ?: 0f
 
 private class ClockReliefCache {
     var key: ReliefKey? = null
@@ -410,6 +469,7 @@ private class ClockReliefCache {
     var blur: android.graphics.RenderEffect? = null
     var height: GlassHeight? = null
     var v2Key: Any? = null
+    var glyph: HoislyGlyphGlass? = null
 }
 
 /** Soft white copy of the digits: ~0.5 on the outline, 1 deep inside. The lens shader reads its gradient as the edge normal. */

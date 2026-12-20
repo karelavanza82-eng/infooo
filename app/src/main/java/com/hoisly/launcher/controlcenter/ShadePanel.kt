@@ -136,6 +136,16 @@ private const val BACKDROP_CLOSE_MS = 70
 
 private fun frac(v: Float, start: Float, end: Float) = ((v - start) / (end - start)).coerceIn(0f, 1f)
 
+/**
+ * HOISLY-CC-GLITCH-FIX: the blurred backdrop, its dim and the tiles used to start on DIFFERENT clocks (backdrop at full strength after
+ * 1 % of the pull, tiles only after the panel fade and the row stagger), which showed a few blank blurred frames before the first
+ * tile. Now backdrop and dim ramp on one smooth curve driven by the same finger / entrance clock as the tiles.
+ */
+private fun backdropRamp(expansion: Float, entrance: Float): Float {
+    val m = maxOf(frac(expansion, 0f, 0.30f), frac(entrance, 0f, 0.30f))
+    return m * m * (3f - 2f * m)
+}
+
 /** Pages, top to bottom: 0 main, 1 connectivity, 2 music, 3 settings. */
 private const val CC_LAST_PAGE = 3
 private const val CC_SETTINGS_PAGE = 3
@@ -146,6 +156,9 @@ private const val CC_PAGE_BOUNCE = 0.6f
 private const val LEFT = 34f
 private const val CONTENT_W = 291f
 
+
+/** Control Center only: factor on the global glass-blur slider (with [WallpaperBlur.CC_BODY_RADIUS] it makes the tiles far blurrier). */
+private const val CC_BLUR_BOOST = 1.6f
 
 /**
  * The whole shade, laid out like the reference control center. One stage: pulling the shade
@@ -219,7 +232,16 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val closed by remember(controller) { derivedStateOf { controller.expansion.value == 0f } }
     LaunchedEffect(closed) {
         if (closed) {
+            // HOISLY-CC-OPENS-ON-PAGE-2-FIX: a page spring that was still running when the shade closed kept writing pagePos AFTER this
+            // reset (page = 0, pagePos = 1): the Control Center then opened on the connectivity page with the heart icon lit.
+            settleJob?.cancel()
+            settleJob = null
+            flingVy = 0f
             page = 0
+            pagePos = 0f
+            pageLag.snap(0f)
+        } else if (page == 0 && settleJob?.isActive != true && kotlin.math.abs(pagePos) > 0.01f) {
+            // Opening starts: no finger is on a page yet, so the position can only be a leftover. Always start on the main page.
             pagePos = 0f
             pageLag.snap(0f)
         }
@@ -253,7 +275,10 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     // The kept (already blurred) picture is drawn from the very FIRST frame of the swipe, so the blur starts with the pull instead of
     // after the screenshot lands (up to 450 ms later). When the fresh picture arrives it melts into this one (both blurred).
     @Suppress("UNUSED_VARIABLE") val unusedFresh = backdropFresh
-    val blurredBackdrop = rawBackdrop
+    // HOISLY-CC-STALE-BACKDROP-FIX: a kept picture that may still show the PREVIOUS app (app A -> B, then pulling the shade) is not
+    // drawn; the backdrop fades in with the fresh picture instead of showing the old app first and being replaced.
+    val keptTrusted by ShadeBackdrop.keptTrusted.collectAsState()
+    val blurredBackdrop = if (backdropFresh || keptTrusted) rawBackdrop else null
     val windowBlur by ShadeBackdrop.windowBlur.collectAsState()
     LaunchedEffect(ccPrefs.blurIntensity) { ShadeBackdrop.setBlurStrength(ccPrefs.blurIntensity) }
     // Real status-bar height: the shade draws its own status row at the top of its panel (see below).
@@ -299,6 +324,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // Same style object as the launcher / lock screen: mode, opacity, edge, refraction and, above all, the global blur strength.
             LocalGlassStyle provides launcherSettings.glassStyle().copy(
                 mode = activeGlassMode,
+                // Control Center blurs harder than everything else: the global slider is amplified (saturates at ~62 %), 0 stays clear.
+                blurStrength = (launcherSettings.glassBlurStrength * CC_BLUR_BOOST).coerceIn(0f, 1f),
                 fallback = Color(0x59FFFFFF),
             ),
             LocalTileSizes provides tileSizes,
@@ -349,7 +376,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     val sImg = standInImage
                     val gate: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
                         val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                        alpha = (if (landscape) frac(expansion, 1.0f, 1.3f) else maxOf(frac(expansion, 0f, 0.012f), frac(controller.entrance.value, 0f, 0.02f))) *
+                        alpha = (if (landscape) frac(expansion, 1.0f, 1.3f) else backdropRamp(expansion, controller.entrance.value)) *
                             (if (sImg != null) 1f - reveal.value else 0.30f) * backdropLife.value
                     }
                     if (sImg != null) {
@@ -387,7 +414,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     Box(
                         Modifier.fillMaxSize().graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                            val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.2f) else maxOf(frac(expansion, 0f, 0.012f), frac(controller.entrance.value, 0f, 0.02f))
+                            val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.2f) else backdropRamp(expansion, controller.entrance.value)
                             alpha = backdropProgress * reveal.value * backdropLife.value
                             compositingStrategy = CompositingStrategy.Offscreen
                         },
@@ -409,7 +436,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         .fillMaxSize()
                         .graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                            val scrimProgress = if (landscape) frac(expansion, 1.0f, 1.2f) else maxOf(frac(expansion, 0f, 0.012f), frac(controller.entrance.value, 0f, 0.02f))
+                            val scrimProgress = if (landscape) frac(expansion, 1.0f, 1.2f) else backdropRamp(expansion, controller.entrance.value)
                             // The dim only appears together with the backdrop picture, never alone over the bare app (that read as a black flash).
                             alpha = scrimProgress * scrimAlpha * backdropLife.value * (if (wantsBlur) reveal.value else 1f)
                         }
@@ -419,12 +446,12 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 // While we take over from the phone's own shade, hide it under a quick dark cover (no double panel).
                 val coverAlpha by androidx.compose.animation.core.animateFloatAsState(
                     if (controller.systemCover.value) 0.9f else 0f,
-                    androidx.compose.animation.core.tween(if (controller.systemCover.value) 60 else 160),
+                    androidx.compose.animation.core.tween(if (controller.systemCover.value) 50 else 120),
                     label = "systemCover",
                 )
                 // The cover that hides the phone's own shade is the blurred wallpaper (same look as the backdrop), not black.
                 if (coverAlpha > 0.001f) {
-                    val cover = standInImage ?: rawBackdrop
+                    val cover = rawBackdrop ?: standInImage
                     if (cover != null) Image(cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha })
                     else Box(Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha }.background(if (light) Color(0xFFC4CAD3) else Color(0xFF6E747E)))
                 }
@@ -505,7 +532,12 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     Box(
                                         Modifier.fillMaxSize().graphicsLayer {
                                             // The main page moves tile by tile (ccPageLag); the other pages move as one block.
-                                            if (pg == 0) return@graphicsLayer
+                                            if (pg == 0) {
+                                                // HOISLY-CC-GLITCH-FIX: the "grow out of a blur" entrance is ONE blur on the whole page (it used to be
+                                                // one RenderEffect per tile, dozens of offscreen layers in the first frames = dropped frames / flicker).
+                                                ccEntranceBlur(controller.entrance.value, density)
+                                                return@graphicsLayer
+                                            }
                                             // VerticalControlPager.applyAll: pages stacked downwards, travel = 0.9 x height,
                                             // 5 % shrink, and a fade that is gone at one page of distance (no ghost during the bounce).
                                             val d = pg - pagePos
@@ -513,7 +545,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                             translationY = d * size.height * 0.9f
                                             val sc = 1f - 0.05f * kotlin.math.min(1f, ad)
                                             scaleX = sc; scaleY = sc
-                                            alpha = (1.15f - ad * 1.15f).coerceIn(0f, 1f)
+                                            alpha = ccPageAlpha(ad)
                                             compositingStrategy = CompositingStrategy.ModulateAlpha
                                         }.clipToBounds(),
                                     ) {

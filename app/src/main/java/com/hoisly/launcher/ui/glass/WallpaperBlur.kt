@@ -62,6 +62,13 @@ object WallpaperBlur {
     private const val RADIUS = 7
     /** Liquid glass scattering: a light blur (~13 screen px) that keeps the wallpaper recognisable. */
     private const val FROST_RADIUS = 20
+    /**
+     * Control Center only: blur radius of the glass body (in [PREVIEW_DOWNSCALE]d pixels, 3 passes), far stronger than the
+     * [FROST_RADIUS] of every other surface. The global blur slider still decides how much of it shows; at 100 % the tiles of the
+     * Control Center are blurred much more than anything else in Hoisly.
+     */
+    const val CC_BODY_RADIUS = 110
+
     /** Saturation boost of the blurred copy; Liquid glass applies it to the sharp copy too. */
     const val SATURATION: Float = 1.6f
 
@@ -115,7 +122,7 @@ object WallpaperBlur {
         // Build the shader body from the exact same preview bitmap used by the refracting rim.
         // Re-reading WallpaperManager here can return a different frame/image on vendor ROMs.
         val body = if (sharp != null && isLiquidGlassSupported(Build.VERSION.SDK_INT)) {
-            renderBodyFromSharp(sharp)
+            renderBodyFromSharp(sharp, bodyRadius)
         } else null
         GlassSource(small.asImageBitmap(), DOWNSCALE, sharp, PREVIEW_DOWNSCALE, luminance, body)
     }
@@ -141,14 +148,16 @@ object WallpaperBlur {
      * Liquid / Frosted glass over other apps refracts the live content instead of the static wallpaper.
      * Blocking: call it from a worker thread. [screen] is a software ARGB_8888 bitmap of the whole display.
      */
-    fun fromScreenshot(screen: Bitmap): GlassSource? = runCatching {
+    fun fromScreenshot(screen: Bitmap, bodyRadius: Int = FROST_RADIUS): GlassSource? = runCatching {
         val sw = screen.width.coerceAtLeast(1)
         val sh = screen.height.coerceAtLeast(1)
         val sharpBmp = Bitmap.createScaledBitmap(screen, (sw / PREVIEW_DOWNSCALE).coerceAtLeast(1), (sh / PREVIEW_DOWNSCALE).coerceAtLeast(1), true)
             .copy(Bitmap.Config.ARGB_8888, true)
         val small = Bitmap.createScaledBitmap(screen, (sw / DOWNSCALE).coerceAtLeast(1), (sh / DOWNSCALE).coerceAtLeast(1), true)
             .copy(Bitmap.Config.ARGB_8888, true)
-        val pixels = boxBlur(small, RADIUS, passes = 3)
+        // Frosted glass reads [small]: blur it as much as the body, in its own (coarser) pixels.
+        val imageRadius = if (bodyRadius == FROST_RADIUS) RADIUS else (bodyRadius * PREVIEW_DOWNSCALE / DOWNSCALE).coerceAtLeast(1)
+        val pixels = boxBlur(small, imageRadius, passes = 3)
         val luminance = LuminanceMap.fromArgb(pixels, small.width, small.height)
         val sharp = sharpBmp.asImageBitmap()
         val body = if (isLiquidGlassSupported(Build.VERSION.SDK_INT)) {
