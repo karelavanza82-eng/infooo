@@ -115,7 +115,7 @@ object WallpaperBlur {
      * Blurs the wallpaper for glass surfaces; [sharp] is the [loadPreview] image of the same
      * wallpaper, if any. Returns `null` only when WallpaperManager cannot provide an image.
      */
-    suspend fun load(context: Context, sharp: ImageBitmap? = null): GlassSource? = withContext(Dispatchers.Default) {
+    suspend fun load(context: Context, sharp: ImageBitmap? = null, bodyRadius: Int = FROST_RADIUS): GlassSource? = withContext(Dispatchers.Default) {
         val small = render(context, DOWNSCALE, SATURATION) ?: return@withContext null
         val pixels = boxBlur(small, RADIUS, passes = 3)
         val luminance = LuminanceMap.fromArgb(pixels, small.width, small.height)

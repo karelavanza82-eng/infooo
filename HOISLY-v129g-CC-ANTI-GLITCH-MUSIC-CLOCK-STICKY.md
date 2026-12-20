@@ -30,3 +30,6 @@ Perbaikan (ShadeBackdrop.kt, ShadePanel.kt): `keptTrusted`. Gambar tersimpan han
 ## 5. (v129i) Control Center terbuka di halaman 2 (konektivitas) padahal ikon hati (halaman utama) menyala
 Penyebab: saat shade ditutup, `page` dan `pagePos` di-reset ke 0, tetapi spring pindah halaman (`settleJob`) yang masih berjalan tidak dibatalkan. Spring itu terus menulis `pagePos` setelah reset (menuju 1), jadi saat dibuka lagi isinya halaman konektivitas sementara `page` = 0.
 Perbaikan (ShadePanel.kt): `settleJob` dibatalkan saat tutup, dan saat mulai membuka, posisi sisa selain 0 dipaksa kembali ke halaman utama.
+
+## 6. (v129j) Build error CI: Unresolved reference 'bodyRadius' (WallpaperBlur.kt:125)
+Error ini sudah ada di source Hoisly-v129f.zip (bukan dari patch v129g-i): `load()` memakai `bodyRadius` yang tidak pernah dideklarasikan. Perbaikan: parameter `bodyRadius: Int = FROST_RADIUS` ditambahkan ke `WallpaperBlur.load(...)`. Semua pemanggil lama tetap valid (nilai default).
