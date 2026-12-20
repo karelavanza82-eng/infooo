@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,7 +32,7 @@ internal fun QuoteEditDialog(entry: WidgetEntry?, onSave: (text: String?, author
     val daily = remember(entry.id) { dailyQuote(entry.size, LocalDate.now().toEpochDay()) }
     var text by remember(entry.id) { mutableStateOf(entry.quoteText ?: daily.first) }
     var author by remember(entry.id) { mutableStateOf(if (entry.quoteText != null) entry.quoteAuthor.orEmpty() else daily.second) }
-    AlertDialog(
+    com.hoisly.launcher.ui.glass.GlassAlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(28.dp),
         title = { Text(stringResource(R.string.widget_quote_edit_title), fontWeight = FontWeight.SemiBold) },

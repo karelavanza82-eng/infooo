@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -115,7 +114,7 @@ internal fun DigitalClockWidget(entry: WidgetEntry) {
     }
 
     if (pickerOpen) {
-        AlertDialog(
+        com.hoisly.launcher.ui.glass.GlassAlertDialog(
             onDismissRequest = { pickerOpen = false },
             title = { Text(stringResource(R.string.digital_clock_choose_city)) },
             text = {

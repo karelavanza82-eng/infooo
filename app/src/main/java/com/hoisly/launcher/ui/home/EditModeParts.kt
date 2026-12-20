@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.hoisly.launcher.ui.glass.glassSurface
 import androidx.compose.ui.window.Popup
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -227,13 +228,11 @@ private fun EditMenuRow(icon: ImageVector, text: String, onClick: () -> Unit) {
 @Composable
 fun RemoveAppDialog(app: AppInfo, onRemoveFromHome: () -> Unit, onUninstall: () -> Unit, onDismiss: () -> Unit) {
     val shape = ContinuousRoundedShape(28.dp)
-    Dialog(onDismissRequest = onDismiss) {
+    com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = onDismiss) {
         Column(
             Modifier
                 .width(320.dp)
-                .clip(shape)
-                .background(Color(0xF02C2C2E))
-                .shapeBorder(1.dp, Color.White.copy(alpha = 0.12f), shape)
+                .glassSurface(shape)
                 .padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -268,7 +267,7 @@ private fun DialogPill(text: String, color: Color, onClick: () -> Unit) {
             .fillMaxWidth()
             .height(48.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.10f))
+            .background(Color.White.copy(alpha = 0.16f))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -282,10 +281,9 @@ private fun DialogPill(text: String, color: Color, onClick: () -> Unit) {
 fun SavePresetDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf("") }
     val shape = ContinuousRoundedShape(28.dp)
-    Dialog(onDismissRequest = onDismiss) {
+    com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = onDismiss) {
         Column(
-            Modifier.width(320.dp).clip(shape).background(Color(0xF02C2C2E))
-                .shapeBorder(1.dp, Color.White.copy(alpha = 0.12f), shape).padding(18.dp),
+            Modifier.width(320.dp).glassSurface(shape).padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text("Simpan preset", color = Tokens.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)

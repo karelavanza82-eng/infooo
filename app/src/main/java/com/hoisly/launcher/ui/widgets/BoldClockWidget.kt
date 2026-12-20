@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -96,7 +95,7 @@ internal fun BoldClockWidget(entry: WidgetEntry) {
     }
 
     if (settingsOpen) {
-        AlertDialog(
+        com.hoisly.launcher.ui.glass.GlassAlertDialog(
             onDismissRequest = { settingsOpen = false },
             title = { Text(stringResource(R.string.bold_clock_customize)) },
             text = {

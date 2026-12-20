@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,7 +70,7 @@ internal fun RefEditDialog(
 
     fun <T : Enum<T>> next(current: T, all: Array<T>): T = all[(current.ordinal + 1) % all.size]
 
-    AlertDialog(
+    com.hoisly.launcher.ui.glass.GlassAlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(28.dp),
         title = { Text(stringResource(R.string.ref_edit_title), fontWeight = FontWeight.SemiBold) },

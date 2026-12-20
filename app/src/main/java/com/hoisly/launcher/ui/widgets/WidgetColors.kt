@@ -111,7 +111,7 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
     // The lock-screen clock has no card, only its digits take a colour: open straight on the text tab.
     var textTarget by remember(id) { mutableStateOf(isLockColorId(id)) }
     var darkPanel by remember(id) { mutableStateOf(false) }
-    val ink = if (darkPanel || glassStyle) Color.White else Color(0xFF3A3A3C)
+    val ink = Color.White   // HOISLY-GLASS-EVERYWHERE: the editor is always Hiosly liquid glass
 
     fun close() {
         WidgetColors.save(context, id)
@@ -142,10 +142,7 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
             Modifier
                 .fillMaxWidth()
                 .padding(6.dp)
-                .then(
-                    if (glassStyle) Modifier.glass(RoundedCornerShape(36.dp), tint = Color.White.copy(alpha = 0.14f), profile = com.hoisly.launcher.ui.glass.GlassProfile.Panel)
-                    else Modifier.clip(RoundedCornerShape(36.dp)).background(if (darkPanel) Color(0xE61C1C1E) else Color(0xE6E5E1E6)),
-                )
+                .glass(RoundedCornerShape(36.dp), tint = Color.White.copy(alpha = 0.14f), profile = com.hoisly.launcher.ui.glass.GlassProfile.Panel)
                 .padding(horizontal = 22.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
@@ -205,7 +202,7 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
             Box(Modifier.pointerInput(Unit) { detectTapGestures { } }) { panel() }
         }
     } else {
-        Dialog(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
             SideEffect {
                 window?.setDimAmount(0f)

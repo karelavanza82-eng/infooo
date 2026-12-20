@@ -150,7 +150,7 @@ private fun backdropRamp(expansion: Float, entrance: Float): Float {
 private const val CC_LAST_PAGE = 3
 private const val CC_SETTINGS_PAGE = 3
 /** Spring bounce of the vertical pager (damping ratio): 0.6 = clearly springy, 1.0 = none. */
-private const val CC_PAGE_BOUNCE = 0.6f
+private const val CC_PAGE_BOUNCE = 0.82f   // soft bounce (beta 5): settles with one gentle overshoot, no wobble
 
 /** Content margins taken from the reference: 34 on the left, the page rail on the right. */
 private const val LEFT = 34f
@@ -222,7 +222,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             androidx.compose.animation.core.animate(
                 initialValue = pagePos, targetValue = target.toFloat(),
                 initialVelocity = vPages.coerceIn(-6f, 6f),
-                animationSpec = spring(dampingRatio = CC_PAGE_BOUNCE, stiffness = 225f * k * k),
+                animationSpec = spring(dampingRatio = CC_PAGE_BOUNCE, stiffness = 260f * k * k),
             ) { v, _ -> pagePos = v }
         }
     }

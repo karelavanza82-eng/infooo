@@ -1,6 +1,7 @@
 package com.hoisly.launcher.ui.icon
 
 import androidx.compose.foundation.Canvas
+import com.hoisly.launcher.ui.glass.glassSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -47,7 +48,7 @@ internal fun IconColorCustomizePanel(
     var darkPanel by remember { mutableStateOf(false) }
     var textTab by remember { mutableStateOf(false) }
     var showPalette by remember { mutableStateOf(false) }
-    val ink = if (darkPanel) Color.White else Color(0xFF303034)
+    val ink = Color.White   // HOISLY-GLASS-EVERYWHERE
     val hsv = remember(settings.iconTintColor) { FloatArray(3).also { android.graphics.Color.colorToHSV(settings.iconTintColor, it) } }
     var hue by remember(settings.iconTintColor) { mutableFloatStateOf(hsv[0] / 360f) }
     var shade by remember(settings.iconTintColor) { mutableFloatStateOf(hsv[2].coerceIn(0.08f, 1f)) }
@@ -57,12 +58,12 @@ internal fun IconColorCustomizePanel(
             iconTintColor = color, iconTintSaturation = 1f,
             packTintColor = color, packTintAmount = 1f, packAuto = false, tintCustomIcons = true) }
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(0f); window?.setGravity(android.view.Gravity.BOTTOM) }
         Column(
-            Modifier.fillMaxWidth().padding(6.dp).clip(RoundedCornerShape(36.dp))
-                .background(if (darkPanel) Color(0xE61C1C1E) else Color(0xE6E5E1E6))
+            Modifier.fillMaxWidth().padding(6.dp)
+                .glassSurface(RoundedCornerShape(36.dp))
                 .padding(horizontal = 22.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(17.dp),
         ) {
@@ -114,9 +115,9 @@ internal fun IconColorCustomizePanel(
         }
     }
     if (showPalette) {
-        Dialog(onDismissRequest = { showPalette = false }) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(if (darkPanel) Color(0xFF202024) else Color(0xFFF4F2F6)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Pilih warna ikon", color = ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = { showPalette = false }) {
+            Column(Modifier.fillMaxWidth().glassSurface(RoundedCornerShape(24.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Pilih warna ikon", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 val colors = listOf(0xFF071B49, 0xFF102B63, 0xFF111827, 0xFF202020, 0xFF4A1020, 0xFF5A2415, 0xFF24451F, 0xFF07534E, 0xFF163B62, 0xFF3B1768, 0xFF8A2630, 0xFFB3B3B8).map { it.toInt() }
                 colors.chunked(4).forEach { line ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

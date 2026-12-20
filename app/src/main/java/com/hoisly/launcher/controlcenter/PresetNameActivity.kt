@@ -57,7 +57,7 @@ class PresetNameActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val renameId = intent.getStringExtra(EXTRA_RENAME_ID)
         val initial = intent.getStringExtra(EXTRA_INITIAL).orEmpty()
-        setContent { Panel(renameId, initial) }
+        setContent { GlassScreen { Panel(renameId, initial) } }
     }
 
     private fun submit(renameId: String?, name: String) {
@@ -84,12 +84,12 @@ class PresetNameActivity : ComponentActivity() {
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
         Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.40f))
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.10f))
                 .clickable(remember { MutableInteractionSource() }, indication = null) { finish() },
         ) {
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding().navigationBarsPadding().padding(12.dp)
-                    .clip(RoundedCornerShape(28.dp)).background(Color(0xFF2C2C2E))
+                    .glassCard(28.dp)
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
                     .padding(16.dp),
             ) {
@@ -111,7 +111,7 @@ class PresetNameActivity : ComponentActivity() {
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submit(renameId, field.text) }),
                     modifier = Modifier.padding(top = 12.dp).fillMaxWidth().focusRequester(focus)
-                        .clip(RoundedCornerShape(22.dp)).background(Color(0xFF3A3A3C))
+                        .glassPill()
                         .padding(horizontal = 16.dp, vertical = 13.dp),
                 )
                 Box(

@@ -239,7 +239,9 @@ fun GlassClock(
                             val refrPx = if (ClockGlassParams.refraction) LiquidClock.REFRACTION_DP.dp.toPx() else 0f
                             // A picked colour reaches the glass ONLY through this veil, so with the default Transparansi (0.40) it was washed out by
                             // the wallpaper and looked unchanged. With a colour picked the veil gets a floor, so the colour is clearly visible.
-                            val veilA = LiquidClock.veilFor(ClockGlassParams.clarity).let { if (custom != null) maxOf(it, 0.70f) else it }
+                            // HOISLY-CLOCK-PICKED-COLOUR: the veil of a picked colour was capped at 0.70, so white (and red at the light end of the slider)
+                            // only reached ~70 % of itself over the dark glass body and looked silver. Light colours now reach 100 %.
+                            val veilA = LiquidClock.veilFor(ClockGlassParams.clarity).let { if (custom != null) maxOf(it, customVeilFor(custom)) else it }
                             val gain = LiquidClock.edgeGainFor(ClockGlassParams.rim)
                             val tintArgb = custom?.toArgb() ?: 0
                             val frostPx = 0f // blur comes only from the global Hoisly glass setting, no second blur on top
@@ -300,11 +302,14 @@ fun GlassClock(
                                     val pos = winPos.value
                                     val lum = src.luminance?.mean(pos.x / k, pos.y / k, (pos.x + size.width) / k, (pos.y + size.height) / k) ?: 0.5f
                                     if (custom != null) {
-                                        com.hoisly.launcher.ui.glass.fixedTone(custom.red, custom.green, custom.blue, maxOf(0.70f, LiquidClock.veilFor(ClockGlassParams.clarity)), lum, glyphTone)
+                                        com.hoisly.launcher.ui.glass.fixedTone(custom.red, custom.green, custom.blue, maxOf(customVeilFor(custom), LiquidClock.veilFor(ClockGlassParams.clarity)), lum, glyphTone)
                                     } else {
                                         com.hoisly.launcher.ui.glass.glassTone(lum, globalStyle.tintAlpha, glyphTone)
                                         // Transparansi slider: default (0.75) = tint Hoisly apa adanya.
                                         glyphTone.alpha = (glyphTone.alpha * LiquidClock.veilFor(ClockGlassParams.clarity) / LiquidClock.veilFor(0.75f)).coerceIn(0f, 1f)
+                                        // HOISLY-CLOCK-SILVER: default digits are silver glass (iOS reference photo), not a see-through dark body.
+                                        glyphTone.red = 0.80f; glyphTone.green = 0.81f; glyphTone.blue = 0.84f
+                                        glyphTone.alpha = maxOf(glyphTone.alpha, 0.40f)
                                     }
                                     val gp = glyphParams
                                     gp.blur = globalStyle.blurStrength
@@ -313,9 +318,10 @@ fun GlassClock(
                                         minOf(hmBevel(cache) * com.hoisly.launcher.ui.theme.LiquidGlassTokens.MaxRefraction * globalStyle.refraction.coerceIn(0f, 1f), hmBevel(cache) * 1.5f)
                                     else 0f
                                     gp.tintR = glyphTone.red; gp.tintG = glyphTone.green; gp.tintB = glyphTone.blue; gp.tintA = glyphTone.alpha
-                                    gp.rimStrength = if (globalStyle.edge && globalStyle.refraction > 0f)
-                                        com.hoisly.launcher.ui.theme.LiquidGlassTokens.HighlightStrength * glyphTone.highlight * LiquidClock.edgeGainFor(ClockGlassParams.rim)
-                                    else 0f
+                                    // HOISLY-CLOCK-BRIGHT-REFLECTION: the same edge reflection, ~2.6x brighter and not forced off by the "edge" glass switch,
+                                    // so it stays clear on the digits (it was a faint hairline).
+                                    gp.rimStrength = (com.hoisly.launcher.ui.theme.LiquidGlassTokens.HighlightStrength * glyphTone.highlight *
+                                        LiquidClock.edgeGainFor(ClockGlassParams.rim) * 2.6f).coerceAtMost(3.2f)
                                     gp.lightAngle = glassLight.angle
                                     glyphGlass.draw(this, src, gp)
                                 }
@@ -804,7 +810,9 @@ private fun edt1d(f: FloatArray, n: Int, d: FloatArray, v: IntArray, z: FloatArr
 
 /** Builds the height map of [glyph] (box pixel coordinates, [w] x [h]). Bevel width = fixed 0.63 % of the clock width (flat face). */
 internal fun buildGlassHeight(glyph: Path, w: Int, h: Int, bevelFrac: Float = 0.0063f): GlassHeight {
-    val ds = 0.5f
+    // HOISLY-CLOCK-CRISP-EDGE: the height map used to be 0.5x of the box, so the rim light followed 2-px stairs along curves and
+    // diagonals (jagged edge). Full resolution (0.75x for a very large box) makes the steps sub-pixel; no outline is added.
+    val ds = if (w.toLong() * h <= 1_300_000L) 1.0f else 0.75f
     val pad = 3
     val bw = (w * ds).roundToInt().coerceAtLeast(2) + 2 * pad
     val bh = (h * ds).roundToInt().coerceAtLeast(2) + 2 * pad
@@ -844,7 +852,12 @@ internal fun buildGlassHeight(glyph: Path, w: Int, h: Int, bevelFrac: Float = 0.
     for (i in hf.indices) {
         val d2 = g[i]
         if (d2 > 0f) {
-            val dBox = (kotlin.math.sqrt(d2) - 0.5f) / ds
+            var dBox = (kotlin.math.sqrt(d2) - 0.5f) / ds
+            // First ring inside the mask: the exact sub-pixel edge position from the anti-aliased coverage, not from the pixel grid.
+            if (d2 <= 2f) {
+                val cov = (raw[(i / bw) * rb + i % bw].toInt() and 0xFF) / 255f
+                dBox = ((cov - 0.5f).coerceAtLeast(0f) + (kotlin.math.sqrt(d2) - 1f)) / ds
+            }
             hf[i] = 0.5f + 0.5f * min(dBox, bevel) / bevel
         }
     }
@@ -943,4 +956,11 @@ internal fun clockGlassEffect(hm: GlassHeight, refractionPx: Float): android.gra
     shader.setFloatUniform("slopeStep", 2.5f)
     shader.setFloatUniform("chroma", 0.18f)
     return android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content")
+}
+
+
+/** Veil of a picked colour: 0.80, rising to 1.0 for light colours, so a picked white is really white (it was 0.70 = silver). */
+private fun customVeilFor(c: Color): Float {
+    val lum = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
+    return 0.80f + 0.20f * ((lum - 0.80f) / 0.18f).coerceIn(0f, 1f)
 }

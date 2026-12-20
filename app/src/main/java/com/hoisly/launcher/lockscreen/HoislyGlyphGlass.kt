@@ -75,8 +75,9 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         with(scope) {
             shader.setFloatUniform(
                 "specular",
-                LiquidGlassTokens.HighlightWidth.toPx(), LiquidGlassTokens.ReflexRatio,
-                LiquidGlassTokens.HighlightAmbient, LiquidGlassTokens.SpecularFalloff,
+                // Clock digits: wider rim, less ambient (not every edge lit), steeper falloff (reflection only where the light hits, spaced).
+                LiquidGlassTokens.HighlightWidth.toPx() * 2.2f, 0.45f,
+                0.03f, LiquidGlassTokens.SpecularFalloff * 1.6f,
             )
         }
         shader.setFloatUniform("origin", p.origin.x, p.origin.y)

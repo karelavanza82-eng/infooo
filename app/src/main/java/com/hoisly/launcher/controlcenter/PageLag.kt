@@ -25,7 +25,7 @@ internal class PageLagState {
     /** Distance of one page in px (0.9 x panel height). Set by the panel. */
     @Volatile var travelPx = 1f
     /** Max extra delay between the first and the last row, seconds (user's `rowLag`). */
-    var rowLag = 0.045f
+    var rowLag = 0f
 
     private val fa = FloatArray(BUCKETS)   // filter of a tile whose page is AHEAD of the position (arriving)
     private val fb = FloatArray(BUCKETS)   // filter of a tile whose page is BEHIND (leaving)
@@ -40,6 +40,13 @@ internal class PageLagState {
 
     /** One frame. Returns true while any row is still catching up with [pos]. [scale] is the animation scale (80 % = 1x). */
     fun step(pos: Float, nowNanos: Long, scale: Float): Boolean {
+        // HOISLY-CC-BETA5-BLOCK-PAGER: iOS 26 beta 5 moves a page as ONE block (no row-by-row stagger, which is what
+        // made rows overlap / tear in the video). With rowLag = 0 every row follows the real position exactly.
+        if (rowLag <= 0f) {
+            fa.fill(pos); fb.fill(pos); lastPos = pos; lastNanos = 0L
+            tick.longValue++
+            return false
+        }
         val dt = if (lastNanos == 0L) 1f / 60f else min(0.05f, (nowNanos - lastNanos) / 1e9f)
         lastNanos = nowNanos
         val s = dt * scale
@@ -88,7 +95,8 @@ internal fun Modifier.ccPageLag(y: Float): Modifier {
     val page = LocalCcPage.current
     return graphicsLayer {
         lag.tick.longValue
-        val d = page - lag.valueFor(page, pos(), y)
+        // Block motion: the un-lagged position, identical for every tile of the page.
+        val d = page - pos()
         val ad = abs(d)
         translationY = d * lag.travelPx
         val sc = 1f - 0.05f * min(1f, ad)

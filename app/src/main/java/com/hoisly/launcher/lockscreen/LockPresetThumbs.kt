@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -143,7 +144,13 @@ private fun androidx.compose.foundation.layout.BoxScope.ThumbSlots(
     val rows = slotRows(slots, layout).size
     val heightDp = rows * 72f + (rows - 1) * 8f
     Box(
-        Modifier.offset(x = x, y = y).requiredSize(widthDp.dp, heightDp.dp)
+        // HOISLY-THUMB-SLOTS-ANCHOR: requiredSize(346 dp) inside a ~180 dp card was CENTRED on the card (the block shifted left,
+        // the battery widget was cut off). This measures the block at its real 390-dp size and pins its top-left corner at (x, y).
+        Modifier.offset(x = x, y = y)
+            .layout { measurable, _ ->
+                val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(widthDp.dp.roundToPx(), heightDp.dp.roundToPx()))
+                layout(0, 0) { placeable.place(0, 0) }
+            }
             .graphicsLayer { scaleX = k; scaleY = k; transformOrigin = TransformOrigin(0f, 0f) },
     ) { LockSlotsBlock(slots, live, layout, false, {}) }
 }

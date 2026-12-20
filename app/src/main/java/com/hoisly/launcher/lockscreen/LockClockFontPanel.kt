@@ -76,7 +76,10 @@ private val PALETTE: List<Color?> = listOf(
 
 /** Dark .. the colour .. light, as one slider: left half blends the colour into black, right half into white. */
 private fun shaded(base: Color, s: Float): Color {
-    val c = if (s < 0.5f) lerp(Color.Black, base, s * 2f) else lerp(base, Color.White, (s - 0.5f) * 2f)
+    // HOISLY-CLOCK-SLIDER: the light end of a CHROMATIC colour is a light tint of it (65 % toward white), not pure white, which looked silver.
+    val isNeutral = abs(base.red - base.green) < 0.04f && abs(base.green - base.blue) < 0.04f
+    val lightEnd = if (isNeutral) 1f else 0.65f
+    val c = if (s < 0.5f) lerp(Color.Black, base, s * 2f) else lerp(base, Color.White, (s - 0.5f) * 2f * lightEnd)
     // GlassClock treats exactly Color.White as "no colour picked" (default silver, darker). A picked white / light end must stay a colour.
     return if (c == Color.White) PICKED_WHITE else c
 }

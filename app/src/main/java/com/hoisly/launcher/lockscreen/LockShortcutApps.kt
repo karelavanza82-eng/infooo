@@ -1,6 +1,7 @@
 package com.hoisly.launcher.lockscreen
 
 import android.content.Context
+import com.hoisly.launcher.ui.glass.glassSurface
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
@@ -90,9 +91,9 @@ fun ShortcutAppPickerDialog(title: String, onPick: (String) -> Unit, onDismiss: 
     val apps by produceState<List<LockShortcutApp>?>(initialValue = null) {
         value = withContext(Dispatchers.IO) { launchableApps(context) }
     }
-    Dialog(onDismissRequest = onDismiss) {
+    com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = onDismiss) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF1C1C1E)).padding(vertical = 14.dp),
+            Modifier.fillMaxWidth().glassSurface(RoundedCornerShape(26.dp)).padding(vertical = 14.dp),
         ) {
             Text(title, color = Color.White, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
             Text(

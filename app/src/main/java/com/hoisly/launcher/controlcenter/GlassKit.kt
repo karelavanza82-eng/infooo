@@ -82,17 +82,31 @@ fun rememberGlassSource(): GlassSource? {
 fun GlassScreen(content: @Composable () -> Unit) {
     // Same glass look as the launcher: Liquid / Frosted, edge, refraction and blur on/off all follow the settings.
     val settings by LauncherSettings.get(LocalContext.current).state.collectAsState()
+    // HOISLY-GLASS-EVERYWHERE: the editor screens now sample the blurred wallpaper (Hiosly liquid glass) instead of a solid
+    // black page with flat cards: the blurred wallpaper is also the backdrop, under a dark veil so white text stays readable.
+    val source = rememberGlassSource()
     CompositionLocalProvider(
         LocalPalette provides glassPalette(),
-        LocalGlassSource provides null,
+        LocalGlassSource provides source,
         LocalGlassStyle provides settings.glassStyle(),
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) { content() }
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            val bmp = source?.image
+            if (bmp != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = bmp, contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                )
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)))
+            }
+            content()
+        }
     }
 }
 
 fun Modifier.glassCard(radius: Dp = 28.dp, fill: Color = G.fill): Modifier =
-    this.background(Color(0xFF1C1C1E), RoundedCornerShape(radius))
+    this.glass(RoundedCornerShape(radius), fill, GlassProfile.Panel)
 
 fun Modifier.glassPill(fill: Color = G.fill): Modifier =
     this.glass(RoundedCornerShape(50), fill, GlassProfile.Button)

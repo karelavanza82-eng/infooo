@@ -1,6 +1,7 @@
 package com.hoisly.launcher.ui.widgets
 
 import android.appwidget.AppWidgetProviderInfo
+import com.hoisly.launcher.ui.glass.glassSurface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -93,8 +94,8 @@ private fun GroupEditDialog(group: WidgetProviderGroup, onDismiss: () -> Unit) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) logoMsg = if (IScreenWidgetLibrary.setLogo(context, group.packageName, uri)) "Logo diganti (tampil setelah galeri dibuka lagi)." else "Gagal membaca gambar itu."
     }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF1C1C1E)).padding(18.dp)) {
+    com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().glassSurface(RoundedCornerShape(26.dp)).padding(18.dp)) {
             Text("Ubah ${group.label}", color = Color.White, fontSize = 17.sp)
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(name, { name = it }, label = { Text("Nama") }, singleLine = true, modifier = Modifier.fillMaxWidth())
