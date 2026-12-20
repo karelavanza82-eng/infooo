@@ -123,14 +123,16 @@ fun Modifier.glass(
     fill: Color = G.fill,
     profile: com.hoisly.launcher.ui.glass.GlassProfile = com.hoisly.launcher.ui.glass.GlassProfile.Panel,
 ): Modifier = this.composed {
-    // One shared Hoisly renderer for Liquid and Frosted. Tile bodies are deliberately low-tint:
-    // the sampled wallpaper is the material, while the renderer owns the rim and optical depth.
-    // Backdrop (blurred screen) from the Hoisly renderer, then the GlassTileView glass (body gradient + two speculars) on top.
-    // An ACTIVE white tile stays solid white: only the edge is added there.
+    // Pure Hoisly glass: the shader (Liquid) or the blurred slice (Frosted) from ui/glass draws the body, the rim and the
+    // refraction. Blur follows the global glass-blur setting. Nothing of our own is layered on top.
+    // An ACTIVE white tile stays solid white; every other tile uses the default Hoisly tone (no extra veil of our own).
     val active = isActiveWhite(fill)
-    Modifier
-        .hoislyGlass(shape = shape, tint = if (active) shadeGlassTint(fill) else Color.Transparent, profile = profile, solidTint = active)
-        .then(if (active) Modifier else Modifier.liquidGlassBody(shape))
+    Modifier.hoislyGlass(
+        shape = shape,
+        tint = if (active) shadeGlassTint(fill) else Color.Unspecified,
+        profile = profile,
+        solidTint = active,
+    )
 }
 
 /**
@@ -154,11 +156,9 @@ private fun shadeGlassTint(fill: Color): Color {
 }
 
 /**
- * White glass sparkle along the edge: a bright diagonal rim (top-left and bottom-right catch the light), a soft inner
- * glow just inside it and a faint specular band at the top. Drawn over the content so it works on top of both the
- * Liquid lens and the Frosted body.
+ * Kept only so existing call sites compile: the rim and highlight now come from the Hoisly glass renderer itself.
  */
-fun Modifier.glassShine(shape: Shape, strength: Float = 1f): Modifier = this.liquidGlassEdge(shape, strength)
+fun Modifier.glassShine(shape: Shape, strength: Float = 1f): Modifier = this
 
 /** True inside the Control Center shade: surfaces are frosted (no Liquid lens, no wallpaper sampling). */
 val LocalCcFrost = staticCompositionLocalOf { false }

@@ -29,7 +29,7 @@ internal object LiquidClock {
     /** Lebar bevel = 1,05 % lebar kotak jam. */
     const val BEVEL_FRAC = 0.0105f
     /** Sigma blur frosted = 1,1 % lebar kotak jam (ditambahkan di atas blur glass() yang sudah ada). Di foto target isi digit tampak jauh lebih buram dari 0,65 %. */
-    const val FROST_FRAC = 0.011f
+    const val FROST_FRAC = 0f
     const val REFRACTION_DP = 1.2f
     const val SLOPE_STEP = 2.0f
 
@@ -168,7 +168,9 @@ half4 main(float2 coord) {
         shader.setFloatUniform("veilColor", veilRgb[0], veilRgb[1], veilRgb[2])
         shader.setFloatUniform("edgeGain", edgeGain)
         val glass = RenderEffect.createRuntimeShaderEffect(shader, "content")
-        val blur = RenderEffect.createBlurEffect(frostPx.coerceAtLeast(0.1f), frostPx.coerceAtLeast(0.1f), Shader.TileMode.CLAMP)
+        // Extra frost only when asked for; the default is 0 so the blur is the global Hoisly glass blur and nothing else.
+        if (frostPx <= 0f) return glass
+        val blur = RenderEffect.createBlurEffect(frostPx, frostPx, Shader.TileMode.CLAMP)
         return RenderEffect.createChainEffect(glass, blur)
     }
 }

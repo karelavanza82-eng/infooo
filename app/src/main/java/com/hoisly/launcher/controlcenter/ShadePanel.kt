@@ -122,6 +122,7 @@ import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.GlassStyle
 import com.hoisly.launcher.ui.glass.GlassSource
 import com.hoisly.launcher.ui.glass.effectiveGlassMode
+import com.hoisly.launcher.ui.glass.glassStyle
 import com.hoisly.launcher.ui.glass.resolveGlassMode
 import com.hoisly.launcher.ui.glass.isLiquidGlassReady
 import com.hoisly.launcher.settings.LauncherSettings
@@ -155,11 +156,8 @@ private const val CONTENT_W = 291f
 fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeService) {
     val ctx = LocalContext.current
     val launcherSettings by LauncherSettings.get(ctx).state.collectAsState()
-    // Control Center uses Liquid glass (lens + specular rim like the iOS 26 photo) whenever the device can draw it, otherwise Frosted.
-    // Its glass source is fully blurred (body AND rim, see WallpaperBlur.fromScreenshot(deepFrost)), so nothing is see-through.
-    val activeGlassMode = remember {
-        resolveGlassMode(GlassMode.Liquid, android.os.Build.VERSION.SDK_INT, runCatching { com.hoisly.launcher.ui.glass.isLiquidGlassReady() }.getOrDefault(false))
-    }
+    // Control Center follows the global Hoisly glass mode (Liquid when the device can draw it, otherwise Frosted) and the global blur.
+    val activeGlassMode = resolveGlassMode(launcherSettings.effectiveGlassMode, android.os.Build.VERSION.SDK_INT, runCatching { com.hoisly.launcher.ui.glass.isLiquidGlassReady() }.getOrDefault(false))
     val config = LocalConfiguration.current
     val palette = remember(config.uiMode, config.hashCode()) { ShadePalette.from(ctx) }
     val states by tiles.state.collectAsState()
@@ -298,13 +296,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // Reference look = frosted blur with ONE thin rim: no refracting lens bevel (it showed up as layered rings).
             LocalCcFrost provides true,
             LocalGlassSource provides glassSource,
-            LocalGlassStyle provides GlassStyle(
-                tintAlpha = launcherSettings.glassTint,
-                // The shade draws its own single rim (glassShine); the renderer's edge would be a second line.
-                edge = activeGlassMode == GlassMode.Liquid,
+            // Same style object as the launcher / lock screen: mode, opacity, edge, refraction and, above all, the global blur strength.
+            LocalGlassStyle provides launcherSettings.glassStyle().copy(
                 mode = activeGlassMode,
-                refraction = if (activeGlassMode == GlassMode.Liquid) 0.5f else launcherSettings.glassRefraction,
-                // Light frosted veil (not near-black) so tiles never flash black before the first screenshot lands.
                 fallback = Color(0x59FFFFFF),
             ),
             LocalTileSizes provides tileSizes,

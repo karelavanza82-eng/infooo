@@ -119,9 +119,8 @@ fun GlassClock(
     val b = brightness.coerceIn(0f, 1f)
     // The same decision the rest of Hoisly uses: Liquid only when asked for AND supported, else Frosted.
     val globalStyle = LocalGlassStyle.current
-    // The lock-screen clock has its own always-Liquid material; it must not follow the
-    // Home/Control Center Frosted-vs-Liquid selector. The shared Glassmio-style relief
-    // renderer below supplies the crisp raised silver bevel seen in the reference.
+    // The digits are glass of the shared Hoisly renderer (always Liquid here) and use the GLOBAL blur strength of the
+    // glass settings, like every other glass surface. The relief below only adds the bevel along the digit outline.
     val style = globalStyle.copy(mode = GlassMode.Liquid, edge = false, refraction = 0f)
     val liquid = resolveGlassMode(GlassMode.Liquid, Build.VERSION.SDK_INT, isLiquidGlassReady()) == GlassMode.Liquid
     // Plain white = the default look: polished SILVER. Any other tint is a colour the user picked: it dominates
@@ -141,7 +140,7 @@ fun GlassClock(
     // The glass renderer's rim/lens belongs to the BOX around the digits. Where the ink touches the box it would
     // show up as a hard line on the numerals, so inside the clock the rim and refraction are switched off;
     // the bevel below is drawn along the real digit outline instead.
-    CompositionLocalProvider(LocalGlassStyle provides style.copy(edge = false, refraction = 0f, blurStrength = if (klck) KLCK_BLUR else style.blurStrength)) {
+    CompositionLocalProvider(LocalGlassStyle provides style.copy(edge = false, refraction = 0f, blurStrength = style.blurStrength)) {
         Spacer(
             modifier
                 .drawWithCache {
@@ -215,7 +214,7 @@ fun GlassClock(
                             val veilA = LiquidClock.veilFor(ClockGlassParams.clarity).let { if (custom != null) maxOf(it, 0.70f) else it }
                             val gain = LiquidClock.edgeGainFor(ClockGlassParams.rim)
                             val tintArgb = custom?.toArgb() ?: 0
-                            val frostPx = size.width * LiquidClock.FROST_FRAC
+                            val frostPx = 0f // blur comes only from the global Hoisly glass setting, no second blur on top
                             val liquidKey = listOf(refrPx, veilA, gain, tintArgb, frostPx)
                             if (cache.v2Key != liquidKey || cache.effect == null) {
                                 // Warm white veil by default; a colour picked by the user replaces it.
@@ -388,9 +387,6 @@ private fun klckEdgeOverlay(glyph: Path, w: Int, h: Int, pad: Int, bw: Float): B
     c.drawPath(glyph, p)
     return bmp
 }
-
-/** How strongly the wallpaper seen through the lock-screen digits is blurred (0 = clear, 1 = fully frosted). */
-private const val KLCK_BLUR = 0.85f
 
 private val SilverTop = Color(0xFFF3F4F6)
 private val SilverMid = Color(0xFFCDCFD4)

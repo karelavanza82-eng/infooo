@@ -142,7 +142,7 @@ object ShadeBackdrop {
     private fun glassFrom(soft: Bitmap): com.hoisly.launcher.ui.glass.GlassSource? {
         val base = glassBase(soft)
         return try {
-            com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(base, deepFrost = true)
+            com.hoisly.launcher.ui.glass.WallpaperBlur.fromScreenshot(base)
         } finally {
             if (base !== soft) base.recycle()
         }
@@ -207,7 +207,7 @@ object ShadeBackdrop {
         // Blur it here, off the main thread, so showing it later costs nothing.
         wallBackdropRadius = blurRadiusPx()
         wallBackdrop = wallSmall?.let { w -> runCatching { WallpaperBlur.blurCopy(w, wallBackdropRadius).asImageBitmap() }.getOrNull() }
-        wallGlass = runCatching { WallpaperBlur.fromScreenshot(soft, deepFrost = true) }.getOrNull()
+        wallGlass = runCatching { WallpaperBlur.fromScreenshot(soft) }.getOrNull()
         mutableStandIn.value = wallBackdrop
         if (wallSmall !== soft) soft.recycle()
     }

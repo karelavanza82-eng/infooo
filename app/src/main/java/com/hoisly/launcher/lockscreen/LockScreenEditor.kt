@@ -438,7 +438,7 @@ internal fun LockDepthTile(enabled: Boolean, busy: Boolean, failed: Boolean, err
 @Composable
 internal fun LockGlassStyle(content: @Composable () -> Unit) {
     val style = LocalGlassStyle.current
-    CompositionLocalProvider(LocalGlassStyle provides style.copy(mode = GlassMode.Liquid, blurStrength = 1f, edge = true), content = content)
+    CompositionLocalProvider(LocalGlassStyle provides style.copy(mode = GlassMode.Liquid, edge = true), content = content)
 }
 
 /** The frosted Hoisly glass pane of an editor tile. Use inside [LockGlassStyle]. */
