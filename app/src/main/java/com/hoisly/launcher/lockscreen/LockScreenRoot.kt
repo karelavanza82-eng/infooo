@@ -603,7 +603,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val clockStretch = liveStretch ?: (prefs.clockStretchX to prefs.clockStretchY)
             // 24-hour format with a two-digit hour (01:55), as the lock screen clock already is.
             val klckText = clock.text
-            val clockInk = rememberClockInk(klckText, clockFontRes, clockWeight)
+            // v136: the SF Pro variable clock is sized from a fixed reference text (all digits 0), so the box and the pull limit do not change with the minute.
+            val sizingText = if (isVariableClockFont(clockFontRes) && !stacked && !h3) stableClockText(klckText) else klckText
+            val clockInk = rememberClockInk(sizingText, clockFontRes, clockWeight)
             val realScreen = rememberRealScreenPx()
             val clockMaxWpx = realScreen.first
             // Hoisly 2: the digits of each stacked line, and "08" as the reference width of a line.
@@ -622,7 +624,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val fitInkW = if (stacked || h3) clockBaseWpx else clockInk.first
             val fitInkH = if (stacked || h3) clockBaseHpx else clockInk.second
             val clockFit = LockClockLayout.fit(clockBaseWpx, clockBaseHpx, fitInkW, fitInkH)
-            val varMaxRatio = rememberVariableMaxRatio(klckText, clockFontRes)
+            val varMaxRatio = rememberVariableMaxRatio(sizingText, clockFontRes)
             val clockSizeRaw = LockClockLayout.size(
                 clockBaseWpx, clockBaseHpx, fitInkW, fitInkH,
                 clockStretch.first, clockStretch.second, clockMaxWpx, clockMaxHpx,
@@ -1043,10 +1045,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     }) else null,
                     onResizeStart = { resizeStartSize = clockSize; dragBase = clockSize },
                     onResize = { dx, dy ->
-                        liveStretch = LockClockLayout.stretchAfterDrag(
+                        val dragged = LockClockLayout.stretchAfterDrag(
                             clockFit.first, clockFit.second, resizeStartSize.first, resizeStartSize.second,
                             dx, dy, clockMaxWpx, clockMaxHpx,
                         )
+                        // v136: the variable clock cannot grow taller than width x varMaxRatio. Capping the stored stretch here (not only when drawing)
+                        // removes the dead zone: pulling past the limit no longer piles up, so reversing the finger shrinks the clock at once.
+                        val capY = if (isVariableClockFont(clockFontRes) && !stacked && !h3 && clockFit.second > 0f)
+                            clockFit.first * dragged.first * varMaxRatio / clockFit.second else Float.MAX_VALUE
+                        liveStretch = dragged.first to minOf(dragged.second, capY)
                     },
                     onResizeEnd = {
                         val st = liveStretch

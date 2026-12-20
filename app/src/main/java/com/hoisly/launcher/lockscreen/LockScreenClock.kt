@@ -618,6 +618,13 @@ private const val VF_FIT = 520f / 528f // html: W - 8 of W 528
 
 internal fun isVariableClockFont(fontRes: Int): Boolean = fontRes == R.font.hoisly_lock_clock
 
+/**
+ * v136: text used for everything that must NOT change while the time changes: the clock box, the pull limit and the wght curve.
+ * Every digit becomes "0" (the widest digit), so "11:11" and "08:08" give the same box height, the same limit and the same wght at a given
+ * pull. Before, the limit came from the digits of the current minute, so the clock jumped taller / shorter every time the time changed.
+ */
+internal fun stableClockText(text: String): String = buildString(text.length) { for (c in text) append(if (c.isDigit()) '0' else c) }
+
 internal fun varSettings(wght: Int, wdth: Float): String =
     String.format(Locale.US, "'wght' %d, 'wdth' %.1f", wght, wdth)
 
@@ -694,7 +701,7 @@ internal class VarOutlineCache {
         val v = value
         if (k == key && v != null) return v
         val rk = listOf(typeface, text)
-        if (rk != refKey) { refA0 = variableRefAspect(typeface, text); refKey = rk }
+        if (rk != refKey) { refA0 = variableRefAspect(typeface, stableClockText(text)); refKey = rk }
         val (wght, wdth) = fitVariableClock(typeface, text, boxW, boxH, refA0)
         val out = clockOutline(typeface, text, weight, false, varSettings(wght, wdth), boxW, boxH)
         key = k; value = out
