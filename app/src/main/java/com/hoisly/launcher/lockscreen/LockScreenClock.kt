@@ -615,20 +615,23 @@ private fun varInk(p: Paint, text: String, wght: Int, wdth: Float): android.grap
     return r
 }
 
-/** Variation (wght, wdth) for [text] drawn in a box of [boxW] x [boxH] px. */
-internal fun fitVariableClock(typeface: android.graphics.Typeface, text: String, boxW: Float, boxH: Float): Pair<Int, Float> {
+/** Height / width of the ink of [text] in the default instance (wght 760, wdth 100): the "1 x 1" box shape. */
+internal fun variableRefAspect(typeface: android.graphics.Typeface, text: String): Float {
     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = 1000f }
     val ref = varInk(p, text, VF_WGHT_DEFAULT, VF_WDTH_DEFAULT)
-    if (ref.width() <= 0 || ref.height() <= 0) return VF_WGHT_DEFAULT to VF_WDTH_DEFAULT
-    val a0 = ref.height().toFloat() / ref.width()
+    return if (ref.width() <= 0 || ref.height() <= 0) 0.27f else ref.height().toFloat() / ref.width()
+}
+
+/** Variation (wght, wdth) for [text] drawn in a box of [boxW] x [boxH] px. [a0] = [variableRefAspect]. */
+internal fun fitVariableClock(typeface: android.graphics.Typeface, text: String, boxW: Float, boxH: Float, a0: Float): Pair<Int, Float> {
     val ratio = (boxH / boxW) / a0
     val t = ((VF_H0 * ratio - VF_H0) / (VF_H1 - VF_H0)).coerceIn(0f, 1f)
     val wght = Math.round(760f - 480f * Math.pow(t.toDouble(), 0.8).toFloat())
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = 1000f }
     var lo = 30f
     var hi = 150f
-    var w = lo
-    for (i in 0 until 12) {
-        w = (lo + hi) / 2f
+    for (i in 0 until 9) {
+        val w = (lo + hi) / 2f
         val r = varInk(p, text, wght, w)
         if (r.height() <= 0) break
         // digits are scaled so their height fills the box: scale = boxH / r.height(); the width must then stay within the box.
@@ -642,11 +645,15 @@ internal fun fitVariableClock(typeface: android.graphics.Typeface, text: String,
 internal class VarOutlineCache {
     private var key: List<Any>? = null
     private var value: Pair<Path, RectF>? = null
+    private var refKey: List<Any>? = null
+    private var refA0 = 0.27f
     fun get(typeface: android.graphics.Typeface, text: String, weight: Float, boxW: Float, boxH: Float): Pair<Path, RectF> {
         val k = listOf(typeface, text, weight, Math.round(boxW), Math.round(boxH))
         val v = value
         if (k == key && v != null) return v
-        val (wght, wdth) = fitVariableClock(typeface, text, boxW, boxH)
+        val rk = listOf(typeface, text)
+        if (rk != refKey) { refA0 = variableRefAspect(typeface, text); refKey = rk }
+        val (wght, wdth) = fitVariableClock(typeface, text, boxW, boxH, refA0)
         val out = clockOutline(typeface, text, weight, false, varSettings(wght, wdth))
         key = k; value = out
         return out

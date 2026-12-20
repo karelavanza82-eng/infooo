@@ -419,7 +419,8 @@ const val DEFAULT_CLOCK_TINT = "white"
 const val MIN_CLOCK_WEIGHT = -1f
 const val MAX_CLOCK_WEIGHT = 1f
 const val MIN_CLOCK_STRETCH = 0.35f
-const val MAX_CLOCK_STRETCH = 2.6f
+// v133: 3.69 = 480 / 130, the pull range of jam-tarik-sfpro.html (it was 2.6, so the thinnest wght 280 was never reached).
+const val MAX_CLOCK_STRETCH = 3.69f
 val CLOCK_TINTS = setOf("white", "black", "ice", "mint", "blue", "violet", "amber", "pink", "rose", "rainbow")
 
 /** Notification Center swipe zone on Home (dp from the top edge). The default sits just under the status bar. */

@@ -627,7 +627,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 clockStretch.first, clockStretch.second, clockMaxWpx, clockMaxHpx,
             )
             // Layout size: frozen at the size the drag started with, so nothing is re-laid out or re-rendered per finger move.
-            val frozenSize = dragBase
+            // v133: the variable SF Pro clock is re-fitted (wght / wdth / height) on EVERY finger move, like jam-tarik-sfpro.html, so nothing is frozen.
+            // Other fonts keep the old frozen box + scaled preview.
+            val frozenSize = if (isVariableClockFont(clockFontRes)) null else dragBase
             val clockSize = frozenSize ?: clockSizeLive
             val previewScaleX = if (frozenSize != null && frozenSize.first > 0f) clockSizeLive.first / frozenSize.first else 1f
             val previewScaleY = if (frozenSize != null && frozenSize.second > 0f) clockSizeLive.second / frozenSize.second else 1f
