@@ -92,7 +92,7 @@ class LauncherSettings private constructor(context: Context) {
             putInt(KEY_ANIMATION_SPEED, next.animationSpeedPercent)
             putInt(KEY_UNLOCK_SPRING, next.unlockSpringPercent)
             putInt(KEY_NOTIFICATION_SPRING, next.notificationSpringPercent)
-            com.hoisly.launcher.ui.theme.Motion.setSpeedPercent(next.animationSpeedPercent)
+            com.hoisly.launcher.ui.theme.Motion.setSpeedPercent(legacyMotionPercent(next.animationSpeedPercent))
             putFloat(KEY_GLASS_TINT, next.glassTint)
             putBoolean(KEY_GLASS_EDGE, next.glassEdge)
             putString(KEY_GLASS_MODE, next.glassMode.name)
@@ -316,7 +316,7 @@ class LauncherSettings private constructor(context: Context) {
         openAnimationStyle = prefs.getInt(KEY_OPEN_ANIM_STYLE, 0).let { if (it in 0..SettingsState.OPEN_STYLE_MAX) it else 0 },
         closeAnimationStyle = prefs.getInt(KEY_CLOSE_ANIM_STYLE, 0).let { if (it in 0..SettingsState.CLOSE_STYLE_MAX) it else 0 },
         resumeAnimation = prefs.getBoolean(KEY_RESUME_ANIM, true),
-        animationSpeedPercent = prefs.getInt(KEY_ANIMATION_SPEED, 30).coerceIn(0, 100).also { com.hoisly.launcher.ui.theme.Motion.setSpeedPercent(it) },
+        animationSpeedPercent = prefs.getInt(KEY_ANIMATION_SPEED, 80).coerceIn(0, 100).also { com.hoisly.launcher.ui.theme.Motion.setSpeedPercent(legacyMotionPercent(it)) },
         unlockSpringPercent = prefs.getInt(KEY_UNLOCK_SPRING, SettingsState.DEFAULT_SPRING_PERCENT).coerceIn(0, 100),
         notificationSpringPercent = prefs.getInt(KEY_NOTIFICATION_SPRING, SettingsState.DEFAULT_SPRING_PERCENT).coerceIn(0, 100),
         glassTint = prefs.getFloat(KEY_GLASS_TINT, Defaults.glassTint),
@@ -475,6 +475,12 @@ class LauncherSettings private constructor(context: Context) {
         private const val KEY_OPEN_ANIM_STYLE = "app_open_animation_style"
         private const val KEY_CLOSE_ANIM_STYLE = "app_close_animation_style"
         private const val KEY_RESUME_ANIM = "resume_animation"
+        /**
+         * The slider is now an animation scale where 80 % = 1x. The rest of the launcher's springs (Motion) were tuned at the old
+         * default of 30 %, so 80 % must still give them exactly that: 80 -> 30, lower stays slower, higher a bit faster.
+         */
+        internal fun legacyMotionPercent(scalePercent: Int): Int = (scalePercent.coerceIn(0, 100) * 30 / 80)
+
         private const val KEY_ANIMATION_SPEED = "animation_speed_percent"
         private const val KEY_UNLOCK_SPRING = "unlock_spring_percent"
         private const val KEY_NOTIFICATION_SPRING = "notification_spring_percent"

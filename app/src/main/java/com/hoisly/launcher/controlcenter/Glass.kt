@@ -125,7 +125,12 @@ fun Modifier.glass(
 ): Modifier = this.composed {
     // One shared Hoisly renderer for Liquid and Frosted. Tile bodies are deliberately low-tint:
     // the sampled wallpaper is the material, while the renderer owns the rim and optical depth.
-    Modifier.hoislyGlass(shape = shape, tint = shadeGlassTint(fill), profile = profile, solidTint = isActiveWhite(fill))
+    // Backdrop (blurred screen) from the Hoisly renderer, then the GlassTileView glass (body gradient + two speculars) on top.
+    // An ACTIVE white tile stays solid white: only the edge is added there.
+    val active = isActiveWhite(fill)
+    Modifier
+        .hoislyGlass(shape = shape, tint = if (active) shadeGlassTint(fill) else Color.Transparent, profile = profile, solidTint = active)
+        .then(if (active) Modifier else Modifier.liquidGlassBody(shape))
 }
 
 /**
@@ -153,43 +158,7 @@ private fun shadeGlassTint(fill: Color): Color {
  * glow just inside it and a faint specular band at the top. Drawn over the content so it works on top of both the
  * Liquid lens and the Frosted body.
  */
-fun Modifier.glassShine(shape: Shape, strength: Float = 1f): Modifier = this.composed {
-    // Liquid glass draws its own specular rim: keep only a faint sparkle on top so there is no second ring.
-    val k = if (com.hoisly.launcher.ui.glass.LocalGlassStyle.current.mode == com.hoisly.launcher.ui.glass.GlassMode.Liquid) 0.6f else 1f
-    val s = strength * k
-    Modifier.drawWithCache {
-    // Control Center ONLY. Like the reference photo: ONE thin bright rim (strongest top-left and bottom-right),
-    // a very narrow soft glow just inside it and a faint specular at the top. No bands, no second ring.
-    val outline = shape.createOutline(size, layoutDirection, this)
-    val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
-    val w = 1.1.dp.toPx()
-    val diagonalEnd = Offset(size.width, size.height)
-    val rim = Brush.linearGradient(
-        0f to Color.White.copy(alpha = 0.80f * s),
-        0.35f to Color.White.copy(alpha = 0.22f * s),
-        0.65f to Color.White.copy(alpha = 0.16f * s),
-        1f to Color.White.copy(alpha = 0.60f * s),
-        start = Offset.Zero, end = diagonalEnd,
-    )
-    val glow = Brush.linearGradient(
-        0f to Color.White.copy(alpha = 0.14f * s),
-        0.5f to Color.White.copy(alpha = 0.02f * s),
-        1f to Color.White.copy(alpha = 0.10f * s),
-        start = Offset.Zero, end = diagonalEnd,
-    )
-    val band = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.08f * s), 1f to Color.Transparent, endY = size.height * 0.35f)
-    val glowStroke = androidx.compose.ui.graphics.drawscope.Stroke(w * 3f)
-    val edgeStroke = androidx.compose.ui.graphics.drawscope.Stroke(w)
-    onDrawWithContent {
-        drawContent()
-        clipPath(path) {
-            drawPath(path, glow, style = glowStroke)
-            drawRect(band, size = Size(size.width, size.height * 0.35f))
-        }
-        drawPath(path, rim, style = edgeStroke)
-    }
-}
-}
+fun Modifier.glassShine(shape: Shape, strength: Float = 1f): Modifier = this.liquidGlassEdge(shape, strength)
 
 /** True inside the Control Center shade: surfaces are frosted (no Liquid lens, no wallpaper sampling). */
 val LocalCcFrost = staticCompositionLocalOf { false }

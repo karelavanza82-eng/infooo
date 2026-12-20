@@ -93,15 +93,15 @@ internal fun PresetCanvas(
                     val ui = id?.let { states[it] }
                     if (id != null && ui != null) {
                         if (item.kind == ItemKind.Pill) {
-                            IosPill(ui, { actions.onTile(id) }, { actions.onLongTile(id) }, Modifier.at(item.x, item.y, item.w, item.h).ccStagger(entrance, item.y))
+                            IosPill(ui, { actions.onTile(id) }, { actions.onLongTile(id) }, Modifier.at(item.x, item.y, item.w, item.h).ccStagger(entrance, item.y).ccPageLag(item.y))
                         } else {
-                            IosCircle(ui, item.w.u, { actions.onTile(id) }, { actions.onLongTile(id) }, Modifier.offset(item.x.u, item.y.u).ccStagger(entrance, item.y))
+                            IosCircle(ui, item.w.u, { actions.onTile(id) }, { actions.onLongTile(id) }, Modifier.offset(item.x.u, item.y.u).ccStagger(entrance, item.y).ccPageLag(item.y))
                         }
                     }
                 }
-                ItemKind.Connectivity -> ConnectivityCluster(states, actions, Modifier.at(item.x, item.y, item.w, item.h).ccStagger(entrance, item.y))
-                ItemKind.MediaWide -> IosMediaCard(media, host, Modifier.at(item.x, item.y, item.w, item.h).ccStagger(entrance, item.y))
-                ItemKind.MediaCompact -> IosMediaCompact(media, host, Modifier.at(item.x, item.y, item.w, item.h).ccStagger(entrance, item.y))
+                ItemKind.Connectivity -> ConnectivityCluster(states, actions, Modifier.at(item.x, item.y, item.w, item.h).ccStagger(entrance, item.y).ccPageLag(item.y))
+                ItemKind.MediaWide -> IosMediaCard(media, host, Modifier.at(item.x, item.y, item.w, item.h).ccStagger(entrance, item.y).ccPageLag(item.y))
+                ItemKind.MediaCompact -> IosMediaCompact(media, host, Modifier.at(item.x, item.y, item.w, item.h).ccStagger(entrance, item.y).ccPageLag(item.y))
                 ItemKind.Brightness, ItemKind.Volume -> Unit // drawn together below
             }
         }
@@ -109,8 +109,8 @@ internal fun PresetCanvas(
         val v = preset.items.firstOrNull { it.kind == ItemKind.Volume && it.page == page }
         if (b != null && v != null) {
             Sliders(
-                brightnessModifier = Modifier.at(b.x, b.y, b.w, b.h).ccStagger(entrance, b.y),
-                volumeModifier = Modifier.at(v.x, v.y, v.w, v.h).ccStagger(entrance, v.y),
+                brightnessModifier = Modifier.at(b.x, b.y, b.w, b.h).ccStagger(entrance, b.y).ccPageLag(b.y),
+                volumeModifier = Modifier.at(v.x, v.y, v.w, v.h).ccStagger(entrance, v.y).ccPageLag(v.y),
                 preview = !liveSliders,
                 heightU = b.h,
             )
@@ -139,7 +139,7 @@ internal fun resolveSlotTiles(preset: CcPreset, assignment: TileLayout?): List<S
 @Composable
 private fun TopButton(icon: ImageVector, description: String, x: Float, onClick: () -> Unit) {
     Box(
-        Modifier.offset((x - 5f).u, 19.u).size(40.u).clip(CircleShape).clickable(onClick = onClick),
+        Modifier.offset((x - 5f).u, 19.u).size(40.u).ccPageLag(19f).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, tint = Color.White, modifier = Modifier.size(24.u))

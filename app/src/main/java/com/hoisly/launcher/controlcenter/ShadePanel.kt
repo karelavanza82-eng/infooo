@@ -80,6 +80,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -134,6 +135,12 @@ private const val BACKDROP_CLOSE_MS = 70
 
 private fun frac(v: Float, start: Float, end: Float) = ((v - start) / (end - start)).coerceIn(0f, 1f)
 
+/** Pages, top to bottom: 0 main, 1 connectivity, 2 music, 3 settings. */
+private const val CC_LAST_PAGE = 3
+private const val CC_SETTINGS_PAGE = 3
+/** Spring bounce of the vertical pager (damping ratio): 0.6 = clearly springy, 1.0 = none. */
+private const val CC_PAGE_BOUNCE = 0.6f
+
 /** Content margins taken from the reference: 34 on the left, the page rail on the right. */
 private const val LEFT = 34f
 private const val CONTENT_W = 291f
@@ -184,27 +191,49 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     var page by remember { mutableIntStateOf(0) }
     // Continuous page position (1.0 = page 1): follows the finger while dragging, then springs to the page.
     var pagePos by remember { mutableFloatStateOf(0f) }
+    // Finger velocity (px/s, + = down) of the last page swipe: handed to the spring so a fling keeps its speed.
+    var flingVy by remember { mutableFloatStateOf(0f) }
+    val pageHeightHolder = remember { floatArrayOf(1f) }
+    // Per-row lag of the pager (rows of a page follow the finger one after the other, see PageLag.kt).
+    val pageLag = remember { PageLagState() }
+    val pagePosNow = remember { { pagePos } }
     var settleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val swipeZones = remember { SwipeZones() }
     val shadeScope = rememberCoroutineScope()
     val goToPage: (Int) -> Unit = { target ->
         page = target
         settleJob?.cancel()
+        val vPages = -flingVy / (pageHeightHolder[0] * 0.9f)   // px/s -> pages/s (up = forward)
+        flingVy = 0f
         settleJob = shadeScope.launch {
+            // ControlCenterVerticalPager spring: bounce 0.6 (clearly springy), stiffness 225, scaled by the animation speed.
+            val k = com.hoisly.launcher.ui.home.SignatureMotion.speedScale(launcherSettings.animationSpeedPercent)
             androidx.compose.animation.core.animate(
                 initialValue = pagePos, targetValue = target.toFloat(),
-                animationSpec = spring(dampingRatio = 0.80f, stiffness = 330f),
+                initialVelocity = vPages.coerceIn(-6f, 6f),
+                animationSpec = spring(dampingRatio = CC_PAGE_BOUNCE, stiffness = 225f * k * k),
             ) { v, _ -> pagePos = v }
         }
     }
     LaunchedEffect(config.orientation) {
-        if (page > 2) { page = 0; pagePos = 0f }
+        if (page > CC_LAST_PAGE) { page = 0; pagePos = 0f }
     }
     val closed by remember(controller) { derivedStateOf { controller.expansion.value == 0f } }
     LaunchedEffect(closed) {
         if (closed) {
             page = 0
             pagePos = 0f
+            pageLag.snap(0f)
+        }
+    }
+    val lagScale = com.hoisly.launcher.ui.home.SignatureMotion.speedScale(launcherSettings.animationSpeedPercent)
+    LaunchedEffect(pageLag) {
+        snapshotFlow { pagePos }.collectLatest { target ->
+            while (true) {
+                var more = false
+                withFrameNanos { now -> more = pageLag.step(target, now, lagScale) }
+                if (!more) break
+            }
         }
     }
     // A new wallpaper changes the fallback brightness too.
@@ -257,7 +286,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             minOf(maxWidth.value / 360f, maxHeight.value / CcPresets.DESIGN_HEIGHT)
         }
         val panelMaxStage = if (landscape) 2f else 1f
-        val pageWidthPx = with(LocalDensity.current) { (if (landscape) maxWidth else (360f * unit).dp).toPx() }.coerceAtLeast(1f)
+        val pageHeightPx = with(LocalDensity.current) { maxHeight.toPx() }.coerceAtLeast(1f)
+        pageHeightHolder[0] = pageHeightPx
+        pageLag.travelPx = pageHeightPx * 0.9f
         CompositionLocalProvider(
             LocalUnit provides unit,
             LocalPalette provides tonePalette,
@@ -448,17 +479,20 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 // Landscape: the main page uses the whole width itself; the other pages are a centred column.
                                 (if (landscape) Modifier.fillMaxSize()
                                 else Modifier.align(Alignment.TopCenter).width(360.u).fillMaxHeight())
-                                    // Both orientations use horizontal paging: left advances, right returns.
+                                    // Both orientations page VERTICALLY: swipe up advances, swipe down returns. A swipe that starts in
+                                    // the bottom strip, or one that cannot move on (last page), still closes the Control Center.
                                     .pageSwipe(
-                                        swipeZones, { page }, { 2 },
+                                        swipeZones, { page }, { CC_LAST_PAGE },
                                         onPage = goToPage,
-                                        onDrag = { dx ->
+                                        onDrag = { dy ->
                                             settleJob?.cancel()
-                                            pagePos = (page - dx / pageWidthPx).coerceIn(0f, 2f)
+                                            // A little rubber band past the ends is allowed: the spring pulls it back.
+                                            pagePos = (page - dy / (pageHeightPx * 0.9f)).coerceIn(-0.15f, CC_LAST_PAGE + 0.15f)
                                         },
                                         onSettle = { goToPage(page) },
+                                        onFling = { flingVy = it },
                                         // Settings owns vertical scrolling; use its page rail for navigation.
-                                        enabled = page != 2,
+                                        enabled = page != CC_SETTINGS_PAGE,
                                     ),
                             ) {
                                 // Clip both outgoing and incoming page layers to the panel viewport.
@@ -467,27 +501,36 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                   // Only the pages touched by the motion are composed: the one on screen and,
                                   // while dragging or settling, its neighbour. Each follows pagePos with a
                                   // slide, a slight shrink and a fade, so the swipe shows an effect under the finger.
-                                  val lo by remember { derivedStateOf { kotlin.math.floor(pagePos).toInt().coerceIn(0, 2) } }
-                                  val hi by remember { derivedStateOf { kotlin.math.ceil(pagePos).toInt().coerceIn(0, 2) } }
+                                  // Rows lag behind the position, so a page stays composed until its last row has left.
+                                  val lo by remember { derivedStateOf { pageLag.tick.longValue; kotlin.math.floor(pageLag.minPos(pagePos)).toInt().coerceIn(0, CC_LAST_PAGE) } }
+                                  val hi by remember { derivedStateOf { pageLag.tick.longValue; kotlin.math.ceil(pageLag.maxPos(pagePos)).toInt().coerceIn(0, CC_LAST_PAGE) } }
                                   for (pg in lo..hi) key(pg) {
+                                   androidx.compose.runtime.CompositionLocalProvider(
+                                       LocalPageLag provides pageLag, LocalPagePos provides pagePosNow, LocalCcPage provides pg,
+                                   ) {
                                     Box(
                                         Modifier.fillMaxSize().graphicsLayer {
+                                            // The main page moves tile by tile (ccPageLag); the other pages move as one block.
+                                            if (pg == 0) return@graphicsLayer
+                                            // VerticalControlPager.applyAll: pages stacked downwards, travel = 0.9 x height,
+                                            // 5 % shrink, and a fade that is gone at one page of distance (no ghost during the bounce).
                                             val d = pg - pagePos
-                                            val a = kotlin.math.abs(d).coerceIn(0f, 1f)
-                                            // The page leaving drifts slower than the one arriving (parallax).
-                                            translationX = d * size.width * (if (d < 0f) 0.55f else 1f)
-                                            val sc = 1f - 0.08f * a
+                                            val ad = kotlin.math.abs(d)
+                                            translationY = d * size.height * 0.9f
+                                            val sc = 1f - 0.05f * kotlin.math.min(1f, ad)
                                             scaleX = sc; scaleY = sc
-                                            alpha = 1f - 0.75f * a
+                                            alpha = (1.15f - ad * 1.15f).coerceIn(0f, 1f)
                                             compositingStrategy = CompositingStrategy.ModulateAlpha
                                         }.clipToBounds(),
                                     ) {
                                         when (pg) {
                                             0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout, entrance = { controller.entrance.value }) { frac(controller.expansion.value, 1f, 2f) }
                                             1 -> ConnectivityPageList(states, tiles, host)
+                                            2 -> MusicPageLarge(media, host)
                                             else -> ControlCenterSettingsPage(ccPrefs, ctx)
                                         }
                                     }
+                                   }
                                   }
                                 }
                                 if (!landscape) PageRail(page, false) { goToPage(it) }
@@ -687,7 +730,8 @@ private fun ConnectivityPage(states: Map<String, TileUi>, tiles: TileRepository,
  */
 @Composable
 private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
-    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.CellTower, Icons.Rounded.Settings)
+    // Same order as the pages: main, connectivity, music, settings (iOS 26 photo: heart, antenna, note).
+    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.CellTower, Icons.Rounded.MusicNote, Icons.Rounded.Settings)
     // Icon centres and the rail's top edge, all in root coordinates.
     val centers = remember { FloatArray(icons.size) }
     val railTop = remember { FloatArray(1) }

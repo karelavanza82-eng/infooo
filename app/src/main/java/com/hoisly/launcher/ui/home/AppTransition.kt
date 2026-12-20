@@ -91,7 +91,7 @@ private val NoLaunchSource: State<Rect?> = mutableStateOf(null)
  * value, so it is a single continuous motion that can be played backwards for closing.
  */
 object SignatureMotion {
-    /** Duration at the default speed setting (30%). The speed setting only stretches or shrinks this, never the shape. */
+    /** Duration at the default speed setting (80 % = 1x). The speed setting only stretches or shrinks this, never the shape. */
     const val OPEN_MS = 600
     const val CLOSE_MS = 600
     /** Closing into the Dynamic Island: a little shorter, it travels in a straight line and accelerates into the island. */
@@ -101,13 +101,16 @@ object SignatureMotion {
      * when the card lands in it (the widening itself takes about 440 ms and eases out).
      */
     const val ISLAND_PULSE_LEAD_MS = 360
-    const val DEFAULT_SPEED_PERCENT = 30
+    const val DEFAULT_SPEED_PERCENT = 80
+    /** The setting is an animation SCALE: 80 % = 1x, 40 % = 0.5x (2x slower), 10 % = 0.125x (8x slower), 100 % = 1.25x. */
+    const val SCALE_AT_1X_PERCENT = 80
+    private const val MIN_SPEED_PERCENT = 5
 
-    private fun speedFactor(percent: Int): Float = 1.35f - percent.coerceIn(0, 100) / 100f * 0.7f
+    fun speedScale(percent: Int): Float = percent.coerceIn(MIN_SPEED_PERCENT, 100) / SCALE_AT_1X_PERCENT.toFloat()
 
-    /** [baseMs] scaled by the animation-speed setting: 30% -> baseMs, 100% -> about half, 0% -> about 1.2x. */
+    /** [baseMs] divided by the scale: 80% -> baseMs, 10% -> 8x longer (real slow motion), 100% -> 0.8x. */
     fun durationMs(baseMs: Int, speedPercent: Int): Int =
-        (baseMs * speedFactor(speedPercent) / speedFactor(DEFAULT_SPEED_PERCENT)).roundToInt().coerceAtLeast(1)
+        (baseMs / speedScale(speedPercent)).roundToInt().coerceAtLeast(1)
     /** Largest tilt of the card, in degrees, reached around the middle of the motion. */
     const val MAX_TILT_DEG = 5.5f
     /** How much the icon shrinks right after the tap before it swells (fraction of its size). */

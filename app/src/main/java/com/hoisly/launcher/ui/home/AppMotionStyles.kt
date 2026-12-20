@@ -69,14 +69,21 @@ object AppMotion {
     /** Close style that flies into the Dynamic Island. */
     fun isIslandClose(style: Int): Boolean = style == 1
 
-    const val FLAGSHIP_OPEN_MS = 520
-    const val FLAGSHIP_CLOSE_MS = 460
-    /** The home screen shrinks while the app is up, exactly as much as in the other Hoisly animations. */
-    private val FLAGSHIP_HOME_SHRINK = Motion.APP_HOME_SHRINK
+    /** Time (ms) at 1x (= the 80 % animation scale) for the spring below to be at rest. */
+    const val FLAGSHIP_OPEN_MS = 600
+    const val FLAGSHIP_CLOSE_MS = 600
+    /** The home screen shrinks 5 % while the app is up (same as IosLaunchAnimator.applyHome). */
+    private const val FLAGSHIP_HOME_SHRINK = 0.05f
 
-    /** The curve never leaves 0..1, the drawing clamps to exactly that. */
+    /** The window may overshoot full screen a little on opening (spring bounce), never below the icon. */
     internal const val FLAGSHIP_G_MIN = 0f
-    internal const val FLAGSHIP_G_MAX = 1f
+    internal const val FLAGSHIP_G_MAX = 1.12f
+
+    /** IosLaunchAnimator spring: omega = 17 rad/s (stiffness 289). Opening bounces (zeta 0.78), closing is critically damped. */
+    private const val FLAGSHIP_OMEGA = 17f
+    private const val FLAGSHIP_OPEN_ZETA = 0.78f
+    private const val FLAGSHIP_CLOSE_ZETA = 1f
+    private const val FLAGSHIP_SETTLE_SEC = 0.6f
 
     fun openBaseMs(style: Int): Int = if (style == 1) FLAGSHIP_OPEN_MS else SignatureMotion.OPEN_MS
     fun closeBaseMs(style: Int): Int = when (style) {
@@ -85,14 +92,11 @@ object AppMotion {
         else -> FLAGSHIP_CLOSE_MS
     }
 
-    /**
-     * Time easing of the Flagship open: a critically damped spring, settled after [FLAGSHIP_OPEN_MS].
-     * Fast out of the icon, soft landing, never past full screen (no overshoot, so nothing wobbles).
-     */
-    val flagshipOpenEasing: Easing = SpringEasing(omega = 12.5f, settleSec = 0.52f)
+    /** Opening: the exact step response of the user's SpringAnimation (zeta 0.78, a ~2 % overshoot past full screen). */
+    val flagshipOpenEasing: Easing = SpringEasing(FLAGSHIP_OMEGA, FLAGSHIP_OPEN_ZETA, FLAGSHIP_SETTLE_SEC)
 
-    /** Time easing of the Flagship close: the same spring, played into the icon. */
-    val flagshipCloseEasing: Easing = SpringEasing(omega = 12.5f, settleSec = 0.52f)
+    /** Closing: critically damped, glides back into the icon without wobble. */
+    val flagshipCloseEasing: Easing = SpringEasing(FLAGSHIP_OMEGA, FLAGSHIP_CLOSE_ZETA, FLAGSHIP_SETTLE_SEC)
 
     fun openEase(style: Int): Easing = if (openLookId(style) == 0) SignatureMotion.openEasing else flagshipOpenEasing
     fun closeEase(style: Int): Easing = when (style) {
@@ -104,48 +108,47 @@ object AppMotion {
     /** How much the home screen shrinks while an app is up (0 = not at all). */
     fun homeShrink(lookId: Int): Float = if (lookId == 1) FLAGSHIP_HOME_SHRINK else Motion.APP_HOME_SHRINK
 
-    /**
-     * 0..1 blur of the home screen for the flagship look, following the surface progress (1 = app up).
-     * Fully blurred by 65 % of the motion, so the screen behind the window visibly moves from the first frames.
-     */
+    /** 0..1 blur of the home screen for the flagship look: linear in the window progress (12 dp * progress in the original). */
     fun homeBlur(lookId: Int, progress: Float): Float =
-        if (lookId == 1) smoothStep(progress / 0.65f) else 0f
+        if (lookId == 1) progress.coerceIn(0f, 1f) else 0f
 
     // ---- Flagship helpers (pure functions of g, unit-tested) -------------------------------------------------
 
-    /**
-     * Opacity of the card: it appears over the first 12 % of g and stays a little see-through (the blurred home
-     * shows through) until about half way, then it is solid.
-     */
-    internal fun flagshipCardAlpha(g: Float): Float =
-        smoothStep(g / 0.12f) * (0.62f + 0.38f * smoothStep(g / 0.5f))
+    /** Scrim over the home: black, 22 % at full screen (MorphWindowView.onDraw). */
+    internal fun flagshipScrimAlpha(g: Float): Float = 0.22f * g.coerceIn(0f, 1f)
 
-    /** The logo grows from the icon's own size to 1.45x while the card takes over. */
-    internal fun flagshipLogoScale(g: Float): Float = 1f + 0.45f * smoothStep(g / 0.45f)
+    /** The corner starts as a very round 0.28 x icon width and grows quickly to the screen corner (q^0.55). */
+    internal fun flagshipCornerT(g: Float): Float = Math.pow(g.coerceIn(0f, 1f).toDouble(), 0.55).toFloat()
 
-    /** Closing with a picture of an app that was in landscape: the icon dissolves between g = 0.03 and 0.25. */
-    internal fun flagshipIconAlpha(g: Float): Float = 1f - smoothStep((g - 0.03f) / 0.22f)
+    /** The app picture (closing) fades in between g = 0.04 and 0.36. */
+    internal fun flagshipPreviewAlpha(g: Float): Float = ((g - 0.04f) / 0.32f).coerceIn(0f, 1f)
+
+    /** The icon (stretched to the window) fades out over the first 20 % of g. */
+    internal fun flagshipIconAlpha(g: Float): Float = 1f - (g / 0.2f).coerceIn(0f, 1f)
 }
 
 /**
- * Step response of a critically damped spring (rest 0 -> target 1) used as a time easing. It starts with zero
- * speed, is quick early, and glides into the end WITHOUT EVER passing 1 (no overshoot, no wobble, never goes back):
- * the curve is strictly rising, so everything driven by it (window, home blur, home shrink) moves one way only.
- * [settleSec] is the time at which the spring is practically at rest; the tiny leftover is blended away so the
- * value is exactly 1 at fraction 1.
+ * Step response of a damped spring (rest 0 -> target 1) used as a time easing; the same curve as Android's
+ * SpringAnimation with stiffness = omega^2 and damping ratio [zeta]. With zeta < 1 it overshoots 1 a little and
+ * comes back (the bounce); with zeta = 1 it never passes 1. [settleSec] is the time at which the spring is at rest;
+ * the tiny leftover is blended away so the value is exactly 1 at fraction 1.
  */
-internal class SpringEasing(private val omega: Float, private val settleSec: Float) : Easing {
+internal class SpringEasing(private val omega: Float, private val zeta: Float, private val settleSec: Float) : Easing {
     private val endValue = response(settleSec)
 
     private fun response(t: Float): Float {
-        val x = omega * t
-        return 1f - exp(-x) * (1f + x)
+        if (zeta >= 1f) {
+            val x = omega * t
+            return 1f - exp(-x) * (1f + x)
+        }
+        val wd = omega * sqrt(1f - zeta * zeta)
+        val k = zeta * omega
+        return 1f - exp(-k * t) * (cos(wd * t) + (k / wd) * sin(wd * t))
     }
 
     override fun transform(fraction: Float): Float {
         val f = fraction.coerceIn(0f, 1f)
-        // The blended leftover is below 1.5 % and rises with f, so the curve stays strictly rising and ends on 1.
-        return (response(f * settleSec) + (1f - endValue) * f * f * f).coerceIn(0f, 1f)
+        return response(f * settleSec) + (1f - endValue) * f * f * f
     }
 }
 
@@ -219,9 +222,10 @@ fun DrawScope.drawAppClose(
 }
 
 /**
- * Flagship Glide at [progress] (0 = exactly on the icon, 1 = full screen), for opening AND closing: closing
- * plays the same path backwards. [snapshot] (closing only) is the real app's last picture shown on the window.
- * An app that was in landscape ([turnDeg] != 0) swings upright together with the shrink.
+ * Flagship Glide at [progress] (0 = exactly on the icon, 1 = full screen; opening may overshoot a little), for opening AND
+ * closing. Port of IosLaunchAnimator's MorphWindowView: a dark scrim, then a window that is the icon rectangle
+ * stretched linearly to the full screen, with the icon (stretched with it) fading out in the first 20 % and, when
+ * closing, the real app picture ([snapshot]) fading in. An app that was in landscape ([turnDeg] != 0) swings upright.
  */
 private fun DrawScope.drawFlagship(
     bounds: Rect,
@@ -240,16 +244,19 @@ private fun DrawScope.drawFlagship(
     val icx = bounds.center.x - origin.x
     val icy = bounds.center.y - origin.y
     val g = progress.coerceIn(AppMotion.FLAGSHIP_G_MIN, AppMotion.FLAGSHIP_G_MAX)
-    val gc = g.coerceIn(0f, 1f)
+    val q = g.coerceIn(0f, 1f)
 
-    // Landscape app: the full-size window is the landscape rectangle, turned; it swings upright as g falls.
-    val turnT = smoothStep(gc)
+    // Scrim: the home gets a little darker (0.22 at full screen).
+    val scrim = AppMotion.flagshipScrimAlpha(q)
+    if (scrim > 0f) drawRect(Color.Black.copy(alpha = scrim))
+
+    val turnT = smoothStep(q)
     val turn = turnDeg * turnT
     val swap = abs(turnDeg) / 90f * turnT
     val fullW = lerp(sw, sh, swap)
     val fullH = lerp(sh, sw, swap)
 
-    // Straight lines from the icon to the screen: the window is the icon, growing.
+    // Straight lines from the icon to the screen (g is NOT clamped to 1 here: that is the bounce).
     val w = lerp(w0, fullW, g).coerceAtLeast(1f)
     val h = lerp(h0, fullH, g).coerceAtLeast(1f)
     val cx = lerp(icx, sw / 2f, g)
@@ -257,29 +264,19 @@ private fun DrawScope.drawFlagship(
     val left = cx - w / 2f
     val top = cy - h / 2f
 
-    val minSide = minOf(w, h)
     val cornerFull = Motion.APP_WINDOW_CORNER_DP * density
-    val corner = lerp(minOf(w0, h0) * 0.2237f, cornerFull, gc).coerceAtMost(minSide / 2f)
-
-    // Closing with the real app picture ("instant"): the window is the app from the first moment, no icon on top.
-    val instant = snapshot != null && (turnDeg == 0f)
-    val cardAlpha = if (instant) smoothStep(g / 0.04f) else AppMotion.flagshipCardAlpha(g)
-    // No picture (every opening): the logo stays on the card for the whole motion, also at full screen while the
-    // app loads. With a picture of a landscape app the icon dissolves.
-    val iconAlpha = if (instant) 1f - smoothStep(g / 0.04f) else if (snapshot == null) 1f else AppMotion.flagshipIconAlpha(g)
+    val corner = lerp(0.28f * w0, cornerFull, AppMotion.flagshipCornerT(q)).coerceAtMost(minOf(w, h) / 2f)
 
     rotate(turn, Offset(cx, cy)) {
-        if (cardAlpha > 0f) {
-            if (snapshot != null) {
-                drawBitmapRounded(snapshot, left, top, w, h, corner, cardAlpha)
-            } else {
-                // Icon-coloured card (the colour is already the icon's average), solid once the window is half open.
-                drawRoundRect(color.copy(alpha = cardAlpha), Offset(left, top), Size(w, h), CornerRadius(corner))
-            }
+        drawRoundRect(color, Offset(left, top), Size(w, h), CornerRadius(corner))
+        if (snapshot != null) {
+            val a = AppMotion.flagshipPreviewAlpha(q)
+            if (a > 0f) drawBitmapRounded(snapshot, left, top, w, h, corner, a)
         }
-        if (icon != null && iconAlpha > 0f) {
-            val side = (minOf(w0, h0) * AppMotion.flagshipLogoScale(gc)).coerceAtMost(minSide)
-            drawBitmapRounded(icon, cx - side / 2f, cy - side / 2f, side, side, side * 0.2237f, iconAlpha)
+        if (icon != null) {
+            val a = AppMotion.flagshipIconAlpha(q)
+            // The icon is stretched over the whole window, like MorphWindowView does, and dissolves quickly.
+            if (a > 0f) drawBitmapRounded(icon, left, top, w, h, corner, a)
         }
     }
 }

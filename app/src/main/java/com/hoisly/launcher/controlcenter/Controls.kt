@@ -191,6 +191,7 @@ fun VerticalSlider(
 
     Box(
         modifier
+            .swipeExempt()   // vertical paging must never steal a slider drag
             .graphicsLayer {
                 val s = stretch.value
                 val h = size.height

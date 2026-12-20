@@ -76,7 +76,7 @@ data class SettingsState(
     /** Icons zoom into place when returning to the home screen from an app. */
     val resumeAnimation: Boolean = true,
     /** Global animation speed preference, 0 = slowest and 100 = fastest. */
-    val animationSpeedPercent: Int = 30,
+    val animationSpeedPercent: Int = 80,
     /**
      * Speed of the icon spring after the PIN / unlock. Separate from [animationSpeedPercent] and from
      * [notificationSpringPercent]. 20 % (default) plays like 0 % of the app animation speed; lower is slower.

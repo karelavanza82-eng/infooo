@@ -158,7 +158,7 @@ object WallpaperBlur {
         val luminance = LuminanceMap.fromArgb(pixels, small.width, small.height)
         val sharp = sharpBmp.asImageBitmap()
         val body = if (isLiquidGlassSupported(Build.VERSION.SDK_INT)) {
-            if (deepFrost) renderBodyFromSharp(sharp, CC_FROST_RADIUS, 256) else renderBodyFromSharp(sharp)
+            if (deepFrost) renderBodyFromSharp(sharp, CC_FROST_RADIUS, 256)?.let { punchBody(it) } else renderBodyFromSharp(sharp)
         } else null
         // Control Center (deepFrost): the rim refracts the SAME blurred picture as the body, so nothing behind a tile is
         // ever see-through or recognisable, not even at the edge of the lens.
@@ -174,7 +174,7 @@ object WallpaperBlur {
     fun deepFrost(source: GlassSource): GlassSource {
         val sharp = source.sharp ?: return source
         if (!isLiquidGlassSupported(Build.VERSION.SDK_INT)) return source
-        val body = renderBodyFromSharp(sharp, CC_FROST_RADIUS, 256) ?: return source
+        val body = renderBodyFromSharp(sharp, CC_FROST_RADIUS, 256)?.let { punchBody(it) } ?: return source
         return GlassSource(source.image, source.downscale, body, source.sharpDownscale, source.luminance, body)
     }
 
@@ -202,6 +202,26 @@ object WallpaperBlur {
         bitmap.setPixels(blurred, 0, w, 0, 0, w, h)
         bitmap.asImageBitmap()
     }.getOrNull()
+
+    /**
+     * GlassTileView's backdrop colour: saturation 1.8 then brightness x1.22 (ColorMatrix, same numbers as the source file),
+     * baked into the blurred body once, so every Control Center tile shows the vivid, brighter frosted picture.
+     */
+    private fun punchBody(body: ImageBitmap): ImageBitmap = runCatching {
+        val src = body.asAndroidBitmap()
+        val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+        val cm = android.graphics.ColorMatrix().apply { setSaturation(CC_SATURATION) }
+        val b = CC_BRIGHTNESS
+        cm.postConcat(android.graphics.ColorMatrix(floatArrayOf(b, 0f, 0f, 0f, 0f, 0f, b, 0f, 0f, 0f, 0f, 0f, b, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
+        val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = android.graphics.ColorMatrixColorFilter(cm)
+        }
+        android.graphics.Canvas(out).drawBitmap(src, 0f, 0f, paint)
+        out.asImageBitmap()
+    }.getOrDefault(body)
+
+    private const val CC_SATURATION = 1.8f
+    private const val CC_BRIGHTNESS = 1.22f
 
     /** a + (b - a) × t / 256 per channel. */
     private fun mixArgb(a: Int, b: Int, t: Int): Int {
