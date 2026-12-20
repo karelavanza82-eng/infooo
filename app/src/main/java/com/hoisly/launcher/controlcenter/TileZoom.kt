@@ -125,7 +125,7 @@ fun TileZoomOverlay(state: TileZoomState) {
     val ctx = LocalContext.current
     val density = LocalDensity.current
     val progress = remember(req) { Animatable(0f) }
-    LaunchedEffect(req) { progress.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 380f)) }
+    LaunchedEffect(req) { progress.animateTo(1f, com.hoisly.launcher.ui.theme.MotionCurves.spec("cc_tile_zoom", spring(dampingRatio = 0.78f, stiffness = 380f))) }
     var activeOverride by remember(req) { mutableStateOf<Boolean?>(null) }
     val active = activeOverride ?: tile?.active ?: false
 

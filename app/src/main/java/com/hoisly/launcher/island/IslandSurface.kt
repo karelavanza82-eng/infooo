@@ -93,8 +93,8 @@ internal fun <K : Any> IslandMorph(
                 key(item) {
                     val shown by transition.animateFloat(
                         transitionSpec = {
-                            if (targetState == item) tween(Motion.ISLAND_IN_MS, Motion.ISLAND_IN_DELAY_MS, Motion.IosEasing)
-                            else tween(Motion.ISLAND_OUT_MS)
+                            if (targetState == item) com.hoisly.launcher.ui.theme.MotionCurves.spec<Float>("island_in", tween(Motion.ISLAND_IN_MS, Motion.ISLAND_IN_DELAY_MS, Motion.IosEasing), 1f, 1f)
+                            else com.hoisly.launcher.ui.theme.MotionCurves.spec<Float>("island_out", tween(Motion.ISLAND_OUT_MS), 1f, 1f)
                         },
                         label = "islandContent",
                     ) { if (it == item) 1f else 0f }

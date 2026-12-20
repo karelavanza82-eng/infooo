@@ -15,6 +15,7 @@ class IslandApp : Application() {
     override fun onCreate() {
         super.onCreate()
         com.hoisly.launcher.controlcenter.A11yKeeper.ensure(this)
+        com.hoisly.launcher.ui.theme.MotionCurves.init(this)
         SettingsRepo.init(this)
         com.akira.island.data.ExtrasRepo.init(this)
         com.akira.island.service.StepRepo.start(this, IslandBus.scope)

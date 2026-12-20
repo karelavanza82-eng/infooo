@@ -284,10 +284,10 @@ data class SettingsState(
     )
 
     companion object {
-        const val OPEN_STYLE_MAX = 1
+        const val OPEN_STYLE_MAX = 2
         /** Default of both spring sliders; it plays like 0 % of the app animation speed (see UnlockMotion.springFactor). */
         const val DEFAULT_SPRING_PERCENT = 20
-        const val CLOSE_STYLE_MAX = 2
+        const val CLOSE_STYLE_MAX = 3
         const val MIN_TEXT_SCALE = 0.7f
         const val MAX_TEXT_SCALE = 1.3f
         const val MIN_LABEL_SPACING = 0f

@@ -11,6 +11,8 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.TileMode
 import com.hoisly.launcher.ui.icon.UnlockBadgeGate
+import com.hoisly.launcher.ui.theme.CurveEasing
+import com.hoisly.launcher.ui.theme.MotionCurves
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.roundToInt
@@ -51,12 +53,8 @@ data class UnlockElementFx(
 
 @Immutable
 data class UnlockLockFx(
-    val wallpaperScale: Float = 1f,
-    val wallpaperBlurDp: Float = 0f,
     val contentScale: Float = 1f,
     val contentAlpha: Float = 1f,
-    /** Opacity of the softened wallpaper copy laid over the sharp lock picture (1 = fully soft, same as Home's first frame). */
-    val wallpaperSoftAlpha: Float = 0f,
 )
 
 @Immutable
@@ -67,11 +65,6 @@ data class UnlockHomeFx(
     val contentAlpha: Float = 1f,
     /** Small upward offset at the start, settling to zero (dp). */
     val contentTranslationYDp: Float = 0f,
-    val wallpaperScale: Float = 1f,
-    /** Opacity of the blurred wallpaper copy laid over the sharp one. */
-    val wallpaperBlurAlpha: Float = 0f,
-    /** Opacity of the opaque sharp wallpaper copy under the soft one (it hands over to the real wallpaper at the very end). */
-    val wallpaperSharpAlpha: Float = 1f,
 )
 
 object UnlockMotion {
@@ -95,36 +88,31 @@ object UnlockMotion {
     private const val SPRING_SLOWEST_FACTOR = 2.0f
     private const val SPRING_FASTEST_FACTOR = 0.5f
 
-    private const val LOCK_MS = 120
+    private val LOCK_MS: Int get() = MotionCurves.prop("unlock_lock.exit").effDurMs
 
     /** Length of the Home half in seconds; the progress value runs 0..1 linearly over it. */
-    const val HOME_TOTAL_S = 1.12f
+    val HOME_TOTAL_S: Float get() = MotionCurves.value("unlock_home.total")
 
-    private const val LOCK_WALLPAPER_ZOOM = 0.12f
-    private const val LOCK_CONTENT_SHRINK = 0.08f
-    private const val HOME_BLUR_DP = 9f
-    private const val WALLPAPER_SETTLE_S = 0.45f
-    private const val WALLPAPER_BLUR_FADE_S = 0.22f
+    private val LOCK_CONTENT_SHRINK: Float get() = MotionCurves.value("unlock_lock.shrink")
+    private val HOME_BLUR_DP: Float get() = MotionCurves.value("unlock_home.blur")
 
     // Every element has its own start time (the reference shows no robotic "all at once"). Icons and widgets keep the
     // measured landing order (lower rows land first) but start in a ripple from the screen centre; widgets start a
     // little after the icons next to them; the dock starts slightly after the first icons, its glass fades in on its
     // own and its icons enter one after another.
     private const val WIDGET_DELAY_S = 0.012f
-    private const val DOCK_START_S = 0.15f  // 0.03 + START_EASE_S / 2
-    private const val DOCK_GLASS_FADE_S = 0.20f
-    private const val DOCK_ICON_STAGGER_S = 0.03f
-    private const val DOCK_ICON_S = 0.38f
-    private const val DOCK_ICON_RISE_DP = 10f
+    private val DOCK_START_S: Float get() = MotionCurves.value("unlock_dock.delay")
+    private val DOCK_GLASS_FADE_S: Float get() = MotionCurves.value("unlock_dock.glass_fade")
+    private val DOCK_ICON_STAGGER_S: Float get() = MotionCurves.value("unlock_dock_icons.stagger")
+    private val DOCK_ICON_S: Float get() = MotionCurves.prop("unlock_dock_icons.enter").effDurMs / 1000f
+    private val DOCK_ICON_RISE_DP: Float get() = MotionCurves.value("unlock_dock_icons.rise_dp")
+    private val DOCK_ICON_SCALE_FROM: Float get() = MotionCurves.value("unlock_dock_icons.scale_from")
 
     // Dock: damped spring fitted to the recording (first zero crossing 0.165 s, peak 0.25 s, overshoot 1.6 % of the
     // window height): damping ratio 0.485, 14.4 rad/s, starting 9.2 % of the window height below its rest position.
-    private const val DOCK_TRAVEL = 0.092f
+    private val DOCK_TRAVEL: Float get() = MotionCurves.value("unlock_dock.travel")
     private const val DOCK_ZETA = 0.42f
     private const val DOCK_OMEGA = 14.4f
-
-    /** Blur of the lock picture at the end of the lock half and of the wallpaper copy at the start of Home's: equal, so there is no pop. */
-    const val WALLPAPER_BLUR_DP = 12f
 
     private val LockEase = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
@@ -177,13 +165,11 @@ object UnlockMotion {
     /** [progress] runs 0..1 over [LOCK_MS]. */
     fun lockFx(progress: Float): UnlockLockFx {
         val p = unit(progress)
-        val e = LockEase.transform(p)
+        val lockPm = MotionCurves.prop("unlock_lock.exit")
+        val e = if (MotionCurves.isCustom("unlock_lock.exit")) lockPm.curve.at(p) else LockEase.transform(p)
         return UnlockLockFx(
-            wallpaperScale = 1f + LOCK_WALLPAPER_ZOOM * e,
-            wallpaperBlurDp = WALLPAPER_BLUR_DP * e,
             contentScale = 1f - LOCK_CONTENT_SHRINK * e,
             contentAlpha = 1f - smoother(p / 0.8f),
-            wallpaperSoftAlpha = e,
         )
     }
 
@@ -249,7 +235,7 @@ object UnlockMotion {
      * (see [sampleRow]): from the second keyframe (2.0x) on, the curve, the dips, the bounces and the timing are exactly
      * the measured ones, so the spring itself feels the same as before.
      */
-    private const val START_SCALE = 6f
+    private val START_SCALE: Float get() = MotionCurves.value("unlock_home.start_scale")
 
     /**
      * v128: smooth start instead of a hold. The big first frame used to be held and then dropped, which felt like a stutter.
@@ -257,7 +243,7 @@ object UnlockMotion {
      * leaves its big start state gently, with no jump in speed), then runs at the measured speed. Everything starts
      * [START_EASE_S] / 2 later in total; the measured curve itself is unchanged.
      */
-    private const val START_EASE_S = 0.24f
+    private val START_EASE_S: Float get() = MotionCurves.value("unlock_home.start_ease")
 
     private fun easeStart(x: Float): Float = when {
         x <= 0f -> 0f
@@ -349,6 +335,10 @@ object UnlockMotion {
     /** The dock rises from below the screen: [DOCK_TRAVEL] of the window height at the start, a damped spring to 0. */
     fun dockOffsetPx(progress: Float, rootHeight: Float): Float {
         val tau = (homeSeconds(progress) - DOCK_START_S).coerceAtLeast(0f)
+        if (MotionCurves.isCustom("unlock_dock.rise")) {
+            val k = MotionCurves.prop("unlock_dock.rise").valueAtMs(tau * 1000f * MotionCurves.speed("unlock_dock"))
+            return DOCK_TRAVEL * rootHeight * (1f - k)
+        }
         val z = DOCK_ZETA
         val root = sqrt(1f - z * z)
         val wd = DOCK_OMEGA * root
@@ -368,44 +358,42 @@ object UnlockMotion {
         val sec = homeSeconds(progress) - DOCK_START_S - index * DOCK_ICON_STAGGER_S
         val t = unit(sec / DOCK_ICON_S)
         val inv = 1f - t
-        val e = 1f - inv * inv * inv // cubic ease-out: natural deceleration
+        val e = if (MotionCurves.isCustom("unlock_dock_icons.enter")) MotionCurves.prop("unlock_dock_icons.enter").curve.at(t)
+        else 1f - inv * inv * inv // cubic ease-out: natural deceleration
         return UnlockElementFx(
-            scale = 0.82f + 0.18f * e,
+            scale = DOCK_ICON_SCALE_FROM + (1f - DOCK_ICON_SCALE_FROM) * e,
             translationY = (1f - e) * DOCK_ICON_RISE_DP * density,
             alpha = unit(t / 0.5f),
         )
     }
 
     /**
-     * Whole-screen values for the wallpaper copy and the settings preview. [t] is the linear Home progress 0..1.
+     * Whole-screen values for the settings preview. [t] is the linear Home progress 0..1.
      * [UnlockHomeFx.contentScale] is the zoom of an element in the middle of the screen.
      */
     fun homeFx(t: Float): UnlockHomeFx {
         val sec = homeSeconds(t)
-        val w = unit(sec / WALLPAPER_SETTLE_S)
         val zoom = zoomAt(easeStart(sec), 0.45f, 0f)
         return UnlockHomeFx(
             contentScale = zoom,
             contentBlurDp = HOME_BLUR_DP * smoother((zoom - 1f) / 1.8f) * startBlurFactor(zoom),
             contentAlpha = if (t > 0f) 1f else 0f,
             contentTranslationYDp = 0f,
-            wallpaperScale = 1f + LOCK_WALLPAPER_ZOOM * (1f - smoother(w)),
-            wallpaperBlurAlpha = 1f - smoother(sec / WALLPAPER_BLUR_FADE_S),
-            // Opaque sharp copy hands over to the real (system) wallpaper only once the scale has settled.
-            wallpaperSharpAlpha = 1f - smoother((w - 0.75f) / 0.25f),
         )
     }
 
     /** Plays the lock half on [progress]; 0 -> 1. */
     suspend fun playLock(progress: Animatable<Float, AnimationVector1D>, springPercent: Int) {
-        val ms = (LOCK_MS * springFactor(springPercent) / SPRING_BASE_FACTOR).roundToInt().coerceAtLeast(1)
+        val ms = (LOCK_MS * springFactor(springPercent) / SPRING_BASE_FACTOR / MotionCurves.speed("unlock_lock")).roundToInt().coerceAtLeast(1)
+        val ease: androidx.compose.animation.core.Easing =
+            if (MotionCurves.isCustom("unlock_lock.exit")) CurveEasing(MotionCurves.prop("unlock_lock.exit").curve) else LockEase
         progress.snapTo(0f)
-        progress.animateTo(1f, tween(ms, easing = LockEase))
+        progress.animateTo(1f, tween(ms, easing = ease))
     }
 
     /** Plays the Home half on [progress]: a LINEAR 0 -> 1 over [HOME_TOTAL_S]; each element shapes its own motion from it. */
     suspend fun playHome(progress: Animatable<Float, AnimationVector1D>, springPercent: Int) {
-        val totalNs = HOME_TOTAL_S * 1_000_000_000f * springFactor(springPercent) / SPRING_BASE_FACTOR
+        val totalNs = HOME_TOTAL_S * 1_000_000_000f * springFactor(springPercent) / SPRING_BASE_FACTOR / MotionCurves.speed("unlock_home")
         progress.snapTo(0f)
         // Own clock instead of tween(): a tween follows wall time, so when the first frames are slow (Home was
         // just resumed, layers and blur are created) the animation JUMPS ahead and the start looks stuck, then

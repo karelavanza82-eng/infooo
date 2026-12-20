@@ -354,7 +354,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     val blurShown = remember(blur, appProgress) {
         derivedStateOf {
             val id = if (phaseNow.value == AppTransitionPhase.Closing) AppMotion.closeLookId(closeStyleNow.value) else AppMotion.openLookId(openStyleNow.value)
-            val styled = if (id != 0 && homeBlurOn.value) AppMotion.homeBlur(id, appProgress.value) else 0f
+            val styled = if (id != 0 && homeBlurOn.value) AppMotion.homeBlurFor(id, phaseNow.value == AppTransitionPhase.Closing, appProgress.value) else 0f
             // While a flagship surface runs, the blur follows its progress exactly (the separate fade would lag it).
             if (id != 0 && phaseNow.value != null) styled else maxOf(blur.value, styled)
         }
@@ -412,8 +412,6 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                     .drawBehind { drawRect(Color.Black.copy(alpha = settings.wallpaperDim)) },
             )
         }
-        // Unlock animation: blurred / zoomed copy of the wallpaper under the icons.
-        UnlockWallpaperLayer(homeWallpaper, unlockActive, unlockProgress.asState())
         Box(
             Modifier
                 .fillMaxSize()
@@ -426,7 +424,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                         alpha = 1f
                     } else {
                         val lookId = if (transition?.phase == AppTransitionPhase.Closing) AppMotion.closeLookId(closeStyleNow.value) else AppMotion.openLookId(openStyleNow.value)
-                        val scale = (1.15f - 0.15f * p) * (1f - AppMotion.homeShrink(lookId) * appProgress.value)
+                        val scale = (1.15f - 0.15f * p) * AppMotion.homeScaleFor(lookId, transition?.phase == AppTransitionPhase.Closing, appProgress.value)
                         scaleX = scale
                         scaleY = scale
                         alpha = p.coerceIn(0f, 1f)

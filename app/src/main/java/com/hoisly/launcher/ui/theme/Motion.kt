@@ -2,7 +2,7 @@ package com.hoisly.launcher.ui.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -62,7 +62,7 @@ object Motion {
     private const val GEL_STIFFNESS = 300f
 
     /** Short fade of small helpers (jiggle amount, merge halo). */
-    val QUICK_FADE_MS: Int get() = scaledDuration(150)
+    val QUICK_FADE_MS: Int get() = MotionCurves.tweenMs("quick_fade", scaledDuration(150))
     /** The surface of an app growing out of its icon, and shrinking back into it. */
     val APP_OPEN_MS: Int get() = scaledDuration(430)
     val APP_CLOSE_MS: Int get() = scaledDuration(380)
@@ -81,57 +81,60 @@ object Motion {
     /** Fade-in of the drop marker under a dragged item. */
     const val MARKER_FADE_MS: Int = 180
     /** How much an item grows when a drag lifts it off the grid, like iOS. */
-    const val LIFT_SCALE: Float = 1.15f
+    val LIFT_SCALE: Float get() = MotionCurves.value("lift.scale")
     /** Push/pop between settings screens. */
     const val PUSH_MS: Int = 420
     /** Island shape: a soft spring with a little overshoot, like the Dynamic Island. */
-    const val ISLAND_DAMPING: Float = 0.72f
-    const val ISLAND_STIFFNESS: Float = 260f
+    const val ISLAND_DAMPING_DEFAULT: Float = 0.72f
+    const val ISLAND_STIFFNESS_DEFAULT: Float = 260f
+    /** Edited curve of the island shape (Spring), else the built-in spring. */
+    val ISLAND_DAMPING: Float get() = MotionCurves.prop("island.motion").curve.let { if (MotionCurves.isCustom("island.motion") && it.type == CurveType.Spring) it.damping else ISLAND_DAMPING_DEFAULT }
+    val ISLAND_STIFFNESS: Float get() = MotionCurves.prop("island.motion").curve.let { if (MotionCurves.isCustom("island.motion") && it.type == CurveType.Spring) it.stiffness * MotionCurves.speed("island") * MotionCurves.speed("island") else ISLAND_STIFFNESS_DEFAULT }
     /** Island content: the old one fades out first, the new one unblurs while the shape grows. */
-    val ISLAND_OUT_MS: Int get() = scaledDuration(120)
-    val ISLAND_IN_MS: Int get() = scaledDuration(280)
+    val ISLAND_OUT_MS: Int get() = MotionCurves.tweenMs("island_out", scaledDuration(120))
+    val ISLAND_IN_MS: Int get() = MotionCurves.tweenMs("island_in", scaledDuration(280))
     val ISLAND_IN_DELAY_MS: Int get() = scaledDuration(80)
 
     /** UIKit's default navigation curve: a fast start and a long, soft landing. */
     val IosEasing: Easing = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f)
 
     /** A surface growing out of its source and back: folders, App Library categories, returning home. */
-    fun <T> expand(): SpringSpec<T> = spring(damp(EXPAND_DAMPING), EXPAND_STIFFNESS * stiffnessMultiplier)
+    fun <T> expand(): FiniteAnimationSpec<T> = MotionCurves.spec("expand", spring(damp(EXPAND_DAMPING), EXPAND_STIFFNESS * stiffnessMultiplier), stiffnessMultiplier, durationMultiplier)
 
     /**
      * A folder opening: a livelier spring than [expand] with a soft overshoot, so the panel "pops" out of its
      * tile and settles. Springs run on the render thread from graphicsLayer lambdas, so it stays at the
      * display's full frame rate; Performance mode makes it critically damped (no overshoot).
      */
-    fun <T> folderOpen(): SpringSpec<T> = spring(damp(0.72f), 330f * stiffnessMultiplier)
+    fun <T> folderOpen(): FiniteAnimationSpec<T> = MotionCurves.spec("folder", spring(damp(0.72f), 330f * stiffnessMultiplier), stiffnessMultiplier, durationMultiplier)
 
     /** The long-press menu and a dragged item lifting off: quicker than [expand], with a hint of overshoot. */
-    fun <T> pop(): SpringSpec<T> = spring(damp(POP_DAMPING), POP_STIFFNESS * stiffnessMultiplier)
+    fun <T> pop(): FiniteAnimationSpec<T> = MotionCurves.spec("pop", spring(damp(POP_DAMPING), POP_STIFFNESS * stiffnessMultiplier), stiffnessMultiplier, durationMultiplier)
 
     /** Bottom sheets sliding in and out: the widget gallery, the stack editor. */
-    fun <T> sheet(): SpringSpec<T> = spring(SHEET_DAMPING, SHEET_STIFFNESS * stiffnessMultiplier)
+    fun <T> sheet(): FiniteAnimationSpec<T> = MotionCurves.spec("sheet", spring(SHEET_DAMPING, SHEET_STIFFNESS * stiffnessMultiplier), stiffnessMultiplier, durationMultiplier)
 
     /** Content moving to a new place: grid slots, the drop marker, the edit-mode inset. */
-    fun <T> settle(): SpringSpec<T> = spring(damp(SETTLE_DAMPING), SETTLE_STIFFNESS * stiffnessMultiplier)
+    fun <T> settle(): FiniteAnimationSpec<T> = MotionCurves.spec("settle", spring(damp(SETTLE_DAMPING), SETTLE_STIFFNESS * stiffnessMultiplier), stiffnessMultiplier, durationMultiplier)
 
     /** Toggles and segment highlights. */
-    fun <T> control(): SpringSpec<T> = spring(damp(CONTROL_DAMPING), CONTROL_STIFFNESS * stiffnessMultiplier)
+    fun <T> control(): FiniteAnimationSpec<T> = MotionCurves.spec("control", spring(damp(CONTROL_DAMPING), CONTROL_STIFFNESS * stiffnessMultiplier), stiffnessMultiplier, durationMultiplier)
 
     /** Playful feedback that overshoots: a folder or stack inviting a drop. */
-    fun <T> bouncy(): SpringSpec<T> = spring(damp(BOUNCY_DAMPING), BOUNCY_STIFFNESS * stiffnessMultiplier)
+    fun <T> bouncy(): FiniteAnimationSpec<T> = MotionCurves.spec("bouncy", spring(damp(BOUNCY_DAMPING), BOUNCY_STIFFNESS * stiffnessMultiplier), stiffnessMultiplier, durationMultiplier)
 
     /** Press-down scale of buttons: no overshoot. */
-    fun <T> press(): SpringSpec<T> = spring(stiffness = PRESS_STIFFNESS * stiffnessMultiplier)
+    fun <T> press(): FiniteAnimationSpec<T> = MotionCurves.spec("press", spring(stiffness = PRESS_STIFFNESS * stiffnessMultiplier), stiffnessMultiplier, durationMultiplier)
 
     /** Liquid glass under a finger: springy, it overshoots and wobbles back like a gel. */
-    fun <T> gel(): SpringSpec<T> = spring(damp(GEL_DAMPING), GEL_STIFFNESS * stiffnessMultiplier)
+    fun <T> gel(): FiniteAnimationSpec<T> = MotionCurves.spec("gel", spring(damp(GEL_DAMPING), GEL_STIFFNESS * stiffnessMultiplier), stiffnessMultiplier, durationMultiplier)
 
     /** Scrims, the home blur and fades of overlays, so dimming keeps pace with blurring. */
-    fun <T> fade(): SpringSpec<T> = spring(stiffness = FADE_STIFFNESS * stiffnessMultiplier)
+    fun <T> fade(): FiniteAnimationSpec<T> = MotionCurves.spec("fade", spring(stiffness = FADE_STIFFNESS * stiffnessMultiplier), stiffnessMultiplier, durationMultiplier)
 
-    fun <T> quickFade(): TweenSpec<T> = tween(QUICK_FADE_MS)
+    fun <T> quickFade(): FiniteAnimationSpec<T> = MotionCurves.spec("quick_fade", tween<T>(QUICK_FADE_MS), 1f, durationMultiplier)
 
-    fun <T> push(): TweenSpec<T> = tween((PUSH_MS * durationMultiplier).toInt().coerceAtLeast(1), easing = IosEasing)
+    fun <T> push(): FiniteAnimationSpec<T> = MotionCurves.spec("push", tween<T>((PUSH_MS * durationMultiplier).toInt().coerceAtLeast(1), easing = IosEasing), 1f, durationMultiplier)
 }
 
 /**

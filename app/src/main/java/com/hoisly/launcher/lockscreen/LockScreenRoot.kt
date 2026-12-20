@@ -642,30 +642,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // Behind the sheet: the real wallpaper, as-is (no blur, no dimming), so the revealed area follows it live.
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 if (current != null) {
-                    // Unlock: the picture zooms and softens exactly like the start of Home's half (same scale, same soft
-                    // copy), so the hand-over to Home has nothing left to jump.
-                    // Prepare the same soft wallpaper layer off the UI thread. This prevents
-                    // bitmap copy/scale work from blocking the first PIN-to-Home frames.
-                    val softState = produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, key1 = current) {
-                        value = withContext(Dispatchers.Default) {
-                            runCatching { com.hoisly.launcher.ui.home.softCopy(current) }.getOrNull()
-                        }
-                    }
-                    val soft = softState.value
                     Image(
                         current, null,
                         Modifier.fillMaxSize().graphicsLayer {
                             // Diam saat diusap; hanya bergerak (zoom-out halus) saat layar baru menyala.
                             scaleX = wakeZoom.value
                             scaleY = wakeZoom.value
-                        },
-                        contentScale = ContentScale.Crop,
-                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-                    )
-                    if (soft != null) Image(
-                        soft, null,
-                        Modifier.fillMaxSize().graphicsLayer {
-                            alpha = 0f
                         },
                         contentScale = ContentScale.Crop,
                         filterQuality = androidx.compose.ui.graphics.FilterQuality.High,

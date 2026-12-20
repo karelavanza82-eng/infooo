@@ -148,7 +148,7 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
         val speed = vm.settings.state.value.animationSpeedPercent
         val style = vm.settings.state.value.openAnimationStyle
         val cStyle = vm.settings.state.value.closeAnimationStyle
-        val duration = SignatureMotion.durationMs(AppMotion.openBaseMs(style), speed)
+        val duration = AppMotion.openMs(style, speed)
         when (t.phase) {
             AppTransitionPhase.Opening -> {
                 val out = vm.appTransitionOut.value
@@ -176,7 +176,7 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                 vm.endAppTransition(t.id)
             }
             AppTransitionPhase.Closing -> {
-                val ms = SignatureMotion.durationMs(AppMotion.closeBaseMs(cStyle), speed)
+                val ms = AppMotion.closeMs(cStyle, speed)
                 when {
                     cStyle == 0 -> progress.animateTo(0f, tween(ms, easing = SignatureMotion.closeEasing))
                     AppMotion.isIslandClose(cStyle) -> {
@@ -186,6 +186,8 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                             progress.animateTo(0f, tween(ms, easing = SignatureMotion.islandCloseEasing))
                         }
                     }
+                    // Hoisly Elastic: linear clock, every part runs its own curve.
+                    cStyle == 3 -> progress.animateTo(0f, tween(ms, easing = androidx.compose.animation.core.LinearEasing))
                     // Flagship Glide: the exact reverse of its opening path, with its own fitted easing.
                     else -> progress.animateTo(0f, tween(ms, easing = AppMotion.flagshipCloseEasing))
                 }

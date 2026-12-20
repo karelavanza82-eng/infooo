@@ -514,7 +514,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
             val speed = vm.settings.state.value.animationSpeedPercent
             val color = vm.appTransition.value?.color ?: androidx.compose.ui.graphics.Color.Black
             val model = com.hoisly.launcher.ui.home.LaunchFx.Model(style, bounds, icon, color, picture, homeShot)
-            val ms = com.hoisly.launcher.ui.home.SignatureMotion.durationMs(com.hoisly.launcher.ui.home.AppMotion.openBaseMs(style), speed)
+            val ms = com.hoisly.launcher.ui.home.AppMotion.openMs(style, speed)
             val ease = com.hoisly.launcher.ui.home.AppMotion.openEase(style)
             fxm.model = model
             fxm.fade = 1f

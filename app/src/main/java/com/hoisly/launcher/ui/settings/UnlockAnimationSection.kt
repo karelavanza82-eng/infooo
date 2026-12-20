@@ -105,22 +105,9 @@ private fun UnlockAnimationPreview(
                 .clip(ContinuousRoundedShape(30.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.22f), ContinuousRoundedShape(30.dp)),
         ) {
-            // ---- Home half: sharp wallpaper, blurred wallpaper copy, then the icons ----
+            // ---- Home half: wallpaper, then the icons ----
             Box(Modifier.matchParentSize().graphicsLayer { alpha = if (showHome) 1f else 0f }) {
                 PreviewWallpaper(wallpaper, Modifier.matchParentSize())
-                if (wallpaper != null) {
-                    Image(
-                        wallpaper, contentDescription = null, contentScale = ContentScale.FillBounds,
-                        modifier = Modifier.matchParentSize().graphicsLayer {
-                            val fx = UnlockMotion.homeFx(homeProgress.value)
-                            alpha = fx.wallpaperBlurAlpha
-                            scaleX = fx.wallpaperScale
-                            scaleY = fx.wallpaperScale
-                            val blur = UnlockMotion.WALLPAPER_BLUR_DP * blurScale * density
-                            renderEffect = if (alpha > 0f) BlurEffect(blur, blur, TileMode.Clamp) else null
-                        },
-                    )
-                }
             }
             // HomePreview gives the phone its height; it is always composed so the size never jumps.
             HomePreview(
@@ -145,16 +132,7 @@ private fun UnlockAnimationPreview(
             )
             // ---- Lock half: lock wallpaper + clock ----
             Box(Modifier.matchParentSize().graphicsLayer { alpha = if (showHome) 0f else 1f }) {
-                PreviewWallpaper(
-                    lockWallpaper ?: wallpaper,
-                    Modifier.matchParentSize().graphicsLayer {
-                        val fx = UnlockMotion.lockFx(lockProgress.value)
-                        scaleX = fx.wallpaperScale
-                        scaleY = fx.wallpaperScale
-                        val blur = fx.wallpaperBlurDp * blurScale * density
-                        if (blur > 0.5f) renderEffect = BlurEffect(blur, blur, TileMode.Clamp)
-                    },
-                )
+                PreviewWallpaper(lockWallpaper ?: wallpaper, Modifier.matchParentSize())
                 Column(
                     Modifier
                         .matchParentSize()
