@@ -309,7 +309,7 @@ fun GlassClock(
                             val src = glassSource
                             if (useHoisly && glyphGlass != null && src != null) {
                                 // Hoisly Liquid glass on the digits: global blur, Hoisly tone, rim and refraction.
-                                aaClip(inverse) {
+                                aaClip(clip) {
                                     val k = src.downscale.toFloat()
                                     val pos = winPos.value
                                     val lum = src.luminance?.mean(pos.x / k, pos.y / k, (pos.x + size.width) / k, (pos.y + size.height) / k) ?: 0.5f
@@ -339,13 +339,13 @@ fun GlassClock(
                                 }
                             } else
                             // Lens: the unblurred wallpaper, bent along the inside of every digit.
-                            if (prismalOn && effect != null) aaClip(inverse) {
+                            if (prismalOn && effect != null) aaClip(clip) {
                                 glassLayer.renderEffect = effect.asComposeRenderEffect()
                                 glassLayer.record(this@onDrawWithContent, layoutDirection, IntSize(w, h)) {
                                     this@onDrawWithContent.drawContent()
                                 }
                                 drawLayer(glassLayer)
-                            } else aaClip(inverse) {
+                            } else aaClip(clip) {
                                 this@onDrawWithContent.drawContent()
                                 // Shader unavailable / failed: still show the veil and the picked colour, so the colour never silently does nothing.
                                 if (glassV2) drawRect(fbColor, alpha = fbAlpha)
@@ -363,7 +363,7 @@ fun GlassClock(
                             // Prismal liquid glass: the sharp wallpaper seen through the digits is bent at the edges by the
                             // AGSL lens (arc-lift refraction + slight dispersion) and given Prismal's vibrancy; a faint veil
                             // and the picked colour (if any) sit on top. The raised bevel/specular below is unchanged.
-                            aaClip(inverse) {
+                            aaClip(clip) {
                                 glassLayer.renderEffect = effect.asComposeRenderEffect()
                                 glassLayer.record(this@onDrawWithContent, layoutDirection, IntSize(w, h)) {
                                     this@onDrawWithContent.drawContent()
@@ -373,7 +373,7 @@ fun GlassClock(
                                 if (custom != null) drawRect(custom.copy(alpha = CUSTOM_INK_ALPHA))
                             }
                         } else {
-                            aaClip(inverse) {
+                            aaClip(clip) {
                                 this@onDrawWithContent.drawContent()
                                 // Silver: almost opaque polished silver. Glass: only a faint white veil, the wallpaper shows through.
                                 if (silverLook) drawRect(silverBrush, alpha = silverAlpha) else drawRect(Color.White, alpha = 0.10f)
@@ -407,12 +407,18 @@ fun GlassClock(
  * with [outside] (the digits' path inverted, blend Clear). Edge pixels lose only their uncovered share, so they keep smooth
  * sub-pixel coverage. No outline is added and nothing outside the digits stays visible.
  */
-private inline fun DrawScope.aaClip(outside: androidx.compose.ui.graphics.Path, crossinline block: DrawScope.() -> Unit) {
+private inline fun DrawScope.aaClip(glyph: androidx.compose.ui.graphics.Path, crossinline block: DrawScope.() -> Unit) {
+    // v134c: the digits of the variable font are drawn from OVERLAPPING contours (nonzero winding = fine). The old version erased "everything
+    // outside" with an EVEN-ODD path, so every overlap (winding 2) counted as outside and was erased: notches, slits and holes in many digits.
+    // Now the glass is drawn into a layer and multiplied (DstIn) by a second layer holding the digits filled with the NONZERO rule.
     val scope = this
     drawIntoCanvas { canvas ->
-        canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, scope.size.width, scope.size.height), androidx.compose.ui.graphics.Paint())
+        val r = androidx.compose.ui.geometry.Rect(0f, 0f, scope.size.width, scope.size.height)
+        canvas.saveLayer(r, androidx.compose.ui.graphics.Paint())
         scope.block()
-        scope.drawPath(outside, Color.Black, blendMode = BlendMode.Clear)
+        canvas.saveLayer(r, androidx.compose.ui.graphics.Paint().apply { blendMode = BlendMode.DstIn })
+        scope.drawPath(glyph, Color.White)
+        canvas.restore()
         canvas.restore()
     }
 }
@@ -565,7 +571,6 @@ internal fun clockOutline(typeface: android.graphics.Typeface, text: String, wei
     }
     val path = Path()
     paint.getTextPath(text, 0, text.length, 0f, 0f, path)
-    if (variation != null) LiquidClock.simplifyOverlaps(path)
     val w = weight.coerceIn(-1f, 1f)
     if (kotlin.math.abs(w) > 0.01f) {
         val half = if (w > 0f) w * CLOCK_BOLD_HALF_STROKE else -w * CLOCK_THIN_HALF_STROKE
@@ -647,6 +652,35 @@ internal fun fitVariableClock(typeface: android.graphics.Typeface, text: String,
         if (widthAtBox > boxW * VF_FIT) hi = w else lo = w
     }
     return wght to lo
+}
+
+/**
+ * v135: the tallest box (as boxH / boxW) the variable clock can fill WITHOUT squeezing the digits sideways. Pulling taller lowers wght and
+ * narrows wdth (min 30); once wdth 30 is reached the digits would have to be squashed, which makes stems thinner than the bars. Like iOS,
+ * the pull simply stops there ("mentok"): stems and bars keep the proportion the font was drawn with, at every height up to the limit.
+ */
+internal fun variableMaxRatio(typeface: android.graphics.Typeface, text: String, a0: Float): Float {
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = 1000f }
+    var best = a0
+    for (i in 0..50) {
+        val t = i / 50f
+        val wght = Math.round(760f - 480f * Math.pow(t.toDouble(), 0.8).toFloat())
+        val r = a0 * (1f + t * (VF_H1 - VF_H0) / VF_H0)
+        val ink = varInk(p, text, wght, 30f)
+        if (ink.width() <= 0 || ink.height() <= 0) break
+        val a30 = ink.height().toFloat() / ink.width()
+        if (r <= VF_FIT * 0.985f * a30) best = r else break
+    }
+    return best
+}
+
+@Composable
+fun rememberVariableMaxRatio(text: String, fontRes: Int): Float {
+    val typeface = rememberClockTypeface(fontRes)
+    return remember(text, typeface, fontRes) {
+        if (!isVariableClockFont(fontRes)) Float.MAX_VALUE
+        else variableMaxRatio(typeface, text, variableRefAspect(typeface, text))
+    }
 }
 
 /** Remembers the last outline built for a box size, so a colour slider or a redraw never rebuilds it. */

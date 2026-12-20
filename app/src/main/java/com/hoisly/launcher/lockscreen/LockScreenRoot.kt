@@ -622,10 +622,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val fitInkW = if (stacked || h3) clockBaseWpx else clockInk.first
             val fitInkH = if (stacked || h3) clockBaseHpx else clockInk.second
             val clockFit = LockClockLayout.fit(clockBaseWpx, clockBaseHpx, fitInkW, fitInkH)
-            val clockSizeLive = LockClockLayout.size(
+            val varMaxRatio = rememberVariableMaxRatio(klckText, clockFontRes)
+            val clockSizeRaw = LockClockLayout.size(
                 clockBaseWpx, clockBaseHpx, fitInkW, fitInkH,
                 clockStretch.first, clockStretch.second, clockMaxWpx, clockMaxHpx,
             )
+            // v135: the variable clock stops growing taller where wdth 30 is reached, so the digits are never squeezed (balanced stems / bars up to the limit).
+            val clockSizeLive = if (isVariableClockFont(clockFontRes) && !stacked && !h3)
+                clockSizeRaw.first to minOf(clockSizeRaw.second, clockSizeRaw.first * varMaxRatio)
+            else clockSizeRaw
             // Layout size: frozen at the size the drag started with, so nothing is re-laid out or re-rendered per finger move.
             // v133: the variable SF Pro clock is re-fitted (wght / wdth / height) on EVERY finger move, like jam-tarik-sfpro.html, so nothing is frozen.
             // Other fonts keep the old frozen box + scaled preview.

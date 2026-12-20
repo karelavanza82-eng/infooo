@@ -45,16 +45,6 @@ internal object LiquidClock {
     private const val DOT_Y2 = 0.7075f
 
 
-    /** Removes self-overlap of a glyph path (union with a copy of itself, shifted by a hair so Skia really runs the boolean op). */
-    internal fun simplifyOverlaps(path: Path) {
-        runCatching {
-            path.fillType = Path.FillType.WINDING
-            val copy = Path(path).apply { offset(0.001f, 0f) }
-            val u = Path(path)
-            if (u.op(copy, Path.Op.UNION)) { path.rewind(); path.addPath(u); path.fillType = Path.FillType.WINDING }
-        }
-    }
-
     /** (left stem width, top bar height) of the digit 0 in [paint]'s current font instance, at text size 1000. 0 if it cannot be measured. */
     internal fun zeroMetrics(paint: Paint): Pair<Float, Float> = runCatching {
         val z = Path()
@@ -105,9 +95,6 @@ internal object LiquidClock {
             stroker.getFillPath(digits, ring)
             digits.op(ring, if (w > 0f) Path.Op.UNION else Path.Op.DIFFERENCE)
         }
-        // v134: variable fonts draw a digit from OVERLAPPING contours (stem over bowl). Drawn as is, the overlap leaves a nub / notch
-        // ("kroak") on 6, 9 and others, especially at the thin weights. Union the path with a copy of itself so it is one clean outline.
-        simplifyOverlaps(digits)
         val db = RectF()
         @Suppress("DEPRECATION")
         digits.computeBounds(db, true)
@@ -115,30 +102,28 @@ internal object LiquidClock {
         val (stem, bar) = zeroMetrics(paint)
         var out = Path(digits)
         var sx = 1f; var sy = 1f
+        var stemOut = stem
         if (boxW > 0f && boxH > 0f && db.width() > 0f && db.height() > 0f) { sx = boxW / db.width(); sy = boxH / db.height() }
-        // v134: when the clock is pulled to the limit even wdth 30 is wider than the box, so the digits are squeezed sideways: stems get
-        // thinner than the top/bottom bars (the "top and bottom look bigger" look). Take the extra bar thickness away again, vertically only.
-        if (variation != null && bar > 0f && sx < sy * 0.98f) {
-            val e = bar * (1f - sx / sy) / 2f
-            runCatching {
-                val up = Path(digits).apply { offset(0f, -e) }
-                val down = Path(digits).apply { offset(0f, e) }
-                val eroded = Path(up)
-                if (eroded.op(down, Path.Op.INTERSECT)) {
-                    val nb = RectF()
-                    @Suppress("DEPRECATION")
-                    eroded.computeBounds(nb, true)
-                    if (nb.width() > 1f && nb.height() > 1f) {
-                        eroded.transform(Matrix().apply { setRectToRect(nb, db, Matrix.ScaleToFit.FILL) })
-                        out = eroded
-                    }
-                }
+        // v134c: when the clock is pulled to the limit even wdth 30 is wider than the box, so the digits are squeezed sideways and the vertical
+        // stems get thinner than the top/bottom bars. Fix: make the STEMS thicker by adding copies of the digits shifted left / right (one path,
+        // nonzero fill = union, NO boolean path ops, which are unreliable on these glyphs). Stem and bar then keep their font proportion on screen.
+        if (variation != null && stem > 0f && sx < sy * 0.98f) {
+            val extra = (stem * (sy / sx - 1f)).coerceIn(0f, stem * 0.8f)
+            val e = extra / 2f
+            if (e > 0.5f) {
+                val thick = Path(digits)
+                thick.addPath(digits, -e, 0f)
+                thick.addPath(digits, e, 0f)
+                if (e > stem * 0.25f) { thick.addPath(digits, -e / 2f, 0f); thick.addPath(digits, e / 2f, 0f) }
+                out = thick
+                if (boxW > 0f) sx = boxW / (db.width() + extra)
+                stemOut = stem + extra
             }
         }
         if (colonX.isNotEmpty() && db.width() > 0f && db.height() > 0f) {
             // v134: the dots are ROUND on screen (diameter = stem thickness), whatever the box shape. They used to be a fraction of the ink
             // width and height, which made them flat ovals in a wide box. The font-space radius is divided by the box scale to cancel the stretch.
-            val d = (if (stem > 0f) stem else DOT_H * db.height()) * 0.92f * (if (boxW > 0f) sx else 1f)
+            val d = (if (stemOut > 0f) stemOut else DOT_H * db.height()) * 0.92f * (if (boxW > 0f) sx else 1f)
             val rx = d / 2f / sx
             val ry = d / 2f / sy
             for (cx in colonX) for (fy in floatArrayOf(DOT_Y1, DOT_Y2)) {
