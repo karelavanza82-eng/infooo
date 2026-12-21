@@ -1,5 +1,7 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -61,44 +63,16 @@ private val FONT_CHOICES = listOf(
     "original" to R.font.lock_sf_ui,
 )
 
-/** Almost-white that GlassClock still sees as a picked colour (declared BEFORE PALETTE: top-level vals initialise in file order). */
-private val PICKED_WHITE = Color(0xFFFEFEFE)
-
-/** Colour choices. null = the default silver glass of the clock; 1..3 are white / grey / black, the rest are hues. */
-private val PALETTE: List<Color?> = listOf(
-    null,
-    PICKED_WHITE, Color(0xFFBFBFC4), Color.Black,
-    Color(0xFFFF3B30), Color(0xFFFF6B3D), Color(0xFFFF9500), Color(0xFFFFCC00), Color(0xFFC6E03A), Color(0xFF34C759),
-    Color(0xFF00C7A0), Color(0xFF30D5C8), Color(0xFF32ADE6), Color(0xFF4FA3F0), Color(0xFF007AFF), Color(0xFF5856D6),
-    Color(0xFF7A7CEB), Color(0xFFAF52DE), Color(0xFFC77DF0), Color(0xFFFF2D9B), Color(0xFFFF6FB5), Color(0xFFFF8FA3),
-    Color(0xFFA2845E),
+/** Ready-made colours of the clock. Any other colour is mixed with the Warna / Kepekatan / Terang sliders. */
+private val PRESETS: List<Color> = listOf(
+    Color(0xFFFEFEFE), Color(0xFFB8F1FF), Color(0xFF5CE1E6), Color(0xFF7DFFB2), Color(0xFFE5FF7A), Color(0xFFFFE3A3),
+    Color(0xFFFFB38A), Color(0xFFFF6B81), Color(0xFFF58CFF), Color(0xFFB69CFF), Color(0xFF6F8CFF), Color(0xFF1B2340),
 )
 
-/** Dark .. the colour .. light, as one slider: left half blends the colour into black, right half into white. */
-private fun shaded(base: Color, s: Float): Color {
-    // HOISLY-CLOCK-SLIDER: the light end of a CHROMATIC colour is a light tint of it (65 % toward white), not pure white, which looked silver.
-    val isNeutral = abs(base.red - base.green) < 0.04f && abs(base.green - base.blue) < 0.04f
-    val lightEnd = if (isNeutral) 1f else 0.65f
-    val c = if (s < 0.5f) lerp(Color.Black, base, s * 2f) else lerp(base, Color.White, (s - 0.5f) * 2f * lightEnd)
-    // GlassClock treats exactly Color.White as "no colour picked" (default silver, darker). A picked white / light end must stay a colour.
-    return if (c == Color.White) PICKED_WHITE else c
-}
-
-
-private fun initialColorIndex(current: Color?): Int {
-    if (current == null) return 0
-    val hsv = FloatArray(3)
-    android.graphics.Color.colorToHSV(current.toArgb(), hsv)
-    if (hsv[1] < 0.15f) return if (hsv[2] > 0.8f) 1 else if (hsv[2] < 0.2f) 3 else 2
-    var best = 4
-    var bestDiff = Float.MAX_VALUE
-    for (i in 4 until PALETTE.size) {
-        val h = FloatArray(3)
-        android.graphics.Color.colorToHSV(PALETTE[i]!!.toArgb(), h)
-        val d = abs(h[0] - hsv[0]).let { if (it > 180f) 360f - it else it }
-        if (d < bestDiff) { bestDiff = d; best = i }
-    }
-    return best
+private fun hsvOf(c: Color?): FloatArray {
+    val out = floatArrayOf(200f, 0.55f, 1f)
+    if (c != null) android.graphics.Color.colorToHSV(c.toArgb(), out)
+    return out
 }
 
 /**
@@ -127,16 +101,18 @@ internal fun LockClockFontColorPanel(
 ) {
     val context = LocalContext.current
     val white = Color.White
-    var selected by remember { mutableIntStateOf(initialColorIndex(WidgetColors.text(colorId))) }
-    var shade by remember { mutableFloatStateOf(0.5f) }
-    // After "Atur ulang" the colour is the default again: follow it.
     val stored = WidgetColors.text(colorId)
-    LaunchedEffect(stored == null) { if (stored == null && selected != 0) selected = 0 }
+    var hue by remember { mutableFloatStateOf(hsvOf(stored)[0]) }
+    var sat by remember { mutableFloatStateOf(hsvOf(stored)[1]) }
+    var bright by remember { mutableFloatStateOf(hsvOf(stored)[2]) }
+    LaunchedEffect(Unit) { ClockGlassParams.load(context) }
 
-    fun applyColor(index: Int, s: Float) {
-        val base = PALETTE[index]
-        WidgetColors.set(colorId, true, if (base == null) null else shaded(base, s))
+    fun setColor(c: Color?) {
+        // Exactly Color.White means "no colour picked" to the clock, so a picked white stays a hair below it.
+        WidgetColors.set(colorId, true, if (c == Color.White) Color(0xFFFEFEFE) else c)
     }
+    fun mix() = setColor(Color.hsv(hue.coerceIn(0f, 360f), sat.coerceIn(0f, 1f), bright.coerceIn(0f, 1f)))
+    fun saveColor() = WidgetColors.save(context, colorId)
 
     LockGlassStyle {
     Box(
@@ -149,6 +125,8 @@ internal fun LockClockFontColorPanel(
                 .navigationBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 12.dp)
                 .lockTile(RoundedCornerShape(36.dp))
+                .heightIn(max = 430.dp)
+                .verticalScroll(rememberScrollState())
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -203,50 +181,36 @@ internal fun LockClockFontColorPanel(
             // Thickness of the digits.
             WeightSlider(weight, onWeightChange, onWeightDone)
 
-            // Lock screen (showGap): no colour row and no dark / light slider.
-            if (!showGap) {
-            // Colours.
+            // Colours: "Asli" (no tint), ready-made colours, then a free mix.
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PALETTE.forEachIndexed { i, base ->
-                    val sel = i == selected
+                (listOf<Color?>(null) + PRESETS).forEach { c ->
+                    val sel = stored == c
                     Box(
                         Modifier
-                            .size(46.dp)
+                            .size(42.dp)
                             .clip(CircleShape)
                             .clickable {
-                                selected = i
-                                applyColor(i, shade)
-                                WidgetColors.save(context, colorId)
+                                setColor(c)
+                                if (c != null) hsvOf(c).let { hue = it[0]; sat = it[1]; bright = it[2] }
+                                saveColor()
                             }
                             .then(if (sel) Modifier.border(2.dp, white, CircleShape) else Modifier)
                             .padding(5.dp)
                             .clip(CircleShape)
-                            .then(
-                                if (base == null) Modifier.background(Brush.verticalGradient(listOf(Color(0xFFF3F4F6), Color(0xFF9EA1A8))))
-                                else Modifier.background(base)
-                            )
-                            .border(1.dp, white.copy(alpha = 0.25f), CircleShape),
+                            .background(c ?: white.copy(alpha = 0.18f))
+                            .border(1.dp, white.copy(alpha = 0.4f), CircleShape),
                     )
                 }
             }
-
-            // Dark / light of the picked colour.
-            if (selected != 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Gelap", color = white.copy(alpha = 0.7f), fontSize = 12.sp)
-                Text("Terang", color = white.copy(alpha = 0.7f), fontSize = 12.sp)
-            }
-            if (selected != 0) {
-                IosSlider(
-                    value = shade,
-                    onValueChange = { shade = it; applyColor(selected, it) },
-                    onValueChangeFinished = { WidgetColors.save(context, colorId) },
-                    onValueChangeCancelled = { WidgetColors.save(context, colorId) },
-                    valueRange = 0f..1f,
-                    color = white.copy(alpha = 0.9f),
-                    trackColor = white.copy(alpha = 0.25f),
-                )
-            }
-
+            Box(
+                Modifier.fillMaxWidth().height(8.dp).clip(CircleShape)
+                    .background(Brush.horizontalGradient(List(13) { Color.hsv(it * 30f, 0.8f, 1f) })),
+            )
+            GlassParamSlider("Warna", hue / 360f, { hue = it * 360f; mix() }, ::saveColor)
+            GlassParamSlider("Kepekatan", sat, { sat = it; mix() }, ::saveColor)
+            GlassParamSlider("Terang", bright, { bright = it; mix() }, ::saveColor)
+            if (look == "glass") {
+                GlassParamSlider("Transparansi", ClockGlassParams.clarity, { ClockGlassParams.clarity = it }, { ClockGlassParams.save(context) })
             }
 
             // Distance of the date + clock block from the top of the screen.

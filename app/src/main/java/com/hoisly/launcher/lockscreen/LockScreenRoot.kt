@@ -669,7 +669,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             )
             // v135: the variable clock stops growing taller where wdth 30 is reached, so the digits are never squeezed (balanced stems / bars up to the limit).
             val clockSizeLive = if (isVariableClockFont(clockFontRes) && !stacked && !h3)
-                clockSizeRaw.first to minOf(clockSizeRaw.second, clockSizeRaw.first * varMaxRatio)
+                clockSizeRaw.first to clockSizeRaw.second.coerceIn(clockSizeRaw.first * SfClock.MIN_RATIO, clockSizeRaw.first * varMaxRatio)
             else clockSizeRaw
             // Layout size: frozen at the size the drag started with, so nothing is re-laid out or re-rendered per finger move.
             // v133: the variable SF Pro clock is re-fitted (wght / wdth / height) on EVERY finger move, like jam-tarik-sfpro.html, so nothing is frozen.
@@ -1105,7 +1105,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         // removes the dead zone: pulling past the limit no longer piles up, so reversing the finger shrinks the clock at once.
                         val capY = if (isVariableClockFont(clockFontRes) && !stacked && !h3 && clockFit.second > 0f)
                             clockFit.first * dragged.first * varMaxRatio / clockFit.second else Float.MAX_VALUE
-                        liveStretch = dragged.first to minOf(dragged.second, capY)
+                        val floorY = if (isVariableClockFont(clockFontRes) && !stacked && !h3 && clockFit.second > 0f)
+                            clockFit.first * SfClock.MIN_RATIO / clockFit.second else 0f
+                        liveStretch = dragged.first to minOf(maxOf(dragged.second, floorY), capY)
                     },
                     onResizeEnd = {
                         val st = liveStretch

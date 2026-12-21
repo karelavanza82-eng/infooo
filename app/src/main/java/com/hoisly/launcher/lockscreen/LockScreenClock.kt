@@ -199,7 +199,7 @@ fun GlassClock(
                     val dy = -bounds.top * scaleY
                     if (lite && !solidOn && !aod) {
                         val litePath = Path(live.first).apply { transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) }) }.asComposePath()
-                        val liteInk = (custom ?: Color.White).copy(alpha = 0.90f)
+                        val liteInk = (custom ?: Color.White).copy(alpha = if (silver) 0.90f else kacaAlpha(custom != null) + 0.08f)
                         return@drawWithCache onDrawWithContent { drawPath(litePath, liteInk) }
                     }
                     val pad = 18.dp.toPx().toInt()
@@ -257,7 +257,7 @@ fun GlassClock(
                             // the wallpaper and looked unchanged. With a colour picked the veil gets a floor, so the colour is clearly visible.
                             // HOISLY-CLOCK-PICKED-COLOUR: the veil of a picked colour was capped at 0.70, so white (and red at the light end of the slider)
                             // only reached ~70 % of itself over the dark glass body and looked silver. Light colours now reach 100 %.
-                            val veilA = LiquidClock.veilFor(ClockGlassParams.clarity).let { if (custom != null) maxOf(it, customVeilFor(custom)) else it }
+                            val veilA = kacaAlpha(custom != null)
                             val gain = LiquidClock.edgeGainFor(ClockGlassParams.rim)
                             val tintArgb = custom?.toArgb() ?: 0
                             val frostPx = 0f // blur comes only from the global Hoisly glass setting, no second blur on top
@@ -285,7 +285,7 @@ fun GlassClock(
                         1f to colorLerp(custom, Color.Black, 0.16f).copy(alpha = 0.97f),
                         startY = 0f, endY = size.height,
                     ) else silverBrush
-                    val fbAlpha = LiquidClock.veilFor(ClockGlassParams.clarity).let { if (custom != null) maxOf(it, 0.70f) else it }
+                    val fbAlpha = kacaAlpha(custom != null)
                     val fbColor = custom ?: Color(1f, 0.96f, 0.94f)
                     onDrawWithContent {
                         // AOD uses a solid white digit fill; the original relief bitmap remains on top,
@@ -318,14 +318,12 @@ fun GlassClock(
                                     val pos = winPos.value
                                     val lum = src.luminance?.mean(pos.x / k, pos.y / k, (pos.x + size.width) / k, (pos.y + size.height) / k) ?: 0.5f
                                     if (custom != null) {
-                                        com.hoisly.launcher.ui.glass.fixedTone(custom.red, custom.green, custom.blue, maxOf(customVeilFor(custom), LiquidClock.veilFor(ClockGlassParams.clarity)), lum, glyphTone)
+                                        com.hoisly.launcher.ui.glass.fixedTone(custom.red, custom.green, custom.blue, kacaAlpha(true), lum, glyphTone)
                                     } else {
                                         com.hoisly.launcher.ui.glass.glassTone(lum, globalStyle.tintAlpha, glyphTone)
-                                        // Transparansi slider: default (0.75) = tint Hoisly apa adanya.
-                                        glyphTone.alpha = (glyphTone.alpha * LiquidClock.veilFor(ClockGlassParams.clarity) / LiquidClock.veilFor(0.75f)).coerceIn(0f, 1f)
-                                        // HOISLY-CLOCK-SILVER: default digits are silver glass (iOS reference photo), not a see-through dark body.
-                                        glyphTone.red = 0.80f; glyphTone.green = 0.81f; glyphTone.blue = 0.84f
-                                        glyphTone.alpha = maxOf(glyphTone.alpha, 0.40f)
+                                        // Kaca: a faint white veil only, so the wallpaper stays visible through the digits.
+                                        glyphTone.red = 1f; glyphTone.green = 1f; glyphTone.blue = 1f
+                                        glyphTone.alpha = kacaAlpha(false)
                                     }
                                     val gp = glyphParams
                                     gp.blur = globalStyle.blurStrength
@@ -669,22 +667,8 @@ internal class VarOutlineCache {
     }
 }
 
-/** [SfClock] outline with the thickness slider applied, like [clockOutline] does for fonts. */
-private fun sfOutline(text: String, weight: Float, ratio: Float): Pair<Path, RectF> {
-    val out = SfClock.outline(text, ratio)
-    val w = weight.coerceIn(-1f, 1f)
-    if (kotlin.math.abs(w) > 0.01f) {
-        val stroker = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = kotlin.math.abs(w) * 2f * if (w > 0f) CLOCK_BOLD_HALF_STROKE else CLOCK_THIN_HALF_STROKE
-            strokeJoin = Paint.Join.ROUND
-        }
-        val ring = Path()
-        stroker.getFillPath(out.first, ring)
-        out.first.op(ring, if (w > 0f) Path.Op.UNION else Path.Op.DIFFERENCE)
-    }
-    return out
-}
+/** [SfClock] outline; the thickness slider picks thinner / bolder masters. */
+private fun sfOutline(text: String, weight: Float, ratio: Float): Pair<Path, RectF> = SfClock.outline(text, ratio, weight)
 
 /** Fonts whose strokes keep the same thickness when the clock is stretched (the two condensed "tall" fonts). */
 internal fun isUniformStrokeFont(fontRes: Int): Boolean =
@@ -1076,8 +1060,8 @@ internal fun clockGlassEffect(hm: GlassHeight, refractionPx: Float): android.gra
 }
 
 
-/** Veil of a picked colour: 0.80, rising to 1.0 for light colours, so a picked white is really white (it was 0.70 = silver). */
-private fun customVeilFor(c: Color): Float {
-    val lum = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
-    return 0.80f + 0.20f * ((lum - 0.80f) / 0.18f).coerceIn(0f, 1f)
+/** Opacity of the Kaca digits, from the Transparansi slider (clarity 1 = clearest). A picked colour is a bit denser so it can be seen. */
+private fun kacaAlpha(coloured: Boolean): Float {
+    val c = ClockGlassParams.clarity.coerceIn(0f, 1f)
+    return if (coloured) 0.20f + 0.60f * (1f - c) else 0.04f + 0.50f * (1f - c)
 }
