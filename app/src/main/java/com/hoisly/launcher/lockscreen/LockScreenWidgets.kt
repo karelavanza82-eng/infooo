@@ -9,6 +9,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -306,9 +307,9 @@ fun LockBottomControls(
     onShortcut: (android.content.Intent) -> Unit = {},
 ) {
     val context = LocalContext.current
-    remember(context) { LockShortcutEdit.load(context) }
+    remember(context) { LockShortcutEdit.load(context); LockWidgetLift.load(context) }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (showWidgetSlots) LockWidgetSlots(editing, onSlotsBounds, Modifier.padding(horizontal = 22.dp), onOpenApp = onOpenApp)
+        if (showWidgetSlots) LockWidgetSlots(editing, onSlotsBounds, Modifier.offset { androidx.compose.ui.unit.IntOffset(0, -LockWidgetLift.get("slots").dp.roundToPx()) }.padding(horizontal = 22.dp), onOpenApp = onOpenApp)
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 26.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(60.dp).onGloballyPositioned { if (removable) LockShortcutEdit.torchRect = it.boundsInRoot() }) {

@@ -669,11 +669,29 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             )
             // v135: the variable clock stops growing taller where wdth 30 is reached, so the digits are never squeezed (balanced stems / bars up to the limit).
             // Jam kecil-rapat di awal; ditarik ke bawah -> lebar dan tinggi membesar menerus (tanpa lompatan bentuk).
+            val liftContext = androidx.compose.ui.platform.LocalContext.current
+            androidx.compose.runtime.remember(liftContext) { LockWidgetLift.load(liftContext) }
+            LockWidgetLift.active = if (h3) "h3" else if (stacked) "h2" else "slots"
+            // Highest lift: widgets stay under the clock (or the date in compact mode), with room left for one notification.
+            androidx.compose.runtime.SideEffect {
+                if (!h3 && !stacked && slotRects.isNotEmpty()) with(clockDensity) {
+                    val ceiling = maxOf(clockBounds.bottom, dateBounds.bottom)
+                    val baseTop = slotRects.minOf { it.top } + LockWidgetLift.get("slots").dp.toPx()
+                    val reserve = if (notifications.isNotEmpty() || media != null) 104.dp else 10.dp
+                    LockWidgetLift.slotsMax = (baseTop - ceiling - reserve.toPx()).toDp().value.coerceIn(0f, 460f)
+                }
+            }
             val smallH = clockSizeRaw.first * CLOCK_SMALL_WIDTH * SfClock.DEFAULT_RATIO
             val tallH = clockSizeRaw.first * varMaxRatio
             val growing = isVariableClockFont(clockFontRes) && !stacked && !h3
             val clockSizeLive = if (growing) {
-                val u = ((clockStretch.second - 1f) / CLOCK_PULL_RANGE).coerceIn(0f, 1f)
+                // Follows the finger 1:1 while dragging; springs on release / reset.
+                val springY by androidx.compose.animation.core.animateFloatAsState(
+                    clockStretch.second,
+                    if (dragBase != null) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.5f, stiffness = 300f),
+                    label = "clockSpring",
+                )
+                val u = ((springY - 1f) / CLOCK_PULL_RANGE).coerceIn(-0.08f, 1.08f)
                 val widen = CLOCK_SMALL_WIDTH + (1f - CLOCK_SMALL_WIDTH) * u * u * (3f - 2f * u)
                 clockSizeRaw.first * widen to smallH + (tallH - smallH) * u
             } else clockSizeRaw
@@ -818,14 +836,19 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 Spacer(Modifier.height(if (clockGap >= 0f) clockGap.dp else systemTop + 5.dp + islandClearance + prefs.clockOffsetY.dp))
                 if (glassLike || stacked || prefs.clockStyle != "preset") {
                     val compact = prefs.clockCompact && prefs.showDate && !stacked && !h3 && prefs.clockStyle != "minimal"
-                    LaunchedEffect(compact) { if (compact) clockBounds = androidx.compose.ui.geometry.Rect.Zero }
+                    val datePop = remember { Animatable(1f) }
+                    LaunchedEffect(compact) {
+                        datePop.snapTo(0.78f)
+                        datePop.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 380f))
+                        if (compact) { kotlinx.coroutines.delay(500); clockBounds = androidx.compose.ui.geometry.Rect.Zero }
+                    }
                     if (prefs.showDate) {
                         LockDate(if (h3) h3DateText else if (compact) "$dateText  ${clock.text}" else dateText, modifier = Modifier.graphicsLayer {
                             val t = musicT.value.coerceIn(0f, 1f)
                             alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
                             translationY = -36.dp.toPx() * t - (if (feedGrowPx > 0f) feedGrowPx else 150.dp.toPx()) * spreadValue()
-                            scaleX = 1f - 0.035f * t
-                            scaleY = 1f - 0.035f * t
+                            scaleX = (1f - 0.035f * t) * datePop.value
+                            scaleY = (1f - 0.035f * t) * datePop.value
                         }.onGloballyPositioned { c ->
                             val r = c.boundsInRoot(); if (r != dateBounds) dateBounds = r
                         }, fontRes = if (h3) R.font.sfui_text_bold else R.font.ios_bold_tann,
@@ -877,10 +900,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         // Hoisly 2: the slot widgets sit on the right, next to the stacked clock (a text widget on top, two round ones below).
                         LockWidgetSlots(
                             editMode, { r -> if (r != slotRects) slotRects = r },
-                            Modifier.align(Alignment.TopStart)
+                            Modifier.offset { androidx.compose.ui.unit.IntOffset(0, -LockWidgetLift.get("h2").dp.roundToPx()) }.then(Modifier.align(Alignment.TopStart)
                                 .offset(x = screenWidthDp * Hoisly2Layout.SLOTS_LEFT, y = screenHeightDpNow * Hoisly2Layout.SLOTS_TOP_OFFSET)
                                 .width(screenWidthDp * Hoisly2Layout.SLOTS_WIDTH)
-                                .graphicsLayer { alpha = 1f - musicT.value.coerceIn(0f, 1f) },
+                                .graphicsLayer { alpha = 1f - musicT.value.coerceIn(0f, 1f) }),
                             layout = SlotLayout.GRID2,
                             onOpenApp = { p -> if (actions.openApp(p)) requestUnlock() },
                         )
@@ -908,7 +931,16 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             },
                             tint = lockClockTint(prefs.clockTint),
                         )
-                    } else if (!compact) {
+                    } else {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = !compact,
+                            enter = androidx.compose.animation.fadeIn() +
+                                androidx.compose.animation.scaleIn(spring(dampingRatio = 0.45f, stiffness = 300f), initialScale = 0.4f, transformOrigin = TransformOrigin(0.5f, 0f)) +
+                                androidx.compose.animation.expandVertically(spring(dampingRatio = 0.7f, stiffness = 300f), clip = false),
+                            exit = androidx.compose.animation.fadeOut(spring(stiffness = 220f)) +
+                                androidx.compose.animation.scaleOut(spring(dampingRatio = 0.6f, stiffness = 260f), targetScale = 0.25f, transformOrigin = TransformOrigin(0.5f, 0f)) +
+                                androidx.compose.animation.shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 220f), clip = false),
+                        ) {
                         // The slot keeps the old height (so everything below stays where it was) and only grows when the clock does.
                         Box(Modifier.subjectInFront(
                             if (prefs.clockDepth) subjectLayer else null,
@@ -955,10 +987,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         }
                         }
                     }
+                    }
                     if (!stacked) Spacer(Modifier.height(8.dp))
                     if (h3) {
                         // Hoisly 3: the slot widgets in a row right under the clock.
-                        Spacer(Modifier.height(Hoisly3Layout.WIDGET_GAP_DP.dp))
+                        Spacer(Modifier.height(Hoisly3Layout.WIDGET_GAP_DP.dp + (-LockWidgetLift.get("h3")).dp))
                         LockWidgetSlots(
                             editMode, { r -> if (r != slotRects) slotRects = r },
                             Modifier.padding(horizontal = 18.dp).graphicsLayer {
@@ -993,7 +1026,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         spreadProvider = { spreadValue() },
                         onSpreadDrag = { spreadDrag(it) },
                         onSpreadRelease = { spreadRelease(it) },
-                        modifier = Modifier.weight(1f).padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 2.dp)
+                        modifier = Modifier.weight(1f).padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 2.dp + (if (preset == LockPreset.IOS_GLASS && slotRects.isNotEmpty()) LockWidgetLift.get("slots") else 0f).dp)
                             .graphicsLayer {
                                 // Fully hidden: moved off screen so the invisible cards cannot be tapped.
                                 translationY = if (notifHide > 0.999f) size.height * 3f else notifHide * 160.dp.toPx()
