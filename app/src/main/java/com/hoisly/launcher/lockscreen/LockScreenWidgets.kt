@@ -303,19 +303,26 @@ fun LockBottomControls(
     center: @Composable () -> Unit = {},
     /** Lock screen only: flashlight / camera can be removed in the editor. */
     removable: Boolean = false,
+    onShortcut: (android.content.Intent) -> Unit = {},
 ) {
     val context = LocalContext.current
     remember(context) { LockShortcutEdit.load(context) }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (showWidgetSlots) LockWidgetSlots(editing, onSlotsBounds, Modifier.padding(horizontal = 22.dp), onOpenApp = onOpenApp)
         Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).onGloballyPositioned { if (removable) LockShortcutEdit.torchRect = it.boundsInRoot() }) {
-                if (!removable || !LockShortcutEdit.torchHidden) RoundGlassButton(R.drawable.lock_ic_flashlight, lit = torchOn, onClick = onTorch)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 26.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(60.dp).onGloballyPositioned { if (removable) LockShortcutEdit.torchRect = it.boundsInRoot() }) {
+                val custom = ShortcutIcons.firstOrNull { removable && it.first == LockShortcutEdit.torchIcon }
+                if (removable && LockShortcutEdit.torchHidden) Unit
+                else if (custom == null) RoundGlassButton(R.drawable.lock_ic_flashlight, lit = torchOn, onClick = onTorch, size = 60.dp)
+                else RoundGlassButton(custom.second, lit = false, onClick = { onShortcut(shortcutIntent(custom.first)) }, size = 60.dp, glyph = 28.dp)
             }
-            Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) { center() }
-            Box(Modifier.size(52.dp).onGloballyPositioned { if (removable) LockShortcutEdit.cameraRect = it.boundsInRoot() }) {
-                if (!removable || !LockShortcutEdit.cameraHidden) RoundGlassButton(R.drawable.lock_ic_camera, lit = false, onClick = onCamera)
+            Box(Modifier.weight(1f).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) { center() }
+            Box(Modifier.size(60.dp).onGloballyPositioned { if (removable) LockShortcutEdit.cameraRect = it.boundsInRoot() }) {
+                val custom = ShortcutIcons.firstOrNull { removable && it.first == LockShortcutEdit.cameraIcon }
+                if (removable && LockShortcutEdit.cameraHidden) Unit
+                else if (custom == null) RoundGlassButton(R.drawable.lock_ic_camera, lit = false, onClick = onCamera, size = 60.dp)
+                else RoundGlassButton(custom.second, lit = false, onClick = { onShortcut(shortcutIntent(custom.first)) }, size = 60.dp, glyph = 28.dp)
             }
         }
         Spacer(Modifier.height(5.dp))
@@ -337,9 +344,9 @@ internal val LockCapsuleTint = Color.Black.copy(alpha = 0.58f)
 internal val LockCapsuleBorder = Color.White.copy(alpha = 0.07f)
 
 @Composable
-internal fun RoundGlassButton(icon: Int, lit: Boolean, onClick: () -> Unit) {
+internal fun RoundGlassButton(icon: Int, lit: Boolean, onClick: () -> Unit, size: androidx.compose.ui.unit.Dp = 52.dp, glyph: androidx.compose.ui.unit.Dp = size * 1.35f) {
     Box(
-        Modifier.size(52.dp)
+        Modifier.size(size)
             // Keep the shortcut disc dark/translucent so the white camera/flashlight glyphs
             // remain clearly visible even on a pale wallpaper.
             .wallpaperGlass(
@@ -351,7 +358,7 @@ internal fun RoundGlassButton(icon: Int, lit: Boolean, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            painterResource(icon), null, Modifier.requiredSize(70.dp), // preset: icon bitmap 1.4× the circle, clipped by it
+            painterResource(icon), null, Modifier.requiredSize(glyph), // preset: icon bitmap 1.4× the circle, clipped by it
             colorFilter = if (lit) androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFFFFD76A)) else null,
         )
     }

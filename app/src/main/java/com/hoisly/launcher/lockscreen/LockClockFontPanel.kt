@@ -154,7 +154,7 @@ internal fun LockClockFontColorPanel(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text("Font & Color", color = white, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (showGap) "Jam" else "Font & Color", color = white, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     "Atur ulang", color = white.copy(alpha = 0.75f), fontSize = 13.sp,
                     modifier = Modifier.align(Alignment.CenterEnd).clickable { onReset() }.padding(4.dp),
@@ -203,6 +203,8 @@ internal fun LockClockFontColorPanel(
             // Thickness of the digits.
             WeightSlider(weight, onWeightChange, onWeightDone)
 
+            // Lock screen (showGap): no colour row and no dark / light slider.
+            if (!showGap) {
             // Colours.
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PALETTE.forEachIndexed { i, base ->
@@ -243,6 +245,8 @@ internal fun LockClockFontColorPanel(
                     color = white.copy(alpha = 0.9f),
                     trackColor = white.copy(alpha = 0.25f),
                 )
+            }
+
             }
 
             // Distance of the date + clock block from the top of the screen.

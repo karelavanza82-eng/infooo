@@ -160,6 +160,7 @@ internal fun LockEditOverlay(
     val savedPrefs = remember { LockScreenPreferences.state.value }
     val savedSlots = remember { LockWidgetSlotsPrefs.state.value }
     val savedShortcuts = remember { LockShortcutEdit.torchHidden to LockShortcutEdit.cameraHidden }
+    val savedIcons = remember { LockShortcutEdit.torchIcon to LockShortcutEdit.cameraIcon }
     val density = LocalDensity.current
     val framePad = with(density) { FRAME_PAD.toPx() }
     val edgeMargin = with(density) { 6.dp.toPx() }
@@ -209,6 +210,15 @@ internal fun LockEditOverlay(
                         val cam = LockShortcutEdit.cameraRect
                         val onTorch = if (LockShortcutEdit.torchHidden) t.contains(p) else near(t.topLeft)
                         val onCam = if (LockShortcutEdit.cameraHidden) cam.contains(p) else near(cam.topLeft)
+                        val change = when {
+                            !LockShortcutEdit.torchHidden && t.contains(p) && !onTorch -> 0
+                            !LockShortcutEdit.cameraHidden && cam.contains(p) && !onCam -> 1
+                            else -> -1
+                        }
+                        if (change >= 0) {
+                            if (waitForUpOrCancellation() != null) LockShortcutEdit.picking = change
+                            return@awaitEachGesture
+                        }
                         if (onTorch || onCam) {
                             if (waitForUpOrCancellation() != null) LockShortcutEdit.set(
                                 context,
@@ -221,7 +231,28 @@ internal fun LockEditOverlay(
                     val c = clock
                     val corner = clockHandleCorner(c, framePad, edgeMargin, size.width.toFloat(), size.height.toFloat())
                     val handle = Rect(corner.x - hitBefore, corner.y - hitBefore, corner.x + hitAfter, corner.y + hitAfter)
-                    if (!c.isEmpty && handle.contains(down.position)) {
+                    val filledNow = if (cancellable) LockWidgetSlotsPrefs.state.value.size else 0
+                    var held = slotsNow.take(filledNow).indexOfFirst { it.contains(down.position) }
+                    if (held >= 0) {
+                        var dragged = false
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            change.consume()
+                            if (!change.pressed) {
+                                if (!dragged) slotTap(held)
+                                break
+                            }
+                            val x = change.position.x
+                            if (!dragged && kotlin.math.abs(x - down.position.x) > viewConfiguration.touchSlop) dragged = true
+                            if (!dragged) continue
+                            val to = slotsNow.take(filledNow).indexOfFirst { x >= it.left && x <= it.right }
+                            if (to >= 0 && to != held && (if (to > held) x > slotsNow[to].center.x else x < slotsNow[to].center.x)) {
+                                val from = held
+                                LockWidgetSlotsPrefs.update(context) { list -> list.toMutableList().apply { add(to, removeAt(from)) } }
+                                held = to
+                            }
+                        }
+                    } else if (!c.isEmpty && handle.contains(down.position)) {
                         resizeStart()
                         while (true) {
                             val event = awaitPointerEvent()
@@ -285,7 +316,7 @@ internal fun LockEditOverlay(
                     drawLine(Color.White, Offset(at.x - a, at.y), Offset(at.x + a, at.y), 2.dp.toPx())
                     if (plus) drawLine(Color.White, Offset(at.x, at.y - a), Offset(at.x, at.y + a), 2.dp.toPx())
                 }
-                if (slotRects.isNotEmpty()) {
+                if (slotRects.isNotEmpty() && LockWidgetSlotsPrefs.state.value.isNotEmpty()) {
                     frame(Rect(slotRects.minOf { it.left }, slotRects.minOf { it.top }, slotRects.maxOf { it.right }, slotRects.maxOf { it.bottom }), false)
                     slotRects.take(LockWidgetSlotsPrefs.state.value.size).forEach { badge(it.topLeft, false) }
                 }
@@ -339,6 +370,8 @@ internal fun LockEditOverlay(
                         LockScreenPreferences.update(context) { savedPrefs }
                         LockWidgetSlotsPrefs.update(context) { savedSlots }
                         LockShortcutEdit.set(context, savedShortcuts.first, savedShortcuts.second)
+                        LockShortcutEdit.setIcon(context, 0, savedIcons.first)
+                        LockShortcutEdit.setIcon(context, 1, savedIcons.second)
                         onDone()
                     },
                 contentAlignment = Alignment.Center,
@@ -369,6 +402,7 @@ internal fun LockEditOverlay(
         LockGlassStyle {
             layers?.invoke()
             depthTile?.invoke()
+            if (cancellable) ShortcutChooser()
         }
     }
 }

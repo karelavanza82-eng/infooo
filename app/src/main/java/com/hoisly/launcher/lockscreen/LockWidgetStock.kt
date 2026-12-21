@@ -255,7 +255,7 @@ internal fun LockSlotsBlock(
     fun report(i: Int, r: Rect) { rects[i] = r; if (rects.all { it != null }) onBounds(rects.map { it!! }) }
     val rows = remember(slots, layout) { slotRows(slots, layout) }
     val capacity = if (layout == SlotLayout.GRID2) 2 else LOCK_SLOT_AREAS
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    androidx.compose.runtime.key(count) { Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showAdd && (slots.isEmpty() || layout == SlotLayout.GRID2)) AddWidgetBox(Modifier.fillMaxWidth().onGloballyPositioned { report(slots.size, it.boundsInRoot()) })
         rows.filter { it.isNotEmpty() }.forEach { row ->
             val used = row.sumOf { slots[it].width }
@@ -293,7 +293,7 @@ internal fun LockSlotsBlock(
                 if (layout == SlotLayout.GRID2 && spare > 0f) Spacer(Modifier.weight(spare))
             }
         }
-    }
+    } }
 }
 
 @Composable
@@ -797,7 +797,7 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
  * The button ALWAYS sits at the same place (fixed distance above the bottom of the screen), with or without slots.
  */
 /** Fixed distance of the layers button above the bottom of the screen. */
-private val LAYERS_BUTTON_FROM_BOTTOM = 300.dp
+private val LAYERS_BUTTON_FROM_BOTTOM = 380.dp
 
 @Composable
 internal fun LockLayersLayer(depthOn: Boolean, depthBusy: Boolean, depthFailed: Boolean, depthError: String, onDepth: () -> Unit) {
@@ -812,11 +812,11 @@ internal fun LockLayersLayer(depthOn: Boolean, depthBusy: Boolean, depthFailed: 
             Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { step = 0 })
         }
         Box(
-            Modifier.align(Alignment.TopStart).offset(x = 26.dp, y = y).size(44.dp)
+            Modifier.align(Alignment.TopStart).offset(x = 26.dp, y = y).size(56.dp)
                 .liquidPress(CircleShape) { step = if (step == 0) 1 else 0 }
                 .glass(CircleShape, profile = GlassProfile.SmallButton),
             contentAlignment = Alignment.Center,
-        ) { Ico(Icons.Rounded.Layers, 22.dp, scale = 1f) }
+        ) { Ico(Icons.Rounded.Layers, 30.dp, scale = 1f) }
         if (step == 1) {
             Column(
                 Modifier.align(Alignment.TopStart).offset(x = 20.dp, y = (y - 150.dp).coerceAtLeast(70.dp)).width(290.dp)

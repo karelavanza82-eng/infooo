@@ -41,6 +41,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hoisly.launcher.R
+import com.hoisly.launcher.ui.glass.GlassProfile
+import com.hoisly.launcher.ui.glass.glass
 import kotlin.math.absoluteValue
 
 /**
@@ -120,19 +122,21 @@ internal fun LockPresetPicker(
         )
         Spacer(Modifier.height(14.dp))
         val context = androidx.compose.ui.platform.LocalContext.current
+        LockGlassStyle {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(
-                Modifier.width(210.dp).height(54.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))
+                Modifier.width(210.dp).height(54.dp).glass(CircleShape, profile = GlassProfile.SmallButton)
                     .clickable { onCustomize(presets[pager.currentPage]) },
                 contentAlignment = Alignment.Center,
             ) { Text(stringResource(R.string.lock_picker_customize), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium) }
             // "+" seperti iOS: pilih foto wallpaper lock screen dari galeri.
             Box(
-                Modifier.align(Alignment.CenterEnd).padding(end = 24.dp).size(54.dp).clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.14f))
+                Modifier.align(Alignment.CenterEnd).padding(end = 24.dp).size(54.dp)
+                    .glass(CircleShape, profile = GlassProfile.SmallButton)
                     .clickable { WallpaperPickActivity.start(context, WallpaperPickActivity.TARGET_LOCK, true) },
                 contentAlignment = Alignment.Center,
             ) { Text("+", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Medium) }
+        }
         }
         Spacer(Modifier.height(40.dp))
     }

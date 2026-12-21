@@ -230,6 +230,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val scope = rememberCoroutineScope()
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
+    var notifHidden by remember { mutableStateOf(false) }
+    val notifHide by androidx.compose.animation.core.animateFloatAsState(
+        if (notifHidden) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 260f), label = "notifHide",
+    )
     // 0 = stack under the music, 1 = every notification spread over the screen. The clock, the list and the
     // stack morph all follow this one value, so they move together and never jump.
     val spreadT = remember { Animatable(0f) }
@@ -416,6 +420,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         }
     }
     LaunchedEffect(notifications.size) { if (notifications.size <= 1) expanded = false }
+    // A new notification, or a fresh wake, shows the stack again.
+    LaunchedEffect(notifications.firstOrNull()?.key, aodActive) { notifHidden = false }
 
     val clock = remember(currentTime.hour, currentTime.minute, prefs.is24Hour) { clockParts(currentTime.hour, currentTime.minute, is24Hour = true) }
     // v138 Smith Date: when on, the date above the clock is the user's own template (emoji / text + live {tokens}).
@@ -506,6 +512,31 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 // Video behaviour: with notifications, a swipe up anywhere above the bottom zone spreads ALL of them
                 // right away (then scroll; pull down at the top of the list to tuck them away). Unlock = swipe up
                 // starting in the bottom zone (home bar / flashlight / camera row), or anywhere when there is nothing to spread.
+                // Initial pass: sees the swipe before the cards do, and only takes it for hide / show.
+                .pointerInput(notifications.size, prefs.showNotifications, stacked, editMode, showPinGate) {
+                    if (stacked || editMode || showPinGate || !prefs.showNotifications || notifications.isEmpty()) return@pointerInput
+                    val pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial
+                    awaitPointerEventScope {
+                        while (true) {
+                            val down = awaitPointerEvent(pass).changes.firstOrNull { it.pressed && !it.previousPressed } ?: continue
+                            val y = down.position.y
+                            if (expanded || spreadValue() > 0.001f || y < size.height * 0.35f || y > size.height - 150.dp.toPx()) continue
+                            var mine = false
+                            while (true) {
+                                val c = awaitPointerEvent(pass).changes.firstOrNull { it.id == down.id } ?: break
+                                if (!c.pressed) { if (mine) c.consume(); break }
+                                val dy = c.position.y - down.position.y
+                                if (!mine && kotlin.math.abs(dy) > viewConfiguration.touchSlop) {
+                                    val wanted = if (notifHidden) dy < 0f else dy > 0f
+                                    if (!wanted || kotlin.math.abs(c.position.x - down.position.x) > kotlin.math.abs(dy)) break
+                                    mine = true
+                                    notifHidden = !notifHidden
+                                }
+                                if (mine) c.consume()
+                            }
+                        }
+                    }
+                }
                 .pointerInput(notifications.size, prefs.showNotifications, stacked, editMode) {
                     val canSpread = !stacked && prefs.showNotifications && notifications.size > 1
                     val bottomZonePx = 190.dp.toPx()
@@ -954,6 +985,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         onSpreadDrag = { spreadDrag(it) },
                         onSpreadRelease = { spreadRelease(it) },
                         modifier = Modifier.weight(1f).padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 2.dp)
+                            .graphicsLayer {
+                                // Fully hidden: moved off screen so the invisible cards cannot be tapped.
+                                translationY = if (notifHide > 0.999f) size.height * 3f else notifHide * 160.dp.toPx()
+                                alpha = (1f - notifHide).coerceIn(0f, 1f)
+                            }
                             .onGloballyPositioned { c -> if (spreadValue() < 0.001f) { val y = c.positionInRoot().y; if (y != feedTopPx) feedTopPx = y } }
                             .layout { measurable, constraints ->
                                 val extra = (feedGrowPx * spreadValue()).toInt()
@@ -982,6 +1018,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         widgetKind = prefs.lockWidgetKind,
                         editing = editMode,
                         removable = true,
+                        onShortcut = { i ->
+                            runCatching { context.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                .onSuccess { requestUnlock() }
+                        },
                         onHomeBarDoubleTap = { if (exit == null && lift == 0f) editMode = true },
                         center = {
                             val item = if (prefs.showMusic) media else null

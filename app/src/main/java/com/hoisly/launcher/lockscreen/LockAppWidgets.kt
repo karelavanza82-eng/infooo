@@ -78,6 +78,54 @@ private fun smoothScale(src: Bitmap, target: Int): Bitmap {
     return Bitmap.createScaledBitmap(b, target, (target * b.height / b.width).coerceAtLeast(1), true)
 }
 
+/**
+ * Line-style marks (thin strokes, little fill) get one size and one stroke thickness, like the TikTok mark.
+ * Solid logos are returned unchanged.
+ */
+private fun balanceLineMark(src: Bitmap): Bitmap {
+    val w = src.width
+    val h = src.height
+    val px = IntArray(w * h).also { src.getPixels(it, 0, w, 0, 0, w, h) }
+    fun on(x: Int, y: Int) = x in 0 until w && y in 0 until h && (px[y * w + x] ushr 24) > 127
+    var area = 0
+    var edge = 0
+    var l = w
+    var t = h
+    var r = -1
+    var b = -1
+    for (y in 0 until h) for (x in 0 until w) if (on(x, y)) {
+        area++
+        if (!on(x - 1, y) || !on(x + 1, y) || !on(x, y - 1) || !on(x, y + 1)) edge++
+        l = minOf(l, x); r = maxOf(r, x); t = minOf(t, y); b = maxOf(b, y)
+    }
+    if (edge == 0) return src
+    val bw = r - l + 1
+    val bh = b - t + 1
+    val d = maxOf(bw, bh).toFloat()
+    val stroke = 2f * area / edge
+    if (area > bw * bh * 0.5f || stroke > d * 0.24f) return src
+    val size = (d / 0.92f).toInt()
+    val grow = ((d * 0.2f - stroke) / 2f).coerceIn(0f, d * 0.05f)
+    val scale = (d - 2f * grow) / d
+    val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+    val from = android.graphics.Rect(l, t, r + 1, b + 1)
+    fun draw(dx: Float, dy: Float) {
+        val tw = bw * scale
+        val th = bh * scale
+        val x = (size - tw) / 2f + dx
+        val y = (size - th) / 2f + dy
+        canvas.drawBitmap(src, from, android.graphics.RectF(x, y, x + tw, y + th), paint)
+    }
+    draw(0f, 0f)
+    if (grow > 0.5f) for (i in 0 until 24) {
+        val a = i * (Math.PI / 12)
+        draw((grow * kotlin.math.cos(a)).toFloat(), (grow * kotlin.math.sin(a)).toFloat())
+    }
+    return out
+}
+
 private fun render(d: Drawable, size: Int, layer: Boolean): Bitmap {
     val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     // Adaptive layers are 108 units with only the middle 72 visible.
@@ -120,10 +168,10 @@ internal fun LockAppGlyph(pkg: String) {
         val asset = BundledMarks[pkg]
         val px = with(androidx.compose.ui.platform.LocalDensity.current) { 46.dp.roundToPx() }
         if (asset != null) Image(
-            remember(asset, px) { smoothScale(android.graphics.BitmapFactory.decodeResource(context.resources, asset), px).asImageBitmap() },
+            remember(asset, px) { smoothScale(balanceLineMark(android.graphics.BitmapFactory.decodeResource(context.resources, asset)), px).asImageBitmap() },
             null, Modifier.size(46.dp), colorFilter = tint,
         )
-        else remember(pkg, px) { appMark(context, pkg, 576)?.let { smoothScale(it, px).asImageBitmap() } }?.let { Image(it, null, Modifier.size(50.dp), colorFilter = tint) }
+        else remember(pkg, px) { appMark(context, pkg, 576)?.let { smoothScale(balanceLineMark(it), px).asImageBitmap() } }?.let { Image(it, null, Modifier.size(46.dp), colorFilter = tint) }
     }
 }
 
