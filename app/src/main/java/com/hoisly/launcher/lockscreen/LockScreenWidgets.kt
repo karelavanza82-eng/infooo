@@ -301,14 +301,22 @@ fun LockBottomControls(
     showWidgetSlots: Boolean = false,
     onSlotsBounds: (List<Rect>) -> Unit = {},
     center: @Composable () -> Unit = {},
+    /** Lock screen only: flashlight / camera can be removed in the editor. */
+    removable: Boolean = false,
 ) {
+    val context = LocalContext.current
+    remember(context) { LockShortcutEdit.load(context) }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (showWidgetSlots) LockWidgetSlots(editing, onSlotsBounds, Modifier.padding(horizontal = 22.dp), onOpenApp = onOpenApp)
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundGlassButton(R.drawable.lock_ic_flashlight, lit = torchOn, onClick = onTorch)
+            Box(Modifier.size(52.dp).onGloballyPositioned { if (removable) LockShortcutEdit.torchRect = it.boundsInRoot() }) {
+                if (!removable || !LockShortcutEdit.torchHidden) RoundGlassButton(R.drawable.lock_ic_flashlight, lit = torchOn, onClick = onTorch)
+            }
             Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) { center() }
-            RoundGlassButton(R.drawable.lock_ic_camera, lit = false, onClick = onCamera)
+            Box(Modifier.size(52.dp).onGloballyPositioned { if (removable) LockShortcutEdit.cameraRect = it.boundsInRoot() }) {
+                if (!removable || !LockShortcutEdit.cameraHidden) RoundGlassButton(R.drawable.lock_ic_camera, lit = false, onClick = onCamera)
+            }
         }
         Spacer(Modifier.height(5.dp))
         // The bar is only 5 dp thick, so the double tap is caught on a taller strip around it (same total height as before).

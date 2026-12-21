@@ -71,6 +71,13 @@ internal fun installedWidgetApps(context: Context): List<String> {
     return BundledMarks.keys.filter { it != skip } + WidgetAppCandidates.filter { it !in BundledMarks && has(it) }
 }
 
+/** Halves the picture until close to [target] px, then scales the rest: smooth edges instead of jagged ones. */
+private fun smoothScale(src: Bitmap, target: Int): Bitmap {
+    var b = src
+    while (b.width / 2 >= target && b.height / 2 >= 1) b = Bitmap.createScaledBitmap(b, b.width / 2, b.height / 2, true)
+    return Bitmap.createScaledBitmap(b, target, (target * b.height / b.width).coerceAtLeast(1), true)
+}
+
 private fun render(d: Drawable, size: Int, layer: Boolean): Bitmap {
     val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     // Adaptive layers are 108 units with only the middle 72 visible.
@@ -111,14 +118,18 @@ internal fun LockAppGlyph(pkg: String) {
     val tint = ColorFilter.tint(Color.White)
     Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
         val asset = BundledMarks[pkg]
-        if (asset != null) Image(painterResource(asset), null, Modifier.size(46.dp), colorFilter = tint)
-        else remember(pkg) { appMark(context, pkg)?.asImageBitmap() }?.let { Image(it, null, Modifier.size(50.dp), colorFilter = tint) }
+        val px = with(androidx.compose.ui.platform.LocalDensity.current) { 46.dp.roundToPx() }
+        if (asset != null) Image(
+            remember(asset, px) { smoothScale(android.graphics.BitmapFactory.decodeResource(context.resources, asset), px).asImageBitmap() },
+            null, Modifier.size(46.dp), colorFilter = tint,
+        )
+        else remember(pkg, px) { appMark(context, pkg, 576)?.let { smoothScale(it, px).asImageBitmap() } }?.let { Image(it, null, Modifier.size(50.dp), colorFilter = tint) }
     }
 }
 
 private val SilverPaint = Paint().apply {
     // Grey scale lifted into the bright range: every colour (emoji too) becomes one silver, details stay readable.
-    val row = floatArrayOf(0.135f, 0.265f, 0.05f, 0f, 140f)
+    val row = floatArrayOf(0f, 0f, 0f, 0f, 255f)
     colorFilter = ColorFilter.colorMatrix(ColorMatrix(row + row + row + floatArrayOf(0f, 0f, 0f, 1f, 0f)))
 }
 

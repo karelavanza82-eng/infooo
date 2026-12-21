@@ -981,6 +981,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         showShortcuts = !stacked,
                         widgetKind = prefs.lockWidgetKind,
                         editing = editMode,
+                        removable = true,
                         onHomeBarDoubleTap = { if (exit == null && lift == 0f) editMode = true },
                         center = {
                             val item = if (prefs.showMusic) media else null
@@ -1071,7 +1072,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         dragBase = null
                     },
                     onDone = { editMode = false },
-                    onWallpaper = { pickNew -> WallpaperPickActivity.start(context, WallpaperPickActivity.TARGET_LOCK, pickNew) },
+                    cancellable = true,
                 )
             }
             if (editMode && galleryIndex >= 0 && slotPreset) {

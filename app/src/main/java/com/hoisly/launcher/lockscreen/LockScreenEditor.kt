@@ -153,7 +153,13 @@ internal fun LockEditOverlay(
     onDone: () -> Unit,
     /** Wallpaper button of the editor: true = pick a photo, false = back to the default picture. */
     onWallpaper: ((Boolean) -> Unit)? = null,
+    /** Lock screen editor: Cancel / Done, minus badges, widget area frame. */
+    cancellable: Boolean = false,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val savedPrefs = remember { LockScreenPreferences.state.value }
+    val savedSlots = remember { LockWidgetSlotsPrefs.state.value }
+    val savedShortcuts = remember { LockShortcutEdit.torchHidden to LockShortcutEdit.cameraHidden }
     val density = LocalDensity.current
     val framePad = with(density) { FRAME_PAD.toPx() }
     val edgeMargin = with(density) { 6.dp.toPx() }
@@ -189,6 +195,29 @@ internal fun LockEditOverlay(
                     // Only a down nobody else used: the Done pill and the tile take theirs first.
                     val down = awaitFirstDown()
                     down.consume()
+                    if (cancellable) {
+                        val p = down.position
+                        val reach = 20.dp.toPx()
+                        fun near(o: Offset) = (p - o).getDistance() <= reach
+                        val filled = LockWidgetSlotsPrefs.state.value.size
+                        val gone = slotsNow.take(filled).indexOfFirst { near(it.topLeft) }
+                        if (gone >= 0) {
+                            if (waitForUpOrCancellation() != null) LockWidgetSlotsPrefs.update(context) { removeSlot(it, gone) }
+                            return@awaitEachGesture
+                        }
+                        val t = LockShortcutEdit.torchRect
+                        val cam = LockShortcutEdit.cameraRect
+                        val onTorch = if (LockShortcutEdit.torchHidden) t.contains(p) else near(t.topLeft)
+                        val onCam = if (LockShortcutEdit.cameraHidden) cam.contains(p) else near(cam.topLeft)
+                        if (onTorch || onCam) {
+                            if (waitForUpOrCancellation() != null) LockShortcutEdit.set(
+                                context,
+                                LockShortcutEdit.torchHidden != onTorch,
+                                LockShortcutEdit.cameraHidden != onCam,
+                            )
+                            return@awaitEachGesture
+                        }
+                    }
                     val c = clock
                     val corner = clockHandleCorner(c, framePad, edgeMargin, size.width.toFloat(), size.height.toFloat())
                     val handle = Rect(corner.x - hitBefore, corner.y - hitBefore, corner.x + hitAfter, corner.y + hitAfter)
@@ -222,7 +251,7 @@ internal fun LockEditOverlay(
                                 !extra.isEmpty && extra.inflate(framePad).contains(at) -> extraTap()
                                 !widgets.isEmpty && widgets.inflate(framePad).contains(at) -> widgetsTap()
                                 !shortcuts.isEmpty && shortcuts.inflate(framePad).contains(at) -> shortcutsTap()
-                                else -> done()
+                                else -> if (!cancellable) done()
                             }
                         }
                     }
@@ -248,6 +277,28 @@ internal fun LockEditOverlay(
             frame(shortcutsBounds, false)
             frame(extraBounds, false)
             frame(clockBounds, true)
+            if (cancellable) {
+                fun badge(at: Offset, plus: Boolean) {
+                    val r = 10.dp.toPx()
+                    val a = r * 0.5f
+                    drawCircle(Color(0xFF77777D), r, at)
+                    drawLine(Color.White, Offset(at.x - a, at.y), Offset(at.x + a, at.y), 2.dp.toPx())
+                    if (plus) drawLine(Color.White, Offset(at.x, at.y - a), Offset(at.x, at.y + a), 2.dp.toPx())
+                }
+                if (slotRects.isNotEmpty()) {
+                    frame(Rect(slotRects.minOf { it.left }, slotRects.minOf { it.top }, slotRects.maxOf { it.right }, slotRects.maxOf { it.bottom }), false)
+                    slotRects.take(LockWidgetSlotsPrefs.state.value.size).forEach { badge(it.topLeft, false) }
+                }
+                listOf(
+                    LockShortcutEdit.torchRect to LockShortcutEdit.torchHidden,
+                    LockShortcutEdit.cameraRect to LockShortcutEdit.cameraHidden,
+                ).forEach { (b, hidden) ->
+                    if (!b.isEmpty) {
+                        drawCircle(Color.White.copy(alpha = 0.55f), b.width / 2f + pad, b.center, style = stroke)
+                        badge(if (hidden) b.center else b.topLeft, hidden)
+                    }
+                }
+            }
             if (!clockBounds.isEmpty) {
                 // The resize handle: a thick, curved corner hugging the bottom-right of the clock frame.
                 val corner = clockHandleCorner(clockBounds, pad, 6.dp.toPx(), size.width, size.height)
@@ -274,7 +325,26 @@ internal fun LockEditOverlay(
                 .clickable { onDone() },
             contentAlignment = Alignment.Center,
         ) {
-            Text("Selesai", color = Tokens.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (cancellable) "Done" else "Selesai", color = Tokens.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
+        if (cancellable) {
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = topInset, start = 16.dp)
+                    .width(92.dp)
+                    .height(36.dp)
+                    .glass(CircleShape, profile = GlassProfile.SmallButton)
+                    .clickable {
+                        LockScreenPreferences.update(context) { savedPrefs }
+                        LockWidgetSlotsPrefs.update(context) { savedSlots }
+                        LockShortcutEdit.set(context, savedShortcuts.first, savedShortcuts.second)
+                        onDone()
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("Cancel", color = Tokens.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
         if (onWallpaper != null) {
             var menu by remember { mutableStateOf(false) }

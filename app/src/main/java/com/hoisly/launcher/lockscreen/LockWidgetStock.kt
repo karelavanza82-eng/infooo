@@ -230,8 +230,8 @@ internal fun LockWidgetSlots(editing: Boolean, onBounds: (List<Rect>) -> Unit, m
     val context = LocalContext.current
     remember(context) { LockWidgetSlotsPrefs.init(context) }
     val slots by LockWidgetSlotsPrefs.state.collectAsState()
-    LaunchedEffect(slots.isEmpty()) { if (slots.isEmpty()) onBounds(emptyList()) }
-    if (slots.isEmpty()) return
+    LaunchedEffect(slots.isEmpty() && !editing) { if (slots.isEmpty()) onBounds(emptyList()) }
+    if (slots.isEmpty() && !editing) return
     remember(context) { SmithStore.init(context) }
     val smithDesigns by SmithStore.designs.collectAsState()
     val live = rememberLockLive(remember(slots, smithDesigns) { lockLiveKinds(context, slots) })
@@ -244,25 +244,28 @@ internal fun LockSlotsBlock(
     slots: List<LockSlot>, live: LockLive, layout: SlotLayout, editing: Boolean,
     onBounds: (List<Rect>) -> Unit, modifier: Modifier = Modifier, onOpenApp: (List<String>) -> Unit = {},
 ) {
-    if (slots.isEmpty()) return
+    val free = LOCK_SLOT_AREAS - slotAreas(slots)
+    val showAdd = editing && free > 0
+    if (slots.isEmpty() && !showAdd) return
     val blockContext = LocalContext.current
     remember(blockContext) { SmithStore.init(blockContext) }
     val smithDesigns by SmithStore.designs.collectAsState()
-    val rects = remember(slots.size) { arrayOfNulls<Rect>(slots.size) }
+    val count = slots.size + if (showAdd) 1 else 0
+    val rects = remember(count) { arrayOfNulls<Rect>(count) }
+    fun report(i: Int, r: Rect) { rects[i] = r; if (rects.all { it != null }) onBounds(rects.map { it!! }) }
     val rows = remember(slots, layout) { slotRows(slots, layout) }
     val capacity = if (layout == SlotLayout.GRID2) 2 else LOCK_SLOT_AREAS
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        rows.forEach { row ->
+        if (showAdd && (slots.isEmpty() || layout == SlotLayout.GRID2)) AddWidgetBox(Modifier.fillMaxWidth().onGloballyPositioned { report(slots.size, it.boundsInRoot()) })
+        rows.filter { it.isNotEmpty() }.forEach { row ->
             val used = row.sumOf { slots[it].width }
             val spare = (capacity - used).toFloat()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (layout == SlotLayout.ROW && spare > 0f) Spacer(Modifier.weight(spare / 2f))
                 row.forEach { index ->
                     val slot = slots[index]
                     Box(
                         Modifier.weight(slot.width.toFloat()).height(72.dp).onGloballyPositioned {
-                            rects[index] = it.boundsInRoot()
-                            if (rects.all { r -> r != null }) onBounds(rects.map { r -> r!! })
+                            report(index, it.boundsInRoot())
                         },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -285,10 +288,22 @@ internal fun LockSlotsBlock(
                         }
                     }
                 }
-                if (layout == SlotLayout.ROW && spare > 0f) Spacer(Modifier.weight(spare / 2f))
+                if (layout == SlotLayout.ROW && showAdd) AddWidgetBox(Modifier.weight(free.toFloat()).onGloballyPositioned { report(slots.size, it.boundsInRoot()) })
+                else if (layout == SlotLayout.ROW && spare > 0f) Spacer(Modifier.weight(spare))
                 if (layout == SlotLayout.GRID2 && spare > 0f) Spacer(Modifier.weight(spare))
             }
         }
+    }
+}
+
+@Composable
+private fun AddWidgetBox(modifier: Modifier) {
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier.height(72.dp).clip(shape).background(Color.White.copy(alpha = 0.10f)).border(2.dp, Color.White.copy(alpha = 0.75f), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("+ Add Widgets", color = Color.White, fontSize = 15.sp, fontFamily = StockFont, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -646,6 +661,17 @@ internal fun kindFits(kind: String, wide: Boolean): Boolean {
 
 // ------------------------------------------------------------------ the gallery (separate from the slot)
 
+/** Fills rows of 4 columns; a later small widget may move up to close a gap. */
+private fun packRows(items: List<Pair<String, Boolean>>): List<List<Pair<String, Boolean>>> {
+    val rows = ArrayList<ArrayList<Pair<String, Boolean>>>()
+    for (item in items) {
+        val span = if (item.second) 2 else 1
+        val row = rows.firstOrNull { r -> r.sumOf { if (it.second) 2 else 1 } + span <= LOCK_SLOT_AREAS }
+        if (row != null) row.add(item) else rows.add(arrayListOf(item))
+    }
+    return rows
+}
+
 @Composable
 private fun PickItem(kind: Kind, wide: Boolean, onPick: (String) -> Unit) {
     val content = (if (wide) kind.text else kind.round) ?: return
@@ -660,7 +686,9 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
     val slots by LockWidgetSlotsPrefs.state.collectAsState()
     remember(context) { SmithStore.init(context) }
     val smithDesigns by SmithStore.designs.collectAsState()
-    val slot = slots.getOrNull(index)
+    val adding = index == slots.size && slotAreas(slots) < LOCK_SLOT_AREAS
+    val slot = slots.getOrNull(index) ?: if (adding) LockSlot(false) else null
+    val oldWidth = if (adding) 0 else slot?.width ?: 0
     if (slot == null) { LaunchedEffect(Unit) { onClose() }; return }
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)).pointerInput(Unit) { detectTapGestures { onClose() } },
@@ -683,48 +711,58 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
                         LockWidgetSlotsPrefs.update(context) { setSlotKind(it, index, "") }
                     }.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 7.dp))
                 }
-                T("Hapus slot", 13, modifier = Modifier.liquidPress(RoundedCornerShape(50)) {
+                if (!adding) T("Hapus slot", 13, modifier = Modifier.liquidPress(RoundedCornerShape(50)) {
                     LockWidgetSlotsPrefs.update(context) { removeSlot(it, index) }
                     onClose()
                 }.clip(RoundedCornerShape(50)).background(Color(0x55FF453A)).padding(horizontal = 14.dp, vertical = 7.dp))
             }
             val apps = remember { installedWidgetApps(context) }
             val sample = remember { LockLive.sample() }
-            // Every widget in one list: (id, is wide). Picking one also resizes the slot when the 4 areas allow it.
-            val entries = remember(smithDesigns, apps) {
-                apps.map { APP_KIND + it to false } +
-                    smithDesigns.map { it.id to it.wide } +
-                    KindList.flatMap { k -> listOfNotNull(k.round?.let { k.id to false }, k.text?.let { k.id to true }) }
+            // Three separate sections, each a 4-column grid: round = 1 column, rectangle = 2 columns.
+            val sections = remember(smithDesigns, apps) {
+                listOf(
+                    "Smith" to smithDesigns.map { it.id to it.wide },
+                    "Aplikasi" to apps.map { APP_KIND + it to false },
+                    "Widget" to KindList.flatMap { k -> listOfNotNull(k.round?.let { k.id to false }, k.text?.let { k.id to true }) },
+                ).filter { it.second.isNotEmpty() }.map { (title, list) -> title to packRows(list) }
             }
-            Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                entries.chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        pair.forEach { (id, wide) ->
-                            val fits = slotAreas(slots) - slot.width + (if (wide) 2 else 1) <= LOCK_SLOT_AREAS
-                            BoxWithConstraints(
-                                Modifier.weight(1f).height(84.dp).graphicsLayer { alpha = if (fits) 1f else 0.3f }
-                                    .liquidPress(RoundedCornerShape(18.dp)) {
-                                        if (fits) {
-                                            LockWidgetSlotsPrefs.update(context) { list -> list.mapIndexed { i, v -> if (i == index) LockSlot(wide, id) else v } }
-                                            onClose()
+            Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                sections.forEach { (title, rows) ->
+                    T(title, 13, modifier = Modifier.padding(top = 6.dp))
+                    rows.forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { (id, wide) ->
+                                val span = if (wide) 2 else 1
+                                val fits = slotAreas(slots) - oldWidth + span <= LOCK_SLOT_AREAS
+                                val shape = RoundedCornerShape(18.dp)
+                                BoxWithConstraints(
+                                    Modifier.weight(span.toFloat()).height(80.dp).graphicsLayer { alpha = if (fits) 1f else 0.3f }
+                                        .liquidPress(shape) {
+                                            if (fits) {
+                                                LockWidgetSlotsPrefs.update(context) { list ->
+                                                    if (adding) list + LockSlot(wide, id) else list.mapIndexed { i, v -> if (i == index) LockSlot(wide, id) else v }
+                                                }
+                                                onClose()
+                                            }
                                         }
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                val fit = if (wide) Modifier.requiredWidth(200.dp).graphicsLayer {
-                                    val k = (maxWidth / 200.dp).coerceAtMost(1f); scaleX = k; scaleY = k
-                                } else Modifier
-                                val smith = smithDesigns.firstOrNull { it.id == id }
-                                Box(fit, contentAlignment = Alignment.Center) {
-                                    when {
-                                        isAppKind(id) -> LockAppGlyph(id.removePrefix(APP_KIND))
-                                        smith != null -> SmithWidgetView(smith, sample, if (wide) Modifier.fillMaxWidth().height(SMITH_HEIGHT_DP.dp) else Modifier.size(SMITH_ROUND_DP.dp))
-                                        else -> (if (wide) Kinds[id]?.text else Kinds[id]?.round)?.invoke(sample)
+                                        .clip(shape).background(Color.White.copy(alpha = 0.10f)).border(1.dp, Color.White.copy(alpha = 0.22f), shape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    val design = if (wide) 200.dp else 64.dp
+                                    val k = ((maxWidth - 6.dp) / design).coerceAtMost(1f)
+                                    val smith = smithDesigns.firstOrNull { it.id == id }
+                                    Box(Modifier.requiredWidth(design).graphicsLayer { scaleX = k; scaleY = k }, contentAlignment = Alignment.Center) {
+                                        when {
+                                            isAppKind(id) -> LockAppGlyph(id.removePrefix(APP_KIND))
+                                            smith != null -> SmithWidgetView(smith, sample, if (wide) Modifier.fillMaxWidth().height(SMITH_HEIGHT_DP.dp) else Modifier.size(SMITH_ROUND_DP.dp))
+                                            else -> (if (wide) Kinds[id]?.text else Kinds[id]?.round)?.invoke(sample)
+                                        }
                                     }
                                 }
                             }
+                            val rest = LOCK_SLOT_AREAS - row.sumOf { if (it.second) 2 else 1 }
+                            if (rest > 0) Spacer(Modifier.weight(rest.toFloat()))
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
                 Column {
@@ -791,42 +829,8 @@ internal fun LockLayersLayer(depthOn: Boolean, depthBusy: Boolean, depthFailed: 
                     else -> null
                 }
                 TileRow(Icons.Rounded.BlurOn, "Depth Effect", checked = depthOn && !depthBusy, note = depthNote) { onDepth(); if (!depthBusy) step = 0 }
-                TileRow(Icons.Rounded.Widgets, "Slot Widget") { step = 2 }
             }
         }
-        if (step == 2) {
-            val used = slotAreas(slots)
-            val canRound = used + 1 <= LOCK_SLOT_AREAS
-            val canWide = used + 2 <= LOCK_SLOT_AREAS
-            Column(
-                Modifier.align(Alignment.Center).padding(horizontal = 24.dp).fillMaxWidth()
-                    .lockTile(RoundedCornerShape(34.dp)).padding(22.dp),
-            ) {
-                T("Slot Widget", 20)
-                T("Pilih ukuran slot. Widget dipilih setelah slot muncul.", 11, alpha = 0.55f, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
-                    SizeChoice("1 area", false, canRound) { LockWidgetSlotsPrefs.update(context) { addSlot(it, false) ?: it }; step = 0 }
-                    SizeChoice("2 area", true, canWide) { LockWidgetSlotsPrefs.update(context) { addSlot(it, true) ?: it }; step = 0 }
-                }
-                if (!canRound) T("Slot penuh (maksimal 4 area). Hapus slot lewat galerinya.", 11, alpha = 0.55f, modifier = Modifier.padding(top = 14.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun SizeChoice(label: String, wide: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val shape = if (wide) RoundedCornerShape(22.dp) else CircleShape
-    Column(
-        Modifier.alpha(if (enabled) 1f else 0.35f).liquidPress(RoundedCornerShape(20.dp), enabled = enabled, onClick = onClick).padding(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            (if (wide) Modifier.size(132.dp, 64.dp) else Modifier.size(64.dp))
-                .clip(shape).background(Color.White.copy(alpha = 0.12f)).border(2.dp, Color.White.copy(alpha = 0.7f), shape),
-        )
-        Spacer(Modifier.height(8.dp))
-        T(label, 13)
     }
 }
 

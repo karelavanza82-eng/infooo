@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -118,11 +119,21 @@ internal fun LockPresetPicker(
             color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp,
         )
         Spacer(Modifier.height(14.dp))
-        Box(
-            Modifier.width(210.dp).height(54.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))
-                .clickable { onCustomize(presets[pager.currentPage]) },
-            contentAlignment = Alignment.Center,
-        ) { Text(stringResource(R.string.lock_picker_customize), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium) }
+        val context = androidx.compose.ui.platform.LocalContext.current
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.width(210.dp).height(54.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))
+                    .clickable { onCustomize(presets[pager.currentPage]) },
+                contentAlignment = Alignment.Center,
+            ) { Text(stringResource(R.string.lock_picker_customize), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium) }
+            // "+" seperti iOS: pilih foto wallpaper lock screen dari galeri.
+            Box(
+                Modifier.align(Alignment.CenterEnd).padding(end = 24.dp).size(54.dp).clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.14f))
+                    .clickable { WallpaperPickActivity.start(context, WallpaperPickActivity.TARGET_LOCK, true) },
+                contentAlignment = Alignment.Center,
+            ) { Text("+", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Medium) }
+        }
         Spacer(Modifier.height(40.dp))
     }
 }
