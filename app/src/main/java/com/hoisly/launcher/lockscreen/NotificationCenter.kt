@@ -1114,6 +1114,7 @@ private fun NotificationCenterContent(
                         tint = ncClockColor,
                         weight = prefs.clockWeight,
                         silver = lockPrefs.clockLook == "silver",
+                        solid = if (lockPrefs.clockLook == "silver") ncClockColor else Color.Unspecified,
                     )
                 } else {
                     // Same size, thickness and colour as the lock screen (edit mode there changes both).
@@ -1151,6 +1152,7 @@ private fun NotificationCenterContent(
                             weight = ncWeight,
                             stretch = true,
                             silver = prefs.clockLook == "silver",
+                            solid = if (prefs.clockLook == "silver") ncClockColor else Color.Unspecified,
                             klck = true,
                         )
                     }

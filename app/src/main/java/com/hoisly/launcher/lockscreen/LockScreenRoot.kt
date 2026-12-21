@@ -668,9 +668,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 clockStretch.first, clockStretch.second, clockMaxWpx, clockMaxHpx,
             )
             // v135: the variable clock stops growing taller where wdth 30 is reached, so the digits are never squeezed (balanced stems / bars up to the limit).
-            val clockSizeLive = if (isVariableClockFont(clockFontRes) && !stacked && !h3)
-                clockSizeRaw.first to clockSizeRaw.second.coerceIn(clockSizeRaw.first * SfClock.MIN_RATIO, clockSizeRaw.first * varMaxRatio)
-            else clockSizeRaw
+            // Jam kecil-rapat di awal; ditarik ke bawah -> lebar dan tinggi membesar menerus (tanpa lompatan bentuk).
+            val smallH = clockSizeRaw.first * CLOCK_SMALL_WIDTH * SfClock.DEFAULT_RATIO
+            val tallH = clockSizeRaw.first * varMaxRatio
+            val growing = isVariableClockFont(clockFontRes) && !stacked && !h3
+            val clockSizeLive = if (growing) {
+                val u = ((clockStretch.second - 1f) / CLOCK_PULL_RANGE).coerceIn(0f, 1f)
+                val widen = CLOCK_SMALL_WIDTH + (1f - CLOCK_SMALL_WIDTH) * u * u * (3f - 2f * u)
+                clockSizeRaw.first * widen to smallH + (tallH - smallH) * u
+            } else clockSizeRaw
             // Layout size: frozen at the size the drag started with, so nothing is re-laid out or re-rendered per finger move.
             // v133: the variable SF Pro clock is re-fitted (wght / wdth / height) on EVERY finger move, like jam-tarik-sfpro.html, so nothing is frozen.
             // Other fonts keep the old frozen box + scaled preview.
@@ -811,8 +817,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 val clockGap = liveGap ?: prefs.clockGapDp
                 Spacer(Modifier.height(if (clockGap >= 0f) clockGap.dp else systemTop + 5.dp + islandClearance + prefs.clockOffsetY.dp))
                 if (glassLike || stacked || prefs.clockStyle != "preset") {
+                    val compact = prefs.clockCompact && prefs.showDate && !stacked && !h3 && prefs.clockStyle != "minimal"
+                    LaunchedEffect(compact) { if (compact) clockBounds = androidx.compose.ui.geometry.Rect.Zero }
                     if (prefs.showDate) {
-                        LockDate(if (h3) h3DateText else dateText, modifier = Modifier.graphicsLayer {
+                        LockDate(if (h3) h3DateText else if (compact) "$dateText  ${clock.text}" else dateText, modifier = Modifier.graphicsLayer {
                             val t = musicT.value.coerceIn(0f, 1f)
                             alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
                             translationY = -36.dp.toPx() * t - (if (feedGrowPx > 0f) feedGrowPx else 150.dp.toPx()) * spreadValue()
@@ -900,7 +908,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             },
                             tint = lockClockTint(prefs.clockTint),
                         )
-                    } else {
+                    } else if (!compact) {
                         // The slot keeps the old height (so everything below stays where it was) and only grows when the clock does.
                         Box(Modifier.subjectInFront(
                             if (prefs.clockDepth) subjectLayer else null,
@@ -942,7 +950,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 silver = prefs.clockLook == "silver",
                                 klck = true,
                                 // Hoisly 3: flat red digits, nothing of the glass.
-                                solid = if (h3) clockColor else Color.Unspecified,
+                                solid = if (h3 || prefs.clockLook == "silver") clockColor else Color.Unspecified,
                             )
                         }
                         }
@@ -1080,7 +1088,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     onExtraTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = LOCK_H3_WIDGET_COLOR_ID },
                     topInset = 18.dp,
                     onClockTap = { otherPanel = null; depthTileOpen = false; colorPanelOpen = true },
-                    onDateTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = if (h3) LOCK_H3_DATE_COLOR_ID else LOCK_DATE_COLOR_ID },
+                    onDateTap = { depthTileOpen = false; if (prefs.clockCompact && !h3) { otherPanel = null; colorPanelOpen = true } else { colorPanelOpen = false; otherPanel = if (h3) LOCK_H3_DATE_COLOR_ID else LOCK_DATE_COLOR_ID } },
                     onWidgetsTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = LOCK_WIDGET_COLOR_ID },
                     onShortcutsTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = LOCK_SHORTCUT_COLOR_ID },
                     slotRects = if (slotPreset) slotRects else emptyList(),
@@ -1097,17 +1105,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     }) else null,
                     onResizeStart = { resizeStartSize = clockSize; dragBase = clockSize },
                     onResize = { dx, dy ->
-                        val dragged = LockClockLayout.stretchAfterDrag(
+                        liveStretch = if (growing && tallH > smallH) {
+                            // Tinggi kotak mengikuti jari persis; stretch = posisi tarikan antara kecil dan paling panjang.
+                            1f to 1f + CLOCK_PULL_RANGE * ((resizeStartSize.second + dy - smallH) / (tallH - smallH)).coerceIn(0f, 1f)
+                        } else LockClockLayout.stretchAfterDrag(
                             clockFit.first, clockFit.second, resizeStartSize.first, resizeStartSize.second,
                             dx, dy, clockMaxWpx, clockMaxHpx,
                         )
-                        // v136: the variable clock cannot grow taller than width x varMaxRatio. Capping the stored stretch here (not only when drawing)
-                        // removes the dead zone: pulling past the limit no longer piles up, so reversing the finger shrinks the clock at once.
-                        val capY = if (isVariableClockFont(clockFontRes) && !stacked && !h3 && clockFit.second > 0f)
-                            clockFit.first * dragged.first * varMaxRatio / clockFit.second else Float.MAX_VALUE
-                        val floorY = if (isVariableClockFont(clockFontRes) && !stacked && !h3 && clockFit.second > 0f)
-                            clockFit.first * SfClock.MIN_RATIO / clockFit.second else 0f
-                        liveStretch = dragged.first to minOf(maxOf(dragged.second, floorY), capY)
                     },
                     onResizeEnd = {
                         val st = liveStretch
@@ -1150,6 +1154,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     },
                     onClose = { WidgetColors.save(context, clockColorId); colorPanelOpen = false },
                     colorId = clockColorId,
+                    compact = prefs.clockCompact,
+                    onCompact = if (h3 || prefs.clockStyle == "minimal" || !prefs.showDate) null else {
+                        { LockScreenPreferences.update(context) { it.copy(clockCompact = !it.clockCompact) } }
+                    },
                 )
             }
                 if (editMode && otherPanel != null) {
@@ -1171,3 +1179,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     }
 }
 
+/** Lebar jam terkecil, sebagai bagian dari lebar jam penuh (sekitar 58% lebar layar, seperti iOS). */
+private const val CLOCK_SMALL_WIDTH = 0.60f
+
+/** Rentang stretch dari jam terkecil (1) sampai paling panjang (1 + nilai ini). */
+private const val CLOCK_PULL_RANGE = 2f

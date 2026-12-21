@@ -323,7 +323,7 @@ fun GlassClock(
                                         com.hoisly.launcher.ui.glass.glassTone(lum, globalStyle.tintAlpha, glyphTone)
                                         // Kaca: a faint white veil only, so the wallpaper stays visible through the digits.
                                         glyphTone.red = 1f; glyphTone.green = 1f; glyphTone.blue = 1f
-                                        glyphTone.alpha = kacaAlpha(false)
+                                        glyphTone.alpha = 0.25f + 0.75f * kacaAlpha(false) // putih susu seperti kaca iOS; slider tetap berpengaruh
                                     }
                                     val gp = glyphParams
                                     gp.blur = globalStyle.blurStrength
@@ -335,7 +335,7 @@ fun GlassClock(
                                     // HOISLY-CLOCK-BRIGHT-REFLECTION: the same edge reflection, ~2.6x brighter and not forced off by the "edge" glass switch,
                                     // so it stays clear on the digits (it was a faint hairline).
                                     gp.rimStrength = (com.hoisly.launcher.ui.theme.LiquidGlassTokens.HighlightStrength * glyphTone.highlight *
-                                        LiquidClock.edgeGainFor(ClockGlassParams.rim) * 2.6f).coerceAtMost(3.2f)
+                                        LiquidClock.edgeGainFor(ClockGlassParams.rim) * 1.4f).coerceAtMost(1.6f)
                                     gp.lightAngle = glassLight.angle
                                     glyphGlass.draw(this, src, gp)
                                 }
@@ -401,6 +401,23 @@ fun GlassClock(
                 ),
         )
     }
+}
+
+/** Membulatkan halus sudut ujung angka (dikikis [r] lalu dikembangkan lagi dengan sambungan bulat). */
+internal fun softenCorners(path: Path, r: Float): Path {
+    val stroker = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = r * 2f
+        strokeJoin = Paint.Join.ROUND
+    }
+    val ring = Path()
+    stroker.getFillPath(path, ring)
+    val core = Path()
+    if (!core.op(path, ring, Path.Op.DIFFERENCE) || core.isEmpty) return path
+    val grow = Path()
+    stroker.getFillPath(core, grow)
+    val out = Path()
+    return if (out.op(core, grow, Path.Op.UNION)) out else path
 }
 
 /**
@@ -962,7 +979,7 @@ internal fun buildGlassHeight(glyph: Path, w: Int, h: Int, bevelFrac: Float = 0.
             hf[i] = 0.5f + 0.5f * min(dBox, bevel) / bevel
         }
     }
-    repeat(2) { boxBlur1(hf, bw, bh) }
+    repeat(5) { boxBlur1(hf, bw, bh) } // dihaluskan supaya sorot tepi tidak bergerigi
     for (y in 0 until bh) for (x in 0 until bw) {
         out[y * hrb + x] = (hf[y * bw + x] * 255f).roundToInt().coerceIn(0, 255).toByte()
     }

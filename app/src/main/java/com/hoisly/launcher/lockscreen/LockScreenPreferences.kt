@@ -86,6 +86,8 @@ data class LockScreenPreferences(
     val clockWidget: String = LOCK_CLOCK_WIDGET_AUTO,
     /** glass (Liquid Fake preset: see-through frosted digits) or silver (polished silver digits). */
     val clockLook: String = "glass",
+    /** Jam kecil, menyatu dengan tanggal. */
+    val clockCompact: Boolean = false,
     /**
      * Clock size / thickness / position of the preset that is NOT on screen. Hoisly 1 (horizontal clock) and Hoisly 2
      * (stacked clock) each keep their own; switching preset swaps these with the live clock fields (see [switchPreset]).
@@ -265,6 +267,7 @@ data class LockScreenPreferences(
                 lockWidgetKind = p.getString(KEY_WIDGET_KIND, d.lockWidgetKind) ?: d.lockWidgetKind,
                 clockWidget = p.getString(KEY_CLOCK_WIDGET, d.clockWidget) ?: d.clockWidget,
                 clockLook = p.getString(KEY_CLOCK_LOOK, d.clockLook) ?: d.clockLook,
+                clockCompact = p.getBoolean("clock_compact", false),
                 altClockStretchX = p.getFloat(KEY_ALT_STRETCH_X, d.altClockStretchX),
                 altClockStretchY = p.getFloat(KEY_ALT_STRETCH_Y, d.altClockStretchY),
                 altClockWeight = p.getFloat(KEY_ALT_WEIGHT, d.altClockWeight),
@@ -349,6 +352,7 @@ data class LockScreenPreferences(
                 .putString(KEY_WIDGET_KIND, n.lockWidgetKind)
                 .putString(KEY_CLOCK_WIDGET, n.clockWidget)
                 .putString(KEY_CLOCK_LOOK, n.clockLook)
+                .putBoolean("clock_compact", n.clockCompact)
                 .putFloat(KEY_ALT_STRETCH_X, n.altClockStretchX)
                 .putFloat(KEY_ALT_STRETCH_Y, n.altClockStretchY)
                 .putFloat(KEY_ALT_WEIGHT, n.altClockWeight)

@@ -3,6 +3,17 @@ package com.hoisly.launcher.lockscreen
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import com.hoisly.launcher.ui.glass.GlassMode
+import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -98,140 +109,104 @@ internal fun LockClockFontColorPanel(
     colorId: String = LOCK_CLOCK_COLOR_ID,
     /** The "distance from the status bar" slider only exists on the lock screen. */
     showGap: Boolean = true,
+    compact: Boolean = false,
+    /** null = tombol kecilkan jam disembunyikan. */
+    onCompact: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val white = Color.White
     val stored = WidgetColors.text(colorId)
-    var hue by remember { mutableFloatStateOf(hsvOf(stored)[0]) }
-    var sat by remember { mutableFloatStateOf(hsvOf(stored)[1]) }
-    var bright by remember { mutableFloatStateOf(hsvOf(stored)[2]) }
+    var drag by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) { ClockGlassParams.load(context) }
-
-    fun setColor(c: Color?) {
-        // Exactly Color.White means "no colour picked" to the clock, so a picked white stays a hair below it.
-        WidgetColors.set(colorId, true, if (c == Color.White) Color(0xFFFEFEFE) else c)
-    }
-    fun mix() = setColor(Color.hsv(hue.coerceIn(0f, 360f), sat.coerceIn(0f, 1f), bright.coerceIn(0f, 1f)))
-    fun saveColor() = WidgetColors.save(context, colorId)
-
-    LockGlassStyle {
+    fun close() { WidgetColors.save(context, colorId); onClose() }
+    // Liquid glass Hoisly; kadar blur tetap mengikuti setelan Hoisly.
+    val glassStyle = LocalGlassStyle.current
+    CompositionLocalProvider(LocalGlassStyle provides glassStyle.copy(mode = GlassMode.Liquid)) {
     Box(
-        Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onClose() } },
+        Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { close() } },
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 12.dp)
-                .lockTile(RoundedCornerShape(36.dp))
-                .heightIn(max = 430.dp)
-                .verticalScroll(rememberScrollState())
+                .padding(10.dp)
+                .graphicsLayer { translationY = drag }
+                .glass(RoundedCornerShape(36.dp), tint = Color.Black.copy(alpha = 0.22f), profile = GlassProfile.Panel)
                 .pointerInput(Unit) { detectTapGestures { } }
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = { if (drag > 70.dp.toPx()) close() else drag = 0f },
+                        onDragCancel = { drag = 0f },
+                    ) { change, dy -> change.consume(); drag = (drag + dy).coerceAtLeast(0f) }
+                }
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(if (showGap) "Jam" else "Font & Color", color = white, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Atur ulang", color = white.copy(alpha = 0.75f), fontSize = 13.sp,
-                    modifier = Modifier.align(Alignment.CenterEnd).clickable { onReset() }.padding(4.dp),
-                )
-            }
-
-            // Fonts: just the digits "12", each in its own font.
-            // Only the Hoisly clock font is left, so there is nothing to choose: the chooser stays hidden.
-            if (FONT_CHOICES.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FONT_CHOICES.forEach { (id, res) ->
-                    val sel = id == font
-                    val family = remember(res) { FontFamily(Font(res)) }
-                    Box(
-                        Modifier
-                            .width(76.dp)
-                            .height(58.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { onFont(id) }
-                            .then(if (sel) Modifier.border(1.5.dp, white.copy(alpha = 0.75f), RoundedCornerShape(14.dp)) else Modifier),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("12", color = white, fontFamily = family, fontSize = 34.sp)
-                    }
+            Box(Modifier.width(40.dp).height(5.dp).clip(CircleShape).background(white.copy(alpha = 0.45f)))
+            Box(Modifier.fillMaxWidth().height(42.dp), contentAlignment = Alignment.Center) {
+                RoundIcon(Modifier.align(Alignment.CenterStart), false, {}) {
+                    val st = Stroke(1.7.dp.toPx())
+                    drawCircle(white, style = st)
+                    drawOval(white, Offset(size.width * 0.27f, 0f), Size(size.width * 0.46f, size.height), style = st)
+                    drawLine(white, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), st.width)
                 }
-            }
-
-            // Look of the digits: clear liquid glass (Kaca) or the polished silver relief.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("glass" to "Kaca", "silver" to "Silver").forEach { (id, label) ->
-                    val sel = id == look
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(white.copy(alpha = if (sel) 0.22f else 0.08f))
-                            .clickable { onLook(id) }
-                            .then(if (sel) Modifier.border(1.5.dp, white.copy(alpha = 0.75f), RoundedCornerShape(14.dp)) else Modifier),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(label, color = white, fontSize = 14.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
-                    }
-                }
-            }
-
-            // Thickness of the digits.
-            WeightSlider(weight, onWeightChange, onWeightDone)
-
-            // Colours: "Asli" (no tint), ready-made colours, then a free mix.
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (listOf<Color?>(null) + PRESETS).forEach { c ->
-                    val sel = stored == c
-                    Box(
-                        Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .clickable {
-                                setColor(c)
-                                if (c != null) hsvOf(c).let { hue = it[0]; sat = it[1]; bright = it[2] }
-                                saveColor()
-                            }
-                            .then(if (sel) Modifier.border(2.dp, white, CircleShape) else Modifier)
-                            .padding(5.dp)
-                            .clip(CircleShape)
-                            .background(c ?: white.copy(alpha = 0.18f))
-                            .border(1.dp, white.copy(alpha = 0.4f), CircleShape),
-                    )
+                Text("Font & Warna", color = white, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                if (onCompact != null) RoundIcon(Modifier.align(Alignment.CenterEnd), compact, onCompact) {
+                    val h = size.height * 0.38f
+                    val r = CornerRadius(3.dp.toPx())
+                    drawRoundRect(white, Offset(0f, size.height * 0.08f), Size(size.width, h), r)
+                    drawRoundRect(white, Offset(0f, size.height * 0.54f), Size(size.width, h), r)
                 }
             }
             Box(
-                Modifier.fillMaxWidth().height(8.dp).clip(CircleShape)
-                    .background(Brush.horizontalGradient(List(13) { Color.hsv(it * 30f, 0.8f, 1f) })),
-            )
-            GlassParamSlider("Warna", hue / 360f, { hue = it * 360f; mix() }, ::saveColor)
-            GlassParamSlider("Kepekatan", sat, { sat = it; mix() }, ::saveColor)
-            GlassParamSlider("Terang", bright, { bright = it; mix() }, ::saveColor)
-            if (look == "glass") {
-                GlassParamSlider("Transparansi", ClockGlassParams.clarity, { ClockGlassParams.clarity = it }, { ClockGlassParams.save(context) })
+                Modifier.size(84.dp, 64.dp).border(2.dp, white, RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Text("12", color = white, fontFamily = FontFamily(Font(R.font.lock_sf_ui)), fontSize = 38.sp) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("B", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 14.dp))
+                Box(Modifier.weight(1f)) { WeightSlider(weight, onWeightChange, onWeightDone) }
             }
-
-            // Distance of the date + clock block from the top of the screen.
-            if (showGap) Column(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Jarak jam dari status bar", color = white.copy(alpha = 0.85f), fontSize = 13.sp)
-                    Text("${gap.roundToInt()} dp", color = white.copy(alpha = 0.6f), fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                (listOf<Color?>(null) + PRESETS).forEach { c ->
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                // Putih persis berarti "belum memilih warna" bagi jam.
+                                WidgetColors.set(colorId, true, c)
+                                WidgetColors.save(context, colorId)
+                            }
+                            .then(if (stored == c) Modifier.border(2.dp, white, CircleShape) else Modifier)
+                            .padding(4.dp)
+                            .clip(CircleShape)
+                            .background(c ?: white.copy(alpha = 0.18f)),
+                    )
                 }
-                IosSlider(
-                    value = gap.coerceIn(0f, MAX_CLOCK_GAP_DP),
-                    onValueChange = { onGapChange(it.roundToInt().toFloat()) },
-                    onValueChangeFinished = onGapDone,
-                    onValueChangeCancelled = onGapDone,
-                    valueRange = 0f..MAX_CLOCK_GAP_DP,
-                    color = white.copy(alpha = 0.9f),
-                    trackColor = white.copy(alpha = 0.25f),
-                )
+            }
+            Row(Modifier.clip(CircleShape).background(white.copy(alpha = 0.10f)).padding(3.dp)) {
+                listOf("glass" to "Glass", "silver" to "Solid").forEach { (id, label) ->
+                    Box(
+                        Modifier.size(96.dp, 34.dp).clip(CircleShape)
+                            .background(white.copy(alpha = if (id == look) 0.26f else 0f))
+                            .clickable { onLook(id) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(label, color = white, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                }
             }
         }
     }
     }
+}
+
+@Composable
+private fun RoundIcon(modifier: Modifier, active: Boolean, onClick: () -> Unit, icon: DrawScope.() -> Unit) {
+    Box(
+        modifier.size(42.dp).clip(CircleShape).background(Color.White.copy(alpha = if (active) 0.28f else 0.08f)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Canvas(Modifier.size(22.dp), icon) }
 }
 
 /** Thickness slider: the knob moves smoothly, the digits are only rebuilt ~20 times over the whole slider. */

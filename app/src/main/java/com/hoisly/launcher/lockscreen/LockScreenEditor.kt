@@ -304,7 +304,7 @@ internal fun LockEditOverlay(
             frame(widgetsBounds, false)
             frame(shortcutsBounds, false)
             frame(extraBounds, false)
-            frame(clockBounds, true)
+            if (!clockBounds.isEmpty) frame(clockBounds, true)
             if (cancellable) {
                 fun badge(at: Offset, plus: Boolean) {
                     val r = 10.dp.toPx()

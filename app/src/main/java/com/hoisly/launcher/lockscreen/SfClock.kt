@@ -68,9 +68,13 @@ internal object SfClock {
      */
     fun outline(text: String, ratio: Float, weight: Float = 0f): Pair<Path, RectF> {
         val w = weight.coerceIn(-1f, 1f)
-        val other = if (w < 0f) 0 else 2
-        val m = kotlin.math.abs(w)
         val r = ratio.coerceIn(MIN_RATIO, MAX_RATIO)
+        // Ketebalan bawaan seperti iOS: jam kecil tebal (2.2), berangsur ke 1.2 saat dipanjangkan.
+        // Skala: -1 = master tipis, 0 = normal, 1 = bold, di atas 1 = ekstrapolasi.
+        val base = 2.2f // tetap tebal walau ditarik panjang (gaya iOS)
+        val bold = if (w >= 0f) base + 0.4f * w else base + w * (base + 1f)
+        val other = if (bold < 0f) 0 else 2
+        val m = kotlin.math.abs(bold)
         val h = r * 1000f
         var i = 1
         while (i < ratios.size - 1 && ratios[i] < r) i++
@@ -112,6 +116,6 @@ internal object SfClock {
             path.addPath(if (merged.op(glyphPath, Path(), Path.Op.UNION) && !merged.isEmpty) merged else glyphPath)
             x += size(0)
         }
-        return path to RectF(0f, 0f, x, h)
+        return softenCorners(path, 7f) to RectF(0f, 0f, x, h)
     }
 }
