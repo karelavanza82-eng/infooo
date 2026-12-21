@@ -20,6 +20,8 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Build
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -125,7 +127,9 @@ fun GlassClock(
     // v132: the default clock font is SF Pro VARIABLE (like jam-tarik-sfpro.html): pulling the clock changes wght / wdth, see [fitVariableClock].
     val variableClock = isVariableClockFont(fontRes)
     val defaultVariation = if (variableClock) varSettings(VF_WGHT_DEFAULT, VF_WDTH_DEFAULT) else null
-    val outline = remember(text, typeface, weight, ownGlyphs, defaultVariation) { clockOutline(typeface, text, weight, ownGlyphs, defaultVariation) }
+    val outline = remember(text, typeface, weight, ownGlyphs, defaultVariation) {
+        if (variableClock) sfOutline(text, weight, SfClock.DEFAULT_RATIO) else clockOutline(typeface, text, weight, ownGlyphs, defaultVariation)
+    }
     val varCache = remember { VarOutlineCache() }
     val b = brightness.coerceIn(0f, 1f)
     // The same decision the rest of Hoisly uses: Liquid only when asked for AND supported, else Frosted.
@@ -183,7 +187,7 @@ fun GlassClock(
                     }
                     val scaleX: Float
                     val scaleY: Float
-                    if (stretch) {
+                    if (stretch && !variableClock) {
                         scaleX = size.width / bounds.width()
                         scaleY = size.height / bounds.height()
                     } else {
@@ -191,7 +195,7 @@ fun GlassClock(
                         scaleX = uniform
                         scaleY = uniform
                     }
-                    val dx = if (stretch) -bounds.left * scaleX else (size.width - bounds.width() * scaleX) / 2f - bounds.left * scaleX
+                    val dx = if (stretch && !variableClock) -bounds.left * scaleX else (size.width - bounds.width() * scaleX) / 2f - bounds.left * scaleX
                     val dy = -bounds.top * scaleY
                     if (lite && !solidOn && !aod) {
                         val litePath = Path(live.first).apply { transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) }) }.asComposePath()
@@ -610,14 +614,14 @@ private const val CLOCK_THIN_HALF_STROKE = 8f
 //   wdth = the widest value in 30..150 whose ink still fits the box width (binary search); if even that is too wide the ink is squeezed.
 // Here h is taken as 130 * (box aspect / default-instance aspect), so the default 1 x 1 box = t 0.
 // ---------------------------------------------------------------------------------------------------------------
-internal const val VF_WGHT_DEFAULT = 760
+internal const val VF_WGHT_DEFAULT = 604
 internal const val VF_WDTH_DEFAULT = 100f
 private const val VF_H0 = 130f
 private const val VF_H1 = 480f
 private const val VF_FIT = 520f / 528f // html: W - 8 of W 528
 
 // v137: the default clock font is the ORIGINAL Hoisly clock font again (hoisly_lock_clock.otf from v129l), a static font. The SF Pro variable path stays in the code but is switched off.
-internal fun isVariableClockFont(fontRes: Int): Boolean = false
+internal fun isVariableClockFont(fontRes: Int): Boolean = fontRes == R.font.hoisly_lock_clock
 
 /**
  * v136: text used for everything that must NOT change while the time changes: the clock box, the pull limit and the wght curve.
@@ -637,50 +641,10 @@ private fun varInk(p: Paint, text: String, wght: Int, wdth: Float): android.grap
 }
 
 /** Height / width of the ink of [text] in the default instance (wght 760, wdth 100): the "1 x 1" box shape. */
-internal fun variableRefAspect(typeface: android.graphics.Typeface, text: String): Float {
-    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = 1000f }
-    val ref = varInk(p, text, VF_WGHT_DEFAULT, VF_WDTH_DEFAULT)
-    return if (ref.width() <= 0 || ref.height() <= 0) 0.27f else ref.height().toFloat() / ref.width()
-}
+internal fun variableRefAspect(typeface: android.graphics.Typeface, text: String): Float = SfClock.DEFAULT_RATIO
 
-/** Variation (wght, wdth) for [text] drawn in a box of [boxW] x [boxH] px. [a0] = [variableRefAspect]. */
-internal fun fitVariableClock(typeface: android.graphics.Typeface, text: String, boxW: Float, boxH: Float, a0: Float): Pair<Int, Float> {
-    val ratio = (boxH / boxW) / a0
-    val t = ((VF_H0 * ratio - VF_H0) / (VF_H1 - VF_H0)).coerceIn(0f, 1f)
-    val wght = Math.round(760f - 480f * Math.pow(t.toDouble(), 0.8).toFloat())
-    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = 1000f }
-    var lo = 30f
-    var hi = 150f
-    for (i in 0 until 9) {
-        val w = (lo + hi) / 2f
-        val r = varInk(p, text, wght, w)
-        if (r.height() <= 0) break
-        // digits are scaled so their height fills the box: scale = boxH / r.height(); the width must then stay within the box.
-        val widthAtBox = r.width() * (boxH / r.height())
-        if (widthAtBox > boxW * VF_FIT) hi = w else lo = w
-    }
-    return wght to lo
-}
-
-/**
- * v135: the tallest box (as boxH / boxW) the variable clock can fill WITHOUT squeezing the digits sideways. Pulling taller lowers wght and
- * narrows wdth (min 30); once wdth 30 is reached the digits would have to be squashed, which makes stems thinner than the bars. Like iOS,
- * the pull simply stops there ("mentok"): stems and bars keep the proportion the font was drawn with, at every height up to the limit.
- */
-internal fun variableMaxRatio(typeface: android.graphics.Typeface, text: String, a0: Float): Float {
-    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = 1000f }
-    var best = a0
-    for (i in 0..50) {
-        val t = i / 50f
-        val wght = Math.round(760f - 480f * Math.pow(t.toDouble(), 0.8).toFloat())
-        val r = a0 * (1f + t * (VF_H1 - VF_H0) / VF_H0)
-        val ink = varInk(p, text, wght, 30f)
-        if (ink.width() <= 0 || ink.height() <= 0) break
-        val a30 = ink.height().toFloat() / ink.width()
-        if (r <= VF_FIT * 0.985f * a30) best = r else break
-    }
-    return best
-}
+/** The tallest box (boxH / boxW) that still fits without squeezing: the pull stops there. */
+internal fun variableMaxRatio(typeface: android.graphics.Typeface, text: String, a0: Float): Float = SfClock.MAX_RATIO
 
 @Composable
 fun rememberVariableMaxRatio(text: String, fontRes: Int): Float {
@@ -695,19 +659,31 @@ fun rememberVariableMaxRatio(text: String, fontRes: Int): Float {
 internal class VarOutlineCache {
     private var key: List<Any>? = null
     private var value: Pair<Path, RectF>? = null
-    private var refKey: List<Any>? = null
-    private var refA0 = 0.27f
     fun get(typeface: android.graphics.Typeface, text: String, weight: Float, boxW: Float, boxH: Float): Pair<Path, RectF> {
-        val k = listOf(typeface, text, weight, Math.round(boxW), Math.round(boxH))
+        val k = listOf(text, weight, Math.round(boxW), Math.round(boxH))
         val v = value
         if (k == key && v != null) return v
-        val rk = listOf(typeface, text)
-        if (rk != refKey) { refA0 = variableRefAspect(typeface, stableClockText(text)); refKey = rk }
-        val (wght, wdth) = fitVariableClock(typeface, text, boxW, boxH, refA0)
-        val out = clockOutline(typeface, text, weight, false, varSettings(wght, wdth), boxW, boxH)
+        val out = sfOutline(text, weight, boxH / boxW)
         key = k; value = out
         return out
     }
+}
+
+/** [SfClock] outline with the thickness slider applied, like [clockOutline] does for fonts. */
+private fun sfOutline(text: String, weight: Float, ratio: Float): Pair<Path, RectF> {
+    val out = SfClock.outline(text, ratio)
+    val w = weight.coerceIn(-1f, 1f)
+    if (kotlin.math.abs(w) > 0.01f) {
+        val stroker = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = kotlin.math.abs(w) * 2f * if (w > 0f) CLOCK_BOLD_HALF_STROKE else CLOCK_THIN_HALF_STROKE
+            strokeJoin = Paint.Join.ROUND
+        }
+        val ring = Path()
+        stroker.getFillPath(out.first, ring)
+        out.first.op(ring, if (w > 0f) Path.Op.UNION else Path.Op.DIFFERENCE)
+    }
+    return out
 }
 
 /** Fonts whose strokes keep the same thickness when the clock is stretched (the two condensed "tall" fonts). */
@@ -760,7 +736,7 @@ fun rememberClockInk(text: String, fontRes: Int, weight: Float): Pair<Float, Flo
     val ownGlyphs = fontRes == R.font.hoisly_lock_clock && CLOCK_OWN_GLYPHS
     val variation = if (isVariableClockFont(fontRes)) varSettings(VF_WGHT_DEFAULT, VF_WDTH_DEFAULT) else null
     return remember(text, typeface, weight, ownGlyphs, variation) {
-        val bounds = clockOutline(typeface, text, weight, ownGlyphs, variation).second
+        val bounds = if (variation != null) SfClock.outline(text, SfClock.DEFAULT_RATIO).second else clockOutline(typeface, text, weight, ownGlyphs, variation).second
         bounds.width() to bounds.height()
     }
 }
@@ -872,13 +848,27 @@ fun LockDate(
     val selectedFont = remember(fontRes, fontWeight) { FontFamily(Font(fontRes, fontWeight ?: androidx.compose.ui.text.font.FontWeight.Normal)) }
     // The colour picked in the lock-screen edit mode (shared by the lock screen and the Notification Center).
     val picked = if (lockColor) com.hoisly.launcher.ui.widgets.lockInk(colorId) else null
-    Text(
-        text,
-        modifier = modifier,
-        color = picked ?: defaultColor,
-        style = TextStyle(fontFamily = selectedFont, fontSize = fontSize, fontWeight = fontWeight, textAlign = TextAlign.Center),
-        maxLines = 1,
-    )
+    // HOISLY-DATE-TIGHT: the row has a FIXED height taken from the font size. An emoji / sticker falls back to another font with a
+    // taller line box, which used to push the whole clock down. Now the line is trimmed and centred in the fixed row, so the
+    // gap between date and clock is the same with or without stickers.
+    val rowHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (fontSize.toDp().value * 1.25f).dp }
+    androidx.compose.foundation.layout.Box(modifier.height(rowHeight), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        Text(
+            text,
+            modifier = Modifier.wrapContentHeight(align = androidx.compose.ui.Alignment.CenterVertically, unbounded = true),
+            color = picked ?: defaultColor,
+            style = TextStyle(
+                fontFamily = selectedFont, fontSize = fontSize, fontWeight = fontWeight, textAlign = TextAlign.Center,
+                lineHeight = fontSize * 1.2f,
+                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.Both,
+                ),
+            ),
+            maxLines = 1,
+        )
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

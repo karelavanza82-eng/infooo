@@ -319,7 +319,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     }
     DisposableEffect(Unit) {
         LockUiBus.showing.value = true
-        onDispose { LockUiBus.set(0f, 0f); LockUiBus.showing.value = false }
+        onDispose { LockUiBus.set(0f, 0f); LockUiBus.showing.value = false; LockUiBus.editing.value = false }
     }
     LaunchedEffect(exit) {
         val request = exit ?: return@LaunchedEffect
@@ -372,6 +372,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         delay(700)
         stackedSlotOpen = false
     }
+    LaunchedEffect(editMode) { LockUiBus.editing.value = editMode }
     LaunchedEffect(editMode) { if (!editMode) { colorPanelOpen = false; otherPanel = null; depthTileOpen = false; galleryIndex = -1 } }
     // Depth effect: when it is on and there is no cut-out for the current wallpaper (new wallpaper, first time),
     // the wallpaper's subject is cut out automatically.
@@ -641,7 +642,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // 24-hour format with a two-digit hour (01:55), as the lock screen clock already is.
             val klckText = clock.text
             // v136: the SF Pro variable clock is sized from a fixed reference text (all digits 0), so the box and the pull limit do not change with the minute.
-            val sizingText = if (isVariableClockFont(clockFontRes) && !stacked && !h3) stableClockText(klckText) else klckText
+            val sizingText = if (!stacked && !h3) stableClockText(klckText) else klckText
             val clockInk = rememberClockInk(sizingText, clockFontRes, clockWeight)
             val realScreen = rememberRealScreenPx()
             val clockMaxWpx = realScreen.first
@@ -1077,7 +1078,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     shortcutsBounds = shortcutsBounds,
                     extraBounds = h3Bounds,
                     onExtraTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = LOCK_H3_WIDGET_COLOR_ID },
-                    topInset = maxOf(reportedTop, LOCK_TOP_SAFE_DP.dp) + 4.dp,
+                    topInset = 18.dp,
                     onClockTap = { otherPanel = null; depthTileOpen = false; colorPanelOpen = true },
                     onDateTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = if (h3) LOCK_H3_DATE_COLOR_ID else LOCK_DATE_COLOR_ID },
                     onWidgetsTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = LOCK_WIDGET_COLOR_ID },

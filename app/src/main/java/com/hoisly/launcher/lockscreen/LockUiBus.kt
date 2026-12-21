@@ -21,6 +21,9 @@ object LockUiBus {
      */
     val showing = MutableStateFlow(false)
 
+    /** True while the lock-screen EDITOR is open: the editor owns the whole page, so the status bar overlay hides completely. */
+    val editing = MutableStateFlow(false)
+
     fun set(lift: Float, exit: Float) {
         val next = LockUi(lift, exit)
         if (state.value != next) state.value = next

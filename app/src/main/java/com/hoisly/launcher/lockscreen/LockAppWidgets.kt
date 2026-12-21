@@ -66,9 +66,10 @@ private val BundledMarks = mapOf(
 
 /** Bundled logos are always offered; other apps only when installed. TikTok has two package names, so one is shown. */
 internal fun installedWidgetApps(context: Context): List<String> {
+    // Only these four are offered as app widgets: TikTok, Spotify, Twitter (X) and Discord. TikTok has two package names, so one is shown.
     fun has(p: String) = runCatching { context.packageManager.getApplicationInfo(p, 0) }.isSuccess
-    val skip = if (has("com.ss.android.ugc.trill")) "com.zhiliaoapp.musically" else "com.ss.android.ugc.trill"
-    return BundledMarks.keys.filter { it != skip } + WidgetAppCandidates.filter { it !in BundledMarks && has(it) }
+    val tiktok = if (has("com.ss.android.ugc.trill") && !has("com.zhiliaoapp.musically")) "com.ss.android.ugc.trill" else "com.zhiliaoapp.musically"
+    return listOf(tiktok, "com.spotify.music", "com.twitter.android", "com.discord")
 }
 
 /** Halves the picture until close to [target] px, then scales the rest: smooth edges instead of jagged ones. */

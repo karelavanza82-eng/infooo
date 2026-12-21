@@ -96,7 +96,7 @@ internal object LockClockLayout {
         stretchX: Float, stretchY: Float, maxW: Float, maxH: Float,
     ): Pair<Float, Float> {
         val (fitW, fitH) = fit(baseW, baseH, inkW, inkH)
-        return (fitW * stretchX).coerceIn(1f, max(1f, maxW)) to (fitH * stretchY).coerceIn(1f, max(1f, maxH))
+        return fitW.coerceIn(1f, max(1f, maxW)) to (fitH * stretchY).coerceIn(1f, max(1f, maxH))
     }
 
     /**
@@ -108,13 +108,10 @@ internal object LockClockLayout {
         dx: Float, dy: Float, maxW: Float, maxH: Float,
     ): Pair<Float, Float> {
         if (fitW <= 0f || fitH <= 0f) return 1f to 1f
-        val loW = fitW * MIN_CLOCK_STRETCH
-        val hiW = max(loW, min(fitW * MAX_CLOCK_STRETCH, maxW))
         val loH = fitH * MIN_CLOCK_STRETCH
         val hiH = max(loH, min(fitH * MAX_CLOCK_STRETCH, maxH))
-        val w = (startW + 2f * dx).coerceIn(loW, hiW)
         val h = (startH + dy).coerceIn(loH, hiH)
-        return w / fitW to h / fitH
+        return 1f to h / fitH // width is locked: only up / down
     }
 }
 
@@ -350,8 +347,8 @@ internal fun LockEditOverlay(
             Modifier
                 .align(Alignment.TopEnd)
                 .padding(top = topInset, end = 16.dp)
-                .width(92.dp)
-                .height(36.dp)
+                .width(84.dp)
+                .height(34.dp)
                 .glass(CircleShape, profile = GlassProfile.SmallButton)
                 .clickable { onDone() },
             contentAlignment = Alignment.Center,
@@ -363,8 +360,8 @@ internal fun LockEditOverlay(
                 Modifier
                     .align(Alignment.TopStart)
                     .padding(top = topInset, start = 16.dp)
-                    .width(92.dp)
-                    .height(36.dp)
+                    .width(84.dp)
+                    .height(34.dp)
                     .glass(CircleShape, profile = GlassProfile.SmallButton)
                     .clickable {
                         LockScreenPreferences.update(context) { savedPrefs }

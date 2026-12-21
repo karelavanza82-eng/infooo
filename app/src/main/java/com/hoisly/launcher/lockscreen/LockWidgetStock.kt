@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,6 +61,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -254,6 +262,8 @@ internal fun LockSlotsBlock(
     val rects = remember(count) { arrayOfNulls<Rect>(count) }
     fun report(i: Int, r: Rect) { rects[i] = r; if (rects.all { it != null }) onBounds(rects.map { it!! }) }
     val rows = remember(slots, layout) { slotRows(slots, layout) }
+    // Stable identity of each widget (kind + n-th of that kind), so a reorder MOVES the widget (animated) instead of swapping contents.
+    val slotIds = remember(slots) { val seen = HashMap<String, Int>(); slots.map { val n = seen.getOrDefault(it.kind, 0); seen[it.kind] = n + 1; "${it.kind}#$n" } }
     val capacity = if (layout == SlotLayout.GRID2) 2 else LOCK_SLOT_AREAS
     androidx.compose.runtime.key(count) { Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showAdd && (slots.isEmpty() || layout == SlotLayout.GRID2)) AddWidgetBox(Modifier.fillMaxWidth().onGloballyPositioned { report(slots.size, it.boundsInRoot()) })
@@ -263,8 +273,9 @@ internal fun LockSlotsBlock(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { index ->
                     val slot = slots[index]
+                    androidx.compose.runtime.key(slotIds[index]) {
                     Box(
-                        Modifier.weight(slot.width.toFloat()).height(72.dp).onGloballyPositioned {
+                        Modifier.weight(slot.width.toFloat()).height(72.dp).animateSlotMove().onGloballyPositioned {
                             report(index, it.boundsInRoot())
                         },
                         contentAlignment = Alignment.Center,
@@ -287,6 +298,7 @@ internal fun LockSlotsBlock(
                             Box(Modifier.fillMaxWidth(), contentAlignment = if (slot.wide) Alignment.CenterStart else Alignment.Center) { content?.invoke(live) }
                         }
                     }
+                    }
                 }
                 if (layout == SlotLayout.ROW && showAdd) AddWidgetBox(Modifier.weight(free.toFloat()).onGloballyPositioned { report(slots.size, it.boundsInRoot()) })
                 else if (layout == SlotLayout.ROW && spare > 0f) Spacer(Modifier.weight(spare))
@@ -294,6 +306,31 @@ internal fun LockSlotsBlock(
             }
         }
     } }
+}
+
+/**
+ * A widget that changes place (drag-reorder in edit mode, a widget removed next to it) glides to its new spot with a spring
+ * instead of jumping there at once. The layout itself is instant; only a translation that shrinks back to 0 is animated.
+ */
+@Composable
+private fun Modifier.animateSlotMove(): Modifier {
+    val scope = rememberCoroutineScope()
+    val ax = remember { Animatable(0f) }
+    val ay = remember { Animatable(0f) }
+    val last = remember { arrayOfNulls<Offset>(1) }
+    return this
+        .onPlaced { c ->
+            val now = c.positionInParent()
+            val before = last[0]
+            last[0] = now
+            if (before != null && before != now) {
+                val fx = ax.value + (before.x - now.x)
+                val fy = ay.value + (before.y - now.y)
+                scope.launch { ax.snapTo(fx); ax.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 380f)) }
+                scope.launch { ay.snapTo(fy); ay.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 380f)) }
+            }
+        }
+        .graphicsLayer { translationX = ax.value; translationY = ay.value }
 }
 
 @Composable
@@ -726,10 +763,13 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
                     "Widget" to KindList.flatMap { k -> listOfNotNull(k.round?.let { k.id to false }, k.text?.let { k.id to true }) },
                 ).filter { it.second.isNotEmpty() }.map { (title, list) -> title to packRows(list) }
             }
-            Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // HOISLY-FAST-PICKER: a LAZY list. Before, every widget of every section (dozens of live previews) was composed in the
+            // same frame before the sheet could appear, which looked like a crash. Now only the rows on screen are built.
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 540.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 sections.forEach { (title, rows) ->
-                    T(title, 13, modifier = Modifier.padding(top = 6.dp))
-                    rows.forEach { row ->
+                    item(key = "h_$title") { T(title, 13, modifier = Modifier.padding(top = 6.dp)) }
+                    items(rows.size, key = { "r_${title}_$it" }) { ri ->
+                        val row = rows[ri]
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { (id, wide) ->
                                 val span = if (wide) 2 else 1
@@ -765,13 +805,13 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
                         }
                     }
                 }
-                Column {
+                item(key = "perm") { Column {
                     T("Keterangan izin", 12)
                     T("Activity: izin aktivitas fisik", 11, alpha = 0.55f)
                     T("Calendar: izin kalender", 11, alpha = 0.55f)
                     T("Cuaca, UV, udara, matahari: lokasi / kota", 11, alpha = 0.55f)
-                }
-                T(
+                } }
+                item(key = "smith") { T(
                     "Buat widget Smith baru", 13,
                     modifier = Modifier.liquidPress(RoundedCornerShape(50)) {
                         runCatching {
@@ -782,8 +822,8 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
                             )
                         }
                     }.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 7.dp),
-                )
-                Spacer(Modifier.height(8.dp))
+                ) }
+                item(key = "end") { Spacer(Modifier.height(8.dp)) }
             }
         }
     }

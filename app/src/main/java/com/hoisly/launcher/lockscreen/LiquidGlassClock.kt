@@ -72,16 +72,30 @@ internal object LiquidClock {
      */
     fun outline(typeface: android.graphics.Typeface, text: String, weight: Float, variation: String? = null, boxW: Float = 0f, boxH: Float = 0f): Pair<Path, RectF> {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = 1000f; if (variation != null) fontVariationSettings = variation }
-        val digits = Path()
-        val colonX = ArrayList<Float>()
-        var x = 0f
-        for (ch in text) {
-            val s = ch.toString()
-            val adv = paint.measureText(s)
-            if (ch == ':') colonX += x + adv / 2f
-            else Path().also { paint.getTextPath(s, 0, 1, x, 0f, it); digits.addPath(it) }
-            x += adv
+        // HOISLY-CLOCK-STABLE: every digit sits in a cell of the SAME width (the widest digit), and the ink box used for scaling
+        // is always the one of the reference text "00:00". So "15:13" and "11:11" are drawn in exactly the same box: the
+        // margins to the screen edge and the digit positions never change when the minute changes.
+        var cell = 0f
+        for (d in '0'..'9') cell = maxOf(cell, paint.measureText(d.toString()))
+        val tabular = text.contains(':') && cell > 0f
+        fun build(src: String, colons: ArrayList<Float>?): Path {
+            val path = Path()
+            var px = 0f
+            for (ch in src) {
+                val s = ch.toString()
+                val adv = paint.measureText(s)
+                if (ch == ':') { colons?.add(px + adv / 2f); px += adv }
+                else {
+                    val off = if (tabular && ch.isDigit()) (cell - adv) / 2f else 0f
+                    Path().also { paint.getTextPath(s, 0, 1, px + off, 0f, it); path.addPath(it) }
+                    px += if (tabular && ch.isDigit()) cell else adv
+                }
+            }
+            return path
         }
+        val colonX = ArrayList<Float>()
+        val digits = build(text, colonX)
+        val refDigits = if (tabular) build(stableClockText(text), null) else digits
         val w = weight.coerceIn(-1f, 1f)
         if (kotlin.math.abs(w) > 0.01f) {
             val half = if (w > 0f) w * CLOCK_BOLD_HALF_STROKE else -w * CLOCK_THIN_HALF_STROKE
@@ -91,13 +105,15 @@ internal object LiquidClock {
                 strokeJoin = Paint.Join.ROUND
                 strokeCap = Paint.Cap.ROUND
             }
-            val ring = Path()
-            stroker.getFillPath(digits, ring)
-            digits.op(ring, if (w > 0f) Path.Op.UNION else Path.Op.DIFFERENCE)
+            for (pth in if (tabular) listOf(digits, refDigits) else listOf(digits)) {
+                val ring = Path()
+                stroker.getFillPath(pth, ring)
+                pth.op(ring, if (w > 0f) Path.Op.UNION else Path.Op.DIFFERENCE)
+            }
         }
         val db = RectF()
         @Suppress("DEPRECATION")
-        digits.computeBounds(db, true)
+        refDigits.computeBounds(db, true)
         // Stem (left side of the 0) and top bar of the same font instance, in font units.
         val (stem, bar) = zeroMetrics(paint)
         var out = Path(digits)
@@ -134,6 +150,7 @@ internal object LiquidClock {
         val bounds = RectF()
         @Suppress("DEPRECATION")
         out.computeBounds(bounds, true)
+        if (tabular) bounds.set(db.left, db.top, db.right, db.bottom)
         return out to bounds
     }
 

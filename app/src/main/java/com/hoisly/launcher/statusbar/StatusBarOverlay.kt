@@ -121,6 +121,10 @@ class StatusBarOverlay(
             scope.launch {
                 LockUiBus.showing.collect { updateVisibility() }
             },
+            // Lock-screen editor open: the editor covers the full page, no status bar on top of it.
+            scope.launch {
+                LockUiBus.editing.collect { updateVisibility() }
+            },
         )
     }
 
@@ -245,7 +249,7 @@ class StatusBarOverlay(
             (!landscape || !prefs.hideInLandscape || landscapeGestureActive)
         val aod = LockScreenPreferences.aodActive
         v.lockMode = (keyguardState || LockUiBus.showing.value) && screenOnState && !aod
-        val target = if (show && !aod) View.VISIBLE else View.INVISIBLE
+        val target = if (show && !aod && !LockUiBus.editing.value) View.VISIBLE else View.INVISIBLE
         if (v.visibility != target) v.visibility = target
         SystemIconHider.apply(service, hide = aod || prefs.hideSystemIcons || (landscape && prefs.hideInLandscape))
     }
