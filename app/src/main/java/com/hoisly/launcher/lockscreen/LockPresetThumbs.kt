@@ -70,7 +70,7 @@ internal fun LockPresetThumb(
         else if (preset == LockPreset.HOISLY_2) h * 0.062f + k * p.clockOffsetY else if (preset == LockPreset.IOS_GLASS && p.clockGapDp >= 0f) k * p.clockGapDp else h * 0.062f
         if (p.showDate && preset != LockPreset.HOISLY_3) Text(
             dateText, color = Color.White.copy(alpha = 0.74f), maxLines = 1,
-            style = TextStyle(fontFamily = remember { androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.ios_bold_tann)) }, fontSize = with(LocalDensity.current) { (w * 0.05f).toSp() }, textAlign = TextAlign.Center),
+            style = TextStyle(fontFamily = remember { androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.sfui_text_bold)) }, fontSize = with(LocalDensity.current) { (w * 0.05f).toSp() }, textAlign = TextAlign.Center),
             modifier = Modifier.fillMaxWidth().offset(y = dateY),
         )
         // The widgets of THIS preset, with live data: the same slots and the same drawing the real lock screen uses.

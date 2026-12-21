@@ -842,6 +842,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 .width(screenWidthDp * Hoisly2Layout.SLOTS_WIDTH)
                                 .graphicsLayer { alpha = 1f - musicT.value.coerceIn(0f, 1f) },
                             layout = SlotLayout.GRID2,
+                            onOpenApp = { p -> if (actions.openApp(p)) requestUnlock() },
                         )
                         }
                     } else if (!h3 && prefs.clockStyle == "minimal") {
@@ -925,6 +926,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
                             },
                             layout = SlotLayout.ROW,
+                            onOpenApp = { p -> if (actions.openApp(p)) requestUnlock() },
                         )
                     }
                 } else {

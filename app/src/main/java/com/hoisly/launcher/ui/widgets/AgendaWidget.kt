@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.TextUnit
  * colour bar, its title and its time. Events are read from the phone calendar by itself.
  */
 
-private val SfBold = FontFamily(Font(R.font.ios_bold_tann, FontWeight.Bold))
+private val SfBold = FontFamily(Font(R.font.sfui_text_bold, FontWeight.Bold))
 private val SfRegular = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi
 private val WeekdayRed = Color(0xFFFF453A)
 private const val AGENDA_DAYS = 45

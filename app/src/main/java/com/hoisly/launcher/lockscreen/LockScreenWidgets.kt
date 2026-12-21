@@ -80,12 +80,12 @@ import com.hoisly.launcher.ui.widgets.WidgetColors
 import kotlinx.coroutines.delay
 
 /** Inter Bold — the music widget font of the KLCK preset. */
-private val InterBold = FontFamily(Font(R.font.ios_bold_tann, FontWeight.Bold))
+private val InterBold = FontFamily(Font(R.font.sfui_text_bold, FontWeight.Bold))
 
 /** SF (San Francisco) text faces: the lock-screen accessory widgets on iOS are set in SF, not in Roboto/Inter. */
-internal val LockSfBold = FontFamily(Font(R.font.ios_bold_tann, FontWeight.Bold))
-internal val LockSfMedium = FontFamily(Font(R.font.ios_bold_tann, FontWeight.Bold))
-private val LockSfRegular = FontFamily(Font(R.font.ios_bold_tann, FontWeight.Bold))
+internal val LockSfBold = FontFamily(Font(R.font.sfui_text_bold, FontWeight.Bold))
+internal val LockSfMedium = FontFamily(Font(R.font.sfui_text_bold, FontWeight.Bold))
+private val LockSfRegular = FontFamily(Font(R.font.sfui_text_bold, FontWeight.Bold))
 
 /** The iPhone silhouette used by the iOS "Batteries" widget (rounded body + Dynamic Island), drawn as vectors. */
 @Composable
@@ -303,7 +303,7 @@ fun LockBottomControls(
     center: @Composable () -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (showWidgetSlots) LockWidgetSlots(editing, onSlotsBounds, Modifier.padding(horizontal = 22.dp))
+        if (showWidgetSlots) LockWidgetSlots(editing, onSlotsBounds, Modifier.padding(horizontal = 22.dp), onOpenApp = onOpenApp)
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundGlassButton(R.drawable.lock_ic_flashlight, lit = torchOn, onClick = onTorch)

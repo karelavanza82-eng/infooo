@@ -1,5 +1,7 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.requiredWidth
 import android.app.AlarmManager
 import android.content.Context
 import android.text.format.DateFormat
@@ -224,7 +226,7 @@ internal fun slotRows(slots: List<LockSlot>, layout: SlotLayout): List<List<Int>
  * The rectangles of the slots are reported so the edit overlay can open the gallery when one is tapped.
  */
 @Composable
-internal fun LockWidgetSlots(editing: Boolean, onBounds: (List<Rect>) -> Unit, modifier: Modifier = Modifier, layout: SlotLayout = SlotLayout.ROW) {
+internal fun LockWidgetSlots(editing: Boolean, onBounds: (List<Rect>) -> Unit, modifier: Modifier = Modifier, layout: SlotLayout = SlotLayout.ROW, onOpenApp: (List<String>) -> Unit = {}) {
     val context = LocalContext.current
     remember(context) { LockWidgetSlotsPrefs.init(context) }
     val slots by LockWidgetSlotsPrefs.state.collectAsState()
@@ -233,14 +235,14 @@ internal fun LockWidgetSlots(editing: Boolean, onBounds: (List<Rect>) -> Unit, m
     remember(context) { SmithStore.init(context) }
     val smithDesigns by SmithStore.designs.collectAsState()
     val live = rememberLockLive(remember(slots, smithDesigns) { lockLiveKinds(context, slots) })
-    LockSlotsBlock(slots, live, layout, editing, onBounds, modifier)
+    LockSlotsBlock(slots, live, layout, editing, onBounds, modifier, onOpenApp)
 }
 
 /** The slots drawn with live data. Also used by the preset previews, so they show exactly what the lock screen shows. */
 @Composable
 internal fun LockSlotsBlock(
     slots: List<LockSlot>, live: LockLive, layout: SlotLayout, editing: Boolean,
-    onBounds: (List<Rect>) -> Unit, modifier: Modifier = Modifier,
+    onBounds: (List<Rect>) -> Unit, modifier: Modifier = Modifier, onOpenApp: (List<String>) -> Unit = {},
 ) {
     if (slots.isEmpty()) return
     val blockContext = LocalContext.current
@@ -272,6 +274,9 @@ internal fun LockSlotsBlock(
                                 smith, live,
                                 if (slot.wide) Modifier.fillMaxWidth().height(SMITH_HEIGHT_DP.dp) else Modifier.size(SMITH_ROUND_DP.dp),
                             )
+                        } else if (isAppKind(slot.kind)) {
+                            val pkg = slot.kind.removePrefix(APP_KIND)
+                            Box(if (editing) Modifier else Modifier.clip(CircleShape).clickable { onOpenApp(listOf(pkg)) }) { LockAppGlyph(pkg) }
                         } else if (kind == null) {
                             if (editing) EmptySlot(slot.wide)
                         } else {
@@ -308,7 +313,7 @@ private fun EmptySlot(wide: Boolean) {
  * The project has no SF UI SemiBold file yet, so SF UI Text Bold is registered as SemiBold here. When a real
  * `sf_ui_semibold.ttf` is added to res/font, change only this line to R.font.sf_ui_semibold.
  */
-private val StockFont = FontFamily(Font(R.font.ios_bold_tann, FontWeight.Bold))
+private val StockFont = FontFamily(Font(R.font.sfui_text_bold, FontWeight.Bold))
 
 /** Text size multiplier: big for the wide text widgets, a bit smaller inside the round ones (set by [Round]). */
 private val LocalStockScale = androidx.compose.runtime.compositionLocalOf { 1.3f }
@@ -634,6 +639,7 @@ private val Kinds: Map<String, Kind> = KindList.associateBy { it.id }
 
 internal fun kindFits(kind: String, wide: Boolean): Boolean {
     if (isSmithKind(kind)) return smithKindFits(kind, wide)
+    if (isAppKind(kind)) return !wide
     val k = Kinds[kind] ?: return false
     return if (wide) k.text != null else k.round != null
 }
@@ -670,10 +676,7 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
                 T("Widget", 22, modifier = Modifier.weight(1f))
                 T("Tutup", 14, modifier = Modifier.liquidPress(RoundedCornerShape(50)) { onClose() }.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 16.dp, vertical = 8.dp))
             }
-            T(
-                if (slot.wide) "Slot teks (2 area). Pilih widget; tampilannya mengikuti keadaan sebenarnya." else "Slot bulat (1 area). Pilih widget; tampilannya mengikuti keadaan sebenarnya.",
-                11, alpha = 0.55f, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-            )
+            T("Semua widget jadi satu. Ukuran slot otomatis mengikuti pilihanmu.", 11, alpha = 0.55f, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
                 if (slot.kind.isNotEmpty()) {
                     T("Kosongkan", 13, modifier = Modifier.liquidPress(RoundedCornerShape(50)) {
@@ -685,49 +688,63 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
                     onClose()
                 }.clip(RoundedCornerShape(50)).background(Color(0x55FF453A)).padding(horizontal = 14.dp, vertical = 7.dp))
             }
-            Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState())) {
-                // v138 Smith: the widgets the user designed (same size as this slot), then a shortcut to make a new one.
-                Section("Smith (buatanmu)", "Widget bebas: teks, emoji, cincin, bar, bentuk, gambar. Dibuat di Pengaturan > Lock Screen > Smith.") {
-                    Column(Modifier.padding(bottom = 10.dp)) {
-                        smithDesigns.filter { it.wide == slot.wide }.forEach { d ->
-                            Box(
-                                Modifier.padding(bottom = 8.dp)
-                                    .liquidPress(RoundedCornerShape(16.dp)) {
-                                        LockWidgetSlotsPrefs.update(context) { setSlotKind(it, index, d.id) }
-                                        onClose()
-                                    }.padding(2.dp),
+            val apps = remember { installedWidgetApps(context) }
+            val sample = remember { LockLive.sample() }
+            // Every widget in one list: (id, is wide). Picking one also resizes the slot when the 4 areas allow it.
+            val entries = remember(smithDesigns, apps) {
+                apps.map { APP_KIND + it to false } +
+                    smithDesigns.map { it.id to it.wide } +
+                    KindList.flatMap { k -> listOfNotNull(k.round?.let { k.id to false }, k.text?.let { k.id to true }) }
+            }
+            Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                entries.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { (id, wide) ->
+                            val fits = slotAreas(slots) - slot.width + (if (wide) 2 else 1) <= LOCK_SLOT_AREAS
+                            BoxWithConstraints(
+                                Modifier.weight(1f).height(84.dp).graphicsLayer { alpha = if (fits) 1f else 0.3f }
+                                    .liquidPress(RoundedCornerShape(18.dp)) {
+                                        if (fits) {
+                                            LockWidgetSlotsPrefs.update(context) { list -> list.mapIndexed { i, v -> if (i == index) LockSlot(wide, id) else v } }
+                                            onClose()
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center,
                             ) {
-                                SmithWidgetView(
-                                    d, LockLive.sample(),
-                                    if (slot.wide) Modifier.fillMaxWidth().height(SMITH_HEIGHT_DP.dp) else Modifier.size(SMITH_ROUND_DP.dp),
-                                )
-                            }
-                        }
-                        if (smithDesigns.none { it.wide == slot.wide }) T("Belum ada widget Smith ukuran ini.", 11, alpha = 0.55f, modifier = Modifier.padding(bottom = 8.dp))
-                        T(
-                            "Buat widget Smith baru", 13,
-                            modifier = Modifier.liquidPress(RoundedCornerShape(50)) {
-                                runCatching {
-                                    context.startActivity(
-                                        android.content.Intent(context, com.hoisly.launcher.SettingsActivity::class.java)
-                                            .putExtra(com.hoisly.launcher.SettingsActivity.EXTRA_ROUTE, com.hoisly.launcher.SettingsActivity.ROUTE_SMITH)
-                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                                    )
+                                val fit = if (wide) Modifier.requiredWidth(200.dp).graphicsLayer {
+                                    val k = (maxWidth / 200.dp).coerceAtMost(1f); scaleX = k; scaleY = k
+                                } else Modifier
+                                val smith = smithDesigns.firstOrNull { it.id == id }
+                                Box(fit, contentAlignment = Alignment.Center) {
+                                    when {
+                                        isAppKind(id) -> LockAppGlyph(id.removePrefix(APP_KIND))
+                                        smith != null -> SmithWidgetView(smith, sample, if (wide) Modifier.fillMaxWidth().height(SMITH_HEIGHT_DP.dp) else Modifier.size(SMITH_ROUND_DP.dp))
+                                        else -> (if (wide) Kinds[id]?.text else Kinds[id]?.round)?.invoke(sample)
+                                    }
                                 }
-                            }.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 7.dp),
-                        )
-                    }
-                }
-                KindList.filter { kindFits(it.id, slot.wide) }.forEach { kind ->
-                    Section(kind.title, kind.note) {
-                        Row(Modifier.padding(bottom = 10.dp)) {
-                            PickItem(kind, slot.wide) { id ->
-                                LockWidgetSlotsPrefs.update(context) { setSlotKind(it, index, id) }
-                                onClose()
                             }
                         }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
+                Column {
+                    T("Keterangan izin", 12)
+                    T("Activity: izin aktivitas fisik", 11, alpha = 0.55f)
+                    T("Calendar: izin kalender", 11, alpha = 0.55f)
+                    T("Cuaca, UV, udara, matahari: lokasi / kota", 11, alpha = 0.55f)
+                }
+                T(
+                    "Buat widget Smith baru", 13,
+                    modifier = Modifier.liquidPress(RoundedCornerShape(50)) {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(context, com.hoisly.launcher.SettingsActivity::class.java)
+                                    .putExtra(com.hoisly.launcher.SettingsActivity.EXTRA_ROUTE, com.hoisly.launcher.SettingsActivity.ROUTE_SMITH)
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    }.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 7.dp),
+                )
                 Spacer(Modifier.height(8.dp))
             }
         }

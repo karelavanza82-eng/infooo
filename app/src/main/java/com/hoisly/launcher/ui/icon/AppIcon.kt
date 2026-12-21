@@ -158,6 +158,8 @@ fun IconLabel(text: String, scale: Float = LocalSettingsState.current.labelScale
 
 fun iconLabelStyle(scale: Float): TextStyle = TextStyle(
     color = Tokens.TextPrimary,
+    fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi,
+    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
     fontSize = Tokens.LabelSize * scale,
     textAlign = TextAlign.Center,
     shadow = Shadow(Color.Black.copy(alpha = 0.4f), Offset(0f, 1f), 4f),

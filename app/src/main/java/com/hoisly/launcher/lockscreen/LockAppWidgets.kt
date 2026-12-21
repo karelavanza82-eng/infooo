@@ -1,0 +1,131 @@
+package com.hoisly.launcher.lockscreen
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
+import android.os.Build
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.hoisly.launcher.R
+import kotlin.math.abs
+
+internal const val APP_KIND = "app."
+
+internal fun isAppKind(kind: String) = kind.startsWith(APP_KIND)
+
+private val WidgetAppCandidates = listOf(
+    "com.spotify.music", "com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.instagram.android",
+    "com.whatsapp", "com.google.android.youtube", "com.facebook.katana", "org.telegram.messenger",
+    "com.pinterest", "com.twitter.android", "com.snapchat.android", "com.discord",
+    "com.netflix.mediaclient", "com.google.android.gm", "com.google.android.apps.maps", "com.android.chrome",
+    "com.facebook.orca", "jp.naver.line.android", "com.shopee.id", "com.tokopedia.tkpd",
+    "com.gojek.app", "com.google.android.apps.youtube.music", "com.instagram.barcelona", "com.mobile.legends",
+)
+
+private val BundledMarks = mapOf(
+    "com.spotify.music" to R.drawable.lock_ic_spotify,
+    "com.zhiliaoapp.musically" to R.drawable.lock_ic_tiktok,
+    "com.ss.android.ugc.trill" to R.drawable.lock_ic_tiktok,
+    "com.instagram.android" to R.drawable.lock_app_instagram,
+    "com.google.android.youtube" to R.drawable.lock_app_youtube,
+    "com.facebook.katana" to R.drawable.lock_app_facebook,
+    "org.telegram.messenger" to R.drawable.lock_app_telegram,
+    "com.facebook.orca" to R.drawable.lock_app_messenger,
+    "com.twitter.android" to R.drawable.lock_app_x,
+    "com.instagram.barcelona" to R.drawable.lock_app_threads,
+    "com.discord" to R.drawable.lock_app_discord,
+    "com.google.android.apps.youtube.music" to R.drawable.lock_app_ytmusic,
+    "com.google.android.gm" to R.drawable.lock_app_gmail,
+    "com.android.chrome" to R.drawable.lock_app_chrome,
+    "com.reddit.frontpage" to R.drawable.lock_app_reddit,
+    "com.google.android.apps.photos" to R.drawable.lock_app_photos,
+    "com.google.android.apps.docs" to R.drawable.lock_app_drive,
+    "com.google.android.apps.translate" to R.drawable.lock_app_translate,
+    "com.google.android.apps.bard" to R.drawable.lock_app_gemini,
+    "com.dropbox.android" to R.drawable.lock_app_dropbox,
+)
+
+/** Bundled logos are always offered; other apps only when installed. TikTok has two package names, so one is shown. */
+internal fun installedWidgetApps(context: Context): List<String> {
+    fun has(p: String) = runCatching { context.packageManager.getApplicationInfo(p, 0) }.isSuccess
+    val skip = if (has("com.ss.android.ugc.trill")) "com.zhiliaoapp.musically" else "com.ss.android.ugc.trill"
+    return BundledMarks.keys.filter { it != skip } + WidgetAppCandidates.filter { it !in BundledMarks && has(it) }
+}
+
+private fun render(d: Drawable, size: Int, layer: Boolean): Bitmap {
+    val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    // Adaptive layers are 108 units with only the middle 72 visible.
+    val o = if (layer) size / 4 else 0
+    d.setBounds(-o, -o, size + o, size + o)
+    d.draw(Canvas(b))
+    return b
+}
+
+/** The app's mark without its background: monochrome layer, else the foreground, else the background colour keyed out. */
+private fun appMark(context: Context, pkg: String, size: Int = 144): Bitmap? = runCatching {
+    val icon = context.packageManager.getApplicationIcon(pkg)
+    val adaptive = icon as? AdaptiveIconDrawable
+    if (Build.VERSION.SDK_INT >= 33) adaptive?.monochrome?.let { return@runCatching render(it, size, true) }
+    adaptive?.foreground?.let { fg ->
+        val b = render(fg, size, true)
+        val px = IntArray(size * size).also { b.getPixels(it, 0, size, 0, 0, size, size) }
+        val solid = px.count { (it ushr 24) > 128 }
+        if (solid > px.size / 50 && solid < px.size * 6 / 10) return@runCatching b
+    }
+    val b = render(icon, size, false)
+    val px = IntArray(size * size).also { b.getPixels(it, 0, size, 0, 0, size, size) }
+    val bg = px[size * (size / 8) + size / 2]
+    for (i in px.indices) {
+        val c = px[i]
+        val diff = abs((c shr 16 and 255) - (bg shr 16 and 255)) + abs((c shr 8 and 255) - (bg shr 8 and 255)) + abs((c and 255) - (bg and 255))
+        val a = minOf(c ushr 24, ((diff - 40) * 3).coerceIn(0, 255))
+        px[i] = (a shl 24) or 0xFFFFFF
+    }
+    b.setPixels(px, 0, size, 0, 0, size, size)
+    b
+}.getOrNull()
+
+/** One app logo, one colour (the same white as the text widgets), no disc and no background. */
+@Composable
+internal fun LockAppGlyph(pkg: String) {
+    val context = LocalContext.current
+    val tint = ColorFilter.tint(Color.White)
+    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+        val asset = BundledMarks[pkg]
+        if (asset != null) Image(painterResource(asset), null, Modifier.size(46.dp), colorFilter = tint)
+        else remember(pkg) { appMark(context, pkg)?.asImageBitmap() }?.let { Image(it, null, Modifier.size(50.dp), colorFilter = tint) }
+    }
+}
+
+private val SilverPaint = Paint().apply {
+    // Grey scale lifted into the bright range: every colour (emoji too) becomes one silver, details stay readable.
+    val row = floatArrayOf(0.135f, 0.265f, 0.05f, 0f, 140f)
+    colorFilter = ColorFilter.colorMatrix(ColorMatrix(row + row + row + floatArrayOf(0f, 0f, 0f, 1f, 0f)))
+}
+
+internal fun Modifier.silverTone(): Modifier = drawWithContent {
+    drawIntoCanvas { canvas ->
+        canvas.saveLayer(Rect(Offset(-size.width, -size.height), androidx.compose.ui.geometry.Size(size.width * 3, size.height * 3)), SilverPaint)
+        drawContent()
+        canvas.restore()
+    }
+}

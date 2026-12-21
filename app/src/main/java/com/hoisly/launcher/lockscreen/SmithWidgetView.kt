@@ -46,7 +46,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private val SmithHoislyFont = FontFamily(Font(R.font.ios_bold_tann, FontWeight.Bold))
+private val SmithHoislyFont = FontFamily(Font(R.font.sfui_text_bold, FontWeight.Bold))
 
 internal fun smithFontFamily(style: Int): FontFamily = when (style) {
     1 -> com.hoisly.launcher.ui.theme.HoislyFonts.SfUi
@@ -78,6 +78,7 @@ internal fun SmithWidgetView(
                     .background(smithColor(design.bgColor).copy(alpha = design.bgAlpha.coerceIn(0f, 1f))),
             )
         }
+        Box(Modifier.fillMaxSize().silverTone()) {
         design.elements.forEach { e ->
             val selected = highlight != null && e.id == highlight
             Box(
@@ -104,6 +105,7 @@ internal fun SmithWidgetView(
                     }
                 }
             }
+        }
         }
     }
 }
