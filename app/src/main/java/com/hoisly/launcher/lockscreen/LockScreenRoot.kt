@@ -360,6 +360,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     // While the corner handle is held the clock is only scaled on the GPU (cheap, smooth); the glass relief is rebuilt once on release.
     var dragBase by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     var resizeStartSize by remember { mutableStateOf(0f to 0f) }
+    var snapJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     LaunchedEffect(prefs.clockStretchX, prefs.clockStretchY) { liveStretch = null }
     LaunchedEffect(prefs.clockWeight) { liveWeight = null }
     LaunchedEffect(prefs.clockGapDp) { liveGap = null }
@@ -662,20 +663,18 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val fitInkW = if (stacked || h3) clockBaseWpx else clockInk.first
             val fitInkH = if (stacked || h3) clockBaseHpx else clockInk.second
             val clockFit = LockClockLayout.fit(clockBaseWpx, clockBaseHpx, fitInkW, fitInkH)
-            val varMaxRatio = rememberVariableMaxRatio(sizingText, clockFontRes)
             val clockSizeRaw = LockClockLayout.size(
                 clockBaseWpx, clockBaseHpx, fitInkW, fitInkH,
                 clockStretch.first, clockStretch.second, clockMaxWpx, clockMaxHpx,
             )
-            // v135: the variable clock stops growing taller where wdth 30 is reached, so the digits are never squeezed (balanced stems / bars up to the limit).
-            // Jam kecil-rapat di awal; ditarik ke bawah -> lebar dan tinggi membesar menerus (tanpa lompatan bentuk).
-            val smallH = clockSizeRaw.first * CLOCK_SMALL_WIDTH * SfClock.DEFAULT_RATIO
-            val tallH = clockSizeRaw.first * varMaxRatio
+            // Lebar jam TETAP; tarikan hanya menambah tinggi ke bawah. Kecil = SF UI Bold, panjang = angka Hoisly (lihat HoislyMorph).
             val growing = isVariableClockFont(clockFontRes) && !stacked && !h3
+            val morphW = realScreen.first * CLOCK_MORPH_WIDTH
+            val smallH = morphW * clockInk.second / clockInk.first
+            val tallH = maxOf(smallH, minOf(clockMaxHpx, morphW * CLOCK_TALL_RATIO))
             val clockSizeLive = if (growing) {
                 val u = ((clockStretch.second - 1f) / CLOCK_PULL_RANGE).coerceIn(0f, 1f)
-                val widen = CLOCK_SMALL_WIDTH + (1f - CLOCK_SMALL_WIDTH) * u * u * (3f - 2f * u)
-                clockSizeRaw.first * widen to smallH + (tallH - smallH) * u
+                morphW to smallH + (tallH - smallH) * u
             } else clockSizeRaw
             // Layout size: frozen at the size the drag started with, so nothing is re-laid out or re-rendered per finger move.
             // v133: the variable SF Pro clock is re-fitted (wght / wdth / height) on EVERY finger move, like jam-tarik-sfpro.html, so nothing is frozen.
@@ -1102,7 +1101,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             },
                         )
                     }) else null,
-                    onResizeStart = { resizeStartSize = clockSize; dragBase = clockSize },
+                    onResizeStart = { snapJob?.cancel(); resizeStartSize = clockSize; dragBase = clockSize },
                     onResize = { dx, dy ->
                         liveStretch = if (growing && tallH > smallH) {
                             // Tinggi kotak mengikuti jari persis; stretch = posisi tarikan antara kecil dan paling panjang.
@@ -1114,8 +1113,27 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     },
                     onResizeEnd = {
                         val st = liveStretch
-                        if (st != null) LockScreenPreferences.update(context) { it.copy(clockStretchX = st.first, clockStretchY = st.second) }
-                        dragBase = null
+                        if (st == null) {
+                            dragBase = null
+                        } else {
+                            // Dilepas di tengah transisi: meluncur ke bentuk bersih terdekat (kecil, atau angka Hoisly utuh).
+                            var target = st.second
+                            if (growing && tallH > smallH) {
+                                val height = smallH + (tallH - smallH) * ((st.second - 1f) / CLOCK_PULL_RANGE).coerceIn(0f, 1f)
+                                val endH = minOf(tallH, morphW * HoislyMorph.morphEnd(context))
+                                if (height < endH) {
+                                    target = if (height < (smallH + endH) / 2f) 1f
+                                    else 1f + CLOCK_PULL_RANGE * ((endH - smallH) / (tallH - smallH)).coerceIn(0f, 1f)
+                                }
+                            }
+                            snapJob = scope.launch {
+                                androidx.compose.animation.core.animate(st.second, target, animationSpec = spring(stiffness = 300f)) { v, _ ->
+                                    liveStretch = st.first to v
+                                }
+                                LockScreenPreferences.update(context) { it.copy(clockStretchX = st.first, clockStretchY = target) }
+                                dragBase = null
+                            }
+                        }
                     },
                     onDone = { editMode = false },
                     cancellable = true,
@@ -1178,8 +1196,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     }
 }
 
-/** Lebar jam terkecil, sebagai bagian dari lebar jam penuh (sekitar 58% lebar layar, seperti iOS). */
-private const val CLOCK_SMALL_WIDTH = 0.60f
+/** Lebar jam Hoisly (tetap), bagian dari lebar layar; tinggi maksimal = lebar x CLOCK_TALL_RATIO. */
+private const val CLOCK_MORPH_WIDTH = 0.78f
+private const val CLOCK_TALL_RATIO = 1.3f
 
 /** Rentang stretch dari jam terkecil (1) sampai paling panjang (1 + nilai ini). */
 private const val CLOCK_PULL_RANGE = 2f

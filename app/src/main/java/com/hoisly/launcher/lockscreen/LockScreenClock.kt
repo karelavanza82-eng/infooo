@@ -117,6 +117,7 @@ fun GlassClock(
     val prismalOn = (prismal || klck) && !aod && !solidOn && Build.VERSION.SDK_INT >= 33
     val glassLayer = rememberGraphicsLayer()
     val typeface = rememberClockTypeface(fontRes)
+    val morphContext = LocalContext.current
     // The default lock-screen font is replaced by the newest clock (own glyph paths + silver glass relief);
     // the other fonts the user can pick keep their own digits.
     // Every font gets the SAME silver glass renderer as the default Hoisly clock (before, other fonts only got a faint
@@ -128,9 +129,8 @@ fun GlassClock(
     val variableClock = isVariableClockFont(fontRes)
     val defaultVariation = if (variableClock) varSettings(VF_WGHT_DEFAULT, VF_WDTH_DEFAULT) else null
     val outline = remember(text, typeface, weight, ownGlyphs, defaultVariation) {
-        if (variableClock) sfOutline(text, weight, SfClock.DEFAULT_RATIO) else clockOutline(typeface, text, weight, ownGlyphs, defaultVariation)
+        if (variableClock) HoislyMorph.outline(morphContext, text, weight, 0f, 0f) else clockOutline(typeface, text, weight, ownGlyphs, defaultVariation)
     }
-    val varCache = remember { VarOutlineCache() }
     val b = brightness.coerceIn(0f, 1f)
     // The same decision the rest of Hoisly uses: Liquid only when asked for AND supported, else Frosted.
     val globalStyle = LocalGlassStyle.current
@@ -178,7 +178,7 @@ fun GlassClock(
                 .onGloballyPositioned { winPos.value = it.positionInWindow() + windowOrigin }
                 .drawWithCache {
                     val live = if (variableClock && stretch && size.width > 0f && size.height > 0f)
-                        varCache.get(typeface, text, weight, size.width, size.height) else outline
+                        HoislyMorph.outline(morphContext, text, weight, size.width, size.height) else outline
                     val liveBars = barUnits
                     val liveWeight = weight
                     val bounds = live.second
@@ -735,10 +735,10 @@ internal fun keepBarThickness(scaled: Path, thickness: Float, scaleX: Float, sca
 fun rememberClockInk(text: String, fontRes: Int, weight: Float): Pair<Float, Float> {
     val typeface = rememberClockTypeface(fontRes)
     val ownGlyphs = fontRes == R.font.hoisly_lock_clock && CLOCK_OWN_GLYPHS
+    val morphContext = LocalContext.current
     val variation = if (isVariableClockFont(fontRes)) varSettings(VF_WGHT_DEFAULT, VF_WDTH_DEFAULT) else null
     return remember(text, typeface, weight, ownGlyphs, variation) {
-        val bounds = if (variation != null) SfClock.outline(text, SfClock.DEFAULT_RATIO).second else clockOutline(typeface, text, weight, ownGlyphs, variation).second
-        bounds.width() to bounds.height()
+        if (variation != null) HoislyMorph.smallInk(morphContext) else clockOutline(typeface, text, weight, ownGlyphs, variation).second.let { it.width() to it.height() }
     }
 }
 
