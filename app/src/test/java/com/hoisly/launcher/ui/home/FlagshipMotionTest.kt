@@ -53,8 +53,8 @@ class FlagshipMotionTest {
 
     @Test
     fun eightyPercentIsOneTimesAndTenPercentIsSlowMotion() {
-        assertEquals(600, SignatureMotion.durationMs(AppMotion.openBaseMs(1), 80))
-        assertEquals(4800, SignatureMotion.durationMs(AppMotion.openBaseMs(1), 10))
+        assertEquals(600, SignatureMotion.durationMs(AppMotion.openBaseMs(1), 50))
+        assertEquals(3000, SignatureMotion.durationMs(AppMotion.openBaseMs(1), 10))
         assertTrue(SignatureMotion.durationMs(600, 100) < 600)
     }
 }

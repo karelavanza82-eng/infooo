@@ -355,6 +355,12 @@ fun GlassClock(
                                     gp.rimStrength = (com.hoisly.launcher.ui.theme.LiquidGlassTokens.HighlightStrength * glyphTone.highlight *
                                         LiquidClock.edgeGainFor(ClockGlassParams.rim) * 1.4f).coerceAtMost(1.6f)
                                     gp.lightAngle = glassLight.angle
+                                    gp.ios = HoislyClockTune.ios
+                                    if (gp.ios) {
+                                        gp.blur = 1f
+                                        if (custom == null) gp.tintA = 0.06f + 0.2f * kacaAlpha(false)
+                                        gp.rimStrength = 0.8f
+                                    }
                                     glyphGlass.draw(this, src, gp)
                                 }
                             } else

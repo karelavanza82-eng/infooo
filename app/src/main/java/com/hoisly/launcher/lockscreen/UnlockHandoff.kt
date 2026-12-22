@@ -23,7 +23,18 @@ object UnlockHandoff {
      */
     val pending = mutableStateOf(false)
 
+    /** True once the lock screen has closed: Home may start right away instead of waiting for onResume. */
+    val lockGone = mutableStateOf(false)
+
+    /** The lock screen's half is over. The age is counted from here, so a slow lock half never drops the hand-off. */
+    fun lockClosed() {
+        if (armedAt == NOT_ARMED) return
+        armedAt = SystemClock.uptimeMillis()
+        lockGone.value = true
+    }
+
     fun arm() {
+        lockGone.value = false
         armedAt = SystemClock.uptimeMillis()
         pending.value = true
     }

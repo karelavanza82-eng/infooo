@@ -18,7 +18,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
 
 /** Atur gerak wallpaper di sini: makin besar START makin terasa, DURATION dalam milidetik. */
-private const val WAKE_ZOOM_START = 1.3f
+private const val WAKE_ZOOM_START = 1f
 private const val WAKE_ZOOM_DURATION_MS = 650
 
 /** Jeda supaya gerak baru mulai setelah panel layar benar-benar terang. */

@@ -711,7 +711,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val cornerPx = (lift * 1.4f).coerceIn(0f, with(LocalDensity.current) { 48.dp.toPx() })
             val sheetShape = remember(cornerPx) { liftedSheetShape(cornerPx) }
             // Behind the sheet: the real wallpaper, as-is (no blur, no dimming), so the revealed area follows it live.
-            Box(Modifier.fillMaxSize().recordInto(wallShot).background(Color.Black)) {
+            Box(Modifier.fillMaxSize().lockEdgeLens(lift, cornerPx).recordInto(wallShot).background(Color.Black)) {
                 if (current != null) {
                     Image(
                         current, null,
@@ -814,12 +814,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - glassK * 0.8f }.background(Brush.verticalGradient(
                 0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
             )))
-            if (lift > 1f) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                val lens = RoundedCornerShape(2.dp, 2.dp, 48.dp, 48.dp)
-                CompositionLocalProvider(LocalGlassStyle provides lockGlassStyle.copy(edge = true, refraction = 1f)) {
-                    Box(Modifier.fillMaxWidth().height(64.dp).graphicsLayer { alpha = glassK }.glass(lens, profile = GlassProfile.Panel))
-                }
-            }
             musicBlur?.let { blurred ->
                 if (musicT.value > 0.001f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = musicT.value.coerceIn(0f, 1f) }) {
                     Image(blurred, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -941,6 +935,17 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             tint = lockClockTint(prefs.clockTint),
                         )
                     } else if (clockVisible) Box(Modifier
+                        .subjectInFront(
+                            if (prefs.clockDepth) subjectLayer else null,
+                            liftPx = { maxOf(dragDistance, settle.value) },
+                            // The subject stays in front while the notifications spread: the clock slides up BEHIND it (it does not
+                            // pop out of the depth when the list is swiped).
+                            // Same while the music player opens: the clock lifts up BEHIND the object and both fade out together,
+                            // so the digits never jump out of the depth effect.
+                            visible = { true },
+                            alpha = { 1f - musicT.value },
+                            zoom = { wakeZoom.value },
+                        )
                         .layout { measurable, constraints ->
                             val morph = morphState.value
                             val p = measurable.measure(constraints)
@@ -959,17 +964,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             alpha = 1f - ((morph - 0.8f) / 0.2f).coerceIn(0f, 1f)
                         }) {
                         // The slot keeps the old height (so everything below stays where it was) and only grows when the clock does.
-                        Box(Modifier.subjectInFront(
-                            if (prefs.clockDepth) subjectLayer else null,
-                            liftPx = { maxOf(dragDistance, settle.value) },
-                            // The subject stays in front while the notifications spread: the clock slides up BEHIND it (it does not
-                            // pop out of the depth when the list is swiped).
-                            // Same while the music player opens: the clock lifts up BEHIND the object and both fade out together,
-                            // so the digits never jump out of the depth effect.
-                            visible = { true },
-                            alpha = { 1f - musicT.value },
-                            zoom = { wakeZoom.value },
-                        )) {
+                        Box {
                         Box(
                             Modifier.fillMaxWidth().height(androidx.compose.animation.core.animateDpAsState(
                                 // Widget di atas: tinggi slot pas dengan jam, jadi widget menempel di bawahnya.
@@ -1149,9 +1144,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 )
             }
             if (editMode) {
+                val inline = prefs.clockCompact && prefs.showDate && !stacked && !h3 && prefs.clockStyle != "minimal"
+                val timeShare = (clock.text.length.toFloat() / (dateText.length + 2 + clock.text.length) + 0.03f).coerceIn(0.2f, 0.45f)
+                val splitX = dateBounds.right - dateBounds.width * timeShare
                 LockEditOverlay(
-                    dateBounds = dateBounds,
-                    clockBounds = if (frozenSize != null && !clockBounds.isEmpty) Rect(
+                    compactClock = inline,
+                    dateBounds = if (inline) Rect(dateBounds.left, dateBounds.top, splitX - 6f, dateBounds.bottom) else dateBounds,
+                    clockBounds = if (inline) Rect(splitX + 6f, dateBounds.top, dateBounds.right + 24f, dateBounds.bottom) else if (frozenSize != null && !clockBounds.isEmpty) Rect(
                         clockBounds.center.x - clockSizeLive.first / 2f, clockBounds.top,
                         clockBounds.center.x + clockSizeLive.first / 2f, clockBounds.top + clockSizeLive.second,
                     ) else clockBounds,

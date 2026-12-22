@@ -1512,6 +1512,8 @@ open class ShadeService : AccessibilityService(), TileHost {
                                 ncState.backdropEnabled = topPkg == packageName && NotificationCenterPreferences.state.value.closeBackdrop
                             } else if (dy < 0f || abs(dx) > abs(dy) * 2f) ignored = true
                         }
+                        // Jangan tahan jari menunggu screenshot: setelah tarikan jelas, panel langsung ikut.
+                        if (claimed && dy > slop * 3f) shotJob?.cancel()
                         if (claimed && shotJob?.isActive != true) ncState.dragTo(dy * tune.pullGain / realScreen().y.toFloat().coerceAtLeast(1f))
                     }
                 }
@@ -1549,7 +1551,9 @@ open class ShadeService : AccessibilityService(), TileHost {
     private fun applyNcStripGeometry() {
         if (!::ncStripParams.isInitialized || !::ncStrip.isInitialized) return
         val nc = NotificationCenterPreferences.state.value
-        val h = (nc.globalStripHeightDp * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+        // Di aplikasi lain area swipe ditambah 36dp supaya gampang kena.
+        val extra = if (NotificationCenterBridge.homeResumed) 0 else 36
+        val h = ((nc.globalStripHeightDp + extra) * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
         val w = (realScreen().x / 2).coerceAtLeast(1)
         ncStrip.setBackgroundColor(if (nc.globalShowStrip) 0x40FF3B30 else 0)
         if (ncStripParams.height != h || ncStripParams.width != w) {
@@ -1576,6 +1580,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         val allowed = ncStripAllowed()
         val vis = if (allowed || ncGestureActive) View.VISIBLE else View.GONE
         if (ncStrip.visibility != vis) ncStrip.visibility = vis
+        if (!ncGestureActive) applyNcStripGeometry()
         // While the sheet is open the strip must not eat touches meant for it (except mid-gesture, when it holds the finger).
         val touchable = allowed && !replaying && (!ncState.visible || ncGestureActive)
         val flag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE

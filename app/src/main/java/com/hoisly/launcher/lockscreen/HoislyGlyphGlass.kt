@@ -51,6 +51,7 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         var tintR: Float = 1f, var tintG: Float = 1f, var tintB: Float = 1f, var tintA: Float = 0f,
         var rimStrength: Float = 1f,
         var lightAngle: Float = 0f,
+        var ios: Boolean = false,
     )
 
     /** Menggambar kaca di seluruh kotak; panggil di dalam aaClip supaya hanya digit yang terlihat. false = tidak bisa digambar. */
@@ -66,6 +67,8 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
             boundBody = body
         }
         shader.setFloatUniform("imageScale", 1f / source.sharpDownscale)
+        shader.setFloatUniform("iosK", if (p.ios) 1f else 0f)
+        shader.setFloatUniform("frost", 9f * scope.density)
         shader.setFloatUniform("blurStrength", p.blur.coerceIn(0f, 1f))
         shader.setFloatUniform(
             "optics",
@@ -106,6 +109,8 @@ uniform shader bodyImage;
 uniform shader heightMap;
 uniform float imageScale;
 uniform float blurStrength;
+uniform float iosK;
+uniform float frost;          // extra frost radius, screen px
 uniform float4 optics;       // aberration, edge clarity, saturation, bevel glow ratio
 uniform float4 specular;     // rim width px, reflex ratio, ambient share, falloff
 uniform float2 origin;       // top-left of the clock box in the window
@@ -145,13 +150,33 @@ half4 main(float2 fragCoord) {
         sharp = clamp(mix(float3(l), sharp, optics.z), 0.0, 1.0);
         col = mix(col, sharp, optics.y * (1.0 - s) * smoothstep(0.0, 1.0, inv));
     }
+    if (iosK > 0.5) {
+        // Thick frost: average the blurred picture around the pixel, then keep its colours alive and a bit brighter.
+        float r = frost * imageScale;
+        float3 sum = col;
+        for (int i = 0; i < 8; i++) {
+            float a = float(i) * 0.7854;
+            float k = (i == 0 || i == 2 || i == 4 || i == 6) ? 1.0 : 1.8;
+            sum += bodyImage.eval(ic + float2(cos(a), sin(a)) * r * k).rgb;
+        }
+        col = sum / 9.0;
+        float grey = dot(col, float3(0.2126, 0.7152, 0.0722));
+        col = clamp(mix(float3(grey), col, 1.3) * 1.08 + 0.03, 0.0, 1.0);
+    }
     col = mix(col, tint.rgb, tint.a);
 
     float facing = dot(n, lightDir);
     float lit = pow(max(facing, 0.0), specular.w) + specular.y * pow(max(-facing, 0.0), specular.w);
     float edge = 1.0 - clamp(depth / specular.x, 0.0, 1.0);
     float rim = edge * edge * (specular.z + lit) + optics.w * bend * lit;
-    col += rimColor.rgb * (rimColor.a * rim);
+    if (iosK > 0.5) {
+        // Soft rim that takes the background colour, strong only where the light hits, plus a faint inner glow.
+        float3 bright = mix(col, float3(1.0), 0.75);
+        float soft = edge * edge * (0.06 + lit) + inv * inv * (0.10 + 0.15 * lit);
+        col = mix(col, bright, clamp(rimColor.a * soft, 0.0, 1.0));
+    } else {
+        col += rimColor.rgb * (rimColor.a * rim);
+    }
     col = clamp(col, 0.0, 1.0);
     return half4(half3(col), 1.0);
 }

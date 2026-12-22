@@ -105,36 +105,12 @@ private const val SHIFT_Y = 0.04f
  */
 @Composable
 internal fun ParallaxWallpaper(wallpaper: ImageBitmap?, enabled: Boolean, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val state = remember { ParallaxState() }
-    val owner = context as? LifecycleOwner
     val active = enabled && wallpaper != null
-
-    LaunchedEffect(active, owner) {
-        if (!active || owner == null || !ValueAnimator.areAnimatorsEnabled()) return@LaunchedEffect
-        val sensor = ParallaxSensor(context, state)
-        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            if (sensor.start()) {
-                try {
-                    awaitCancellation()
-                } finally {
-                    sensor.stop()
-                }
-            }
-        }
-    }
 
     if (!active || wallpaper == null) return
     Spacer(
         modifier
             .fillMaxSize()
-            .graphicsLayer {
-                val scale = BASE_SCALE.coerceAtLeast(1.12f)
-                scaleX = scale
-                scaleY = scale
-                translationX = state.x * size.width * SHIFT_X
-                translationY = state.y * size.height * SHIFT_Y
-            }
             .drawBehind {
                 drawImage(wallpaper, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
             },

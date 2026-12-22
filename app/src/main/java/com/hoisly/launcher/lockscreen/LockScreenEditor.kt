@@ -125,6 +125,8 @@ internal object LockClockLayout {
 internal fun LockEditOverlay(
     dateBounds: Rect,
     clockBounds: Rect,
+    /** Clock sits in the date line: no resize handle, so the whole small box opens the clock tile. */
+    compactClock: Boolean = false,
     widgetsBounds: Rect,
     shortcutsBounds: Rect,
     /** Hoisly 3: the widget row under the clock (Rect.Zero = none). */
@@ -167,6 +169,7 @@ internal fun LockEditOverlay(
     // The gesture loop must never restart while a finger is down (the clock box moves under it), so everything it
     // reads is handed over through updated state instead of being a key of pointerInput.
     val clock by rememberUpdatedState(clockBounds)
+    val inline by rememberUpdatedState(compactClock)
     val date by rememberUpdatedState(dateBounds)
     val widgets by rememberUpdatedState(widgetsBounds)
     val shortcuts by rememberUpdatedState(shortcutsBounds)
@@ -249,7 +252,7 @@ internal fun LockEditOverlay(
                                 held = to
                             }
                         }
-                    } else if (!c.isEmpty && handle.contains(down.position)) {
+                    } else if (!inline && !c.isEmpty && handle.contains(down.position)) {
                         resizeStart()
                         while (true) {
                             val event = awaitPointerEvent()
@@ -327,7 +330,7 @@ internal fun LockEditOverlay(
                     }
                 }
             }
-            if (!clockBounds.isEmpty) {
+            if (!compactClock && !clockBounds.isEmpty) {
                 // The resize handle: a thick, curved corner hugging the bottom-right of the clock frame.
                 val corner = clockHandleCorner(clockBounds, pad, 6.dp.toPx(), size.width, size.height)
                 val radius = 22.dp.toPx()

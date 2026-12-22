@@ -103,12 +103,12 @@ object SignatureMotion {
     const val ISLAND_PULSE_LEAD_MS = 360
     const val DEFAULT_SPEED_PERCENT = 80
     /** The setting is an animation SCALE: 80 % = 1x, 40 % = 0.5x (2x slower), 10 % = 0.125x (8x slower), 100 % = 1.25x. */
-    const val SCALE_AT_1X_PERCENT = 80
+    const val SCALE_AT_1X_PERCENT = 50
     private const val MIN_SPEED_PERCENT = 5
 
     fun speedScale(percent: Int): Float = percent.coerceIn(MIN_SPEED_PERCENT, 100) / SCALE_AT_1X_PERCENT.toFloat()
 
-    /** [baseMs] divided by the scale: 80% -> baseMs, 10% -> 8x longer (real slow motion), 100% -> 0.8x. */
+    /** [baseMs] divided by the scale: 50% -> baseMs, 10% -> 5x longer (slow motion), 100% -> 0.5x. */
     fun durationMs(baseMs: Int, speedPercent: Int): Int =
         (baseMs / speedScale(speedPercent)).roundToInt().coerceAtLeast(1)
     /** Largest tilt of the card, in degrees, reached around the middle of the motion. */

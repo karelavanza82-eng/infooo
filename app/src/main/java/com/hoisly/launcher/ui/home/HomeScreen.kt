@@ -305,6 +305,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
             }
         }
     }
+    val homeContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(vm) {
         // Create the blur effects the unlock needs now (idle), not during its first, heaviest frames.
         UnlockMotion.prewarmBlur()
@@ -320,6 +321,15 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                 unlockActive.value = false
                 unlockRunning.value = false
                 UnlockHandoff.release()
+            }
+        }
+        // Start the moment the lock screen closes (Home is visible under it). consume() makes sure only one path
+        // plays, so a later onResume cannot spring a second time.
+        launch {
+            snapshotFlow { UnlockHandoff.lockGone.value }.collect { gone ->
+                val visible = (homeContext as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState
+                    ?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == true
+                if (gone && visible && UnlockHandoff.consume()) playUnlock()
             }
         }
         // Home was not composed yet when the unlock happened (cold start): play the stored cue once.
@@ -403,7 +413,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
             onPauseOrDispose { NotificationCenterBridge.homeResumed = false }
         }
         Box(Modifier.fillMaxSize().ncEdgeLens(ncState)) {
-        ParallaxWallpaper(parallaxWallpaper, enabled = settings.homeBehavior.wallpaperParallax && !settings.performanceMode)
+        ParallaxWallpaper(parallaxWallpaper, enabled = !settings.performanceMode)
         // UI Lab: darken the wallpaper behind the icons (icons and glass keep their own look).
         if (settings.wallpaperDim > 0f) {
             Box(

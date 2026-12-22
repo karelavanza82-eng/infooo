@@ -92,6 +92,7 @@ class LockScreenActivity : ComponentActivity() {
         handler.removeCallbacks(closeRunnable)
         LockWallpaperCache.clear()
         finishAndRemoveTask()
+        UnlockHandoff.lockClosed()
         // The animation already ended on the last frame Home continues from: no system transition on top of it.
         if (Build.VERSION.SDK_INT >= 34) overrideActivityTransition(android.app.Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
         else @Suppress("DEPRECATION") overridePendingTransition(0, 0)

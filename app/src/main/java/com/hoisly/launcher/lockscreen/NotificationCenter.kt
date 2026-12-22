@@ -315,7 +315,7 @@ internal fun shouldStayOpen(fraction: Float, velocityY: Float, threshold: Float,
 // ------------------------------------------------------------------------------------------ edge refraction
 
 private const val NC_CORNER_DP = 48
-private const val NC_LENS_AGSL = """
+internal const val NC_LENS_AGSL = """
 uniform shader content;
 uniform float2 res;
 uniform float edge;
@@ -354,6 +354,24 @@ internal fun Modifier.ncEdgeLens(state: NotificationCenterState): Modifier {
                 shader.setFloatUniform("res", size.width, size.height)
                 shader.setFloatUniform("edge", f * size.height)
                 shader.setFloatUniform("radius", NC_CORNER_DP.dp.toPx())
+                shader.setFloatUniform("band", 68.dp.toPx())
+                shader.setFloatUniform("amount", 28.dp.toPx())
+                android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
+            }
+        }
+    }
+}
+
+/** Lensa yang sama untuk lock screen: membelokkan wallpaper di tepi bawah lembar yang sedang diusap ke atas (API 33+). */
+internal fun Modifier.lockEdgeLens(lift: Float, corner: Float): Modifier {
+    if (Build.VERSION.SDK_INT < 33) return this
+    return composed {
+        val shader = remember { android.graphics.RuntimeShader(NC_LENS_AGSL) }
+        graphicsLayer {
+            renderEffect = if (lift <= 1f || lift >= size.height) null else {
+                shader.setFloatUniform("res", size.width, size.height)
+                shader.setFloatUniform("edge", size.height - lift)
+                shader.setFloatUniform("radius", corner.coerceAtLeast(1f))
                 shader.setFloatUniform("band", 68.dp.toPx())
                 shader.setFloatUniform("amount", 28.dp.toPx())
                 android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
@@ -822,13 +840,7 @@ private fun NotificationCenterSheet(
                 )
                 Image(
                     wallpaper, null,
-                    if (musicMotion) Modifier.fillMaxSize().graphicsLayer {
-                        // Slow cinematic zoom + drift of the artwork (only while a song plays).
-                        val k = 1.10f + 0.10f * driftT
-                        scaleX = k; scaleY = k
-                        translationX = (driftT - 0.5f) * size.width * 0.05f
-                        translationY = (0.5f - driftT) * size.height * 0.035f
-                    } else Modifier.fillMaxSize(),
+                    Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                     filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                 )

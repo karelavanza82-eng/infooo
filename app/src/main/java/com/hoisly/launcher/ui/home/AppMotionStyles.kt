@@ -215,7 +215,7 @@ fun DrawScope.drawAppOpen(
 ) {
     if (AppMotion.openLookId(style) == 0) drawHoislySignature(bounds, icon, color, progress, origin, 0f, snapshot)
     // Flagship opens with the animation and the logo only: the app's saved picture is not used.
-    else drawFlagship(bounds, icon, color, progress, origin, 0f, null)
+    else drawFlagship(bounds, icon, color, progress, origin, 0f, null, closing = false)
 }
 
 /** Dispatches to the chosen close style (see [AppMotion]). [island] is the Dynamic Island rect, in this draw area. */
@@ -233,7 +233,7 @@ fun DrawScope.drawAppClose(
     when (style) {
         0 -> drawHoislySignature(bounds, icon, color, progress, origin, turnDeg, snapshot)
         1 -> drawIslandSuck(icon, color, progress, island, turnDeg, snapshot)
-        else -> drawFlagship(bounds, icon, color, progress, origin, turnDeg, snapshot)
+        else -> drawFlagship(bounds, icon, color, progress, origin, turnDeg, snapshot, closing = true)
     }
 }
 
@@ -251,6 +251,7 @@ private fun DrawScope.drawFlagship(
     origin: Offset,
     turnDeg: Float,
     snapshot: ImageBitmap?,
+    closing: Boolean,
 ) {
     val sw = size.width
     val sh = size.height
@@ -272,11 +273,14 @@ private fun DrawScope.drawFlagship(
     val fullW = lerp(sw, sh, swap)
     val fullH = lerp(sh, sw, swap)
 
-    // Straight lines from the icon to the screen (g is NOT clamped to 1 here: that is the bounce).
-    val w = lerp(w0, fullW, g).coerceAtLeast(1f)
-    val h = lerp(h0, fullH, g).coerceAtLeast(1f)
-    val cx = lerp(icx, sw / 2f, g)
-    val cy = lerp(icy, sh / 2f, g)
+    // Curved path: each axis has its own tempo. Past g = 1 they all follow g again (the bounce).
+    // Opening: x leads, height lags. Closing: y and width go back first, x follows.
+    val gx = if (g < 1f) 1f - Math.pow(1.0 - g, 1.6).toFloat() else g
+    fun bent(k: Double): Float = if (g < 1f) Math.pow(g.toDouble(), k).toFloat() else g
+    val w = lerp(w0, fullW, bent(if (closing) 1.3 else 0.95)).coerceAtLeast(1f)
+    val h = lerp(h0, fullH, bent(if (closing) 1.0 else 1.2)).coerceAtLeast(1f)
+    val cx = lerp(icx, sw / 2f, gx)
+    val cy = lerp(icy, sh / 2f, bent(if (closing) 1.5 else 1.25))
     val left = cx - w / 2f
     val top = cy - h / 2f
 

@@ -168,9 +168,23 @@ internal fun LockClockFontColorPanel(
                 Text("B", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 14.dp))
                 Box(Modifier.weight(1f)) { WeightSlider(weight, onWeightChange, onWeightDone) }
             }
+            if (showGap) {
+                Column(Modifier.fillMaxWidth()) {
+                    Text("Jarak status bar (termasuk date): ${gap.toInt()}", color = white, fontSize = 13.sp)
+                    IosSlider(
+                        value = gap.coerceIn(0f, 200f), valueRange = 0f..200f,
+                        onValueChange = onGapChange, onValueChangeFinished = onGapDone, onValueChangeCancelled = onGapDone,
+                        color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
+                    )
+                }
+            }
             val tuneContext = androidx.compose.ui.platform.LocalContext.current
             HoislyClockTune.load(tuneContext)
             GlassParamSlider("Warna: gelap - terang", HoislyClockTune.shade, { HoislyClockTune.shade = it }, { HoislyClockTune.save(tuneContext) })
+            Row(Modifier.fillMaxWidth().clip(CircleShape).clickable { HoislyClockTune.ios = !HoislyClockTune.ios; HoislyClockTune.save(tuneContext) }
+                .background(white.copy(alpha = if (HoislyClockTune.ios) 0.28f else 0.08f)).padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center) {
+                Text(if (HoislyClockTune.ios) "Kaca iOS: aktif" else "Kaca iOS: mati", color = white, fontSize = 13.sp)
+            }
             GlassParamSlider("Jarak antar angka", HoislyClockTune.gap, { HoislyClockTune.gap = it }, { HoislyClockTune.save(tuneContext) })
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 (listOf<Color?>(null) + PRESETS).forEach { c ->

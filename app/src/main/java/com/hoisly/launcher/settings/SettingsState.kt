@@ -70,13 +70,13 @@ data class SettingsState(
     /** Scale animation when an app is launched from its icon. */
     val openCloseAnimation: Boolean = true,
     /** How an app opens: 0 = Hoisly Signature, 1 = Flagship Glide. Mixes freely with [closeAnimationStyle]. */
-    val openAnimationStyle: Int = 0,
+    val openAnimationStyle: Int = 1,
     /** How an app closes: 0 = Signature, 1 = Dynamic Island, 2..5 = flagship styles, 6..7 = new island styles. */
-    val closeAnimationStyle: Int = 0,
+    val closeAnimationStyle: Int = 2,
     /** Icons zoom into place when returning to the home screen from an app. */
     val resumeAnimation: Boolean = true,
     /** Global animation speed preference, 0 = slowest and 100 = fastest. */
-    val animationSpeedPercent: Int = 80,
+    val animationSpeedPercent: Int = 50,
     /**
      * Speed of the icon spring after the PIN / unlock. Separate from [animationSpeedPercent] and from
      * [notificationSpringPercent]. 20 % (default) plays like 0 % of the app animation speed; lower is slower.

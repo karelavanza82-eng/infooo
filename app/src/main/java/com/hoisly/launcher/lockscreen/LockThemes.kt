@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.*
@@ -167,7 +168,18 @@ internal fun LockThemeGallery(
             .padding(vertical = 56.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("LAYAR KUNCI", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        val wallpaper by rememberLockWallpaper("")
+        Box(Modifier.fillMaxWidth().height(40.dp)) {
+            Text("LAYAR KUNCI", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
+            // Kapsul kaca: potongan wallpaper yang di-blur + lapisan putih tipis.
+            Box(Modifier.align(Alignment.CenterStart).padding(start = 16.dp).size(108.dp, 36.dp).clip(CircleShape)
+                .clickable { use { pickLockWallpaper(c) } }, contentAlignment = Alignment.Center) {
+                wallpaper?.let { Image(it, null, Modifier.matchParentSize().blur(18.dp), contentScale = ContentScale.Crop) }
+                Box(Modifier.matchParentSize().background(Color.White.copy(alpha = 0.18f))
+                    .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.7f), Color.White.copy(alpha = 0.15f))), CircleShape))
+                Text("Wallpaper", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         HorizontalPager(pager, Modifier.weight(1f).padding(vertical = 24.dp), contentPadding = PaddingValues(horizontal = 70.dp), pageSpacing = 16.dp) { page ->
             val id = themes[page]
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -188,13 +200,6 @@ internal fun LockThemeGallery(
         if (shown != active) Text("Hapus", color = Color(0xFFFF453A), fontSize = 14.sp,
             modifier = Modifier.clickable { LockThemes.delete(c, shown); revision++ }.padding(8.dp))
         val p by LockScreenPreferences.state.collectAsState()
-        Text("Jarak status bar (termasuk date): " + if (p.clockGapDp < 0f) "otomatis" else "${p.clockGapDp.toInt()}", color = Color.White, fontSize = 13.sp)
-        if (shown == active) androidx.compose.material3.Slider(
-            value = p.clockGapDp.coerceAtLeast(0f), valueRange = 0f..200f, modifier = Modifier.padding(horizontal = 40.dp),
-            onValueChange = { v -> LockScreenPreferences.update(c) { it.copy(clockGapDp = v) } },
-        )
-        Text("Ganti Wallpaper", color = Color(0xFF64B5FF), fontSize = 16.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clickable { use { pickLockWallpaper(c) } }.padding(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(220.dp, 54.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).clickable { use(onCustomize) }, contentAlignment = Alignment.Center) {
                 Text("Sesuaikan", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)

@@ -604,7 +604,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun parallaxWanted(): Boolean {
         val st = settings.state.value
-        return st.homeBehavior.wallpaperParallax && !st.performanceMode
+        return !st.performanceMode
     }
 
     /** Re-blurs the wallpaper if it changed since the last call (or always when [force]). */
