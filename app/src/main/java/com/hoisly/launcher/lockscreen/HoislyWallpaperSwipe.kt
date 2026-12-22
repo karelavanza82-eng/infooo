@@ -1,65 +1,75 @@
 package com.hoisly.launcher.lockscreen
 
 import android.app.WallpaperManager
+import android.content.Context
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import android.net.Uri
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.hoisly.launcher.R
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
-private val walls = listOf(
-    "Asli" to R.drawable.walp_hoisly_0, "Terang" to R.drawable.walp_hoisly_1, "Gelap" to R.drawable.walp_hoisly_2,
-    "Liquid Glass" to R.drawable.walp_hoisly_3, "Hijau Biru" to R.drawable.walp_hoisly_4, "Aurora" to R.drawable.walp_hoisly_5,
+private val walls = intArrayOf(
+    R.drawable.walp_hoisly_0, R.drawable.walp_hoisly_1, R.drawable.walp_hoisly_2,
+    R.drawable.walp_hoisly_3, R.drawable.walp_hoisly_4, R.drawable.walp_hoisly_5,
 )
+@Volatile private var busy = false
 
-/** Editor: geser kiri/kanan (atau ketuk) untuk mengganti wallpaper sistem dengan versi warna Hoisly. */
-@Composable
-internal fun HoislyWallpaperSwipe(modifier: Modifier = Modifier) {
-    val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
-    val store = remember { context.getSharedPreferences("hoisly_wall", 0) }
-    var index by remember { mutableIntStateOf(store.getInt("i", -1)) }
-    var busy by remember { mutableStateOf(false) }
-    fun go(step: Int) {
-        if (busy) return
-        val next = if (index < 0) 0 else Math.floorMod(index + step, walls.size)
-        busy = true
-        scope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    val bmp = BitmapFactory.decodeResource(context.resources, walls[next].second)
-                    WallpaperManager.getInstance(context).setBitmap(bmp, null, true, WallpaperManager.FLAG_SYSTEM)
-                }.isSuccess
-            }
-            if (ok) { index = next; store.edit().putInt("i", next).apply() }
+/** Ganti wallpaper Home Screen DAN Lock Screen sekaligus. */
+internal fun changeHoislyWallpaper(context: Context, scope: CoroutineScope, step: Int) {
+    if (busy) return
+    busy = true
+    val app = context.applicationContext
+    val store = app.getSharedPreferences("hoisly_wall", 0)
+    scope.launch(Dispatchers.IO) {
+        try {
+            val next = Math.floorMod(store.getInt("i", 0) + step, walls.size)
+            val bmp = BitmapFactory.decodeResource(app.resources, walls[next])
+            WallpaperManager.getInstance(app).setBitmap(bmp, null, true, WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK)
+            // Lock screen Hoisly mendahulukan wallpaper miliknya sendiri, jadi ikut diganti.
+            LockScreenOwnWallpaper.init(app)
+            LockScreenOwnWallpaper.save(app, Uri.parse("android.resource://${app.packageName}/${walls[next]}"))
+            store.edit().putInt("i", next).apply()
+        } catch (e: Exception) {
+            android.util.Log.w("Hoisly", "ganti wallpaper gagal", e)
+        } finally {
             busy = false
         }
     }
-    Text(
-        "‹  " + (if (index < 0) "Wallpaper Hoisly" else walls[index].first) + "  ›",
-        color = Color.White,
-        modifier = modifier
-            .background(Color.Black.copy(alpha = 0.45f), CircleShape)
-            .pointerInput(Unit) {
-                var total = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { total = 0f },
-                    onDragEnd = { if (total < -40f) go(1) else if (total > 40f) go(-1) },
-                ) { change, dx -> change.consume(); total += dx }
-            }
-            .clickable { go(1) }
-            .padding(horizontal = 28.dp, vertical = 14.dp),
-    )
+}
+
+/** Mode edit: geser samping = wallpaper; geser widget ke atas / bawah = pindah posisi. Tidak merebut sentuhan lain. */
+internal fun Modifier.hoislyEditGestures(
+    enabled: Boolean,
+    slots: () -> List<Rect>,
+    onWallpaper: (Int) -> Unit,
+    onWidgetsTop: (Boolean) -> Unit,
+): Modifier = if (!enabled) this else pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
+        val onWidget = slots().any { it.inflate(24f).contains(down.position) }
+        var taken = false
+        var end = down.position
+        while (true) {
+            val c = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id } ?: break
+            if (c.isConsumed) taken = true
+            end = c.position
+            if (!c.pressed) break
+        }
+        val d = end - down.position
+        val min = 64.dp.toPx()
+        if (onWidget) {
+            if (abs(d.y) > min && abs(d.y) > abs(d.x)) onWidgetsTop(d.y < 0f)
+        } else if (!taken && abs(d.x) > min * 1.3f && abs(d.x) > abs(d.y) * 2f) {
+            onWallpaper(if (d.x < 0f) 1 else -1)
+        }
+    }
 }

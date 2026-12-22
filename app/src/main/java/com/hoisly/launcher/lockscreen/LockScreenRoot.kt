@@ -217,6 +217,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     // Depth effect (manual): the clock's rectangle on screen and the transparent PNG the user picked.
     var clockBounds by remember { mutableStateOf(Rect.Zero) }
     val lockDeck = remember { DeckScroll() }
+    val wallScope = androidx.compose.runtime.rememberCoroutineScope()
+    val widgetStore = remember { context.getSharedPreferences("hoisly_widgets", 0) }
+    var wantTop by remember { mutableStateOf(widgetStore.getBoolean("top", false)) }
     var lockSlotsH by remember { mutableIntStateOf(0) }
     val subjectLayer by rememberSubjectLayer()
     val wakeZoom = rememberWakeZoom()
@@ -620,6 +623,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 targetState = aodActive,
                 animationSpec = tween(durationMillis = 120),
                 label = "hoisly-aod-transition",
+                modifier = Modifier.hoislyEditGestures(
+                    editMode, { slotRects },
+                    { step -> changeHoislyWallpaper(context, wallScope, step) },
+                    { top -> wantTop = top; widgetStore.edit().putBoolean("top", top).apply() },
+                ),
             ) { showingAod ->
                 SideEffect { LockScreenPreferences.setAodActive(showingAod) }
                 if (showingAod) {
@@ -826,9 +834,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 Spacer(Modifier.height(if (clockGap >= 0f) clockGap.dp else systemTop + 5.dp + islandClearance + prefs.clockOffsetY.dp))
                 if (glassLike || stacked || prefs.clockStyle != "preset") {
                     val compact = prefs.clockCompact && prefs.showDate && !stacked && !h3 && prefs.clockStyle != "minimal"
+                    val morphState = androidx.compose.animation.core.animateFloatAsState(if (compact) 1f else 0f, spring(1f, 170f), label = "jam-kecil")
+                    val morphDone by remember { androidx.compose.runtime.derivedStateOf { morphState.value > 0.85f } }
+                    val clockVisible by remember { androidx.compose.runtime.derivedStateOf { morphState.value < 0.999f } }
+                    // Widget di atas hanya boleh saat jam sejajar date atau berukuran paling kecil.
+                    val widgetsTop = wantTop && preset == LockPreset.IOS_GLASS && !stacked && !h3 &&
+                        (compact || clockSize.second <= clockSize.first * 0.45f)
                     LaunchedEffect(compact) { if (compact) clockBounds = androidx.compose.ui.geometry.Rect.Zero }
                     if (prefs.showDate) {
-                        LockDate(if (h3) h3DateText else if (compact) "$dateText  ${clock.text}" else dateText, modifier = Modifier.graphicsLayer {
+                        LockDate(if (h3) h3DateText else if (compact && morphDone) "$dateText  ${clock.text}" else dateText, modifier = Modifier.graphicsLayer {
                             val t = musicT.value.coerceIn(0f, 1f)
                             alpha = (1f - t) * ((1f - spreadValue()) / 0.15f).coerceIn(0f, 1f)
                             translationY = -36.dp.toPx() * t
@@ -916,11 +930,24 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             },
                             tint = lockClockTint(prefs.clockTint),
                         )
-                    } else androidx.compose.animation.AnimatedVisibility(
-                        visible = !compact,
-                        enter = expandVertically(spring(0.85f, 260f), clip = false) + scaleIn(spring(0.85f, 260f), 0.3f, TransformOrigin(0.5f, 0f)) + fadeIn(),
-                        exit = shrinkVertically(spring(1f, 260f), clip = false) + scaleOut(spring(1f, 260f), 0.3f, TransformOrigin(0.5f, 0f)) + fadeOut(),
-                    ) {
+                    } else if (clockVisible) Box(Modifier
+                        .layout { measurable, constraints ->
+                            val morph = morphState.value
+                            val p = measurable.measure(constraints)
+                            layout(p.width, (p.height * (1f - morph)).toInt().coerceAtLeast(0)) { p.place(0, 0) }
+                        }
+                        .graphicsLayer {
+                            // Jam mengecil dan bergerak ke posisi jam di baris date.
+                            val morph = morphState.value
+                            val dateH = dateBounds.height
+                            val timeW = dateH * 2.2f
+                            transformOrigin = TransformOrigin(0.5f, 0f)
+                            scaleX = 1f + (timeW / clockSize.first - 1f) * morph
+                            scaleY = 1f + (dateH / clockSize.second - 1f) * morph
+                            translationX = (dateBounds.width - timeW) / 2f * morph
+                            translationY = -(dateH + 4.dp.toPx()) * morph
+                            alpha = 1f - ((morph - 0.8f) / 0.2f).coerceIn(0f, 1f)
+                        }) {
                         // The slot keeps the old height (so everything below stays where it was) and only grows when the clock does.
                         Box(Modifier.subjectInFront(
                             if (prefs.clockDepth) subjectLayer else null,
@@ -966,7 +993,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                     val h = clockSize.second
                                     val minH = minOf(h, clockSize.first * 218f / 528f)
                                     val cardTop = feedTopPx + lockDeck.topY - (feedGrowPx * spreadValue()).toInt()
-                                    val slots = lockSlotsH * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
+                                    val slots = (if (widgetsTop) lockSlotsH else 0) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
                                     val room = cardTop - clockBounds.top - slots - 8f * clockDensity.density
                                     if (h > minH && feedTopPx > 0f && lockDeck.topY > 0f && clockBounds.height > 0f) ((h - room) / (h - minH)).coerceIn(0f, 1f) else 0f
                                 },
@@ -980,7 +1007,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         }
                     }
                     // Widget ikut di bawah jam: saat jam pindah ke baris tanggal, widget naik sendiri dengan halus.
-                    if (preset == LockPreset.IOS_GLASS && !stacked && !h3) {
+                    if (widgetsTop) {
                         LockWidgetSlots(
                             editMode, { r -> if (r != slotRects) slotRects = r },
                             Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
@@ -1057,7 +1084,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         shortcutApp1 = prefs.shortcutApp1,
                         shortcutApp2 = prefs.shortcutApp2,
                         showBattery = prefs.showWidgets && !stacked,
-                        showWidgetSlots = preset == LockPreset.IOS_GLASS && (stacked || h3),
+                        showWidgetSlots = preset == LockPreset.IOS_GLASS && !(wantTop && !stacked && !h3 && ((prefs.clockCompact && prefs.showDate) || clockSize.second <= clockSize.first * 0.45f)),
                         onSlotsBounds = { r -> if (r != slotRects) slotRects = r },
                         showShortcuts = !stacked,
                         widgetKind = prefs.lockWidgetKind,
@@ -1207,8 +1234,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     },
                 )
             }
-                if (editMode) androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { HoislyWallpaperSwipe() }
-                if (editMode && otherPanel != null) {
+                                if (editMode && otherPanel != null) {
                     val target = otherPanel!!
                     LockGlassStyle { WidgetColorPanel(
                         forId = target,

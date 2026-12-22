@@ -118,6 +118,8 @@ fun GlassClock(
     HoislyClockTune.load(LocalContext.current)
     @Suppress("NAME_SHADOWING") val tint = HoislyClockTune.apply(tint)
     @Suppress("NAME_SHADOWING") val solid = HoislyClockTune.apply(solid)
+    val latestSquash by androidx.compose.runtime.rememberUpdatedState(squash)
+    val squashStep = remember { androidx.compose.runtime.derivedStateOf { Math.round(latestSquash() * 100f) / 100f } }
     val solidOn = solid.isSpecified
     val prismalOn = (prismal || klck) && !aod && !solidOn && Build.VERSION.SDK_INT >= 33
     val glassLayer = rememberGraphicsLayer()
@@ -183,7 +185,7 @@ fun GlassClock(
                 .onGloballyPositioned { winPos.value = it.positionInWindow() + windowOrigin }
                 .drawWithCache {
                     // Dibaca di fase gambar, jadi geser notifikasi tidak menyusun ulang layar.
-                    val q = if (variableClock && stretch) squash().coerceIn(0f, 1f) else 0f
+                    val q = if (variableClock && stretch) squashStep.value.coerceIn(0f, 1f) else 0f
                     val minH = minOf(size.height, size.width * 218f / 528f)
                     val live = if (variableClock && stretch && size.width > 0f && size.height > 0f)
                         SfVar.outline(morphContext, text, weight, size.width, size.height - (size.height - minH) * q) else outline
