@@ -2,77 +2,164 @@ package com.hoisly.launcher.lockscreen
 
 import android.content.Context
 import android.graphics.Matrix
-import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.util.LruCache
-import com.hoisly.launcher.R
+import org.json.JSONObject
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** Jam SF Pro variable, rumus sama dengan jam-tarik-sfpro.html (kotak 528 lebar, tinggi 130..480). */
+/** Jam SF Pro variable, rumus sama dengan jam-tarik-sfpro.html (kotak 528 lebar, tinggi 130..700). */
 internal object SfVar {
     private const val W = 528f
     private const val H0 = 130f
-    private const val H1 = 480f
+    private const val HTML_H1 = 480f // sampai sini kurva tebal persis HTML
+    private const val H1 = 700f // lebih panjang dari HTML, tebalnya tetap 280
     private const val CAP = 1443f / 2048f
     private const val PULL = 2f // sama dengan CLOCK_PULL_RANGE
 
     private const val INK_W = 500f
-    private val shapes = LruCache<String, Path>(96)
-    private val paints = LruCache<Int, Paint>(96)
 
-    private fun paint(c: Context, wght: Int, halfWdth: Int): Paint {
-        val key = wght * 1000 + halfWdth
-        return paints.get(key) ?: Paint(Paint.ANTI_ALIAS_FLAG or Paint.LINEAR_TEXT_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            typeface = c.resources.getFont(R.font.jam_sfvar)
-            textSize = 1000f
-            fontVariationSettings = "'wght' $wght, 'wdth' ${halfWdth / 2f}, 'opsz' 28"
-        }.also { paints.put(key, it) }
+    /** Titik angka SF Pro pada master font (assets/jam_sf.json): tinggal interpolasi, tanpa membuat Typeface saat ditarik. */
+    private class Glyph(val ends: IntArray, val on: String, val masters: List<FloatArray>)
+    private class Table(val glyphs: Map<Char, Glyph>, val kern: List<Map<String, Float>>)
+
+    private val WGHT = floatArrayOf(1f, 400f, 1000f)
+    private val WDTH = floatArrayOf(30f, 59f, 60f, 100f, 150f)
+
+    @Volatile private var table: Table? = null
+    private val cache = LruCache<String, Pair<Path, RectF>>(96)
+
+    private fun load(c: Context): Table = table ?: run {
+        val json = JSONObject(c.assets.open("jam_sf.json").bufferedReader().use { it.readText() })
+        val g = json.getJSONObject("g")
+        val glyphs = g.keys().asSequence().associate { key ->
+            val o = g.getJSONObject(key)
+            val e = o.getJSONArray("e")
+            val m = o.getJSONArray("p")
+            key[0] to Glyph(
+                IntArray(e.length()) { e.getInt(it) }, o.getString("f"),
+                List(m.length()) { i -> m.getJSONArray(i).let { a -> FloatArray(a.length()) { a.getDouble(it).toFloat() } } },
+            )
+        }
+        val k = json.getJSONArray("k")
+        val kern = List(k.length()) { i -> k.getJSONObject(i).let { o -> o.keys().asSequence().associateWith { o.getDouble(it).toFloat() } } }
+        Table(glyphs, kern).also { table = it }
     }
 
-    /** wdth 30..150 yang lebarnya pas. Cukup 3 ukuran per wght (tanpa binary search tiap frame). */
-    private fun fitWdth(c: Context, text: String, wght: Int, target: Float): Float {
-        val narrow = paint(c, wght, 60).measureText(text)
-        val mid = paint(c, wght, 200).measureText(text)
-        val wide = paint(c, wght, 300).measureText(text)
-        val w = if (target <= mid) 30f + 70f * (target - narrow) / (mid - narrow).coerceAtLeast(1f)
-        else 100f + 50f * (target - mid) / (wide - mid).coerceAtLeast(1f)
-        return w.coerceIn(30f, 150f)
+    /** 4 master terdekat beserta bobotnya (bilinear, sama dengan cara font variable menghitung). */
+    private fun mix(wght: Float, wdth: Float): List<Pair<Int, Float>> {
+        val i = if (wght < WGHT[1]) 0 else 1
+        var j = 0
+        while (j < WDTH.size - 2 && wdth > WDTH[j + 1]) j++
+        val a = ((wght - WGHT[i]) / (WGHT[i + 1] - WGHT[i])).coerceIn(0f, 1f)
+        val b = ((wdth - WDTH[j]) / (WDTH[j + 1] - WDTH[j])).coerceIn(0f, 1f)
+        val n = WDTH.size
+        return listOf(
+            i * n + j to (1f - a) * (1f - b), i * n + j + 1 to (1f - a) * b,
+            (i + 1) * n + j to a * (1f - b), (i + 1) * n + j + 1 to a * b,
+        )
+    }
+
+    /** Angka bahasa lain dipetakan ke 0-9; titik dua di antara angka memakai versi terangkat (fitur calt font). */
+    private fun keys(text: String): List<Char> = text.mapIndexed { i, ch ->
+        val d = Character.digit(ch, 10)
+        when {
+            d >= 0 -> '0' + d
+            ch == ':' && text.getOrNull(i - 1)?.isDigit() == true && text.getOrNull(i + 1)?.isDigit() == true -> '^'
+            else -> ch
+        }
+    }
+
+    private fun value(g: Glyph, m: List<Pair<Int, Float>>, i: Int): Float {
+        var v = 0f
+        for ((k, w) in m) v += g.masters[k][i] * w
+        return v
+    }
+
+    private fun advance(t: Table, chars: List<Char>, m: List<Pair<Int, Float>>): Float {
+        var x = 0f
+        chars.forEachIndexed { i, ch ->
+            val g = t.glyphs[ch] ?: return@forEachIndexed
+            x += value(g, m, 0)
+            if (i + 1 < chars.size) for ((k, w) in m) x += (t.kern[k]["$ch${chars[i + 1]}"] ?: 0f) * w
+        }
+        return x
+    }
+
+    private fun fitWdth(t: Table, chars: List<Char>, wght: Float, target: Float): Float {
+        var lo = 30f
+        var hi = 150f
+        repeat(12) {
+            val mid = (lo + hi) / 2f
+            if (advance(t, chars, mix(wght, mid)) > target) hi = mid else lo = mid
+        }
+        return lo
+    }
+
+    /** Kontur TrueType (kurva kuadratik) ke Path. Satuan font, sumbu y ke bawah. */
+    private fun addGlyph(out: Path, g: Glyph, m: List<Pair<Int, Float>>, penX: Float) {
+        var start = 0
+        for (end in g.ends) {
+            val n = end - start + 1
+            val xs = FloatArray(n) { penX + value(g, m, 1 + 2 * (start + it)) }
+            val ys = FloatArray(n) { -value(g, m, 2 + 2 * (start + it)) }
+            val on = BooleanArray(n) { g.on[start + it] == '1' }
+            val first = on.indexOfFirst { it }
+            if (first >= 0) {
+                out.moveTo(xs[first], ys[first])
+                var ctrl = -1
+                for (s in 1..n) {
+                    val i = (first + s) % n
+                    if (on[i]) {
+                        if (ctrl < 0) out.lineTo(xs[i], ys[i]) else out.quadTo(xs[ctrl], ys[ctrl], xs[i], ys[i])
+                        ctrl = -1
+                    } else {
+                        if (ctrl >= 0) out.quadTo(xs[ctrl], ys[ctrl], (xs[ctrl] + xs[i]) / 2f, (ys[ctrl] + ys[i]) / 2f)
+                        ctrl = i
+                    }
+                }
+                out.close()
+            }
+            start = end + 1
+        }
     }
 
     fun smallInk(): Pair<Float, Float> = W to H0
 
-    /** Path di kotak (0,0,boxW,boxH). boxW/boxH <= 0 = ukuran kecil alami. Tebal hanya mengikuti tarikan, persis HTML (weight diabaikan). */
+    /** Path di kotak (0,0,boxW,boxH). boxW/boxH <= 0 = ukuran kecil alami. weight -1..1 = slider tebal (0 = persis HTML). */
     fun outline(c: Context, text: String, weight: Float, boxW: Float, boxH: Float): Pair<Path, RectF> {
         val bw = if (boxW > 0f) boxW else W
         val bh = if (boxH > 0f) boxH else bw * H0 / W
+        val key = "$text|${weight}|${bw.roundToInt()}|${bh.roundToInt()}"
+        cache.get(key)?.let { return it }
+        val t = load(c)
         val unit = bw / W
         val h = (bh / unit).coerceIn(H0, H1)
-        val t = (h - H0) / (H1 - H0)
-        val wght = (((760f - 480f * t.pow(0.8f)) / 4f).roundToInt() * 4).coerceIn(1, 1000)
+        val pull = ((h - H0) / (HTML_H1 - H0)).coerceIn(0f, 1f)
+        val wght = (760f - 480f * pull.pow(0.8f) + weight * 240f).coerceIn(40f, 1000f)
         val size = (h - 8f) / CAP
-        val target = (W - 8f) * 1000f / size
-        val wd = (fitWdth(c, text, wght, target) * 2f).roundToInt()
-        val p = paint(c, wght, wd)
-        val key = "$text|$wght|$wd"
-        // Bentuk yang sudah pernah dibuat dipakai lagi (tarik bolak-balik tidak menghitung ulang).
-        val glyphs = shapes.get(key) ?: Path().also { out ->
-            val raw = Path()
-            p.getTextPath(text, 0, text.length, 0f, 0f, raw)
-            if (!out.op(raw, Path(), Path.Op.UNION)) out.set(raw)
-            shapes.put(key, out)
+        val chars = keys(text)
+        val m = mix(wght, fitWdth(t, chars, wght, (W - 8f) * 2048f / size))
+        val out = Path()
+        var x = 0f
+        chars.forEachIndexed { i, ch ->
+            val g = t.glyphs[ch] ?: return@forEachIndexed
+            val one = Path().also { addGlyph(it, g, m, x) }
+            // Kontur yang tumpang tindih digabung supaya tepi kaca tidak bergaris di dalam angka.
+            out.addPath(Path().apply { if (!op(one, Path(), Path.Op.UNION)) set(one) })
+            x += value(g, m, 0)
+            if (i + 1 < chars.size) for ((k, w) in m) x += (t.kern[k]["$ch${chars[i + 1]}"] ?: 0f) * w
         }
-        val ink = RectF().also { glyphs.computeBounds(it, true) }
+        val ink = RectF().also { out.computeBounds(it, true) }
         val sy = bh / h
         // Lebar tinta SELALU sama di semua tinggi dan semua menit, jadi jarak ke bezel tidak berubah.
-        val path = Path(glyphs)
-        path.transform(Matrix().apply {
+        out.transform(Matrix().apply {
             setTranslate(-ink.left, 0f)
-            postScale(INK_W * unit / ink.width().coerceAtLeast(1f), size / 1000f * sy)
+            postScale(INK_W * unit / ink.width().coerceAtLeast(1f), size / 2048f * sy)
             postTranslate((W - INK_W) / 2f * unit, (h - 4f) * sy)
         })
-        return path to RectF(0f, 0f, bw, bh)
+        return (out to RectF(0f, 0f, bw, bh)).also { cache.put(key, it) }
     }
 
     private fun limits(screenW: Float, maxH: Float): Triple<Float, Float, Float> {

@@ -1192,7 +1192,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
 
 /** Lebar jam Hoisly (tetap), bagian dari lebar layar; tinggi maksimal = lebar x CLOCK_TALL_RATIO. */
 private const val CLOCK_MORPH_WIDTH = 528f / 604f
-private const val CLOCK_TALL_RATIO = 480f / 528f
+private const val CLOCK_TALL_RATIO = 700f / 528f
 
 /** Rentang stretch dari jam terkecil (1) sampai paling panjang (1 + nilai ini). */
 private const val CLOCK_PULL_RANGE = 2f
