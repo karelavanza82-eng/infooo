@@ -114,13 +114,18 @@ fun GlassClock(
     /** 0 = tinggi penuh .. 1 = paling pendek. Lebar tidak berubah (dipakai saat notifikasi digeser). */
     squash: () -> Float = { 0f },
 ) {
+    // v190: jam Hoisly digambar persis oleh kode jam versi "fixed" (folder fixedclock).
+    if (fontRes == R.font.hoisly_lock_clock && !solid.isSpecified) {
+        com.hoisly.launcher.lockscreen.fixedclock.FixedGlassClock(
+            text = text, brightness = brightness, modifier = modifier, fontRes = fontRes, tint = tint, aod = aod,
+            weight = weight, stretch = stretch, silver = silver, prismal = prismal, klck = klck,
+        )
+        return
+    }
     // Two looks again: [silver] = polished silver relief, otherwise the clear liquid glass (glassV2 below).
     HoislyClockTune.load(LocalContext.current)
-    // "Kaca iOS: aktif" = jam kaca tembus wallpaper. Mati = warna solid seperti sebelumnya. AOD tidak berubah.
-    val glassIos = HoislyClockTune.ios && !aod
-    @Suppress("NAME_SHADOWING") val silver = silver && !glassIos
-    @Suppress("NAME_SHADOWING") val klck = klck || glassIos
-    @Suppress("NAME_SHADOWING") val solid = if (glassIos) Color.Unspecified else HoislyClockTune.apply(if (solid.isSpecified || aod) solid else tint)
+    // Liquid glass dihapus: jam selalu solid (AOD tetap memakai gambar AOD-nya sendiri).
+    @Suppress("NAME_SHADOWING") val solid = HoislyClockTune.apply(if (solid.isSpecified || aod) solid else tint)
     @Suppress("NAME_SHADOWING") val tint = HoislyClockTune.apply(tint)
     val latestSquash by androidx.compose.runtime.rememberUpdatedState(squash)
     val squashStep = remember { androidx.compose.runtime.derivedStateOf { Math.round(latestSquash() * 100f) / 100f } }
@@ -191,12 +196,8 @@ fun GlassClock(
                     // Dibaca di fase gambar, jadi geser notifikasi tidak menyusun ulang layar.
                     val q = if (variableClock && stretch) squashStep.value.coerceIn(0f, 1f) else 0f
                     val minH = minOf(size.height, size.width * SfVar.H_MIN / 528f)
-                    val sfLive = if (variableClock && stretch && size.width > 0f && size.height > 0f)
+                    val live = if (variableClock && stretch && size.width > 0f && size.height > 0f)
                         SfVar.outline(morphContext, text, weight, size.width, size.height - (size.height - minH) * q) else outline
-                    // Ditarik panjang: bentuk berubah mulus ke angka jam Hoisly asli.
-                    val live = if (variableClock && stretch && size.width > 0f)
-                        ClockMorph.morph(morphContext, text, sfLive.first, ClockMorph.progress(size.width, size.height - (size.height - minH) * q)) to sfLive.second
-                    else sfLive
                     val liveBars = barUnits
                     val liveWeight = weight
                     val bounds = live.second
@@ -414,16 +415,6 @@ fun GlassClock(
                                 if (custom != null) drawRect(custom.copy(alpha = CUSTOM_INK_ALPHA))
                             }
                         }
-                        // Liquid glass tebal: cahaya lembut di bagian dalam tepi + garis terang tipis (anti-alias).
-                        if (klck && !aod) aaClip(clip) {
-                            val light = Brush.linearGradient(
-                                0f to Color.White.copy(alpha = 0.85f), 0.35f to Color.White.copy(alpha = 0.18f),
-                                0.7f to Color.White.copy(alpha = 0.12f), 1f to Color.White.copy(alpha = 0.60f),
-                                start = Offset.Zero, end = Offset(size.width, size.height),
-                            )
-                            drawPath(clip, light, alpha = 0.28f, style = androidx.compose.ui.graphics.drawscope.Stroke(9.dp.toPx()))
-                            drawPath(clip, light, style = androidx.compose.ui.graphics.drawscope.Stroke(2.4.dp.toPx()))
-                        }
                         // A picked colour is the BODY of the digits (solid, bright), the relief (rim, glints, shadow) sits on top of it.
                         // Before it was a 50 % overlay on the translucent silver, so every colour ended up looking silver.
                         if (klck && !aod && !glassV2 && custom != null) drawPath(clip, bodyBrush)
@@ -623,7 +614,6 @@ private fun rememberClockTypeface(fontRes: Int): android.graphics.Typeface {
  */
 internal fun clockOutline(typeface: android.graphics.Typeface, text: String, weight: Float, newClock: Boolean = false, variation: String? = null, boxW: Float = 0f, boxH: Float = 0f): Pair<Path, RectF> {
     if (newClock) return ClockGlassRelief.outline(text, weight)
-    if (text.contains(':')) return LiquidClock.outline(typeface, text, weight, variation, boxW, boxH)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.typeface = typeface
         textSize = 1000f
@@ -677,7 +667,7 @@ private const val VF_H1 = 480f
 private const val VF_FIT = 520f / 528f // html: W - 8 of W 528
 
 // v137: the default clock font is the ORIGINAL Hoisly clock font again (hoisly_lock_clock.otf from v129l), a static font. The SF Pro variable path stays in the code but is switched off.
-internal fun isVariableClockFont(fontRes: Int): Boolean = fontRes == R.font.hoisly_lock_clock
+internal fun isVariableClockFont(fontRes: Int): Boolean = false
 
 /**
  * v136: text used for everything that must NOT change while the time changes: the clock box, the pull limit and the wght curve.

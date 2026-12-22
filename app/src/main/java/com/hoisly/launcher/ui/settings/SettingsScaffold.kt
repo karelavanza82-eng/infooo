@@ -40,7 +40,6 @@ fun SettingsPage(
             verticalArrangement = Arrangement.spacedBy(0.dp),
             onNavigateBack = onBack,
             navigateBackContentDescription = stringResource(R.string.action_back),
-            navigateBackLabel = stringResource(R.string.settings_title),
             actions = actions,
             backgroundColor = androidx.compose.ui.graphics.Color.Black,
             content = content,

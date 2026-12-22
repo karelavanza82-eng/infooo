@@ -65,10 +65,11 @@ import com.hoisly.launcher.ui.theme.Motion
 private object ControlStyle {
     val Track = Color.White.copy(alpha = 0.18f)
     val SliderTrackHeight = 4.dp
-    // Round knob like iOS 17; it grows only slightly while dragged.
-    val SliderKnobWidth = 28.dp
-    val SliderKnobHeight = 28.dp
-    const val SLIDER_PRESSED_SCALE = 1.08f
+    // The knob has the shape of the Hoisly switch thumb (37 x 24 dp, not a perfect circle) and stretches the same
+    // elastic way while it is held and dragged (x1.55, like the switch / Glasmio slider thumb).
+    val SliderKnobWidth = 37.dp
+    val SliderKnobHeight = 24.dp
+    const val SLIDER_PRESSED_SCALE = 1.55f
     val SegmentHeight = 36.dp
     val PrimaryButtonHeight = 52.dp
     val SegmentTrack = Color.White.copy(alpha = 0.10f)
@@ -79,7 +80,7 @@ private object ControlStyle {
 /** Kept as the single entry point used by every settings row; rendered by [GlassSwitch]. */
 @Composable
 fun IosSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
-    GlassSwitch(checked, onCheckedChange, enabled = enabled, onTintColor = Color(0xFF34C759))
+    GlassSwitch(checked, onCheckedChange, enabled = enabled, onTintColor = LocalAccent.current.switchOn)
 }
 
 /**

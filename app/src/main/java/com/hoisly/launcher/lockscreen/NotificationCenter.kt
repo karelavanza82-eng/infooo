@@ -608,14 +608,12 @@ fun NotificationCenterHost(
         }
         val key = withContext(Dispatchers.Default) { runCatching { LockSubjectLayer.fingerprint(soft) }.getOrDefault("") }
         if (NotificationCenterSubject.isCurrent(context, key)) return@LaunchedEffect
-        // Potongan dari wallpaper lama tidak boleh ikut digambar.
-        NotificationCenterSubject.remove(context)
         // Home and the all-apps overlay both host the sheet: only one of them may cut at a time.
         if (!NotificationCenterSubject.busy.compareAndSet(false, true)) return@LaunchedEffect
         try {
             val ok = LockSubjectCutout.generate(context, soft) { bmp, k -> NotificationCenterSubject.save(context, bmp, k) }
             NotificationCenterSubject.failure.value = if (ok) "" else LockSubjectCutout.lastError
-            if (!ok) NotificationCenterPreferences.update(context) { it.copy(clockDepth = false) }
+            if (!ok) LockScreenPreferences.update(context) { it.copy(clockDepth = false) }
         } finally {
             NotificationCenterSubject.busy.set(false)
         }
@@ -1145,7 +1143,7 @@ private fun NotificationCenterContent(
                         tint = ncClockColor,
                         weight = prefs.clockWeight,
                         silver = lockPrefs.clockLook == "silver",
-                        solid = if (lockPrefs.clockLook == "silver") ncClockColor else Color.Unspecified,
+                        solid = Color.Unspecified,
                     )
                 } else {
                     // Same size, thickness and colour as the lock screen (edit mode there changes both).
@@ -1188,7 +1186,7 @@ private fun NotificationCenterContent(
                             lite = liveStretch != null || liveWeight != null,
                             squash = { maxOf(spreadValue(), feedValue()) / 0.85f },
                             silver = prefs.clockLook == "silver",
-                            solid = if (prefs.clockLook == "silver") ncClockColor else Color.Unspecified,
+                            solid = Color.Unspecified,
                             klck = true,
                         )
                     }
@@ -1372,7 +1370,7 @@ private fun NotificationCenterContent(
                             failed = depthError.isNotEmpty(), error = depthError,
                             onToggle = {
                                 NotificationCenterSubject.failure.value = ""
-                                NotificationCenterPreferences.update(context) { it.copy(clockDepth = !it.clockDepth) }
+                                LockScreenPreferences.update(context) { it.copy(clockDepth = !it.clockDepth) }
                             },
                             modifier = Modifier.padding(top = with(density) { clockBounds.bottom.toDp() } + 14.dp),
                         )

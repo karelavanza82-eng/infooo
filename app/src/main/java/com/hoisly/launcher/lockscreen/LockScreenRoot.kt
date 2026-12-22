@@ -1010,7 +1010,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 silver = prefs.clockLook == "silver",
                                 klck = true,
                                 // Hoisly 3: flat red digits, nothing of the glass.
-                                solid = if (h3 || prefs.clockLook == "silver") clockColor else Color.Unspecified,
+                                solid = if (h3) clockColor else Color.Unspecified,
                             )
                         }
                         }

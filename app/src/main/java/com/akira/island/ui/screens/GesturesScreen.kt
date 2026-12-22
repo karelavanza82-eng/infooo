@@ -21,7 +21,6 @@ import com.akira.island.ui.GroupToggle
 import com.akira.island.ui.Page
 import com.akira.island.ui.Pos
 import com.akira.island.ui.Tile
-import com.akira.island.ui.Section
 import com.akira.island.ui.SectionHeader
 
 private enum class Which { TAP, DOUBLE, LONG }
@@ -35,30 +34,28 @@ fun GesturesScreen(onBack: () -> Unit) {
     Page(tr("Жесты", "Gestures"), onBack,
         subtitle = tr("Раскрытый остров сворачивается нажатием или касанием за его пределами",
             "The expanded island collapses with a tap or a touch outside it")) {
-        Section(tr("Нажатия", "Taps")) {
-            Group {
-                GroupItem(Pos.First, Icons.Rounded.TouchApp, tr("Одиночное нажатие", "Single tap"), s.tapAction.title,
-                    onClick = { dialog = Which.TAP }, color = Tile.Blue)
-                GroupItem(Pos.Middle, Icons.Rounded.TouchApp, tr("Двойное нажатие", "Double tap"), s.doubleTapAction.title,
-                    onClick = { dialog = Which.DOUBLE }, color = Tile.Indigo)
-                GroupItem(Pos.Last, Icons.Rounded.PanTool, tr("Долгое нажатие", "Long press"), s.longPressAction.title,
-                    onClick = { dialog = Which.LONG }, color = Tile.Orange)
-            }
-            if (s.tapAction == TapAction.SCROLL_TOP || s.doubleTapAction == TapAction.SCROLL_TOP || s.longPressAction == TapAction.SCROLL_TOP) {
-                SettingsHint(tr("Работает только в приложениях, которые предоставляют прокрутку вертикальных списков. Для длинного списка может понадобиться повторить жест.",
-                    "Works only in apps that expose vertical list scrolling. Long lists may need the gesture again."))
-            }
+        SectionHeader(tr("Нажатия", "Taps"))
+        Group {
+            GroupItem(Pos.First, Icons.Rounded.TouchApp, tr("Одиночное нажатие", "Single tap"), s.tapAction.title,
+                onClick = { dialog = Which.TAP }, color = Tile.Blue)
+            GroupItem(Pos.Middle, Icons.Rounded.TouchApp, tr("Двойное нажатие", "Double tap"), s.doubleTapAction.title,
+                onClick = { dialog = Which.DOUBLE }, color = Tile.Indigo)
+            GroupItem(Pos.Last, Icons.Rounded.PanTool, tr("Долгое нажатие", "Long press"), s.longPressAction.title,
+                onClick = { dialog = Which.LONG }, color = Tile.Orange)
         }
-        Section(tr("Свайпы", "Swipes")) {
-            Group {
-                GroupToggle(Pos.First, Icons.Rounded.KeyboardArrowDown, tr("Потянуть вниз", "Pull down"),
-                    tr("Раскрыть капсулу, вверх — свернуть", "Expand the capsule, up — collapse"),
-                    s.swipeExpand, color = Tile.Teal) { v ->
-                    SettingsRepo.update { copy(swipeExpand = v) }
-                }
-                GroupItem(Pos.Last, Icons.Rounded.SwapHoriz, tr("Горизонтальный свайп", "Horizontal swipe"), swipeLabel(s.sideSwipe),
-                    color = Tile.Purple, onClick = { swipeDialog = true })
+        if (s.tapAction == TapAction.SCROLL_TOP || s.doubleTapAction == TapAction.SCROLL_TOP || s.longPressAction == TapAction.SCROLL_TOP) {
+            SettingsHint(tr("Работает только в приложениях, которые предоставляют прокрутку вертикальных списков. Для длинного списка может понадобиться повторить жест.",
+                "Works only in apps that expose vertical list scrolling. Long lists may need the gesture again."))
+        }
+        SectionHeader(tr("Свайпы", "Swipes"))
+        Group {
+            GroupToggle(Pos.First, Icons.Rounded.KeyboardArrowDown, tr("Потянуть вниз", "Pull down"),
+                tr("Раскрыть капсулу, вверх — свернуть", "Expand the capsule, up — collapse"),
+                s.swipeExpand, color = Tile.Teal) { v ->
+                SettingsRepo.update { copy(swipeExpand = v) }
             }
+            GroupItem(Pos.Last, Icons.Rounded.SwapHoriz, tr("Горизонтальный свайп", "Horizontal swipe"), swipeLabel(s.sideSwipe),
+                color = Tile.Purple, onClick = { swipeDialog = true })
         }
     }
 

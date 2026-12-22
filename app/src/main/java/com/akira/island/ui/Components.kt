@@ -1,8 +1,5 @@
 package com.akira.island.ui
 
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.blur
@@ -60,15 +57,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akira.island.core.tr
 import com.hoisly.launcher.ui.glass.GlassProfile
+import com.hoisly.launcher.ui.glass.glass
 import com.hoisly.launcher.ui.settings.GlassSwitch
 
 @Composable
 fun IslandSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
-    GlassSwitch(checked, onChange, enabled = enabled, onTintColor = Tile.Green)
+    GlassSwitch(checked, onChange, enabled = enabled, onTintColor = Ui.Primary)
 }
-
-/** Кнопка «назад» для страниц, которые сами её не задают. */
-val LocalPageBack = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> { null }
 
 /** Страница: крупный заголовок, кнопка «назад» и действие справа. */
 @Composable
@@ -80,19 +75,7 @@ fun Page(
     preview: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    var hasSections by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var previewAllowed by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
-    var section by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    val scroll = androidx.compose.runtime.remember(section) { androidx.compose.foundation.ScrollState(0) }
-    val parentBack = onBack ?: LocalPageBack.current
-    androidx.activity.compose.BackHandler(enabled = section != null) { section = null }
-    @Suppress("NAME_SHADOWING")
-    val onBack: (() -> Unit)? = if (section != null) ({ section = null }) else parentBack
-    @Suppress("NAME_SHADOWING")
-    val title = section ?: title
-    // Hub shows only category buttons; preview appears on visual sub-pages only
-    @Suppress("NAME_SHADOWING")
-    val preview = if (hasSections && (section == null || !previewAllowed)) null else preview
+    val scroll = rememberScrollState()
     Column(
         Modifier.fillMaxSize()
             .then(if (preview == null) Modifier.verticalScroll(scroll) else Modifier)
@@ -100,18 +83,26 @@ fun Page(
     ) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         Spacer(Modifier.height(14.dp))
-        if (onBack != null) {
-            Row(
-                Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(vertical = 8.dp, horizontal = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = Ui.Primary, modifier = Modifier.size(28.dp))
-                Text(tr("Назад", "Back"), color = Ui.Primary, fontSize = 17.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) {
+                Box(
+                    Modifier.size(44.dp).glass(CircleShape, profile = GlassProfile.SmallButton).clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Назад", "Back"), tint = Ui.Text)
+                }
+                Spacer(Modifier.width(12.dp))
+            } else {
+                Spacer(Modifier.width(2.dp))
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, color = Ui.Text, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f))
+            Text(
+                title,
+                color = Color.White,
+                fontSize = if (onBack != null) 24.sp else 26.sp,
+                lineHeight = 29.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
             if (action != null) {
                 Spacer(Modifier.width(8.dp))
                 action()
@@ -131,9 +122,7 @@ fun Page(
             preview()
             Spacer(Modifier.height(12.dp))
             Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalSection provides SectionState(section, { hasSections = true }) { name, show -> previewAllowed = show; section = name }) {
-                    content()
-                }
+                content()
                 Spacer(Modifier.height(28.dp))
                 Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
             }
@@ -149,7 +138,7 @@ fun Page(
 fun PillAction(text: String, onClick: () -> Unit) {
     Box(
         Modifier
-            .iosFill(CircleShape)
+            .glass(CircleShape, profile = GlassProfile.Button)
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 14.dp),
     ) {
@@ -160,7 +149,7 @@ fun PillAction(text: String, onClick: () -> Unit) {
 @Composable
 fun SectionHeader(text: String, trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, color = Ui.Sub, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(text, color = Ui.Primary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         trailing?.invoke()
     }
 }
@@ -180,18 +169,25 @@ fun ToggleCard(
         Modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.45f)
-            .iosFill(RoundedCornerShape(12.dp))
+            .glass(RoundedCornerShape(28.dp), profile = GlassProfile.Panel)
             .clickable(enabled = enabled) { onChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ItemIcon(icon, color)
-        Spacer(Modifier.width(12.dp))
+        Box(
+            Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(color ?: Ui.IconBg),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, tint = if (color != null) Color.White else Ui.Text, modifier = Modifier.size(if (color != null) 28.dp else 24.dp))
+        }
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = Ui.Text, fontSize = 17.sp, fontWeight = FontWeight.Normal, lineHeight = 21.sp)
+            Text(title, color = Ui.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp)
             if (subtitle != null) Text(subtitle, color = Ui.Sub, fontSize = 14.sp, lineHeight = 18.sp)
         }
         Spacer(Modifier.width(12.dp))
+        VerticalDivider(Modifier.height(36.dp), thickness = 2.dp, color = Ui.Divider)
+        Spacer(Modifier.width(14.dp))
         IslandSwitch(checked, onChange, enabled)
     }
 }
@@ -206,21 +202,21 @@ fun posOf(index: Int, count: Int): Pos = when {
 }
 
 private fun Pos.shape(): Shape = when (this) {
-    Pos.Single -> RoundedCornerShape(12.dp)
-    Pos.First -> RoundedCornerShape(12.dp, 12.dp, 0.dp, 0.dp)
-    Pos.Middle -> RoundedCornerShape(0.dp)
-    Pos.Last -> RoundedCornerShape(0.dp, 0.dp, 12.dp, 12.dp)
+    Pos.Single -> RoundedCornerShape(28.dp)
+    Pos.First -> RoundedCornerShape(28.dp, 28.dp, 6.dp, 6.dp)
+    Pos.Middle -> RoundedCornerShape(6.dp)
+    Pos.Last -> RoundedCornerShape(6.dp, 6.dp, 28.dp, 28.dp)
 }
 
 /** Склеенные строки настроек: одна карточка со скруглением сверху и снизу. */
 @Composable
 fun Group(content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(1.dp), content = content)
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp), content = content)
 }
 
 /** Значок пункта: белый на цветном скруглённом квадрате, как в «Настройках» iPhone; без цвета — просто значок. */
 @Composable
-fun ItemIcon(icon: ImageVector, color: Color?, size: Dp = 30.dp) {
+fun ItemIcon(icon: ImageVector, color: Color?, size: Dp = 36.dp) {
     if (color == null) {
         Icon(icon, null, tint = Ui.Text, modifier = Modifier.size(26.dp))
     } else {
@@ -245,21 +241,21 @@ fun GroupItem(
     Row(
         Modifier
             .fillMaxWidth()
-            .iosFill(pos.shape())
+            .glass(pos.shape(), profile = GlassProfile.Panel)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ItemIcon(icon, color)
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(if (color != null) 16.dp else 22.dp))
         Column(Modifier.weight(1f)) {
             // Метка переносится на следующую строку целиком, а название не разрывается
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, color = Ui.Text, fontSize = 17.sp, fontWeight = FontWeight.Normal, lineHeight = 21.sp,
+                Text(title, color = Ui.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp,
                     modifier = Modifier.align(Alignment.CenterVertically))
                 if (badge != null) Badge(badge, Modifier.align(Alignment.CenterVertically))
             }
-            if (subtitle != null) Text(subtitle, color = Ui.Sub, fontSize = 13.sp, lineHeight = 17.sp)
+            if (subtitle != null) Text(subtitle, color = Ui.Sub, fontSize = 15.sp, lineHeight = 19.sp)
         }
         if (trailing != null) {
             Spacer(Modifier.width(12.dp))
@@ -280,7 +276,7 @@ fun GroupRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .iosFill(pos.shape())
+            .glass(pos.shape(), profile = GlassProfile.Panel)
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -326,7 +322,7 @@ fun Badge(text: String, modifier: Modifier = Modifier, color: Color = Tile.Orang
 @Composable
 fun IconAction(icon: ImageVector, description: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(48.dp).iosFill(CircleShape).clickable(onClick = onClick),
+        Modifier.size(48.dp).glass(CircleShape, profile = GlassProfile.SmallButton).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, tint = Ui.Text)
@@ -348,12 +344,12 @@ fun GroupSlider(
     Column(
         Modifier
             .fillMaxWidth()
-            .iosFill(pos.shape())
+            .glass(pos.shape(), profile = GlassProfile.Panel)
             .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ItemIcon(icon, color)
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(if (color != null) 16.dp else 22.dp))
             Text(title, color = Ui.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text(label, color = Ui.Sub, fontSize = 15.sp)
         }
@@ -389,12 +385,12 @@ fun GroupStepSlider(
     Column(
         Modifier
             .fillMaxWidth()
-            .iosFill(pos.shape())
+            .glass(pos.shape(), profile = GlassProfile.Panel)
             .padding(start = 20.dp, end = 14.dp, top = 16.dp, bottom = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ItemIcon(icon, color)
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(if (color != null) 16.dp else 22.dp))
             Text(title, color = Ui.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (action != null) {
                 Text(
@@ -485,29 +481,4 @@ fun <T> ChoiceDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Закрыть", "Close"), color = Ui.Primary) } },
     )
-}
-
-/** Плоская карточка в стиле «Настроек» iOS вместо стекла. */
-fun Modifier.iosFill(shape: Shape): Modifier = clip(shape).background(Ui.Card)
-
-class SectionState(val selected: String?, val register: () -> Unit, val open: (String, Boolean) -> Unit)
-
-val LocalSection = androidx.compose.runtime.compositionLocalOf { SectionState(null, {}) { _, _ -> } }
-
-/** Each section is its own sub-page: a menu row on the hub, its content once opened. */
-@Composable
-fun ColumnScope.Section(title: String, showPreview: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
-    val state = LocalSection.current
-    androidx.compose.runtime.SideEffect { state.register() }
-    if (state.selected == title) content()
-    if (state.selected == null) {
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp).iosFill(RoundedCornerShape(12.dp))
-                .clickable { state.open(title, showPreview) }.padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(title, color = Ui.Text, fontSize = 17.sp, modifier = Modifier.weight(1f))
-            Text("›", color = Ui.Sub, fontSize = 22.sp)
-        }
-    }
 }

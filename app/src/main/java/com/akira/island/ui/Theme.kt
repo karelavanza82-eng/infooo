@@ -7,15 +7,15 @@ import androidx.compose.ui.graphics.Color
 
 /** Тёмная тема с лавандовым акцентом, как на скриншотах. */
 object Ui {
-    val Bg = Color(0xFF000000)
-    val Card = Color(0xFF1C1C1E)
-    val IconBg = Color(0xFF2C2C2E)
-    val Primary = Color(0xFF0A84FF)
-    val OnPrimary = Color(0xFFFFFFFF)
-    val Text = Color(0xFFFFFFFF)
-    val Sub = Color(0xFF98989F)
-    val Divider = Color(0xFF38383A)
-    val Nav = Color(0xFF161618)
+    val Bg = Color(0xFF16151B)
+    val Card = Color(0xFF27262D)
+    val IconBg = Color(0xFF35343D)
+    val Primary = Color(0xFFC6C3F7)
+    val OnPrimary = Color(0xFF2F2D4C)
+    val Text = Color(0xFFE6E1E9)
+    val Sub = Color(0xFFA9A6B1)
+    val Divider = Color(0xFF47464F)
+    val Nav = Color(0xFF25242B)
     val Pink = Color(0xFFFBDDF4)
     val Outline = Color(0xFF908D99)
 }

@@ -76,7 +76,6 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
     }
 
     SettingsPage("Keyboard", onBack) {
-        item { KeyboardThemeCard(true); SectionGap() }
         item { SectionHeader("Emoji di keyboard") }
         item {
             SettingsCard {

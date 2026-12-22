@@ -15,7 +15,6 @@ import com.akira.island.ui.Perms
 import com.akira.island.ui.Perms.Vendor
 import com.akira.island.ui.Pos
 import com.akira.island.ui.Screen
-import com.akira.island.ui.Section
 import com.akira.island.ui.SectionHeader
 import com.akira.island.ui.Tile
 
@@ -33,42 +32,38 @@ fun KeepAliveScreen(onBack: () -> Unit) {
     Page(tr("Чтобы остров не закрывался", "Keep the island running"), onBack,
         subtitle = tr("Прошивка телефона может выгружать остров в фоне — тогда он пропадает, пока его не включить снова",
             "Your phone's firmware may stop the island in the background — then it disappears until you turn it on again")) {
-        Section(tr("Общие", "General")) {
-            InfoText(tr(
-                "Hiosly menggunakan satu layanan Aksesibilitas untuk Dynamic Island dan Control Center. Notifikasi permanen penjaga pulau tidak diperlukan.",
-                "Hiosly uses one Accessibility service for Dynamic Island and Control Center. A persistent keep-alive notification is not required."
-            ))
+        InfoText(tr(
+            "Hiosly menggunakan satu layanan Aksesibilitas untuk Dynamic Island dan Control Center. Notifikasi permanen penjaga pulau tidak diperlukan.",
+            "Hiosly uses one Accessibility service for Dynamic Island and Control Center. A persistent keep-alive notification is not required."
+        ))
 
-            Group {
+        Group {
+            GroupItem(
+                if (Perms.hasAutostart()) Pos.First else Pos.Single, Icons.Rounded.BatteryChargingFull,
+                tr("Батарея без ограничений", "Unrestricted battery"),
+                batteryHint(vendor), onClick = { Perms.openBattery(context) }, color = Tile.Green,
+            ) { Status(battery) }
+            if (Perms.hasAutostart()) {
                 GroupItem(
-                    if (Perms.hasAutostart()) Pos.First else Pos.Single, Icons.Rounded.BatteryChargingFull,
-                    tr("Батарея без ограничений", "Unrestricted battery"),
-                    batteryHint(vendor), onClick = { Perms.openBattery(context) }, color = Tile.Green,
-                ) { Status(battery) }
-                if (Perms.hasAutostart()) {
-                    GroupItem(
-                        Pos.Last, Icons.Rounded.RocketLaunch, tr("Автозапуск", "Autostart"),
-                        tr("Включите для «Динамического острова» — тогда он запустится сам после перезагрузки и закрытия",
-                            "Turn it on for Dynamic Island — then it starts by itself after a reboot or being closed"),
-                        onClick = { Perms.openAutostart(context) }, color = Tile.Orange,
-                    ) { Arrow() }
-                }
-            }
-        }
-
-        Section(tr("Закрепите в недавних", "Lock it in recent apps")) {
-            InfoText(lockHint(vendor))
-        }
-
-        Section(tr("Если остров всё равно пропал", "If the island still disappears")) {
-            Group {
-                GroupItem(
-                    Pos.First, Icons.Rounded.Lock, tr("Спец. возможности", "Accessibility"),
-                    tr("Выключите и снова включите службу «Динамический остров»", "Turn the Dynamic Island service off and on again"),
-                    onClick = { Perms.openAccessibility(context) }, color = Tile.Blue,
+                    Pos.Last, Icons.Rounded.RocketLaunch, tr("Автозапуск", "Autostart"),
+                    tr("Включите для «Динамического острова» — тогда он запустится сам после перезагрузки и закрытия",
+                        "Turn it on for Dynamic Island — then it starts by itself after a reboot or being closed"),
+                    onClick = { Perms.openAutostart(context) }, color = Tile.Orange,
                 ) { Arrow() }
-                AppDetailsItem(Pos.Last)
             }
+        }
+
+        SectionHeader(tr("Закрепите в недавних", "Lock it in recent apps"))
+        InfoText(lockHint(vendor))
+
+        SectionHeader(tr("Если остров всё равно пропал", "If the island still disappears"))
+        Group {
+            GroupItem(
+                Pos.First, Icons.Rounded.Lock, tr("Спец. возможности", "Accessibility"),
+                tr("Выключите и снова включите службу «Динамический остров»", "Turn the Dynamic Island service off and on again"),
+                onClick = { Perms.openAccessibility(context) }, color = Tile.Blue,
+            ) { Arrow() }
+            AppDetailsItem(Pos.Last)
         }
     }
 }

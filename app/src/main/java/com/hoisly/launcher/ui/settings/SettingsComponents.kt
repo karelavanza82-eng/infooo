@@ -81,28 +81,30 @@ object SettingsStyle {
     val Pressed = Color.White.copy(alpha = 0.10f)
     val Destructive = Tokens.Destructive
 
-    val CardShape = ContinuousRoundedShape(10.dp)
-    val RowHeight = 44.dp
+    val CardShape = ContinuousRoundedShape(26.dp)
+    val RowHeight = 48.dp
     val RowPadding = 16.dp
     val IconTileSize = 30.dp
     val IconTileGap = 14.dp
-    val TitleSize = 17.sp
-    val ValueSize = 17.sp
+    val TitleSize = 15.sp
+    val ValueSize = 14.sp
     val SubtitleSize = 12.sp
 
     /** iOS system colors (dark appearance) for the icon tiles in front of rows. */
     object Tile {
-        val Gray = Color(0xFF8E8E93)
-        val Blue = Color(0xFF007AFF)
-        val Indigo = Color(0xFF5856D6)
-        val Purple = Color(0xFFAF52DE)
-        val Pink = Color(0xFFFF2D55)
-        val Red = Color(0xFFFF3B30)
-        val Orange = Color(0xFFFF9500)
-        val Yellow = Color(0xFFFFCC00)
-        val Green = Color(0xFF34C759)
-        val Teal = Color(0xFF30B0C7)
-        val Cyan = Color(0xFF32ADE6)
+        // Hoisly Settings uses one restrained monochrome accent for every category icon.
+        private val Mono = Color(0xFFE8E8EA)
+        val Gray = Mono
+        val Blue = Mono
+        val Indigo = Mono
+        val Purple = Mono
+        val Pink = Mono
+        val Red = Mono
+        val Orange = Mono
+        val Yellow = Mono
+        val Green = Mono
+        val Teal = Mono
+        val Cyan = Mono
     }
 }
 
@@ -215,16 +217,16 @@ fun SettingsRow(
 
 /**
  * Rounded tile with a glyph in front of a row. It is a pane of translucent glass with a white glyph
- * and a thin lit edge; [color] is kept so existing call sites compile, but rows are colour coded like iOS.
+ * and a thin lit edge; [color] is kept so existing call sites compile, but rows are no longer colour coded.
  */
 @Composable
-fun IconTile(icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
+fun IconTile(icon: ImageVector, @Suppress("UNUSED_PARAMETER") color: Color, modifier: Modifier = Modifier) {
     val shape = ContinuousRoundedShape(SettingsStyle.IconTileSize * 0.24f)
     Box(
         modifier
             .size(SettingsStyle.IconTileSize)
             .clip(shape)
-            .background(color),
+            .background(LocalGlassColors.current.accent),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
