@@ -198,6 +198,8 @@ fun GlasmioTopBar(
     navigationStyle: GlasmioToolbarActionStyle = GlasmioToolbarActionStyle.Merged,
     actionsStyle: GlasmioToolbarActionStyle = GlasmioToolbarActionStyle.Merged,
     actionsSeparationProgress: Float? = null,
+    /** Draws [navigation] as it is, without the glass capsule (iOS "‹ Back" text link). */
+    plainNavigation: Boolean = false,
 ) {
     val progressProvider = collapseProgressProvider ?: { collapseProgress }
     CompositionLocalProvider(
@@ -276,10 +278,14 @@ fun GlasmioTopBar(
                         start = leadingTitlePadding,
                         end = trailingTitlePadding,
                     )
-                    GlasmioToolbarActionGroup(
-                        Modifier.align(Alignment.CenterStart).onSizeChanged { leadingWidth = it.width },
-                        style = navigationStyle,
-                    ) { navigation?.invoke() }
+                    if (plainNavigation) {
+                        Box(Modifier.align(Alignment.CenterStart).onSizeChanged { leadingWidth = it.width }) { navigation?.invoke() }
+                    } else {
+                        GlasmioToolbarActionGroup(
+                            Modifier.align(Alignment.CenterStart).onSizeChanged { leadingWidth = it.width },
+                            style = navigationStyle,
+                        ) { navigation?.invoke() }
+                    }
                     Column(
                         Modifier
                             .align(if (startsAtLeading) Alignment.CenterStart else Alignment.Center)

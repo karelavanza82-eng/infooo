@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -68,27 +69,24 @@ fun CoffeeCard(indo: Boolean, modifier: Modifier = Modifier) {
     val arrowRotation by animateFloatAsState(if (expanded) 180f else 0f, tween(280), label = "coffeeArrow")
     SettingsCard(modifier) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(
-                Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { expanded = !expanded },
+                Modifier.fillMaxWidth().heightIn(min = SettingsStyle.RowHeight).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { expanded = !expanded },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(accent.copy(alpha = .12f)),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.Coffee, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp)) }
-                Spacer(Modifier.width(12.dp))
+                IconTile(Icons.Rounded.Coffee, SettingsStyle.Tile.Orange)
+                Spacer(Modifier.width(SettingsStyle.IconTileGap))
                 Text(
                     if (indo) "Bantu Mimin Punya PC Impian!" else "Help the Admin Get a Dream PC!",
-                    color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    color = Color.White, fontSize = SettingsStyle.TitleSize,
                     maxLines = 2,
                     modifier = Modifier.weight(1f),
                 )
                 Icon(
                     Icons.Rounded.KeyboardArrowDown, contentDescription = null,
-                    tint = Color.White.copy(alpha = .75f), modifier = Modifier.size(28.dp).rotate(arrowRotation),
+                    tint = SettingsStyle.Chevron, modifier = Modifier.size(22.dp).rotate(arrowRotation),
                 )
             }
             AnimatedVisibility(
@@ -96,7 +94,7 @@ fun CoffeeCard(indo: Boolean, modifier: Modifier = Modifier) {
                 enter = expandVertically(tween(300)) + fadeIn(tween(300)),
                 exit = shrinkVertically(tween(240)) + fadeOut(tween(160)),
             ) {
-              Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+              Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             Spacer(Modifier.height(10.dp))
             val body = if (indo) listOf(
                 "Di balik launcher ini ada mimin yang terus berusaha memberikan pengalaman terbaik buat kalian.",

@@ -1,5 +1,7 @@
 package io.github.neoruaa.glasmio.scaffold
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
 import io.github.neoruaa.glasmio.core.*
 import io.github.neoruaa.glasmio.glass.*
 import io.github.neoruaa.glasmio.ui.*
@@ -250,6 +252,7 @@ fun GlasmioPinnedListPage(
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(10.dp),
     onNavigateBack: (() -> Unit)? = null,
     navigateBackContentDescription: String = "Back",
+    navigateBackLabel: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
     actionsStyle: GlasmioToolbarActionStyle = GlasmioToolbarActionStyle.Merged,
     actionsSeparationProgress: Float? = null,
@@ -279,6 +282,7 @@ fun GlasmioPinnedListPage(
         modifier = modifier,
         onNavigateBack = onNavigateBack,
         navigateBackContentDescription = navigateBackContentDescription,
+        navigateBackLabel = navigateBackLabel,
         actions = actions,
         actionsStyle = actionsStyle,
         actionsSeparationProgress = actionsSeparationProgress,
@@ -356,6 +360,7 @@ fun GlasmioPinnedPage(
     subtitle: String? = null,
     onNavigateBack: (() -> Unit)? = null,
     navigateBackContentDescription: String = "Back",
+    navigateBackLabel: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
     actionsStyle: GlasmioToolbarActionStyle = GlasmioToolbarActionStyle.Merged,
     actionsSeparationProgress: Float? = null,
@@ -398,6 +403,7 @@ fun GlasmioPinnedPage(
     subtitle: String? = null,
     onNavigateBack: (() -> Unit)? = null,
     navigateBackContentDescription: String = "Back",
+    navigateBackLabel: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
     actionsStyle: GlasmioToolbarActionStyle = GlasmioToolbarActionStyle.Merged,
     actionsSeparationProgress: Float? = null,
@@ -452,14 +458,22 @@ fun GlasmioPinnedPage(
                         .windowInsetsPadding(headerInsets).align(Alignment.TopCenter),
                     collapseProgress = collapseProgress,
                     collapseProgressProvider = collapseProgressProvider,
+                    plainNavigation = navigateBackLabel != null,
                     navigation = onNavigateBack?.let { navigateBack ->
                         {
-                            GlasmioIconButton(navigateBack) {
-                                SfIcon(
-                                    SfSymbol.ChevronBack,
-                                    navigateBackContentDescription,
-                                    mirrored = true,
-                                )
+                            if (navigateBackLabel == null) {
+                                GlasmioIconButton(navigateBack) {
+                                    SfIcon(SfSymbol.ChevronBack, navigateBackContentDescription, mirrored = true)
+                                }
+                            } else {
+                                val blue = Color(0xFF0A84FF)
+                                Row(
+                                    Modifier.height(44.dp).clickable(onClick = navigateBack),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                ) {
+                                    SfIcon(SfSymbol.ChevronBack, navigateBackContentDescription, mirrored = true, tint = blue, size = 20.dp)
+                                    Text(navigateBackLabel, color = blue, style = IosTypography.body, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+                                }
                             }
                         }
                     },

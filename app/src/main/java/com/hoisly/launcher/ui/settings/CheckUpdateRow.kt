@@ -43,6 +43,8 @@ import com.akira.island.core.IslandBus
 import com.akira.island.update.DownloadState
 import com.akira.island.update.UpdateChecker
 import com.akira.island.update.UpdateState
+import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
+import io.github.neoruaa.glasmio.ui.GlasmioListRow
 import kotlinx.coroutines.launch
 
 /**
@@ -77,11 +79,12 @@ fun CheckUpdateTile(modifier: Modifier = Modifier, index: Int = 0) {
     }
 
     Box(modifier) {
-        SettingsCard {
-            NavRow(
-                icon = Icons.Rounded.SystemUpdate,
+        GlasmioGroupedList {
+            GlasmioListRow(
                 title = t("Cek pembaruan", "Check updates"),
-                value = value,
+                detail = value,
+                systemName = "arrow.down.app.fill",
+                showTopSeparator = false,
                 onClick = {
                     val current = state
                     if (current is UpdateState.Available) {

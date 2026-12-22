@@ -1,22 +1,28 @@
 package com.hoisly.launcher.ui.settings
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import io.github.neoruaa.glasmio.core.LocalGlassColors
-import io.github.neoruaa.glasmio.core.defaultGlassColors
-import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
-import io.github.neoruaa.glasmio.glass.render.backdrops.emptyBackdrop
-import io.github.neoruaa.glasmio.ui.GlasmioSwitch
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 
-/**
- * The one on/off switch of the whole launcher: Glasmio's iOS 27 liquid-glass switch.
- * Hoisly's screens are always dark, and the thumb only needs to refract its own track,
- * so the Glasmio locals are provided here instead of hosting a full backdrop.
- * Toggling by tap or by dragging the thumb gives the usual on/off haptic.
- */
+/** The one on/off switch of the whole launcher, drawn like the iOS 17 switch: 51 x 31 with a round thumb. */
 @Composable
 fun GlassSwitch(
     checked: Boolean,
@@ -26,18 +32,24 @@ fun GlassSwitch(
     onTintColor: Color = Color.Unspecified,
 ) {
     val toggle = withToggleHaptic(onCheckedChange)
-    val colors = remember { defaultGlassColors(isDark = true) }
-    val backdrop = remember { emptyBackdrop() }
-    CompositionLocalProvider(
-        LocalGlassColors provides colors,
-        LocalGlassBackdrop provides backdrop,
+    val on = if (onTintColor.isSpecified) onTintColor else Color(0xFF34C759)
+    val track by animateColorAsState(if (checked) on else Color(0xFF39393D), label = "switchTrack")
+    val x by animateDpAsState(if (checked) 22.dp else 2.dp, spring(dampingRatio = 0.75f, stiffness = 500f), label = "switchThumb")
+    Box(
+        modifier
+            .alpha(if (enabled) 1f else 0.4f)
+            .toggleable(
+                value = checked,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = toggle,
+            )
+            .size(width = 51.dp, height = 31.dp)
+            .background(track, CircleShape),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        GlasmioSwitch(
-            checked = checked,
-            onCheckedChange = toggle,
-            modifier = modifier,
-            enabled = enabled,
-            onTintColor = onTintColor,
-        )
+        Box(Modifier.offset(x = x).size(27.dp).shadow(3.dp, CircleShape).background(Color.White, CircleShape))
     }
 }

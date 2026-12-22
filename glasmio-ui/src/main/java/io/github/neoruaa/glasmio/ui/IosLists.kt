@@ -58,7 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 
-private val GroupedListRadius = 26.dp
+private val GroupedListRadius = 10.dp
 private val GroupedListShape = ContinuousRoundedRectangle(GroupedListRadius)
 private val LocalGroupedListCoordinates = staticCompositionLocalOf<State<LayoutCoordinates?>?> { null }
 
@@ -251,7 +251,18 @@ fun GlasmioListRowText(
     )
 }
 
-/** A 52dp regular row or a 68dp minimum subtitle row that grows with its description. */
+private fun settingsTileColor(name: String): Color = when (name) {
+    "checkmark.circle.fill", "antenna.radiowaves.left.and.right" -> Color(0xFF34C759)
+    "bell.badge", "hand.tap" -> Color(0xFFFF3B30)
+    "capsule.portrait" -> Color(0xFF000000)
+    "sparkles", "books.vertical", "wand.and.stars" -> Color(0xFF5856D6)
+    "arrow.down.app.fill", "lock", "square.grid.2x2", "dock.rectangle", "folder", "globe", "cloud.sun" -> Color(0xFF007AFF)
+    "paintpalette", "flask", "square.on.square" -> Color(0xFFAF52DE)
+    "rectangle.stack", "square.and.pencil" -> Color(0xFFFF9500)
+    else -> Color(0xFF8E8E93)
+}
+
+/** A 44dp regular row or a 68dp minimum subtitle row that grows with its description. */
 @Composable
 fun GlasmioListRow(
     title: String,
@@ -287,7 +298,7 @@ fun GlasmioListRow(
             IosSheetText(
                 title,
                 modifier = Modifier.fillMaxWidth(),
-                style = IosTypography.body.copy(fontSize = 15.sp, lineHeight = 19.sp),
+                style = IosTypography.body.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Normal),
                 color = if (titleColor == Color.Unspecified) colors.content else titleColor,
                 useMaterial = titleColor == Color.Unspecified,
                 textAlign = titleAlignment,
@@ -328,7 +339,7 @@ fun GlasmioListRow(
     Row(
         modifier
             .fillMaxWidth()
-            .then(if (subtitleContent == null) Modifier.height(52.dp) else Modifier)
+            .then(if (subtitleContent == null) Modifier.height(44.dp) else Modifier)
             .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = if (inSheet) 20.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -338,8 +349,13 @@ fun GlasmioListRow(
             Spacer(Modifier.width(8.dp))
         }
         systemName?.let {
-            SfIcon(it, null, modifier = Modifier.alpha(if (enabled) 1f else 0.4f), size = 23.dp, tint = colors.accent)
-            Spacer(Modifier.width(12.dp))
+            // Ikon kotak berwarna dengan glyph putih, seperti Settings iOS.
+            Box(
+                Modifier.alpha(if (enabled) 1f else 0.4f).size(29.dp)
+                    .clip(ContinuousRoundedRectangle(7.dp)).background(settingsTileColor(it)),
+                contentAlignment = Alignment.Center,
+            ) { SfIcon(it, null, size = 19.dp, tint = Color.White) }
+            Spacer(Modifier.width(15.dp))
         }
         Row(
             Modifier.weight(1f)
@@ -395,8 +411,8 @@ fun GlasmioSectionTitle(title: String, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.BottomStart,
     ) {
         IosSheetText(
-            title,
-            style = IosTypography.body.copy(fontWeight = FontWeight(590)),
+            title.uppercase(),
+            style = IosTypography.body.copy(fontSize = 13.sp, fontWeight = FontWeight.Normal),
             color = LocalGlassColors.current.secondaryContent,
             role = IosSheetTextRole.Secondary,
         )

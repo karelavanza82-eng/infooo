@@ -191,8 +191,12 @@ fun GlassClock(
                     // Dibaca di fase gambar, jadi geser notifikasi tidak menyusun ulang layar.
                     val q = if (variableClock && stretch) squashStep.value.coerceIn(0f, 1f) else 0f
                     val minH = minOf(size.height, size.width * SfVar.H_MIN / 528f)
-                    val live = if (variableClock && stretch && size.width > 0f && size.height > 0f)
+                    val sfLive = if (variableClock && stretch && size.width > 0f && size.height > 0f)
                         SfVar.outline(morphContext, text, weight, size.width, size.height - (size.height - minH) * q) else outline
+                    // Ditarik panjang: bentuk berubah mulus ke angka jam Hoisly asli.
+                    val live = if (variableClock && stretch && size.width > 0f)
+                        ClockMorph.morph(morphContext, text, sfLive.first, ClockMorph.progress(size.width, size.height - (size.height - minH) * q)) to sfLive.second
+                    else sfLive
                     val liveBars = barUnits
                     val liveWeight = weight
                     val bounds = live.second
@@ -409,6 +413,16 @@ fun GlassClock(
                                 // ... and a picked colour on top of it: it dominates, the silver only shows through faintly.
                                 if (custom != null) drawRect(custom.copy(alpha = CUSTOM_INK_ALPHA))
                             }
+                        }
+                        // Liquid glass tebal: cahaya lembut di bagian dalam tepi + garis terang tipis (anti-alias).
+                        if (klck && !aod) aaClip(clip) {
+                            val light = Brush.linearGradient(
+                                0f to Color.White.copy(alpha = 0.85f), 0.35f to Color.White.copy(alpha = 0.18f),
+                                0.7f to Color.White.copy(alpha = 0.12f), 1f to Color.White.copy(alpha = 0.60f),
+                                start = Offset.Zero, end = Offset(size.width, size.height),
+                            )
+                            drawPath(clip, light, alpha = 0.28f, style = androidx.compose.ui.graphics.drawscope.Stroke(9.dp.toPx()))
+                            drawPath(clip, light, style = androidx.compose.ui.graphics.drawscope.Stroke(2.4.dp.toPx()))
                         }
                         // A picked colour is the BODY of the digits (solid, bright), the relief (rim, glints, shadow) sits on top of it.
                         // Before it was a 50 % overlay on the translucent silver, so every colour ended up looking silver.
