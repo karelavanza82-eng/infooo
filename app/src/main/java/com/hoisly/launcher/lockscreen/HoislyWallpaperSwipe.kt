@@ -1,5 +1,20 @@
 package com.hoisly.launcher.lockscreen
 
+import android.graphics.Bitmap
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.*
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -21,29 +36,66 @@ private val walls = intArrayOf(
     R.drawable.walp_hoisly_0, R.drawable.walp_hoisly_1, R.drawable.walp_hoisly_2,
     R.drawable.walp_hoisly_3, R.drawable.walp_hoisly_4, R.drawable.walp_hoisly_5,
 )
-@Volatile private var busy = false
+private class Curtain(val image: ImageBitmap, val step: Int, val id: Int)
+
+private var curtain by mutableStateOf<Curtain?>(null)
+private val decoded = android.util.LruCache<Int, Bitmap>(3)
+private val saving = Mutex()
+@Volatile private var latest = 0
+private var index = -1
+
+private fun wallBitmap(app: Context, i: Int): Bitmap = decoded.get(i) ?: run {
+    val screen = app.resources.displayMetrics.heightPixels
+    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeResource(app.resources, walls[i], o)
+    o.inSampleSize = (o.outHeight / screen).coerceAtLeast(1)
+    o.inJustDecodeBounds = false
+    o.inScaled = false
+    BitmapFactory.decodeResource(app.resources, walls[i], o).also { decoded.put(i, it) }
+}
 
 /** Ganti wallpaper Home Screen DAN Lock Screen sekaligus. */
 internal fun changeHoislyWallpaper(context: Context, scope: CoroutineScope, step: Int) {
-    if (busy) return
-    busy = true
     val app = context.applicationContext
     val store = app.getSharedPreferences("hoisly_wall", 0)
+    if (index < 0) index = store.getInt("i", 0)
+    index = Math.floorMod(index + step, walls.size)
+    val next = index
+    val id = ++latest
     scope.launch(Dispatchers.IO) {
         try {
-            val next = Math.floorMod(store.getInt("i", 0) + step, walls.size)
-            val bmp = BitmapFactory.decodeResource(app.resources, walls[next])
-            WallpaperManager.getInstance(app).setBitmap(bmp, null, true, WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK)
-            // Lock screen Hoisly mendahulukan wallpaper miliknya sendiri, jadi ikut diganti.
-            LockScreenOwnWallpaper.init(app)
-            LockScreenOwnWallpaper.save(app, Uri.parse("android.resource://${app.packageName}/${walls[next]}"))
-            store.edit().putInt("i", next).apply()
+            curtain = Curtain(wallBitmap(app, next).asImageBitmap(), step, id)
+            // Siapkan tetangganya supaya geseran berikutnya tidak menunggu.
+            wallBitmap(app, Math.floorMod(next + step, walls.size))
+            saving.withLock {
+                if (id != latest) return@withLock
+                LockScreenOwnWallpaper.save(app, Uri.parse("android.resource://${app.packageName}/${walls[next]}"))
+                store.edit().putInt("i", next).apply()
+                WallpaperManager.getInstance(app).setBitmap(wallBitmap(app, next), null, true, WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK)
+            }
         } catch (e: Exception) {
             android.util.Log.w("Hoisly", "ganti wallpaper gagal", e)
         } finally {
-            busy = false
+            if (id == latest) { delay(250); if (id == latest) curtain = null }
         }
     }
+}
+
+/** Wallpaper baru terbuka seperti tirai dari arah geseran. */
+@Composable
+internal fun WallpaperCurtain() {
+    val c = curtain ?: return
+    val open = remember(c.id) { Animatable(0f) }
+    LaunchedEffect(c.id) { open.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) }
+    Image(
+        c.image, null,
+        Modifier.fillMaxSize().drawWithContent {
+            val w = size.width * open.value
+            val left = if (c.step > 0) size.width - w else 0f
+            clipRect(left = left, right = left + w) { this@drawWithContent.drawContent() }
+        },
+        contentScale = ContentScale.Crop,
+    )
 }
 
 /** Mode edit: geser samping = wallpaper; geser widget ke atas / bawah = pindah posisi. Tidak merebut sentuhan lain. */

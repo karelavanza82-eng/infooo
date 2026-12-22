@@ -902,7 +902,7 @@ private fun NotificationCenterSheet(
             } else {
                 minOf(maxWidth.value / NC_REF_WIDTH_DP, maxHeight.value / NC_REF_HEIGHT_DP).coerceIn(NC_MIN_SCALE, NC_MAX_SCALE)
             }
-            val scaled = Density(base.density * scale, fontScale = base.fontScale.coerceIn(0.85f, 1.15f))
+            val scaled = Density(base.density * scale, fontScale = 1f) // font HP tidak mengubah susunan
             CompositionLocalProvider(
                 LocalDensity provides scaled,
                 LocalGlassSource provides if (wallpaperOn) glassSource else null,
@@ -1104,12 +1104,14 @@ private fun NotificationCenterContent(
             Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {
-            Spacer(Modifier.height(((if (landscape) 0.dp else statusBarTop) + (if (landscape) 4.dp else 5.dp) + islandClearance + prefs.clockOffsetY.dp + with(fixDensity) { clockFix.toDp() }).coerceAtLeast(0.dp)))
+            val ncCompact = prefs.clockCompact && prefs.showDate && prefs.clockStyle != "minimal"
+            Spacer(Modifier.height(if (!landscape && prefs.clockGapDp >= 0f) prefs.clockGapDp.dp else ((if (landscape) 0.dp else statusBarTop) + (if (landscape) 4.dp else 5.dp) + islandClearance + prefs.clockOffsetY.dp + with(fixDensity) { clockFix.toDp() }).coerceAtLeast(0.dp)))
             if (preset == LockPreset.IOS_GLASS || prefs.clockStyle != "preset") {
                 if (prefs.showDate) {
                     Box(Modifier.graphicsLayer(spreadFx).onGloballyPositioned { dateBounds = it.boundsInRoot() }) {
                         LockDate(
-                            dateText, fontRes = R.font.ios_bold_tann,
+                            if (ncCompact) "$dateText  ${clock.text}" else dateText, fontRes = R.font.ios_bold_tann,
+                            colorId = LOCK_DATE_COLOR_ID,
                             lockColor = !(smithDate.enabled && smithDate.color != 0L),
                             defaultColor = if (smithDate.enabled) (if (smithDate.color != 0L) smithColor(smithDate.color) else Color.White).copy(alpha = smithDate.alpha) else Color.White.copy(alpha = 0.74f),
                             fontWeight = if (smithDate.enabled) (if (smithDate.bold) FontWeight.Bold else FontWeight.Normal) else null,
@@ -1118,7 +1120,9 @@ private fun NotificationCenterContent(
                     }
                     Spacer(Modifier.height(4.dp))
                 }
-                if (prefs.clockStyle == "minimal") {
+                if (ncCompact) {
+                    // Jam sudah sejajar dengan date.
+                } else if (prefs.clockStyle == "minimal") {
                     GlassClock(
                         clock.text,
                         prefs.clockBrightness,

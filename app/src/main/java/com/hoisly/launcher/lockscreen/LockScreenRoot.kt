@@ -173,7 +173,7 @@ fun HoislyLockScreen(
         // the real screen differs from that (the smaller of the width and height ratios, so nothing is pushed
         // off a short or narrow screen), and the system font size is capped so big text cannot break the layout.
         val scale = minOf(maxWidth.value / REF_WIDTH_DP, maxHeight.value / REF_HEIGHT_DP).coerceIn(MIN_SCALE, MAX_SCALE)
-        val scaled = Density(base.density * scale, fontScale = base.fontScale.coerceIn(0.85f, 1.15f))
+        val scaled = Density(base.density * scale, fontScale = 1f) // font HP tidak mengubah susunan
         CompositionLocalProvider(LocalDensity provides scaled) {
             LockScreenContent(actions, torchOn, settingsSignal, exit, onExitDone, pinSetup, onPinSetupDone)
         }
@@ -504,7 +504,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         mode = activeGlassMode,
         refraction = launcherSettings.glassRefraction,
         fallback = Color.White.copy(alpha = 0.14f),
-        blurStrength = launcherSettings.glassBlurStrength,
+        blurStrength = maxOf(launcherSettings.glassBlurStrength, 0.9f), // kaca lock screen lebih lembut
     )
     CompositionLocalProvider(
         LocalGlassSource provides lockGlassSource,
@@ -723,6 +723,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         contentScale = ContentScale.Crop,
                         filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                     )
+                    WallpaperCurtain()
                 }
             }
             // Same idea as the Notification Center: only the wallpaper the sheet has REVEALED (the strip below its curved
@@ -813,6 +814,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - glassK * 0.8f }.background(Brush.verticalGradient(
                 0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
             )))
+            if (lift > 1f) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                val lens = RoundedCornerShape(2.dp, 2.dp, 48.dp, 48.dp)
+                CompositionLocalProvider(LocalGlassStyle provides lockGlassStyle.copy(edge = true, refraction = 1f)) {
+                    Box(Modifier.fillMaxWidth().height(64.dp).graphicsLayer { alpha = glassK }.glass(lens, profile = GlassProfile.Panel))
+                }
+            }
             musicBlur?.let { blurred ->
                 if (musicT.value > 0.001f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = musicT.value.coerceIn(0f, 1f) }) {
                     Image(blurred, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -1154,7 +1161,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     onExtraTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = LOCK_H3_WIDGET_COLOR_ID },
                     topInset = 18.dp,
                     onClockTap = { otherPanel = null; depthTileOpen = false; colorPanelOpen = true },
-                    onDateTap = { depthTileOpen = false; if (prefs.clockCompact && !h3) { otherPanel = null; colorPanelOpen = true } else { colorPanelOpen = false; otherPanel = if (h3) LOCK_H3_DATE_COLOR_ID else LOCK_DATE_COLOR_ID } },
+                    onDateTap = { depthTileOpen = false; colorPanelOpen = false; otherPanel = if (h3) LOCK_H3_DATE_COLOR_ID else LOCK_DATE_COLOR_ID },
                     onWidgetsTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = LOCK_WIDGET_COLOR_ID },
                     onShortcutsTap = { colorPanelOpen = false; depthTileOpen = false; otherPanel = LOCK_SHORTCUT_COLOR_ID },
                     slotRects = if (slotPreset) slotRects else emptyList(),

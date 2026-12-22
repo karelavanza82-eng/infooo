@@ -125,6 +125,11 @@ internal object LockThemes {
     fun delete(c: Context, id: String) { if (id != active(c)) File(root(c), id).deleteRecursively() }
 }
 
+private fun pickLockWallpaper(c: Context) {
+    c.startActivity(Intent(c, WallpaperPickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        .putExtra("target", WallpaperPickActivity.TARGET_LOCK))
+}
+
 @Composable
 internal fun LockThemeGallery(
     wall: GraphicsLayer,
@@ -182,7 +187,14 @@ internal fun LockThemeGallery(
         Text("Tema ${pager.currentPage + 1} / ${themes.size}", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
         if (shown != active) Text("Hapus", color = Color(0xFFFF453A), fontSize = 14.sp,
             modifier = Modifier.clickable { LockThemes.delete(c, shown); revision++ }.padding(8.dp))
-        Spacer(Modifier.height(14.dp))
+        val p by LockScreenPreferences.state.collectAsState()
+        Text("Jarak status bar (termasuk date): " + if (p.clockGapDp < 0f) "otomatis" else "${p.clockGapDp.toInt()}", color = Color.White, fontSize = 13.sp)
+        if (shown == active) androidx.compose.material3.Slider(
+            value = p.clockGapDp.coerceAtLeast(0f), valueRange = 0f..200f, modifier = Modifier.padding(horizontal = 40.dp),
+            onValueChange = { v -> LockScreenPreferences.update(c) { it.copy(clockGapDp = v) } },
+        )
+        Text("Ganti Wallpaper", color = Color(0xFF64B5FF), fontSize = 16.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clickable { use { pickLockWallpaper(c) } }.padding(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(220.dp, 54.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).clickable { use(onCustomize) }, contentAlignment = Alignment.Center) {
                 Text("Sesuaikan", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -193,8 +205,7 @@ internal fun LockThemeGallery(
                     LockThemes.create(c)
                     onApplied()
                     onCustomize()
-                    c.startActivity(Intent(c, WallpaperPickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        .putExtra("target", WallpaperPickActivity.TARGET_LOCK))
+                    pickLockWallpaper(c)
                 }
             }, contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 30.sp) }
         }
