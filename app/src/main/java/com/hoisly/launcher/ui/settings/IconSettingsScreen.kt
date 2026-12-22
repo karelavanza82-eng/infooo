@@ -1,5 +1,11 @@
 package com.hoisly.launcher.ui.settings
 
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.FormatSize
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -80,10 +86,12 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
     var packBright by remember(settings.packBrightness) { mutableFloatStateOf(settings.packBrightness) }
     var packAmount by remember(settings.packTintAmount) { mutableFloatStateOf(settings.packTintAmount) }
     val apps = sampleApps(vm, 3)
+    var page by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = page != null) { page = null }
 
     SettingsPage(
-        title = stringResource(R.string.row_icons),
-        onBack = onBack,
+        title = when (page) { "size" -> "Ukuran & label"; "pack" -> "Icon pack"; "areas" -> "Ikon per area"; "badges" -> "Badge notifikasi"; "look" -> "Tampilan & warna ikon"; else -> stringResource(R.string.row_icons) },
+        onBack = { if (page != null) page = null else onBack() },
         action = {
             ResetAction {
                 vm.settings.update {
@@ -109,6 +117,16 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
             }
         },
     ) {
+        if (page == null) item {
+            SettingsCard {
+                NavRow(Icons.Rounded.FormatSize, "Ukuran & label", onClick = { page = "size" })
+                NavRow(Icons.Rounded.Wallpaper, "Icon pack", onClick = { page = "pack" })
+                NavRow(Icons.Rounded.Apps, "Ikon per area", onClick = { page = "areas" })
+                NavRow(Icons.Rounded.Notifications, "Badge notifikasi", onClick = { page = "badges" })
+                NavRow(Icons.Rounded.Palette, "Tampilan & warna ikon", onClick = { page = "look" })
+            }
+        }
+        if (page == "size") {
         item { SettingsCard { IconPreviewRow(apps, settings, scale, corner) } }
         item { Spacer(Modifier.height(16.dp)) }
         item {
@@ -154,6 +172,8 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
                 SectionFooter("Ukuran di atas 125% dibatasi lebar kolom dan tinggi baris grid. Untuk ikon sampai 300%, kurangi jumlah kolom di Pengaturan Grid.")
             }
         }
+        }
+        if (page == "pack") {
         item {
             SettingsCard {
                 NavRow(
@@ -178,8 +198,12 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
                 SectionFooter("Warna icon mengikuti wallpaper secara real time, seperti kaca frosted. Tanpa pengaturan warna manual.")
             }
         }
+        }
+        if (page == "areas") {
         item { SectionHeader(stringResource(R.string.icons_section_areas)) }
         item { SettingsCard { AreaIconRows(settings, onOpenArea) } }
+        }
+        if (page == "badges") {
         item { SectionHeader(stringResource(R.string.badges_section)) }
         item {
             SettingsCard {
@@ -191,6 +215,9 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
                 ) { style -> vm.settings.update { it.copy(badges = style) } }
             }
         }
+        }
+        if (page == "look") {
+        item { SettingsCard { IconPreviewRow(apps, settings, scale, corner) } }
         item { SectionHeader(stringResource(R.string.icons_section_appearance)) }
         item {
             SettingsCard {
@@ -225,6 +252,7 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
                     )
                 }
             }
+        }
         }
     }
     if (showIconPackPicker) {

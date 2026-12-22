@@ -1,5 +1,9 @@
 package com.hoisly.launcher.lockscreen
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+
 import android.content.Context
 import android.graphics.Path
 import android.graphics.PathMeasure
@@ -119,46 +123,132 @@ internal object ClockMorph {
         }
     }
 
-    fun morph(ctx: Context, text: String, from: Path, t: Float): Path {
-        if (t <= 0f) return from
-        val ink = RectF().also { from.computeBounds(it, true) }
-        val src = contours(from)
-        val out = Path().apply { fillType = Path.FillType.EVEN_ODD }
-        fun emit(a: FloatArray) {
-            // Kurva kuadrat lewat titik tengah: tepi mulus, tanpa sudut patah antar titik.
-            out.moveTo((a[0] + a[N * 2 - 2]) / 2f, (a[1] + a[N * 2 - 1]) / 2f)
-            for (i in 0 until N) {
-                val j = (i + 1) % N
-                out.quadTo(a[i * 2], a[i * 2 + 1], (a[i * 2] + a[j * 2]) / 2f, (a[i * 2 + 1] + a[j * 2 + 1]) / 2f)
+    private const val GW = 104
+    private const val GH = 208
+    private val fields = android.util.LruCache<String, FloatArray>(64)
+
+    /** Peta jarak bertanda (+ di dalam angka) dari kontur yang dipaskan ke kotak satuan. */
+    private fun field(cs: List<FloatArray>, r: RectF, key: String): FloatArray = fields.get(key) ?: run {
+        val bmp = Bitmap.createBitmap(GW, GH, Bitmap.Config.ARGB_8888)
+        val p = Path().apply {
+            fillType = Path.FillType.EVEN_ODD
+            for (c in cs) {
+                for (i in 0 until N) {
+                    val x = 4f + (c[i * 2] - r.left) / r.width() * (GW - 9)
+                    val y = 4f + (c[i * 2 + 1] - r.top) / r.height() * (GH - 9)
+                    if (i == 0) moveTo(x, y) else lineTo(x, y)
+                }
+                close()
+            }
+        }
+        Canvas(bmp).drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG))
+        val px = IntArray(GW * GH).also { bmp.getPixels(it, 0, GW, 0, 0, GW, GH) }
+        bmp.recycle()
+        val inside = BooleanArray(px.size) { (px[it] ushr 24) >= 128 }
+        fun dist(target: Boolean): FloatArray {
+            val d = FloatArray(px.size) { if (inside[it] == target) 0f else 1e4f }
+            fun relax(i: Int, x: Int, y: Int, w: Float) {
+                if (x in 0 until GW && y in 0 until GH) d[i] = minOf(d[i], d[y * GW + x] + w)
+            }
+            for (step in intArrayOf(1, -1)) for (k in px.indices) {
+                val i = if (step == 1) k else px.size - 1 - k
+                val x = i % GW; val y = i / GW
+                relax(i, x - step, y, 1f); relax(i, x, y - step, 1f)
+                relax(i, x - step, y - step, 1.414f); relax(i, x + step, y - step, 1.414f)
+            }
+            return d
+        }
+        val out = dist(false); val inn = dist(true)
+        FloatArray(px.size) { if (inside[it]) out[it] - 0.5f else 0.5f - inn[it] }.also { fields.put(key, it) }
+    }
+
+    private fun boundsOf(cs: List<FloatArray>): RectF {
+        val r = RectF(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
+        for (c in cs) for (i in 0 until N) {
+            r.left = minOf(r.left, c[i * 2]); r.right = maxOf(r.right, c[i * 2])
+            r.top = minOf(r.top, c[i * 2 + 1]); r.bottom = maxOf(r.bottom, c[i * 2 + 1])
+        }
+        return r
+    }
+
+    /** Garis batas nol (marching squares), disambung jadi loop tertutup lalu dipetakan ke [r]. */
+    private fun trace(f: FloatArray, r: RectF, out: Path) {
+        val next = HashMap<Int, Int>()
+        val pts = HashMap<Int, Pair<Float, Float>>()
+        for (y in 0 until GH - 1) for (x in 0 until GW - 1) {
+            val i = y * GW + x
+            val v = floatArrayOf(f[i], f[i + 1], f[i + GW + 1], f[i + GW])
+            val cx = intArrayOf(x, x + 1, x + 1, x)
+            val cy = intArrayOf(y, y, y + 1, y + 1)
+            val ids = intArrayOf(i * 2, (i + 1) * 2 + 1, (i + GW) * 2, i * 2 + 1)
+            var from = -1
+            val tos = ArrayList<Int>(2); val froms = ArrayList<Int>(2); val order = ArrayList<Pair<Int, Boolean>>(4)
+            for (e in 0 until 4) {
+                val g = (e + 1) % 4
+                if ((v[e] > 0f) == (v[g] > 0f)) continue
+                val t = v[e] / (v[e] - v[g])
+                pts[ids[e]] = (cx[e] + (cx[g] - cx[e]) * t) to (cy[e] + (cy[g] - cy[e]) * t)
+                order.add(ids[e] to (v[e] > 0f))
+            }
+            for ((k, o) in order.withIndex()) if (o.second) next[o.first] = order[(k + 1) % order.size].first
+        }
+        while (next.isNotEmpty()) {
+            val start = next.keys.first()
+            var id = start
+            var first = true
+            while (true) {
+                val p = pts[id] ?: break
+                val x = r.left + (p.first - 4f) / (GW - 9) * r.width()
+                val y = r.top + (p.second - 4f) / (GH - 9) * r.height()
+                if (first) out.moveTo(x, y) else out.lineTo(x, y)
+                first = false
+                id = next.remove(id) ?: break
             }
             out.close()
         }
-        fun shrink(a: FloatArray, k: Float) {
-            val (cx, cy) = center(a)
-            emit(FloatArray(N * 2) { val c = if (it % 2 == 0) cx else cy; c + (a[it] - c) * k })
+    }
+
+    /** Transisi = campuran peta jarak per angka: tidak ada pasangan titik, jadi tidak bisa melintir. */
+    fun morph(ctx: Context, text: String, from: Path, t: Float): Path {
+        if (t <= 0f) return from
+        val ink = RectF().also { from.computeBounds(it, true) }
+        // Kontur SF dikelompokkan per karakter (yang rentang x-nya bertumpuk).
+        val groups = mutableListOf<MutableList<FloatArray>>()
+        var right = -Float.MAX_VALUE
+        for (c in contours(from).sortedBy { boundsOf(listOf(it)).left }) {
+            val b = boundsOf(listOf(c))
+            if (groups.isEmpty() || b.left > right) groups.add(mutableListOf(c)) else groups.last().add(c)
+            right = maxOf(right, b.right)
         }
-        for (b in target(load(ctx), text, ink).sortedByDescending { kotlin.math.abs(area(it)) }) {
-            val (bx, by) = center(b)
-            val a = src.minByOrNull { val (x, y) = center(it); hypot(x - bx, (y - by) * 0.5f) }
-            if (a == null || kotlin.math.abs(center(a).first - bx) > ink.width() / 10f) { shrink(b, t); continue }
-            src.remove(a)
-            val na = normalized(a); val nb = normalized(b)
-            val dir = if (area(a) * area(b) >= 0f) 1 else -1
-            var best = 0; var cost = Float.MAX_VALUE
-            for (s in 0 until N) {
-                var sum = 0f
-                for (i in 0 until N step 4) {
-                    val j = Math.floorMod(s + dir * i, N)
-                    val dx = na[j * 2] - nb[i * 2]; val dy = na[j * 2 + 1] - nb[i * 2 + 1]
-                    sum += dx * dx + dy * dy
-                }
-                if (sum < cost) { cost = sum; best = s }
+        val table = load(ctx)
+        val all = target(table, text, ink)
+        var at = 0
+        val goals = text.mapNotNull { ch ->
+            val d = Character.digit(ch, 10)
+            val key = if (d >= 0) '0' + d else ch
+            table[key]?.let { g -> key to all.subList(at, at + g.c.size).also { at += g.c.size } }
+        }
+        // Sudah panjang penuh: pakai vektor i26 asli (tajam), bukan hasil grid.
+        if (t >= 0.999f) return Path().apply {
+            fillType = Path.FillType.EVEN_ODD
+            for (c in all) {
+                moveTo(c[0], c[1])
+                for (i in 1 until N) lineTo(c[i * 2], c[i * 2 + 1])
+                close()
             }
-            val m = dtw(FloatArray(N * 2) { na[Math.floorMod(best + dir * (it / 2), N) * 2 + it % 2] }, nb,
-                FloatArray(N * 2) { a[Math.floorMod(best + dir * (it / 2), N) * 2 + it % 2] })
-            emit(FloatArray(N * 2) { k -> m[k] + (b[k] - m[k]) * t })
         }
-        src.forEach { shrink(it, 1f - t) }
+        if (groups.size != goals.size) return from
+        val out = Path().apply { fillType = Path.FillType.EVEN_ODD }
+        goals.forEachIndexed { n, (key, goal) ->
+            val a = boundsOf(groups[n]); val b = boundsOf(goal)
+            val fa = field(groups[n], a, "a$key${(a.height() / a.width() * 20).toInt()}")
+            val fb = field(goal, b, "b$key${(b.height() / b.width() * 20).toInt()}")
+            val box = RectF(
+                a.left + (b.left - a.left) * t, a.top + (b.top - a.top) * t,
+                a.right + (b.right - a.right) * t, a.bottom + (b.bottom - a.bottom) * t,
+            )
+            trace(FloatArray(GW * GH) { fa[it] + (fb[it] - fa[it]) * t }, box, out)
+        }
         return out
     }
 }

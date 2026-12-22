@@ -1,5 +1,6 @@
 package com.akira.island.ui.screens
 
+import com.akira.island.ui.LocalSection
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -65,6 +66,7 @@ import com.akira.island.ui.Perms
 import com.akira.island.ui.PillAction
 import com.akira.island.ui.Pos
 import com.akira.island.ui.Screen
+import com.akira.island.ui.Section
 import com.akira.island.ui.SectionHeader
 import com.akira.island.ui.Tile
 import com.akira.island.ui.Ui
@@ -193,74 +195,81 @@ fun AppInfoScreen(open: (Screen) -> Unit) {
     var notes by remember { mutableStateOf(false) }
 
     Page(tr("О приложении", "About")) {
-        AppHeader(version, update)
-        UpdateSection()
+        if (LocalSection.current.selected == null) {
+            AppHeader(version, update)
+            UpdateSection()
+        }
 
-        SectionHeader(tr("Обновления", "Updates"))
-        Group {
-            GroupToggle(Pos.First, Icons.Rounded.SystemUpdate, tr("Искать обновления", "Check for updates"),
-                tr("Раз в 3 часа смотреть на GitHub, не вышла ли новая версия", "Look on GitHub every 3 hours for a new version"),
-                s.autoUpdateCheck, color = Tile.Green) { v ->
-                SettingsRepo.update { copy(autoUpdateCheck = v) }
+        Section(tr("Обновления", "Updates")) {
+            Group {
+                GroupToggle(Pos.First, Icons.Rounded.SystemUpdate, tr("Искать обновления", "Check for updates"),
+                    tr("Раз в 3 часа смотреть на GitHub, не вышла ли новая версия", "Look on GitHub every 3 hours for a new version"),
+                    s.autoUpdateCheck, color = Tile.Green) { v ->
+                    SettingsRepo.update { copy(autoUpdateCheck = v) }
+                }
+                GroupItem(Pos.Middle, Icons.Rounded.Refresh, tr("Проверить сейчас", "Check now"), updateStatusText(update, version),
+                    onClick = { scope.launch { UpdateChecker.check(context.applicationContext, force = true) } }, color = Tile.Blue)
+                GroupItem(Pos.Last, Icons.Rounded.NewReleases, tr("Что нового", "What's new"), trf(
+                    "Изменения в версии {0}",
+                    "Changes in version {0}", version,
+                ),
+                    onClick = { notes = true }, color = Tile.Purple) { Arrow() }
             }
-            GroupItem(Pos.Middle, Icons.Rounded.Refresh, tr("Проверить сейчас", "Check now"), updateStatusText(update, version),
-                onClick = { scope.launch { UpdateChecker.check(context.applicationContext, force = true) } }, color = Tile.Blue)
-            GroupItem(Pos.Last, Icons.Rounded.NewReleases, tr("Что нового", "What's new"), trf(
-                "Изменения в версии {0}",
-                "Changes in version {0}", version,
-            ),
-                onClick = { notes = true }, color = Tile.Purple) { Arrow() }
         }
 
-        SectionHeader(tr("Помощь", "Help"))
-        Group {
-            GroupItem(Pos.First, Icons.Rounded.Lightbulb, tr("Инструкция", "Instructions"),
-                tr("Как включить остров на Android 13+", "How to turn the island on with Android 13+"),
-                onClick = { open(Screen.INSTRUCTION) }, color = Tile.Yellow) { Arrow() }
-            KeepAliveItem(Pos.Middle, open)
-            GroupItem(Pos.Middle, Icons.Rounded.Navigation, tr("Диагностика навигации", "Navigation diagnostics"),
-                tr("Что присылает навигатор, такси или доставка — если не видно расстояния",
-                    "What a navigation, taxi or delivery app sends — if the distance doesn't show"),
-                onClick = { open(Screen.DIAG) }, color = Tile.Teal) { Arrow() }
-            GroupItem(Pos.Middle, Icons.Rounded.CreditCard, tr("Диагностика оплаты", "Payment diagnostics"),
-                tr("Что остров увидел при оплате — если «Оплачено» не появилось", "What the island saw when you paid — if “Paid” didn't show"),
-                onClick = { open(Screen.PAYDIAG) }, color = Tile.Green) { Arrow() }
-            AppDetailsItem(Pos.Last)
+        Section(tr("Помощь", "Help")) {
+            Group {
+                GroupItem(Pos.First, Icons.Rounded.Lightbulb, tr("Инструкция", "Instructions"),
+                    tr("Как включить остров на Android 13+", "How to turn the island on with Android 13+"),
+                    onClick = { open(Screen.INSTRUCTION) }, color = Tile.Yellow) { Arrow() }
+                KeepAliveItem(Pos.Middle, open)
+                GroupItem(Pos.Middle, Icons.Rounded.Navigation, tr("Диагностика навигации", "Navigation diagnostics"),
+                    tr("Что присылает навигатор, такси или доставка — если не видно расстояния",
+                        "What a navigation, taxi or delivery app sends — if the distance doesn't show"),
+                    onClick = { open(Screen.DIAG) }, color = Tile.Teal) { Arrow() }
+                GroupItem(Pos.Middle, Icons.Rounded.CreditCard, tr("Диагностика оплаты", "Payment diagnostics"),
+                    tr("Что остров увидел при оплате — если «Оплачено» не появилось", "What the island saw when you paid — if “Paid” didn't show"),
+                    onClick = { open(Screen.PAYDIAG) }, color = Tile.Green) { Arrow() }
+                AppDetailsItem(Pos.Last)
+            }
         }
 
-        SectionHeader(tr("Значок приложения", "App icon"))
-        GroupItem(Pos.Single, Icons.Rounded.Apps, tr("Значок на рабочем столе", "Launcher icon"),
-            tr("Скрыть только после проверки входа через плитку", "Hide only after testing access through the tile"),
-            onClick = { open(Screen.LAUNCHER) }, color = Tile.Purple) { Arrow() }
+        Section(tr("Значок приложения", "App icon")) {
+            GroupItem(Pos.Single, Icons.Rounded.Apps, tr("Значок на рабочем столе", "Launcher icon"),
+                tr("Скрыть только после проверки входа через плитку", "Hide only after testing access through the tile"),
+                onClick = { open(Screen.LAUNCHER) }, color = Tile.Purple) { Arrow() }
 
-        SupportAuthorItem { open(Screen.SUPPORT) }
-
-        SectionHeader(tr("Проект", "Project"))
-        Group {
-            GroupItem(Pos.First, ImageVector.vectorResource(R.drawable.ic_github), tr("Страница GitHub", "GitHub page"),
-                tr("Описание, новые версии и исходный код", "Description, new versions and source code"),
-                onClick = { openGithub(context) }, color = GithubPurple) { Arrow() }
-            GroupItem(Pos.Last, Icons.Rounded.Info, tr("Об острове", "About the island"),
-                tr("Что умеет и откуда идея", "What it does and where the idea comes from"),
-                onClick = { open(Screen.ABOUT) }, color = Tile.Indigo) { Arrow() }
+            SupportAuthorItem { open(Screen.SUPPORT) }
         }
 
-        SectionHeader(tr("Tentang", "About"))
-        Group {
-            GroupItem(
-                Pos.First,
-                Icons.Rounded.Info,
-                tr("Developer", "Developer"),
-                "Muhammadkarrel",
-                color = Tile.Blue,
-            )
-            GroupItem(
-                Pos.Last,
-                Icons.Rounded.Navigation,
-                tr("Lokasi Proyek", "Project Location"),
-                "Sragen, Jawa Tengah, Indonesia",
-                color = Tile.Green,
-            )
+        Section(tr("Проект", "Project")) {
+            Group {
+                GroupItem(Pos.First, ImageVector.vectorResource(R.drawable.ic_github), tr("Страница GitHub", "GitHub page"),
+                    tr("Описание, новые версии и исходный код", "Description, new versions and source code"),
+                    onClick = { openGithub(context) }, color = GithubPurple) { Arrow() }
+                GroupItem(Pos.Last, Icons.Rounded.Info, tr("Об острове", "About the island"),
+                    tr("Что умеет и откуда идея", "What it does and where the idea comes from"),
+                    onClick = { open(Screen.ABOUT) }, color = Tile.Indigo) { Arrow() }
+            }
+        }
+
+        Section(tr("Tentang", "About")) {
+            Group {
+                GroupItem(
+                    Pos.First,
+                    Icons.Rounded.Info,
+                    tr("Developer", "Developer"),
+                    "Muhammadkarrel",
+                    color = Tile.Blue,
+                )
+                GroupItem(
+                    Pos.Last,
+                    Icons.Rounded.Navigation,
+                    tr("Lokasi Proyek", "Project Location"),
+                    "Sragen, Jawa Tengah, Indonesia",
+                    color = Tile.Green,
+                )
+            }
         }
     }
 
@@ -303,41 +312,44 @@ private fun AppHeader(version: String, update: UpdateState) {
 @Composable
 fun IdeaScreen(onBack: () -> Unit) {
     Page(tr("Об острове", "About the island"), onBack) {
-        IslandPreview()
-        SectionHeader(tr("Что умеет", "What it does"))
-        InfoText(
-            tr(
-                "Капсула в духе iPhone над камерой Android: музыка с обложкой, эквалайзером и синхронным текстом песен, " +
-                    "таймер с кольцом остатка, секундомер, прогресс загрузок, фонарик с регулировкой яркости, " +
-                    "уведомления с ответом, оплата, навигация, зарядка и системные события. Вторая активность уходит в пузырь рядом с островом.",
-                "An iPhone-style capsule over your Android camera: music with artwork, an equalizer and synced lyrics, a " +
-                    "timer with a progress ring, a stopwatch, download progress, a flashlight with brightness control, " +
-                    "notifications with replies, payments, navigation, charging and system events. A second activity goes into" +
-                    " a bubble next to the island.",
-            ),
-        )
-        SectionHeader(tr("Откуда идея", "Where the idea comes from"))
-        InfoText(
-            tr(
-                "Идея и поведение перенесены с ПК-версии Dynamic Island для Windows (github.com/mihailkotovski/DynamicIsland): " +
-                    "пружинные анимации формы, плеер по клику, толчок вбок для смены трека, таймер от 1 до 99 минут " +
-                    "с кольцом вокруг паузы и звонком, текст песен с LRCLIB.",
-                "The idea and behavior come from the PC version, Dynamic Island for Windows " +
-                    "(github.com/mihailkotovski/DynamicIsland): spring shape animations, the player on click, a sideways push " +
-                    "to change tracks, a 1 to 99 minute timer with a ring around pause and an alarm, lyrics from LRCLIB.",
-            ),
-        )
-        SectionHeader(tr("Как устроено", "How it works"))
-        InfoText(
-            tr(
-                "Капсула рисуется службой спец. возможностей, данные о музыке берутся из системных медиасессий, " +
-                    "прогресс и таймеры — из уведомлений. Анимации идут, только пока капсула что-то показывает; " +
-                    "«Уменьшить эффекты» выключает эквалайзер и «желе».",
-                "The capsule is drawn by an accessibility service, music data comes from the system media sessions, " +
-                    "progress and timers from notifications. Animations run only while the capsule shows something; Reduce " +
-                    "effects turns off the equalizer and the jelly.",
-            ),
-        )
+        if (LocalSection.current.selected != null) IslandPreview()
+        Section(tr("Что умеет", "What it does")) {
+            InfoText(
+                tr(
+                    "Капсула в духе iPhone над камерой Android: музыка с обложкой, эквалайзером и синхронным текстом песен, " +
+                        "таймер с кольцом остатка, секундомер, прогресс загрузок, фонарик с регулировкой яркости, " +
+                        "уведомления с ответом, оплата, навигация, зарядка и системные события. Вторая активность уходит в пузырь рядом с островом.",
+                    "An iPhone-style capsule over your Android camera: music with artwork, an equalizer and synced lyrics, a " +
+                        "timer with a progress ring, a stopwatch, download progress, a flashlight with brightness control, " +
+                        "notifications with replies, payments, navigation, charging and system events. A second activity goes into" +
+                        " a bubble next to the island.",
+                ),
+            )
+        }
+        Section(tr("Откуда идея", "Where the idea comes from")) {
+            InfoText(
+                tr(
+                    "Идея и поведение перенесены с ПК-версии Dynamic Island для Windows (github.com/mihailkotovski/DynamicIsland): " +
+                        "пружинные анимации формы, плеер по клику, толчок вбок для смены трека, таймер от 1 до 99 минут " +
+                        "с кольцом вокруг паузы и звонком, текст песен с LRCLIB.",
+                    "The idea and behavior come from the PC version, Dynamic Island for Windows " +
+                        "(github.com/mihailkotovski/DynamicIsland): spring shape animations, the player on click, a sideways push " +
+                        "to change tracks, a 1 to 99 minute timer with a ring around pause and an alarm, lyrics from LRCLIB.",
+                ),
+            )
+        }
+        Section(tr("Как устроено", "How it works")) {
+            InfoText(
+                tr(
+                    "Капсула рисуется службой спец. возможностей, данные о музыке берутся из системных медиасессий, " +
+                        "прогресс и таймеры — из уведомлений. Анимации идут, только пока капсула что-то показывает; " +
+                        "«Уменьшить эффекты» выключает эквалайзер и «желе».",
+                    "The capsule is drawn by an accessibility service, music data comes from the system media sessions, " +
+                        "progress and timers from notifications. Animations run only while the capsule shows something; Reduce " +
+                        "effects turns off the equalizer and the jelly.",
+                ),
+            )
+        }
     }
 }
 

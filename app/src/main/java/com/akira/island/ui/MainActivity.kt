@@ -1,5 +1,12 @@
 package com.akira.island.ui
 
+import com.akira.island.ui.screens.Arrow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.fillMaxWidth
 import android.content.Intent
 import android.graphics.Color
 import android.os.Build
@@ -27,14 +34,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -70,10 +74,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import com.hoisly.launcher.R
 import com.akira.island.core.LangScope
@@ -116,12 +118,11 @@ import com.hoisly.launcher.ui.glass.GlassStyle
 import com.hoisly.launcher.ui.glass.LocalGlassSource
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.glass.WallpaperBlur
-import com.hoisly.launcher.ui.glass.glass
 import com.hoisly.launcher.ui.glass.GlassSource
 
 enum class Screen {
     CARDS, EVENTS, GESTURES, LYRICS, SIZE, COLORS, INSTRUCTION, ABOUT, DIAG, LOOK, ANIM, EFFECTS, BANNERS,
-    PERMISSIONS, TESTS, NOTIFICATIONS, BEHAVIOR, PAYDIAG, KEEPALIVE, BANKS, NOTIF_APPS, NOTIF_DIAG, FONT, EXTRAS, SEARCH, LAUNCHER, SUPPORT,
+    PERMISSIONS, TESTS, NOTIFICATIONS, BEHAVIOR, PAYDIAG, KEEPALIVE, BANKS, NOTIF_APPS, NOTIF_DIAG, FONT, EXTRAS, SEARCH, LAUNCHER, SUPPORT, HOME, FEATURES, APPEARANCE,
 }
 
 class MainActivity : ComponentActivity() {
@@ -159,12 +160,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun AppRoot(launcherSettingsRequest: Int) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
     var stack by remember { mutableStateOf(listOf<Screen>()) }
     var forward by remember { mutableStateOf(true) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var glassSource by remember { mutableStateOf<GlassSource?>(null) }
-    LaunchedEffect(Unit) { if (tab !in 0..2) tab = 0 }
     val context = LocalContext.current
     val wallpaperVersion = com.hoisly.launcher.ui.glass.rememberWallpaperVersion()
     LaunchedEffect(context, wallpaperVersion) {
@@ -182,7 +181,6 @@ private fun AppRoot(launcherSettingsRequest: Int) {
     BackHandler(enabled = stack.isNotEmpty(), onBack = back)
     LaunchedEffect(launcherSettingsRequest) {
         if (launcherSettingsRequest > 0) {
-            tab = 0
             forward = true
             stack = listOf(Screen.LAUNCHER)
         }
@@ -202,26 +200,16 @@ private fun AppRoot(launcherSettingsRequest: Int) {
                 fallback = ComposeColor.White.copy(alpha = 0.12f),
             ),
         ) {
-            Box(Modifier.fillMaxSize()) {
-                glassSource?.image?.let { wallpaper ->
-                    Image(
-                        bitmap = wallpaper,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } ?: Box(Modifier.fillMaxSize().background(ComposeColor(0xFF77745A)))
-
-                Row(Modifier.fillMaxSize()) {
-                    SideRail(tab = tab, onSelect = { tab = it }, visible = stack.isEmpty())
-                    Box(Modifier.weight(1f).fillMaxHeight()) {
-                        val key = stack.lastOrNull()?.name ?: "tab$tab"
+            Box(Modifier.fillMaxSize().background(Ui.Bg)) {
+                Column(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier.weight(1f).fillMaxWidth()
+                    ) {
+                        val key = stack.lastOrNull()?.name ?: "root"
                         AnimatedContent(
                             targetState = key,
                             transitionSpec = {
-                                if (targetState.startsWith("tab") && initialState.startsWith("tab")) {
-                                    fadeIn(tween(220)) togetherWith fadeOut(tween(120))
-                                } else if (forward) {
+                                if (forward) {
                                     (slideInHorizontally { it / 4 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 8 } + fadeOut())
                                 } else {
                                     (slideInHorizontally { -it / 8 } + fadeIn()) togetherWith (slideOutHorizontally { it / 4 } + fadeOut())
@@ -231,9 +219,10 @@ private fun AppRoot(launcherSettingsRequest: Int) {
                         ) { k ->
                             when (k) {
                                 Screen.SEARCH.name -> SearchScreen(searchQuery, { searchQuery = it }, back, open)
-                                "tab0" -> HomeScreen(open)
-                                "tab1" -> FeaturesScreen(open)
-                                "tab2" -> CapsuleScreen(open)
+                                "root" -> IslandMenu(open)
+                                Screen.HOME.name -> CompositionLocalProvider(LocalPageBack provides back) { HomeScreen(open) }
+                                Screen.FEATURES.name -> CompositionLocalProvider(LocalPageBack provides back) { FeaturesScreen(open) }
+                                Screen.APPEARANCE.name -> CompositionLocalProvider(LocalPageBack provides back) { CapsuleScreen(open) }
                                 Screen.EXTRAS.name -> com.akira.island.ui.screens.ExtrasScreen(back)
                                 Screen.CARDS.name -> CardsScreen(back) { open(Screen.INSTRUCTION) }
                                 Screen.EVENTS.name -> EventsScreen(back)
@@ -269,51 +258,18 @@ private fun AppRoot(launcherSettingsRequest: Int) {
     }
 }
 
-/** Three primary destinations live in a slim vertical glass rail; About is no longer a tab. */
+/** Первая страница: три пункта, каждый открывается отдельной страницей. */
 @Composable
-private fun SideRail(tab: Int, onSelect: (Int) -> Unit, visible: Boolean) {
-    if (!visible) return
-    val titles = listOf(tr("Beranda", "Home"), tr("Fitur", "Features"), tr("Tampilan", "Appearance"))
-    val icons = listOf(
-        ImageVector.vectorResource(R.drawable.ic_tab_island),
-        Icons.Rounded.Widgets,
-        Icons.Rounded.Palette,
-    )
-    Column(
-        Modifier
-            .width(82.dp)
-            .fillMaxHeight()
-            .padding(start = 7.dp, top = 58.dp, end = 5.dp, bottom = 18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-    ) {
-        Column(
-            Modifier
-                .fillMaxHeight(0.82f)
-                .fillMaxWidth()
-                .glass(RoundedCornerShape(32.dp), profile = GlassProfile.Panel)
-                .padding(vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
-        ) {
-            titles.forEachIndexed { index, title ->
-                val selected = tab == index
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .then(if (selected) Modifier.glass(RoundedCornerShape(22.dp), profile = GlassProfile.SmallButton) else Modifier)
-                        .clickable { onSelect(index) }
-                        .padding(vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(icons[index], title, tint = ComposeColor.White, modifier = Modifier.size(27.dp))
-                    Spacer(Modifier.height(7.dp))
-                    Text(title, color = ComposeColor.White.copy(alpha = if (selected) 1f else 0.78f), fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
-                }
-            }
+private fun IslandMenu(open: (Screen) -> Unit) {
+    val activity = LocalContext.current as? android.app.Activity
+    Page("Dynamic Island", onBack = { activity?.finish() }) {
+        Group {
+            GroupItem(Pos.First, ImageVector.vectorResource(R.drawable.ic_tab_island), tr("Beranda", "Home"),
+                color = ComposeColor(0xFF3A3A3C), onClick = { open(Screen.HOME) }) { Arrow() }
+            GroupItem(Pos.Middle, Icons.Rounded.Widgets, tr("Fitur", "Features"),
+                color = Tile.Blue, onClick = { open(Screen.FEATURES) }) { Arrow() }
+            GroupItem(Pos.Last, Icons.Rounded.Palette, tr("Tampilan", "Appearance"),
+                color = Tile.Purple, onClick = { open(Screen.APPEARANCE) }) { Arrow() }
         }
     }
 }
