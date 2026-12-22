@@ -200,6 +200,8 @@ internal object LockWidgetSlotsPrefs {
 
     fun init(context: Context) { select(context, activeId) }
 
+    fun reload(context: Context) { loadedId = null; init(context) }
+
     fun update(context: Context, change: (List<LockSlot>) -> List<LockSlot>) {
         init(context)
         val next = change(mutable.value)

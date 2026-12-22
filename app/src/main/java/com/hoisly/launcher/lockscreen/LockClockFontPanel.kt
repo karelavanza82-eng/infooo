@@ -190,16 +190,6 @@ internal fun LockClockFontColorPanel(
                     )
                 }
             }
-            Row(Modifier.clip(CircleShape).background(white.copy(alpha = 0.10f)).padding(3.dp)) {
-                listOf("glass" to "Glass", "silver" to "Solid").forEach { (id, label) ->
-                    Box(
-                        Modifier.size(96.dp, 34.dp).clip(CircleShape)
-                            .background(white.copy(alpha = if (id == look) 0.26f else 0f))
-                            .clickable { onLook(id) },
-                        contentAlignment = Alignment.Center,
-                    ) { Text(label, color = white, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
-                }
-            }
         }
     }
     }

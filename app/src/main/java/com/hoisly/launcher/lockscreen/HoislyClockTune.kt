@@ -23,6 +23,8 @@ internal object HoislyClockTune {
         gap = store(c).getFloat("gap", 0f)
     }
 
+    fun reload(c: Context) { loaded = false; load(c) }
+
     fun save(c: Context) = store(c).edit().putFloat("shade", shade).putFloat("gap", gap).apply()
 
     fun apply(color: Color): Color {

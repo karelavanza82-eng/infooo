@@ -116,8 +116,9 @@ fun GlassClock(
 ) {
     // Two looks again: [silver] = polished silver relief, otherwise the clear liquid glass (glassV2 below).
     HoislyClockTune.load(LocalContext.current)
+    // Liquid glass dihapus: jam selalu solid (AOD tetap memakai gambar AOD-nya sendiri).
+    @Suppress("NAME_SHADOWING") val solid = HoislyClockTune.apply(if (solid.isSpecified || aod) solid else tint)
     @Suppress("NAME_SHADOWING") val tint = HoislyClockTune.apply(tint)
-    @Suppress("NAME_SHADOWING") val solid = HoislyClockTune.apply(solid)
     val latestSquash by androidx.compose.runtime.rememberUpdatedState(squash)
     val squashStep = remember { androidx.compose.runtime.derivedStateOf { Math.round(latestSquash() * 100f) / 100f } }
     val solidOn = solid.isSpecified
@@ -186,7 +187,7 @@ fun GlassClock(
                 .drawWithCache {
                     // Dibaca di fase gambar, jadi geser notifikasi tidak menyusun ulang layar.
                     val q = if (variableClock && stretch) squashStep.value.coerceIn(0f, 1f) else 0f
-                    val minH = minOf(size.height, size.width * 218f / 528f)
+                    val minH = minOf(size.height, size.width * SfVar.H_MIN / 528f)
                     val live = if (variableClock && stretch && size.width > 0f && size.height > 0f)
                         SfVar.outline(morphContext, text, weight, size.width, size.height - (size.height - minH) * q) else outline
                     val liveBars = barUnits

@@ -17,12 +17,12 @@ class NotificationCenterPreferencesTest {
         assertEquals(LockPreset.IOS_GLASS.id, n.preset)
     }
 
-    @Test fun applyToOverridesLookButKeepsLockScreenOwnFields() {
+    @Test fun lookAlwaysFollowsTheLockScreen() {
         val lock = LockScreenPreferences(enabled = true, aodEnabled = true, showMusic = true, showHello = false, ncZoneTopDp = 50f)
         val nc = NotificationCenterPreferences(showMusic = false, showHello = true)
         val merged = nc.applyTo(lock)
-        assertEquals(false, merged.showMusic)
-        assertEquals(true, merged.showHello)
+        assertEquals(true, merged.showMusic)
+        assertEquals(false, merged.showHello)
         // Not part of the NC look: stays the lock screen's.
         assertEquals(true, merged.enabled)
         assertEquals(true, merged.aodEnabled)

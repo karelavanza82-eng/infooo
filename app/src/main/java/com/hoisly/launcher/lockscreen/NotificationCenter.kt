@@ -533,7 +533,9 @@ fun NotificationCenterHost(
     }
     val context = LocalContext.current
     remember { NotificationCenterPreferences.init(context) }
-    val ncPrefs by NotificationCenterPreferences.state.collectAsState()
+    val ncStored by NotificationCenterPreferences.state.collectAsState()
+    val ncLockPrefs by LockScreenPreferences.state.collectAsState()
+    val ncPrefs = remember(ncStored, ncLockPrefs) { ncStored.mirror(ncLockPrefs) }
     // The pull feel (sensitivity) is read live by the gesture code through the state object.
     SideEffect {
         state.tuning = ncPrefs.tuning()
@@ -593,7 +595,7 @@ fun NotificationCenterHost(
         try {
             val ok = LockSubjectCutout.generate(context, soft) { bmp, k -> NotificationCenterSubject.save(context, bmp, k) }
             NotificationCenterSubject.failure.value = if (ok) "" else LockSubjectCutout.lastError
-            if (!ok) NotificationCenterPreferences.update(context) { it.copy(clockDepth = false) }
+            if (!ok) LockScreenPreferences.update(context) { it.copy(clockDepth = false) }
         } finally {
             NotificationCenterSubject.busy.set(false)
         }
@@ -941,7 +943,8 @@ private fun NotificationCenterContent(
     val islandClearance = (NC_TOP_SAFE_DP.dp - statusBarTop).coerceAtLeast(0.dp)
     // The Notification Center has its own look settings (separate from the Lock Screen): lay them over the lock prefs.
     val lockPrefs by LockScreenPreferences.state.collectAsState()
-    val ncLook by NotificationCenterPreferences.state.collectAsState()
+    val ncStoredLook by NotificationCenterPreferences.state.collectAsState()
+    val ncLook = remember(lockPrefs, ncStoredLook) { ncStoredLook.mirror(lockPrefs) }
     // The Notification Center's OWN look (clock style / font / colour / weight / stretch / depth, date, widgets, ...) laid over the
     // lock prefs. It used to read the lock screen's values directly, so none of the Notification Center settings had any effect.
     val prefs = remember(lockPrefs, ncLook) { ncLook.applyTo(lockPrefs) }
@@ -1351,7 +1354,7 @@ private fun NotificationCenterContent(
                             failed = depthError.isNotEmpty(), error = depthError,
                             onToggle = {
                                 NotificationCenterSubject.failure.value = ""
-                                NotificationCenterPreferences.update(context) { it.copy(clockDepth = !it.clockDepth) }
+                                LockScreenPreferences.update(context) { it.copy(clockDepth = !it.clockDepth) }
                             },
                             modifier = Modifier.padding(top = with(density) { clockBounds.bottom.toDp() } + 14.dp),
                         )
@@ -1368,7 +1371,7 @@ private fun NotificationCenterContent(
                 },
                 onResizeEnd = {
                     val st = liveStretch
-                    if (st != null) NotificationCenterPreferences.update(context) { it.copy(clockStretchX = st.first, clockStretchY = st.second) }
+                    if (st != null) LockScreenPreferences.update(context) { it.copy(clockStretchX = st.first, clockStretchY = st.second) }
                 },
                 onDone = { state.editing = false },
                 onWallpaper = { changeWallpaper(it) },
@@ -1379,15 +1382,15 @@ private fun NotificationCenterContent(
                 val ncClockColorId = ncColorId(LOCK_CLOCK_COLOR_ID)
                 LockClockFontColorPanel(
                     font = "original",
-                    onFont = { f -> NotificationCenterPreferences.update(context) { it.copy(clockFont = f) } },
+                    onFont = { f -> LockScreenPreferences.update(context) { it.copy(clockFont = f) } },
                     weight = liveWeight ?: ncLook.clockWeight,
                     onWeightChange = { liveWeight = it },
                     onWeightDone = {
                         val w = liveWeight
-                        if (w != null) NotificationCenterPreferences.update(context) { it.copy(clockWeight = w) }
+                        if (w != null) LockScreenPreferences.update(context) { it.copy(clockWeight = w) }
                     },
                     look = ncLook.clockLook,
-                    onLook = { l -> NotificationCenterPreferences.update(context) { it.copy(clockLook = l) } },
+                    onLook = { l -> LockScreenPreferences.update(context) { it.copy(clockLook = l) } },
                     gap = 0f,
                     onGapChange = {},
                     onGapDone = {},
@@ -1396,7 +1399,7 @@ private fun NotificationCenterContent(
                         liveWeight = null
                         WidgetColors.set(ncClockColorId, true, null)
                         WidgetColors.save(context, ncClockColorId)
-                        NotificationCenterPreferences.update(context) { it.copy(clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f) }
+                        LockScreenPreferences.update(context) { it.copy(clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f) }
                     },
                     onClose = { WidgetColors.save(context, ncClockColorId); panel = null },
                     colorId = ncClockColorId,
@@ -1412,12 +1415,12 @@ private fun NotificationCenterContent(
                             LockClockPanelExtras(
                                 ink = ink,
                                 look = ncLook.clockLook,
-                                onLook = { l -> NotificationCenterPreferences.update(context) { it.copy(clockLook = l) } },
+                                onLook = { l -> LockScreenPreferences.update(context) { it.copy(clockLook = l) } },
                                 weight = liveWeight ?: ncLook.clockWeight,
                                 onWeightChange = { liveWeight = it },
                                 onWeightDone = {
                                     val w = liveWeight
-                                    if (w != null) NotificationCenterPreferences.update(context) { it.copy(clockWeight = w) }
+                                    if (w != null) LockScreenPreferences.update(context) { it.copy(clockWeight = w) }
                                 },
                                 onReset = {
                                     liveStretch = null
@@ -1425,7 +1428,7 @@ private fun NotificationCenterContent(
                                     val id = ncColorId(LOCK_CLOCK_COLOR_ID)
                                     WidgetColors.set(id, true, null)
                                     WidgetColors.save(context, id)
-                                    NotificationCenterPreferences.update(context) { it.copy(clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f) }
+                                    LockScreenPreferences.update(context) { it.copy(clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f) }
                                 },
                             )
                         })

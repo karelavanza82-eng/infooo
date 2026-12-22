@@ -19,6 +19,8 @@ internal object SfVar {
     private const val PULL = 2f // sama dengan CLOCK_PULL_RANGE
 
     private const val INK_W = 500f
+    /** Tinggi terkecil jam (kotak selebar [W]): titik bentuk angka sudah berganti jadi ramping untuk semua menit. */
+    internal const val H_MIN = 236f
 
     /** Titik angka SF Pro pada master font (assets/jam_sf.json): tinggal interpolasi, tanpa membuat Typeface saat ditarik. */
     private class Glyph(val ends: IntArray, val on: String, val masters: List<FloatArray>)
@@ -126,12 +128,12 @@ internal object SfVar {
         }
     }
 
-    fun smallInk(): Pair<Float, Float> = W to H0
+    fun smallInk(): Pair<Float, Float> = W to H_MIN
 
     /** Path di kotak (0,0,boxW,boxH). boxW/boxH <= 0 = ukuran kecil alami. weight -1..1 = slider tebal (0 = persis HTML). */
     fun outline(c: Context, text: String, weight: Float, boxW: Float, boxH: Float): Pair<Path, RectF> {
         val bw = if (boxW > 0f) boxW else W
-        val bh = if (boxH > 0f) boxH else bw * H0 / W
+        val bh = if (boxH > 0f) boxH else bw * H_MIN / W
         val key = "$text|${weight}|${bw.roundToInt()}|${bh.roundToInt()}|${HoislyClockTune.gap}"
         cache.get(key)?.let { return it }
         val t = load(c)
@@ -150,6 +152,7 @@ internal object SfVar {
             // Kontur yang tumpang tindih digabung supaya tepi kaca tidak bergaris di dalam angka.
             out.addPath(Path().apply { if (!op(one, Path(), Path.Op.UNION)) set(one) })
             x += value(g, m, 0)
+            if (i + 1 < chars.size) x += HoislyClockTune.gap * 260f
             if (i + 1 < chars.size) for ((k, w) in m) x += (t.kern[k]["$ch${chars[i + 1]}"] ?: 0f) * w
         }
         val ink = RectF().also { out.computeBounds(it, true) }
@@ -165,7 +168,7 @@ internal object SfVar {
 
     private fun limits(screenW: Float, maxH: Float): Triple<Float, Float, Float> {
         val w = screenW * W / 604f
-        val small = w * maxOf(H0 / W, 0.40f) // batas terkecil jam
+        val small = w * H_MIN / W // batas terkecil jam
         return Triple(w, small, maxOf(small, minOf(maxH, w * H1 / W)))
     }
 

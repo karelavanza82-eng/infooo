@@ -430,18 +430,6 @@ internal fun LockClockPanelExtras(
     onGapDone: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth()) {
-        Text("Gaya jam", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-            listOf("glass" to "Kaca (preset)", "silver" to "Silver").forEach { (id, label) ->
-                val sel = id == look
-                Text(
-                    label, color = if (sel) Color(0xFF1C1C1E) else ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                        .background(if (sel) Color.White else ink.copy(alpha = 0.12f)).clickable { onLook(id) }.padding(vertical = 8.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-            }
-        }
         if (onGapChange != null) {
             // Distance of the date + clock block from the top of the screen, free of the status bar (the Hoisly slider, like in Settings).
             Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

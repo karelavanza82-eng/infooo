@@ -102,7 +102,7 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
                     onCheckedChange = { v -> edit { it.copy(seeThroughPull = v) } },
                 )
             }
-            SectionFooter("Pengaturan di halaman ini khusus Notification Center dan tidak mengubah Lock Screen.")
+            SectionFooter("Tampilan jam dan isi Notification Center selalu sama dengan Lock Screen.")
         }
         item {
             SettingsCard {
@@ -127,19 +127,6 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
                 )
             }
             SectionFooter("Wallpaper ini hanya untuk Notification Center. Wallpaper Home dan Lock Screen tidak berubah. Gambar dipotong otomatis mengikuti rasio layar.")
-        }
-        item {
-            SettingsCard {
-                SliderRow(
-                    title = "Posisi jam (naik / turun)",
-                    value = nc.clockOffsetY,
-                    valueText = "${nc.clockOffsetY.toInt()} dp",
-                    onValueChange = { v -> edit { it.copy(clockOffsetY = v) } },
-                    onValueChangeFinished = {},
-                    valueRange = NotificationCenterPreferences.MIN_NC_CLOCK_OFFSET_Y..NotificationCenterPreferences.MAX_NC_CLOCK_OFFSET_Y,
-                )
-            }
-            SectionFooter("Geser ke kiri = jam naik, ke kanan = jam turun. Jam, tanggal, dan daftar notifikasi ikut bergeser. Berlaku di Notification Center saja.")
         }
         if (zone.ncEnabled) {
             item {
@@ -275,106 +262,11 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
         }
         item {
             SettingsCard {
-                LockPreset.values().filter { it != LockPreset.HOISLY_2 && it != LockPreset.HOISLY_3 }.forEach { p ->
-                    CheckRow("${p.label} - ${p.hint}", selected = nc.preset == p.id, onClick = { edit { it.copy(preset = p.id) } })
-                }
-            }
-            SectionFooter("Tampilan Notification Center.")
-        }
-        item {
-            SettingsCard {
-                CheckRow("Jam bawaan tampilan", nc.clockStyle == "preset") { edit { it.copy(clockStyle = "preset") } }
-                CheckRow("Jam kaca besar", nc.clockStyle == "glass") { edit { it.copy(clockStyle = "glass") } }
-                CheckRow("Jam kaca minimal", nc.clockStyle == "minimal") { edit { it.copy(clockStyle = "minimal") } }
-            }
-            SectionFooter("Gaya jam.")
-        }
-        item {
-            SettingsCard {
-                CheckRow("Font asli Hoisly", nc.clockFont == "original") { edit { it.copy(clockFont = "original") } }
-            }
-            SectionFooter("Font jam.")
-        }
-        item {
-            SettingsCard {
-                SwitchRow(
-                    title = "Efek depth (jam di belakang objek)",
-                    description = "Objek di wallpaper Notification Center dipotong otomatis (sekali per gambar), lalu jam lewat di belakangnya seperti di Lock Screen. Tetap di belakang objek saat daftar notifikasi digeser. Pertama kali perlu internet untuk mengunduh model ML Kit.",
-                    checked = nc.clockDepth,
-                    onCheckedChange = { v ->
-                        NotificationCenterSubject.failure.value = ""
-                        edit { it.copy(clockDepth = v) }
-                    },
-                )
-                SliderRow(
-                    title = "Ketebalan angka jam",
-                    value = nc.clockWeight,
-                    valueText = "${(nc.clockWeight * 100).toInt()}",
-                    onValueChange = { v -> edit { it.copy(clockWeight = v) } },
-                    onValueChangeFinished = {},
-                    valueRange = MIN_CLOCK_WEIGHT..MAX_CLOCK_WEIGHT,
-                )
-                SliderRow(
-                    title = "Lebar jam",
-                    value = nc.clockStretchX,
-                    valueText = "${(nc.clockStretchX * 100).toInt()}%",
-                    onValueChange = { v -> edit { it.copy(clockStretchX = v) } },
-                    onValueChangeFinished = {},
-                    valueRange = MIN_CLOCK_STRETCH..MAX_CLOCK_STRETCH,
-                )
-                SliderRow(
-                    title = "Tinggi jam",
-                    value = nc.clockStretchY,
-                    valueText = "${(nc.clockStretchY * 100).toInt()}%",
-                    onValueChange = { v -> edit { it.copy(clockStretchY = v) } },
-                    onValueChangeFinished = {},
-                    valueRange = MIN_CLOCK_STRETCH..MAX_CLOCK_STRETCH,
-                )
-                NavRow(Icons.Rounded.Image, "Pakai PNG cutout sendiri (opsional)", onClick = { pickSubject.launch("image/png") })
-                if (hasSubject) {
-                    NavRow(Icons.Rounded.Delete, "Hapus cutout (dibuat ulang otomatis)", onClick = {
-                        NotificationCenterSubject.remove(context)
-                        subjectMessage = ""
-                    })
-                }
-            }
-            SectionFooter(
-                when {
-                    cutProgress.isNotBlank() -> cutProgress
-                    cutFailure.isNotBlank() -> "Depth dimatikan: $cutFailure"
-                    subjectMessage.isNotBlank() -> subjectMessage
-                    else -> "Ukuran, ketebalan dan efek depth jam di sini khusus Notification Center. Selama sama dengan Lock Screen, posisi jam mengikuti Lock Screen persis."
-                },
-            )
-        }
-        item {
-            SettingsCard {
-                SliderRow(
-                    title = "Kecerahan jam",
-                    value = nc.clockBrightness,
-                    valueText = "${(nc.clockBrightness * 100).toInt()}%",
-                    onValueChange = { v -> edit { it.copy(clockBrightness = v) } },
-                    onValueChangeFinished = {},
-                    valueRange = MIN_CLOCK_BRIGHTNESS..MAX_CLOCK_BRIGHTNESS,
-                )
-            }
-        }
-        item {
-            SettingsCard {
-                SwitchRow("Tampilkan tanggal", nc.showDate, { v -> edit { it.copy(showDate = v) } })
-                SwitchRow("Kartu musik", nc.showMusic, { v -> edit { it.copy(showMusic = v) } })
-                SwitchRow("Daftar notifikasi", nc.showNotifications, { v -> edit { it.copy(showNotifications = v) } })
-                CheckRow("Notifikasi gaya kaca", nc.notificationStyle == "glass") { edit { it.copy(notificationStyle = "glass") } }
-                CheckRow("Notifikasi gaya ringkas", nc.notificationStyle == "compact") { edit { it.copy(notificationStyle = "compact") } }
-            }
-        }
-        item {
-            SettingsCard {
-                NavRow(Icons.Rounded.Refresh, "Kembalikan tampilan Notification Center", onClick = {
+                NavRow(Icons.Rounded.Refresh, "Kembalikan setelan Notification Center", onClick = {
                     NotificationCenterPreferences.reset(context)
                 })
             }
-            SectionFooter("Mengembalikan semua pengaturan Notification Center ke bawaan (tampilan, sensitivitas, semua aplikasi). Area geser di Home dan Lock Screen tidak berubah.")
+            SectionFooter("Mengembalikan pengaturan Notification Center ke bawaan (wallpaper, sensitivitas, semua aplikasi). Area geser di Home dan Lock Screen tidak berubah.")
         }
     }
 }

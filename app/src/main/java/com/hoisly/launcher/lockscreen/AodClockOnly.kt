@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,25 @@ internal fun AodClockOnly(
     val dateFont = R.font.ios_bold_tann
     val clockHeight = if (prefs.clockStyle == "minimal") 124.dp
         else screenHeight * DEFAULT_CLOCK_HEIGHT_FRACTION
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val real = LockClockGeometry.load(context)
+    if (real != null) {
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        with(d) {
+            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.TopCenter) {
+                if (prefs.showDate) Box(Modifier.height((real.top.toDp() - 4.dp).coerceAtLeast(0.dp)), contentAlignment = Alignment.BottomCenter) {
+                    LockDate(dateText, fontRes = dateFont)
+                }
+                GlassClock(
+                    text = clockText, brightness = 1f,
+                    modifier = Modifier.padding(top = real.top.toDp()).size(real.width.toDp(), real.height.toDp()),
+                    fontRes = clockFont, tint = Color.White, aod = true, weight = prefs.clockWeight, stretch = true, klck = true,
+                )
+            }
+        }
+        return
+    }
 
     Box(
         Modifier.fillMaxSize().background(Color.Black),

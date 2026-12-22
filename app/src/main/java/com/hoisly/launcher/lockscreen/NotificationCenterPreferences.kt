@@ -95,29 +95,18 @@ data class NotificationCenterPreferences(
         shortcutApp2 = shortcutApp2.take(200),
     )
 
-    /** The Lock Screen preferences with this Notification Center look laid over them (what the sheet draws with). */
-    fun applyTo(base: LockScreenPreferences): LockScreenPreferences = base.copy(
-        preset = preset,
-        clockStyle = clockStyle,
-        clockFont = clockFont,
-        clockTint = clockTint,
-        clockBrightness = clockBrightness,
-        clockOffsetY = clockOffsetY,
-        showDate = showDate,
-        datePattern = datePattern,
-        showWidgets = showWidgets,
-        showMusic = showMusic,
-        showNotifications = showNotifications,
-        notificationStyle = notificationStyle,
-        showHello = showHello,
-        shortcutApp1 = shortcutApp1,
-        shortcutApp2 = shortcutApp2,
-        clockWeight = clockWeight,
-        clockStretchX = clockStretchX,
-        clockStretchY = clockStretchY,
-        clockDepth = clockDepth,
-        clockLook = clockLook.takeIf { it == "glass" || it == "silver" } ?: "glass",
-        lockWidgetKind = widgetKind,
+    /** Tampilan Notification Center selalu sama dengan Lock Screen. */
+    fun applyTo(base: LockScreenPreferences): LockScreenPreferences = base
+
+    /** Setelan NC (tarikan, wallpaper) dengan seluruh tampilan diambil dari Lock Screen. */
+    fun mirror(l: LockScreenPreferences): NotificationCenterPreferences = copy(
+        preset = l.preset, clockStyle = l.clockStyle, clockFont = l.clockFont, clockTint = l.clockTint,
+        clockBrightness = l.clockBrightness, clockOffsetY = l.clockOffsetY, showDate = l.showDate,
+        datePattern = l.datePattern, showWidgets = l.showWidgets, showMusic = l.showMusic,
+        showNotifications = l.showNotifications, notificationStyle = l.notificationStyle,
+        showHello = l.showHello, shortcutApp1 = l.shortcutApp1, shortcutApp2 = l.shortcutApp2,
+        clockWeight = l.clockWeight, clockStretchX = l.clockStretchX, clockStretchY = l.clockStretchY,
+        clockDepth = l.clockDepth, clockLook = l.clockLook, widgetKind = l.lockWidgetKind,
     )
 
     /** The pull feel as the gesture code wants it. */

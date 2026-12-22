@@ -50,17 +50,18 @@ internal fun changeHoislyWallpaper(context: Context, scope: CoroutineScope, step
 internal fun Modifier.hoislyEditGestures(
     enabled: Boolean,
     slots: () -> List<Rect>,
+    clock: () -> Rect,
     onWallpaper: (Int) -> Unit,
     onWidgetsTop: (Boolean) -> Unit,
 ): Modifier = if (!enabled) this else pointerInput(Unit) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
         val onWidget = slots().any { it.inflate(24f).contains(down.position) }
-        var taken = false
+        // Pegangan resize jam (pojok kanan bawah) tidak boleh ikut mengganti wallpaper.
+        val onHandle = (down.position - clock().bottomRight).getDistance() < 56.dp.toPx()
         var end = down.position
         while (true) {
             val c = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id } ?: break
-            if (c.isConsumed) taken = true
             end = c.position
             if (!c.pressed) break
         }
@@ -68,7 +69,7 @@ internal fun Modifier.hoislyEditGestures(
         val min = 64.dp.toPx()
         if (onWidget) {
             if (abs(d.y) > min && abs(d.y) > abs(d.x)) onWidgetsTop(d.y < 0f)
-        } else if (!taken && abs(d.x) > min * 1.3f && abs(d.x) > abs(d.y) * 2f) {
+        } else if (!onHandle && abs(d.x) > min * 1.3f && abs(d.x) > abs(d.y) * 2f) {
             onWallpaper(if (d.x < 0f) 1 else -1)
         }
     }

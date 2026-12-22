@@ -624,7 +624,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 animationSpec = tween(durationMillis = 120),
                 label = "hoisly-aod-transition",
                 modifier = Modifier.hoislyEditGestures(
-                    editMode, { slotRects },
+                    editMode && !colorPanelOpen && galleryIndex < 0, { slotRects }, { clockBounds },
                     { step -> changeHoislyWallpaper(context, wallScope, step) },
                     { top -> wantTop = top; widgetStore.edit().putBoolean("top", top).apply() },
                 ),
@@ -643,6 +643,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val screenWidthDp = maxWidth
             val screenHeightDpNow = maxHeight
             val current = wallpaper
+            val wallShot = androidx.compose.ui.graphics.rememberGraphicsLayer()
+            val sheetShot = androidx.compose.ui.graphics.rememberGraphicsLayer()
             // Clock geometry. Default (stretch 1 x 1) = exactly the old look: the font's digits fitted into the default box.
             // The finger-resize stretches that ink in width / height; the thickness only changes the strokes of the same font.
             val clockDensity = LocalDensity.current
@@ -709,7 +711,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val cornerPx = (lift * 1.4f).coerceIn(0f, with(LocalDensity.current) { 48.dp.toPx() })
             val sheetShape = remember(cornerPx) { liftedSheetShape(cornerPx) }
             // Behind the sheet: the real wallpaper, as-is (no blur, no dimming), so the revealed area follows it live.
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
+            Box(Modifier.fillMaxSize().recordInto(wallShot).background(Color.Black)) {
                 if (current != null) {
                     Image(
                         current, null,
@@ -791,6 +793,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             alpha = fx.contentAlpha
                         }
                     }
+                    .recordInto(sheetShot)
                     // Faint, thin silhouette line along the curved sides/bottom: only a hint of the edge,
                     // the depth itself comes from the glass plate underneath.
                     .border(
@@ -961,7 +964,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             zoom = { wakeZoom.value },
                         )) {
                         Box(
-                            Modifier.fillMaxWidth().height(with(clockDensity) { maxOf(clockBaseHpx, clockSize.second).toDp() }).graphicsLayer {
+                            Modifier.fillMaxWidth().height(androidx.compose.animation.core.animateDpAsState(
+                                // Widget di atas: tinggi slot pas dengan jam, jadi widget menempel di bawahnya.
+                                with(clockDensity) { (if (widgetsTop) clockSize.second else maxOf(clockBaseHpx, clockSize.second)).toDp() },
+                                spring(1f, 300f), label = "slot-jam",
+                            ).value).graphicsLayer {
                                 val t = musicT.value.coerceIn(0f, 1f)
                                 // Jam mengecil ikut swipe notif (dan melebar lagi saat ditarik turun), baru hilang di ujung.
                                 val sp = spreadValue().coerceIn(0f, 1f)
@@ -1127,14 +1134,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // Hoisly 2: the side widgets (device battery, Spotify, TikTok shortcuts) were removed on purpose.
             LockMusicFull(musicT.value, media, musicArtBounds, clock.text, dateText, onClose = { musicFull = false }, modifier = Modifier.fillMaxSize())
             if (presetPickerOpen && !editMode) {
-                LockPresetPicker(
-                    current = preset, wallpaper = wallpaper, clock = clock, dateText = dateText,
-                    onApply = { p -> LockScreenPreferences.switchPreset(context, p.id); presetPickerOpen = false },
-                    onCustomize = { p ->
-                        LockScreenPreferences.switchPreset(context, p.id)
-                        presetPickerOpen = false
-                        editMode = true
-                    },
+                LockThemeGallery(
+                    wall = wallShot, sheet = sheetShot,
+                    onApplied = { wantTop = widgetStore.getBoolean("top", false) },
+                    onCustomize = { presetPickerOpen = false; editMode = true },
                     onDismiss = { presetPickerOpen = false },
                 )
             }
