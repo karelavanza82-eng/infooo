@@ -123,10 +123,8 @@ fun GlassClock(
         return
     }
     // Two looks again: [silver] = polished silver relief, otherwise the clear liquid glass (glassV2 below).
-    HoislyClockTune.load(LocalContext.current)
     // Liquid glass dihapus: jam selalu solid (AOD tetap memakai gambar AOD-nya sendiri).
-    @Suppress("NAME_SHADOWING") val solid = HoislyClockTune.apply(if (solid.isSpecified || aod) solid else tint)
-    @Suppress("NAME_SHADOWING") val tint = HoislyClockTune.apply(tint)
+    @Suppress("NAME_SHADOWING") val solid = if (solid.isSpecified || aod) solid else tint
     val latestSquash by androidx.compose.runtime.rememberUpdatedState(squash)
     val squashStep = remember { androidx.compose.runtime.derivedStateOf { Math.round(latestSquash() * 100f) / 100f } }
     val solidOn = solid.isSpecified
@@ -144,7 +142,7 @@ fun GlassClock(
     // v132: the default clock font is SF Pro VARIABLE (like jam-tarik-sfpro.html): pulling the clock changes wght / wdth, see [fitVariableClock].
     val variableClock = isVariableClockFont(fontRes)
     val defaultVariation = if (variableClock) varSettings(VF_WGHT_DEFAULT, VF_WDTH_DEFAULT) else null
-    val outline = remember(text, typeface, weight, ownGlyphs, defaultVariation, HoislyClockTune.gap) {
+    val outline = remember(text, typeface, weight, ownGlyphs, defaultVariation) {
         if (variableClock) SfVar.outline(morphContext, text, weight, 0f, 0f) else clockOutline(typeface, text, weight, ownGlyphs, defaultVariation)
     }
     val b = brightness.coerceIn(0f, 1f)
@@ -363,7 +361,7 @@ fun GlassClock(
                                     gp.rimStrength = (com.hoisly.launcher.ui.theme.LiquidGlassTokens.HighlightStrength * glyphTone.highlight *
                                         LiquidClock.edgeGainFor(ClockGlassParams.rim) * 1.4f).coerceAtMost(1.6f)
                                     gp.lightAngle = glassLight.angle
-                                    gp.ios = HoislyClockTune.ios
+                                    gp.ios = true
                                     if (gp.ios) {
                                         gp.blur = 1f
                                         if (custom == null) gp.tintA = 0.06f + 0.2f * kacaAlpha(false)

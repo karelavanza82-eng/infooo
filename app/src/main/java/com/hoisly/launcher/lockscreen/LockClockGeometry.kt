@@ -57,6 +57,8 @@ internal fun Modifier.subjectInFront(
     alpha: () -> Float = { 1f },
     /** Ikut zoom wallpaper saat layar menyala supaya subjek depth tetap pas. */
     zoom: () -> Float = { 1f },
+    /** Never draw the object above this element (keeps the date / status bar uncovered). */
+    keepAboveClear: Boolean = false,
 ): Modifier {
     val view = LocalView.current
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -72,6 +74,8 @@ internal fun Modifier.subjectInFront(
             val dh = (layer.height * scale).roundToInt()
             translate(-origin.x, -origin.y + liftPx()) {
                 val screen = Rect(0f, 0f, w, h)
+                drawContext.canvas.save()
+                if (keepAboveClear) drawContext.canvas.clipRect(Rect(0f, origin.y, w, h))
                 drawIntoCanvas { it.saveLayer(screen, Paint().apply { this.alpha = a }) }
                 val z = zoom()
                 drawContext.canvas.save()
@@ -85,6 +89,7 @@ internal fun Modifier.subjectInFront(
                     blendMode = BlendMode.SrcAtop,
                 )
                 drawIntoCanvas { it.restore() }
+                drawContext.canvas.restore()
             }
         }
 }

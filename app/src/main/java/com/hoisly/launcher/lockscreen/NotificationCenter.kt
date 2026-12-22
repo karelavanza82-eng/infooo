@@ -600,20 +600,25 @@ fun NotificationCenterHost(
         if (musicOn) return@LaunchedEffect
         val wp = userWallpaper ?: return@LaunchedEffect
         if (!ncPrefs.clockDepth) return@LaunchedEffect
-        // Not while Home is still starting up (keeps the first seconds smooth); the cut-out is cached on disk afterwards.
-        delay(2_500L)
         val soft = withContext(Dispatchers.Default) {
             val b = wp.asAndroidBitmap()
             if (b.config == Bitmap.Config.ARGB_8888 && !b.isRecycled) b else b.copy(Bitmap.Config.ARGB_8888, false)
         }
         val key = withContext(Dispatchers.Default) { runCatching { LockSubjectLayer.fingerprint(soft) }.getOrDefault("") }
         if (NotificationCenterSubject.isCurrent(context, key)) return@LaunchedEffect
+        // A cut-out of another picture must never be shown over this one.
+        NotificationCenterSubject.remove(context)
+        // Not while Home is still starting up (keeps the first seconds smooth); the cut-out is cached on disk afterwards.
+        delay(2_500L)
         // Home and the all-apps overlay both host the sheet: only one of them may cut at a time.
         if (!NotificationCenterSubject.busy.compareAndSet(false, true)) return@LaunchedEffect
         try {
             val ok = LockSubjectCutout.generate(context, soft) { bmp, k -> NotificationCenterSubject.save(context, bmp, k) }
             NotificationCenterSubject.failure.value = if (ok) "" else LockSubjectCutout.lastError
-            if (!ok) LockScreenPreferences.update(context) { it.copy(clockDepth = false) }
+            if (!ok) {
+                NotificationCenterSubject.remove(context)
+                NotificationCenterPreferences.update(context) { it.copy(clockDepth = false) }
+            }
         } finally {
             NotificationCenterSubject.busy.set(false)
         }
@@ -1105,11 +1110,16 @@ private fun NotificationCenterContent(
         }
         val clockFx: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
             val sv = maxOf(spreadValue(), feedValue()).coerceIn(0f, 1f)
-            val k = if (isVariableClockFont(ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock))) 1f else 1f - 0.65f * (sv / 0.85f).coerceAtMost(1f)
-            alpha = ((0.65f - sv) / 0.2f).coerceIn(0f, 1f)
+            // Hanya tinggi yang menyusut (jarak pinggir tetap), saat kartu teratas mendekati angka.
+            val h = clockInfo.size.second
+            val minH = minOf(h, clockInfo.fit.second * 0.75f)
+            val near = !landscape && h > 0f && feedTopPx > 0f && feedDeck.topY > 0f && clockBounds.height > 0f
+            val room = if (near) feedTopPx + feedDeck.topY - (feedGrowPx * sv).toInt() - clockBounds.top - 8.dp.toPx() else h
+            val squeeze = if (near) room.coerceIn(minH, h) / h else 1f
+            val fade = if (near && room < minH) 1f - (minH - room) / (minH * 0.5f) else 1f
+            alpha = fade.coerceIn(0f, 1f)
             transformOrigin = TransformOrigin(0.5f, 0f)
-            scaleX = k
-            scaleY = k
+            scaleY = squeeze
         }
         val header: @Composable () -> Unit = {
           Column(
@@ -1157,22 +1167,23 @@ private fun NotificationCenterContent(
                     else realScreen.first * maxOf(DEFAULT_CLOCK_WIDTH_FRACTION, 0.96f)
                     val ncBaseH = if (landscape) with(ncDensity) { 150.dp.toPx() }
                     else realScreen.second * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f
-                    val ncSize = lockClock?.takeIf { !landscape && liveStretch == null && liveWeight == null }?.let { it.width to it.height }
-                        ?: if (isVariableClockFont(ncFontId) && !landscape) SfVar.boxSize(realScreen.first, realScreen.second * 0.62f, ncStretch.second)
+                    val ncSize = lockClock?.takeIf { !landscape && liveStretch == null && liveWeight == null }
+                        ?.let { it.width to minOf(it.height, realScreen.second * MAX_CLOCK_SCREEN_HEIGHT) }
+                        ?: if (isVariableClockFont(ncFontId) && !landscape) SfVar.boxSize(realScreen.first, realScreen.second * MAX_CLOCK_SCREEN_HEIGHT, ncStretch.second)
                         else LockClockLayout.size(
                             ncBaseW, ncBaseH, ncInk.first, ncInk.second,
                             ncStretch.first, ncStretch.second,
-                            realScreen.first, realScreen.second * 0.62f,
+                            realScreen.first, realScreen.second * MAX_CLOCK_SCREEN_HEIGHT,
                         )
                     SideEffect {
                         clockInfo.fit = LockClockLayout.fit(ncBaseW, ncBaseH, ncInk.first, ncInk.second)
                         clockInfo.size = ncSize
                         clockInfo.variable = isVariableClockFont(ncFontId) && !landscape
-                        clockInfo.max = realScreen.first to realScreen.second * 0.62f
+                        clockInfo.max = realScreen.first to realScreen.second * MAX_CLOCK_SCREEN_HEIGHT
                     }
                     // The subject box itself never moves or fades; only the clock inside it does. It stays visible while the notifications
                     // spread (no "&& spread < 0.01" any more), so the clock keeps passing behind the subject the whole way.
-                    Box(Modifier.subjectInFront(if (prefs.clockDepth && !musicOn) subjectLayer else null, liftPx = { 0f }, visible = { subjectAlpha > 0f })) {
+                    Box(Modifier.subjectInFront(if (ncLook.clockDepth && !musicOn) subjectLayer else null, liftPx = { 0f }, visible = { subjectAlpha > 0f }, keepAboveClear = true)) {
                     Box(Modifier.fillMaxWidth().height(with(ncDensity) { maxOf(ncBaseH, ncSize.second).toDp() }).graphicsLayer(clockFx), contentAlignment = Alignment.TopCenter) {
                         GlassClock(
                             clock.text, prefs.clockBrightness,
@@ -1184,7 +1195,6 @@ private fun NotificationCenterContent(
                             stretch = true,
                             // Saat ditarik: render ringan biar tidak patah-patah (sama seperti lockscreen).
                             lite = liveStretch != null || liveWeight != null,
-                            squash = { maxOf(spreadValue(), feedValue()) / 0.85f },
                             silver = prefs.clockLook == "silver",
                             solid = Color.Unspecified,
                             klck = true,
@@ -1370,7 +1380,7 @@ private fun NotificationCenterContent(
                             failed = depthError.isNotEmpty(), error = depthError,
                             onToggle = {
                                 NotificationCenterSubject.failure.value = ""
-                                LockScreenPreferences.update(context) { it.copy(clockDepth = !it.clockDepth) }
+                                NotificationCenterPreferences.update(context) { it.copy(clockDepth = !it.clockDepth) }
                             },
                             modifier = Modifier.padding(top = with(density) { clockBounds.bottom.toDp() } + 14.dp),
                         )

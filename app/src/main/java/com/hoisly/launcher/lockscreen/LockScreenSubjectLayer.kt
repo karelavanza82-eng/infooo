@@ -76,7 +76,7 @@ object LockSubjectLayer {
         // Quantised so tiny decode differences do not change the key.
         for (c in px) h = 31 * h + ((c ushr 4) and 0x0F0F0F0F)
         if (tiny !== soft) tiny.recycle()
-        return "v3:${src.width}x${src.height}:$h"
+        return "v4:${src.width}x${src.height}:$h"
     }
 
     /** Copies the picked image into the app's storage (downscaled if huge). Returns false if it can't be read. */
@@ -457,6 +457,12 @@ object LockSubjectCutout {
             val alpha = maxOf(mlAlpha, landAlpha)
             out[i] = if (alpha == 0) 0 else (out[i] and 0x00FFFFFF) or (alpha shl 24)
         }
+        // A cut-out that swallows the area of the clock (stripes, abstract art) hides the digits: refuse it.
+        var hidden = 0
+        val from = (h * 0.10f).toInt() * w
+        val to = (h * 0.45f).toInt() * w
+        for (i in from until to) if ((out[i] ushr 24) > 127) hidden++
+        if (hidden > (to - from) * 0.55f) { lastError = "wallpaper ini menutupi angka jam, depth tidak cocok"; return null }
         return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
     }
 

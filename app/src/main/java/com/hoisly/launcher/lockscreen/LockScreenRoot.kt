@@ -670,7 +670,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val hoursInk = if (stacked) rememberClockInk(clock.hours, clockFontRes, clockWeight) else clockInk
             val minutesInk = if (stacked) rememberClockInk(clock.minutes, clockFontRes, clockWeight) else clockInk
             val referenceInk = if (stacked) rememberClockInk("08", clockFontRes, clockWeight) else clockInk
-            val clockMaxHpx = realScreen.second * (if (stacked) 0.92f else if (h3) 0.30f else 0.62f)
+            val clockMaxHpx = realScreen.second * (if (stacked) 0.92f else if (h3) 0.30f else MAX_CLOCK_SCREEN_HEIGHT)
             val clockBaseWpx = if (stacked) realScreen.first * Hoisly2Layout.CLOCK_WIDTH else if (h3) realScreen.first * Hoisly3Layout.CLOCK_WIDTH else clockMaxWpx * maxOf(DEFAULT_CLOCK_WIDTH_FRACTION, 0.96f)
             val clockBaseHpx = if (h3) clockBaseWpx * Hoisly3Layout.CLOCK_ASPECT else if (stacked) {
                 // The block fills the space between the date and the bottom controls (the sketch's top and bottom lines).
@@ -972,18 +972,21 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 spring(1f, 300f), label = "slot-jam",
                             ).value).graphicsLayer {
                                 val t = musicT.value.coerceIn(0f, 1f)
-                                // Jam mengecil ikut swipe notif (dan melebar lagi saat ditarik turun), baru hilang di ujung.
+                                // Jam menyusut HANYA tingginya (jarak pinggir tetap), dan hanya saat kartu teratas mendekat.
+                                val h = clockSize.second
+                                val minH = minOf(h, clockFit.second * 0.75f)
                                 val sp = spreadValue().coerceIn(0f, 1f)
-                                // Jam SF tidak diperkecil: hanya memendek (lihat squash).
-                                val k = if (isVariableClockFont(clockFontRes)) 1f else 1f - 0.65f * (sp / 0.85f).coerceAtMost(1f)
-                                val minH = clockSize.first * 218f / 528f
-                                val free = feedTopPx + lockDeck.topY - (feedGrowPx * sp).toInt() - clockBounds.top
-                                val fade = if (!isVariableClockFont(clockFontRes)) ((1f - sp) / 0.15f) else if (sp > 0f && lockDeck.topY > 0f) 1f - (minH - free) / (minH * 0.5f) else 1f
+                                val slots = (if (widgetsTop) lockSlotsH else 0) * (1f - sp * 1.35f).coerceIn(0f, 1f)
+                                val cardTop = feedTopPx + lockDeck.topY - (feedGrowPx * sp).toInt()
+                                val near = h > 0f && feedTopPx > 0f && lockDeck.topY > 0f && clockBounds.height > 0f
+                                val room = if (near) cardTop - clockBounds.top - slots - 8.dp.toPx() else h
+                                val squeeze = if (near) room.coerceIn(minH, h) / h else 1f
+                                val fade = if (room < minH) 1f - (minH - room) / (minH * 0.5f) else 1f
                                 alpha = (1f - t) * fade.coerceIn(0f, 1f)
                                 transformOrigin = TransformOrigin(0.5f, 0f)
                                 translationY = -72.dp.toPx() * t
-                                scaleX = (1f - 0.055f * t) * k
-                                scaleY = (1f - 0.055f * t) * k
+                                scaleX = 1f - 0.055f * t
+                                scaleY = (1f - 0.055f * t) * squeeze
                             },
                             contentAlignment = Alignment.TopCenter,
                         ) {
@@ -991,21 +994,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 klckText, prefs.clockBrightness,
                                 Modifier.size(with(clockDensity) { clockSize.first.toDp() }, with(clockDensity) { clockSize.second.toDp() })
                                     .graphicsLayer { scaleX = previewScaleX; scaleY = previewScaleY; transformOrigin = TransformOrigin(0.5f, 0f) }
-                                    .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r; if (!h3 && dragBase == null && musicT.value < 0.01f && spreadValue() < 0.01f) LockClockGeometry.save(context, r) } },
+                                    .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r; if (!h3 && dragBase == null && musicT.value < 0.01f && spreadValue() < 0.01f && r.height >= clockSize.second - 2f) LockClockGeometry.save(context, r) } },
                                 fontRes = clockFontRes,
                                 tint = clockColor,
                                 weight = clockWeight,
                                 stretch = true,
                                 lite = dragBase != null,
-                                squash = {
-                                    // Jam hanya menyusut kalau kartu teratas (notif / musik) benar-benar menyentuhnya.
-                                    val h = clockSize.second
-                                    val minH = minOf(h, clockSize.first * 218f / 528f)
-                                    val cardTop = feedTopPx + lockDeck.topY - (feedGrowPx * spreadValue()).toInt()
-                                    val slots = (if (widgetsTop) lockSlotsH else 0) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
-                                    val room = cardTop - clockBounds.top - slots - 8f * clockDensity.density
-                                    if (h > minH && feedTopPx > 0f && lockDeck.topY > 0f && clockBounds.height > 0f) ((h - room) / (h - minH)).coerceIn(0f, 1f) else 0f
-                                },
                                 // Clock look chosen in the lock-screen editor: "glass" (Kaca preset) or "silver".
                                 silver = prefs.clockLook == "silver",
                                 klck = true,

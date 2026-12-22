@@ -107,7 +107,6 @@ internal object LockThemes {
     private fun reload(c: Context) {
         LockScreenPreferences.reload(c)
         LockWidgetSlotsPrefs.reload(c)
-        HoislyClockTune.reload(c)
         WidgetColors.reload(c)
         LockShortcutEdit.load(c)
         LockScreenOwnWallpaper.clearCache()

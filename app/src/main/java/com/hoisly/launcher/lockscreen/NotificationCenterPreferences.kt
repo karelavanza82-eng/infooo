@@ -95,7 +95,7 @@ data class NotificationCenterPreferences(
         shortcutApp2 = shortcutApp2.take(200),
     )
 
-    /** Tampilan Notification Center selalu sama dengan Lock Screen. */
+    /** Tampilan Notification Center sama dengan Lock Screen, kecuali Depth Effect. */
     fun applyTo(base: LockScreenPreferences): LockScreenPreferences = base
 
     /** Setelan NC (tarikan, wallpaper) dengan seluruh tampilan diambil dari Lock Screen. */
@@ -106,7 +106,7 @@ data class NotificationCenterPreferences(
         showNotifications = l.showNotifications, notificationStyle = l.notificationStyle,
         showHello = l.showHello, shortcutApp1 = l.shortcutApp1, shortcutApp2 = l.shortcutApp2,
         clockWeight = l.clockWeight, clockStretchX = l.clockStretchX, clockStretchY = l.clockStretchY,
-        clockDepth = l.clockDepth, clockLook = l.clockLook, widgetKind = l.lockWidgetKind,
+        clockLook = l.clockLook, widgetKind = l.lockWidgetKind,
     )
 
     /** The pull feel as the gesture code wants it. */
@@ -184,7 +184,7 @@ data class NotificationCenterPreferences(
         private const val KEY_CLOCK_WEIGHT = "clock_weight_v1"
         private const val KEY_STRETCH_X = "clock_stretch_x_v1"
         private const val KEY_STRETCH_Y = "clock_stretch_y_v1"
-        private const val KEY_CLOCK_DEPTH = "clock_depth_v1"
+        private const val KEY_CLOCK_DEPTH = "nc_clock_depth_v2"
 
         val DATE_PATTERNS = setOf("EEEE, d MMM", "EEEE, d MMMM yyyy", "EEEE, d MMMM", "EEE, d MMM", "dd/MM/yyyy", "MMMM d, yyyy")
 
@@ -213,7 +213,7 @@ data class NotificationCenterPreferences(
                     showNotifications = l.showNotifications, notificationStyle = l.notificationStyle,
                     showHello = l.showHello, shortcutApp1 = l.shortcutApp1, shortcutApp2 = l.shortcutApp2,
                     clockWeight = l.clockWeight, clockStretchX = l.clockStretchX, clockStretchY = l.clockStretchY,
-                    clockDepth = l.clockDepth, clockLook = l.clockLook, widgetKind = l.lockWidgetKind,
+                    clockLook = l.clockLook, widgetKind = l.lockWidgetKind,
                 ).normalized()
                 write(context, seeded)
                 p.edit().putBoolean(KEY_SEEDED, true).apply()
@@ -254,7 +254,7 @@ data class NotificationCenterPreferences(
                     clockWeight = p.getFloat(KEY_CLOCK_WEIGHT, LockScreenPreferences.state.value.clockWeight),
                     clockStretchX = p.getFloat(KEY_STRETCH_X, LockScreenPreferences.state.value.clockStretchX),
                     clockStretchY = p.getFloat(KEY_STRETCH_Y, LockScreenPreferences.state.value.clockStretchY),
-                    clockDepth = p.getBoolean(KEY_CLOCK_DEPTH, LockScreenPreferences.state.value.clockDepth),
+                    clockDepth = p.getBoolean(KEY_CLOCK_DEPTH, false),
                     clockLook = p.getString("clock_look_v2", LockScreenPreferences.state.value.clockLook) ?: "glass",
                     widgetKind = p.getString("widget_kind", null) ?: LockScreenPreferences.state.value.lockWidgetKind,
                 ).normalized()

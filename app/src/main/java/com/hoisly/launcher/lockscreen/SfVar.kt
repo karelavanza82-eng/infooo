@@ -84,7 +84,6 @@ internal object SfVar {
         chars.forEachIndexed { i, ch ->
             val g = t.glyphs[ch] ?: return@forEachIndexed
             x += value(g, m, 0)
-            if (i + 1 < chars.size) x += HoislyClockTune.gap * 260f
             if (i + 1 < chars.size) for ((k, w) in m) x += (t.kern[k]["$ch${chars[i + 1]}"] ?: 0f) * w
         }
         return x
@@ -134,7 +133,7 @@ internal object SfVar {
     fun outline(c: Context, text: String, weight: Float, boxW: Float, boxH: Float): Pair<Path, RectF> {
         val bw = if (boxW > 0f) boxW else W
         val bh = if (boxH > 0f) boxH else bw * H_MIN / W
-        val key = "$text|${weight}|${bw.roundToInt()}|${bh.roundToInt()}|${HoislyClockTune.gap}"
+        val key = "$text|${weight}|${bw.roundToInt()}|${bh.roundToInt()}"
         cache.get(key)?.let { return it }
         val t = load(c)
         val unit = bw / W
@@ -152,7 +151,6 @@ internal object SfVar {
             // Kontur yang tumpang tindih digabung supaya tepi kaca tidak bergaris di dalam angka.
             out.addPath(Path().apply { if (!op(one, Path(), Path.Op.UNION)) set(one) })
             x += value(g, m, 0)
-            if (i + 1 < chars.size) x += HoislyClockTune.gap * 260f
             if (i + 1 < chars.size) for ((k, w) in m) x += (t.kern[k]["$ch${chars[i + 1]}"] ?: 0f) * w
         }
         val ink = RectF().also { out.computeBounds(it, true) }

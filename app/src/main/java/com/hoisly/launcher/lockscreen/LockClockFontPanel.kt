@@ -178,14 +178,6 @@ internal fun LockClockFontColorPanel(
                     )
                 }
             }
-            val tuneContext = androidx.compose.ui.platform.LocalContext.current
-            HoislyClockTune.load(tuneContext)
-            GlassParamSlider("Warna: gelap - terang", HoislyClockTune.shade, { HoislyClockTune.shade = it }, { HoislyClockTune.save(tuneContext) })
-            Row(Modifier.fillMaxWidth().clip(CircleShape).clickable { HoislyClockTune.ios = !HoislyClockTune.ios; HoislyClockTune.save(tuneContext) }
-                .background(white.copy(alpha = if (HoislyClockTune.ios) 0.28f else 0.08f)).padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center) {
-                Text(if (HoislyClockTune.ios) "Kaca iOS: aktif" else "Kaca iOS: mati", color = white, fontSize = 13.sp)
-            }
-            GlassParamSlider("Jarak antar angka", HoislyClockTune.gap, { HoislyClockTune.gap = it }, { HoislyClockTune.save(tuneContext) })
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 (listOf<Color?>(null) + PRESETS).forEach { c ->
                     Box(
@@ -238,21 +230,4 @@ private fun WeightSlider(weight: Float, onChange: (Float) -> Unit, onDone: () ->
         color = Color.White.copy(alpha = 0.9f),
         trackColor = Color.White.copy(alpha = 0.25f),
     )
-}
-
-/** One labelled 0..1 slider of the Kaca look; the value is written live, saved when the finger lifts. */
-@Composable
-private fun GlassParamSlider(label: String, value: Float, onChange: (Float) -> Unit, onDone: () -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
-        IosSlider(
-            value = value,
-            onValueChange = onChange,
-            onValueChangeFinished = onDone,
-            onValueChangeCancelled = onDone,
-            valueRange = 0f..1f,
-            color = Color.White.copy(alpha = 0.9f),
-            trackColor = Color.White.copy(alpha = 0.25f),
-        )
-    }
 }
