@@ -1085,12 +1085,12 @@ private fun NotificationCenterContent(
         // instead of leaving the depth, exactly like on the lock screen.
         val spreadFx: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
             val sv = maxOf(spreadValue(), feedValue())
-            alpha = (1f - sv * 1.35f).coerceIn(0f, 1f)
-            translationY = -150.dp.toPx() * sv
+            // Sama dengan jam: tidak naik duluan, memudar bersamaan di ujung geseran.
+            alpha = ((1f - sv) / 0.15f).coerceIn(0f, 1f)
         }
         val clockFx: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
             val sv = maxOf(spreadValue(), feedValue()).coerceIn(0f, 1f)
-            val k = 1f - 0.65f * (sv / 0.85f).coerceAtMost(1f)
+            val k = if (isVariableClockFont(ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock))) 1f else 1f - 0.65f * (sv / 0.85f).coerceAtMost(1f)
             alpha = ((1f - sv) / 0.15f).coerceIn(0f, 1f)
             transformOrigin = TransformOrigin(0.5f, 0f)
             scaleX = k
@@ -1139,7 +1139,8 @@ private fun NotificationCenterContent(
                     val ncBaseH = if (landscape) with(ncDensity) { 150.dp.toPx() }
                     else realScreen.second * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f
                     val ncSize = lockClock?.takeIf { !landscape && liveStretch == null && liveWeight == null }?.let { it.width to it.height }
-                        ?: LockClockLayout.size(
+                        ?: if (isVariableClockFont(ncFontId) && !landscape) SfVar.boxSize(realScreen.first, realScreen.second * 0.62f, ncStretch.second)
+                        else LockClockLayout.size(
                             ncBaseW, ncBaseH, ncInk.first, ncInk.second,
                             ncStretch.first, ncStretch.second,
                             realScreen.first, realScreen.second * 0.62f,
@@ -1147,6 +1148,7 @@ private fun NotificationCenterContent(
                     SideEffect {
                         clockInfo.fit = LockClockLayout.fit(ncBaseW, ncBaseH, ncInk.first, ncInk.second)
                         clockInfo.size = ncSize
+                        clockInfo.variable = isVariableClockFont(ncFontId) && !landscape
                         clockInfo.max = realScreen.first to realScreen.second * 0.62f
                     }
                     // The subject box itself never moves or fades; only the clock inside it does. It stays visible while the notifications
@@ -1163,6 +1165,7 @@ private fun NotificationCenterContent(
                             stretch = true,
                             // Saat ditarik: render ringan biar tidak patah-patah (sama seperti lockscreen).
                             lite = liveStretch != null || liveWeight != null,
+                            squash = { maxOf(spreadValue(), feedValue()) / 0.85f },
                             silver = prefs.clockLook == "silver",
                             solid = if (prefs.clockLook == "silver") ncClockColor else Color.Unspecified,
                             klck = true,
@@ -1355,7 +1358,9 @@ private fun NotificationCenterContent(
                 }) else null,
                 onResizeStart = { resizeStartSize = clockInfo.size },
                 onResize = { dx, dy ->
-                    liveStretch = LockClockLayout.stretchAfterDrag(
+                    liveStretch = if (clockInfo.variable) {
+                        1f to SfVar.stretchFor(clockInfo.max.first, clockInfo.max.second, resizeStartSize.second + dy)
+                    } else LockClockLayout.stretchAfterDrag(
                         clockInfo.fit.first, clockInfo.fit.second, resizeStartSize.first, resizeStartSize.second,
                         dx, dy, clockInfo.max.first, clockInfo.max.second,
                     )
@@ -1433,6 +1438,7 @@ private fun NotificationCenterContent(
 
 /** Numbers of the drawn clock that the resize handle needs. */
 private class NcClockInfo {
+    var variable = false
     var fit = 0f to 0f
     var size = 0f to 0f
     var max = 0f to 0f

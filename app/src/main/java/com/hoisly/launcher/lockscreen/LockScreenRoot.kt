@@ -667,7 +667,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 clockBaseWpx, clockBaseHpx, fitInkW, fitInkH,
                 clockStretch.first, clockStretch.second, clockMaxWpx, clockMaxHpx,
             )
-            // Lebar jam TETAP; tarikan hanya menambah tinggi ke bawah. Kecil = SF UI Bold, panjang = angka Hoisly (lihat HoislyMorph).
+            // Lebar jam TETAP; tarikan hanya menambah tinggi ke bawah. Font dan rumus tarik SF Pro variable (lihat SfVar).
             val growing = isVariableClockFont(clockFontRes) && !stacked && !h3
             val morphW = realScreen.first * CLOCK_MORPH_WIDTH
             val smallH = morphW * clockInk.second / clockInk.first
@@ -821,8 +821,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     if (prefs.showDate) {
                         LockDate(if (h3) h3DateText else if (compact) "$dateText  ${clock.text}" else dateText, modifier = Modifier.graphicsLayer {
                             val t = musicT.value.coerceIn(0f, 1f)
-                            alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
-                            translationY = -36.dp.toPx() * t - (if (feedGrowPx > 0f) feedGrowPx else 150.dp.toPx()) * spreadValue()
+                            alpha = (1f - t) * ((1f - spreadValue()) / 0.15f).coerceIn(0f, 1f)
+                            translationY = -36.dp.toPx() * t
                             scaleX = 1f - 0.035f * t
                             scaleY = 1f - 0.035f * t
                         }.onGloballyPositioned { c ->
@@ -890,8 +890,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             prefs.clockBrightness,
                             Modifier.fillMaxWidth().height(124.dp).padding(vertical = 8.dp).graphicsLayer {
                                 val t = musicT.value.coerceIn(0f, 1f)
-                                alpha = (1f - t) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
-                                translationY = -54.dp.toPx() * t - 150.dp.toPx() * spreadValue()
+                                alpha = (1f - t) * ((1f - spreadValue()) / 0.15f).coerceIn(0f, 1f)
+                                translationY = -54.dp.toPx() * t
                                 scaleX = 1f - 0.045f * t
                                 scaleY = 1f - 0.045f * t
                             }
@@ -925,7 +925,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 val t = musicT.value.coerceIn(0f, 1f)
                                 // Jam mengecil ikut swipe notif (dan melebar lagi saat ditarik turun), baru hilang di ujung.
                                 val sp = spreadValue().coerceIn(0f, 1f)
-                                val k = 1f - 0.65f * (sp / 0.85f).coerceAtMost(1f)
+                                // Jam SF tidak diperkecil: hanya memendek (lihat squash).
+                                val k = if (isVariableClockFont(clockFontRes)) 1f else 1f - 0.65f * (sp / 0.85f).coerceAtMost(1f)
                                 alpha = (1f - t) * ((1f - sp) / 0.15f).coerceIn(0f, 1f)
                                 transformOrigin = TransformOrigin(0.5f, 0f)
                                 translationY = -72.dp.toPx() * t
@@ -938,12 +939,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 klckText, prefs.clockBrightness,
                                 Modifier.size(with(clockDensity) { clockSize.first.toDp() }, with(clockDensity) { clockSize.second.toDp() })
                                     .graphicsLayer { scaleX = previewScaleX; scaleY = previewScaleY; transformOrigin = TransformOrigin(0.5f, 0f) }
-                                    .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r; if (!h3 && musicT.value < 0.01f && spreadValue() < 0.01f) LockClockGeometry.save(context, r) } },
+                                    .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r; if (!h3 && dragBase == null && musicT.value < 0.01f && spreadValue() < 0.01f) LockClockGeometry.save(context, r) } },
                                 fontRes = clockFontRes,
                                 tint = clockColor,
                                 weight = clockWeight,
                                 stretch = true,
                                 lite = dragBase != null,
+                                squash = { spreadValue() / 0.85f },
                                 // Clock look chosen in the lock-screen editor: "glass" (Kaca preset) or "silver".
                                 silver = prefs.clockLook == "silver",
                                 klck = true,
@@ -1116,22 +1118,14 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         if (st == null) {
                             dragBase = null
                         } else {
-                            // Dilepas di tengah transisi: meluncur ke bentuk bersih terdekat (kecil, atau angka Hoisly utuh).
-                            var target = st.second
-                            if (growing && tallH > smallH) {
-                                val height = smallH + (tallH - smallH) * ((st.second - 1f) / CLOCK_PULL_RANGE).coerceIn(0f, 1f)
-                                val endH = minOf(tallH, morphW * HoislyMorph.morphEnd(context))
-                                if (height < endH) {
-                                    target = if (height < (smallH + endH) / 2f) 1f
-                                    else 1f + CLOCK_PULL_RANGE * ((endH - smallH) / (tallH - smallH)).coerceIn(0f, 1f)
-                                }
-                            }
+                            val target = st.second
                             snapJob = scope.launch {
                                 androidx.compose.animation.core.animate(st.second, target, animationSpec = spring(stiffness = 300f)) { v, _ ->
                                     liveStretch = st.first to v
                                 }
                                 LockScreenPreferences.update(context) { it.copy(clockStretchX = st.first, clockStretchY = target) }
                                 dragBase = null
+                                if (clockBounds.width > 0f) LockClockGeometry.save(context, clockBounds)
                             }
                         }
                     },
@@ -1197,8 +1191,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
 }
 
 /** Lebar jam Hoisly (tetap), bagian dari lebar layar; tinggi maksimal = lebar x CLOCK_TALL_RATIO. */
-private const val CLOCK_MORPH_WIDTH = 0.78f
-private const val CLOCK_TALL_RATIO = 1.3f
+private const val CLOCK_MORPH_WIDTH = 528f / 604f
+private const val CLOCK_TALL_RATIO = 480f / 528f
 
 /** Rentang stretch dari jam terkecil (1) sampai paling panjang (1 + nilai ini). */
 private const val CLOCK_PULL_RANGE = 2f

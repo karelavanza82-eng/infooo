@@ -111,6 +111,8 @@ fun GlassClock(
     klck: Boolean = false,
     /** v134: while the finger resizes the clock, draw only a cheap flat glass fill (no relief / height-map rebuild per frame) so the drag is smooth. The full glass returns on release. */
     lite: Boolean = false,
+    /** 0 = tinggi penuh .. 1 = paling pendek. Lebar tidak berubah (dipakai saat notifikasi digeser). */
+    squash: () -> Float = { 0f },
 ) {
     // Two looks again: [silver] = polished silver relief, otherwise the clear liquid glass (glassV2 below).
     val solidOn = solid.isSpecified
@@ -129,7 +131,7 @@ fun GlassClock(
     val variableClock = isVariableClockFont(fontRes)
     val defaultVariation = if (variableClock) varSettings(VF_WGHT_DEFAULT, VF_WDTH_DEFAULT) else null
     val outline = remember(text, typeface, weight, ownGlyphs, defaultVariation) {
-        if (variableClock) HoislyMorph.outline(morphContext, text, weight, 0f, 0f) else clockOutline(typeface, text, weight, ownGlyphs, defaultVariation)
+        if (variableClock) SfVar.outline(morphContext, text, weight, 0f, 0f) else clockOutline(typeface, text, weight, ownGlyphs, defaultVariation)
     }
     val b = brightness.coerceIn(0f, 1f)
     // The same decision the rest of Hoisly uses: Liquid only when asked for AND supported, else Frosted.
@@ -177,8 +179,11 @@ fun GlassClock(
             modifier
                 .onGloballyPositioned { winPos.value = it.positionInWindow() + windowOrigin }
                 .drawWithCache {
+                    // Dibaca di fase gambar, jadi geser notifikasi tidak menyusun ulang layar.
+                    val q = if (variableClock && stretch) squash().coerceIn(0f, 1f) else 0f
+                    val minH = minOf(size.height, size.width * 130f / 528f)
                     val live = if (variableClock && stretch && size.width > 0f && size.height > 0f)
-                        HoislyMorph.outline(morphContext, text, weight, size.width, size.height) else outline
+                        SfVar.outline(morphContext, text, weight, size.width, size.height - (size.height - minH) * q) else outline
                     val liveBars = barUnits
                     val liveWeight = weight
                     val bounds = live.second
@@ -197,9 +202,16 @@ fun GlassClock(
                     }
                     val dx = if (stretch && !variableClock) -bounds.left * scaleX else (size.width - bounds.width() * scaleX) / 2f - bounds.left * scaleX
                     val dy = -bounds.top * scaleY
-                    if (lite && !solidOn && !aod) {
+                    if ((lite || solidOn || q > 0.001f) && !aod) {
                         val litePath = Path(live.first).apply { transform(Matrix().apply { setScale(scaleX, scaleY); postTranslate(dx, dy) }) }.asComposePath()
                         val liteInk = (custom ?: Color.White).copy(alpha = if (silver) 0.90f else kacaAlpha(custom != null) + 0.08f)
+                        if (solidOn) {
+                            // Warna solid tidak butuh relief sama sekali, jadi tidak ada bitmap yang dibuat tiap frame.
+                            val brush = if (solid == Hoisly3Layout.SILVER) Brush.verticalGradient(
+                                0f to SilverTop, 0.5f to SilverMid, 1f to SilverBottom, startY = 0f, endY = size.height,
+                            ) else androidx.compose.ui.graphics.SolidColor(solid)
+                            return@drawWithCache onDrawWithContent { drawPath(litePath, brush) }
+                        }
                         return@drawWithCache onDrawWithContent { drawPath(litePath, liteInk) }
                     }
                     val pad = 18.dp.toPx().toInt()
@@ -396,7 +408,7 @@ fun GlassClock(
                 // silver tint here (the colour is painted above, so it never depends on the glass renderer).
                 .then(
                     // The KLCK clock now blurs the backdrop seen through the digits (frosted glass), like the other glass.
-                    if (aod || solidOn) Modifier
+                    if (aod || solidOn || lite) Modifier
                     else Modifier.glass(RoundedCornerShape(1.dp), tint = if (klck) Color.White.copy(alpha = 0.05f) else if (prismalOn) Color.White.copy(alpha = 0.06f) else if (silver) SilverMid.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.24f)),
                 ),
         )
@@ -738,7 +750,7 @@ fun rememberClockInk(text: String, fontRes: Int, weight: Float): Pair<Float, Flo
     val morphContext = LocalContext.current
     val variation = if (isVariableClockFont(fontRes)) varSettings(VF_WGHT_DEFAULT, VF_WDTH_DEFAULT) else null
     return remember(text, typeface, weight, ownGlyphs, variation) {
-        if (variation != null) HoislyMorph.smallInk(morphContext) else clockOutline(typeface, text, weight, ownGlyphs, variation).second.let { it.width() to it.height() }
+        if (variation != null) SfVar.smallInk() else clockOutline(typeface, text, weight, ownGlyphs, variation).second.let { it.width() to it.height() }
     }
 }
 
