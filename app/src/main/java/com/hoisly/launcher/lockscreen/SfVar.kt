@@ -82,6 +82,7 @@ internal object SfVar {
         chars.forEachIndexed { i, ch ->
             val g = t.glyphs[ch] ?: return@forEachIndexed
             x += value(g, m, 0)
+            if (i + 1 < chars.size) x += HoislyClockTune.gap * 260f
             if (i + 1 < chars.size) for ((k, w) in m) x += (t.kern[k]["$ch${chars[i + 1]}"] ?: 0f) * w
         }
         return x
@@ -131,7 +132,7 @@ internal object SfVar {
     fun outline(c: Context, text: String, weight: Float, boxW: Float, boxH: Float): Pair<Path, RectF> {
         val bw = if (boxW > 0f) boxW else W
         val bh = if (boxH > 0f) boxH else bw * H0 / W
-        val key = "$text|${weight}|${bw.roundToInt()}|${bh.roundToInt()}"
+        val key = "$text|${weight}|${bw.roundToInt()}|${bh.roundToInt()}|${HoislyClockTune.gap}"
         cache.get(key)?.let { return it }
         val t = load(c)
         val unit = bw / W
@@ -141,7 +142,7 @@ internal object SfVar {
         val size = (h - 8f) / CAP
         val chars = keys(text)
         val m = mix(wght, fitWdth(t, chars, wght, (W - 8f) * 2048f / size))
-        val out = Path()
+        val out = Path().apply { fillType = Path.FillType.EVEN_ODD } // lubang angka 9/6/8/0 tidak tertutup
         var x = 0f
         chars.forEachIndexed { i, ch ->
             val g = t.glyphs[ch] ?: return@forEachIndexed
@@ -164,7 +165,7 @@ internal object SfVar {
 
     private fun limits(screenW: Float, maxH: Float): Triple<Float, Float, Float> {
         val w = screenW * W / 604f
-        val small = w * H0 / W
+        val small = w * maxOf(H0 / W, 0.40f) // batas terkecil jam
         return Triple(w, small, maxOf(small, minOf(maxH, w * H1 / W)))
     }
 

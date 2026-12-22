@@ -168,6 +168,10 @@ internal fun LockClockFontColorPanel(
                 Text("B", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 14.dp))
                 Box(Modifier.weight(1f)) { WeightSlider(weight, onWeightChange, onWeightDone) }
             }
+            val tuneContext = androidx.compose.ui.platform.LocalContext.current
+            HoislyClockTune.load(tuneContext)
+            GlassParamSlider("Warna: gelap - terang", HoislyClockTune.shade, { HoislyClockTune.shade = it }, { HoislyClockTune.save(tuneContext) })
+            GlassParamSlider("Jarak antar angka", HoislyClockTune.gap, { HoislyClockTune.gap = it }, { HoislyClockTune.save(tuneContext) })
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 (listOf<Color?>(null) + PRESETS).forEach { c ->
                     Box(

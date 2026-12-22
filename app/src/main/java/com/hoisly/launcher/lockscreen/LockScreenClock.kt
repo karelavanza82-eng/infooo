@@ -115,6 +115,9 @@ fun GlassClock(
     squash: () -> Float = { 0f },
 ) {
     // Two looks again: [silver] = polished silver relief, otherwise the clear liquid glass (glassV2 below).
+    HoislyClockTune.load(LocalContext.current)
+    @Suppress("NAME_SHADOWING") val tint = HoislyClockTune.apply(tint)
+    @Suppress("NAME_SHADOWING") val solid = HoislyClockTune.apply(solid)
     val solidOn = solid.isSpecified
     val prismalOn = (prismal || klck) && !aod && !solidOn && Build.VERSION.SDK_INT >= 33
     val glassLayer = rememberGraphicsLayer()
@@ -130,7 +133,7 @@ fun GlassClock(
     // v132: the default clock font is SF Pro VARIABLE (like jam-tarik-sfpro.html): pulling the clock changes wght / wdth, see [fitVariableClock].
     val variableClock = isVariableClockFont(fontRes)
     val defaultVariation = if (variableClock) varSettings(VF_WGHT_DEFAULT, VF_WDTH_DEFAULT) else null
-    val outline = remember(text, typeface, weight, ownGlyphs, defaultVariation) {
+    val outline = remember(text, typeface, weight, ownGlyphs, defaultVariation, HoislyClockTune.gap) {
         if (variableClock) SfVar.outline(morphContext, text, weight, 0f, 0f) else clockOutline(typeface, text, weight, ownGlyphs, defaultVariation)
     }
     val b = brightness.coerceIn(0f, 1f)
@@ -181,7 +184,7 @@ fun GlassClock(
                 .drawWithCache {
                     // Dibaca di fase gambar, jadi geser notifikasi tidak menyusun ulang layar.
                     val q = if (variableClock && stretch) squash().coerceIn(0f, 1f) else 0f
-                    val minH = minOf(size.height, size.width * 130f / 528f)
+                    val minH = minOf(size.height, size.width * 218f / 528f)
                     val live = if (variableClock && stretch && size.width > 0f && size.height > 0f)
                         SfVar.outline(morphContext, text, weight, size.width, size.height - (size.height - minH) * q) else outline
                     val liveBars = barUnits

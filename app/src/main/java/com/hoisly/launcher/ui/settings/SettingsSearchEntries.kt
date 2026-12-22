@@ -62,8 +62,6 @@ internal fun settingsSearchEntries(
             "strip garis posisi bebas panjang transparansi bezel bawah recent aplikasi terbaru rencet tekan") { navigate(SettingsRoute.ControlCenter) },
         entry("lock", "Lock Screen", pick(indo, "Wallpaper, jam, widget, dan PIN", "Wallpaper, clock, widgets and PIN"), T.Indigo,
             "lockscreen layar kunci jam wallpaper widget pin aod always on display senter") { navigate(SettingsRoute.LockScreen) },
-        entry("lock", "Smith", pick(indo, "Widget layar kunci custom dan tanggal dengan emoji", "Custom lock-screen widgets and emoji date"), T.Indigo,
-            "smith widgetsmith widget custom tanggal date emoji teks cincin bar gambar lockscreen layar kunci") { navigate(SettingsRoute.SmithWidgets) },
         entry("bell.badge", "Notification Center", pick(indo, "Panel notifikasi tarik ke bawah, terpisah dari Lock Screen", "Pull-down notification panel, separate from Lock Screen"), T.Indigo,
             "notification center notifikasi panel tirai geser tarik bawah tembus transparan") { navigate(SettingsRoute.NotificationCenter) },
         entry("keyboard", "Keyboard", pick(indo, "Pengaturan Hoisly Keyboard", "Hoisly Keyboard settings"), T.Blue,

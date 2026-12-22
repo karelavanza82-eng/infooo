@@ -138,6 +138,7 @@ internal object SmithStore {
     private fun sp(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     fun init(context: Context) {
+        loaded = true // Widget & tanggal Smith dihapus: daftar tetap kosong.
         if (loaded) return
         synchronized(this) {
             if (loaded) return

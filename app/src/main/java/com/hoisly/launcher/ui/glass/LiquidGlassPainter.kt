@@ -66,6 +66,7 @@ internal class LiquidGlassFrame {
     val tone: GlassTone = GlassTone()
     var highlight: Color = Tokens.GlassStroke
     var edge: Boolean = true
+    var shadow: Boolean = true
     /** Tilt of the light from its base direction, radians. */
     var lightAngle: Float = 0f
     var touchX: Float = 0f
@@ -102,7 +103,7 @@ internal class LiquidGlassPainter {
         // Angle 0 = light from the top of the screen (y grows downwards), negative = from the left.
         val angle = LIGHT_BASE + frame.lightAngle
         shader.setFloatUniform("lightDir", sin(angle), -cos(angle))
-        shader.setFloatUniform("shadowOpacity", LiquidGlassTokens.ShadowOpacity * tone.shadow)
+        shader.setFloatUniform("shadowOpacity", if (frame.shadow) LiquidGlassTokens.ShadowOpacity * tone.shadow else 0f)
         shader.setFloatUniform(
             "touch",
             frame.touchX, frame.touchY, frame.touchAmount,

@@ -1091,7 +1091,7 @@ private fun NotificationCenterContent(
         val clockFx: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
             val sv = maxOf(spreadValue(), feedValue()).coerceIn(0f, 1f)
             val k = if (isVariableClockFont(ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock))) 1f else 1f - 0.65f * (sv / 0.85f).coerceAtMost(1f)
-            alpha = ((1f - sv) / 0.15f).coerceIn(0f, 1f)
+            alpha = ((0.65f - sv) / 0.2f).coerceIn(0f, 1f)
             transformOrigin = TransformOrigin(0.5f, 0f)
             scaleX = k
             scaleY = k
@@ -1251,13 +1251,14 @@ private fun NotificationCenterContent(
                 if (prefs.showNotifications && notifications.isNotEmpty()) Row(
                     Modifier.fillMaxWidth().padding(horizontal = 22.dp).height(40.dp)
                         .graphicsLayer {
-                            alpha = ((spreadValue() - 0.3f) / 0.5f).coerceIn(0f, 1f)
-                            translationY = -feedGrowPx * spreadValue() + 6.dp.toPx()
+                            alpha = ((spreadValue() - 0.5f) / 0.35f).coerceIn(0f, 1f)
+                            // Judul menempel di atas kartu pertama, jadi tidak ada celah kosong.
+                            translationY = -feedGrowPx * spreadValue() + 6.dp.toPx() + (feedDeck.topY - 52.dp.toPx()).coerceAtLeast(0f)
                         },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Notification Center", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                    Text("Notification Center", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Box(
                         Modifier.size(36.dp).wallpaperGlass(CircleShape, tint = LockCapsuleTint, border = LockCapsuleBorder)
                             .clickable(enabled = spreadValue() > 0.9f) { NotifListener.instance?.dismissAll() },

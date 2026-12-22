@@ -36,6 +36,8 @@ val LocalGlassWindowOrigin = compositionLocalOf { Offset.Zero }
 data class GlassStyle(
     val tintAlpha: Float = Tokens.GlassTint.alpha,
     val edge: Boolean = true,
+    /** false = tanpa bayangan di sekeliling kaca. */
+    val shadow: Boolean = true,
     val mode: GlassMode = GlassMode.Frosted,
     val refraction: Float = SettingsState.DEFAULT_GLASS_REFRACTION,
     /** Explicit readable body when there is no sampled backdrop (e.g. a window over other apps). */

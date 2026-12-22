@@ -123,12 +123,6 @@ fun LockScreenSettingsScreen(onBack: () -> Unit, onOpenSmith: () -> Unit = {}) {
         }
         item {
             SettingsCard {
-                NavRow(Icons.Rounded.Widgets, "Smith (widget & tanggal custom)", onClick = onOpenSmith)
-            }
-            SectionFooter("Buat widget layar kunci sesukamu (teks, emoji, cincin, bar, gambar) dan ubah tanggal jadi template sendiri dengan emoji.")
-        }
-        item {
-            SettingsCard {
                 NavRow(Icons.Rounded.PlayArrow, "Preview Lock Screen", onClick = {
                     val intent = Intent(context, LockScreenActivity::class.java)
                         .putExtra(LockScreenActivity.EXTRA_PREVIEW, true)

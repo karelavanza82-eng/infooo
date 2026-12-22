@@ -101,6 +101,7 @@ private val CardShape = RoundedCornerShape(22.dp)
 
 /** Scroll position of the spread deck (0 = top of the list). */
 class DeckScroll {
+    var topY by androidx.compose.runtime.mutableFloatStateOf(0f)
     var y by mutableFloatStateOf(0f)
     var max = 0f
     private val depths = HashMap<Int, MutableFloatState>()
@@ -262,6 +263,9 @@ fun LockFeed(
                                 contentAlignment = Alignment.Center,
                             ) { Icon(Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(18.dp)) }
                         }
+                        androidx.compose.runtime.CompositionLocalProvider(
+                        com.hoisly.launcher.ui.glass.LocalGlassStyle provides com.hoisly.launcher.ui.glass.LocalGlassStyle.current.copy(shadow = false),
+                    ) {
                         NotificationCard(
                             n,
                             compact = compact,
@@ -290,6 +294,7 @@ fun LockFeed(
                                 open * (1f - 2f * deck.depth(i).floatValue).coerceIn(0f, 1f)
                             },
                         )
+                        }
                         }
                         if (i > 0) PeekLabel(
                             n,
@@ -354,6 +359,7 @@ fun LockFeed(
                 val target = if (depth > 0f) limit + depth * peek - item.height else natural
                 if (rank >= 0) deck.depth(rank).floatValue = depth * p
                 val y = stacked + (target - stacked) * p
+                if (index == 0) deck.topY = y
                 natural += eff[index] + (if (index + 1 < items.size) gapBefore[index + 1] else 0f)
                 val cut = (covered - y).coerceIn(0f, item.height.toFloat())
                 // A card that is being removed only covers what is left of it, so it never cuts the card below it.

@@ -1,5 +1,12 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.runtime.mutableIntStateOf
 import com.hoisly.launcher.R
 
 import androidx.compose.animation.Crossfade
@@ -209,6 +216,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val adaptiveClockTint = remember(wallpaper) { adaptiveLockClockTint(wallpaper) }
     // Depth effect (manual): the clock's rectangle on screen and the transparent PNG the user picked.
     var clockBounds by remember { mutableStateOf(Rect.Zero) }
+    val lockDeck = remember { DeckScroll() }
+    var lockSlotsH by remember { mutableIntStateOf(0) }
     val subjectLayer by rememberSubjectLayer()
     val wakeZoom = rememberWakeZoom()
     val battery = rememberBattery(context)
@@ -907,7 +916,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             },
                             tint = lockClockTint(prefs.clockTint),
                         )
-                    } else if (!compact) {
+                    } else androidx.compose.animation.AnimatedVisibility(
+                        visible = !compact,
+                        enter = expandVertically(spring(0.85f, 260f), clip = false) + scaleIn(spring(0.85f, 260f), 0.3f, TransformOrigin(0.5f, 0f)) + fadeIn(),
+                        exit = shrinkVertically(spring(1f, 260f), clip = false) + scaleOut(spring(1f, 260f), 0.3f, TransformOrigin(0.5f, 0f)) + fadeOut(),
+                    ) {
                         // The slot keeps the old height (so everything below stays where it was) and only grows when the clock does.
                         Box(Modifier.subjectInFront(
                             if (prefs.clockDepth) subjectLayer else null,
@@ -927,7 +940,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 val sp = spreadValue().coerceIn(0f, 1f)
                                 // Jam SF tidak diperkecil: hanya memendek (lihat squash).
                                 val k = if (isVariableClockFont(clockFontRes)) 1f else 1f - 0.65f * (sp / 0.85f).coerceAtMost(1f)
-                                alpha = (1f - t) * ((1f - sp) / 0.15f).coerceIn(0f, 1f)
+                                val minH = clockSize.first * 218f / 528f
+                                val free = feedTopPx + lockDeck.topY - (feedGrowPx * sp).toInt() - clockBounds.top
+                                val fade = if (!isVariableClockFont(clockFontRes)) ((1f - sp) / 0.15f) else if (sp > 0f && lockDeck.topY > 0f) 1f - (minH - free) / (minH * 0.5f) else 1f
+                                alpha = (1f - t) * fade.coerceIn(0f, 1f)
                                 transformOrigin = TransformOrigin(0.5f, 0f)
                                 translationY = -72.dp.toPx() * t
                                 scaleX = (1f - 0.055f * t) * k
@@ -945,7 +961,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 weight = clockWeight,
                                 stretch = true,
                                 lite = dragBase != null,
-                                squash = { spreadValue() / 0.85f },
+                                squash = {
+                                    // Jam hanya menyusut kalau kartu teratas (notif / musik) benar-benar menyentuhnya.
+                                    val h = clockSize.second
+                                    val minH = minOf(h, clockSize.first * 218f / 528f)
+                                    val cardTop = feedTopPx + lockDeck.topY - (feedGrowPx * spreadValue()).toInt()
+                                    val slots = lockSlotsH * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f)
+                                    val room = cardTop - clockBounds.top - slots - 8f * clockDensity.density
+                                    if (h > minH && feedTopPx > 0f && lockDeck.topY > 0f && clockBounds.height > 0f) ((h - room) / (h - minH)).coerceIn(0f, 1f) else 0f
+                                },
                                 // Clock look chosen in the lock-screen editor: "glass" (Kaca preset) or "silver".
                                 silver = prefs.clockLook == "silver",
                                 klck = true,
@@ -954,6 +978,17 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             )
                         }
                         }
+                    }
+                    // Widget ikut di bawah jam: saat jam pindah ke baris tanggal, widget naik sendiri dengan halus.
+                    if (preset == LockPreset.IOS_GLASS && !stacked && !h3) {
+                        LockWidgetSlots(
+                            editMode, { r -> if (r != slotRects) slotRects = r },
+                            Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+                                .onSizeChanged { lockSlotsH = it.height }
+                                .graphicsLayer { alpha = (1f - musicT.value) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f) },
+                            layout = SlotLayout.ROW,
+                            onOpenApp = { p -> if (actions.openApp(p)) requestUnlock() },
+                        )
                     }
                     if (!stacked) Spacer(Modifier.height(8.dp))
                     if (h3) {
@@ -981,6 +1016,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 // Hoisly 2 has no notifications (and no feed): the stacked clock takes that space.
                 if (!stacked) {
                     LockFeed(
+                        deck = lockDeck,
                         media = if (prefs.showMusic && (cardShown || !glassLike)) media else null,
                         musicProgress = { if (glassLike) musicCard.t.value else 1f },
                         notifications = if (prefs.showNotifications) notifications else emptyList(),
@@ -1021,7 +1057,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         shortcutApp1 = prefs.shortcutApp1,
                         shortcutApp2 = prefs.shortcutApp2,
                         showBattery = prefs.showWidgets && !stacked,
-                        showWidgetSlots = preset == LockPreset.IOS_GLASS,
+                        showWidgetSlots = preset == LockPreset.IOS_GLASS && (stacked || h3),
                         onSlotsBounds = { r -> if (r != slotRects) slotRects = r },
                         showShortcuts = !stacked,
                         widgetKind = prefs.lockWidgetKind,
@@ -1171,6 +1207,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     },
                 )
             }
+                if (editMode) androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { HoislyWallpaperSwipe() }
                 if (editMode && otherPanel != null) {
                     val target = otherPanel!!
                     LockGlassStyle { WidgetColorPanel(
