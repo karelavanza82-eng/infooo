@@ -1,5 +1,7 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.ui.graphics.TransformOrigin
+
 import com.hoisly.launcher.ui.widgets.LOCK_SHORTCUT_COLOR_ID
 import com.hoisly.launcher.ui.widgets.LOCK_WIDGET_COLOR_ID
 import com.hoisly.launcher.ui.widgets.LOCK_DATE_COLOR_ID
@@ -1086,6 +1088,14 @@ private fun NotificationCenterContent(
             alpha = (1f - sv * 1.35f).coerceIn(0f, 1f)
             translationY = -150.dp.toPx() * sv
         }
+        val clockFx: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
+            val sv = maxOf(spreadValue(), feedValue()).coerceIn(0f, 1f)
+            val k = 1f - 0.65f * (sv / 0.85f).coerceAtMost(1f)
+            alpha = ((1f - sv) / 0.15f).coerceIn(0f, 1f)
+            transformOrigin = TransformOrigin(0.5f, 0f)
+            scaleX = k
+            scaleY = k
+        }
         val header: @Composable () -> Unit = {
           Column(
             Modifier.fillMaxWidth(),
@@ -1109,7 +1119,7 @@ private fun NotificationCenterContent(
                     GlassClock(
                         clock.text,
                         prefs.clockBrightness,
-                        Modifier.fillMaxWidth().height(if (landscape) 96.dp else 124.dp).padding(vertical = 8.dp).graphicsLayer(spreadFx).then(clockModifier),
+                        Modifier.fillMaxWidth().height(if (landscape) 96.dp else 124.dp).padding(vertical = 8.dp).graphicsLayer(clockFx).then(clockModifier),
                         fontRes = ncFontRes(prefs.clockFont, R.font.hoisly_lock_clock),
                         tint = ncClockColor,
                         weight = prefs.clockWeight,
@@ -1142,7 +1152,7 @@ private fun NotificationCenterContent(
                     // The subject box itself never moves or fades; only the clock inside it does. It stays visible while the notifications
                     // spread (no "&& spread < 0.01" any more), so the clock keeps passing behind the subject the whole way.
                     Box(Modifier.subjectInFront(if (prefs.clockDepth && !musicOn) subjectLayer else null, liftPx = { 0f }, visible = { subjectAlpha > 0f })) {
-                    Box(Modifier.fillMaxWidth().height(with(ncDensity) { maxOf(ncBaseH, ncSize.second).toDp() }).graphicsLayer(spreadFx), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.fillMaxWidth().height(with(ncDensity) { maxOf(ncBaseH, ncSize.second).toDp() }).graphicsLayer(clockFx), contentAlignment = Alignment.TopCenter) {
                         GlassClock(
                             clock.text, prefs.clockBrightness,
                             Modifier.size(with(ncDensity) { ncSize.first.toDp() }, with(ncDensity) { ncSize.second.toDp() })
@@ -1151,6 +1161,8 @@ private fun NotificationCenterContent(
                             tint = ncClockColor,
                             weight = ncWeight,
                             stretch = true,
+                            // Saat ditarik: render ringan biar tidak patah-patah (sama seperti lockscreen).
+                            lite = liveStretch != null || liveWeight != null,
                             silver = prefs.clockLook == "silver",
                             solid = if (prefs.clockLook == "silver") ncClockColor else Color.Unspecified,
                             klck = true,

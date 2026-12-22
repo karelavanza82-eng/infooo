@@ -283,7 +283,7 @@ private fun BodyV1(data: PresetData, prefs: LockScreenPreferences, owner: String
                 style = TextStyle(fontFamily = LockRotheFont, fontSize = 62.sp, fontWeight = FontWeight.Bold))
         }
         if (prefs.showWidgets) {
-            Column(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp).width(172.dp).liftable("c1"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp).width(172.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 BatteryBarCard(owner, data.batteryLevel, Modifier.fillMaxWidth().height(58.dp))
                 WeatherWideCard(data.weather, Modifier.fillMaxWidth().height(58.dp))
             }
@@ -303,7 +303,7 @@ private fun BodyV2(data: PresetData, prefs: LockScreenPreferences, owner: String
         }
         Column(Modifier.align(Alignment.BottomStart).padding(start = 24.dp)) {
             if (prefs.showWidgets) {
-                BatteryBarCard(owner, data.batteryLevel, Modifier.liftable("c2").width(190.dp).height(46.dp), showIcon = false)
+                BatteryBarCard(owner, data.batteryLevel, Modifier.width(190.dp).height(46.dp), showIcon = false)
                 Spacer(Modifier.height(4.dp))
             }
             Text(data.clock.text, maxLines = 1,
@@ -326,7 +326,7 @@ private fun BodyV3(data: PresetData, prefs: LockScreenPreferences, owner: String
             }
             GlassClock(data.clock.minutes, prefs.clockBrightness, Modifier.width(150.dp).height(100.dp), fontRes = selectedLockFont(prefs.clockFont, R.font.lock_disclaimer), tint = ice)
         }
-        if (prefs.showWidgets) SideColumn(data, Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 4.dp).liftable("c3"))
+        if (prefs.showWidgets) SideColumn(data, Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 4.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(start = 24.dp)) {
             Text(prefs.bannerText.ifBlank { "生活自由" }, maxLines = 1, color = Color(0xFFFF9C8F),
                 style = TextStyle(fontFamily = LockSfFont, fontSize = 24.sp, fontWeight = FontWeight.Bold))

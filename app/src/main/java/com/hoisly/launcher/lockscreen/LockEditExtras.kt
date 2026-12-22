@@ -93,7 +93,7 @@ internal fun ShortcutChooser() {
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
-            Modifier.padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Color(0xF0222226))
+            Modifier.padding(12.dp).fillMaxWidth().wallpaperGlass(RoundedCornerShape(32.dp))
                 .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -101,7 +101,7 @@ internal fun ShortcutChooser() {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     row.forEach { (id, res) ->
                         Box(
-                            Modifier.size(64.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)).clickable { choose(id) },
+                            Modifier.size(64.dp).wallpaperGlass(CircleShape, tint = Color.White.copy(alpha = 0.10f)).clip(CircleShape).clickable { choose(id) },
                             contentAlignment = Alignment.Center,
                         ) { Image(painterResource(res), null, Modifier.requiredSize(if (id.isEmpty()) 84.dp else 30.dp)) }
                     }

@@ -232,24 +232,16 @@ internal fun LockEditOverlay(
                     var held = slotsNow.take(filledNow).indexOfFirst { it.contains(down.position) }
                     if (held >= 0) {
                         var dragged = false
-                        var vertical = false
                         while (true) {
                             val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                             change.consume()
                             if (!change.pressed) {
                                 if (!dragged) slotTap(held)
-                                if (vertical) LockWidgetLift.save(context)
                                 break
                             }
                             val x = change.position.x
-                            val dx = kotlin.math.abs(x - down.position.x)
-                            val dy = kotlin.math.abs(change.position.y - down.position.y)
-                            if (!dragged && maxOf(dx, dy) > viewConfiguration.touchSlop) { dragged = true; vertical = dy > dx }
+                            if (!dragged && kotlin.math.abs(x - down.position.x) > viewConfiguration.touchSlop) dragged = true
                             if (!dragged) continue
-                            if (vertical) {
-                                LockWidgetLift.dragBy(LockWidgetLift.active, (change.previousPosition.y - change.position.y).toDp().value)
-                                continue
-                            }
                             val to = slotsNow.take(filledNow).indexOfFirst { x >= it.left && x <= it.right }
                             if (to >= 0 && to != held && (if (to > held) x > slotsNow[to].center.x else x < slotsNow[to].center.x)) {
                                 val from = held
