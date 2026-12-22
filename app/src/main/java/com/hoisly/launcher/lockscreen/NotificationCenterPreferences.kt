@@ -95,8 +95,8 @@ data class NotificationCenterPreferences(
         shortcutApp2 = shortcutApp2.take(200),
     )
 
-    /** Tampilan Notification Center selalu sama dengan Lock Screen. */
-    fun applyTo(base: LockScreenPreferences): LockScreenPreferences = base
+    /** Tampilan sama dengan Lock Screen, kecuali depth effect yang punya saklar sendiri. */
+    fun applyTo(base: LockScreenPreferences): LockScreenPreferences = base.copy(clockDepth = clockDepth)
 
     /** Setelan NC (tarikan, wallpaper) dengan seluruh tampilan diambil dari Lock Screen. */
     fun mirror(l: LockScreenPreferences): NotificationCenterPreferences = copy(
@@ -106,7 +106,7 @@ data class NotificationCenterPreferences(
         showNotifications = l.showNotifications, notificationStyle = l.notificationStyle,
         showHello = l.showHello, shortcutApp1 = l.shortcutApp1, shortcutApp2 = l.shortcutApp2,
         clockWeight = l.clockWeight, clockStretchX = l.clockStretchX, clockStretchY = l.clockStretchY,
-        clockDepth = l.clockDepth, clockLook = l.clockLook, widgetKind = l.lockWidgetKind,
+        clockLook = l.clockLook, widgetKind = l.lockWidgetKind,
     )
 
     /** The pull feel as the gesture code wants it. */

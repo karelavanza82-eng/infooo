@@ -17,6 +17,13 @@ class NotificationCenterPreferencesTest {
         assertEquals(LockPreset.IOS_GLASS.id, n.preset)
     }
 
+    @Test fun depthEffectIsSeparateFromTheLockScreen() {
+        val lock = LockScreenPreferences(clockDepth = true)
+        val nc = NotificationCenterPreferences(clockDepth = false)
+        assertEquals(false, nc.mirror(lock).clockDepth)
+        assertEquals(false, nc.applyTo(lock).clockDepth)
+    }
+
     @Test fun lookAlwaysFollowsTheLockScreen() {
         val lock = LockScreenPreferences(enabled = true, aodEnabled = true, showMusic = true, showHello = false, ncZoneTopDp = 50f)
         val nc = NotificationCenterPreferences(showMusic = false, showHello = true)

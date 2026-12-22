@@ -1439,6 +1439,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         var ignored = false
         var tracker: VelocityTracker? = null
         var shotJob: kotlinx.coroutines.Job? = null
+        var shotAt = 0L
+        var shotPkg: String? = null
 
         fun finish(e: MotionEvent, canceled: Boolean) {
             val t = tracker
@@ -1483,14 +1485,26 @@ open class ShadeService : AccessibilityService(), TileHost {
                     // Warm up the instant the finger lands: by the time the pull starts the backdrop picture and the
                     // tile states are already there, so the panel appears without any wait.
                     // The one screenshot Android allows here goes to the refraction of the app in front.
-                    NotificationCenterBridge.frozen.value = null
                     shotJob?.cancel()
+                    val pkg = topPkg
+                    // Foto yang baru saja diambil di app yang sama dipakai lagi, jadi swipe beruntun tetap membias.
+                    val keep = NotificationCenterBridge.frozen.value != null && shotPkg == pkg &&
+                        android.os.SystemClock.uptimeMillis() - shotAt < 1500L
+                    if (!keep) NotificationCenterBridge.frozen.value = null
                     // Over Home the lens works live. Over other apps retry: Android refuses shots that come too close together.
-                    shotJob = if (Build.VERSION.SDK_INT >= 33 && !NotificationCenterBridge.homeResumed) scope.launch {
+                    shotJob = if (!keep && Build.VERSION.SDK_INT >= 33 && !NotificationCenterBridge.homeResumed) scope.launch {
+                        fxBusyUntil = android.os.SystemClock.uptimeMillis() + 1500L
+                        val cooldown = 340L - (android.os.SystemClock.uptimeMillis() - lastShotAt)
+                        if (cooldown > 0L) kotlinx.coroutines.delay(cooldown)
                         var tries = 0
                         while (tries++ < 8 && !ncState.visible) {
                             val shot = screenshotNow()
-                            if (shot != null) { NotificationCenterBridge.frozen.value = shot; break }
+                            if (shot != null) {
+                                NotificationCenterBridge.frozen.value = shot
+                                shotAt = android.os.SystemClock.uptimeMillis()
+                                shotPkg = pkg
+                                break
+                            }
                             kotlinx.coroutines.delay(60L)
                         }
                     } else null
@@ -1512,8 +1526,8 @@ open class ShadeService : AccessibilityService(), TileHost {
                                 ncState.backdropEnabled = topPkg == packageName && NotificationCenterPreferences.state.value.closeBackdrop
                             } else if (dy < 0f || abs(dx) > abs(dy) * 2f) ignored = true
                         }
-                        // Jangan tahan jari menunggu screenshot: setelah tarikan jelas, panel langsung ikut.
-                        if (claimed && dy > slop * 3f) shotJob?.cancel()
+                        // Panel menunggu foto untuk efek bias, paling lama 0,6 detik.
+                        if (claimed && e.eventTime - e.downTime > 600L) shotJob?.cancel()
                         if (claimed && shotJob?.isActive != true) ncState.dragTo(dy * tune.pullGain / realScreen().y.toFloat().coerceAtLeast(1f))
                     }
                 }

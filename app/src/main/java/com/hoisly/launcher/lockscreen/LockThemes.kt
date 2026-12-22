@@ -144,7 +144,7 @@ internal fun LockThemeGallery(
     var revision by remember { mutableIntStateOf(0) }
     val active = remember(revision) { LockThemes.active(c) }
     val themes = remember(revision) { LockThemes.list(c) }
-    val pager = rememberPagerState(initialPage = themes.indexOf(active).coerceAtLeast(0)) { themes.size }
+    val pager = rememberPagerState(initialPage = themes.indexOf(active).coerceAtLeast(0)) { themes.size + 1 }
     val shown = themes.getOrNull(pager.currentPage) ?: active
 
     /** Screenshot of the live lock screen (wallpaper + sheet) for the active theme. */
@@ -161,6 +161,16 @@ internal fun LockThemeGallery(
         if (shown != active) { keep(); LockThemes.apply(c, shown); onApplied() }
         then()
     }
+    fun createNew() {
+        scope.launch {
+            keep()
+            LockThemes.create(c)
+            onApplied()
+            onCustomize()
+            pickLockWallpaper(c)
+        }
+    }
+    val adding = pager.currentPage >= themes.size
 
     Column(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.9f))
@@ -168,27 +178,28 @@ internal fun LockThemeGallery(
             .padding(vertical = 56.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val wallpaper by rememberLockWallpaper("")
         Box(Modifier.fillMaxWidth().height(40.dp)) {
             Text("LAYAR KUNCI", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
-            // Kapsul kaca: potongan wallpaper yang di-blur + lapisan putih tipis.
-            Box(Modifier.align(Alignment.CenterStart).padding(start = 16.dp).size(108.dp, 36.dp).clip(CircleShape)
-                .clickable { use { pickLockWallpaper(c) } }, contentAlignment = Alignment.Center) {
-                wallpaper?.let { Image(it, null, Modifier.matchParentSize().blur(18.dp), contentScale = ContentScale.Crop) }
-                Box(Modifier.matchParentSize().background(Color.White.copy(alpha = 0.18f))
-                    .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.7f), Color.White.copy(alpha = 0.15f))), CircleShape))
-                Text("Wallpaper", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            }
         }
         HorizontalPager(pager, Modifier.weight(1f).padding(vertical = 24.dp), contentPadding = PaddingValues(horizontal = 70.dp), pageSpacing = 16.dp) { page ->
-            val id = themes[page]
+            val id = themes.getOrNull(page)
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 val w = sheet.size.width.coerceAtLeast(1)
                 val h = sheet.size.height.coerceAtLeast(1)
                 val card = Modifier.aspectRatio(w.toFloat() / h).clip(RoundedCornerShape(30.dp))
                     .border(2.dp, Color.White, RoundedCornerShape(30.dp))
                     .pointerInput(id, shown) { detectTapGestures { use(onDismiss) } }
-                if (id == active) {
+                if (id == null) {
+                    // Halaman terakhir ala iOS: kartu "+" untuk membuat layar kunci baru.
+                    Box(Modifier.aspectRatio(w.toFloat() / h).clip(RoundedCornerShape(30.dp)).background(Color(0xFF1C1C1E))
+                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(30.dp))
+                        .pointerInput(Unit) { detectTapGestures { createNew() } }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(64.dp).clip(CircleShape).background(Color.Black)
+                            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape), contentAlignment = Alignment.Center) {
+                            Text("+", color = Color.White, fontSize = 36.sp)
+                        }
+                    }
+                } else if (id == active) {
                     Canvas(card) { scale(size.width / w, size.height / h, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawLayer(wall); drawLayer(sheet) } }
                 } else {
                     val image = remember(id, revision) { LockThemes.thumb(c, id) }
@@ -196,24 +207,17 @@ internal fun LockThemeGallery(
                 }
             }
         }
-        Text("Tema ${pager.currentPage + 1} / ${themes.size}", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
-        if (shown != active) Text("Hapus", color = Color(0xFFFF453A), fontSize = 14.sp,
+        Text(if (adding) "Layar kunci baru" else "Tema ${pager.currentPage + 1} / ${themes.size}", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+        if (!adding && shown != active) Text("Hapus", color = Color(0xFFFF453A), fontSize = 14.sp,
             modifier = Modifier.clickable { LockThemes.delete(c, shown); revision++ }.padding(8.dp))
-        val p by LockScreenPreferences.state.collectAsState()
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!adding) Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(220.dp, 54.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).clickable { use(onCustomize) }, contentAlignment = Alignment.Center) {
                 Text("Sesuaikan", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
-            Box(Modifier.size(54.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).clickable {
-                scope.launch {
-                    keep()
-                    LockThemes.create(c)
-                    onApplied()
-                    onCustomize()
-                    pickLockWallpaper(c)
-                }
-            }, contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 30.sp) }
-        }
+            // "+" = ganti wallpaper tema yang sedang dilihat.
+            Box(Modifier.size(54.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).clickable { use { pickLockWallpaper(c) } },
+                contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 30.sp) }
+        } else Spacer(Modifier.height(54.dp))
     }
     // Save the theme on screen as soon as the gallery opens, so it is never lost.
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(200); keep() }

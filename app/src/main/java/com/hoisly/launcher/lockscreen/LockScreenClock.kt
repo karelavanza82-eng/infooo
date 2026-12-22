@@ -116,8 +116,11 @@ fun GlassClock(
 ) {
     // Two looks again: [silver] = polished silver relief, otherwise the clear liquid glass (glassV2 below).
     HoislyClockTune.load(LocalContext.current)
-    // Liquid glass dihapus: jam selalu solid (AOD tetap memakai gambar AOD-nya sendiri).
-    @Suppress("NAME_SHADOWING") val solid = HoislyClockTune.apply(if (solid.isSpecified || aod) solid else tint)
+    // "Kaca iOS: aktif" = jam kaca tembus wallpaper. Mati = warna solid seperti sebelumnya. AOD tidak berubah.
+    val glassIos = HoislyClockTune.ios && !aod
+    @Suppress("NAME_SHADOWING") val silver = silver && !glassIos
+    @Suppress("NAME_SHADOWING") val klck = klck || glassIos
+    @Suppress("NAME_SHADOWING") val solid = if (glassIos) Color.Unspecified else HoislyClockTune.apply(if (solid.isSpecified || aod) solid else tint)
     @Suppress("NAME_SHADOWING") val tint = HoislyClockTune.apply(tint)
     val latestSquash by androidx.compose.runtime.rememberUpdatedState(squash)
     val squashStep = remember { androidx.compose.runtime.derivedStateOf { Math.round(latestSquash() * 100f) / 100f } }
