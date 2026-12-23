@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
@@ -294,7 +295,7 @@ private fun NcCard(item: NotifItem, expanded: Boolean, onClick: () -> Unit, onCh
     ) {
         NcCardBody(item, groupCount = item.children.size)
         if (expanded) item.children.forEach { child ->
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.Black.copy(alpha = .14f))
+            Box(Modifier.fillMaxWidth().clip(iosCorner(22.dp)).background(Color.Black.copy(alpha = .14f))
                 .clickable(enabled = enabled) { onChild(child) }.padding(8.dp)) { NcCardBody(child, groupCount = 0) }
         }
     }
@@ -305,8 +306,8 @@ private fun NcCardBody(item: NotifItem, groupCount: Int) {
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val icon = item.appIcon
         if (icon != null) {
-            Image(icon, null, Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-        } else Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = .25f)))
+            Image(icon, null, Modifier.size(34.dp).clip(iosCorner(8.dp)), contentScale = ContentScale.Crop)
+        } else Box(Modifier.size(34.dp).clip(iosCorner(8.dp)).background(Color.White.copy(alpha = .25f)))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.ui.graphics.Color
 
 import android.text.format.DateUtils
@@ -166,7 +167,7 @@ fun NotificationCard(
                         pastThreshold = false
                     },
                 )
-                .clip(RoundedCornerShape(20.u))
+                .clip(iosCorner(20.u))
                 .glass(RoundedCornerShape(20.u), cardFill, com.hoisly.launcher.ui.glass.GlassProfile.Panel)
                 .clickable {
                     when {
@@ -293,7 +294,7 @@ private fun CardBody(item: NotifItem, expanded: Boolean, onOverflow: (Boolean) -
 private fun ChildRow(c: NotifItem, onOpen: (NotifItem) -> Unit, onAction: (NotifItem, Int) -> Unit) {
     var expanded by remember(c.key) { mutableStateOf(false) }
     var overflow by remember(c.key) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.u)).clickable { onOpen(c) }) {
+    Column(Modifier.fillMaxWidth().clip(iosCorner(12.u)).clickable { onOpen(c) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 c.header, Modifier.weight(1f), color = P.textSecondary, fontSize = 11.5.us,
@@ -364,7 +365,7 @@ private fun ExpandedExtras(item: NotifItem) {
                 .padding(top = 10.u)
                 .fillMaxWidth()
                 .aspectRatio((pic.width.toFloat() / pic.height).coerceIn(1f, 2.2f))
-                .clip(RoundedCornerShape(12.u)),
+                .clip(iosCorner(12.u)),
         )
     }
 }

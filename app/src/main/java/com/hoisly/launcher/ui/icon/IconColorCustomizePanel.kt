@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.icon
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.foundation.Canvas
 import com.hoisly.launcher.ui.glass.glassSurface
 import androidx.compose.foundation.background
@@ -121,7 +122,7 @@ internal fun IconColorCustomizePanel(
                 val colors = listOf(0xFF071B49, 0xFF102B63, 0xFF111827, 0xFF202020, 0xFF4A1020, 0xFF5A2415, 0xFF24451F, 0xFF07534E, 0xFF163B62, 0xFF3B1768, 0xFF8A2630, 0xFFB3B3B8).map { it.toInt() }
                 colors.chunked(4).forEach { line ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        line.forEach { color -> Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(12.dp)).background(Color(color)).clickable {
+                        line.forEach { color -> Box(Modifier.weight(1f).height(46.dp).clip(iosCorner(12.dp)).background(Color(color)).clickable {
                             val selected = FloatArray(3); android.graphics.Color.colorToHSV(color, selected); hue = selected[0] / 360f; shade = selected[2].coerceAtLeast(0.08f); setTint(color); showPalette = false
                         }) }
                     }
@@ -134,7 +135,7 @@ internal fun IconColorCustomizePanel(
 @Composable
 private fun AppearanceTile(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, bg: Color, glyph: Color, ink: Color, selected: Boolean, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp).clickable(onClick = onClick)) {
-        Box(Modifier.size(62.dp).clip(RoundedCornerShape(15.dp)).background(bg), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(62.dp).clip(iosCorner(15.dp)).background(bg), contentAlignment = Alignment.Center) {
             Icon(icon, label, tint = glyph, modifier = Modifier.size(36.dp))
             if (selected) Canvas(Modifier.fillMaxSize()) { drawRoundRect(Color.White, cornerRadius = CornerRadius(15.dp.toPx()), style = Stroke(2.dp.toPx())) }
         }

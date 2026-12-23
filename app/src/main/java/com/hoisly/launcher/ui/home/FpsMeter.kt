@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.home
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -68,7 +69,7 @@ fun FpsMeter() {
             fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi,
             modifier = Modifier
                 .padding(top = 6.dp, end = 10.dp)
-                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                .background(Color.Black.copy(alpha = 0.55f), iosCorner(10.dp))
                 .padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }

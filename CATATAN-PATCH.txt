@@ -1,4 +1,4 @@
-PATCH v197 (gabungan, sudah termasuk patch v196). Belum di-build/dites. Versi aplikasi tidak diubah.
+PATCH v199 (gabungan semua patch sejak v196). Belum di-build/dites. Versi aplikasi tidak diubah.
 Cara pakai: ekstrak di root project v195, timpa file lama, build di GitHub.
 
 SUDAH:
@@ -8,8 +8,16 @@ SUDAH:
 - Snap pager Home dan folder tanpa overshoot.
 - Membatalkan buka app: berbalik dengan spring yang meneruskan kecepatan.
   Kurva buka/tutup normal tidak diubah.
+- Sudut squircle di clip/background/border modul app (pil dan lingkaran tetap).
+- Home meminta refresh rate tertinggi (baterai bisa sedikit lebih boros).
+- Respons tekan ala iOS (mengecil) pengganti riak di area clickable bawaan.
+- Dialog konfirmasi di Settings memakai dialog kaca, switch widget dan spinner gaya iOS.
+- Pengaturan: ikon kotak berwarna ala iOS, tab "Beranda" tidak terpotong.
+- Pil Cari jadi kapsul penuh; judul Notification Center diperkecil.
+- Jam menyusut penuh sampai kecil dulu saat notifikasi digeser, baru memudar.
+- Ketukan "+ Add Widgets" di editor lockscreen diprioritaskan.
 - Kode bobot font (perlu sf_regular, sf_medium, sf_semibold di res/font).
 
 BELUM:
 - Stutter: belum ada perubahan, perlu rekaman + FPS meter untuk cari sumbernya.
-- Refresh rate Home, sisa squircle, gesture back mengikuti jari.
+- Sisa sudut (shape=, keyboard), haptic seragam, gesture back mengikuti jari.

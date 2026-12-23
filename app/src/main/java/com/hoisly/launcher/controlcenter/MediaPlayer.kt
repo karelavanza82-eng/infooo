@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.combinedClickable
@@ -131,7 +132,7 @@ fun MediaCard(item: MediaItem, host: ShadeService) {
             .onGloballyPositioned { bounds = it.boundsInRoot() }
             .fillMaxWidth()
             .height(150.u)
-            .clip(RoundedCornerShape(24.u))
+            .clip(iosCorner(24.u))
             .background(P.card)
             .combinedClickable(onClick = { host.sendPendingIntent(item.openIntent) }, onLongClick = { zoomHost?.openMedia(item, host, bounds) }),
     ) {
@@ -163,7 +164,7 @@ fun MediaCard(item: MediaItem, host: ShadeService) {
                 Box(
                     Modifier
                         .size(64.u, 44.u)
-                        .clip(RoundedCornerShape(18.u))
+                        .clip(iosCorner(18.u))
                         .background(buttonBg)
                         .clickable { MediaRepo.command(item.token, if (item.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY) },
                     contentAlignment = Alignment.Center,

@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -60,7 +61,7 @@ internal fun LockPresetThumb(
 ) {
     // The settings of THIS preset (each preset keeps its own clock size / thickness / position), live from the editor.
     val p = remember(prefs, preset) { prefs.withPreset(preset.id) }
-    BoxWithConstraints(modifier.clip(RoundedCornerShape(26.dp)).background(Color(0xFF1C1C1E))) {
+    BoxWithConstraints(modifier.clip(iosCorner(26.dp)).background(Color(0xFF1C1C1E))) {
         val w = maxWidth
         val h = maxHeight
         if (wallpaper != null) Image(wallpaper, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

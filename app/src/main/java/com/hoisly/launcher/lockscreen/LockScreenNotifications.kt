@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -394,8 +395,8 @@ private data class BelowShape(val top: Float) : Shape {
 private fun PeekLabel(n: NotifItem, modifier: Modifier) {
     Row(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         val icon = n.appIcon
-        if (icon != null) Image(icon, null, Modifier.size(13.dp).clip(RoundedCornerShape(4.dp)))
-        else Box(Modifier.size(13.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.25f)))
+        if (icon != null) Image(icon, null, Modifier.size(13.dp).clip(iosCorner(4.dp)))
+        else Box(Modifier.size(13.dp).clip(iosCorner(4.dp)).background(Color.White.copy(alpha = 0.25f)))
         Spacer(Modifier.width(7.dp))
         Text(
             n.title.ifBlank { n.header.ifBlank { "Notification" } }, color = Color.White, maxLines = 1,
@@ -462,8 +463,8 @@ fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: ((
         verticalAlignment = Alignment.Top,
     ) {
         val icon = item.appIcon
-        if (icon != null) Image(icon, null, Modifier.size(if (compact) 38.dp else (44 * k).dp).clip(RoundedCornerShape(11.dp)))
-        else Box(Modifier.size(if (compact) 38.dp else (44 * k).dp).clip(RoundedCornerShape(11.dp)).background(Color.White.copy(alpha = 0.25f)))
+        if (icon != null) Image(icon, null, Modifier.size(if (compact) 38.dp else (44 * k).dp).clip(iosCorner(11.dp)))
+        else Box(Modifier.size(if (compact) 38.dp else (44 * k).dp).clip(iosCorner(11.dp)).background(Color.White.copy(alpha = 0.25f)))
         Spacer(Modifier.width((13 * k).dp))
         Column(Modifier.weight(1f)) {
             if (large && !compact) {

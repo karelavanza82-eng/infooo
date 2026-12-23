@@ -205,7 +205,7 @@ fun UiLabScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     }
 
     if (confirmReset) {
-        AlertDialog(
+        com.hoisly.launcher.ui.glass.GlassAlertDialog(
             onDismissRequest = { confirmReset = false },
             containerColor = Color(0xFF1C1C1E).copy(alpha = 0.94f),
             titleContentColor = Color.White,

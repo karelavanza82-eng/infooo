@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
@@ -380,7 +381,7 @@ private fun SwitcherContent(
                                 Image(
                                     bitmap = it,
                                     contentDescription = null,
-                                    modifier = Modifier.size(26.dp).clip(RoundedCornerShape(7.dp)),
+                                    modifier = Modifier.size(26.dp).clip(iosCorner(7.dp)),
                                 )
                             }
                             Spacer(Modifier.width(8.dp))
@@ -433,7 +434,7 @@ private fun SwitcherContent(
                                     Image(
                                         bitmap = it,
                                         contentDescription = task.label,
-                                        modifier = Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)),
+                                        modifier = Modifier.size(72.dp).clip(iosCorner(18.dp)),
                                     )
                                 }
                             }

@@ -305,7 +305,7 @@ internal fun PagePill(
         transitionSpec = { fadeIn(Motion.fade()) togetherWith fadeOut(Motion.fade()) },
         modifier = modifier
             .height(Tokens.PillHeight)
-            .glass(ContinuousRoundedShape(Tokens.PillHeight / 2), profile = GlassProfile.Button)
+            .glass(androidx.compose.foundation.shape.CircleShape, profile = GlassProfile.Button)
             .clickable(interactionSource = null, indication = null, enabled = !showDots, onClick = onSearch),
         label = "pill",
     ) { dots ->

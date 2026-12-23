@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.glass.glass as hoislyGlass
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -508,7 +509,7 @@ fun IosMediaCompact(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
         Column(Modifier.fillMaxSize().padding(start = 12.u, end = 12.u, top = 12.u, bottom = 10.u)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Box(
-                    Modifier.size(46.u).clip(RoundedCornerShape(10.u)).background(Color(0x33FFFFFF)),
+                    Modifier.size(46.u).clip(iosCorner(10.u)).background(Color(0x33FFFFFF)),
                     contentAlignment = Alignment.Center,
                 ) {
                     val art = item?.art

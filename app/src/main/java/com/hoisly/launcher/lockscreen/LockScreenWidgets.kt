@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.widgets.lockInk
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -211,7 +212,7 @@ fun LockMusicWidget(item: MediaItem, modifier: Modifier = Modifier, onArtClick: 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(64.dp).onGloballyPositioned { onArtBounds?.invoke(it.boundsInRoot()) }
-                    .graphicsLayer { alpha = artAlpha }.clip(RoundedCornerShape(14.dp))
+                    .graphicsLayer { alpha = artAlpha }.clip(iosCorner(14.dp))
                     .background(Color.White.copy(alpha = 0.16f))
                     .clickable(enabled = onArtClick != null) { onArtClick?.invoke() },
                 contentAlignment = Alignment.Center,

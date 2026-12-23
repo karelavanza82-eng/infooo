@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.settings
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -478,7 +479,7 @@ private fun LayoutSliders(
 /** Light and dark sample of the bar with the current options applied, so changes are visible at once. */
 @Composable
 private fun StatusBarPreview(prefs: StatusBarPreferences) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))) {
+    Column(Modifier.fillMaxWidth().clip(iosCorner(16.dp))) {
         PreviewStrip(prefs, background = Color(0xFFE3DAD0), black = true)
         PreviewStrip(prefs, background = Color(0xFF0B0B0F), black = false)
     }
@@ -511,7 +512,7 @@ private fun StyleChoiceRow(kind: IconKind, title: String, selected: Int, onSelec
                 val on = selected == style
                 Column(
                     Modifier.width(96.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(iosCorner(14.dp))
                         .background(Color.Black.copy(alpha = 0.28f))
                         .border(BorderStroke(if (on) 2.dp else 1.dp, if (on) Color(0xFF30D158) else Color.White.copy(alpha = 0.16f)), RoundedCornerShape(14.dp))
                         .clickable { onSelect(style) }

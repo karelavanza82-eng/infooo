@@ -77,7 +77,7 @@ object Tokens {
     val StackDotGap = 4.dp
     val StackIndicatorMargin = 5.dp
 
-    val PillHeight = 26.dp
+    val PillHeight = 30.dp
     val SearchSwipeThreshold = 56.dp
     val DragPageSwipeThreshold = 48.dp
 

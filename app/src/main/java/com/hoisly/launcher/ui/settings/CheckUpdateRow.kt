@@ -99,7 +99,7 @@ fun CheckUpdateTile(modifier: Modifier = Modifier, index: Int = 0) {
         val d = download
         val ready = UpdateChecker.readyFile(release, d)
         val running = d as? DownloadState.Running
-        AlertDialog(
+        com.hoisly.launcher.ui.glass.GlassAlertDialog(
             onDismissRequest = { showDialog = false },
             containerColor = Color(0xFF1C1C1E).copy(alpha = 0.94f),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),

@@ -975,7 +975,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 val t = musicT.value.coerceIn(0f, 1f)
                                 // Jam menyusut HANYA tingginya (jarak pinggir tetap), dan hanya saat kartu teratas mendekat.
                                 val h = clockSize.second
-                                val minH = minOf(h, clockFit.second * 0.75f)
+                                // Shrink all the way to the small clock (height about a third of its width) before it may fade.
+                                val minH = minOf(h, clockSize.first * 0.35f)
                                 val sp = spreadValue().coerceIn(0f, 1f)
                                 val slots = (if (widgetsTop) lockSlotsH else 0) * (1f - sp * 1.35f).coerceIn(0f, 1f)
                                 val cardTop = feedTopPx + lockDeck.topY - (feedGrowPx * sp).toInt()

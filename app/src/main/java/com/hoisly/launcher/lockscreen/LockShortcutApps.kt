@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import android.content.Context
 import com.hoisly.launcher.ui.glass.glassSurface
@@ -112,7 +113,7 @@ fun ShortcutAppPickerDialog(title: String, onPick: (String) -> Unit, onDismiss: 
                                 .padding(horizontal = 18.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Image(app.icon, null, Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)))
+                            Image(app.icon, null, Modifier.size(36.dp).clip(iosCorner(9.dp)))
                             Spacer(Modifier.width(12.dp))
                             Text(app.label, color = Color.White, fontSize = 15.sp, maxLines = 1)
                         }

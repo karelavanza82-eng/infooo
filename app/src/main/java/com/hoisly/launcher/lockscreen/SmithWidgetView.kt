@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -94,7 +95,7 @@ internal fun SmithWidgetView(
             ) {
                 Box(
                     Modifier.graphicsLayer { rotationZ = e.rotation }
-                        .then(if (selected) Modifier.border(1.dp, Color(0xFF0A84FF), RoundedCornerShape(4.dp)) else Modifier),
+                        .then(if (selected) Modifier.border(1.dp, Color(0xFF0A84FF), iosCorner(4.dp)) else Modifier),
                 ) {
                     when (e.type) {
                         "text" -> SmithTextElement(e, live, unit)

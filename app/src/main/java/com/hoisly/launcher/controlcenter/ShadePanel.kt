@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.ui.layout.boundsInRoot
 import android.content.Intent
@@ -637,7 +638,7 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
         Text(
             if (advanced) "Tutup pengaturan lanjutan  −" else "Pengaturan lanjutan  +",
             color = Color.White, fontSize = 13.us, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clip(RoundedCornerShape(14.u))
+            modifier = Modifier.clip(iosCorner(14.u))
                 .background(Color.White.copy(alpha = 0.12f))
                 .clickable { advanced = !advanced }
                 .padding(horizontal = 13.u, vertical = 10.u),

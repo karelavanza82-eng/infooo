@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.menu
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import android.content.pm.ShortcutInfo
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -286,7 +287,7 @@ private fun WidgetSizeRow(widget: PageWidgetEntry, sizes: List<Span>, available:
                 Modifier
                     .weight(1f)
                     .height(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(iosCorner(12.dp))
                     .background(if (current) Color.White.copy(alpha = 0.16f) else Color.Transparent)
                     .clickable(enabled = enabled) { onResize(size) },
                 contentAlignment = Alignment.Center,
@@ -336,7 +337,7 @@ private fun ShortcutIcon(shortcut: ShortcutInfo, repository: AppRepository) {
         }
     }
     image?.let {
-        Image(it, null, Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)))
+        Image(it, null, Modifier.size(22.dp).clip(iosCorner(6.dp)))
     }
 }
 

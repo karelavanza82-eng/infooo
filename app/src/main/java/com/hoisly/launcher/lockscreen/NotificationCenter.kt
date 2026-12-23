@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.ui.graphics.TransformOrigin
 
@@ -712,8 +713,8 @@ private fun NotificationCenterBackdrop(state: NotificationCenterState, wallpaper
 fun NotificationCenterGuide(topDp: Float, heightDp: Float) {
     Box(
         Modifier.fillMaxWidth().padding(top = topDp.dp).height(heightDp.dp).padding(horizontal = 10.dp)
-            .background(Color.Red.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
-            .border(1.5.dp, Color.Red.copy(alpha = 0.7f), RoundedCornerShape(18.dp)),
+            .background(Color.Red.copy(alpha = 0.08f), iosCorner(18.dp))
+            .border(1.5.dp, Color.Red.copy(alpha = 0.7f), iosCorner(18.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Text("Area geser Notification Center", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
@@ -1113,7 +1114,7 @@ private fun NotificationCenterContent(
             val sv = maxOf(spreadValue(), feedValue()).coerceIn(0f, 1f)
             // Hanya tinggi yang menyusut (jarak pinggir tetap), saat kartu teratas mendekati angka.
             val h = clockInfo.size.second
-            val minH = minOf(h, clockInfo.fit.second * 0.75f)
+            val minH = minOf(h, clockInfo.size.first * 0.35f)
             val near = !landscape && h > 0f && feedTopPx > 0f && feedDeck.topY > 0f && clockBounds.height > 0f
             val room = if (near) feedTopPx + feedDeck.topY - (feedGrowPx * sv).toInt() - clockBounds.top - 8.dp.toPx() else h
             val squeeze = if (near) room.coerceIn(minH, h) / h else 1f
@@ -1288,7 +1289,7 @@ private fun NotificationCenterContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Notification Center", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("Notification Center", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Box(
                         Modifier.size(36.dp).wallpaperGlass(CircleShape, tint = LockCapsuleTint, border = LockCapsuleBorder)
                             .clickable(enabled = spreadValue() > 0.9f) { NotifListener.instance?.dismissAll() },

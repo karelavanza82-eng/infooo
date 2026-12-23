@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.layout.boundsInRoot
@@ -92,12 +93,12 @@ internal fun MusicPageLarge(media: List<MediaItem>, host: ShadeService) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(artSize).clip(RoundedCornerShape(22.u)).background(Color.White.copy(alpha = 0.035f)),
+                Modifier.size(artSize).clip(iosCorner(22.u)).background(Color.White.copy(alpha = 0.035f)),
                 contentAlignment = Alignment.Center,
             ) {
                 if (item?.art != null) Image(item.art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 else Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.22f), modifier = Modifier.size(72.u))
-                item?.appIcon?.let { Image(it, null, modifier = Modifier.align(Alignment.BottomEnd).padding(8.u).size(28.u).clip(RoundedCornerShape(8.u))) }
+                item?.appIcon?.let { Image(it, null, modifier = Modifier.align(Alignment.BottomEnd).padding(8.u).size(28.u).clip(iosCorner(8.u))) }
             }
             Column(
                 Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState(), flingBehavior = rememberIosFling()).swipeExempt().padding(start = 18.u, top = 8.u, bottom = 8.u),
@@ -162,7 +163,7 @@ fun TallMediaContent(item: MediaItem?, modifier: Modifier, showLyrics: Boolean =
         Column(modifier) {
             // Artwork. Tanpa cover selalu tampil gambar watermark (not musik besar), jadi tidak pernah kosong.
             Box(
-                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.u)).background(Color.White.copy(alpha = 0.035f)),
+                Modifier.fillMaxWidth().aspectRatio(1f).clip(iosCorner(22.u)).background(Color.White.copy(alpha = 0.035f)),
                 contentAlignment = Alignment.Center,
             ) {
                 val art = item?.art
@@ -175,12 +176,12 @@ fun TallMediaContent(item: MediaItem?, modifier: Modifier, showLyrics: Boolean =
                 }
                 // Watermark kecil di pojok kanan bawah: ikon aplikasi pemutar, atau not musik.
                 Box(
-                    Modifier.align(Alignment.BottomEnd).padding(10.u).size(30.u).clip(RoundedCornerShape(9.u))
+                    Modifier.align(Alignment.BottomEnd).padding(10.u).size(30.u).clip(iosCorner(9.u))
                         .background(Color.Black.copy(alpha = 0.35f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     val icon = item?.appIcon
-                    if (icon != null) Image(icon, null, modifier = Modifier.size(24.u).clip(RoundedCornerShape(7.u)))
+                    if (icon != null) Image(icon, null, modifier = Modifier.size(24.u).clip(iosCorner(7.u)))
                     else Icon(Icons.Rounded.MusicNote, null, tint = Color.White, modifier = Modifier.size(18.u))
                 }
             }

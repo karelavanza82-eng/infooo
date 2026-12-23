@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.settings
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -154,7 +155,7 @@ private fun UnlockAnimationPreview(
                         .padding(bottom = 8.dp)
                         .width(62.dp)
                         .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(iosCorner(2.dp))
                         .background(Color.White.copy(alpha = 0.85f)),
                 )
             }

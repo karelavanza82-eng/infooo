@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.settings
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import android.Manifest
 import android.content.ContentValues
 import android.content.Context
@@ -33,7 +34,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -115,11 +115,11 @@ fun PresetQrShareDialog(vm: SettingsViewModel, setup: HomeSetupStore.Setup, onCl
                 "Bagikan tata letak Home, posisi widget, icon pack, dan gaya tampilan. Foto widget, wallpaper, ikon custom, serta data pribadi tidak ikut dibagikan. Penerima tetap memakai foto dan wallpaper miliknya sendiri.",
                 color = SettingsStyle.SecondaryText, fontSize = 13.sp, textAlign = TextAlign.Center,
             )
-            Box(Modifier.size(300.dp).clip(RoundedCornerShape(20.dp)).background(Color.White), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(300.dp).clip(iosCorner(20.dp)).background(Color.White), contentAlignment = Alignment.Center) {
                 val bmp = qr
                 if (bmp != null) Image(bmp.asImageBitmap(), "QR preset", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                 else if (built?.tooBig == true) Text("QR tidak dapat dibuat", color = Color.DarkGray, fontSize = 14.sp)
-                else CircularProgressIndicator(color = Color.Black)
+                else com.hoisly.launcher.ui.theme.IosSpinner(Color.Black)
             }
             if (frames.isNotEmpty()) {
                 Text("QR ${index + 1} dari ${frames.size}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -230,7 +230,7 @@ fun PresetQrScanDialog(onResult: (PresetShare.Shared) -> Unit, onClose: () -> Un
         BackHandler(onBack = onClose)
         Column(Modifier.fillMaxSize().background(Backdrop).statusBarsPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Scan QR preset", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().weight(1f).clip(iosCorner(24.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
                 if (hasCamera) {
                     CameraPreview(lifecycleOwner, context) { text -> feed(listOf(text)) }
                 } else {

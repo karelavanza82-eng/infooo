@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.settings
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -76,7 +77,7 @@ fun CoffeeCard(indo: Boolean, modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(accent.copy(alpha = .12f)),
+                    Modifier.size(42.dp).clip(iosCorner(13.dp)).background(accent.copy(alpha = .12f)),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Rounded.Coffee, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp)) }
                 Spacer(Modifier.width(12.dp))
@@ -125,12 +126,12 @@ fun CoffeeCard(indo: Boolean, modifier: Modifier = Modifier) {
                 Modifier
                     .widthIn(max = 280.dp)
                     .fillMaxWidth()
-                    .border(1.5.dp, accent.copy(alpha = .6f), RoundedCornerShape(24.dp))
+                    .border(1.5.dp, accent.copy(alpha = .6f), iosCorner(24.dp))
                     .padding(8.dp),
             ) {
                 // White quiet zone: keeps the code scannable on the dark glass and keeps the frame off the code.
                 Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(8.dp),
+                    Modifier.fillMaxWidth().clip(iosCorner(16.dp)).background(Color.White).padding(8.dp),
                 ) {
                     Image(
                         bitmap = ImageBitmap.imageResource(R.drawable.qris_traktir),

@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.widgets
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -81,7 +82,7 @@ private fun PrayerLine(row: PrayerRow, highlighted: Boolean, accent: Color, font
     Row(
         modifier
             .fillMaxWidth()
-            .then(if (highlighted) Modifier.background(fg.copy(alpha = 0.14f), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 1.dp) else Modifier),
+            .then(if (highlighted) Modifier.background(fg.copy(alpha = 0.14f), iosCorner(8.dp)).padding(horizontal = 6.dp, vertical = 1.dp) else Modifier),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

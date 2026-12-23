@@ -125,3 +125,20 @@ object ContinuousCorner {
     const val F: Float = 0.37282f
     const val G: Float = 0.16906f
 }
+
+/**
+ * iOS continuous corners for cards and buttons. Where the radius is too large for the curve
+ * (pills, circles) it stays a plain rounded rectangle, so those keep their shape.
+ */
+data class IosCornerShape(private val radius: Dp) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val r = with(density) { radius.toPx() }
+        if (r <= continuousRadiusLimit(size.width, size.height)) {
+            return Outline.Generic(continuousRect(size.width, size.height, r))
+        }
+        val c = minOf(r, size.minDimension / 2f)
+        return Outline.Rounded(RoundRect(0f, 0f, size.width, size.height, CornerRadius(c, c)))
+    }
+}
+
+fun iosCorner(radius: Dp): Shape = IosCornerShape(radius)

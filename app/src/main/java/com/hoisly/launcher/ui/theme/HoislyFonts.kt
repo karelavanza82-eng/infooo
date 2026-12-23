@@ -2,6 +2,7 @@ package com.hoisly.launcher.ui.theme
 
 import android.content.Context
 import android.graphics.Typeface
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.LocalTextStyle
@@ -112,7 +113,10 @@ fun HoislyFontScope(content: @Composable () -> Unit) {
         shapes = MaterialTheme.shapes,
         typography = typography,
     ) {
-        CompositionLocalProvider(LocalOverscrollFactory provides IosOverscrollFactory) {
+        CompositionLocalProvider(
+            LocalOverscrollFactory provides IosOverscrollFactory,
+            LocalIndication provides IosPressIndication,
+        ) {
             ProvideTextStyle(LocalTextStyle.current.copy(fontFamily = HoislyFonts.Body)) { content() }
         }
     }

@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import android.app.Notification
 import android.app.RemoteInput
 import android.content.Intent
@@ -98,7 +99,7 @@ class ReplyActivity : ComponentActivity() {
                     .imePadding()
                     .navigationBarsPadding()
                     .padding(12.dp)
-                    .clip(RoundedCornerShape(28.dp))
+                    .clip(iosCorner(28.dp))
                     .background(P.card)
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
                     .padding(16.dp),
@@ -121,7 +122,7 @@ class ReplyActivity : ComponentActivity() {
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(focus)
-                            .clip(RoundedCornerShape(24.dp))
+                            .clip(iosCorner(24.dp))
                             .background(P.inactive)
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         decorationBox = { inner ->

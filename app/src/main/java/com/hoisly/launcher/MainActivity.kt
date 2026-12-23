@@ -238,6 +238,10 @@ class MainActivity : ComponentActivity(), LauncherActions {
 
     override fun onResume() {
         super.onResume()
+        // Posted: the view has no display until it is attached.
+        window.decorView.post {
+            com.hoisly.launcher.ui.performance.PerformanceFrameRate.request(window.decorView, false)
+        }
         // Home pressed while the Hoisly lock is still up: straight back to the lock screen, before Home draws.
         if (com.hoisly.launcher.lockscreen.HoislyLockGuard.engaged) {
             com.hoisly.launcher.lockscreen.HoislyLockGuard.bounce(this)

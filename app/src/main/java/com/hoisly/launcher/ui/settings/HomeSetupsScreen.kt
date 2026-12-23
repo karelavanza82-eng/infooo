@@ -124,7 +124,7 @@ fun HomeSetupsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         PresetQrScanDialog(onResult = { shared -> scanOpen = false; pendingImport = shared }, onClose = { scanOpen = false })
     }
     pendingImport?.let { shared ->
-        AlertDialog(
+        com.hoisly.launcher.ui.glass.GlassAlertDialog(
             onDismissRequest = { pendingImport = null },
             title = { Text("Preset \"${shared.name}\" ditemukan") },
             text = {
@@ -141,7 +141,7 @@ fun HomeSetupsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     }
 
     deleteTarget?.let { target ->
-        AlertDialog(
+        com.hoisly.launcher.ui.glass.GlassAlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text("Hapus \"${target.name}\"?") },
             text = { Text("Preset ini dihapus dari Hoisly. Home kamu yang sekarang tidak berubah.") },

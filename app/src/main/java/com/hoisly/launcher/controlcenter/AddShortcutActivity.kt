@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import android.content.Context
 import android.content.Intent
@@ -225,7 +226,7 @@ private fun AppRowItem(
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).clip(iosCorner(12.dp)), contentAlignment = Alignment.Center) {
             icon?.let { Image(it, null, modifier = Modifier.size(44.dp)) }
         }
         Text(
@@ -235,7 +236,7 @@ private fun AppRowItem(
         )
         if (open != null) {
             Row(
-                Modifier.padding(end = 10.dp).clip(RoundedCornerShape(18.dp)).clickable(onClick = onToggleShortcuts)
+                Modifier.padding(end = 10.dp).clip(iosCorner(18.dp)).clickable(onClick = onToggleShortcuts)
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -294,7 +295,7 @@ private fun ShortcutPicker(pkg: String, layout: TileLayout, full: Boolean, pickR
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(36.dp).clip(iosCorner(10.dp)), contentAlignment = Alignment.Center) {
                         icon?.let { Image(it, null, modifier = Modifier.size(36.dp)) }
                     }
                     Text(

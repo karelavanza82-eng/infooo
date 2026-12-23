@@ -237,7 +237,7 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
         )
     }
     if (showCustomBadgeEditor) {
-        AlertDialog(
+        com.hoisly.launcher.ui.glass.GlassAlertDialog(
             onDismissRequest = { showCustomBadgeEditor = false },
             title = { Text("Custom notification badges") },
             text = {

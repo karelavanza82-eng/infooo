@@ -19,7 +19,9 @@ internal object PerformanceFrameRate {
                     if (on) View.REQUESTED_FRAME_RATE_CATEGORY_HIGH else View.REQUESTED_FRAME_RATE_CATEGORY_NO_PREFERENCE
             }
             val window = view.context.findActivity()?.window ?: return@runCatching
-            val best = if (on) (view.display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 0f) else 0f
+            // Home always asks for the highest rate; other windows only while the effect runs.
+            val hold = on || view.context.findActivity() is com.hoisly.launcher.MainActivity
+            val best = if (hold) (view.display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 0f) else 0f
             val attrs = window.attributes
             if (attrs.preferredRefreshRate != best) {
                 attrs.preferredRefreshRate = best

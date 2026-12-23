@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
 import android.content.Intent
@@ -184,15 +185,15 @@ internal fun LockThemeGallery(
                 val w = sheet.size.width.coerceAtLeast(1)
                 val h = sheet.size.height.coerceAtLeast(1)
                 val id = themes.getOrNull(page)
-                val card = Modifier.aspectRatio(w.toFloat() / h).clip(RoundedCornerShape(30.dp))
-                    .border(2.dp, Color.White, RoundedCornerShape(30.dp))
+                val card = Modifier.aspectRatio(w.toFloat() / h).clip(iosCorner(30.dp))
+                    .border(2.dp, Color.White, iosCorner(30.dp))
                     .pointerInput(id, shown) { detectTapGestures { use(onDismiss) } }
                 if (id == null) {
                     // Empty card with a big +, like the "add new" page of iOS.
                     val now = remember { java.util.Date() }
                     Box(
-                        Modifier.aspectRatio(w.toFloat() / h).clip(RoundedCornerShape(30.dp)).background(Color(0xFF161616))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(30.dp))
+                        Modifier.aspectRatio(w.toFloat() / h).clip(iosCorner(30.dp)).background(Color(0xFF161616))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), iosCorner(30.dp))
                             .clickable { addTheme() },
                     ) {
                         Column(Modifier.align(Alignment.TopCenter).padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {

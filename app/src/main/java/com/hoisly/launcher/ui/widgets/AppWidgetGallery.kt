@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -107,7 +106,7 @@ private fun GroupEditDialog(group: WidgetProviderGroup, onDismiss: () -> Unit) {
             if (logoMsg.isNotEmpty()) Text(logoMsg, color = Color.White.copy(alpha = .7f), fontSize = 13.sp)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                 Text("Anggap sebagai iScreen", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Switch(marked, { marked = it })
+                com.hoisly.launcher.ui.settings.IosSwitch(marked, { marked = it })
             }
             if (group.iScreen) {
                 Text(

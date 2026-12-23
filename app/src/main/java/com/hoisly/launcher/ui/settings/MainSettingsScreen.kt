@@ -1,5 +1,10 @@
 package com.hoisly.launcher.ui.settings
 
+import com.hoisly.launcher.ui.shape.iosCorner
+import io.github.neoruaa.glasmio.icons.SfIcon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import android.content.Intent
 import androidx.compose.foundation.layout.Box
@@ -56,6 +61,26 @@ import io.github.neoruaa.glasmio.ui.NavigationBarSurfaceHeight
 /** Key of the detached search button; the four settings tabs use 0..3. */
 private const val SEARCH_KEY = 4
 
+/** iOS Settings tile: white glyph on a coloured continuous square. */
+@Composable
+private fun SettingsBadge(icon: String) {
+    val color = when (icon) {
+        "checkmark.circle.fill", "antenna.radiowaves.left.and.right", "externaldrive" -> Color(0xFF34C759)
+        "bell.badge", "eye.slash" -> Color(0xFFFF3B30)
+        "lock", "sparkles", "wand.and.stars", "books.vertical" -> Color(0xFF5856D6)
+        "slider.horizontal.3", "gearshape", "keyboard", "doc.text", "list.bullet" -> Color(0xFF8E8E93)
+        "cloud.sun", "flask", "hand.tap" -> Color(0xFFFF9500)
+        "capsule.portrait" -> Color(0xFF3A3A3C)
+        else -> Color(0xFF007AFF)
+    }
+    Box(
+        Modifier.padding(end = 4.dp).size(29.dp).background(color, iosCorner(7.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        SfIcon(icon, null, size = 18.dp, tint = Color.White)
+    }
+}
+
 /** A grouped list with an optional section title above it. */
 private fun LazyListScope.destGroup(header: String?, dests: List<Dest>) {
     item {
@@ -67,7 +92,7 @@ private fun LazyListScope.destGroup(header: String?, dests: List<Dest>) {
                         title = d.title,
                         subtitle = d.subtitle,
                         detail = d.detail,
-                        systemName = d.icon,
+                        leading = { SettingsBadge(d.icon) },
                         showTopSeparator = index > 0,
                         trailing = d.trailing,
                         onClick = d.onClick,
@@ -117,7 +142,7 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
 
     val tabs = listOf(
         GlasmioTabItem(0, pick(indo, "Utama", "Main"), SfSymbol.Gearshape),
-        GlasmioTabItem(1, pick(indo, "Layar Utama", "Home"), if (tab == 1) SfSymbol.HouseFilled else SfSymbol.House),
+        GlasmioTabItem(1, pick(indo, "Beranda", "Home"), if (tab == 1) SfSymbol.HouseFilled else SfSymbol.House),
         GlasmioTabItem(2, pick(indo, "Tampilan", "Appearance"), SfSymbol.Sparkles),
         GlasmioTabItem(3, pick(indo, "Lainnya", "More"), SfSymbol.Ellipsis),
     )

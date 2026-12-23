@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.widgets
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.glass.glass
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -217,7 +218,7 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
 @Composable
 private fun Tile(label: String, background: Color, symbol: Color, ink: Color, selected: Boolean, onClick: () -> Unit) {
     Column(Modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(62.dp).clip(RoundedCornerShape(15.dp)).background(background), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(62.dp).clip(iosCorner(15.dp)).background(background), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Cloud, null, tint = symbol, modifier = Modifier.size(42.dp))
         }
         Spacer(Modifier.height(6.dp))

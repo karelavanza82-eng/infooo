@@ -1,5 +1,6 @@
 package com.hoisly.launcher.island
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -196,7 +197,7 @@ private fun ChargingBattery(percent: Int) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(iosCorner(6.dp))
             .background(IslandTokens.Green)
             .padding(horizontal = 7.dp, vertical = 3.dp),
     ) {

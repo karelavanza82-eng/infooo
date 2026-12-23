@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.settings
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -41,7 +42,7 @@ fun AnimationStylePicker(
                 Modifier
                     .fillMaxWidth()
                     .padding(vertical = 2.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(iosCorner(12.dp))
                     .background(if (selected) Color.White.copy(alpha = 0.14f) else Color.Transparent)
                     .clickable { onSelect(index) }
                     .padding(horizontal = 12.dp, vertical = 11.dp),

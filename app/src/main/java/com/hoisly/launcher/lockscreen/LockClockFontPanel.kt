@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
@@ -162,7 +163,7 @@ internal fun LockClockFontColorPanel(
                 }
             }
             Box(
-                Modifier.size(84.dp, 64.dp).border(2.dp, white, RoundedCornerShape(16.dp)),
+                Modifier.size(84.dp, 64.dp).border(2.dp, white, iosCorner(16.dp)),
                 contentAlignment = Alignment.Center,
             ) { Text("12", color = white, fontFamily = FontFamily(Font(R.font.lock_sf_ui)), fontSize = 38.sp) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

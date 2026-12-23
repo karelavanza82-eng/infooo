@@ -56,7 +56,7 @@ fun BackupSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     }
 
     pendingRestore?.let { uri ->
-        AlertDialog(
+        com.hoisly.launcher.ui.glass.GlassAlertDialog(
             onDismissRequest = { pendingRestore = null },
             title = { Text(stringResource(R.string.backup_confirm_title)) },
             text = { Text(stringResource(R.string.backup_confirm_body)) },

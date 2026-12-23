@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.iosCorner
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -116,7 +117,7 @@ class PresetNameActivity : ComponentActivity() {
                 )
                 Box(
                     Modifier.padding(top = 12.dp).fillMaxWidth().height(46.dp)
-                        .clip(RoundedCornerShape(23.dp)).background(Color.White)
+                        .clip(iosCorner(23.dp)).background(Color.White)
                         .clickable { submit(renameId, field.text) },
                     contentAlignment = Alignment.Center,
                 ) {
