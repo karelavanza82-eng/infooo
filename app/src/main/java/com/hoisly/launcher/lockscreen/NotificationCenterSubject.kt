@@ -38,6 +38,8 @@ object NotificationCenterSubject {
     val busy = java.util.concurrent.atomic.AtomicBoolean(false)
     /** Why the last automatic cut-out failed (shown in the Notification Center settings); empty when it worked. */
     val failure = MutableStateFlow("")
+    /** Picture that could not be cut out, so it is not retried on every opening. */
+    @Volatile var failedKey = ""
     private const val MAX_SIDE = 2048
     private const val PROBE_SIDE = 96
     private const val FILE = "notification_center_subject.png"
@@ -52,7 +54,7 @@ object NotificationCenterSubject {
     fun isCurrent(context: Context, key: String): Boolean {
         if (!file(context).exists()) return false
         val stored = runCatching { keyFile(context).readText() }.getOrDefault("")
-        return stored == MANUAL_KEY || stored == key
+        return stored == MANUAL_KEY || LockSubjectLayer.samePicture(stored, key)
     }
 
     /** Saves an automatic cut-out (same proportions as the wallpaper it was made from). */

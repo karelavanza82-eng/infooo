@@ -606,8 +606,7 @@ fun NotificationCenterHost(
         }
         val key = withContext(Dispatchers.Default) { runCatching { LockSubjectLayer.fingerprint(soft) }.getOrDefault("") }
         if (NotificationCenterSubject.isCurrent(context, key)) return@LaunchedEffect
-        // A cut-out of another picture must never be shown over this one.
-        NotificationCenterSubject.remove(context)
+        if (LockSubjectLayer.samePicture(NotificationCenterSubject.failedKey, key)) return@LaunchedEffect
         // Not while Home is still starting up (keeps the first seconds smooth); the cut-out is cached on disk afterwards.
         delay(2_500L)
         // Home and the all-apps overlay both host the sheet: only one of them may cut at a time.
@@ -616,8 +615,9 @@ fun NotificationCenterHost(
             val ok = LockSubjectCutout.generate(context, soft) { bmp, k -> NotificationCenterSubject.save(context, bmp, k) }
             NotificationCenterSubject.failure.value = if (ok) "" else LockSubjectCutout.lastError
             if (!ok) {
+                // The switch stays as the user set it; only the cut-out of the other picture is dropped.
+                NotificationCenterSubject.failedKey = key
                 NotificationCenterSubject.remove(context)
-                NotificationCenterPreferences.update(context) { it.copy(clockDepth = false) }
             }
         } finally {
             NotificationCenterSubject.busy.set(false)
@@ -1183,7 +1183,7 @@ private fun NotificationCenterContent(
                     }
                     // The subject box itself never moves or fades; only the clock inside it does. It stays visible while the notifications
                     // spread (no "&& spread < 0.01" any more), so the clock keeps passing behind the subject the whole way.
-                    Box(Modifier.subjectInFront(if (ncLook.clockDepth && !musicOn) subjectLayer else null, liftPx = { 0f }, visible = { subjectAlpha > 0f }, keepAboveClear = true)) {
+                    Box(Modifier.subjectInFront(if (ncLook.clockDepth && !musicOn) subjectLayer else null, liftPx = { 0f }, visible = { subjectAlpha > 0f })) {
                     Box(Modifier.fillMaxWidth().height(with(ncDensity) { maxOf(ncBaseH, ncSize.second).toDp() }).graphicsLayer(clockFx), contentAlignment = Alignment.TopCenter) {
                         GlassClock(
                             clock.text, prefs.clockBrightness,
@@ -1380,6 +1380,7 @@ private fun NotificationCenterContent(
                             failed = depthError.isNotEmpty(), error = depthError,
                             onToggle = {
                                 NotificationCenterSubject.failure.value = ""
+                                NotificationCenterSubject.failedKey = ""
                                 NotificationCenterPreferences.update(context) { it.copy(clockDepth = !it.clockDepth) }
                             },
                             modifier = Modifier.padding(top = with(density) { clockBounds.bottom.toDp() } + 14.dp),

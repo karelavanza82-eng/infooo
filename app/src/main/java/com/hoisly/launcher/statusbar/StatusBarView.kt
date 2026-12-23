@@ -1395,25 +1395,23 @@ class StatusBarView(context: Context) : View(context) {
     }
 
     /**
-     * iOS reference Wi-Fi: two thick round-capped arcs over a fan whose lower tip is ROUNDED (not a sharp cone).
-     * All shapes are concentric on a centre lifted just above the glyph's bottom edge.
+     * "Hiosly 2" Wi-Fi: the shape of the Control Center icon (small rounded wedge, two round-capped arcs with even
+     * air between them), with the same stroke thickness as "Hiosly 1".
      */
     private fun drawWifiIos(canvas: Canvas, cx: Float, cy: Float, level: Int) {
-        val bottom = cy + u(Metrics.WIFI_H) / 2f
-        val stroke = u(6.6f)
-        val gap = u(4.4f)
-        val soften = u(5.2f)
-        val half = 46f
-        val centerY = bottom - soften / 2f
-        val wedgeR = u(10.5f)
+        val apexY = cy + u(Metrics.WIFI_H) / 2f
+        val stroke = u(Metrics.WIFI_STROKE)
+        val gap = u(5.5f)
+        val wedgeR = u(9f)
+        val soften = u(2.4f)
         val dim = ColorUtils.setAlphaComponent(color, Metrics.INACTIVE_ALPHA)
-        val start = 270f - half
-        val sweep = half * 2f
+        val start = 270f - 39f
+        val sweep = 78f
 
         val r = wedgeR - soften / 2f
-        wifiRect.set(cx - r, centerY - r, cx + r, centerY + r)
+        wifiRect.set(cx - r, apexY - r, cx + r, apexY + r)
         wifiPath.reset()
-        wifiPath.moveTo(cx, centerY)
+        wifiPath.moveTo(cx, apexY)
         wifiPath.arcTo(wifiRect, start, sweep, false)
         wifiPath.close()
         shapePaint.style = Paint.Style.FILL_AND_STROKE
@@ -1428,7 +1426,7 @@ class StatusBarView(context: Context) : View(context) {
         for (i in 1..2) {
             val mid = wedgeR + gap * i + stroke * (i - 0.5f)
             shapePaint.color = if (level >= i + 1) color else dim
-            wifiRect.set(cx - mid, centerY - mid, cx + mid, centerY + mid)
+            wifiRect.set(cx - mid, apexY - mid, cx + mid, apexY + mid)
             canvas.drawArc(wifiRect, start, sweep, false, shapePaint)
         }
         shapePaint.style = Paint.Style.FILL

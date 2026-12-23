@@ -51,6 +51,8 @@ import kotlin.math.roundToInt
 object LockSubjectLayer {
     /** Bumped whenever the picked image changes, so the lock screen reloads it. */
     val version = MutableStateFlow(0)
+    /** Last loaded layer, shown at once when the screen is rebuilt. */
+    @Volatile var cached: ImageBitmap? = null
     private const val MAX_SIDE = 2048
     private const val MANUAL_KEY = "manual"
 
@@ -63,20 +65,29 @@ object LockSubjectLayer {
     fun isCurrent(context: Context, key: String): Boolean {
         if (!file(context).exists()) return false
         val stored = runCatching { keyFile(context).readText() }.getOrDefault("")
-        return stored == MANUAL_KEY || stored == key
+        return stored == MANUAL_KEY || samePicture(stored, key)
     }
 
-    /** Cheap fingerprint of a wallpaper (size + a 24x24 sample), so a changed wallpaper is noticed. */
+    /** Cheap fingerprint of a wallpaper (shape + a 12x12 colour sample), compared with tolerance by [samePicture]. */
     fun fingerprint(src: Bitmap): String {
         val soft = if (src.config == Bitmap.Config.ARGB_8888 && !src.isRecycled) src else src.copy(Bitmap.Config.ARGB_8888, false)
-        val tiny = Bitmap.createScaledBitmap(soft, 24, 24, true)
-        val px = IntArray(24 * 24)
-        tiny.getPixels(px, 0, 24, 0, 0, 24, 24)
-        var h = 1125899906842597L
-        // Quantised so tiny decode differences do not change the key.
-        for (c in px) h = 31 * h + ((c ushr 4) and 0x0F0F0F0F)
+        val tiny = Bitmap.createScaledBitmap(soft, 12, 12, true)
+        val px = IntArray(12 * 12)
+        tiny.getPixels(px, 0, 12, 0, 0, 12, 12)
         if (tiny !== soft) tiny.recycle()
-        return "v4:${src.width}x${src.height}:$h"
+        val sample = px.joinToString("") { "%06x".format(it and 0xFFFFFF) }
+        return "v5:${(src.width * 100) / src.height.coerceAtLeast(1)}:$sample"
+    }
+
+    /** True when both keys are the same picture, even if it was decoded at another size or slightly differently. */
+    fun samePicture(a: String, b: String): Boolean {
+        val x = a.split(':'); val y = b.split(':')
+        if (x.size != 3 || y.size != 3 || x[0] != "v5" || y[0] != "v5" || x[2].length != y[2].length) return false
+        val shape = (x[1].toIntOrNull() ?: return false) - (y[1].toIntOrNull() ?: return false)
+        if (kotlin.math.abs(shape) > 2) return false
+        var diff = 0
+        for (i in x[2].indices step 2) diff += kotlin.math.abs(x[2].substring(i, i + 2).toInt(16) - y[2].substring(i, i + 2).toInt(16))
+        return diff / (x[2].length / 2) < 14
     }
 
     /** Copies the picked image into the app's storage (downscaled if huge). Returns false if it can't be read. */
@@ -125,7 +136,7 @@ object LockSubjectLayer {
 fun rememberSubjectLayer(): State<ImageBitmap?> {
     val context = LocalContext.current
     val v by LockSubjectLayer.version.collectAsState()
-    return produceState<ImageBitmap?>(initialValue = null, v) { value = LockSubjectLayer.load(context) }
+    return produceState<ImageBitmap?>(initialValue = LockSubjectLayer.cached, v) { value = LockSubjectLayer.load(context).also { LockSubjectLayer.cached = it } }
 }
 
 /**
@@ -462,7 +473,7 @@ object LockSubjectCutout {
         val from = (h * 0.10f).toInt() * w
         val to = (h * 0.45f).toInt() * w
         for (i in from until to) if ((out[i] ushr 24) > 127) hidden++
-        if (hidden > (to - from) * 0.55f) { lastError = "wallpaper ini menutupi angka jam, depth tidak cocok"; return null }
+        if (hidden > (to - from) * 0.65f) { lastError = "wallpaper ini menutupi angka jam, depth tidak cocok"; return null }
         return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
     }
 

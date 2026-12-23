@@ -10,8 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -57,39 +55,38 @@ internal fun Modifier.subjectInFront(
     alpha: () -> Float = { 1f },
     /** Ikut zoom wallpaper saat layar menyala supaya subjek depth tetap pas. */
     zoom: () -> Float = { 1f },
-    /** Never draw the object above this element (keeps the date / status bar uncovered). */
-    keepAboveClear: Boolean = false,
 ): Modifier {
     val view = LocalView.current
     var origin by remember { mutableStateOf(Offset.Zero) }
     return onGloballyPositioned { if (liftPx() <= 0.5f) origin = it.positionInRoot() }
         .drawWithContent {
-            drawContent()
-            val a = alpha().coerceIn(0f, 1f)
-            if (layer == null || !visible() || a <= 0.003f) return@drawWithContent
+            // The object is CUT OUT of the clock itself (DstOut) instead of being painted over it: the wallpaper
+            // underneath already shows the object, so the result does not depend on a second copy being drawn on top.
+            if (layer == null || !visible() || alpha() <= 0.003f) {
+                drawContent()
+                return@drawWithContent
+            }
             val w = view.width.toFloat()
             val h = view.height.toFloat()
             val scale = max(w / layer.width, h / layer.height)
             val dw = (layer.width * scale).roundToInt()
             val dh = (layer.height * scale).roundToInt()
-            translate(-origin.x, -origin.y + liftPx()) {
-                val screen = Rect(0f, 0f, w, h)
-                drawContext.canvas.save()
-                if (keepAboveClear) drawContext.canvas.clipRect(Rect(0f, origin.y, w, h))
-                drawIntoCanvas { it.saveLayer(screen, Paint().apply { this.alpha = a }) }
+            val left = -origin.x
+            val top = -origin.y + liftPx()
+            drawIntoCanvas { it.saveLayer(Rect(left, -origin.y, left + w, -origin.y + h), Paint()) }
+            drawContent()
+            translate(left, top) {
                 val z = zoom()
                 drawContext.canvas.save()
                 drawContext.transform.scale(z, z, Offset(w / 2f, h / 2f))
-                drawImage(layer, dstOffset = IntOffset(((w - dw) / 2f).roundToInt(), ((h - dh) / 2f).roundToInt()), dstSize = IntSize(dw, dh))
-                drawContext.canvas.restore()
-                // Same dimming as over the wallpaper, only where the object has pixels.
-                drawRect(
-                    Brush.verticalGradient(0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f), startY = 0f, endY = h),
-                    size = androidx.compose.ui.geometry.Size(w, h),
-                    blendMode = BlendMode.SrcAtop,
+                drawImage(
+                    layer,
+                    dstOffset = IntOffset(((w - dw) / 2f).roundToInt(), ((h - dh) / 2f).roundToInt()),
+                    dstSize = IntSize(dw, dh),
+                    blendMode = BlendMode.DstOut,
                 )
-                drawIntoCanvas { it.restore() }
                 drawContext.canvas.restore()
             }
+            drawIntoCanvas { it.restore() }
         }
 }

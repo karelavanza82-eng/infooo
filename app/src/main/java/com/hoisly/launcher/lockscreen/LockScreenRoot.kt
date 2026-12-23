@@ -402,14 +402,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // HOISLY-WAKE-FIX: try each picture once per process. When the wallpaper read differs from wake to wake (a ROM that fails
             // right after SCREEN_ON falls back to another picture), the key never matched and ML Kit ran again on EVERY wake
             // (heavy CPU and memory while the screen is coming on: freezes and crashes).
-            if (key.isEmpty() || key == depthAttemptKey) return@LaunchedEffect
+            if (key.isEmpty() || LockSubjectLayer.samePicture(key, depthAttemptKey.orEmpty())) return@LaunchedEffect
             depthAttemptKey = key
             depthBusy = true
             val ok = LockSubjectCutout.generate(context, soft)
             depthBusy = false
             depthFailed = !ok
             depthError = LockSubjectCutout.lastError
-            if (!ok) { depthAttemptKey = null; LockScreenPreferences.update(context) { it.copy(clockDepth = false) } }
+            // The switch stays as the user set it; only the cut-out of the other picture is dropped.
+            if (!ok) LockSubjectLayer.remove(context)
         }
     }
     LaunchedEffect(Unit) {
@@ -1165,6 +1166,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             depthBusy = depthBusy, depthFailed = depthFailed, depthError = depthError,
                             onDepth = {
                                 depthFailed = false
+                                depthAttemptKey = null
                                 LockScreenPreferences.update(context) { it.copy(clockDepth = !it.clockDepth) }
                             },
                         )

@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -143,7 +144,8 @@ internal fun LockThemeGallery(
     var revision by remember { mutableIntStateOf(0) }
     val active = remember(revision) { LockThemes.active(c) }
     val themes = remember(revision) { LockThemes.list(c) }
-    val pager = rememberPagerState(initialPage = themes.indexOf(active).coerceAtLeast(0)) { themes.size }
+    val pager = rememberPagerState(initialPage = themes.indexOf(active).coerceAtLeast(0)) { themes.size + 1 } // last page = add a new one
+    val adding = pager.currentPage >= themes.size
     val shown = themes.getOrNull(pager.currentPage) ?: active
 
     /** Screenshot of the live lock screen (wallpaper + sheet) for the active theme. */
@@ -160,6 +162,13 @@ internal fun LockThemeGallery(
         if (shown != active) { keep(); LockThemes.apply(c, shown); onApplied() }
         then()
     }
+    fun addTheme() = scope.launch {
+        keep()
+        LockThemes.create(c)
+        onApplied()
+        onCustomize()
+        pickLockWallpaper(c)
+    }
 
     Column(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.9f))
@@ -167,27 +176,35 @@ internal fun LockThemeGallery(
             .padding(vertical = 56.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val wallpaper by rememberLockWallpaper("")
-        Box(Modifier.fillMaxWidth().height(40.dp)) {
-            Text("LAYAR KUNCI", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
-            // Kapsul kaca: potongan wallpaper yang di-blur + lapisan putih tipis.
-            Box(Modifier.align(Alignment.CenterStart).padding(start = 16.dp).size(108.dp, 36.dp).clip(CircleShape)
-                .clickable { use { pickLockWallpaper(c) } }, contentAlignment = Alignment.Center) {
-                wallpaper?.let { Image(it, null, Modifier.matchParentSize().blur(18.dp), contentScale = ContentScale.Crop) }
-                Box(Modifier.matchParentSize().background(Color.White.copy(alpha = 0.18f))
-                    .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.7f), Color.White.copy(alpha = 0.15f))), CircleShape))
-                Text("Wallpaper", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            }
+        Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
+            Text(if (adding) "Tambah" else "LAYAR KUNCI", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         }
         HorizontalPager(pager, Modifier.weight(1f).padding(vertical = 24.dp), contentPadding = PaddingValues(horizontal = 70.dp), pageSpacing = 16.dp) { page ->
-            val id = themes[page]
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 val w = sheet.size.width.coerceAtLeast(1)
                 val h = sheet.size.height.coerceAtLeast(1)
+                val id = themes.getOrNull(page)
                 val card = Modifier.aspectRatio(w.toFloat() / h).clip(RoundedCornerShape(30.dp))
                     .border(2.dp, Color.White, RoundedCornerShape(30.dp))
                     .pointerInput(id, shown) { detectTapGestures { use(onDismiss) } }
-                if (id == active) {
+                if (id == null) {
+                    // Empty card with a big +, like the "add new" page of iOS.
+                    val now = remember { java.util.Date() }
+                    Box(
+                        Modifier.aspectRatio(w.toFloat() / h).clip(RoundedCornerShape(30.dp)).background(Color(0xFF161616))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(30.dp))
+                            .clickable { addTheme() },
+                    ) {
+                        Column(Modifier.align(Alignment.TopCenter).padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(java.text.SimpleDateFormat("EEEE, d MMM", java.util.Locale.getDefault()).format(now), color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+                            Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(now), color = Color.White.copy(alpha = 0.3f), fontSize = 56.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Box(Modifier.align(Alignment.Center).size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f))
+                            .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape), contentAlignment = Alignment.Center) {
+                            Text("+", color = Color.White, fontSize = 30.sp)
+                        }
+                    }
+                } else if (id == active) {
                     Canvas(card) { scale(size.width / w, size.height / h, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawLayer(wall); drawLayer(sheet) } }
                 } else {
                     val image = remember(id, revision) { LockThemes.thumb(c, id) }
@@ -195,23 +212,17 @@ internal fun LockThemeGallery(
                 }
             }
         }
-        Text("Tema ${pager.currentPage + 1} / ${themes.size}", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
-        if (shown != active) Text("Hapus", color = Color(0xFFFF453A), fontSize = 14.sp,
+        Text(if (adding) "Preset baru" else "Tema ${pager.currentPage + 1} / ${themes.size}", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+        if (!adding && shown != active) Text("Hapus", color = Color(0xFFFF453A), fontSize = 14.sp,
             modifier = Modifier.clickable { LockThemes.delete(c, shown); revision++ }.padding(8.dp))
         val p by LockScreenPreferences.state.collectAsState()
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(220.dp, 54.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).clickable { use(onCustomize) }, contentAlignment = Alignment.Center) {
+        // Hidden (but keeping its height, so the cards do not jump) on the "add" page.
+        Row(Modifier.graphicsLayer { alpha = if (adding) 0f else 1f }, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(220.dp, 54.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).clickable(enabled = !adding) { use(onCustomize) }, contentAlignment = Alignment.Center) {
                 Text("Sesuaikan", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
-            Box(Modifier.size(54.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).clickable {
-                scope.launch {
-                    keep()
-                    LockThemes.create(c)
-                    onApplied()
-                    onCustomize()
-                    pickLockWallpaper(c)
-                }
-            }, contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 30.sp) }
+            // + = change the wallpaper of the preset shown.
+            Box(Modifier.size(54.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).clickable(enabled = !adding) { use { pickLockWallpaper(c) } }, contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 30.sp) }
         }
     }
     // Save the theme on screen as soon as the gallery opens, so it is never lost.
