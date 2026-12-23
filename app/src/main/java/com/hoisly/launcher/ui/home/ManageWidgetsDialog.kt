@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.home
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,7 +59,7 @@ internal fun ManageWidgetsDialog(
             if (widgets.isEmpty()) {
                 Text(stringResource(R.string.manage_widgets_empty))
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), flingBehavior = rememberIosFling()) {
                     items(widgets, key = { it.id }) { widget ->
                         Row(
                             Modifier.fillMaxWidth().padding(vertical = 4.dp),

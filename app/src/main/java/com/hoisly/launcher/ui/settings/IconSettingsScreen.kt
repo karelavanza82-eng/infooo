@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.settings
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -240,7 +241,7 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
             onDismissRequest = { showCustomBadgeEditor = false },
             title = { Text("Custom notification badges") },
             text = {
-                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState(), flingBehavior = rememberIosFling())) {
                     Text("Atur angka untuk setiap aplikasi. Kosongkan kolom untuk kembali memakai jumlah notifikasi asli.", color = Color.White.copy(alpha = 0.72f))
                     Spacer(Modifier.height(12.dp))
                     installedApps.distinctBy { it.badgeKey }.sortedBy { it.label.lowercase() }.forEach { app ->

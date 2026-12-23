@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.home
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -136,7 +137,7 @@ private fun StackRows(stack: WidgetStackEntry, actions: StackEditorActions) {
     var draggedId by remember { mutableStateOf<String?>(null) }
     val dragOffset = remember { mutableFloatStateOf(0f) }
     val currentStack by rememberUpdatedState(stack)
-    Column(Modifier.verticalScroll(rememberScrollState())) {
+    Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberIosFling())) {
         order.forEach { item ->
             key(item.id) {
                 val dragged = item.id == draggedId

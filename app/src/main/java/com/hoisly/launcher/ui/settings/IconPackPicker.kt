@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.settings
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -184,7 +185,7 @@ internal fun IconPackPicker(
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 88.dp, bottom = 48.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp), flingBehavior = rememberIosFling()
                 ) {
                     item { PickerHeader() }
                     item { SectionLabel("HOISLY") }

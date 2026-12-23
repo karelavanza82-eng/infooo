@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -173,7 +174,7 @@ private fun Content(pickRecorder: Boolean, onClose: () -> Unit) {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp), flingBehavior = rememberIosFling()
             ) {
                 items(shown, key = { it.pkg }) { app ->
                     val id = AppTile.PREFIX + app.pkg

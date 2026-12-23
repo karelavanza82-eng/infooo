@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -137,6 +138,8 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
     // endOutgoing never ran and a half-grown coloured surface stayed on screen.
     val outScope = rememberCoroutineScope()
     val outJob = remember { arrayOfNulls<Job>(1) }
+    // Speed of the running open, so a cancel turns around smoothly instead of stopping dead.
+    val openVelocity = remember { floatArrayOf(0f) }
     // The canvas is not necessarily at window (0,0); icon bounds are window pixels.
     var canvasOrigin by remember { mutableStateOf(Offset.Zero) }
     // Styles are fixed when a transition appears, so its first frame already draws the right look.
@@ -162,17 +165,23 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                     }
                 }
                 progress.snapTo(0f)
+                openVelocity[0] = 0f
                 progress.animateTo(
                     1f,
                     tween(duration, easing = AppMotion.openEase(style)),
-                )
+                ) { openVelocity[0] = velocity }
+                openVelocity[0] = 0f
                 // The card now covers the screen completely: only now may the app window appear.
                 vm.appSurfaceNearFull.value = t.id
             }
             AppTransitionPhase.Cancelled -> {
                 // Same drawing as opening, progress runs back to 0: the window shrinks along its own path into the icon.
-                val ms = (duration * 0.75f * progress.value.coerceIn(0.2f, 1f)).roundToInt().coerceAtLeast(140)
-                progress.animateTo(0f, tween(ms, easing = AppMotion.openEase(style)))
+                val scale = SignatureMotion.speedScale(speed)
+                progress.animateTo(
+                    0f,
+                    spring(dampingRatio = 1f, stiffness = 220f * scale * scale, visibilityThreshold = 0.001f),
+                    initialVelocity = openVelocity[0],
+                )
                 vm.endAppTransition(t.id)
             }
             AppTransitionPhase.Closing -> {

@@ -2,6 +2,8 @@ package com.hoisly.launcher.ui.theme
 
 import android.content.Context
 import android.graphics.Typeface
+import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -40,7 +42,27 @@ object HoislyFonts {
     val Display: FontFamily get() = Tann
 
     /** Default for all running text. */
-    val Body: FontFamily get() = SfUi
+    val Body: FontFamily get() = weighted ?: SfUi
+
+    @Volatile private var weighted: FontFamily? = null
+
+    /**
+     * iOS weights. Active only when res/font has sf_regular, sf_medium and sf_semibold (.ttf/.otf);
+     * otherwise Body stays on the single bold file.
+     */
+    internal fun loadWeights(context: Context) {
+        fun id(name: String) = context.resources.getIdentifier(name, "font", context.packageName)
+        val regular = id("sf_regular")
+        val medium = id("sf_medium")
+        val semibold = id("sf_semibold")
+        if (regular == 0 || medium == 0 || semibold == 0) return
+        weighted = FontFamily(
+            Font(regular, FontWeight.Normal),
+            Font(medium, FontWeight.Medium),
+            Font(semibold, FontWeight.SemiBold),
+            Font(R.font.sfui_text_bold, FontWeight.Bold),
+        )
+    }
 }
 
 /** The same two fonts as android.graphics.Typeface, for Canvas / Paint text (status bar, icons, previews). */
@@ -52,6 +74,7 @@ object HoislyTypefaces {
     /** Called once from Application.onCreate; later calls with any context are fine too. */
     fun init(context: Context) {
         if (appContext == null) appContext = context.applicationContext ?: context
+        appContext?.let { HoislyFonts.loadWeights(it) }
     }
 
     private fun load(context: Context?, res: Int): Typeface {
@@ -89,6 +112,8 @@ fun HoislyFontScope(content: @Composable () -> Unit) {
         shapes = MaterialTheme.shapes,
         typography = typography,
     ) {
-        ProvideTextStyle(LocalTextStyle.current.copy(fontFamily = HoislyFonts.Body)) { content() }
+        CompositionLocalProvider(LocalOverscrollFactory provides IosOverscrollFactory) {
+            ProvideTextStyle(LocalTextStyle.current.copy(fontFamily = HoislyFonts.Body)) { content() }
+        }
     }
 }

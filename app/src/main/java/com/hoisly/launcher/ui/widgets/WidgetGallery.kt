@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.widgets
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import android.appwidget.AppWidgetProviderInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -203,7 +204,7 @@ private fun GalleryHome(
         state = listState,
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(18.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp), flingBehavior = rememberIosFling()
     ) {
         item(span = { GridItemSpan(2) }) { SearchField(query, onQueryChange) }
         items(previews, key = { it.first.name }, span = { (_, size) -> GridItemSpan(if (size == WidgetSize.Small) 1 else 2) }) { (kind, size) ->

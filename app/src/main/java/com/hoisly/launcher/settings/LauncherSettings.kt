@@ -490,7 +490,11 @@ class LauncherSettings private constructor(context: Context) {
          * The slider is now an animation scale where 80 % = 1x. The rest of the launcher's springs (Motion) were tuned at the old
          * default of 30 %, so 80 % must still give them exactly that: 80 -> 30, lower stays slower, higher a bit faster.
          */
-        internal fun legacyMotionPercent(scalePercent: Int): Int = (scalePercent.coerceIn(0, 100) * 30 / 50)
+        internal fun legacyMotionPercent(scalePercent: Int): Int {
+            // The default (50) lands on 70, where Motion's duration multiplier is about 1x.
+            val p = scalePercent.coerceIn(0, 100)
+            return if (p <= 50) p * 70 / 50 else 70 + (p - 50) * 30 / 50
+        }
 
         private const val KEY_ANIMATION_SPEED = "animation_speed_percent"
         private const val KEY_UNLOCK_SPRING = "unlock_spring_percent"

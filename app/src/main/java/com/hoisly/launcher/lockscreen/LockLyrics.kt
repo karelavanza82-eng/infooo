@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import android.net.Uri
 import android.os.SystemClock
 import androidx.compose.animation.animateColorAsState
@@ -117,7 +118,7 @@ internal fun LockLyrics(item: MediaItem, modifier: Modifier = Modifier) {
                     blendMode = BlendMode.DstIn,
                 )
             },
-        state = state, contentPadding = PaddingValues(top = 8.dp, bottom = 90.dp),
+        state = state, contentPadding = PaddingValues(top = 8.dp, bottom = 90.dp), flingBehavior = rememberIosFling()
     ) {
         itemsIndexed(list) { index, line ->
             val color by animateColorAsState(

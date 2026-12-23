@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -113,7 +114,7 @@ class TileEditActivity : ComponentActivity() {
                 Modifier
                     .fillMaxSize()
                     .safeDrawingPadding()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState(), flingBehavior = rememberIosFling())
                     .padding(horizontal = 16.dp),
             ) {
                 Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -377,7 +378,7 @@ private fun ChoiceSheet(
                 .heightIn(max = 520.dp)
                 .glassCard(28.dp)
                 .clickable(enabled = false) {}
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), flingBehavior = rememberIosFling())
                 .padding(vertical = 14.dp),
         ) {
             Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))

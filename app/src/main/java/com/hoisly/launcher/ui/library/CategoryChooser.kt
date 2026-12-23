@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.library
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -104,7 +105,7 @@ fun CategoryChooser(app: AppInfo?, library: AppLibraryState?, onAssign: (AppInfo
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                LazyColumn(Modifier.heightIn(max = 420.dp), flingBehavior = rememberIosFling()) {
                     item(key = "auto") {
                         ChooserRow(
                             title = stringResource(R.string.library_category_automatic),

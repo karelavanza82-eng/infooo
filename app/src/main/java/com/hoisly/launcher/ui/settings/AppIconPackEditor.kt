@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.settings
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -99,7 +100,7 @@ fun AppIconPackEditor(app: AppInfo, onReset: (() -> Unit)?, onDismiss: () -> Uni
                     LazyColumn(
                         Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 88.dp, bottom = 48.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp), flingBehavior = rememberIosFling()
                     ) {
                         item {
                             Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
@@ -177,7 +178,7 @@ fun AppIconPackEditor(app: AppInfo, onReset: (() -> Unit)?, onDismiss: () -> Uni
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 88.dp, bottom = 48.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp), flingBehavior = rememberIosFling()
                     ) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {

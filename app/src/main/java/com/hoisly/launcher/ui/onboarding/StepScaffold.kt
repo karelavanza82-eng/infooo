@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.onboarding
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -141,7 +142,7 @@ internal fun StepScaffold(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), flingBehavior = rememberIosFling())
                 .padding(horizontal = OnboardingStyle.SideMargin),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.settings
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -505,7 +506,7 @@ private fun SmithChipRow(title: String?, content: @Composable RowScope.() -> Uni
     Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
         if (title != null) Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = if (title != null) 6.dp else 0.dp),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()).padding(top = if (title != null) 6.dp else 0.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             content = content,
         )
@@ -518,7 +519,7 @@ private fun SmithColorPicker(title: String, color: Long, allowDefault: Boolean, 
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()).padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (allowDefault) SmithChip("Bawaan", selected = color == 0L) { onChange(0L) }

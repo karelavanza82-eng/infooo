@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.ui.graphics.TransformOrigin
 
 import com.hoisly.launcher.ui.widgets.LOCK_SHORTCUT_COLOR_ID
@@ -1334,7 +1335,7 @@ private fun NotificationCenterContent(
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(bottom = overlayBottom),
             ) {
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState(), flingBehavior = rememberIosFling()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) { header() }
                 Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {

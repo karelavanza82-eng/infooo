@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -99,7 +100,7 @@ internal fun MusicPageLarge(media: List<MediaItem>, host: ShadeService) {
                 item?.appIcon?.let { Image(it, null, modifier = Modifier.align(Alignment.BottomEnd).padding(8.u).size(28.u).clip(RoundedCornerShape(8.u))) }
             }
             Column(
-                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).swipeExempt().padding(start = 18.u, top = 8.u, bottom = 8.u),
+                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState(), flingBehavior = rememberIosFling()).swipeExempt().padding(start = 18.u, top = 8.u, bottom = 8.u),
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text("Hiosly Control Center", color = Color.White.copy(alpha = 0.55f), fontSize = 12.us, fontFamily = Op.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)

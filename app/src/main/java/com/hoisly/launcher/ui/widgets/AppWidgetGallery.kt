@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.widgets
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import android.appwidget.AppWidgetProviderInfo
 import com.hoisly.launcher.ui.glass.glassSurface
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -113,7 +114,7 @@ private fun GroupEditDialog(group: WidgetProviderGroup, onDismiss: () -> Unit) {
                     "Riwayat widget iScreen: ${history.size} tersimpan",
                     color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(top = 10.dp),
                 )
-                LazyColumn(Modifier.heightIn(max = 160.dp)) {
+                LazyColumn(Modifier.heightIn(max = 160.dp), flingBehavior = rememberIosFling()) {
                     items(history, key = { it.provider }) { e -> Text("• ${e.label}", color = Color.White.copy(alpha = .75f), fontSize = 13.sp) }
                 }
             }

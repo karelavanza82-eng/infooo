@@ -1,0 +1,15 @@
+PATCH v197 (gabungan, sudah termasuk patch v196). Belum di-build/dites. Versi aplikasi tidak diubah.
+Cara pakai: ekstrak di root project v195, timpa file lama, build di GitHub.
+
+SUDAH:
+- Rubber band ala iOS.
+- Durasi Motion default ~1x.
+- Fling ala iOS (deselerasi 0,998) di list/scroll Compose modul app.
+- Snap pager Home dan folder tanpa overshoot.
+- Membatalkan buka app: berbalik dengan spring yang meneruskan kecepatan.
+  Kurva buka/tutup normal tidak diubah.
+- Kode bobot font (perlu sf_regular, sf_medium, sf_semibold di res/font).
+
+BELUM:
+- Stutter: belum ada perubahan, perlu rekaman + FPS meter untuk cari sumbernya.
+- Refresh rate Home, sisa squircle, gesture back mengikuti jari.

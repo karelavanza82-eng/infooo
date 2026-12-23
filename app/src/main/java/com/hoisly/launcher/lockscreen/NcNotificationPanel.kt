@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -219,7 +220,7 @@ internal fun NcNotificationPanel(
                 state = listState,
                 modifier = Modifier.fillMaxSize().nestedScroll(hideConnection),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp), flingBehavior = rememberIosFling()
             ) {
                 itemsIndexed(rows, key = { _, r -> when (r) { is NcRow.Header -> "h_${r.section.name}"; is NcRow.Card -> "n_${r.item.key}" } }) { index, row ->
                     val rowIndex = index + 1 // the header above is row 0

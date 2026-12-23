@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.ui.layout.boundsInRoot
 import android.content.Intent
 import android.provider.Settings
@@ -606,7 +607,7 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
     val muted = Color.White.copy(alpha = 0.62f)
     val update: ((ControlCenterPreferences) -> ControlCenterPreferences) -> Unit = { ControlCenterPreferences.update(context, it) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState(), flingBehavior = rememberIosFling())
             .padding(start = 38.u, end = 38.u, top = 48.u, bottom = 30.u),
         verticalArrangement = Arrangement.spacedBy(9.u),
     ) {

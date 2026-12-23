@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.library
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -96,7 +97,7 @@ internal fun CategoriesView(
         modifier = modifier.fillMaxSize().then(bounds.modifier).onGloballyPositioned { drag?.refreshTarget() },
         contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp), flingBehavior = rememberIosFling()
     ) {
         item(key = "header", span = { GridItemSpan(2) }) { header() }
         // Group ids never collide with each other: system, user and smart ids have their own forms.
@@ -148,7 +149,7 @@ fun CategoryOverlay(group: AppGroup?, callbacks: LibraryCallbacks, onClose: () -
                 } else LazyVerticalGrid(
                     columns = GridCells.Fixed(Tokens.LibraryColumns),
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = badgeOverhang(Tokens.IconSize)),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp), flingBehavior = rememberIosFling()
                 ) {
                     items(shown.apps, key = { it.key }) { app -> LibraryCell(app, callbacks) }
                 }

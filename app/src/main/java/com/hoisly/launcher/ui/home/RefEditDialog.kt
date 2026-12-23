@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.home
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import java.time.format.FormatStyle
 import java.time.format.DateTimeFormatter
 import com.hoisly.launcher.ui.widgets.refRows
@@ -75,7 +76,7 @@ internal fun RefEditDialog(
         shape = RoundedCornerShape(28.dp),
         title = { Text(stringResource(R.string.ref_edit_title), fontWeight = FontWeight.SemiBold) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberIosFling()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (list) {
                     Row {
                         repeat(rows.size) { i ->

@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import android.content.Context
 import com.hoisly.launcher.ui.glass.glassSurface
 import android.content.Intent
@@ -104,7 +105,7 @@ fun ShortcutAppPickerDialog(title: String, onPick: (String) -> Unit, onDismiss: 
             if (list == null) {
                 Text("Memuat aplikasi…", color = Color.White.copy(alpha = .7f), fontSize = 14.sp, modifier = Modifier.padding(18.dp))
             } else {
-                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                LazyColumn(Modifier.heightIn(max = 420.dp), flingBehavior = rememberIosFling()) {
                     items(list, key = { it.packageName }) { app ->
                         Row(
                             Modifier.fillMaxWidth().clickable { onPick(app.packageName); onDismiss() }

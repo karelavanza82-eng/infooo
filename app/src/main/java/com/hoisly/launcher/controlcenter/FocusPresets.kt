@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -118,7 +119,7 @@ fun FocusPresetOverlay(state: FocusPresetState, dnd: TileUi?, onDnd: () -> Unit,
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 110.u, bottom = 150.u),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.u, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(12.u, Alignment.CenterVertically), flingBehavior = rememberIosFling()
         ) {
             item(key = "dnd") {
                 val dndOn = dnd?.active == true

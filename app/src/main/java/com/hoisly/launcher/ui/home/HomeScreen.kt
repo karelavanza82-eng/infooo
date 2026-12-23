@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.home
 
+import com.hoisly.launcher.ui.theme.rememberIosPagerFling
 import android.appwidget.AppWidgetProviderInfo
 import android.content.pm.ShortcutInfo
 import androidx.activity.compose.BackHandler
@@ -449,6 +450,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
             ) {
                 HorizontalPager(
                     state = pager,
+                    flingBehavior = rememberIosPagerFling(pager),
                     userScrollEnabled = !drag.isDragging,
                     modifier = Modifier.fillMaxSize(),
                     beyondViewportPageCount = 1,

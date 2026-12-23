@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.home
 
+import com.hoisly.launcher.ui.theme.rememberIosPagerFling
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -102,6 +103,7 @@ internal fun FolderContents(
             }
             HorizontalPager(
                 state = pager,
+                flingBehavior = rememberIosPagerFling(pager),
                 userScrollEnabled = isOpen && !drag.isDragging,
                 key = { it },
                 modifier = Modifier.fillMaxSize(),

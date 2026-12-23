@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.settings
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -237,7 +238,7 @@ fun HomeSetupsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 LazyRow(
                     modifier = Modifier.bleedHorizontally(18.dp),
                     contentPadding = PaddingValues(horizontal = 18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp), flingBehavior = rememberIosFling()
                 ) {
                     items(setups, key = { it.id }) { setup ->
                         PresetCard(vm, setup, wallpaper, apps, settings, screenRatio, onApply = { vm.applyHomeSetup(setup.id) }, onShare = { shareTarget = setup }, onDelete = { deleteTarget = setup })

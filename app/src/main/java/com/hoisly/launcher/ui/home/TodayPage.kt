@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.home
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import com.hoisly.launcher.data.PageWidgetEntry
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -75,7 +76,7 @@ internal fun TodayPage(
         Box(
             Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), flingBehavior = rememberIosFling())
                 // Each slot carries half a gap on every side, so the outer margin loses half a gap.
                 .padding(horizontal = TodayMargin - TodayGap / 2, vertical = 16.dp)
                 .height(rowHeight * usedRows),

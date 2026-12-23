@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.library
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,7 +43,7 @@ internal fun AllAppsGrid(
         state = state,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp), flingBehavior = rememberIosFling()
     ) {
         item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
             Box(Modifier.padding(horizontal = 10.dp)) { header() }

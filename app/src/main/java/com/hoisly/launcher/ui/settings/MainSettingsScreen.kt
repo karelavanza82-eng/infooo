@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.settings
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -202,7 +203,7 @@ private fun SearchResults(
         contentPadding = PaddingValues(
             start = IosPageHorizontalPadding, end = IosPageHorizontalPadding,
             top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp,
-        ),
+        ), flingBehavior = rememberIosFling()
     ) {
         if (text.isBlank()) return@LazyColumn
         if (matches.isEmpty()) {

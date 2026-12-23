@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.widgets
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -118,7 +119,7 @@ internal fun DigitalClockWidget(entry: WidgetEntry) {
             onDismissRequest = { pickerOpen = false },
             title = { Text(stringResource(R.string.digital_clock_choose_city)) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberIosFling()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     val choose = { id: String ->
                         zoneId = id
                         prefs.edit().putString("${entry.id}_zone", id).apply()

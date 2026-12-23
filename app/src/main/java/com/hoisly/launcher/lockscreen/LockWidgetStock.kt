@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.requiredWidth
 import android.app.AlarmManager
@@ -451,7 +452,7 @@ private fun RowOfThree(content: @Composable () -> Unit) {
 @Composable
 private fun TextRow(content: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()).padding(bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(22.dp),
         verticalAlignment = Alignment.Top,
     ) { content() }
@@ -767,7 +768,7 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
             }
             // HOISLY-FAST-PICKER: a LAZY list. Before, every widget of every section (dozens of live previews) was composed in the
             // same frame before the sheet could appear, which looked like a crash. Now only the rows on screen are built.
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 540.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 540.dp), verticalArrangement = Arrangement.spacedBy(8.dp), flingBehavior = rememberIosFling()) {
                 sections.forEach { (title, rows) ->
                     item(key = "h_$title") { T(title, 13, modifier = Modifier.padding(top = 6.dp)) }
                     items(rows.size, key = { "r_${title}_$it" }) { ri ->

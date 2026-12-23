@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.library
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -68,7 +69,7 @@ internal fun LetterIndexedList(
         sections.associate { section -> section.letter to index.also { index += 1 + section.apps.size } }
     }
     Box(modifier) {
-        LazyColumn(state = state, contentPadding = contentPadding) {
+        LazyColumn(state = state, contentPadding = contentPadding, flingBehavior = rememberIosFling()) {
             leading()
             sections.forEach { section ->
                 item(key = "letter:${section.letter}", contentType = "letter") { LetterHeader(section.letter) }

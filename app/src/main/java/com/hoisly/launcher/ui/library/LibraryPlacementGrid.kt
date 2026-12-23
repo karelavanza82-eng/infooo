@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.library
 
+import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -88,7 +89,7 @@ internal fun LibraryPlacementGrid(
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp,
             top = if (header == null) badgeOverhang(Tokens.IconSize) else 12.dp, bottom = if (groupId == null) 24.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
-        userScrollEnabled = picked == null,
+        userScrollEnabled = picked == null, flingBehavior = rememberIosFling()
     ) {
         if (header != null) item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
             Box(Modifier.padding(horizontal = 10.dp)) { header() }
