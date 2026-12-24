@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
@@ -201,6 +202,8 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
             }
             AppTransitionPhase.Closing -> {
                 val ms = AppMotion.closeMs(cStyle, speed)
+                // The first frames after returning Home are heavy; start only once they are drawn.
+                repeat(2) { withFrameNanos { } }
                 when {
                     cStyle == 0 -> progress.animateTo(0f, tween(ms, easing = SignatureMotion.closeEasing))
                     AppMotion.isIslandClose(cStyle) -> {

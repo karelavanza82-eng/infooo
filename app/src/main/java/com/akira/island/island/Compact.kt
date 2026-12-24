@@ -255,19 +255,11 @@ private fun CompactContentBody(act: Act, s: IslandSettings, wideWidth: Dp) {
             val now = rememberWallNow(1_000, active = !recording && act.c.pausedMs == null)
             val tint = if (recording) RecordingOrange else Tints.Orange
             CompactRow(h, gap, side * 1.4f,
-                // The recording pill is only a dot, so it keeps the same compact width as every other
-                // activity instead of the old fixed 250.dp (which read as a long black bar on narrower
-                // screens, not the small iPhone-style pill it was supposed to match).
-                // Recording gets a somewhat wider pill than the other activities.
-                widthOverride = if (recording) {
-                    val st = SettingsRepo.state.collectAsState().value
-                    (st.width + st.activeWidth).dp + 44.dp
-                } else null,
                 left = {
                     if (recording) {
                         // Recording indicator: a deep reddish-orange dot on the LEFT, like the iOS recording
                         // indicator. No elapsed seconds are shown for recording activities.
-                        GlowDot(RecordingOrange, h * 0.32f, !s.reduceEffects && act.c.pausedMs == null)
+                        GlowDot(RecordingOrange, h * 0.50f, !s.reduceEffects && act.c.pausedMs == null)
                     } else if (act.c.pausedMs != null) {
                         Icon(Ios.pause, null, tint = tint, modifier = Modifier.size(icon))
                     } else {

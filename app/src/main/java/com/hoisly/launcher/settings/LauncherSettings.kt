@@ -252,7 +252,7 @@ class LauncherSettings private constructor(context: Context) {
     fun setCloseAnimationStyle(value: Int): Unit = update { it.copy(closeAnimationStyle = value.coerceIn(0, SettingsState.CLOSE_STYLE_MAX)) }
     fun setResumeAnimation(value: Boolean): Unit = update { it.copy(resumeAnimation = value) }
     fun setAnimationSpeedPercent(value: Int): Unit = update { it.copy(animationSpeedPercent = value.coerceIn(0, 100)) }
-    fun setAnimationStretchPercent(value: Int): Unit = update { it.copy(animationStretchPercent = value.coerceIn(0, 30)) }
+    fun setAnimationStretchPercent(value: Int): Unit = update { it.copy(animationStretchPercent = value.coerceIn(0, 70)) }
     fun setUnlockSpringPercent(value: Int): Unit = update { it.copy(unlockSpringPercent = value.coerceIn(0, 100)) }
     fun setNotificationSpringPercent(value: Int): Unit = update { it.copy(notificationSpringPercent = value.coerceIn(0, 100)) }
     fun setPageTransition(value: PageTransition): Unit = update { it.copy(pageTransition = value) }
@@ -331,7 +331,7 @@ class LauncherSettings private constructor(context: Context) {
         closeAnimationStyle = prefs.getInt(KEY_CLOSE_ANIM_STYLE, 0).let { if (it in 0..SettingsState.CLOSE_STYLE_MAX) it else 0 },
         resumeAnimation = prefs.getBoolean(KEY_RESUME_ANIM, true),
         animationSpeedPercent = prefs.getInt(KEY_ANIMATION_SPEED, 50).coerceIn(0, 100).also { com.hoisly.launcher.ui.theme.Motion.setSpeedPercent(legacyMotionPercent(it)) },
-        animationStretchPercent = prefs.getInt(KEY_ANIMATION_STRETCH, 15).coerceIn(0, 30)
+        animationStretchPercent = prefs.getInt(KEY_ANIMATION_STRETCH, 70).coerceIn(0, 70)
             .also { com.hoisly.launcher.ui.home.AppMotion.stretch = it / 100f },
         unlockSpringPercent = prefs.getInt(KEY_UNLOCK_SPRING, SettingsState.DEFAULT_SPRING_PERCENT).coerceIn(0, 100),
         notificationSpringPercent = prefs.getInt(KEY_NOTIFICATION_SPRING, SettingsState.DEFAULT_SPRING_PERCENT).coerceIn(0, 100),
@@ -502,7 +502,7 @@ class LauncherSettings private constructor(context: Context) {
             return if (p <= 50) p * 70 / 50 else 70 + (p - 50) * 30 / 50
         }
 
-        private const val KEY_ANIMATION_STRETCH = "animation_stretch_percent"
+        private const val KEY_ANIMATION_STRETCH = "animation_stretch_percent_v2"
         private const val KEY_ANIMATION_SPEED = "animation_speed_percent"
         private const val KEY_UNLOCK_SPRING = "unlock_spring_percent"
         private const val KEY_NOTIFICATION_SPRING = "notification_spring_percent"

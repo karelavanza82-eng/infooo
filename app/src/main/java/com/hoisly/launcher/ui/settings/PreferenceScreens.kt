@@ -337,7 +337,7 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     onValueChange = { stretchDraft = it },
                     onValueChangeFinished = { vm.settings.setAnimationStretchPercent(stretchDraft.toInt()) },
                     onValueChangeCancelled = { stretchDraft = settings.animationStretchPercent.toFloat() },
-                    valueRange = 0f..30f,
+                    valueRange = 0f..70f,
                 )
             }
         }

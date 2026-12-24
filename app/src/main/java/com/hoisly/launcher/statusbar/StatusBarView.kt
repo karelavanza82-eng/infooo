@@ -1899,8 +1899,8 @@ class StatusBarView(context: Context) : View(context) {
         // Wi-Fi fan
         const val WIFI_W = 46f
         const val WIFI_H = 34f
-        const val WIFI_STROKE = 7.9f
-        const val WIFI_GAP = 4.2f
+        const val WIFI_STROKE = 6.4f
+        const val WIFI_GAP = 5.4f
         const val WIFI_WEDGE = 9.8f
         const val WIFI_HALF_ANGLE = 40f
 

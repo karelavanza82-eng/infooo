@@ -357,7 +357,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     }
 
     // 0 = sharp, 1 = fully blurred. Read only in layer blocks: it never recomposes the screen.
-    val overlayOpen = appTransition?.phase == AppTransitionPhase.Opening || menu != null || openFolder != null || search != null || openGroupId != null || chooserApp != null || gallery
+    val overlayOpen = (appTransition?.phase == AppTransitionPhase.Opening && AppMotion.openLookId(settings.openAnimationStyle) == 0) || menu != null || openFolder != null || search != null || openGroupId != null || chooserApp != null || gallery
     val blur = animateFloatAsState(
         if (overlayOpen && settings.homeBlur) 1f else 0f,
         Motion.fade(),

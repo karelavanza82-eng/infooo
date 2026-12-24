@@ -60,10 +60,10 @@ object AppMotion {
     val closeNames = listOf("Hoisly Signature", "Dynamic Island", "Flagship Glide")
 
     const val OPEN_STYLE_MAX = 1
-    const val DEFAULT_STRETCH_PERCENT = 15
-    const val MAX_STRETCH_PERCENT = 30
+    const val DEFAULT_STRETCH_PERCENT = 70
+    const val MAX_STRETCH_PERCENT = 70
 
-    /** "Melar" 0..0.3, same range as the HTML reference. Kept up to date by LauncherSettings. */
+    /** "Melar" 0..0.7. Kept up to date by LauncherSettings. */
     @Volatile var stretch: Float = DEFAULT_STRETCH_PERCENT / 100f
     const val CLOSE_STYLE_MAX = 2
 
@@ -80,7 +80,7 @@ object AppMotion {
     const val FLAGSHIP_OPEN_MS = 600
     const val FLAGSHIP_CLOSE_MS = 600
     /** The home screen shrinks 5 % while the app is up (same as IosLaunchAnimator.applyHome). */
-    private const val FLAGSHIP_HOME_SHRINK = 0.05f
+    private const val FLAGSHIP_HOME_SHRINK = 0f
 
     /** The window may overshoot full screen a little on opening (spring bounce), never below the icon. */
     internal const val FLAGSHIP_G_MIN = 0f
@@ -133,7 +133,7 @@ object AppMotion {
 
     /** 0..1 blur of the home screen for the flagship look: linear in the window progress (12 dp * progress in the original). */
     fun homeBlur(lookId: Int, progress: Float): Float =
-        if (lookId == 1) progress.coerceIn(0f, 1f) else 0f
+        0f
 
     // ---- Flagship helpers (pure functions of g, unit-tested) -------------------------------------------------
 
@@ -284,7 +284,7 @@ private fun DrawScope.drawFlagship(
 
     // Height and y lag a little behind width and x, so the card stretches like liquid.
     // Like the HTML's two springs: height trails width, both opening and closing.
-    val lag = 1.0 + AppMotion.stretch * 2.7
+    val lag = 1.0 + AppMotion.stretch * 1.6
     val gh = when {
         g >= 1f -> g
         closing -> 1f - Math.pow(1.0 - q, lag).toFloat()
@@ -302,7 +302,7 @@ private fun DrawScope.drawFlagship(
     val t = if (topNarrow) inset else 0f
     val b = if (topNarrow) 0f else inset
     val r = (lerp(0.23f * w0, Motion.APP_WINDOW_CORNER_DP * density, q) + 0.1f * w * bend)
-        .coerceAtMost(minOf(w, h) / 2.4f)
+        .coerceAtMost(minOf(w - 2f * inset, h) / 2.4f)
     val x1 = left + w
     val y1 = top + h
     val bulge = (t + b) * 0.04f

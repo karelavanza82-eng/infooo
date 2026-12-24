@@ -43,12 +43,12 @@ class FlagshipMotionTest {
     }
 
     @Test
-    fun homeBlursLinearlyAndShrinksFivePercent() {
+    fun homeStaysStillAndSharp() {
         assertEquals(0f, AppMotion.homeBlur(1, 0f), 1e-6f)
-        assertEquals(0.5f, AppMotion.homeBlur(1, 0.5f), 1e-6f)
-        assertEquals(1f, AppMotion.homeBlur(1, 1.05f), 1e-6f)
+        assertEquals(0f, AppMotion.homeBlur(1, 0.5f), 1e-6f)
+        assertEquals(0f, AppMotion.homeBlur(1, 1.05f), 1e-6f)
         assertEquals(0f, AppMotion.homeBlur(0, 1f), 1e-6f)
-        assertEquals(0.05f, AppMotion.homeShrink(1), 1e-6f)
+        assertEquals(0f, AppMotion.homeShrink(1), 1e-6f)
     }
 
     @Test
