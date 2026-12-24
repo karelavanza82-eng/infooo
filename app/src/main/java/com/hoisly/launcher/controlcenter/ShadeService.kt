@@ -162,6 +162,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         A11yKeeper.markRunning(this)
         A11yKeeper.ensure(this)
         running = this
+        com.hoisly.launcher.ui.icon.LabelColor.load(this)
         wm = getSystemService(WindowManager::class.java)
         watchDisplayRotation()
         owner.start()

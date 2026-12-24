@@ -74,6 +74,8 @@ data class AppearanceConfig(
     val glassTransparency: Float = 0.45f,
     /** Blur what is behind the keyboard (Android 12+ window blur). */
     val glassBlur: Boolean = true,
+    /** Pilihan "Liquid Glass" di Tema keyboard: panel dan tombol bening. */
+    val liquidGlass: Boolean = false,
     /** Colour Editor: element id (ThemeElements) → ARGB, for the light and the dark look. */
     val colorsLight: Map<String, Int> = emptyMap(),
     val colorsDark: Map<String, Int> = emptyMap(),
@@ -135,7 +137,10 @@ class AppearanceStore(context: Context) {
         colorsDark = ThemeElements.parse(prefs.getString("appearance_colors_dark", null)),
         dynamicKey = dynamicColor(appContext, "system_accent1_500"),
         dynamicPanel = dynamicColor(appContext, "system_accent2_500")
-    )
+    ).let {
+        if (!prefs.getBoolean("liquid_glass", false)) it
+        else it.copy(liquidGlass = true, glassBackground = true, glassBlur = true, glassTransparency = 0.85f)
+    }
 
     private val appContext = context.applicationContext ?: context
 
@@ -218,6 +223,20 @@ object ThemeEngine {
         var panel = if (base.isDark) 0xFF1C1C1E.toInt() else 0xFFE8E9EE.toInt()
         if (cfg.glassTint != 0) panel = ColorMath.mix(panel, cfg.glassTint, cfg.glassTintStrength)
         val keyAlpha = if (base.isDark) 0xC4 else 0xF2
+        if (cfg.liquidGlass) {
+            val glassKey = if (base.isDark) 0x2EFFFFFF else 0x80FFFFFF.toInt()
+            val pressed = if (base.isDark) 0x66FFFFFF else 0xCCFFFFFF.toInt()
+            return base.copy(
+                keyboardBackground = ColorMath.withAlpha(panel, panelAlpha),
+                keyBackground = glassKey,
+                keyBackgroundPressed = pressed,
+                modifierKeyBackground = glassKey,
+                modifierKeyBackgroundPressed = pressed,
+                keyShadow = 0,
+                panelHighlight = if (base.isDark) 0x66FFFFFF else 0xE6FFFFFF.toInt(),
+                glassKeys = true
+            )
+        }
         return base.copy(
             keyboardBackground = ColorMath.withAlpha(panel, panelAlpha),
             keyBackground = ColorMath.withAlpha(base.keyBackground, keyAlpha),

@@ -118,6 +118,7 @@
     <string name="icons_appearance_dark">Цёмны</string>
     <string name="icons_appearance_tinted">Таніраваны</string>
     <string name="icons_appearance_auto">Аўтаматычны</string>
+    <string name="icons_appearance_light">Light</string>
     <string name="icons_tint_custom">Змяняць стыль уласных значкоў</string>
     <string name="icons_section_tint">Колер таніравання</string>
     <string name="icons_tint_wallpaper">Са шпалер</string>

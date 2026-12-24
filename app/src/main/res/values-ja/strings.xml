@@ -114,6 +114,7 @@
     <string name="icons_appearance_dark">ダーク</string>
     <string name="icons_appearance_tinted">色付き</string>
     <string name="icons_appearance_auto">自動</string>
+    <string name="icons_appearance_light">Light</string>
     <string name="icons_tint_custom">カスタムアイコンにも適用</string>
     <string name="icons_section_tint">色合い</string>
     <string name="icons_tint_wallpaper">壁紙から選択</string>

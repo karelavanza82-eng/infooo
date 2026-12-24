@@ -118,6 +118,7 @@
     <string name="icons_appearance_dark">Ciemny</string>
     <string name="icons_appearance_tinted">Barwiony</string>
     <string name="icons_appearance_auto">Automatyczny</string>
+    <string name="icons_appearance_light">Light</string>
     <string name="icons_tint_custom">Zmieniaj styl własnych ikon</string>
     <string name="icons_section_tint">Kolor barwienia</string>
     <string name="icons_tint_wallpaper">Z tapety</string>

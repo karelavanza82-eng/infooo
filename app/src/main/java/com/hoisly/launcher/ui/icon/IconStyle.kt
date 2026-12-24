@@ -13,7 +13,9 @@ enum class IconAppearance {
     /** Monochrome glyphs in one tint color on a dark backdrop. */
     Tinted,
     /** [Default] in the light system theme, [Dark] in the dark one. */
-    Auto;
+    Auto,
+    /** Kotak ikon terang. */
+    Light;
 
     /** The appearance actually drawn: resolves [Auto] against the system night mode. */
     fun effective(nightMode: Boolean): IconAppearance = when (this) {
@@ -58,6 +60,8 @@ data class IconSpec(
     val edge: Boolean,
     /** Colour adjustment of icon-pack (APK) icons; part of the cache key. */
     val packColor: PackColor = PackColor.None,
+    /** Warna kotak ikon (logo tetap); null = warna asli. */
+    val tileColor: Int? = null,
 ) {
     /** Style of one icon: custom icons may opt out of Dark and Tinted. */
     fun styleFor(custom: Boolean): IconStyle = if (custom && !styleCustomIcons) IconStyle.Plain else style
@@ -65,7 +69,7 @@ data class IconSpec(
     /** Cache keys made for this spec end with one of these. */
     fun keySuffixes(): Set<String> = setOf(suffix(style), suffix(IconStyle.Plain))
 
-    internal fun suffix(style: IconStyle): String = "#$sizePx#$corner#${if (edge) "e" else ""}${style.key}${packColor.key}"
+    internal fun suffix(style: IconStyle): String = "#$sizePx#$corner#${if (edge) "e" else ""}${style.key}${packColor.key}${tileColor?.let { "k" + Integer.toHexString(it) }.orEmpty()}"
 }
 
 /**
@@ -127,7 +131,13 @@ fun SettingsState.iconSpec(baseSizePx: Int, nightMode: Boolean, wallpaper: Wallp
     // Keep their base render plain here to avoid double tinting; this includes pack artwork,
     // missing-pack fallbacks and user-selected custom icon images.
     val bitmapStyle = if (externalPack && iconAppearance.effective(nightMode) == IconAppearance.Tinted) IconStyle.Plain else style
-    return IconSpec((baseSizePx * iconScale).roundToInt(), iconCorner, bitmapStyle, tintCustomIcons, iconEdge, packColor)
+    val tileColor = when (iconAppearance.effective(nightMode)) {
+        IconAppearance.Light -> LIGHT_TILE_COLOR
+        IconAppearance.Dark -> DARK_TILE_COLOR
+        IconAppearance.Tinted -> (style as? IconStyle.Tinted)?.color
+        else -> null
+    }
+    return IconSpec((baseSizePx * iconScale).roundToInt(), iconCorner, bitmapStyle, tintCustomIcons, iconEdge, packColor, tileColor)
 }
 
 // region Tint color

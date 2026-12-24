@@ -188,8 +188,17 @@ class IconLoader(
     suspend fun load(app: AppInfo, sizePx: Int): ImageBitmap? = loadForPack(app, sizePx, iconPack)
 
     /** Like [load] for an explicit [pack], without selecting it: the icon pack picker previews with it. */
-    suspend fun loadForPack(app: AppInfo, sizePx: Int, pack: String?): ImageBitmap? {
-        val spec = spec ?: return null
+    suspend fun loadForPack(app: AppInfo, sizePx: Int, pack: String?): ImageBitmap? =
+        spec?.let { loadWith(app, sizePx, pack, it) }
+
+    /** Warna kotak yang sedang dipakai (snapshot state). */
+    val tileColor: Int? get() = spec?.tileColor
+
+    /** Contoh untuk tombol di panel warna: ikon [app] dengan kotak [color] (null = asli). */
+    suspend fun preview(app: AppInfo, sizePx: Int, color: Int?): ImageBitmap? =
+        spec?.let { loadWith(app, sizePx, iconPack, it.copy(style = IconStyle.Plain, tileColor = color)) }
+
+    private suspend fun loadWith(app: AppInfo, sizePx: Int, pack: String?, spec: IconSpec): ImageBitmap? {
         val stamp = customIcons[app.key]
         val key = keyFor(app, sizePx, spec, pack)
         cache.get(key)?.let { return it }
@@ -200,16 +209,18 @@ class IconLoader(
             // Parsed once per pack; a failure is not cached so the next draw tries again.
             val mapping = if (external) packMapping(pack!!) else null
             val mappingFailed = external && mapping == null
-            val own = { drawable: Drawable, sp: IconSpec -> render(drawable, sp, sizePx) }
-            val icon = stamp?.let { loadCustom(app, spec, sizePx) }
+            // Dengan warna kotak, ikon digambar apa adanya dulu lalu kotaknya diwarnai.
+            val draw = if (spec.tileColor != null) spec.copy(style = IconStyle.Plain) else spec
+            val own = { drawable: Drawable, sp: IconSpec -> render(drawable, sp.copy(tileColor = null), sizePx) }
+            val icon = stamp?.let { loadCustom(app, draw, sizePx) }
                 ?: when {
-                    external -> mapping?.let { loadThirdPartyIcon(it, pack!!, app, spec, sizePx) }
-                        ?: own(app.info.getIcon(density), spec)
+                    external -> mapping?.let { loadThirdPartyIcon(it, pack!!, app, draw, sizePx) }
+                        ?: own(app.info.getIcon(density), draw)
                     // Every app changes: those without pack art are redrawn from their own icon as the same single-colour
                     // glyph. No edge highlight here, or it would count as part of the glyph and spoil its size.
                     variant != null -> IosIconPack.load(resources, app.packageName, sizePx, variant)
-                        ?: IosIconPack.whiten(own(app.info.getIcon(density), spec.copy(style = IconStyle.Plain, edge = false)), variant)
-                    else -> IosIconPack.load(resources, app.packageName, sizePx) ?: own(app.info.getIcon(density), spec)
+                        ?: IosIconPack.whiten(own(app.info.getIcon(density), draw.copy(style = IconStyle.Plain, tileColor = null, edge = false)), variant)
+                    else -> IosIconPack.load(resources, app.packageName, sizePx) ?: own(app.info.getIcon(density), draw)
                 }
             // The colour adjustment covers EVERY icon while a third-party pack is selected: pack art, apps the pack
             // does not have (their own icon), and icons the user replaced one by one.
@@ -219,8 +230,11 @@ class IconLoader(
                     applyPackColor(src, spec.packColor).asImageBitmap()
                 }.getOrDefault(icon)
             } else icon
-            if (!mappingFailed && liveSuffixes.any(key::contains)) cache.put(key, result)
-            result
+            val colored = spec.tileColor?.takeIf { stamp == null || spec.styleCustomIcons }?.let { color ->
+                applyTile(result, color, spec, layered = app.packageName.contains("maps"), glyphOnly = stamp == null && variant != null)
+            } ?: result
+            if (!mappingFailed && liveSuffixes.any(key::contains)) cache.put(key, colored)
+            colored
         }
     }
 
@@ -415,8 +429,22 @@ class IconLoader(
     /** Renders any drawable into an icon-sized square bitmap in the current style. Also used for shortcut icons. */
     fun render(drawable: Drawable): ImageBitmap {
         val spec = spec ?: prefs.iconSpec(baseSizePx, nightMode, WallpaperTint(null)) ?: error("spec without wallpaper")
-        return render(drawable, spec, spec.sizePx)
+        val icon = render(drawable, if (spec.tileColor != null) spec.copy(style = IconStyle.Plain) else spec, spec.sizePx)
+        return spec.tileColor?.let { applyTile(icon, it, spec, layered = false, glyphOnly = false) } ?: icon
     }
+
+    private fun applyTile(icon: ImageBitmap, color: Int, spec: IconSpec, layered: Boolean, glyphOnly: Boolean): ImageBitmap =
+        runCatching {
+            val src = icon.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
+            // Luas bentuk ikon yang sedang dipakai (squircle sampai lingkaran).
+            val shape = createBitmap(src.width, src.height).apply { eraseColor(-1) }
+            maskToSquircle(shape, spec.corner)
+            val pixels = IntArray(shape.width * shape.height).also { shape.getPixels(it, 0, shape.width, 0, 0, shape.width, shape.height) }
+            shape.recycle()
+            val out = colorTile(src, color, layered, glyphOnly, pixels.count { (it ushr 24) >= 90 })
+            maskToSquircle(out, spec.corner)
+            out.asImageBitmap()
+        }.getOrDefault(icon)
 
     private fun render(drawable: Drawable, spec: IconSpec, s: Int): ImageBitmap {
         val bitmap = createBitmap(s, s)

@@ -115,6 +115,7 @@
     <string name="icons_appearance_dark">Dunkel</string>
     <string name="icons_appearance_tinted">Eingefärbt</string>
     <string name="icons_appearance_auto">Automatisch</string>
+    <string name="icons_appearance_light">Light</string>
     <string name="icons_tint_custom">Eigene Symbole umgestalten</string>
     <string name="icons_section_tint">Farbton</string>
     <string name="icons_tint_wallpaper">Aus Hintergrundbild</string>

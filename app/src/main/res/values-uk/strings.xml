@@ -118,6 +118,7 @@
     <string name="icons_appearance_dark">Темний</string>
     <string name="icons_appearance_tinted">Тонований</string>
     <string name="icons_appearance_auto">Автоматичний</string>
+    <string name="icons_appearance_light">Light</string>
     <string name="icons_tint_custom">Змінювати стиль власних піктограм</string>
     <string name="icons_section_tint">Колір тонування</string>
     <string name="icons_tint_wallpaper">Зі шпалер</string>

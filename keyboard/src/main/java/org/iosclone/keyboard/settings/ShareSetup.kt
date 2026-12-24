@@ -32,7 +32,7 @@ object ShareSetup {
     /** Settings a link may carry, with their type. Prefixes cover per-language layouts. */
     private val KEYS: Map<String, Char> = mapOf(
         "appearance_custom" to 'b', "appearance_preset" to 's', "appearance_key_tint" to 'i', "appearance_key_tint_strength" to 'f',
-        "appearance_panel_tint" to 'i', "appearance_panel_tint_strength" to 'f', "appearance_glass_keys" to 'b', "appearance_per_key" to 's',
+        "appearance_panel_tint" to 'i', "appearance_panel_tint_strength" to 'f', "appearance_glass_keys" to 'b', "liquid_glass" to 'b', "appearance_per_key" to 's',
         "glass_background" to 'b', "glass_tint" to 'i', "glass_tint_strength" to 'f', "glass_transparency" to 'f', "glass_blur" to 'b',
         "theme_mode" to 's', "blue_accents" to 'b', "animation_speed" to 's', "key_font" to 's', "key_press_animation" to 's',
         "key_popups_enabled" to 'b', "sound_enabled" to 'b', "sound_pack" to 's', "sound_volume" to 'f', "haptics_enabled" to 'b',

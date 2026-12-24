@@ -29,6 +29,7 @@ fun KeyboardThemeCard(indo: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val prefs = remember { KeyboardPreferences(context.applicationContext) }
     var mode by remember { mutableStateOf(prefs.themeMode) }
+    var liquid by remember { mutableStateOf(prefs.liquidGlass) }
     SettingsCard(modifier) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(
@@ -36,16 +37,18 @@ fun KeyboardThemeCard(indo: Boolean, modifier: Modifier = Modifier) {
                 color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
             )
             Text(
-                if (indo) "Ikuti sistem, selalu terang, atau selalu gelap" else "Follow the system, always light or always dark",
+                if (indo) "Sistem, terang, gelap, atau Liquid Glass bening" else "System, light, dark or clear Liquid Glass",
                 color = Color.White.copy(alpha = .68f), fontSize = 12.sp,
             )
             Spacer(Modifier.height(12.dp))
             SegmentedControl(
-                options = if (indo) listOf("Sistem", "Terang", "Gelap") else listOf("System", "Light", "Dark"),
-                selectedIndex = when (mode) { ThemeMode.SYSTEM -> 0; ThemeMode.LIGHT -> 1; ThemeMode.DARK -> 2 },
+                options = if (indo) listOf("Sistem", "Terang", "Gelap", "Liquid") else listOf("System", "Light", "Dark", "Liquid"),
+                selectedIndex = if (liquid) 3 else when (mode) { ThemeMode.SYSTEM -> 0; ThemeMode.LIGHT -> 1; ThemeMode.DARK -> 2 },
                 onSelect = { i ->
                     val m = when (i) { 1 -> ThemeMode.LIGHT; 2 -> ThemeMode.DARK; else -> ThemeMode.SYSTEM }
+                    liquid = i == 3
                     mode = m
+                    prefs.liquidGlass = liquid
                     prefs.themeMode = m
                 },
             )

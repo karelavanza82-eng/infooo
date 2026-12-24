@@ -114,4 +114,5 @@ private val IconAppearance.labelRes: Int
         IconAppearance.Dark -> R.string.icons_appearance_dark
         IconAppearance.Tinted -> R.string.icons_appearance_tinted
         IconAppearance.Auto -> R.string.icons_appearance_auto
+        IconAppearance.Light -> R.string.icons_appearance_light
     }

@@ -117,6 +117,7 @@
     <string name="icons_appearance_dark">Oscuro</string>
     <string name="icons_appearance_tinted">Teñido</string>
     <string name="icons_appearance_auto">Automático</string>
+    <string name="icons_appearance_light">Light</string>
     <string name="icons_tint_custom">Aplicar estilo a iconos personalizados</string>
     <string name="icons_section_tint">Color del tinte</string>
     <string name="icons_tint_wallpaper">Del fondo de pantalla</string>

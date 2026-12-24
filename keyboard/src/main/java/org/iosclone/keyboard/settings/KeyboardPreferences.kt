@@ -27,6 +27,10 @@ class KeyboardPreferences(context: Context) {
         }
     }
 
+    var liquidGlass: Boolean
+        get() = prefs.getBoolean("liquid_glass", false)
+        set(value) = prefs.edit().putBoolean("liquid_glass", value).apply()
+
     var themeMode: ThemeMode
         get() {
             val name = prefs.getString("theme_mode", ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name

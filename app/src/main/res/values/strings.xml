@@ -123,6 +123,7 @@
     <string name="icons_appearance_dark">Dark</string>
     <string name="icons_appearance_tinted">Tinted</string>
     <string name="icons_appearance_auto">Automatic</string>
+    <string name="icons_appearance_light">Light</string>
     <string name="icons_tint_custom">Restyle custom icons</string>
     <string name="icons_section_tint">Tint color</string>
     <string name="icons_tint_wallpaper">From wallpaper</string>

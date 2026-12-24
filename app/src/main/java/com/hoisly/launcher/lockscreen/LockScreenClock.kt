@@ -883,10 +883,14 @@ fun LockDate(
     // gap between date and clock is the same with or without stickers.
     val rowHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (fontSize.toDp().value * 1.25f).dp }
     androidx.compose.foundation.layout.Box(modifier.height(rowHeight), contentAlignment = androidx.compose.ui.Alignment.Center) {
-        Text(
+        androidx.compose.material3.Text(
             text,
             modifier = Modifier.wrapContentHeight(align = androidx.compose.ui.Alignment.CenterVertically, unbounded = true),
-            color = picked ?: defaultColor,
+            // Warna pilihan sendiri tidak ditimpa setelan "Warna teks Hoisly".
+            color = picked ?: defaultColor.let {
+                if (com.hoisly.launcher.ui.icon.LockInk.dark && it.red > 0.85f && it.green > 0.85f && it.blue > 0.85f)
+                    Color.Black.copy(alpha = it.alpha) else it
+            },
             style = TextStyle(
                 fontFamily = selectedFont, fontSize = fontSize, fontWeight = fontWeight, textAlign = TextAlign.Center,
                 lineHeight = fontSize * 1.2f,

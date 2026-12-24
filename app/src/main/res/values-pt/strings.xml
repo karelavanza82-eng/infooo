@@ -116,6 +116,7 @@
     <string name="icons_appearance_dark">Escuro</string>
     <string name="icons_appearance_tinted">Colorido</string>
     <string name="icons_appearance_auto">Automático</string>
+    <string name="icons_appearance_light">Light</string>
     <string name="icons_tint_custom">Aplicar estilo aos ícones personalizados</string>
     <string name="icons_section_tint">Cor</string>
     <string name="icons_tint_wallpaper">Do fundo</string>

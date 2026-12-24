@@ -117,6 +117,7 @@
     <string name="icons_appearance_dark">Тамно</string>
     <string name="icons_appearance_tinted">Обојено</string>
     <string name="icons_appearance_auto">Аутоматски</string>
+    <string name="icons_appearance_light">Light</string>
     <string name="icons_tint_custom">Промени стил прилагођених икона</string>
     <string name="icons_section_tint">Нијанса</string>
     <string name="icons_tint_wallpaper">Из позадине</string>

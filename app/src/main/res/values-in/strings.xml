@@ -121,6 +121,7 @@
     <string name="icons_appearance_dark">Gelap</string>
     <string name="icons_appearance_tinted">Berwarna</string>
     <string name="icons_appearance_auto">Otomatis</string>
+    <string name="icons_appearance_light">Terang</string>
     <string name="icons_tint_custom">Ubah gaya ikon khusus</string>
     <string name="icons_section_tint">Warna ikon</string>
     <string name="icons_tint_wallpaper">Dari wallpaper</string>

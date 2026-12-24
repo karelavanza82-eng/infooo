@@ -116,6 +116,7 @@
     <string name="icons_appearance_dark">Қараңғы</string>
     <string name="icons_appearance_tinted">Түстелген</string>
     <string name="icons_appearance_auto">Автоматты</string>
+    <string name="icons_appearance_light">Light</string>
     <string name="icons_tint_custom">Жеке белгішелер стилін де өзгерту</string>
     <string name="icons_section_tint">Реңк түсі</string>
     <string name="icons_tint_wallpaper">Тұсқағаздан алу</string>

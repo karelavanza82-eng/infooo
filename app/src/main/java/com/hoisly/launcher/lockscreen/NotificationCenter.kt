@@ -1075,7 +1075,10 @@ private fun NotificationCenterContent(
     val lockClock = remember(state.fraction >= 0.995f, sameClockAsLock) { if (sameClockAsLock) LockClockGeometry.load(context) else null }
     var clockFix by remember { mutableFloatStateOf(0f) }
     val fixDensity = LocalDensity.current
+    // Warna pilihan sendiri menang; yang bawaan (putih) jadi hitam, sama seperti Lock Screen.
     val ncClockColor = lockInk(LOCK_CLOCK_COLOR_ID) ?: lockClockTint(prefs.clockTint)
+        .let { if (com.hoisly.launcher.ui.icon.LockInk.dark && it == Color.White) Color.Black else it }
+    val ncClockSolid = if (ncClockColor == Color.Black) Color.Black else Color.Unspecified
     BoxWithConstraints(
         Modifier.fillMaxSize().pointerInput(canSpread) {
             if (!canSpread) return@pointerInput
@@ -1155,7 +1158,7 @@ private fun NotificationCenterContent(
                         tint = ncClockColor,
                         weight = prefs.clockWeight,
                         silver = lockPrefs.clockLook == "silver",
-                        solid = Color.Unspecified,
+                        solid = ncClockSolid,
                     )
                 } else {
                     // Same size, thickness and colour as the lock screen (edit mode there changes both).
@@ -1198,7 +1201,7 @@ private fun NotificationCenterContent(
                             // Saat ditarik: render ringan biar tidak patah-patah (sama seperti lockscreen).
                             lite = liveStretch != null || liveWeight != null,
                             silver = prefs.clockLook == "silver",
-                            solid = Color.Unspecified,
+                            solid = ncClockSolid,
                             klck = true,
                         )
                     }

@@ -45,6 +45,8 @@ internal fun IconColorCustomizePanel(
     settings: SettingsState,
     onUpdate: ((SettingsState) -> SettingsState) -> Unit,
     onDismiss: () -> Unit,
+    /** Aplikasi contoh di tombol (WhatsApp). */
+    sample: com.hoisly.launcher.data.AppInfo? = null,
 ) {
     var darkPanel by remember { mutableStateOf(false) }
     var textTab by remember { mutableStateOf(false) }
@@ -55,8 +57,9 @@ internal fun IconColorCustomizePanel(
     var shade by remember(settings.iconTintColor) { mutableFloatStateOf(hsv[2].coerceIn(0.08f, 1f)) }
     fun selectedColor(): Int = android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, 1f, shade.coerceIn(0.08f, 1f)))
     fun setTint(color: Int) {
+        val saturation = FloatArray(3).also { android.graphics.Color.colorToHSV(color, it) }[1]
         onUpdate { it.copy(iconAppearance = IconAppearance.Tinted, iconTintFromWallpaper = false,
-            iconTintColor = color, iconTintSaturation = 1f,
+            iconTintColor = color, iconTintSaturation = saturation,
             packTintColor = color, packTintAmount = 1f, packAuto = false, tintCustomIcons = true) }
     }
     com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -83,20 +86,18 @@ internal fun IconColorCustomizePanel(
                 Icon(Icons.Rounded.Edit, "Pilih warna", tint = ink, modifier = Modifier.size(26.dp).clickable { showPalette = !showPalette })
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                AppearanceTile("Terang", Icons.Rounded.LightMode, Color(0xFF328DE8), Color.White, ink,
-                    settings.iconAppearance == IconAppearance.Default) {
-                    onUpdate { it.copy(iconAppearance = IconAppearance.Default, packAuto = false, packTintAmount = 0f) }
+                AppearanceTile("Terang", sample, LIGHT_TILE_COLOR, ink, settings.iconAppearance == IconAppearance.Light) {
+                    onUpdate { it.copy(iconAppearance = IconAppearance.Light, packAuto = false, packTintAmount = 0f) }
                 }
-                AppearanceTile("Gelap", Icons.Rounded.DarkMode, Color(0xFF111113), Color.White, ink,
-                    settings.iconAppearance == IconAppearance.Dark) {
+                AppearanceTile("Gelap", sample, DARK_TILE_COLOR, ink, settings.iconAppearance == IconAppearance.Dark) {
                     onUpdate { it.copy(iconAppearance = IconAppearance.Dark, packAuto = false, packTintAmount = 0f) }
                 }
-                AppearanceTile("Bawaan", Icons.Rounded.RestartAlt, Color(0xFF8E8E93), Color.White, ink,
-                    settings.iconAppearance == IconAppearance.Default && !settings.packAuto) {
+                AppearanceTile("Bawaan", sample, null, ink, settings.iconAppearance == IconAppearance.Default) {
                     onUpdate { it.copy(iconAppearance = IconAppearance.Default, packAuto = false, packTintAmount = 0f) }
                 }
-                AppearanceTile("Berwarna", Icons.Rounded.Palette, Color(0xFF111113), Color(selectedColor()), ink,
-                    settings.iconAppearance == IconAppearance.Tinted) { setTint(selectedColor()) }
+                AppearanceTile("Berwarna", sample, selectedColor(), ink, settings.iconAppearance == IconAppearance.Tinted) {
+                    setTint(selectedColor())
+                }
             }
             HueSlider(hue, Color(selectedColor()), List(25) { Color.hsv(it * 15f, 1f, 1f) }) { nextHue ->
                 hue = nextHue
@@ -119,7 +120,7 @@ internal fun IconColorCustomizePanel(
         com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = { showPalette = false }) {
             Column(Modifier.fillMaxWidth().glassSurface(RoundedCornerShape(24.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Pilih warna ikon", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                val colors = listOf(0xFF071B49, 0xFF102B63, 0xFF111827, 0xFF202020, 0xFF4A1020, 0xFF5A2415, 0xFF24451F, 0xFF07534E, 0xFF163B62, 0xFF3B1768, 0xFF8A2630, 0xFFB3B3B8).map { it.toInt() }
+                val colors = listOf(0xFF071B49, 0xFF102B63, 0xFF111827, 0xFF202020, 0xFF4A1020, 0xFF5A2415, 0xFF24451F, 0xFF07534E, 0xFF163B62, 0xFF3B1768, 0xFF8A2630, 0xFFB3B3B8, 0xFFFFB3CF, 0xFFA8D4FF, 0xFFCDB8FF, 0xFFB8EBD0, 0xFFFFE3A3, 0xFFFFC9A8, 0xFFFFFFFF, 0xFF8E8E93).map { it.toInt() }
                 colors.chunked(4).forEach { line ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         line.forEach { color -> Box(Modifier.weight(1f).height(46.dp).clip(iosCorner(12.dp)).background(Color(color)).clickable {
@@ -133,10 +134,15 @@ internal fun IconColorCustomizePanel(
 }
 
 @Composable
-private fun AppearanceTile(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, bg: Color, glyph: Color, ink: Color, selected: Boolean, onClick: () -> Unit) {
+private fun AppearanceTile(label: String, sample: com.hoisly.launcher.data.AppInfo?, color: Int?, ink: Color, selected: Boolean, onClick: () -> Unit) {
+    val loader = LocalIconLoader.current
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { 62.dp.roundToPx() }
+    val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, sample?.key, color) {
+        value = sample?.let { loader.preview(it, px, color) }
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp).clickable(onClick = onClick)) {
-        Box(Modifier.size(62.dp).clip(iosCorner(15.dp)).background(bg), contentAlignment = Alignment.Center) {
-            Icon(icon, label, tint = glyph, modifier = Modifier.size(36.dp))
+        Box(Modifier.size(62.dp).clip(iosCorner(15.dp)).background(Color(color ?: 0xFF5C6B73.toInt())), contentAlignment = Alignment.Center) {
+            image?.let { androidx.compose.foundation.Image(it, label, Modifier.fillMaxSize()) }
             if (selected) Canvas(Modifier.fillMaxSize()) { drawRoundRect(Color.White, cornerRadius = CornerRadius(15.dp.toPx()), style = Stroke(2.dp.toPx())) }
         }
         Spacer(Modifier.height(6.dp))

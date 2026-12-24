@@ -515,7 +515,7 @@ class IOSKeyboardView @JvmOverloads constructor(
         } }
 
         // Liquid Glass sheen + rim on tinted / image keys
-        val glass = (t.glassKeys && !appearance.isStock) || (style != null && style.glass && (style.tint != null || style.imagePath != null))
+        val glass = (t.glassKeys && (!appearance.isStock || appearance.liquidGlass)) || (style != null && style.glass && (style.tint != null || style.imagePath != null))
         if (glass) drawGlass(canvas, b, radius, d)
 
         if (previewMode && highlightedKeyId != null && highlightedKeyId == KeyIds.idFor(key)) {

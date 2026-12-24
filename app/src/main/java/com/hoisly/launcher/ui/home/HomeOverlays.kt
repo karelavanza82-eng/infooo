@@ -88,6 +88,14 @@ internal fun HomeOverlays(
         onDismiss = { savePresetOpen = false },
     )
 
+    var iconColorsOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (iconColorsOpen) com.hoisly.launcher.ui.icon.IconColorCustomizePanel(
+        settings = LocalSettingsState.current,
+        onUpdate = { change -> vm.settings.update(change) },
+        onDismiss = { iconColorsOpen = false },
+        sample = visibleApps.firstOrNull { it.packageName == "com.whatsapp" } ?: visibleApps.firstOrNull(),
+    )
+
     AnimatedVisibility(
         visible = editMode,
         enter = fadeIn(Motion.fade()),
@@ -99,7 +107,7 @@ internal fun HomeOverlays(
         EditTopBar(
             onDone = vm::exitEditMode,
             onAddWidget = vm::openWidgetGallery,
-            onCustomize = {},
+            onCustomize = { iconColorsOpen = true; vm.exitEditMode() },
             onWallpapers = actions::openWallpaperPicker,
             onManageWidgets = vm::openWidgetManager,
             onRemoveEmptyPages = vm::removeEmptyPages,
