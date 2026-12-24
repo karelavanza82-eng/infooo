@@ -175,7 +175,6 @@ internal fun IconPackPicker(
         packs.sortBy { it.label.lowercase() }
         scanning = false
     }
-    val white = IosIconPack.Variant.White
     val style = LocalGlassStyle.current
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -188,30 +187,6 @@ internal fun IconPackPicker(
                     verticalArrangement = Arrangement.spacedBy(12.dp), flingBehavior = rememberIosFling()
                 ) {
                     item { PickerHeader() }
-                    item { SectionLabel("HOISLY") }
-                    item {
-                        PackCard(
-                            pack = white.id,
-                            title = white.title,
-                            subtitle = white.subtitle,
-                            badge = null,
-                            apps = apps,
-                            selected = IosIconPack.Variant.fromId(selected) == white,
-                            onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onSelect(white.id) },
-                        )
-                    }
-                    item {
-                        val frosted = IosIconPack.Variant.Frosted
-                        PackCard(
-                            pack = frosted.id,
-                            title = frosted.title,
-                            subtitle = frosted.subtitle,
-                            badge = null,
-                            apps = apps,
-                            selected = IosIconPack.Variant.fromId(selected) == frosted,
-                            onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onSelect(frosted.id) },
-                        )
-                    }
                     item { SectionLabel("TERPASANG DI HP") }
                     if (packs.isEmpty()) {
                         item {
@@ -243,7 +218,7 @@ internal fun IconPackPicker(
                     if (selected != null) {
                         item {
                             Text(
-                                "Pakai ikon asli aplikasi",
+                                "Pakai ikon bawaan Hoisly",
                                 color = Color.White,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,

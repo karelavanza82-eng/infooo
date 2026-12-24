@@ -113,7 +113,7 @@ fun LayoutData.syncedWith(apps: AppSnapshot, prefs: SettingsState): LayoutData {
 fun buildHomeLayout(layout: LayoutData, apps: List<AppInfo>, prefs: SettingsState): HomeState {
     val byKey = apps.associateBy { it.key }
     fun app(key: String): AppInfo? = byKey[key]?.let { app ->
-        prefs.customLabels[key]?.let(app::withLabel) ?: app
+        (prefs.customLabels[key] ?: DEFAULT_LABELS[app.packageName])?.let(app::withLabel) ?: app
     }
     fun resolve(item: HomeItem): HomeEntry? = when (item) {
         is AppItem -> app(item.appKey)?.let(::AppEntry)
@@ -135,3 +135,25 @@ private fun PageWidget.toEntry(): PageWidgetEntry = when (this) {
     is AppWidgetItem -> AppWidgetEntry(id, appWidgetId, provider, span)
     is WidgetStack -> WidgetStackEntry(id, size, items.map { it.toEntry() }, current)
 }
+
+/** Names shown until the user renames the app. */
+private val DEFAULT_LABELS: Map<String, String> = mapOf(
+        "com.google.android.apps.tachyon" to "FaceTime",
+        "com.whatsapp" to "FaceTime",
+        "com.google.android.gm" to "Email",
+        "com.samsung.android.email.provider" to "Email",
+        "com.android.email" to "Email",
+        "com.google.android.apps.photos" to "Photo",
+        "com.sec.android.gallery3d" to "Photo",
+        "com.miui.gallery" to "Photo",
+        "com.android.gallery3d" to "Photo",
+        "com.google.android.videos" to "TV",
+        "com.google.android.youtube" to "TV",
+        "com.sec.android.app.shealth" to "kesehatan",
+        "com.google.android.apps.fitness" to "kesehatan",
+        "com.mi.health" to "kesehatan",
+        "com.google.android.apps.walletnfcrel" to "Wallet",
+        "com.samsung.android.spay" to "Wallet",
+        "com.google.android.apps.tasks" to "pengingat",
+        "com.samsung.android.app.reminder" to "pengingat",
+)

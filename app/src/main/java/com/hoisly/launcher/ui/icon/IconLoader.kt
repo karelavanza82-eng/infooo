@@ -192,8 +192,8 @@ class IconLoader(
         cache.get(key)?.let { return it }
         return withContext(Dispatchers.IO) {
             val density = resources.displayMetrics.densityDpi
-            val variant = IosIconPack.Variant.fromId(pack)
-            val external = pack != null && variant == null
+            val variant = IosIconPack.Variant.fromId(pack)?.takeUnless { IosIconPack.staysColored(app.packageName) }
+            val external = pack != null && IosIconPack.Variant.fromId(pack) == null
             // Parsed once per pack; a failure is not cached so the next draw tries again.
             val mapping = if (external) packMapping(pack!!) else null
             val mappingFailed = external && mapping == null

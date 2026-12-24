@@ -27,3 +27,9 @@ SUDAH:
 BELUM:
 - Stutter: belum ada perubahan, perlu rekaman + FPS meter untuk cari sumbernya.
 - Sisa sudut (shape=, keyboard), haptic seragam, gesture back mengikuti jari.
+
+Layout bawaan baru (LayoutStore.kt, WidgetModel.kt): Jam Digital + Agenda, halaman 1 tetap 4x4, dock Telepon/Browser/Pesan/Pinterest. Belum di-build/dites. Wallpaper belum diganti.
+Ikon bawaan Liquid Glass + sebagian berwarna, dan nama bawaan (Email, Photo, dll). Belum di-build/dites. Ikon abu-abu dan wallpaper belum.
+Pilihan ikon Liquid Glass & Frosted dihapus; bawaan = ikon iOS berwarna. Belum di-build/dites.
+Ikon TV, Wallet, Pengingat ditanam dari screenshot. Belum di-build/dites.
+Wallpaper garis warna, widget Cuaca, ikon Pinterest & Kalender (statis) ditanam. Belum di-build/dites.

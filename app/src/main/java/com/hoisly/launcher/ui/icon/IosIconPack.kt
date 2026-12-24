@@ -112,9 +112,51 @@ object IosIconPack {
         "com.ss.android.ugc.trill" to R.drawable.ios26_com_ss_iphone_ugc_ame,
     )
 
+    /** Apps that stay in full colour while a glass look is selected, with the art they use. */
+    private val colored: Map<String, Int> = mapOf(
+        "com.pinterest" to R.drawable.hoisly_pinterest,
+        "com.google.android.calendar" to R.drawable.hoisly_calendar,
+        "com.samsung.android.calendar" to R.drawable.hoisly_calendar,
+        "com.android.calendar" to R.drawable.hoisly_calendar,
+        "com.google.android.apps.tasks" to R.drawable.hoisly_reminders,
+        "com.samsung.android.app.reminder" to R.drawable.hoisly_reminders,
+        "com.google.android.apps.tachyon" to R.drawable.ios26_com_apple_facetime,
+        "com.whatsapp" to R.drawable.ios26_com_apple_facetime,
+        "com.google.android.gm" to R.drawable.ios26_com_apple_mobilemail,
+        "com.samsung.android.email.provider" to R.drawable.ios26_com_apple_mobilemail,
+        "com.android.email" to R.drawable.ios26_com_apple_mobilemail,
+        "com.google.android.apps.photos" to R.drawable.ios26_com_apple_mobileslideshow,
+        "com.sec.android.gallery3d" to R.drawable.ios26_com_apple_mobileslideshow,
+        "com.miui.gallery" to R.drawable.ios26_com_apple_mobileslideshow,
+        "com.android.gallery3d" to R.drawable.ios26_com_apple_mobileslideshow,
+        "com.android.camera" to R.drawable.ios26_com_apple_camera,
+        "com.android.camera2" to R.drawable.ios26_com_apple_camera,
+        "com.google.android.GoogleCamera" to R.drawable.ios26_com_apple_camera,
+        "com.sec.android.app.camera" to R.drawable.ios26_com_apple_camera,
+        "com.mediatek.camera" to R.drawable.ios26_com_apple_camera,
+        "com.google.android.deskclock" to R.drawable.ios26_com_apple_mobiletimer,
+        "com.sec.android.app.clockpackage" to R.drawable.ios26_com_apple_mobiletimer,
+        "com.android.deskclock" to R.drawable.ios26_com_apple_mobiletimer,
+        "com.google.android.videos" to R.drawable.hoisly_tv,
+        "com.google.android.youtube" to R.drawable.hoisly_tv,
+        "com.sec.android.app.shealth" to R.drawable.ios26_com_apple_health,
+        "com.google.android.apps.fitness" to R.drawable.ios26_com_apple_health,
+        "com.mi.health" to R.drawable.ios26_com_apple_health,
+        "com.google.android.apps.walletnfcrel" to R.drawable.hoisly_wallet,
+        "com.samsung.android.spay" to R.drawable.hoisly_wallet,
+        "com.android.chrome" to R.drawable.ios26_com_apple_mobilesafari,
+        "com.sec.android.app.sbrowser" to R.drawable.ios26_com_apple_mobilesafari,
+        "com.mi.globalbrowser" to R.drawable.ios26_com_apple_mobilesafari,
+        "com.google.android.apps.messaging" to R.drawable.ios26_com_apple_mobilesms,
+        "com.samsung.android.messaging" to R.drawable.ios26_com_apple_mobilesms,
+        "com.android.mms" to R.drawable.ios26_com_apple_mobilesms,
+    )
+
+    fun staysColored(packageName: String): Boolean = packageName in colored || packageName in setOf("com.pinterest", "com.google.android.apps.tasks", "com.samsung.android.app.reminder")
+
     /** The pack's drawable for [packageName], or `null` if the pack has no icon for it. */
     @DrawableRes
-    fun drawableFor(packageName: String): Int? = byPackage[packageName]
+    fun drawableFor(packageName: String): Int? = colored[packageName] ?: byPackage[packageName]
 
     /** Everyday apps in the order an iPhone shows them first; others follow alphabetically. */
     private val homeOrder: List<String> = listOf(

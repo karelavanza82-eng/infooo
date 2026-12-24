@@ -348,7 +348,8 @@ class LauncherSettings private constructor(context: Context) {
         folderStyle = readAreaStyle(IconArea.Folder),
         folders = FolderPreferences.fromStored(prefs.all),
         iconAppearance = IconAppearance.fromStored(prefs.getString(KEY_ICON_APPEARANCE, null)),
-        iconPackPackage = prefs.getString(KEY_ICON_PACK, null),
+        // The bundled glass looks were removed: a saved "hoisly:" id means the default icons.
+        iconPackPackage = prefs.getString(KEY_ICON_PACK, null)?.takeUnless { it.startsWith("hoisly:") },
         iconTintFromWallpaper = prefs.getBoolean(KEY_ICON_TINT_WALLPAPER, Defaults.iconTintFromWallpaper),
         iconTintColor = prefs.getInt(KEY_ICON_TINT_COLOR, Defaults.iconTintColor),
         iconTintSaturation = prefs.getFloat(KEY_ICON_TINT_SATURATION, Defaults.iconTintSaturation),

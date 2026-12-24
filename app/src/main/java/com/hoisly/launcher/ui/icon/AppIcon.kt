@@ -86,7 +86,7 @@ fun AppIconImage(
     val label = if (count > 0) pluralStringResource(R.plurals.icon_badge_description, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), app.label, count) else app.label
     // The White Glass pack draws icons as a see-through tile with a single white glyph: the
     // glass shader of the home screen is drawn under the bitmap, so the wallpaper refracts through.
-    val packVariant = loader.packVariant
+    val packVariant = loader.packVariant?.takeUnless { IosIconPack.staysColored(app.packageName) }
     val liquid = packVariant == IosIconPack.Variant.White
     // Hoisly 2: frosted (blurred) tile tinted with the wallpaper's colour, the glyph stays one white colour.
     val frosted = packVariant == IosIconPack.Variant.Frosted

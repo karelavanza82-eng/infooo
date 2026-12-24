@@ -3,7 +3,6 @@ package com.hoisly.launcher.data
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.provider.MediaStore
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import com.hoisly.launcher.R
@@ -31,18 +30,23 @@ class LayoutStore(private val context: Context) {
         LauncherSettings.legacyGridRows(context)?.let { GridSpec.home(GridSpec.LEGACY_COLUMNS, it) } ?: GridSpec.Default
 
     /**
-     * First-launch layout, like an iPhone: Weather and Calendar widgets on top, then the apps
-     * with an everyday role (calendar, photos, camera, clock, mail, notes, settings...) first
-     * and the rest alphabetically, and a dock of phone, browser, messages and camera.
+     * First-launch layout, like an iPhone: digital clock and agenda widgets on top, a fixed
+     * first page, the other apps after it, and a dock of phone, browser, messages and Pinterest.
      * Respects a dock saved by older versions.
      */
     fun initialLayout(apps: List<AppInfo>): LayoutData {
         val dockKeys = legacyDockKeys() ?: defaultDock(apps)
         val dock = dockKeys.filter { key -> apps.any { it.key == key } }.take(DEFAULT_DOCK_CAPACITY)
-        // sortedBy is stable: apps of the same rank keep the alphabetical order they come in.
-        val ordered = apps.filter { it.key !in dock }.sortedBy { IosIconPack.homeRank(it.packageName) }
-        val page: List<HomeItem> = DEFAULT_HOME_WIDGETS + ordered.map { AppItem(it.key) }
-        return LayoutData(pages = listOf(page), dock = dock.map(::AppItem), grid = legacyGrid()).normalized()
+        // Page 1 is fixed (4 x 4 under the widgets); every other app starts on page 2.
+        val free = apps.filter { it.key !in dock }.toMutableList()
+        val first = HOME_SLOTS.mapNotNull { candidates ->
+            candidates.firstNotNullOfOrNull { pkg -> free.firstOrNull { it.packageName == pkg } }?.also { free.remove(it) }
+        }
+        val rest = free.sortedBy { IosIconPack.homeRank(it.packageName) }
+        val page1: List<HomeItem> = DEFAULT_HOME_WIDGETS + first.map { AppItem(it.key) }
+        val page2: List<HomeItem> = rest.map { AppItem(it.key) }
+        val pages = if (page2.isEmpty()) listOf(page1) else listOf(page1, page2)
+        return LayoutData(pages = pages, dock = dock.map(::AppItem), grid = legacyGrid()).normalized()
     }
 
     /** Dock saved by v0.1 in SharedPreferences, migrated once into the layout file. */
@@ -60,18 +64,14 @@ class LayoutStore(private val context: Context) {
                 ?: pm.queryIntentActivities(intent, 0).firstOrNull()?.activityInfo?.packageName
             return apps.firstOrNull { it.packageName == pkg }?.key
         }
-        // Phone, browser (Safari's place), Messages, then Music, like the reference dock.
+        // Phone, browser (Safari's place), Messages, then Pinterest.
         val first = listOf(
             Intent(Intent.ACTION_DIAL),
             Intent(Intent.ACTION_VIEW, "https://example.com".toUri()),
             Intent(Intent.ACTION_SENDTO, "smsto:".toUri()),
         ).mapNotNull(::keyFor)
-        // Spotify stays on the home grid (as in the reference); the dock takes another player.
-        val music = DOCK_MUSIC_PACKAGES.firstNotNullOfOrNull { pkg -> apps.firstOrNull { it.packageName == pkg }?.key }
-            ?: keyFor(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC))
-                ?.takeUnless { key -> apps.firstOrNull { it.key == key }?.packageName == SPOTIFY }
-            ?: keyFor(Intent(MediaStore.ACTION_IMAGE_CAPTURE))
-        return (first + listOfNotNull(music)).distinct()
+        val pinterest = apps.firstOrNull { it.packageName == "com.pinterest" }?.key
+        return (first + listOfNotNull(pinterest)).distinct()
     }
 
     /**
@@ -86,10 +86,29 @@ class LayoutStore(private val context: Context) {
 
     companion object {
         private const val FILE_NAME = "layout.json"
-        private const val SPOTIFY = "com.spotify.music"
-        private val DOCK_MUSIC_PACKAGES = listOf(
-            "com.apple.android.music", "com.sec.android.app.music", "com.miui.player",
-            "com.google.android.apps.youtube.music", "com.android.music", "com.google.android.music",
+
+        /** First page in reading order; each slot takes the first installed candidate. */
+        private val HOME_SLOTS: List<List<String>> = listOf(
+            // FaceTime, Email, Photo, Kamera
+            listOf("com.google.android.apps.tachyon", "com.whatsapp"),
+            listOf("com.google.android.gm", "com.samsung.android.email.provider", "com.android.email"),
+            listOf("com.google.android.apps.photos", "com.sec.android.gallery3d", "com.miui.gallery", "com.android.gallery3d"),
+            listOf("com.android.camera", "com.android.camera2", "com.google.android.GoogleCamera", "com.sec.android.app.camera", "com.mediatek.camera"),
+            // Kalender, Jam, Catatan, Maps
+            listOf("com.google.android.calendar", "com.samsung.android.calendar", "com.android.calendar"),
+            listOf("com.google.android.deskclock", "com.sec.android.app.clockpackage", "com.android.deskclock"),
+            listOf("com.google.android.keep", "com.samsung.android.app.notes", "com.miui.notes"),
+            listOf("com.google.android.apps.maps"),
+            // Kalkulator, TV, Pengaturan, App Store
+            listOf("com.google.android.calculator", "com.sec.android.app.popupcalculator", "com.miui.calculator", "com.android.calculator2"),
+            listOf("com.google.android.videos", "com.google.android.youtube"),
+            listOf("com.android.settings"),
+            listOf("com.android.vending"),
+            // Kesehatan, Wallet, Pengingat, Cuaca
+            listOf("com.sec.android.app.shealth", "com.google.android.apps.fitness", "com.mi.health"),
+            listOf("com.google.android.apps.walletnfcrel", "com.samsung.android.spay"),
+            listOf("com.google.android.apps.tasks", "com.samsung.android.app.reminder"),
+            listOf("com.sec.android.daemonapp", "com.miui.weather2", "com.google.android.apps.weather", "com.coloros.weather2"),
         )
 
         /** Whether a Home Screen layout was ever saved on this install. */
