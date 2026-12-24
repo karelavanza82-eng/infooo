@@ -1,5 +1,7 @@
 package com.hoisly.launcher.ui.home
 
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import android.graphics.BitmapShader
 import android.graphics.Paint as AndroidPaint
 import android.graphics.RectF
@@ -81,7 +83,7 @@ object AppMotion {
 
     /** IosLaunchAnimator spring: omega = 17 rad/s (stiffness 289). Opening bounces (zeta 0.78), closing is critically damped. */
     private const val FLAGSHIP_OMEGA = 17f
-    private const val FLAGSHIP_OPEN_ZETA = 0.78f
+    private const val FLAGSHIP_OPEN_ZETA = 0.82f
     private const val FLAGSHIP_CLOSE_ZETA = 1f
     private const val FLAGSHIP_SETTLE_SEC = 0.6f
 
@@ -131,7 +133,7 @@ object AppMotion {
     // ---- Flagship helpers (pure functions of g, unit-tested) -------------------------------------------------
 
     /** Scrim over the home: black, 22 % at full screen (MorphWindowView.onDraw). */
-    internal fun flagshipScrimAlpha(g: Float): Float = 0.22f * g.coerceIn(0f, 1f)
+    internal fun flagshipScrimAlpha(g: Float): Float = 0.6f * g.coerceIn(0f, 1f)
 
     /** The corner starts as a very round 0.28 x icon width and grows quickly to the screen corner (q^0.55). */
     internal fun flagshipCornerT(g: Float): Float = Math.pow(g.coerceIn(0f, 1f).toDouble(), 0.55).toFloat()
@@ -140,7 +142,7 @@ object AppMotion {
     internal fun flagshipPreviewAlpha(g: Float): Float = ((g - 0.04f) / 0.32f).coerceIn(0f, 1f)
 
     /** The icon (stretched to the window) fades out over the first 20 % of g. */
-    internal fun flagshipIconAlpha(g: Float): Float = 1f - (g / 0.2f).coerceIn(0f, 1f)
+    internal fun flagshipIconAlpha(g: Float): Float = 1f - (g / 0.33f).coerceIn(0f, 1f)
 }
 
 /**
@@ -174,8 +176,12 @@ internal fun smoothStep(x: Float): Float {
 }
 
 /** Reused by every picture drawn here so nothing is allocated while drawing (UI thread only). */
+private const val FLAGSHIP_TAPER = 0.15f
+
+/** Reused scratch objects. */
 private object FlagshipScratch {
     val rect = RectF()
+    val path = Path()
     val paint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG or AndroidPaint.FILTER_BITMAP_FLAG)
 }
 
@@ -263,7 +269,6 @@ private fun DrawScope.drawFlagship(
     val g = progress.coerceIn(AppMotion.FLAGSHIP_G_MIN, AppMotion.FLAGSHIP_G_MAX)
     val q = g.coerceIn(0f, 1f)
 
-    // Scrim: the home gets a little darker (0.22 at full screen).
     val scrim = AppMotion.flagshipScrimAlpha(q)
     if (scrim > 0f) drawRect(Color.Black.copy(alpha = scrim))
 
@@ -273,30 +278,49 @@ private fun DrawScope.drawFlagship(
     val fullW = lerp(sw, sh, swap)
     val fullH = lerp(sh, sw, swap)
 
-    // Curved path: each axis has its own tempo. Past g = 1 they all follow g again (the bounce).
-    // Opening: x leads, height lags. Closing: y and width go back first, x follows.
-    val gx = if (g < 1f) 1f - Math.pow(1.0 - g, 1.6).toFloat() else g
-    fun bent(k: Double): Float = if (g < 1f) Math.pow(g.toDouble(), k).toFloat() else g
-    val w = lerp(w0, fullW, bent(if (closing) 1.3 else 0.95)).coerceAtLeast(1f)
-    val h = lerp(h0, fullH, bent(if (closing) 1.0 else 1.2)).coerceAtLeast(1f)
-    val cx = lerp(icx, sw / 2f, gx)
-    val cy = lerp(icy, sh / 2f, bent(if (closing) 1.5 else 1.25))
-    val left = cx - w / 2f
-    val top = cy - h / 2f
+    // Height and y lag a little behind width and x, so the card stretches like liquid.
+    val gh = if (g < 1f) Math.pow(q.toDouble(), 1.2).toFloat() else g
+    val w = lerp(w0, fullW, g).coerceAtLeast(1f)
+    val h = lerp(h0, fullH, gh).coerceAtLeast(1f)
+    val left = lerp(icx - w0 / 2f, (sw - fullW) / 2f, g)
+    val top = lerp(icy - h0 / 2f, (sh - fullH) / 2f, gh)
 
-    val cornerFull = Motion.APP_WINDOW_CORNER_DP * density
-    val corner = lerp(0.28f * w0, cornerFull, AppMotion.flagshipCornerT(q)).coerceAtMost(minOf(w, h) / 2f)
+    // Liquid shape: the edge that faces the icon is narrower, the sides bulge. Zero at both ends.
+    val bend = kotlin.math.sin(Math.PI * q).toFloat()
+    val inset = w * FLAGSHIP_TAPER * bend / 2f
+    val topNarrow = icy < sh / 2f
+    val t = if (topNarrow) inset else 0f
+    val b = if (topNarrow) 0f else inset
+    val r = (lerp(0.23f * w0, Motion.APP_WINDOW_CORNER_DP * density, q) + 0.1f * w * bend)
+        .coerceAtMost(minOf(w, h) / 2.4f)
+    val x1 = left + w
+    val y1 = top + h
+    val bulge = (t + b) * 0.04f
+    val shape = FlagshipScratch.path.apply {
+        reset()
+        moveTo(left + t + r, top)
+        lineTo(x1 - t - r, top)
+        quadraticTo(x1 - t, top, x1 - t * 0.8f, top + r)
+        quadraticTo(x1 + bulge, top + h / 2f, x1 - b * 0.8f, y1 - r)
+        quadraticTo(x1 - b, y1, x1 - b - r, y1)
+        lineTo(left + b + r, y1)
+        quadraticTo(left + b, y1, left + b * 0.8f, y1 - r)
+        quadraticTo(left - bulge, top + h / 2f, left + t * 0.8f, top + r)
+        quadraticTo(left + t, top, left + t + r, top)
+        close()
+    }
 
-    rotate(turn, Offset(cx, cy)) {
-        drawRoundRect(color, Offset(left, top), Size(w, h), CornerRadius(corner))
-        if (snapshot != null) {
-            val a = AppMotion.flagshipPreviewAlpha(q)
-            if (a > 0f) drawBitmapRounded(snapshot, left, top, w, h, corner, a)
-        }
-        if (icon != null) {
-            val a = AppMotion.flagshipIconAlpha(q)
-            // The icon is stretched over the whole window, like MorphWindowView does, and dissolves quickly.
-            if (a > 0f) drawBitmapRounded(icon, left, top, w, h, corner, a)
+    rotate(turn, Offset(left + w / 2f, top + h / 2f)) {
+        clipPath(shape) {
+            drawRect(color, Offset(left - w * 0.05f, top), Size(w * 1.1f, h))
+            if (snapshot != null) {
+                val a = AppMotion.flagshipPreviewAlpha(q)
+                if (a > 0f) drawBitmapRounded(snapshot, left, top, w, h, 0f, a)
+            }
+            if (icon != null) {
+                val a = AppMotion.flagshipIconAlpha(q)
+                if (a > 0f) drawBitmapRounded(icon, left, top, w, h, 0f, a)
+            }
         }
     }
 }

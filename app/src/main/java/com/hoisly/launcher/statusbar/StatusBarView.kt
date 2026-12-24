@@ -1393,6 +1393,7 @@ class StatusBarView(context: Context) : View(context) {
 
     private fun drawWifi(canvas: Canvas, left: Float, cy: Float, level: Int) {
         if (prefs.wifiStyle == 1) drawWifiIos(canvas, left + u(Metrics.WIFI_W) / 2f, cy, level)
+        else if (prefs.wifiStyle == 2) drawWifiLiquid(canvas, left + u(Metrics.WIFI_W) / 2f, cy, level)
         else drawWifiGlyph(canvas, left, cy, level)
     }
 
@@ -1430,6 +1431,46 @@ class StatusBarView(context: Context) : View(context) {
             shapePaint.color = if (level >= i + 1) color else dim
             wifiRect.set(cx - mid, apexY - mid, cx + mid, apexY + mid)
             canvas.drawArc(wifiRect, start, sweep, false, shapePaint)
+        }
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.strokeCap = Paint.Cap.BUTT
+        shapePaint.strokeJoin = Paint.Join.MITER
+        shapePaint.strokeWidth = 0f
+    }
+
+    /** "Hiosly 3" Wi-Fi, measured from the reference video: thick wide arcs (47 degrees), narrow gaps, small wedge. */
+    private fun drawWifiLiquid(canvas: Canvas, cx: Float, cy: Float, level: Int) {
+        val apexY = cy + u(Metrics.WIFI_H) / 2f
+        val stroke = u(8.2f)
+        val gap = u(3.8f)
+        val wedgeR = u(10f)
+        val soften = u(2.4f)
+        val dim = ColorUtils.setAlphaComponent(color, Metrics.INACTIVE_ALPHA)
+        val start = 270f - 47f
+        val sweep = 94f
+
+        val r = wedgeR - soften / 2f
+        wifiRect.set(cx - r, apexY - r, cx + r, apexY + r)
+        wifiPath.reset()
+        wifiPath.moveTo(cx, apexY)
+        wifiPath.arcTo(wifiRect, start, sweep, false)
+        wifiPath.close()
+        shapePaint.style = Paint.Style.FILL_AND_STROKE
+        shapePaint.strokeWidth = soften
+        shapePaint.strokeJoin = Paint.Join.ROUND
+        shapePaint.color = if (level >= 1) color else dim
+        canvas.drawPath(wifiPath, shapePaint)
+
+        shapePaint.style = Paint.Style.STROKE
+        shapePaint.strokeCap = Paint.Cap.ROUND
+        shapePaint.strokeWidth = stroke
+        for (i in 1..2) {
+            val mid = wedgeR + gap * i + stroke * (i - 0.5f)
+            shapePaint.color = if (level >= i + 1) color else dim
+            wifiRect.set(cx - mid, apexY - mid, cx + mid, apexY + mid)
+            // Round caps add to the arc, so trim the sweep to keep the measured width.
+            val cap = Math.toDegrees((stroke / 2f / mid).toDouble()).toFloat() * 0.6f
+            canvas.drawArc(wifiRect, start + cap, sweep - cap * 2f, false, shapePaint)
         }
         shapePaint.style = Paint.Style.FILL
         shapePaint.strokeCap = Paint.Cap.BUTT

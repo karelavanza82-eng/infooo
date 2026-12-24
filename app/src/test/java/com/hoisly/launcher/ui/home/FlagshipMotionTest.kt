@@ -35,9 +35,9 @@ class FlagshipMotionTest {
     @Test
     fun windowHelpersMatchTheMorphView() {
         assertEquals(0f, AppMotion.flagshipScrimAlpha(0f), 1e-6f)
-        assertEquals(0.22f, AppMotion.flagshipScrimAlpha(1f), 1e-6f)
+        assertEquals(0.6f, AppMotion.flagshipScrimAlpha(1f), 1e-6f)
         assertEquals(1f, AppMotion.flagshipIconAlpha(0f), 1e-6f)
-        assertEquals(0f, AppMotion.flagshipIconAlpha(0.2f), 1e-6f)
+        assertEquals(0f, AppMotion.flagshipIconAlpha(0.33f), 1e-6f)
         assertEquals(0f, AppMotion.flagshipPreviewAlpha(0.04f), 1e-6f)
         assertEquals(1f, AppMotion.flagshipPreviewAlpha(0.36f), 1e-6f)
     }
