@@ -67,6 +67,8 @@ data class ControlCenterPreferences(
     val recentsZoneWidth: Float = 72f,
     val recentsZoneHeight: Float = 36f,
     val recentsShowZone: Boolean = false,
+    /** Gap between the swipe area and the bottom of the screen, in dp. */
+    val recentsZoneBottom: Float = 48f,
 ) {
     companion object {
         const val DEFAULT_DIM = 0.10f
@@ -112,8 +114,9 @@ data class ControlCenterPreferences(
                 recentsSwitcher = p.getBoolean("recents_switcher", true),
                 controlCenterEnabled = p.getBoolean("cc_enabled", true),
                 handleEnabled = false, // the Control Center strip was removed: swipe only
-                recentsZoneWidth = p.getFloat("recents_zone_w", 72f).coerceIn(48f, 200f),
-                recentsZoneHeight = p.getFloat("recents_zone_h", 36f).coerceIn(20f, 80f),
+                recentsZoneWidth = p.getFloat("recents_zone_w", 72f).coerceIn(48f, 400f),
+                recentsZoneBottom = p.getFloat("recents_zone_bottom", 48f).coerceIn(0f, 200f),
+                recentsZoneHeight = p.getFloat("recents_zone_h", 36f).coerceIn(20f, 240f),
                 recentsShowZone = p.getBoolean("recents_zone_show", false),
                 disableStripsInLandscape = p.getBoolean("strips_disable_landscape", true),
                 handleFree = p.getBoolean("handle_free", false),
@@ -168,6 +171,7 @@ data class ControlCenterPreferences(
                 .putFloat("handle_alpha", next.handleAlpha)
                 .putFloat("recents_zone_w", next.recentsZoneWidth)
                 .putFloat("recents_zone_h", next.recentsZoneHeight)
+                .putFloat("recents_zone_bottom", next.recentsZoneBottom)
                 .putBoolean("recents_zone_show", next.recentsShowZone)
                 .putFloat("handle_length", next.handleLength)
                 .putString("layout", next.layout.name)

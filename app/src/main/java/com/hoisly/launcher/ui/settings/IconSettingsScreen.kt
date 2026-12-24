@@ -149,7 +149,7 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
                 })
             }
         }
-        item { SectionHeader("WARNA NAMA APLIKASI") }
+        item { SectionHeader("WARNA TEKS HOISLY") }
         item {
             val context = androidx.compose.ui.platform.LocalContext.current
             SettingsCard {

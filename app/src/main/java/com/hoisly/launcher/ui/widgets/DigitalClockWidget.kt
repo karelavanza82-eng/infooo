@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
+import com.hoisly.launcher.ui.theme.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -234,7 +234,7 @@ private fun DrawScope.drawClock(measurer: TextMeasurer, ink: Color, code: String
     val h = size.height
     val w = size.width
     var digitHeight = h * if (w > h * 1.4f) 0.44f else DIGIT_HEIGHT
-    fun measure() = measurer.measure(time, TextStyle(fontFamily = TimeFont, fontWeight = FontWeight.Bold, fontSize = (digitHeight / DIGIT_EM).toSp(), color = ink))
+    fun measure() = measurer.measure(time, TextStyle(fontFamily = TimeFont, fontWeight = FontWeight.Bold, fontSize = (digitHeight / DIGIT_EM).toSp(), color = com.hoisly.launcher.ui.icon.LabelColor.apply(ink)))
     var layout = measure()
     val maxWidth = w * 0.68f
     if (layout.size.width > maxWidth) {
@@ -244,7 +244,7 @@ private fun DrawScope.drawClock(measurer: TextMeasurer, ink: Color, code: String
     val baseline = h * 0.5f + DIGIT_MIDDLE_EM * digitHeight / DIGIT_EM
     drawText(layout, topLeft = Offset(center.x - layout.size.width / 2f, baseline - layout.firstBaseline))
     if (code != null) {
-        val label = measurer.measure(code, TextStyle(fontFamily = LabelFont, fontWeight = FontWeight.Bold, fontSize = (h * 0.074f).toSp(), letterSpacing = (h * 0.006f).toSp(), color = ink.copy(alpha = LABEL_ALPHA)))
+        val label = measurer.measure(code, TextStyle(fontFamily = LabelFont, fontWeight = FontWeight.Bold, fontSize = (h * 0.074f).toSp(), letterSpacing = (h * 0.006f).toSp(), color = com.hoisly.launcher.ui.icon.LabelColor.apply(ink.copy(alpha = LABEL_ALPHA))))
         drawText(label, topLeft = Offset(center.x - label.size.width / 2f, h * 0.5f - digitHeight / 2f - label.size.height * 1.25f))
     }
 }

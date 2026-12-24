@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
+import com.hoisly.launcher.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
@@ -168,7 +168,7 @@ private fun DrawScope.drawNumerals(radius: Float, measurer: TextMeasurer, style:
     val fontSize = (radius * 0.22f).toSp()
     for (hour in 1..12) {
         val angle = Math.toRadians(hour * 30.0 - 90)
-        val layout = measurer.measure(hour.toString(), style.copy(fontSize = fontSize))
+        val layout = measurer.measure(hour.toString(), style.copy(fontSize = fontSize, color = com.hoisly.launcher.ui.icon.LabelColor.apply(style.color)))
         val r = radius * 0.7f
         val x = center.x + (r * cos(angle)).toFloat() - layout.size.width / 2f
         val y = center.y + (r * sin(angle)).toFloat() - layout.size.height / 2f

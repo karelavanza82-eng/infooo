@@ -44,7 +44,8 @@ private fun effectiveTextColor(color: Color, style: TextStyle, customizable: Boo
         style.color != Color.Unspecified -> style.color
         else -> LocalContentColor.current
     }
-    return resolveIslandTextColor(original, LocalTextOverride.current.takeIf { customizable })
+    val global = Color.White.takeIf { com.hoisly.launcher.ui.icon.LabelColor.mode == com.hoisly.launcher.ui.icon.LabelColor.WHITE }
+    return resolveIslandTextColor(original, (LocalTextOverride.current ?: global).takeIf { customizable })
 }
 
 /** Island-only equivalent of Material Text, shared by the renderer and its live previews. */

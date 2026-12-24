@@ -455,7 +455,7 @@ class StatusBarView(context: Context) : View(context) {
     }
 
     private fun drawLeft(canvas: Canvas, x: Float, cy: Float, m: Float) {
-        clockPaint.color = color
+        clockPaint.color = com.hoisly.launcher.ui.icon.LabelColor.applyArgb(color)
         clockPaint.textSize = cdp(Metrics.CLOCK_TEXT)
         clockPaint.getTextBounds("0", 0, 1, bounds)
         val pill = servicePill()
@@ -748,7 +748,7 @@ class StatusBarView(context: Context) : View(context) {
 
         // ---- 4G/5G label (normal: left of Wi-Fi; Duo: on the left edge)
         if (showLabel) {
-            netPaint.color = if (m > 0f && m < 1f) crossColor else color
+            netPaint.color = com.hoisly.launcher.ui.icon.LabelColor.applyArgb(if (m > 0f && m < 1f) crossColor else color)
             netPaint.textSize = u(Metrics.NET_TEXT) * labelScale
             netPaint.typeface = font(600)
             netPaint.getTextBounds("5", 0, 1, bounds)
@@ -1001,7 +1001,7 @@ class StatusBarView(context: Context) : View(context) {
         val d = density * prefs.scale
         val cy = height / 2f + prefs.verticalOffset * density
         val pad = prefs.sidePadding * density
-        netPaint.color = color
+        netPaint.color = com.hoisly.launcher.ui.icon.LabelColor.applyArgb(color)
         netPaint.textSize = 12f * d
         netPaint.typeface = font(500)
         netPaint.getTextBounds("0", 0, 1, bounds)
@@ -1089,7 +1089,7 @@ class StatusBarView(context: Context) : View(context) {
         // Same clock font and size, white on the coloured capsule.
         clockPaint.color = Color.WHITE
         canvas.drawText(state.time, left + pillPad(), cy + bounds.height() / 2f, clockPaint)
-        clockPaint.color = color
+        clockPaint.color = com.hoisly.launcher.ui.icon.LabelColor.applyArgb(color)
         shapePaint.color = color
     }
 

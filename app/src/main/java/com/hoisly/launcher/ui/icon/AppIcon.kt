@@ -2,7 +2,7 @@ package com.hoisly.launcher.ui.icon
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
+import com.hoisly.launcher.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -149,7 +149,7 @@ private val PressedDim = ColorFilter.tint(Color.Black.copy(alpha = 0.3f), BlendM
 @Composable
 fun IconLabel(text: String, scale: Float = LocalSettingsState.current.labelScale, onWallpaper: Boolean = false) {
     val style = iconLabelStyle(scale)
-    val dark = onWallpaper && LabelColor.dark
+    val dark = LabelColor.mode == LabelColor.BLACK || (onWallpaper && LabelColor.dark)
     Text(
         text = text,
         style = if (dark) style.copy(color = Color.Black, shadow = Shadow(Color.White.copy(alpha = 0.35f), Offset(0f, 1f), 4f)) else style,

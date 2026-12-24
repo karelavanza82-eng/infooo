@@ -51,7 +51,7 @@ object CcPresets {
      * Copied from the iOS 26 reference photo:
      *  - top: the connectivity block (airplane, hotspot, big Wi-Fi + four small buttons) next to Now Playing
      *  - rotation lock + screen mirroring, the Focus pill, and the brightness / volume sliders on the right
-     *  - a row of four round tiles (stopwatch, calculator, camera, QR) and the flashlight below
+     *  - a row of four round tiles (stopwatch, calculator, camera, flashlight) in one line
      * Every round / wide tile is a slot: Edit tiles can swap any of them (stopwatch, calculator ... or an app).
      * There is NO dashed + slot any more. Tiles added with the + at the top left continue on the shortcuts page.
      */
@@ -68,7 +68,7 @@ object CcPresets {
             CcItem(ItemKind.Brightness, R, 216f, 65f, 132f),
             CcItem(ItemKind.Volume, R + 73f, 216f, 65f, 132f),
             round("timer", 34f, 364f), round("calculator", 110f, 364f), round("camera", 187f, 364f),
-            round("flashlight", 34f, 440f),
+            round("flashlight", 263f, 364f),
             // ---- page 1 (rail: note icon): empty slots that tiles / apps added from the editor fill, in order ----
             round(null, 34f, 70f, 1), round(null, 110f, 70f, 1), round(null, 187f, 70f, 1), round(null, 263f, 70f, 1),
             round(null, 34f, 146f, 1), round(null, 110f, 146f, 1), round(null, 187f, 146f, 1), round(null, 263f, 146f, 1),

@@ -164,7 +164,7 @@ private fun appMark(context: Context, pkg: String, size: Int = 144): Bitmap? = r
 @Composable
 internal fun LockAppGlyph(pkg: String) {
     val context = LocalContext.current
-    val tint = ColorFilter.tint(Color.White)
+    val tint = ColorFilter.tint(com.hoisly.launcher.ui.icon.LockInk.color)
     Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
         val asset = BundledMarks[pkg]
         val px = with(androidx.compose.ui.platform.LocalDensity.current) { 46.dp.roundToPx() }

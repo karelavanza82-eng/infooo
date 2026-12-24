@@ -39,9 +39,9 @@ class CcLayoutTest {
         assertEquals(1, main.count { it.kind == ItemKind.Brightness })
         assertEquals(1, main.count { it.kind == ItemKind.Volume })
         // Rotation lock + screen mirroring beside the sliders, Focus underneath them, then stopwatch, calculator,
-        // camera and QR in one row and the flashlight below (every one of them can be swapped in Edit tiles).
+        // camera and flashlight in one row (every one of them can be swapped in Edit tiles).
         assertEquals(
-            listOf("rotlock", "mirror", "timer", "calculator", "camera", "qr", "flashlight"),
+            listOf("rotlock", "mirror", "timer", "calculator", "camera", "flashlight"),
             main.filter { it.kind == ItemKind.Round }.map { it.tile },
         )
         assertEquals(listOf("dnd"), main.filter { it.kind == ItemKind.Pill }.map { it.tile })
@@ -55,7 +55,7 @@ class CcLayoutTest {
         assertTrue("page 1 ships with no tiles", extra.all { it.tile == null })
         // Defaults are only the page-0 tiles; the empty slots are room to add more later.
         assertEquals(1, preset.defaults().highlight.size)
-        assertEquals(7, preset.defaults().grid.size)
+        assertEquals(6, preset.defaults().grid.size)
         assertTrue(preset.pillSlots > preset.defaults().highlight.size)
         assertTrue(preset.roundSlots > preset.defaults().grid.size)
     }

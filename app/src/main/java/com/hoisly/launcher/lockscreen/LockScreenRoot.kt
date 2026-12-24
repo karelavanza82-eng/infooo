@@ -51,7 +51,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import com.hoisly.launcher.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
@@ -213,6 +213,21 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val mediaList by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
     val wallpaper by rememberLockScreenWallpaper()
+    androidx.compose.runtime.LaunchedEffect(wallpaper) {
+        val image = wallpaper ?: return@LaunchedEffect
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching {
+                // A small software copy: hardware bitmaps cannot be read pixel by pixel.
+                val copy = image.asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                val small = android.graphics.Bitmap.createScaledBitmap(copy, 24, 48, true)
+                var sum = 0f
+                for (x in 0 until small.width) for (y in 0 until small.height) {
+                    sum += androidx.core.graphics.ColorUtils.calculateLuminance(small.getPixel(x, y)).toFloat()
+                }
+                com.hoisly.launcher.ui.icon.LockInk.lightWallpaper = sum / (small.width * small.height) > 0.55f
+            }
+        }
+    }
     val adaptiveClockTint = remember(wallpaper) { adaptiveLockClockTint(wallpaper) }
     // Depth effect (manual): the clock's rectangle on screen and the transparent PNG the user picked.
     var clockBounds by remember { mutableStateOf(Rect.Zero) }
@@ -703,7 +718,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val clockSize = frozenSize ?: clockSizeLive
             val previewScaleX = if (frozenSize != null && frozenSize.first > 0f) clockSizeLive.first / frozenSize.first else 1f
             val previewScaleY = if (frozenSize != null && frozenSize.second > 0f) clockSizeLive.second / frozenSize.second else 1f
-            val clockColor = if (h3) (WidgetColors.text(LOCK_H3_CLOCK_COLOR_ID) ?: Hoisly3Layout.SILVER) else (WidgetColors.text(LOCK_CLOCK_COLOR_ID) ?: lockClockTint(prefs.clockTint))
+            // A colour picked by the user wins; the untouched default turns black over a light wallpaper.
+            val clockColor = WidgetColors.text(if (h3) LOCK_H3_CLOCK_COLOR_ID else LOCK_CLOCK_COLOR_ID)
+                ?: (if (h3) Hoisly3Layout.SILVER else lockClockTint(prefs.clockTint))
+                    .let { if (com.hoisly.launcher.ui.icon.LockInk.dark && (h3 || it == Color.White)) Color(0xFF08090B) else it }
             // The whole lock screen is a "sheet": it slides up with the finger and its bottom edge is a
             // rounded bottom edge (curved sides) with the real wallpaper showing underneath.
             val lift = maxOf(dragDistance, settle.value)
@@ -858,8 +876,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         }, fontRes = if (h3) R.font.sfui_text_bold else R.font.ios_bold_tann,
                         colorId = if (h3) LOCK_H3_DATE_COLOR_ID else LOCK_DATE_COLOR_ID,
                         lockColor = !(smithDate.enabled && smithDate.color != 0L),
-                        defaultColor = if (smithDate.enabled) (if (smithDate.color != 0L) smithColor(smithDate.color) else Color.White).copy(alpha = smithDate.alpha)
-                            else if (h3) Hoisly3Layout.SILVER else Color.White.copy(alpha = 0.74f),
+                        defaultColor = if (smithDate.enabled) (if (smithDate.color != 0L) smithColor(smithDate.color) else com.hoisly.launcher.ui.icon.LockInk.color).copy(alpha = smithDate.alpha)
+                            else if (com.hoisly.launcher.ui.icon.LockInk.dark) Color.Black else if (h3) Hoisly3Layout.SILVER else Color.White.copy(alpha = 0.74f),
                         fontWeight = if (smithDate.enabled) (if (smithDate.bold) FontWeight.Bold else FontWeight.Normal) else if (h3) FontWeight.Bold else null,
                         fontSize = if (smithDate.enabled) smithDate.size.sp else if (h3) 21.sp else 20.sp)
                         Spacer(Modifier.height(if (h3) Hoisly3Layout.DATE_GAP_DP.dp else 4.dp))

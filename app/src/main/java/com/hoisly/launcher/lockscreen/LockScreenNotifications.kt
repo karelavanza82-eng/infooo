@@ -63,7 +63,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import com.hoisly.launcher.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
@@ -257,12 +257,12 @@ fun LockFeed(
                                 },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(header.title, color = Color.White, fontSize = 22.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text(header.title, color = com.hoisly.launcher.ui.icon.LockInk.color, fontSize = 22.sp, maxLines = 1, modifier = Modifier.weight(1f))
                             Box(
                                 Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.40f))
                                     .clickable { if (spreadNow() > 0.6f) clearGroup(header) },
                                 contentAlignment = Alignment.Center,
-                            ) { Icon(Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(18.dp)) }
+                            ) { Icon(Icons.Rounded.Close, null, tint = com.hoisly.launcher.ui.icon.LockInk.color, modifier = Modifier.size(18.dp)) }
                         }
                         androidx.compose.runtime.CompositionLocalProvider(
                         com.hoisly.launcher.ui.glass.LocalGlassStyle provides com.hoisly.launcher.ui.glass.LocalGlassStyle.current.copy(shadow = false),
@@ -396,15 +396,15 @@ private fun PeekLabel(n: NotifItem, modifier: Modifier) {
     Row(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         val icon = n.appIcon
         if (icon != null) Image(icon, null, Modifier.size(13.dp).clip(iosCorner(4.dp)))
-        else Box(Modifier.size(13.dp).clip(iosCorner(4.dp)).background(Color.White.copy(alpha = 0.25f)))
+        else Box(Modifier.size(13.dp).clip(iosCorner(4.dp)).background(com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.25f)))
         Spacer(Modifier.width(7.dp))
         Text(
-            n.title.ifBlank { n.header.ifBlank { "Notification" } }, color = Color.White, maxLines = 1,
+            n.title.ifBlank { n.header.ifBlank { "Notification" } }, color = com.hoisly.launcher.ui.icon.LockInk.color, maxLines = 1,
             overflow = TextOverflow.Ellipsis, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            n.text.ifBlank { n.header }, color = Color.White.copy(alpha = 0.7f), maxLines = 1,
+            n.text.ifBlank { n.header }, color = com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.7f), maxLines = 1,
             overflow = TextOverflow.Ellipsis, fontSize = 11.sp, modifier = Modifier.weight(1f),
         )
     }
@@ -464,34 +464,34 @@ fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: ((
     ) {
         val icon = item.appIcon
         if (icon != null) Image(icon, null, Modifier.size(if (compact) 38.dp else (44 * k).dp).clip(iosCorner(11.dp)))
-        else Box(Modifier.size(if (compact) 38.dp else (44 * k).dp).clip(iosCorner(11.dp)).background(Color.White.copy(alpha = 0.25f)))
+        else Box(Modifier.size(if (compact) 38.dp else (44 * k).dp).clip(iosCorner(11.dp)).background(com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.25f)))
         Spacer(Modifier.width((13 * k).dp))
         Column(Modifier.weight(1f)) {
             if (large && !compact) {
                 // iOS look: small caps app label + time on top, then title and text.
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        (sectionLabel ?: item.header).uppercase(), color = Color.White.copy(alpha = 0.62f), modifier = Modifier.weight(1f, fill = false),
+                        (sectionLabel ?: item.header).uppercase(), color = com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.62f), modifier = Modifier.weight(1f, fill = false),
                         maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text(agoLabel(item.time), color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp, maxLines = 1)
+                    Text(agoLabel(item.time), color = com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.55f), fontSize = 12.sp, maxLines = 1)
                 }
                 if (item.title.isNotBlank()) Text(
-                    item.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    item.title, color = com.hoisly.launcher.ui.icon.LockInk.color, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     fontSize = (17 * k).sp, fontWeight = FontWeight.SemiBold,
                 )
             } else Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    item.title.ifBlank { item.header.ifBlank { "Notification" } }, color = Color.White, modifier = Modifier.weight(1f),
+                    item.title.ifBlank { item.header.ifBlank { "Notification" } }, color = com.hoisly.launcher.ui.icon.LockInk.color, modifier = Modifier.weight(1f),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = if (compact) 15.sp else (17 * k).sp, fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.width(6.dp))
-                Text(SimpleDateFormat("HH.mm", Locale.getDefault()).format(Date(item.time)), color = Color.White.copy(alpha = 0.6f), fontSize = if (compact) 12.sp else (13 * k).sp)
+                Text(SimpleDateFormat("HH.mm", Locale.getDefault()).format(Date(item.time)), color = com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.6f), fontSize = if (compact) 12.sp else (13 * k).sp)
             }
             val body = item.text.ifBlank { item.header }
-            if (body.isNotBlank()) Text(body, color = Color.White.copy(alpha = 0.9f), fontSize = if (compact) 13.sp else (15 * k).sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (extraCount > 0) Text("$extraCount more notifications", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp))
+            if (body.isNotBlank()) Text(body, color = com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.9f), fontSize = if (compact) 13.sp else (15 * k).sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (extraCount > 0) Text("$extraCount more notifications", color = com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.6f), fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp))
         }
         val photo = item.largeIcon
         if (large && !compact && photo != null) {

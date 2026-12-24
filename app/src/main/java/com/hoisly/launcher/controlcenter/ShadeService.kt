@@ -881,6 +881,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         val slop = ViewConfiguration.get(this).scaledTouchSlop
         var downX = 0f
         var downY = 0f
+        var opened = false
         val recentsDrag = StripDragger(
             view = recents,
             cue = recentsPill,
@@ -890,16 +891,20 @@ open class ShadeService : AccessibilityService(), TileHost {
         )
         recents.setOnTouchListener { v, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; recentsDrag.down(e) }
-                MotionEvent.ACTION_MOVE -> recentsDrag.move(e)
-                MotionEvent.ACTION_UP -> if (!recentsDrag.up(e)) {
-                    val moved = abs(e.rawX - downX) > slop * 2 || abs(e.rawY - downY) > slop * 2
-                    if (moved) {
+                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; opened = false; recentsDrag.down(e) }
+                MotionEvent.ACTION_MOVE -> {
+                    recentsDrag.move(e)
+                    // Open as soon as the finger has clearly gone up, without waiting for it to lift.
+                    val up = downY - e.rawY
+                    if (!opened && up > slop * 2 && up > abs(e.rawX - downX)) {
+                        opened = true
                         v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                         openRecents()
-                    } else {
-                        passTapThrough(e.rawX, e.rawY, e.eventTime - e.downTime)
                     }
+                }
+                MotionEvent.ACTION_UP -> if (!recentsDrag.up(e) && !opened) {
+                    // Anything else (tap, sideways or downward swipe) belongs to the app underneath.
+                    passTouchThrough(downX, downY, e.rawX, e.rawY, e.eventTime - e.downTime)
                 }
                 MotionEvent.ACTION_CANCEL -> { recentsDrag.up(e, canceled = true) }
             }
@@ -921,18 +926,22 @@ open class ShadeService : AccessibilityService(), TileHost {
         updateRecents()
     }
 
-    /** A touch that was not a swipe belongs to the app underneath: step aside and repeat it there. */
-    private fun passTapThrough(x: Float, y: Float, heldMs: Long) {
+    /** A touch that was not a swipe up belongs to the app underneath: step aside and repeat it there. */
+    private fun passTouchThrough(x: Float, y: Float, endX: Float, endY: Float, heldMs: Long) {
         fun touchable(on: Boolean) {
             val flag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             recentsParams.flags = if (on) recentsParams.flags and flag.inv() else recentsParams.flags or flag
             runCatching { wm.updateViewLayout(recents, recentsParams) }
         }
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        val moved = abs(endX - x) > slop || abs(endY - y) > slop
         touchable(false)
         // The window flag needs a moment to reach the system before the repeated tap is sent.
         recents.postDelayed({
             val stroke = android.accessibilityservice.GestureDescription.StrokeDescription(
-                android.graphics.Path().apply { moveTo(x, y) }, 0L, heldMs.coerceIn(30L, 700L),
+                android.graphics.Path().apply { moveTo(x, y); if (moved) lineTo(endX, endY) }, 0L,
+                // A quick tap is repeated as briefly as possible; long presses and drags keep their length.
+                if (!moved && heldMs < ViewConfiguration.getLongPressTimeout()) 20L else heldMs.coerceIn(30L, 700L),
             )
             val gesture = android.accessibilityservice.GestureDescription.Builder().addStroke(stroke).build()
             val done = object : GestureResultCallback() {
@@ -940,7 +949,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                 override fun onCancelled(d: android.accessibilityservice.GestureDescription?) = touchable(true)
             }
             if (!dispatchGesture(gesture, done, null)) touchable(true)
-        }, 50L)
+        }, 32L)
     }
 
     private fun openRecents() {
@@ -1329,7 +1338,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         recentsParams.x = 0
         recentsParams.width = (prefs.recentsZoneWidth * d).roundToInt()
         recentsParams.height = (prefs.recentsZoneHeight * d).roundToInt()
-        recentsParams.y = (realScreen().y - (prefs.recentsZoneHeight + 48) * d).roundToInt().coerceAtLeast(0)
+        recentsParams.y = (realScreen().y - (prefs.recentsZoneHeight + prefs.recentsZoneBottom) * d).roundToInt().coerceAtLeast(0)
         if (::recents.isInitialized) recents.setBackgroundColor(if (prefs.recentsShowZone) 0x400A84FF else 0)
         if (::recentsPill.isInitialized) {
             (recentsPill.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (prefs.recentsLength * d).roundToInt(); recentsPill.layoutParams = it }

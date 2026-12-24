@@ -54,7 +54,7 @@ import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import com.hoisly.launcher.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -343,7 +343,7 @@ private fun AddWidgetBox(modifier: Modifier) {
         modifier.height(72.dp).clip(shape).background(Color.White.copy(alpha = 0.10f)).border(2.dp, Color.White.copy(alpha = 0.75f), shape),
         contentAlignment = Alignment.Center,
     ) {
-        Text("+ Add Widgets", color = Color.White, fontSize = 15.sp, fontFamily = StockFont, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text("+ Add Widgets", color = com.hoisly.launcher.ui.icon.LockInk.color, fontSize = 15.sp, fontFamily = StockFont, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -355,7 +355,7 @@ private fun EmptySlot(wide: Boolean) {
             .clip(shape).background(Color.White.copy(alpha = 0.06f)).border(2.5.dp, Color.White.copy(alpha = 0.8f), shape),
         contentAlignment = Alignment.Center,
     ) {
-        val plus = Color.White.copy(alpha = 0.9f)
+        val plus = com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.9f)
         Box(Modifier.size(24.dp, 3.5.dp).clip(CircleShape).background(plus))
         Box(Modifier.size(3.5.dp, 24.dp).clip(CircleShape).background(plus))
     }
@@ -378,7 +378,7 @@ private val LocalStockScale = androidx.compose.runtime.compositionLocalOf { 1.3f
 private fun T(text: String, size: Int = 12, bold: Boolean = false, alpha: Float = 1f, modifier: Modifier = Modifier) {
     val k = LocalStockScale.current
     Text(
-        text, color = Color.White.copy(alpha = alpha), fontSize = (size * k).sp, lineHeight = ((size + 3) * k).sp,
+        text, color = com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = alpha), fontSize = (size * k).sp, lineHeight = ((size + 3) * k).sp,
         fontFamily = StockFont, fontWeight = FontWeight.Bold, modifier = modifier,
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
@@ -411,13 +411,13 @@ private fun Round(
                 val start = if (full) -90f else 135f
                 val total = if (full) 360f else 270f
                 val p = progress.coerceIn(0f, 1f)
-                drawArc(Color.White.copy(alpha = (if (gauge) 0.35f else 0.3f) * a), start, total, false, topLeft, box, style = Stroke(sw, cap = StrokeCap.Round))
-                if (p > 0f) drawArc(Color.White.copy(alpha = a), start, total * p, false, topLeft, box, style = Stroke(sw, cap = StrokeCap.Round))
+                drawArc(com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = (if (gauge) 0.35f else 0.3f) * a), start, total, false, topLeft, box, style = Stroke(sw, cap = StrokeCap.Round))
+                if (p > 0f) drawArc(com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = a), start, total * p, false, topLeft, box, style = Stroke(sw, cap = StrokeCap.Round))
                 if (gauge) {
                     val angle = Math.toRadians((start + total * p).toDouble())
                     val r = box.width / 2f
                     val c = Offset(size.width / 2f + r * cos(angle).toFloat(), size.height / 2f + r * sin(angle).toFloat())
-                    drawCircle(Color.White.copy(alpha = a), 4.5.dp.toPx(), c)
+                    drawCircle(com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = a), 4.5.dp.toPx(), c)
                 }
             }
         }
@@ -437,8 +437,8 @@ private fun ActivityRound(p1: Float, p2: Float, p3: Float, dim: Boolean = false)
                 val inset = sw / 2f + i * (sw + 0.8.dp.toPx()) + 1.5.dp.toPx()
                 val topLeft = Offset(inset, inset)
                 val box = Size(size.width - inset * 2, size.height - inset * 2)
-                drawArc(Color.White.copy(alpha = 0.25f * a), -90f, 360f, false, topLeft, box, style = Stroke(sw))
-                if (p > 0f) drawArc(Color.White.copy(alpha = a), -90f, 360f * p.coerceIn(0f, 1f), false, topLeft, box, style = Stroke(sw, cap = StrokeCap.Round))
+                drawArc(com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.25f * a), -90f, 360f, false, topLeft, box, style = Stroke(sw))
+                if (p > 0f) drawArc(com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = a), -90f, 360f * p.coerceIn(0f, 1f), false, topLeft, box, style = Stroke(sw, cap = StrokeCap.Round))
             }
         }
     }
@@ -470,7 +470,7 @@ private fun Section(title: String, note: String? = null, content: @Composable ()
 @Composable
 private fun Ico(icon: ImageVector, size: Dp = 18.dp, alpha: Float = 1f, scale: Float = 1.5f) {
     // Widget logos are drawn 1.5x bigger than the size asked for (editor buttons pass scale = 1).
-    Icon(icon, null, tint = Color.White.copy(alpha = alpha), modifier = Modifier.size(size * scale))
+    Icon(icon, null, tint = com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = alpha), modifier = Modifier.size(size * scale))
 }
 
 /** Value + small label in a round widget. */
@@ -501,8 +501,8 @@ private fun MoonIcon(illumination: Float, waxing: Boolean) {
         val sw = 2.4.dp.toPx()
         val r = (size.width - sw) / 2f
         val c = Offset(size.width / 2f, size.height / 2f)
-        drawCircle(Color.White, r, c, style = Stroke(sw))
-        if (illumination > 0.97f) drawCircle(Color.White, r, c)
+        drawCircle(com.hoisly.launcher.ui.icon.LockInk.color, r, c, style = Stroke(sw))
+        if (illumination > 0.97f) drawCircle(com.hoisly.launcher.ui.icon.LockInk.color, r, c)
         else if (illumination > 0.03f) {
             val disc = Path().apply { addOval(Rect(c.x - r, c.y - r, c.x + r, c.y + r)) }
             val half = Path().apply { addRect(if (waxing) Rect(c.x, c.y - r, c.x + r, c.y + r) else Rect(c.x - r, c.y - r, c.x, c.y + r)) }
@@ -510,7 +510,7 @@ private fun MoonIcon(illumination: Float, waxing: Boolean) {
             val ellipse = Path().apply { addOval(Rect(c.x - k, c.y - r, c.x + k, c.y + r)) }
             val lit = Path.combine(PathOperation.Intersect, disc, half)
             val shape = if (illumination < 0.5f) Path.combine(PathOperation.Difference, lit, ellipse) else Path.combine(PathOperation.Union, lit, ellipse)
-            drawPath(shape, Color.White)
+            drawPath(shape, com.hoisly.launcher.ui.icon.LockInk.color)
         }
     }
 }
@@ -518,11 +518,11 @@ private fun MoonIcon(illumination: Float, waxing: Boolean) {
 @Composable
 private fun TextBattery(percent: String, fraction: Float, name: String) {
     Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) { IPhoneGlyph(Color.White, Modifier.size(30.dp)); Spacer(Modifier.width(6.dp)); T(percent, 12, bold = true) }
+        Row(verticalAlignment = Alignment.CenterVertically) { IPhoneGlyph(com.hoisly.launcher.ui.icon.LockInk.color, Modifier.size(30.dp)); Spacer(Modifier.width(6.dp)); T(percent, 12, bold = true) }
         T(name, 12, alpha = 0.9f)
         Spacer(Modifier.height(4.dp))
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f))) {
-            if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction).height(6.dp).clip(CircleShape).background(Color.White))
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.3f))) {
+            if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction).height(6.dp).clip(CircleShape).background(com.hoisly.launcher.ui.icon.LockInk.color))
         }
     }
 }
@@ -620,7 +620,7 @@ private val KindList = listOf(
         round = { l ->
             val off = l.level <= 0
             Round(if (l.level < 0) 0f else l.level / 100f, full = true, dim = off, strokeWidth = 5.5.dp) {
-                IPhoneGlyph(Color.White.copy(alpha = if (off) 0.6f else 1f), Modifier.size(36.dp))
+                IPhoneGlyph(com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = if (off) 0.6f else 1f), Modifier.size(36.dp))
                 if (l.charging) Box(Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 10.dp)) { Ico(Icons.Rounded.Bolt, 12.dp) }
             }
         },
@@ -654,7 +654,7 @@ private val KindList = listOf(
             if (!l.calendarAllowed) TextLines(Triple(l.dayText, 12, 1f), Triple("Izinkan akses kalender", 12, 0.55f))
             else if (e == null) TextLines(Triple(l.dayText, 12, 1f), Triple("No events today", 12, 1f), Triple("Your day is clear", 12, 0.55f))
             else Row {
-                Box(Modifier.width(2.dp).height(46.dp).background(Color.White))
+                Box(Modifier.width(2.dp).height(46.dp).background(com.hoisly.launcher.ui.icon.LockInk.color))
                 Spacer(Modifier.width(8.dp))
                 TextLines(Triple(e.range, 12, 1f), Triple(e.title, 12, 1f))
             }

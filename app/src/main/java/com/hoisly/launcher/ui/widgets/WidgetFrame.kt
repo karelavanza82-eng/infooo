@@ -3,7 +3,7 @@ package com.hoisly.launcher.ui.widgets
 import com.hoisly.launcher.data.WidgetTextColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
-import androidx.compose.material3.Text
+import com.hoisly.launcher.ui.theme.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState

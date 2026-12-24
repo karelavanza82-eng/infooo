@@ -76,6 +76,7 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                 if (value.swipeEnabled) {
                     PrefSlider("Tinggi area swipe", value.swipeHeight, ControlCenterPreferences.MIN_SWIPE_HEIGHT..ControlCenterPreferences.MAX_SWIPE_HEIGHT, { "${it.roundToInt()} dp" }) { v -> save { it.copy(swipeHeight = v) } }
                     PrefSlider("Lebar area swipe", value.swipeWidth, 0.3f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(swipeWidth = v) } }
+                    PrefSlider("Jarak area swipe dari bawah", value.recentsZoneBottom, 0f..200f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsZoneBottom = v) } }
                     SwitchRow(
                         title = "Tampilkan area swipe",
                         description = "Beri warna biru tipis pada area swipe supaya posisinya kelihatan.",
@@ -101,8 +102,8 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                         checked = value.recentsSwitcher,
                         onCheckedChange = { v -> save { it.copy(recentsSwitcher = v) } },
                     )
-                    PrefSlider("Tinggi area swipe", value.recentsZoneHeight, 20f..80f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsZoneHeight = v) } }
-                    PrefSlider("Lebar area swipe", value.recentsZoneWidth, 48f..200f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsZoneWidth = v) } }
+                    PrefSlider("Tinggi area swipe", value.recentsZoneHeight, 20f..240f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsZoneHeight = v) } }
+                    PrefSlider("Lebar area swipe", value.recentsZoneWidth, 48f..400f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsZoneWidth = v) } }
                     SwitchRow(
                         title = "Tampilkan area swipe",
                         description = "Beri warna biru tipis pada area swipe supaya posisinya kelihatan.",

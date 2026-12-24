@@ -44,7 +44,7 @@ fun KindIcon(kind: WidgetKind, size: Dp) {
             MiniClockIcon(size * 0.86f)
         }
         WidgetKind.DigitalClock -> Box(Modifier.size(size).clip(shape).background(Color(0xFFF4F1EF)), contentAlignment = Alignment.Center) {
-            androidx.compose.material3.Text(
+            com.hoisly.launcher.ui.theme.Text(
                 "4:13",
                 color = Color(0xFF1C1C1E),
                 fontSize = (size.value * 0.34f).sp,

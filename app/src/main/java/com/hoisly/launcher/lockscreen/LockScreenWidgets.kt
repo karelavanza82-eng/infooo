@@ -39,7 +39,7 @@ import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Airplay
 import androidx.compose.material.icons.rounded.BluetoothAudio
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import com.hoisly.launcher.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -163,26 +163,26 @@ fun DeviceBatteryWidget(level: Int, charging: Boolean, modifier: Modifier = Modi
         val ringColor = when {
             charging -> Color(0xFF4CD964)
             level in 0..19 -> Color(0xFFFF453A)
-            else -> Color.White
+            else -> com.hoisly.launcher.ui.icon.LockInk.color
         }
         Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(50.dp)) {
                 val w = 5.5.dp.toPx()
                 val inset = w / 2f
                 val arcSize = Size(size.width - w, size.height - w)
-                drawArc(Color.White.copy(alpha = 0.22f), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(w))
+                drawArc(com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.22f), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(w))
                 drawArc(ringColor, -90f, 360f * fraction, false, Offset(inset, inset), arcSize, style = Stroke(w, cap = StrokeCap.Round))
             }
-            IPhoneGlyph(Color.White, Modifier.size(30.dp))
+            IPhoneGlyph(com.hoisly.launcher.ui.icon.LockInk.color, Modifier.size(30.dp))
         }
         Spacer(Modifier.width(10.dp))
         Column {
             Text(
-                name, color = Color.White.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                name, color = com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontFamily = LockSfMedium, fontSize = 17.sp),
             )
             Text(
-                if (level < 0) "—" else "$level%", color = Color.White, maxLines = 1,
+                if (level < 0) "—" else "$level%", color = com.hoisly.launcher.ui.icon.LockInk.color, maxLines = 1,
                 style = TextStyle(fontFamily = LockSfBold, fontSize = 27.sp, lineHeight = 28.sp),
             )
         }
@@ -223,26 +223,26 @@ fun LockMusicWidget(item: MediaItem, modifier: Modifier = Modifier, onArtClick: 
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(item.title.ifBlank { "Now Playing" }, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(item.title.ifBlank { "Now Playing" }, color = com.hoisly.launcher.ui.icon.LockInk.color, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFamily = LockSfBold, fontSize = 20.sp, fontWeight = FontWeight.SemiBold))
                 Spacer(Modifier.height(2.dp))
-                Text(item.artist.ifBlank { item.pkg }, color = Color.White.copy(alpha = 0.62f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(item.artist.ifBlank { item.pkg }, color = com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.62f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFamily = LockSfRegular, fontSize = 17.sp))
             }
             Spacer(Modifier.width(8.dp))
             // Level bars at the right edge of row 1, like the reference.
             Row(Modifier.height(18.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 val bars = if (item.playing) listOf(6, 14, 18, 10, 15) else listOf(4, 4, 4, 4, 4)
-                bars.forEach { h -> Box(Modifier.width(3.dp).height(h.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.92f))) }
+                bars.forEach { h -> Box(Modifier.width(3.dp).height(h.dp).clip(CircleShape).background(com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.92f))) }
             }
         }
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(mediaTime(position), color = Color.White.copy(alpha = 0.72f), fontSize = 15.sp)
-            Box(Modifier.weight(1f).padding(horizontal = 12.dp).height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f))) {
-                Box(Modifier.fillMaxWidth(fraction).height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.96f)))
+            Text(mediaTime(position), color = com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.72f), fontSize = 15.sp)
+            Box(Modifier.weight(1f).padding(horizontal = 12.dp).height(6.dp).clip(CircleShape).background(com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.26f))) {
+                Box(Modifier.fillMaxWidth(fraction).height(6.dp).clip(CircleShape).background(com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.96f)))
             }
-            Text("-" + mediaTime((duration - position).coerceAtLeast(0L)), color = Color.White.copy(alpha = 0.72f), fontSize = 15.sp)
+            Text("-" + mediaTime((duration - position).coerceAtLeast(0L)), color = com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.72f), fontSize = 15.sp)
         }
         Spacer(Modifier.height(6.dp))
         // Same as the reference: transport centred (previous, play/pause, next), output route at the right edge.
@@ -261,7 +261,7 @@ fun LockMusicWidget(item: MediaItem, modifier: Modifier = Modifier, onArtClick: 
 @Composable
 private fun Transport(icon: androidx.compose.ui.graphics.vector.ImageVector, size: androidx.compose.ui.unit.Dp, dim: Boolean = false, onClick: () -> Unit) {
     Box(Modifier.size(56.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = Color.White.copy(alpha = if (dim) 0.6f else 1f), modifier = Modifier.size(size))
+        Icon(icon, null, tint = com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = if (dim) 0.6f else 1f), modifier = Modifier.size(size))
     }
 }
 
@@ -332,7 +332,7 @@ fun LockBottomControls(
             Modifier.width(220.dp).height(20.dp).pointerInput(Unit) { detectTapGestures(onDoubleTap = { onHomeBarDoubleTap() }) },
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.width(120.dp).height(5.dp).clip(CircleShape).background(Color.White))
+            Box(Modifier.width(120.dp).height(5.dp).clip(CircleShape).background(com.hoisly.launcher.ui.icon.LockInk.color))
         }
     }
 }
@@ -360,7 +360,7 @@ internal fun RoundGlassButton(icon: Int, lit: Boolean, onClick: () -> Unit, size
     ) {
         Image(
             painterResource(icon), null, Modifier.requiredSize(glyph), // preset: icon bitmap 1.4× the circle, clipped by it
-            colorFilter = if (lit) androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFFFFD76A)) else null,
+            colorFilter = if (lit) androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFFFFD76A)) else if (com.hoisly.launcher.ui.icon.LockInk.dark) androidx.compose.ui.graphics.ColorFilter.tint(Color.Black) else null,
         )
     }
 }
