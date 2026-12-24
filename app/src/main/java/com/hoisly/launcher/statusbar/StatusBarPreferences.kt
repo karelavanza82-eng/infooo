@@ -267,7 +267,7 @@ data class StatusBarPreferences(
                 signalStyle = (values[SIGNAL_STYLE] as? Int)?.takeIf { it in ICON_STYLES } ?: d.signalStyle,
                 airplaneStyle = (values[AIRPLANE_STYLE] as? Int)?.takeIf { it in 0..2 } ?: d.airplaneStyle,
                 wifiStyle = (values[WIFI_STYLE] as? Int)?.takeIf { it in ICON_STYLES } ?: d.wifiStyle,
-                batteryStyle = (values[BATTERY_STYLE] as? Int)?.takeIf { it in 0..4 } ?: d.batteryStyle,
+                batteryStyle = (values[BATTERY_STYLE] as? Int)?.takeIf { it in 0..5 } ?: d.batteryStyle,
                 duoMode = flag(DUO_MODE, d.duoMode),
                 iosOld = flag(IOS_OLD, d.iosOld),
             )

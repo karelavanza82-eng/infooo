@@ -590,11 +590,11 @@ class StatusBarView(context: Context) : View(context) {
 
         // ---- widths of every element
         // Hiosly 5: Figma proportions (516 x 269), longer than the others.
-        val bw = u(if (prefs.batteryStyle == 4) Metrics.BATT5_W else Metrics.BATT_W)
+        val bw = u(when (prefs.batteryStyle) { 4 -> Metrics.BATT5_W; 5 -> Metrics.BATT6_W; else -> Metrics.BATT_W })
         val bh = u(Metrics.BATT_H)
-        val nubW = u(if (prefs.batteryStyle == 4) Metrics.NUB5_W else Metrics.NUB_W)
+        val nubW = u(when (prefs.batteryStyle) { 4 -> Metrics.NUB5_W; 5 -> Metrics.NUB6_W; else -> Metrics.NUB_W })
         val nubH = u(Metrics.NUB_H)
-        val nubGap = u(if (prefs.batteryStyle == 4) Metrics.NUB5_GAP else Metrics.NUB_GAP)
+        val nubGap = u(when (prefs.batteryStyle) { 4 -> Metrics.NUB5_GAP; 5 -> Metrics.NUB6_GAP; else -> Metrics.NUB_GAP })
         val boltW = if (st.charging && prefs.batteryStyle < 2) u(Metrics.BOLT_W) else 0f
         val boltGap = if (st.charging && prefs.batteryStyle < 2) u(Metrics.BOLT_GAP) else 0f
         val extras = nubGap + nubW + boltW + boltGap
@@ -691,6 +691,8 @@ class StatusBarView(context: Context) : View(context) {
                 val nubAlpha = (Metrics.NUB_ALPHA * (1f - a)).toInt()
                 if (prefs.batteryStyle == 4) {
                     drawNub5(canvas, nubLeft, cy, nubW, st.batteryPercent, st.charging, 1f - a)
+                } else if (prefs.batteryStyle == 5) {
+                    drawNub6(canvas, nubLeft, cy, nubW, st.batteryPercent, st.charging, 1f - a)
                 } else if (nubAlpha > 0) {
                     shapePaint.style = Paint.Style.FILL
                     shapePaint.color = ColorUtils.setAlphaComponent(color, nubAlpha)
@@ -1477,6 +1479,7 @@ class StatusBarView(context: Context) : View(context) {
 
     /** [narrow] 0..1 is the first morph stage: the pill narrows toward a bar, its number fading out and the fill filling it. */
     private fun drawBatteryGlyph(canvas: Canvas, rect: RectF, percent: Int, charging: Boolean, narrow: Float = 0f) {
+        if (prefs.batteryStyle == 5) { drawBattery6(canvas, rect, percent, charging, narrow); return }
         if (prefs.batteryStyle == 4) { drawBattery5(canvas, rect, percent, charging, narrow); return }
         if (prefs.batteryStyle == 3) { drawOutlineBattery(canvas, rect, percent, charging, narrow); return }
         if (prefs.batteryStyle == 2) { drawFigmaBattery(canvas, rect, percent, charging, narrow); return }
@@ -1599,6 +1602,57 @@ class StatusBarView(context: Context) : View(context) {
         path.lineTo(r.left, r.top + e)
         path.cubicTo(r.left, r.top + k, r.left + k, r.top, r.left + e, r.top)
         path.close()
+    }
+
+    /** Warna isi Hiosly 6: hijau saat dicas, merah saat 20% ke bawah, kuning saat hemat daya. */
+    private fun accent6(percent: Int, charging: Boolean): Int = when {
+        charging -> Color.rgb(52, 199, 89)
+        percent <= 20 -> Color.rgb(255, 59, 48)
+        state.powerSave -> Color.rgb(255, 204, 0)
+        else -> color
+    }
+
+    /** Hiosly 6 (gaya iOS 27): badan kapsul solid tanpa angka, sudut halus. */
+    private fun drawBattery6(canvas: Canvas, rect: RectF, percent: Int, charging: Boolean, narrow: Float) {
+        val p = percent.coerceIn(0, 100)
+        val inset = min(u(1.5f), rect.height() / 8f)
+        val l = rect.left
+        val t = rect.top + inset
+        val r = rect.right
+        val b = rect.bottom - inset
+        val e = min((b - t) * 0.42f, rect.width() / 2f)
+        val k = e * 0.24f
+        val body = Path().apply {
+            moveTo(l + e, t)
+            lineTo(r - e, t)
+            cubicTo(r - k, t, r, t + k, r, t + e)
+            lineTo(r, b - e)
+            cubicTo(r, b - k, r - k, b, r - e, b)
+            lineTo(l + e, b)
+            cubicTo(l + k, b, l, b - k, l, b - e)
+            lineTo(l, t + e)
+            cubicTo(l, t + k, l + k, t, l + e, t)
+            close()
+        }
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = ColorUtils.setAlphaComponent(color, 92)
+        canvas.drawPath(body, shapePaint)
+        canvas.save()
+        canvas.clipRect(l, t, l + rect.width() * lerp(p / 100f, 1f, narrow), b)
+        shapePaint.color = accent6(p, charging)
+        canvas.drawPath(body, shapePaint)
+        canvas.restore()
+    }
+
+    /** Kutub Hiosly 6: setengah lingkaran (bentuk D) yang terpisah dari badan. */
+    private fun drawNub6(canvas: Canvas, left: Float, cy: Float, width: Float, percent: Int, charging: Boolean, alpha: Float) {
+        if (alpha <= 0f) return
+        val full = percent >= 100
+        val base = if (full) accent6(percent, charging) else color
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = ColorUtils.setAlphaComponent(base, ((if (full) 255 else 92) * alpha).toInt().coerceIn(0, 255))
+        val h = u(Metrics.NUB6_H)
+        canvas.drawArc(left - width, cy - h / 2f, left + width, cy + h / 2f, -90f, 180f, true, shapePaint)
     }
 
     /** Hiosly 5: traced from the Figma "Battery Indicator"; number + bolt are centred as one group. */
@@ -1819,6 +1873,10 @@ class StatusBarView(context: Context) : View(context) {
         const val NUB5_W = 4.15f
         const val NUB5_H = 13.8f
         const val NUB5_GAP = 1.5f
+        const val BATT6_W = 65f
+        const val NUB6_W = 4.5f
+        const val NUB6_H = 12.5f
+        const val NUB6_GAP = 3.1f
         const val NUB_W = 3.4f
         const val NUB_H = 8f
         const val NUB_GAP = 4f

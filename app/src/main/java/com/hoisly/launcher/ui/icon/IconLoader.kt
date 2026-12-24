@@ -224,16 +224,17 @@ class IconLoader(
                 }
             // The colour adjustment covers EVERY icon while a third-party pack is selected: pack art, apps the pack
             // does not have (their own icon), and icons the user replaced one by one.
-            // Logo silver / abu muda dari icon pack dijadikan putih solid, sebelum kotaknya diwarnai.
-            val whitened = if (external) runCatching { whitenSilver(icon, shizuku = app.packageName == "moe.shizuku.privileged.api") }.getOrDefault(icon) else icon
             val result = if (external && !spec.packColor.isNone) {
                 runCatching {
-                    val src = whitened.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
+                    val src = icon.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
                     applyPackColor(src, spec.packColor).asImageBitmap()
-                }.getOrDefault(whitened)
-            } else whitened
+                }.getOrDefault(icon)
+            } else icon
             val colored = spec.tileColor?.takeIf { stamp == null || spec.styleCustomIcons }?.let { color ->
-                applyTile(result, color, spec, layered = app.packageName.contains("maps"), glyphOnly = stamp == null && variant != null)
+                // Shizuku: kotak asli aplikasinya sulit dipisahkan dari logo, jadi ikonnya digambar sendiri.
+                if (stamp == null && app.packageName == "moe.shizuku.privileged.api") {
+                    finish(shizukuSilver(sizePx, color), spec, sizePx)
+                } else applyTile(result, color, spec, layered = app.packageName.contains("maps"), glyphOnly = stamp == null && variant != null)
             } ?: result
             if (!mappingFailed && liveSuffixes.any(key::contains)) cache.put(key, colored)
             colored
@@ -433,47 +434,6 @@ class IconLoader(
         val spec = spec ?: prefs.iconSpec(baseSizePx, nightMode, WallpaperTint(null)) ?: error("spec without wallpaper")
         val icon = render(drawable, if (spec.tileColor != null) spec.copy(style = IconStyle.Plain) else spec, spec.sizePx)
         return spec.tileColor?.let { applyTile(icon, it, spec, layered = false, glyphOnly = false) } ?: icon
-    }
-
-    /** Silver (terang dan hampir tanpa warna) menjadi putih; warna lain dan kotak gelap tidak berubah. */
-    private fun whitenSilver(image: ImageBitmap, shizuku: Boolean): ImageBitmap {
-        val source = image.asAndroidBitmap()
-        val out = source.copy(Bitmap.Config.ARGB_8888, true) ?: return image
-        val px = IntArray(out.width * out.height)
-        out.getPixels(px, 0, out.width, 0, 0, out.width, out.height)
-        // Shizuku: semuanya putih, dengan celah tipis di sekeliling kucing supaya tidak menyatu dengan segi enam.
-        if (shizuku) {
-            val w = out.width
-            val h = out.height
-            fun luma(c: Int) = (0.2126f * ((c shr 16) and 0xFF) + 0.7152f * ((c shr 8) and 0xFF) + 0.0722f * (c and 0xFF)) / 255f
-            val cat = BooleanArray(px.size) { luma(px[it]) > 0.78f - 0.24f * (it / w).toFloat() / h + 0.035f }
-            val gap = maxOf(2, w / 45)
-            val original = px.copyOf()
-            for (y in 0 until h) for (x in 0 until w) {
-                val i = y * w + x
-                if (cat[i] || luma(original[i]) <= 0.50f) continue
-                val nearCat = (-gap..gap).any { dy -> (-gap..gap).any { dx ->
-                    dx * dx + dy * dy <= gap * gap && x + dx in 0 until w && y + dy in 0 until h && cat[i + dy * w + dx]
-                } }
-                // Celah diisi warna kotak asli pada baris itu, lalu ikut diwarnai bersama kotaknya.
-                if (nearCat) px[i] = original[y * w + (w * 0.93f).toInt()]
-            }
-        }
-        for (i in px.indices) {
-            val c = px[i]
-            val r = (c shr 16) and 0xFF
-            val g = (c shr 8) and 0xFF
-            val b = c and 0xFF
-            val max = maxOf(r, g, b)
-            if (max == 0 || (max - minOf(r, g, b)).toFloat() / max > 0.22f) continue
-            val luma = (0.2126f * r + 0.7152f * g + 0.0722f * b) / 255f
-            val start = if (shizuku) 0.47f else 0.50f
-            val w = ((luma - start) / 0.07f).coerceIn(0f, 1f)
-            fun lift(v: Int) = (v + (255 - v) * w + 0.5f).toInt()
-            px[i] = (c and 0xFF000000.toInt()) or (lift(r) shl 16) or (lift(g) shl 8) or lift(b)
-        }
-        out.setPixels(px, 0, out.width, 0, 0, out.width, out.height)
-        return out.asImageBitmap()
     }
 
     private fun applyTile(icon: ImageBitmap, color: Int, spec: IconSpec, layered: Boolean, glyphOnly: Boolean): ImageBitmap =
