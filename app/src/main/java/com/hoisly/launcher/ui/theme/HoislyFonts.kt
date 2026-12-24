@@ -75,7 +75,7 @@ object HoislyTypefaces {
     /** Called once from Application.onCreate; later calls with any context are fine too. */
     fun init(context: Context) {
         if (appContext == null) appContext = context.applicationContext ?: context
-        appContext?.let { HoislyFonts.loadWeights(it) }
+        appContext?.let { HoislyFonts.loadWeights(it); com.hoisly.launcher.ui.home.AppCurve.init(it) }
     }
 
     private fun load(context: Context?, res: Int): Typeface {

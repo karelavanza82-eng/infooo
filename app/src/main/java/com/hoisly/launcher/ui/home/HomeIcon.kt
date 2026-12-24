@@ -166,7 +166,16 @@ fun HomeIcon(
             .then(gestures),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        // Press: the icon sinks under the finger and springs back.
+        val pressScale = androidx.compose.animation.core.animateFloatAsState(
+            if (pressed) 0.88f else 1f,
+            androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 700f),
+            label = "ikon-tekan",
+        )
+        Box(
+            Modifier.graphicsLayer { scaleX = pressScale.value; scaleY = pressScale.value },
+            contentAlignment = Alignment.Center,
+        ) {
             MergeHalo(visible = mergeTarget && entry is AppEntry, size = slot.iconSize)
             val iconModifier = Modifier.trackWindowBounds(boundsHolder)
             // Edit mode hides badges, as on iOS: nothing sits next to the "−" button.

@@ -78,7 +78,7 @@ class LockScreenActivity : ComponentActivity() {
         LockScreenPreferences.sessionActive = false
         // A Spotify / TikTok shortcut was tapped: Android has just been unlocked, so open that app now.
         pendingApp?.let { app -> pendingApp = null; HoislyLockGuard.openByUser(app.component?.packageName); runCatching { startActivity(app) } }
-        HoislyLockGuard.pendingNotification?.let { n -> HoislyLockGuard.pendingNotification = null; runCatching { n.send() } }
+        HoislyLockGuard.pendingNotification?.let { n -> HoislyLockGuard.pendingNotification = null; n.sendOpening() }
         val settings = LauncherSettings.get(this).state.value
         UnlockHandoff.arm()
         unlockExit = UnlockExit(settings.unlockSpringPercent)

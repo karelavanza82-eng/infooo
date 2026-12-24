@@ -111,11 +111,11 @@ object AppMotion {
     /** Closing: critically damped, glides back into the icon without wobble. */
     val flagshipCloseEasing: Easing = SpringEasing(FLAGSHIP_OMEGA, FLAGSHIP_CLOSE_ZETA, FLAGSHIP_SETTLE_SEC)
 
-    fun openEase(style: Int): Easing = when (openLookId(style)) {
+    fun openEase(style: Int): Easing = if (AppCurve.enabled) AppCurve.open.let { androidx.compose.animation.core.CubicBezierEasing(it[0], it[1], it[2], it[3]) } else when (openLookId(style)) {
         0 -> SignatureMotion.openEasing
         else -> flagshipOpenEasing
     }
-    fun closeEase(style: Int): Easing = when (style) {
+    fun closeEase(style: Int): Easing = if (AppCurve.enabled) AppCurve.close.let { androidx.compose.animation.core.CubicBezierEasing(it[0], it[1], it[2], it[3]) } else when (style) {
         0 -> SignatureMotion.closeEasing
         1 -> SignatureMotion.islandCloseEasing
         else -> flagshipCloseEasing

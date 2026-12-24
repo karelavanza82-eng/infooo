@@ -327,10 +327,16 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         // Start the moment the lock screen closes (Home is visible under it). consume() makes sure only one path
         // plays, so a later onResume cannot spring a second time.
         launch {
-            snapshotFlow { UnlockHandoff.lockGone.value }.collect { gone ->
-                val visible = (homeContext as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState
-                    ?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == true
-                if (gone && visible && UnlockHandoff.consume()) playUnlock()
+            snapshotFlow { UnlockHandoff.lockGone.value }.collectLatest { gone ->
+                if (!gone) return@collectLatest
+                // Home can still be a few frames from STARTED when the lock closes: wait instead of skipping the spring.
+                val owner = homeContext as? androidx.lifecycle.LifecycleOwner ?: return@collectLatest
+                var waited = 0
+                while (!owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && waited < 1000) {
+                    delay(16L)
+                    waited += 16
+                }
+                if (owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && UnlockHandoff.consume()) playUnlock()
             }
         }
         // Home was not composed yet when the unlock happened (cold start): play the stored cue once.

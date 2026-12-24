@@ -527,8 +527,20 @@ private fun relativeTime(time: Long): String {
 private fun openFromLock(intent: android.app.PendingIntent?) {
     if (intent == null) return
     if (HoislyLockGuard.engaged) HoislyLockGuard.pendingNotification = intent
-    else runCatching { intent.send() }
+    else intent.sendOpening()
 }
 
 /** A group header in the Notification Center feed: [title] and a round X that clears every clearable notification for which [clears] is true. */
 class FeedHeader(val title: String, val clears: (NotifItem) -> Boolean)
+
+/** Sends a notification's intent and lets it bring its app to the front. */
+internal fun android.app.PendingIntent.sendOpening() {
+    runCatching {
+        val options = if (android.os.Build.VERSION.SDK_INT >= 34) {
+            android.app.ActivityOptions.makeBasic()
+                .setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                .toBundle()
+        } else null
+        send(null, 0, null, null, null, null, options)
+    }
+}

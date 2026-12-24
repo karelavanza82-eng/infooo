@@ -326,6 +326,7 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 prefs = settings,
                 sampleApp = previewApp,
             )
+            AppCurveEditor()
         }
         // The single unlock animation played right after the Hoisly lock screen is unlocked.
         item {

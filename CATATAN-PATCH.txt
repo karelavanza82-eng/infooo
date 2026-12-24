@@ -1,5 +1,5 @@
 PATCH v199 (gabungan semua patch sejak v196). Belum di-build/dites. Versi aplikasi tidak diubah.
-Cara pakai: ekstrak di root project v195, timpa file lama, build di GitHub.
+Ini SOURCE LENGKAP: tidak perlu patch, langsung build.
 
 SUDAH:
 - Rubber band ala iOS.
@@ -16,6 +16,12 @@ SUDAH:
 - Pil Cari jadi kapsul penuh; judul Notification Center diperkecil.
 - Jam menyusut penuh sampai kecil dulu saat notifikasi digeser, baru memudar.
 - Ketukan "+ Add Widgets" di editor lockscreen diprioritaskan.
+- Ikon Home dan dock mengecil saat ditekan, lalu memantul.
+- Add Widgets saat jam sejajar tanggal; notifikasi membuka app (Android 14+); area usap recent apps tak terlihat di pojok kiri bawah (ketukan diteruskan ke app di bawahnya).
+- Kurva buka/tutup app bisa diatur sendiri, dengan grafik dan preview bergerak.
+- Spring setelah unlock tidak lagi terlewat saat Home belum siap.
+- Cadangan tampil lockscreen dipercepat (450 ms -> 30 ms).
+- Notification Center di atas app lain mengikuti jari lebih cepat.
 - Kode bobot font (perlu sf_regular, sf_medium, sf_semibold di res/font).
 
 BELUM:

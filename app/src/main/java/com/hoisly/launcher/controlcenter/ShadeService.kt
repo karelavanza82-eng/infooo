@@ -879,20 +879,13 @@ open class ShadeService : AccessibilityService(), TileHost {
         recents.contentDescription = "Buka aplikasi terbaru"
         recents.setOnClickListener { openRecents() } // TalkBack / accessibility activation
         val slop = ViewConfiguration.get(this).scaledTouchSlop
-        val doubleWindow = ViewConfiguration.getDoubleTapTimeout().toLong() + 150L
-        val doubleSlop = slop * 10f
         var downX = 0f
         var downY = 0f
-        var lastTapAt = 0L
-        var lastX = 0f
-        var lastY = 0f
         val recentsDrag = StripDragger(
             view = recents,
             cue = recentsPill,
             params = { recentsParams },
-            canMove = {
-                ControlCenterPreferences.state.value.recentsEnabled && !(landscapeGated() && !statusBarRevealed)
-            },
+            canMove = { false },
             onDrop = { fx, fy -> ControlCenterPreferences.update(this) { it.copy(recentsFree = true, recentsX = fx, recentsY = fy) } },
         )
         recents.setOnTouchListener { v, e ->
@@ -902,23 +895,13 @@ open class ShadeService : AccessibilityService(), TileHost {
                 MotionEvent.ACTION_UP -> if (!recentsDrag.up(e)) {
                     val moved = abs(e.rawX - downX) > slop * 2 || abs(e.rawY - downY) > slop * 2
                     if (moved) {
-                        lastTapAt = 0L
+                        v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                        openRecents()
                     } else {
-                        val now = android.os.SystemClock.uptimeMillis()
-                        val isDouble = lastTapAt != 0L && now - lastTapAt <= doubleWindow &&
-                            abs(e.rawX - lastX) <= doubleSlop && abs(e.rawY - lastY) <= doubleSlop
-                        if (isDouble) {
-                            lastTapAt = 0L
-                            v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
-                            openRecents()
-                        } else {
-                            lastTapAt = now
-                            lastX = e.rawX
-                            lastY = e.rawY
-                        }
+                        passTapThrough(e.rawX, e.rawY, e.eventTime - e.downTime)
                     }
                 }
-                MotionEvent.ACTION_CANCEL -> { lastTapAt = 0L; recentsDrag.up(e, canceled = true) }
+                MotionEvent.ACTION_CANCEL -> { recentsDrag.up(e, canceled = true) }
             }
             true
         }
@@ -938,7 +921,36 @@ open class ShadeService : AccessibilityService(), TileHost {
         updateRecents()
     }
 
+    /** A touch that was not a swipe belongs to the app underneath: step aside and repeat it there. */
+    private fun passTapThrough(x: Float, y: Float, heldMs: Long) {
+        fun touchable(on: Boolean) {
+            val flag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            recentsParams.flags = if (on) recentsParams.flags and flag.inv() else recentsParams.flags or flag
+            runCatching { wm.updateViewLayout(recents, recentsParams) }
+        }
+        touchable(false)
+        // The window flag needs a moment to reach the system before the repeated tap is sent.
+        recents.postDelayed({
+            val stroke = android.accessibilityservice.GestureDescription.StrokeDescription(
+                android.graphics.Path().apply { moveTo(x, y) }, 0L, heldMs.coerceIn(30L, 700L),
+            )
+            val gesture = android.accessibilityservice.GestureDescription.Builder().addStroke(stroke).build()
+            val done = object : GestureResultCallback() {
+                override fun onCompleted(d: android.accessibilityservice.GestureDescription?) = touchable(true)
+                override fun onCancelled(d: android.accessibilityservice.GestureDescription?) = touchable(true)
+            }
+            if (!dispatchGesture(gesture, done, null)) touchable(true)
+        }, 50L)
+    }
+
     private fun openRecents() {
+        runCatching { openRecentsInner() }.onFailure {
+            android.util.Log.e("Hoisly", "recents", it)
+            performGlobalAction(GLOBAL_ACTION_RECENTS)
+        }
+    }
+
+    private fun openRecentsInner() {
         if (keyguard.isKeyguardLocked) return
         if (landscapeGated() && !statusBarRevealed) return
         if (controller.isOpen) controller.closeNow()
@@ -1312,12 +1324,12 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (!::recentsParams.isInitialized) return
         val d = resources.displayMetrics.density
         val prefs = ControlCenterPreferences.state.value
-        val center = prefs.recentsPosition == ControlCenterPreferences.RECENTS_CENTER
-        recentsParams.gravity = Gravity.TOP or (if (center) Gravity.CENTER_HORIZONTAL else Gravity.START)
-        recentsParams.x = if (center) 0 else (12 * d).roundToInt()
-        recentsParams.width = ((prefs.recentsLength + 24f) * d).roundToInt()
-        recentsParams.y = (statusBarHeight() - 14 * d).roundToInt().coerceAtLeast(0)
-        if (prefs.recentsFree) placeFree(recentsParams, prefs.recentsX, prefs.recentsY)
+        // Fixed, invisible swipe area in the bottom-left corner, above the system's home-gesture zone.
+        recentsParams.gravity = Gravity.TOP or Gravity.START
+        recentsParams.x = 0
+        recentsParams.width = (72 * d).roundToInt()
+        recentsParams.height = (36 * d).roundToInt()
+        recentsParams.y = (realScreen().y - (36 + 48) * d).roundToInt().coerceAtLeast(0)
         if (::recentsPill.isInitialized) {
             (recentsPill.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (prefs.recentsLength * d).roundToInt(); recentsPill.layoutParams = it }
         }
@@ -1331,7 +1343,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         val prefs = ControlCenterPreferences.state.value
         val show = prefs.recentsEnabled && !stripsDisabledInLandscape() && !keyguard.isKeyguardLocked &&
             !controller.isOpen && controller.expansion.value < 0.01f && !ncVisible()
-        recentsPill.alpha = if (landscapeGated() && !statusBarRevealed) 0f else prefs.recentsAlpha
+        recentsPill.alpha = 0f
         val vis = if (show) View.VISIBLE else View.GONE
         if (recents.visibility != vis) recents.visibility = vis
         // Independent touch gating for Recent Apps; never leave an invisible input-capturing window.
@@ -1513,7 +1525,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                             } else if (dy < 0f || abs(dx) > abs(dy) * 2f) ignored = true
                         }
                         // Jangan tahan jari menunggu screenshot: setelah tarikan jelas, panel langsung ikut.
-                        if (claimed && dy > slop * 3f) shotJob?.cancel()
+                        if (claimed && dy > slop * 1.2f) shotJob?.cancel()
                         if (claimed && shotJob?.isActive != true) ncState.dragTo(dy * tune.pullGain / realScreen().y.toFloat().coerceAtLeast(1f))
                     }
                 }

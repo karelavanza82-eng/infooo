@@ -864,6 +864,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         fontSize = if (smithDate.enabled) smithDate.size.sp else if (h3) 21.sp else 20.sp)
                         Spacer(Modifier.height(if (h3) Hoisly3Layout.DATE_GAP_DP.dp else 4.dp))
                     }
+                    if (widgetsTop && compact) {
+                        LockWidgetSlots(
+                            editMode, { s -> if (s != slotRects) slotRects = s },
+                            Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+                                .graphicsLayer { alpha = (1f - musicT.value) * (1f - spreadValue() * 1.35f).coerceIn(0f, 1f) },
+                            layout = SlotLayout.ROW,
+                            onOpenApp = { p -> if (actions.openApp(p)) requestUnlock() },
+                        )
+                    }
                     if (stacked) {
                         // Hoisly 2: "02" over "27" in the left half. The slot takes all the room between the date and the bottom row.
                         Box(
@@ -1012,7 +1021,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         }
                     }
                     // Widget ikut di bawah jam: saat jam pindah ke baris tanggal, widget naik sendiri dengan halus.
-                    if (widgetsTop) {
+                    if (widgetsTop && !compact) {
                         LockWidgetSlots(
                             editMode, { r -> if (r != slotRects) slotRects = r },
                             Modifier.padding(horizontal = 18.dp, vertical = 8.dp)

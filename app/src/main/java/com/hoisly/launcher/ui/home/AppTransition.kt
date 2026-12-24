@@ -187,6 +187,7 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
             AppTransitionPhase.Closing -> {
                 val ms = AppMotion.closeMs(cStyle, speed)
                 when {
+                    AppCurve.enabled -> progress.animateTo(0f, tween(ms, easing = AppMotion.closeEase(cStyle)))
                     cStyle == 0 -> progress.animateTo(0f, tween(ms, easing = SignatureMotion.closeEasing))
                     AppMotion.isIslandClose(cStyle) -> {
                         val pulseAt = ms - SignatureMotion.ISLAND_PULSE_LEAD_MS.toLong()
