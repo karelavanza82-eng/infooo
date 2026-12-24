@@ -136,12 +136,13 @@ class HomeSetupStore(context: Context) {
     @Synchronized
     fun restoreAssets(id: String) {
         val metadata = File(directory, "$id.setup")
-        if (runCatching { JSONObject(metadata.readText()).optBoolean("preserveAssets", false) }.getOrDefault(false)) return
+        // Imported presets only add or replace; the receiver's other pictures stay.
+        val imported = runCatching { JSONObject(metadata.readText()).optBoolean("preserveAssets", false) }.getOrDefault(false)
         val root = assetDir(id)
         if (!root.isDirectory) return
         fun restore(from: File, to: File) {
             // The preset replaces everything: pictures that are not part of it must not leak into it.
-            to.listFiles { f -> f.isFile }.orEmpty().forEach { it.delete() }
+            if (!imported) to.listFiles { f -> f.isFile }.orEmpty().forEach { it.delete() }
             val files = from.listFiles { f -> f.isFile }.orEmpty()
             if (files.isEmpty()) return
             to.mkdirs()
@@ -149,7 +150,7 @@ class HomeSetupStore(context: Context) {
         }
         restore(File(root, "widgets"), livePhotos)
         restore(File(root, "icons"), liveIcons)
-        PresetExtras.restore(appContext, File(root, "extras"))
+        PresetExtras.restore(appContext, File(root, "extras"), keepMissing = imported)
     }
 
 
@@ -171,6 +172,9 @@ class HomeSetupStore(context: Context) {
     @Synchronized
     fun assetFiles(id: String, sub: String): List<File> = File(assetDir(id), sub).listFiles { f -> f.isFile }.orEmpty().toList()
 
+    /** Everything of a saved preset except pictures with a human face. */
+    fun shareMedia(id: String): PresetMedia.Packed = PresetMedia.pack(assetDir(id))
+
     /** Imports a preset received through a QR code as a new saved preset. Returns its id, or null when its layout is unreadable. */
     @Synchronized
     fun importShared(shared: PresetShare.Shared, legacyGrid: GridSpec): String? {
@@ -187,6 +191,7 @@ class HomeSetupStore(context: Context) {
         try {
             // Shared presets intentionally carry no personal widget photos, wallpaper or custom icon files.
             // preserveAssets makes applying the imported layout leave the receiver's current assets untouched.
+            shared.media?.let { PresetMedia.unpack(it, assetDir(id)) }
             temp.writeText(JSONObject()
                 .put("id", id).put("name", name).put("savedAt", System.currentTimeMillis())
                 .put("previewVersion", 0).put("hasScreenshot", false).put("preserveAssets", true)

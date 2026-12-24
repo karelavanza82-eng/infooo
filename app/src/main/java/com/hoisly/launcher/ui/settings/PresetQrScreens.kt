@@ -96,6 +96,7 @@ fun PresetQrShareDialog(vm: SettingsViewModel, setup: HomeSetupStore.Setup, onCl
     }
     var index by remember { mutableIntStateOf(0) }
     val frames = built?.frames.orEmpty()
+    val media by produceState<com.hoisly.launcher.data.PresetMedia.Packed?>(null, setup.id) { value = vm.buildPresetMedia(setup) }
     LaunchedEffect(frames) {
         index = 0
         while (frames.size > 1) { delay(850); index = (index + 1) % frames.size }
@@ -112,7 +113,7 @@ fun PresetQrShareDialog(vm: SettingsViewModel, setup: HomeSetupStore.Setup, onCl
         ) {
             Text("Bagikan \"${setup.name}\"", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Bagikan tata letak Home, posisi widget, icon pack, dan gaya tampilan. Foto widget, wallpaper, ikon custom, serta data pribadi tidak ikut dibagikan. Penerima tetap memakai foto dan wallpaper miliknya sendiri.",
+                "Simpan atau kirim gambar untuk membagikan preset lengkap. Widget foto dikirim kosong, dan gambar lain yang berwajah manusia tidak ikut. Scan kamera hanya membawa tata letak dan gaya tampilan.",
                 color = SettingsStyle.SecondaryText, fontSize = 13.sp, textAlign = TextAlign.Center,
             )
             Box(Modifier.size(300.dp).clip(iosCorner(20.dp)).background(Color.White), contentAlignment = Alignment.Center) {
@@ -126,22 +127,24 @@ fun PresetQrShareDialog(vm: SettingsViewModel, setup: HomeSetupStore.Setup, onCl
             }
             if (built?.tooBig == true) Text("Preset terlalu besar untuk dibagikan melalui QR. Kurangi jumlah halaman atau item Home.", color = SettingsStyle.Destructive, fontSize = 12.sp, textAlign = TextAlign.Center)
             note?.let { Text(it, color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center) }
-            if (frames.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (media == null) Text("Menyiapkan gambar preset...", color = Color.White, fontSize = 13.sp)
+            media?.takeIf { it.skipped > 0 }?.let { Text("${it.skipped} gambar tidak ikut (ada wajah atau gagal diperiksa).", color = Color.White, fontSize = 13.sp) }
+            if (frames.isNotEmpty() && media != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton("Simpan gambar", Modifier.weight(1f)) {
                     scope.launch {
-                        val uri = withContext(Dispatchers.IO) { saveSheet(context, frames, setup.name) }
+                        val uri = withContext(Dispatchers.IO) { saveSheet(context, frames, setup.name, media?.bytes) }
                         note = if (uri != null) "Tersimpan di Galeri (Pictures/Hoisly)." else "Gagal menyimpan gambar."
                     }
                 }
                 PillButton("Kirim gambar", Modifier.weight(1f)) {
                     scope.launch {
-                        val uri = withContext(Dispatchers.IO) { saveSheet(context, frames, setup.name) }
+                        val uri = withContext(Dispatchers.IO) { saveSheet(context, frames, setup.name, media?.bytes) }
                         if (uri == null) { note = "Gagal membuat gambar."; return@launch }
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "image/png"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
                         runCatching { context.startActivity(Intent.createChooser(send, "Kirim preset Hoisly").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                            .onSuccess { note = "Tip: kirim sebagai File/Dokumen supaya QR tidak pecah karena kompresi." }
+                            .onSuccess { note = "Wajib kirim sebagai File/Dokumen. Kalau dikirim sebagai foto, isi lengkapnya hilang." }
                             .onFailure { note = "Gagal membuka menu berbagi." }
                     }
                 }
@@ -151,7 +154,7 @@ fun PresetQrShareDialog(vm: SettingsViewModel, setup: HomeSetupStore.Setup, onCl
     }
 }
 
-private fun saveSheet(context: Context, frames: List<String>, title: String): Uri? = runCatching {
+private fun saveSheet(context: Context, frames: List<String>, title: String, media: ByteArray?): Uri? = runCatching {
     val sheet = QrCodec.sheet(frames, title)
     val values = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, "Hoisly-preset-${title.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-').take(24)}-${System.currentTimeMillis()}.png")
@@ -163,7 +166,10 @@ private fun saveSheet(context: Context, frames: List<String>, title: String): Ur
     val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@runCatching null
     try {
         val output = resolver.openOutputStream(uri) ?: error("Tidak bisa membuka file gambar")
-        output.use { check(sheet.compress(Bitmap.CompressFormat.PNG, 100, it)) { "Gagal mengodekan gambar QR" } }
+        output.use {
+            check(sheet.compress(Bitmap.CompressFormat.PNG, 100, it)) { "Gagal mengodekan gambar QR" }
+            media?.let { zip -> it.write(com.hoisly.launcher.data.PresetMedia.trailer(zip)) }
+        }
         resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
         uri
     } catch (error: Throwable) {
@@ -188,6 +194,7 @@ fun PresetQrScanDialog(onResult: (PresetShare.Shared) -> Unit, onClose: () -> Un
     var expected by remember { mutableIntStateOf(0) }
     var status by remember { mutableStateOf<String?>(null) }
     var done by remember { mutableStateOf(false) }
+    var attached by remember { mutableStateOf<ByteArray?>(null) }
     var hasCamera by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
 
     fun feed(texts: List<String>) {
@@ -197,7 +204,7 @@ fun PresetQrScanDialog(onResult: (PresetShare.Shared) -> Unit, onClose: () -> Un
         if (!changed) return
         received = assembler.received; expected = assembler.expected
         if (assembler.isComplete) {
-            val shared = assembler.result()
+            val shared = assembler.result()?.also { it.media = attached }
             if (shared == null) { status = "QR terbaca tapi isinya rusak. Coba scan ulang."; assembler.reset(); received = 0; expected = 0 }
             else { done = true; onResult(shared) }
         }
@@ -211,7 +218,10 @@ fun PresetQrScanDialog(onResult: (PresetShare.Shared) -> Unit, onClose: () -> Un
             val texts = withContext(Dispatchers.IO) {
                 uris.flatMap { uri ->
                     runCatching {
-                        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }?.let { bmp ->
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let { data ->
+                            com.hoisly.launcher.data.PresetMedia.read(data)?.let { attached = it }
+                            BitmapFactory.decodeByteArray(data, 0, data.size)
+                        }?.let { bmp ->
                             QrCodec.decodeBitmap(bmp).also { bmp.recycle() }
                         }.orEmpty()
                     }.getOrDefault(emptyList())

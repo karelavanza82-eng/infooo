@@ -134,7 +134,7 @@ val DEFAULT_TODAY_WIDGETS: List<WidgetItem> = listOf(
 /** Widgets at the top of the first home page of a fresh install: Spotify-style Now Playing and Batteries side by side, like the reference iPhone. */
 val DEFAULT_HOME_WIDGETS: List<WidgetItem> = listOf(
     WidgetItem("widget-home-digital-clock", WidgetKind.DigitalClock, WidgetSize.Small, visualStyle = WidgetVisualStyle.Light),
-    WidgetItem("widget-home-weather", WidgetKind.Weather, WidgetSize.Small, visualStyle = WidgetVisualStyle.Dark, textColor = WidgetTextColor.Colorful),
+    WidgetItem("widget-home-agenda", WidgetKind.Agenda, WidgetSize.Small, visualStyle = WidgetVisualStyle.Light),
 )
 
 /** Every widget anywhere in the layout, built-in or hosted, including stacks and the widgets inside them. */

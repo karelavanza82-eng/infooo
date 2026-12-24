@@ -236,7 +236,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             }.isSuccess
             homeSetupMessage.value = when {
                 !ok -> "Gagal menerapkan \"${setup.name}\"."
-                setup.preserveAssets -> "Preset \"${setup.name}\" diterapkan. Foto widget, ikon custom, dan wallpaper di perangkat ini tetap dipertahankan."
+                setup.preserveAssets -> "Preset \"${setup.name}\" diterapkan. Gambar yang tidak ikut dibagikan tetap memakai milikmu."
                 setup.isFull && wallpaperApplied -> "Preset \"${setup.name}\" diterapkan: layout, ikon, widget, foto widget, dan wallpaper."
                 setup.isFull && setup.hasWallpaper -> "Preset \"${setup.name}\" diterapkan, tapi wallpaper-nya gagal dipasang."
                 setup.isFull -> "Preset \"${setup.name}\" diterapkan. Preset ini disimpan sebelum wallpaper ikut tersimpan, jadi wallpaper tidak berubah. Simpan ulang sekali supaya wallpaper ikut."
@@ -256,6 +256,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /** QR frames of a saved preset (heavy: shrinks images and compresses), built off the main thread. */
     suspend fun buildPresetShare(setup: HomeSetupStore.Setup): PresetShare.Built = withContext(Dispatchers.Default) {
         PresetShare.build(setup.name, PresetShare.shareSafeLayout(setup.layout).toJson(), setup.settings.orEmpty())
+    }
+
+    suspend fun buildPresetMedia(setup: HomeSetupStore.Setup) = withContext(Dispatchers.IO) {
+        runCatching { homeSetupStore.shareMedia(setup.id) }.getOrNull()
     }
 
     /** Saves a preset received through a QR code and, when [applyNow], puts it on the Home right away. */

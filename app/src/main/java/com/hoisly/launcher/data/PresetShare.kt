@@ -18,7 +18,7 @@ object PresetShare {
     const val CHUNK_BYTES = 600
     const val MAX_FRAMES = 60
     private const val MAX_INFLATED = 6_000_000
-    private val BLOCKED = Regex("(?i)((^|_)(pin|passcode|password|passwd)(_|$)|hash|salt|secret|token|onboarding|credential)")
+    internal val BLOCKED = Regex("(?i)((^|_)(pin|passcode|password|passwd)(_|$)|hash|salt|secret|token|onboarding|credential)")
     // Mirror LauncherSettings' look-only preferences. Unknown keys are denied by default.
     private val SHAREABLE_SETTING_KEYS = setOf(
         "blur_effect", "custom_text_size", "text_scale", "icon_label_spacing",
@@ -74,7 +74,10 @@ object PresetShare {
         val wallpaper: ByteArray?,
         val photos: Map<String, ByteArray>,
         val icons: Map<String, ByteArray>,
-    )
+    ) {
+        /** Full preset content read from the shared image file; null after a camera scan. */
+        var media: ByteArray? = null
+    }
 
     class Built(val frames: List<String>, val tooBig: Boolean)
 

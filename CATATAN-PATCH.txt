@@ -33,3 +33,6 @@ Ikon bawaan Liquid Glass + sebagian berwarna, dan nama bawaan (Email, Photo, dll
 Pilihan ikon Liquid Glass & Frosted dihapus; bawaan = ikon iOS berwarna. Belum di-build/dites.
 Ikon TV, Wallet, Pengingat ditanam dari screenshot. Belum di-build/dites.
 Wallpaper garis warna, widget Cuaca, ikon Pinterest & Kalender (statis) ditanam. Belum di-build/dites.
+Fix widget tertimpa ikon, label App Store, dialer dock, paket Oppo/Vivo/Transsion. Belum di-build/dites.
+Wallpaper bawaan juga dipasang saat layout pertama dibuat. Belum di-build/dites.
+Strip CC dihapus, Recent Apps pakai area usap yang bisa diatur, layout awal ikut referensi iOS 17. Belum di-build/dites.

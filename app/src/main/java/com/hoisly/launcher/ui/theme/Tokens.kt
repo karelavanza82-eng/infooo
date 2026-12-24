@@ -23,7 +23,7 @@ object Tokens {
      * Home pages with widgets: the icon rows under the widgets are pulled this far UP, closer to the widgets. Only those rows
      * move, as a block: the distance between icon rows / columns and the sides stays exactly as it was.
      */
-    val WidgetToIconPullUp = 20.dp
+    val WidgetToIconPullUp = 0.dp
     /** Tallest a grid cell may get at the default icon size, so icons don't drift apart on a sparse grid. */
     val MaxCellHeight = 97.dp
     /** Smallest cell the grid keeps whatever the margins: a touch target. */

@@ -3,6 +3,7 @@ package com.hoisly.launcher.data
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.provider.MediaStore
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import com.hoisly.launcher.R
@@ -65,13 +66,15 @@ class LayoutStore(private val context: Context) {
             return apps.firstOrNull { it.packageName == pkg }?.key
         }
         // Phone, browser (Safari's place), Messages, then Pinterest.
-        val first = listOf(
-            Intent(Intent.ACTION_DIAL),
-            Intent(Intent.ACTION_VIEW, "https://example.com".toUri()),
-            Intent(Intent.ACTION_SENDTO, "smsto:".toUri()),
-        ).mapNotNull(::keyFor)
-        val pinterest = apps.firstOrNull { it.packageName == "com.pinterest" }?.key
-        return (first + listOfNotNull(pinterest)).distinct()
+        // Maps, browser (Safari's place), Music, Camera.
+        fun installed(vararg packages: String): String? =
+            packages.firstNotNullOfOrNull { pkg -> apps.firstOrNull { it.packageName == pkg }?.key }
+        return listOfNotNull(
+            installed("com.google.android.apps.maps"),
+            keyFor(Intent(Intent.ACTION_VIEW, "https://example.com".toUri())),
+            installed(*DOCK_MUSIC_PACKAGES.toTypedArray(), "com.google.android.apps.youtube.music"),
+            keyFor(Intent(MediaStore.ACTION_IMAGE_CAPTURE)),
+        ).distinct()
     }
 
     /**
@@ -87,28 +90,24 @@ class LayoutStore(private val context: Context) {
     companion object {
         private const val FILE_NAME = "layout.json"
 
+        private val DOCK_MUSIC_PACKAGES = listOf("com.apple.android.music", "com.sec.android.app.music", "com.miui.player", "com.android.music")
+
         /** First page in reading order; each slot takes the first installed candidate. */
         private val HOME_SLOTS: List<List<String>> = listOf(
-            // FaceTime, Email, Photo, Kamera
             listOf("com.google.android.apps.tachyon", "com.whatsapp"),
-            listOf("com.google.android.gm", "com.samsung.android.email.provider", "com.android.email"),
-            listOf("com.google.android.apps.photos", "com.sec.android.gallery3d", "com.miui.gallery", "com.android.gallery3d"),
-            listOf("com.android.camera", "com.android.camera2", "com.google.android.GoogleCamera", "com.sec.android.app.camera", "com.mediatek.camera"),
-            // Kalender, Jam, Catatan, Maps
             listOf("com.google.android.calendar", "com.samsung.android.calendar", "com.android.calendar"),
-            listOf("com.google.android.deskclock", "com.sec.android.app.clockpackage", "com.android.deskclock"),
-            listOf("com.google.android.keep", "com.samsung.android.app.notes", "com.miui.notes"),
-            listOf("com.google.android.apps.maps"),
-            // Kalkulator, TV, Pengaturan, App Store
-            listOf("com.google.android.calculator", "com.sec.android.app.popupcalculator", "com.miui.calculator", "com.android.calculator2"),
-            listOf("com.google.android.videos", "com.google.android.youtube"),
-            listOf("com.android.settings"),
-            listOf("com.android.vending"),
-            // Kesehatan, Wallet, Pengingat, Cuaca
+            listOf("com.google.android.apps.photos", "com.sec.android.gallery3d", "com.miui.gallery", "com.android.gallery3d"),
+            listOf("com.arlosoft.macrodroid"),
             listOf("com.sec.android.app.shealth", "com.google.android.apps.fitness", "com.mi.health"),
             listOf("com.google.android.apps.walletnfcrel", "com.samsung.android.spay"),
             listOf("com.google.android.apps.tasks", "com.samsung.android.app.reminder"),
+            listOf("com.google.android.gm", "com.samsung.android.email.provider", "com.android.email"),
+            listOf("com.google.android.apps.podcasts", "com.spotify.music"),
+            listOf("com.google.android.apps.magazines"),
             listOf("com.sec.android.daemonapp", "com.miui.weather2", "com.google.android.apps.weather", "com.coloros.weather2"),
+            listOf("com.google.android.keep", "com.samsung.android.app.notes", "com.miui.notes", "com.coloros.note"),
+            listOf("com.google.android.apps.translate"),
+            listOf("com.android.vending"),
         )
 
         /** Whether a Home Screen layout was ever saved on this install. */

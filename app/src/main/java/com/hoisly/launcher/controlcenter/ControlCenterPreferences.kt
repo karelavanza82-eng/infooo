@@ -42,7 +42,7 @@ data class ControlCenterPreferences(
     /** Master switch for the Control Center panel and its launcher strip. */
     val controlCenterEnabled: Boolean = true,
     /** Master switch for the Control Center edge strip. */
-    val handleEnabled: Boolean = true,
+    val handleEnabled: Boolean = false,
     /** Disable both touch overlays in landscape (gaming) mode. */
     val disableStripsInLandscape: Boolean = true,
     /** Free placement of the Control Center strip: centre of the strip as a fraction (0..1) of the screen. */
@@ -63,6 +63,10 @@ data class ControlCenterPreferences(
     val swipeShowZone: Boolean = false,
     /** Hoisly's own iOS-style volume HUD (portrait: left edge, landscape: top centre). */
     val volumeHudEnabled: Boolean = true,
+    /** Swipe area of Recent Apps in the bottom-left corner. */
+    val recentsZoneWidth: Float = 72f,
+    val recentsZoneHeight: Float = 36f,
+    val recentsShowZone: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_DIM = 0.10f
@@ -107,7 +111,10 @@ data class ControlCenterPreferences(
                 recentsPosition = p.getInt("recents_position", RECENTS_LEFT).coerceIn(RECENTS_LEFT, RECENTS_CENTER),
                 recentsSwitcher = p.getBoolean("recents_switcher", true),
                 controlCenterEnabled = p.getBoolean("cc_enabled", true),
-                handleEnabled = p.getBoolean("handle_enabled", true),
+                handleEnabled = false, // the Control Center strip was removed: swipe only
+                recentsZoneWidth = p.getFloat("recents_zone_w", 72f).coerceIn(48f, 200f),
+                recentsZoneHeight = p.getFloat("recents_zone_h", 36f).coerceIn(20f, 80f),
+                recentsShowZone = p.getBoolean("recents_zone_show", false),
                 disableStripsInLandscape = p.getBoolean("strips_disable_landscape", true),
                 handleFree = p.getBoolean("handle_free", false),
                 handleX = p.getFloat("handle_x", 0.8f).coerceIn(0f, 1f),
@@ -159,6 +166,9 @@ data class ControlCenterPreferences(
                 .putFloat("offset_x", next.offsetX)
                 .putFloat("offset_y", next.offsetY)
                 .putFloat("handle_alpha", next.handleAlpha)
+                .putFloat("recents_zone_w", next.recentsZoneWidth)
+                .putFloat("recents_zone_h", next.recentsZoneHeight)
+                .putBoolean("recents_zone_show", next.recentsShowZone)
                 .putFloat("handle_length", next.handleLength)
                 .putString("layout", next.layout.name)
                 .putBoolean("recents_enabled", next.recentsEnabled)

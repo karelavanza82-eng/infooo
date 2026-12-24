@@ -126,6 +126,7 @@ dependencies {
     implementation("androidx.savedstate:savedstate-ktx:1.2.1")
     // QR share/scan of presets: ZXing for encode+decode (offline, no Play services), CameraX for the live scanner.
     implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.mlkit:face-detection:16.1.7")
     // Automatic subject cut-out for the lock-screen depth effect (model is downloaded by Google Play services).
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     implementation("com.google.android.gms:play-services-base:18.5.0")

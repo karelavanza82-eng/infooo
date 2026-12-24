@@ -41,7 +41,7 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
         { change -> ControlCenterPreferences.update(context, change) }
     val scope = rememberCoroutineScope()
 
-    SettingsPage(title = "Strip & Recent Apps", onBack = onBack) {
+    SettingsPage(title = "Control Center & Recent Apps", onBack = onBack) {
         item {
             SectionHeader("Latar belakang")
             SettingsCard {
@@ -60,12 +60,6 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                     description = "Aktifkan atau nonaktifkan panel Control Center.",
                     checked = value.controlCenterEnabled,
                     onCheckedChange = { v -> save { it.copy(controlCenterEnabled = v) } },
-                )
-                SwitchRow(
-                    title = "Strip Control Center",
-                    description = "Garis kecil di bawah status bar untuk membuka Control Center.",
-                    checked = value.handleEnabled,
-                    onCheckedChange = { v -> save { it.copy(handleEnabled = v) } },
                 )
                 SwitchRow(
                     title = "Swipe Control Center",
@@ -89,28 +83,14 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                         onCheckedChange = { v -> save { it.copy(swipeShowZone = v) } },
                     )
                 }
-                if (value.handleEnabled) {
-                    PrefSlider("Panjang strip Control Center", value.handleLength, ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH, { "${it.roundToInt()} dp" }) { v -> save { it.copy(handleLength = v) } }
-                    PrefSlider("Transparansi strip Control Center", value.handleAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(handleAlpha = v) } }
-                    SwitchRow(
-                        title = "Posisi bebas",
-                        description = "Taruh strip di mana saja. Tahan strip setengah detik sampai bergetar, lalu geser ke tempat yang kamu mau. Atau pakai slider di bawah (Posisi tegak 100% = mepet bezel bawah).",
-                        checked = value.handleFree,
-                        onCheckedChange = { v -> save { it.copy(handleFree = v) } },
-                    )
-                    if (value.handleFree) {
-                        PrefSlider("Posisi mendatar strip Control Center", value.handleX, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(handleX = v) } }
-                        PrefSlider("Posisi tegak strip Control Center", value.handleY, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(handleY = v) } }
-                    }
-                }
             }
         }
         item {
-            SectionHeader("Strip Recent Apps")
+            SectionHeader("Usap Recent Apps")
             SettingsCard {
                 SwitchRow(
-                    title = "Aktifkan strip Recent Apps",
-                    description = "Ketuk dua kali strip untuk membuka aplikasi terbaru.",
+                    title = "Swipe Recent Apps",
+                    description = "Usap dari pojok kiri bawah untuk membuka aplikasi terbaru.",
                     checked = value.recentsEnabled,
                     onCheckedChange = { v -> save { it.copy(recentsEnabled = v) } },
                 )
@@ -121,35 +101,18 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                         checked = value.recentsSwitcher,
                         onCheckedChange = { v -> save { it.copy(recentsSwitcher = v) } },
                     )
-                    PrefSlider("Panjang strip Recent Apps", value.recentsLength, ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsLength = v) } }
-                    PrefSlider("Transparansi strip Recent Apps", value.recentsAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(recentsAlpha = v) } }
-                    if (!value.recentsFree) {
-                        SegmentedControl(
-                            options = listOf("Kiri", "Tengah"),
-                            selectedIndex = value.recentsPosition,
-                            onSelect = { i -> save { it.copy(recentsPosition = i) } },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                    }
+                    PrefSlider("Tinggi area swipe", value.recentsZoneHeight, 20f..80f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsZoneHeight = v) } }
+                    PrefSlider("Lebar area swipe", value.recentsZoneWidth, 48f..200f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsZoneWidth = v) } }
                     SwitchRow(
-                        title = "Posisi bebas",
-                        description = "Taruh strip Recent Apps di mana saja. Tahan strip setengah detik lalu geser, atau pakai slider (Posisi tegak 100% = mepet bezel bawah).",
-                        checked = value.recentsFree,
-                        onCheckedChange = { v -> save { it.copy(recentsFree = v) } },
+                        title = "Tampilkan area swipe",
+                        description = "Beri warna biru tipis pada area swipe supaya posisinya kelihatan.",
+                        checked = value.recentsShowZone,
+                        onCheckedChange = { v -> save { it.copy(recentsShowZone = v) } },
                     )
-                    if (value.recentsFree) {
-                        PrefSlider("Posisi mendatar strip Recent Apps", value.recentsX, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(recentsX = v) } }
-                        PrefSlider("Posisi tegak strip Recent Apps", value.recentsY, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(recentsY = v) } }
-                    }
                 }
-            }
-        }
-        item {
-            SectionHeader("Perilaku strip")
-            SettingsCard {
                 SwitchRow(
-                    title = "Sembunyikan strip saat layar mendatar",
-                    description = "Mencegah strip mengganggu kontrol saat bermain game atau memakai layar landscape.",
+                    title = "Matikan swipe saat layar mendatar",
+                    description = "Mencegah area swipe mengganggu saat bermain game.",
                     checked = value.disableStripsInLandscape,
                     onCheckedChange = { v -> save { it.copy(disableStripsInLandscape = v) } },
                 )
@@ -178,7 +141,7 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
             val diagStatus by ShadeBackdrop.status.collectAsState()
             val diagCross by ShadeBackdrop.crossBlurAllowed.collectAsState()
             SectionFooter("Diagnostik blur: Android ${android.os.Build.VERSION.SDK_INT} · blur jendela sistem ${if (diagCross) "AKTIF" else "MATI (diizinkan HP? cek Opsi Pengembang / Hemat Baterai)"} · ${diagStatus}")
-            SectionFooter("Perubahan strip disimpan otomatis dan langsung diterapkan oleh layanan Control Center.")
+            SectionFooter("Perubahan disimpan otomatis dan langsung diterapkan oleh layanan Control Center.")
         }
         item {
             SectionHeader("Ukuran dan posisi panel")

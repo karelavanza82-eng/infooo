@@ -3,6 +3,7 @@ package com.hoisly.launcher.data
 import android.content.Context
 import com.hoisly.launcher.controlcenter.ControlCenterPreferences
 import com.hoisly.launcher.lockscreen.LockScreenOwnWallpaper
+import com.hoisly.launcher.settings.LauncherSettings
 import com.hoisly.launcher.lockscreen.LockScreenPreferences
 import com.hoisly.launcher.lockscreen.LockSubjectLayer
 import com.hoisly.launcher.lockscreen.NotificationCenterPreferences
@@ -50,13 +51,15 @@ internal object PresetExtras {
             all.put(name, entries)
         }
         File(dir, "prefs.json").writeText(all.toString())
+        // Which apps have a custom icon; without this list the shared icon files would be ignored.
+        File(dir, "custom_icons.json").writeText(JSONArray(LauncherSettings.get(context).state.value.customIcons.keys.toList()).toString())
         FILES.forEach { name ->
             File(context.filesDir, name).takeIf { it.isFile }?.copyTo(File(dir, name), overwrite = true)
         }
     }
 
     /** Does nothing for presets saved before extras existed. */
-    fun restore(context: Context, dir: File) {
+    fun restore(context: Context, dir: File, keepMissing: Boolean = false) {
         val json = File(dir, "prefs.json")
         if (!json.isFile) return
         val all = JSONObject(json.readText())
@@ -82,12 +85,20 @@ internal object PresetExtras {
             if (from.isFile) {
                 from.copyTo(to, overwrite = true)
                 to.setLastModified(System.currentTimeMillis())
-            } else to.delete()
+            } else if (!keepMissing) to.delete()
         }
         // A new stamp, so the Notification Center does not keep showing its cached picture.
         val nc = context.getSharedPreferences("hoisly_notification_center", Context.MODE_PRIVATE)
         if (nc.getLong("wallpaper_version_v1", 0L) > 0L) nc.edit().putLong("wallpaper_version_v1", System.currentTimeMillis()).commit()
 
+        File(dir, "custom_icons.json").takeIf { it.isFile }?.let { file ->
+            val launcher = LauncherSettings.get(context)
+            val keys = JSONArray(file.readText())
+            for (i in 0 until keys.length()) {
+                val key = keys.getString(i)
+                if (launcher.customIconFile(key).isFile) launcher.markCustomIconChanged(key)
+            }
+        }
         WidgetColors.reload(context)
         LockScreenPreferences.reload(context)
         NotificationCenterPreferences.reload(context)

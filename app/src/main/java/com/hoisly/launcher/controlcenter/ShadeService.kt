@@ -1327,9 +1327,10 @@ open class ShadeService : AccessibilityService(), TileHost {
         // Fixed, invisible swipe area in the bottom-left corner, above the system's home-gesture zone.
         recentsParams.gravity = Gravity.TOP or Gravity.START
         recentsParams.x = 0
-        recentsParams.width = (72 * d).roundToInt()
-        recentsParams.height = (36 * d).roundToInt()
-        recentsParams.y = (realScreen().y - (36 + 48) * d).roundToInt().coerceAtLeast(0)
+        recentsParams.width = (prefs.recentsZoneWidth * d).roundToInt()
+        recentsParams.height = (prefs.recentsZoneHeight * d).roundToInt()
+        recentsParams.y = (realScreen().y - (prefs.recentsZoneHeight + 48) * d).roundToInt().coerceAtLeast(0)
+        if (::recents.isInitialized) recents.setBackgroundColor(if (prefs.recentsShowZone) 0x400A84FF else 0)
         if (::recentsPill.isInitialized) {
             (recentsPill.layoutParams as? FrameLayout.LayoutParams)?.let { it.width = (prefs.recentsLength * d).roundToInt(); recentsPill.layoutParams = it }
         }

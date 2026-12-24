@@ -283,6 +283,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             // layout's own and changes only through LayoutRepository.changeGrid.
             combine(repository.snapshot, settings.state) { apps, prefs -> apps to prefs }.collect { (snapshot, prefs) ->
                 if (snapshot.apps.isEmpty()) return@collect
+                // Fresh install: set the factory wallpaper even if the setup screens are never finished.
+                if (layout.value == null) {
+                    viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        com.hoisly.launcher.ui.glass.FactoryWallpaper.apply(getApplication<Application>())
+                    }
+                }
                 val base = layout.value ?: store.initialLayout(visibleApps(snapshot.apps, prefs))
                 val next = base.syncedWith(snapshot, prefs)
                     // A widget's app was uninstalled: its widget goes too.
