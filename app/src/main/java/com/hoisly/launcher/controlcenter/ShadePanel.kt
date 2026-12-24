@@ -319,6 +319,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             LocalPalette provides tonePalette,
             LocalPanelRadius provides ccPrefs.panelCornerRadius,
             LocalShadeLight provides light,
+            com.hoisly.launcher.ui.theme.LocalLightBackdrop provides (light ||
+                com.hoisly.launcher.ui.icon.LabelColor.lightWallpaper || com.hoisly.launcher.ui.icon.LockInk.lightWallpaper),
             // Control Center follows the same global Hoisly glass mode as the launcher and lock screen.
             // Reference look = frosted blur with ONE thin rim: no refracting lens bevel (it showed up as layered rings).
             LocalCcFrost provides true,

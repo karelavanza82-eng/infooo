@@ -77,7 +77,7 @@ private val FONT_CHOICES = listOf(
 )
 
 /** Ready-made colours of the clock. Any other colour is mixed with the Warna / Kepekatan / Terang sliders. */
-private val PRESETS: List<Color> = listOf(Color(0xFF08090B), 
+private val PRESETS: List<Color> = listOf(Color.Black,
     Color(0xFFFEFEFE), Color(0xFFB8F1FF), Color(0xFF5CE1E6), Color(0xFF7DFFB2), Color(0xFFE5FF7A), Color(0xFFFFE3A3),
     Color(0xFFFFB38A), Color(0xFFFF6B81), Color(0xFFF58CFF), Color(0xFFB69CFF), Color(0xFF6F8CFF), Color(0xFF1B2340),
 )

@@ -721,7 +721,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // A colour picked by the user wins; the untouched default turns black over a light wallpaper.
             val clockColor = WidgetColors.text(if (h3) LOCK_H3_CLOCK_COLOR_ID else LOCK_CLOCK_COLOR_ID)
                 ?: (if (h3) Hoisly3Layout.SILVER else lockClockTint(prefs.clockTint))
-                    .let { if (com.hoisly.launcher.ui.icon.LockInk.dark && (h3 || it == Color.White)) Color(0xFF08090B) else it }
+                    .let { if (com.hoisly.launcher.ui.icon.LockInk.dark && (h3 || it == Color.White)) Color.Black else it }
             // The whole lock screen is a "sheet": it slides up with the finger and its bottom edge is a
             // rounded bottom edge (curved sides) with the real wallpaper showing underneath.
             val lift = maxOf(dragDistance, settle.value)
@@ -1033,7 +1033,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 silver = prefs.clockLook == "silver",
                                 klck = true,
                                 // Hoisly 3: flat red digits, nothing of the glass.
-                                solid = if (h3) clockColor else Color.Unspecified,
+                                // Black is drawn as a solid, opaque fill: through the glass renderer it only looked grey.
+                                solid = if (h3) clockColor else if (clockColor.red < 0.05f && clockColor.green < 0.05f && clockColor.blue < 0.05f) Color.Black else Color.Unspecified,
                             )
                         }
                         }

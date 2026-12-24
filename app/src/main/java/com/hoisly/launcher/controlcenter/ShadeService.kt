@@ -258,6 +258,11 @@ open class ShadeService : AccessibilityService(), TileHost {
     private var allowSystemUiUntil = 0L
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Window-list changes often carry no package name, so this comes before the package check.
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED || event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val shown = runCatching { windows.any { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD } }.getOrDefault(false)
+            if (shown != keyboardShown) { keyboardShown = shown; updateRecents() }
+        }
         val pkg = event?.packageName?.toString() ?: return
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != "com.android.systemui" && !isForeignImePackage(pkg)) {
             if (!(pkg == packageName && switcherState.shown)) {
@@ -1348,11 +1353,14 @@ open class ShadeService : AccessibilityService(), TileHost {
         }
     }
 
+    /** While a keyboard is up the swipe area is switched off, so it never holds back a key press. */
+    private var keyboardShown = false
+
     private fun updateRecents() {
         if (!::recents.isInitialized || !::controller.isInitialized) return
         val prefs = ControlCenterPreferences.state.value
         val show = prefs.recentsEnabled && !stripsDisabledInLandscape() && !keyguard.isKeyguardLocked &&
-            !controller.isOpen && controller.expansion.value < 0.01f && !ncVisible()
+            !controller.isOpen && controller.expansion.value < 0.01f && !ncVisible() && !keyboardShown
         recentsPill.alpha = 0f
         val vis = if (show) View.VISIBLE else View.GONE
         if (recents.visibility != vis) recents.visibility = vis

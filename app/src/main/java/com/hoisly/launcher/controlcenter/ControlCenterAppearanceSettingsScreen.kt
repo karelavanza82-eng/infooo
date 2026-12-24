@@ -102,7 +102,7 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                         checked = value.recentsSwitcher,
                         onCheckedChange = { v -> save { it.copy(recentsSwitcher = v) } },
                     )
-                    PrefSlider("Tinggi area swipe", value.recentsZoneHeight, 20f..240f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsZoneHeight = v) } }
+                    PrefSlider("Tinggi area swipe", value.recentsZoneHeight, 12f..240f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsZoneHeight = v) } }
                     PrefSlider("Lebar area swipe", value.recentsZoneWidth, 48f..400f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsZoneWidth = v) } }
                     SwitchRow(
                         title = "Tampilkan area swipe",

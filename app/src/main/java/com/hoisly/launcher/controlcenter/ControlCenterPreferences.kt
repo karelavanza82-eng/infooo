@@ -65,10 +65,10 @@ data class ControlCenterPreferences(
     val volumeHudEnabled: Boolean = true,
     /** Swipe area of Recent Apps in the bottom-left corner. */
     val recentsZoneWidth: Float = 72f,
-    val recentsZoneHeight: Float = 36f,
+    val recentsZoneHeight: Float = 24f,
     val recentsShowZone: Boolean = false,
     /** Gap between the swipe area and the bottom of the screen, in dp. */
-    val recentsZoneBottom: Float = 48f,
+    val recentsZoneBottom: Float = 0f,
 ) {
     companion object {
         const val DEFAULT_DIM = 0.10f
@@ -115,8 +115,8 @@ data class ControlCenterPreferences(
                 controlCenterEnabled = p.getBoolean("cc_enabled", true),
                 handleEnabled = false, // the Control Center strip was removed: swipe only
                 recentsZoneWidth = p.getFloat("recents_zone_w", 72f).coerceIn(48f, 400f),
-                recentsZoneBottom = p.getFloat("recents_zone_bottom", 48f).coerceIn(0f, 200f),
-                recentsZoneHeight = p.getFloat("recents_zone_h", 36f).coerceIn(20f, 240f),
+                recentsZoneBottom = p.getFloat("recents_bottom_v2", 0f).coerceIn(0f, 200f),
+                recentsZoneHeight = p.getFloat("recents_h_v2", 24f).coerceIn(12f, 240f),
                 recentsShowZone = p.getBoolean("recents_zone_show", false),
                 disableStripsInLandscape = p.getBoolean("strips_disable_landscape", true),
                 handleFree = p.getBoolean("handle_free", false),
@@ -170,8 +170,8 @@ data class ControlCenterPreferences(
                 .putFloat("offset_y", next.offsetY)
                 .putFloat("handle_alpha", next.handleAlpha)
                 .putFloat("recents_zone_w", next.recentsZoneWidth)
-                .putFloat("recents_zone_h", next.recentsZoneHeight)
-                .putFloat("recents_zone_bottom", next.recentsZoneBottom)
+                .putFloat("recents_h_v2", next.recentsZoneHeight)
+                .putFloat("recents_bottom_v2", next.recentsZoneBottom)
                 .putBoolean("recents_zone_show", next.recentsShowZone)
                 .putFloat("handle_length", next.handleLength)
                 .putString("layout", next.layout.name)
