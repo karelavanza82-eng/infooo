@@ -149,6 +149,19 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
                 })
             }
         }
+        item { SectionHeader("WARNA NAMA APLIKASI") }
+        item {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            SettingsCard {
+                Column {
+                    listOf("Otomatis (ikut wallpaper)", "Putih", "Hitam").forEachIndexed { mode, title ->
+                        CheckRow(title, com.hoisly.launcher.ui.icon.LabelColor.mode == mode) {
+                            com.hoisly.launcher.ui.icon.LabelColor.set(context, mode)
+                        }
+                    }
+                }
+            }
+        }
         item { SectionFooter(stringResource(R.string.icons_footer)) }
         if (scale > 1.25f) {
             item {

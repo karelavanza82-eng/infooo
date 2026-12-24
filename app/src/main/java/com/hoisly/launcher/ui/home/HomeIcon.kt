@@ -204,6 +204,7 @@ fun HomeIcon(
                         is PlaceholderEntry, is PageWidgetEntry -> ""
                     },
                     scale = slot.labelScale,
+                    onWallpaper = true,
                 )
             }
         }

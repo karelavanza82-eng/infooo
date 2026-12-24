@@ -28,8 +28,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -73,7 +71,6 @@ import com.hoisly.launcher.ui.shape.shapeBorder
 import com.hoisly.launcher.ui.theme.AccentColors
 import com.hoisly.launcher.data.AppInfo
 import com.hoisly.launcher.data.HomeSetupStore
-import com.hoisly.launcher.data.PresetShare
 import com.hoisly.launcher.settings.SettingsState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -106,9 +103,6 @@ fun HomeSetupsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
 
     var name by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<HomeSetupStore.Setup?>(null) }
-    var scanOpen by remember { mutableStateOf(false) }
-    var shareTarget by remember { mutableStateOf<HomeSetupStore.Setup?>(null) }
-    var pendingImport by remember { mutableStateOf<PresetShare.Shared?>(null) }
     val layer = rememberGraphicsLayer()
     val homeState = remember(apps, settings, layout) { vm.homePreview(apps, settings) }
     val window = LocalWindowInfo.current.containerSize
@@ -117,27 +111,6 @@ fun HomeSetupsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     LaunchedEffect(Unit) { vm.refreshHomeSetups() }
     LaunchedEffect(message) {
         if (message != null) { delay(3200); vm.clearHomeSetupMessage() }
-    }
-
-    shareTarget?.let { target -> PresetQrShareDialog(vm, target) { shareTarget = null } }
-    if (scanOpen) {
-        PresetQrScanDialog(onResult = { shared -> scanOpen = false; pendingImport = shared }, onClose = { scanOpen = false })
-    }
-    pendingImport?.let { shared ->
-        com.hoisly.launcher.ui.glass.GlassAlertDialog(
-            onDismissRequest = { pendingImport = null },
-            title = { Text("Preset \"${shared.name}\" ditemukan") },
-            text = {
-                Text("Isi: tata letak Home, posisi widget, icon pack, dan gaya tampilan. Foto widget, wallpaper, ikon custom, serta data pribadi tidak ikut dibagikan. Terapkan sekarang? Tata letak Home kamu akan diganti, tetapi foto dan wallpaper pribadi tetap aman.")
-            },
-            confirmButton = { TextButton(onClick = { vm.importSharedPreset(shared, true); pendingImport = null }) { Text("Simpan & terapkan") } },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { vm.importSharedPreset(shared, false); pendingImport = null }) { Text("Simpan saja") }
-                    TextButton(onClick = { pendingImport = null }) { Text("Batal") }
-                }
-            },
-        )
     }
 
     deleteTarget?.let { target ->
@@ -197,17 +170,6 @@ fun HomeSetupsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             }
         }
 
-        item {
-            Row(
-                Modifier.padding(top = 14.dp).fillMaxWidth().height(52.dp).glass(CircleShape).clip(CircleShape).clickable { scanOpen = true },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
-            ) {
-                Icon(Icons.Rounded.QrCodeScanner, null, tint = accent.primary, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("Scan QR preset (kamera / gambar)", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-
         message?.let { status ->
             item {
                 Row(
@@ -241,7 +203,7 @@ fun HomeSetupsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(14.dp), flingBehavior = rememberIosFling()
                 ) {
                     items(setups, key = { it.id }) { setup ->
-                        PresetCard(vm, setup, wallpaper, apps, settings, screenRatio, onApply = { vm.applyHomeSetup(setup.id) }, onShare = { shareTarget = setup }, onDelete = { deleteTarget = setup })
+                        PresetCard(vm, setup, wallpaper, apps, settings, screenRatio, onApply = { vm.applyHomeSetup(setup.id) }, onDelete = { deleteTarget = setup })
                     }
                 }
             }
@@ -261,7 +223,6 @@ private fun PresetCard(
     prefs: SettingsState,
     screenRatio: Float,
     onApply: () -> Unit,
-    onShare: () -> Unit,
     onDelete: () -> Unit,
 ) {
     SettingsCard(Modifier.width(212.dp)) {
@@ -281,10 +242,6 @@ private fun PresetCard(
                     Modifier.weight(1f).height(44.dp).glass(CircleShape).clip(CircleShape).clickable(onClick = onApply),
                     contentAlignment = Alignment.Center,
                 ) { Text("Terapkan", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
-                Box(
-                    Modifier.size(44.dp).glass(CircleShape).clip(CircleShape).clickable(onClick = onShare),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.QrCode2, "Bagikan lewat QR", tint = Color.White, modifier = Modifier.size(20.dp)) }
                 Box(
                     Modifier.size(44.dp).glass(CircleShape).clip(CircleShape).clickable(onClick = onDelete),
                     contentAlignment = Alignment.Center,

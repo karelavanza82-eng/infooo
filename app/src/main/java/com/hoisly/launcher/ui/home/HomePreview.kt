@@ -170,6 +170,7 @@ internal fun StaticIcon(entry: HomeEntry, slot: IconSlot) {
                     is FolderEntry -> entry.name
                     is PlaceholderEntry, is PageWidgetEntry -> ""
                 },
+                onWallpaper = true,
                 scale = slot.labelScale,
             )
         }

@@ -49,7 +49,6 @@ class PermissionsActivity : ComponentActivity() {
         add(Manifest.permission.ACCESS_COARSE_LOCATION)
         add(Manifest.permission.ACCESS_FINE_LOCATION)
         add(Manifest.permission.BLUETOOTH_CONNECT)
-        add(Manifest.permission.CAMERA)
         add(Manifest.permission.RECORD_AUDIO)
         add(Manifest.permission.READ_CONTACTS)
         add(Manifest.permission.READ_CALL_LOG)

@@ -67,7 +67,7 @@ object CcPresets {
             pill("dnd", L, 286f, 62f),
             CcItem(ItemKind.Brightness, R, 216f, 65f, 132f),
             CcItem(ItemKind.Volume, R + 73f, 216f, 65f, 132f),
-            round("timer", 34f, 364f), round("calculator", 110f, 364f), round("camera", 187f, 364f), round("qr", 263f, 364f),
+            round("timer", 34f, 364f), round("calculator", 110f, 364f), round("camera", 187f, 364f),
             round("flashlight", 34f, 440f),
             // ---- page 1 (rail: note icon): empty slots that tiles / apps added from the editor fill, in order ----
             round(null, 34f, 70f, 1), round(null, 110f, 70f, 1), round(null, 187f, 70f, 1), round(null, 263f, 70f, 1),

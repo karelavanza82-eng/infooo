@@ -8,7 +8,6 @@ import androidx.compose.material.icons.rounded.BrightnessLow
 import androidx.compose.material.icons.rounded.DataSaverOn
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Wifi
@@ -67,6 +66,5 @@ internal object PreviewTiles {
         t("calculator", "Calculator", IosIcons.Calculator, stateless = true),
         t("camera", "Camera", Icons.Rounded.PhotoCamera, stateless = true),
         t("mirror", "Screen Mirroring", IosIcons.ScreenMirror, stateless = true),
-        t("qr", "Scan Code", Icons.Rounded.QrCodeScanner, stateless = true),
     ).associateBy { it.id }
 }

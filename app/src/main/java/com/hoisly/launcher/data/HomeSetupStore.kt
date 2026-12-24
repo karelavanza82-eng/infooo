@@ -168,45 +168,6 @@ class HomeSetupStore(context: Context) {
         return true
     }
 
-    /** Files of a saved preset that a QR share carries: widget photos and custom icons. */
-    @Synchronized
-    fun assetFiles(id: String, sub: String): List<File> = File(assetDir(id), sub).listFiles { f -> f.isFile }.orEmpty().toList()
-
-    /** Everything of a saved preset except pictures with a human face. */
-    fun shareMedia(id: String): PresetMedia.Packed = PresetMedia.pack(assetDir(id))
-
-    /** Imports a preset received through a QR code as a new saved preset. Returns its id, or null when its layout is unreadable. */
-    @Synchronized
-    fun importShared(shared: PresetShare.Shared, legacyGrid: GridSpec): String? {
-        val layout = layoutFromJson(shared.layoutJson, legacyGrid)?.let(PresetShare::shareSafeLayout) ?: return null
-        val taken = all(legacyGrid).map { it.name.lowercase() }.toSet()
-        var name = shared.name.take(40)
-        if (name.lowercase() in taken) {
-            var n = 2
-            while ("${shared.name.take(34)} ($n)".lowercase() in taken) n++
-            name = "${shared.name.take(34)} ($n)"
-        }
-        val id = UUID.randomUUID().toString()
-        val temp = File(directory, "$id.tmp")
-        try {
-            // Shared presets intentionally carry no personal widget photos, wallpaper or custom icon files.
-            // preserveAssets makes applying the imported layout leave the receiver's current assets untouched.
-            shared.media?.let { PresetMedia.unpack(it, assetDir(id)) }
-            temp.writeText(JSONObject()
-                .put("id", id).put("name", name).put("savedAt", System.currentTimeMillis())
-                .put("previewVersion", 0).put("hasScreenshot", false).put("preserveAssets", true)
-                .put("layout", layout.toJson())
-                .put("settingsBackup", BackupCodec.encode(PresetShare.safeSettings(shared.settings), null, System.currentTimeMillis()))
-                .toString())
-            check(temp.renameTo(File(directory, "$id.setup"))) { "Unable to save imported preset" }
-            return id
-        } catch (error: Throwable) {
-            assetDir(id).deleteRecursively()
-            temp.delete()
-            throw error
-        }
-    }
-
     @Synchronized
     fun delete(id: String, legacyGrid: GridSpec): List<Setup> {
         assetDir(id).deleteRecursively()

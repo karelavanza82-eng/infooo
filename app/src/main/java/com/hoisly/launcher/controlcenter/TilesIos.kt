@@ -9,7 +9,6 @@ import android.provider.Settings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsOff
-import androidx.compose.material.icons.rounded.QrCodeScanner
 import kotlinx.coroutines.delay
 
 /** Rotation lock: "active" means auto-rotate is OFF (portrait locked), like the reference. */
@@ -126,11 +125,6 @@ internal fun iosTile(id: String): Tile? = when (id) {
     "rotlock" -> RotationLockTile()
     "silent" -> SilentTile()
     "screenrecord" -> ScreenRecordTile()
-    "qr" -> LaunchTile(id, "Scan Code", Icons.Rounded.QrCodeScanner) {
-        // Google Lens reads QR codes; fall back to the camera if it isn't installed.
-        it.packageManager.getLaunchIntentForPackage("com.google.ar.lens")
-            ?: Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-    }
     "mirror" -> LaunchTile(id, "Screen Mirroring", IosIcons.ScreenMirror) { Intent(Settings.ACTION_CAST_SETTINGS) }
     "shazam" -> LaunchTile(id, "Recognize Music", IosIcons.Shazam) {
         it.packageManager.getLaunchIntentForPackage("com.shazam.android")

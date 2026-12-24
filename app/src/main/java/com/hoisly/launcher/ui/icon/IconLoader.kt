@@ -119,6 +119,7 @@ class IconLoader(
     }
 
     init {
+        LabelColor.load(activity)
         val wallpapers = WallpaperManager.getInstance(activity)
         activity.lifecycleScope.launch {
             settings.state.collect { state ->
@@ -147,6 +148,8 @@ class IconLoader(
     }
 
     private fun setWallpaper(colors: WallpaperColors?) {
+        LabelColor.lightWallpaper = colors != null &&
+            (colors.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0
         wallpaper = WallpaperTint(colors?.primaryColor?.toArgb())
         refresh()
     }

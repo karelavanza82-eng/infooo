@@ -216,7 +216,7 @@ fun HomeWidget(
             }
             if (showLabel) {
                 LabelSpacer(slot.labelGap)
-                IconLabel(widgetLabel(entry), scale = slot.labelScale)
+                IconLabel(widgetLabel(entry), scale = slot.labelScale, onWallpaper = true)
             }
         }
     }

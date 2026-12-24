@@ -333,7 +333,7 @@ private val SilverBottom = Color(0xFF9EA1A8)
 
 /** How strongly a picked colour covers the silver body (the rest of the silver stays faintly visible). */
 private const val CUSTOM_INK_ALPHA = 0.68f
-private const val SILVER_LIFT = 0.16f
+private const val SILVER_LIFT = 0.42f
 
 private data class ReliefKey(
     val outline: Path, val w: Int, val h: Int, val sx: Float, val sy: Float, val dx: Float, val dy: Float,

@@ -24,7 +24,7 @@ object TileCatalog {
         "wifi", "bt", "cell", "flashlight", "airplane", "rotation", "quickshare", "night", "battery",
         "darkmode", "screenshot", "hotspot", "dnd", "location", "nfc", "datasaver", "camera_access",
         "mic_access", "caffeine", "extradim", "invert", "wallet", "alarm", "timer", "calculator", "camera",
-        "screenrecord", "rotlock", "silent", "qr", "mirror", "shazam",
+        "screenrecord", "rotlock", "silent", "mirror", "shazam",
     )
 
     /** Hide controls that cannot exist on this device/API instead of offering dead shortcuts. */

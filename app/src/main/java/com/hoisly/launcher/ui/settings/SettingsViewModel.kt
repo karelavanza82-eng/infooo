@@ -25,7 +25,6 @@ import com.hoisly.launcher.data.syncedWith
 import com.hoisly.launcher.data.visibleApps
 import com.hoisly.launcher.data.GridChange
 import com.hoisly.launcher.data.HomeSetupStore
-import com.hoisly.launcher.data.PresetShare
 import com.hoisly.launcher.data.toJson
 import com.hoisly.launcher.data.HomeSetupPreviewRenderer
 import com.hoisly.launcher.data.GridSpec
@@ -250,28 +249,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { homeSetupStore.delete(id, layoutStore.legacyGrid()) }
                 .onSuccess { homeSetups.value = it; homeSetupMessage.value = "Setup dihapus." }
                 .onFailure { homeSetupMessage.value = "Gagal menghapus setup." }
-        }
-    }
-
-    /** QR frames of a saved preset (heavy: shrinks images and compresses), built off the main thread. */
-    suspend fun buildPresetShare(setup: HomeSetupStore.Setup): PresetShare.Built = withContext(Dispatchers.Default) {
-        PresetShare.build(setup.name, PresetShare.shareSafeLayout(setup.layout).toJson(), setup.settings.orEmpty())
-    }
-
-    suspend fun buildPresetMedia(setup: HomeSetupStore.Setup) = withContext(Dispatchers.IO) {
-        runCatching { homeSetupStore.shareMedia(setup.id) }.getOrNull()
-    }
-
-    /** Saves a preset received through a QR code and, when [applyNow], puts it on the Home right away. */
-    fun importSharedPreset(shared: PresetShare.Shared, applyNow: Boolean) {
-        viewModelScope.launch {
-            val id = withContext(Dispatchers.IO) {
-                runCatching { homeSetupStore.importShared(shared, layoutStore.legacyGrid()) }.getOrNull()
-                    ?.also { homeSetups.value = homeSetupStore.all(layoutStore.legacyGrid()) }
-            }
-            if (id == null) { homeSetupMessage.value = "QR ini tidak berisi preset Hoisly yang valid."; return@launch }
-            if (applyNow) applyHomeSetup(id)
-            else homeSetupMessage.value = "Preset \"${shared.name}\" dari QR tersimpan. Tekan Terapkan untuk memakainya."
         }
     }
 
