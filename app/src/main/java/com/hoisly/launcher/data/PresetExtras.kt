@@ -9,6 +9,7 @@ import com.hoisly.launcher.lockscreen.LockSubjectLayer
 import com.hoisly.launcher.lockscreen.NotificationCenterPreferences
 import com.hoisly.launcher.lockscreen.NotificationCenterSubject
 import com.hoisly.launcher.statusbar.StatusBarStore
+import com.hoisly.launcher.ui.icon.LabelColor
 import com.hoisly.launcher.ui.widgets.WidgetColors
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,6 +24,7 @@ internal object PresetExtras {
         "widget_colors", "hoisly_lockscreen", "hoisly_notification_center", "status_bar_prefs",
         "hoisly_control_center", "tiles_ios", "bold_clock_widget", "digital_clock_widget",
         "hoisly_iscreen_widgets", "hoisly_custom_badges",
+        "hoisly_label_color", // warna teks Hoisly (otomatis / putih / hitam)
     )
     private val FILES = listOf(
         "lockscreen_own_wallpaper.jpg", "lock_subject_layer.png", "lock_subject_layer.key",
@@ -99,6 +101,7 @@ internal object PresetExtras {
                 if (launcher.customIconFile(key).isFile) launcher.markCustomIconChanged(key)
             }
         }
+        LabelColor.load(context)
         WidgetColors.reload(context)
         LockScreenPreferences.reload(context)
         NotificationCenterPreferences.reload(context)
