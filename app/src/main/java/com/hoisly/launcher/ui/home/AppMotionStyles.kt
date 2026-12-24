@@ -60,6 +60,11 @@ object AppMotion {
     val closeNames = listOf("Hoisly Signature", "Dynamic Island", "Flagship Glide")
 
     const val OPEN_STYLE_MAX = 1
+    const val DEFAULT_STRETCH_PERCENT = 15
+    const val MAX_STRETCH_PERCENT = 30
+
+    /** "Melar" 0..0.3, same range as the HTML reference. Kept up to date by LauncherSettings. */
+    @Volatile var stretch: Float = DEFAULT_STRETCH_PERCENT / 100f
     const val CLOSE_STYLE_MAX = 2
 
     /** 1 for the Flagship open style, 0 for Signature. */
@@ -82,7 +87,7 @@ object AppMotion {
     internal const val FLAGSHIP_G_MAX = 1.12f
 
     /** IosLaunchAnimator spring: omega = 17 rad/s (stiffness 289). Opening bounces (zeta 0.78), closing is critically damped. */
-    private const val FLAGSHIP_OMEGA = 17f
+    private const val FLAGSHIP_OMEGA = 16f
     private const val FLAGSHIP_OPEN_ZETA = 0.82f
     private const val FLAGSHIP_CLOSE_ZETA = 1f
     private const val FLAGSHIP_SETTLE_SEC = 0.6f
@@ -113,11 +118,11 @@ object AppMotion {
     /** Closing: critically damped, glides back into the icon without wobble. */
     val flagshipCloseEasing: Easing = SpringEasing(FLAGSHIP_OMEGA, FLAGSHIP_CLOSE_ZETA, FLAGSHIP_SETTLE_SEC)
 
-    fun openEase(style: Int): Easing = if (AppCurve.enabled) AppCurve.open.let { androidx.compose.animation.core.CubicBezierEasing(it[0], it[1], it[2], it[3]) } else when (openLookId(style)) {
+    fun openEase(style: Int): Easing = when (openLookId(style)) {
         0 -> SignatureMotion.openEasing
         else -> flagshipOpenEasing
     }
-    fun closeEase(style: Int): Easing = if (AppCurve.enabled) AppCurve.close.let { androidx.compose.animation.core.CubicBezierEasing(it[0], it[1], it[2], it[3]) } else when (style) {
+    fun closeEase(style: Int): Easing = when (style) {
         0 -> SignatureMotion.closeEasing
         1 -> SignatureMotion.islandCloseEasing
         else -> flagshipCloseEasing
@@ -176,7 +181,6 @@ internal fun smoothStep(x: Float): Float {
 }
 
 /** Reused by every picture drawn here so nothing is allocated while drawing (UI thread only). */
-private const val FLAGSHIP_TAPER = 0.15f
 
 /** Reused scratch objects. */
 private object FlagshipScratch {
@@ -279,7 +283,13 @@ private fun DrawScope.drawFlagship(
     val fullH = lerp(sh, sw, swap)
 
     // Height and y lag a little behind width and x, so the card stretches like liquid.
-    val gh = if (g < 1f) Math.pow(q.toDouble(), 1.2).toFloat() else g
+    // Like the HTML's two springs: height trails width, both opening and closing.
+    val lag = 1.0 + AppMotion.stretch * 2.7
+    val gh = when {
+        g >= 1f -> g
+        closing -> 1f - Math.pow(1.0 - q, lag).toFloat()
+        else -> Math.pow(q.toDouble(), lag).toFloat()
+    }
     val w = lerp(w0, fullW, g).coerceAtLeast(1f)
     val h = lerp(h0, fullH, gh).coerceAtLeast(1f)
     val left = lerp(icx - w0 / 2f, (sw - fullW) / 2f, g)
@@ -287,7 +297,7 @@ private fun DrawScope.drawFlagship(
 
     // Liquid shape: the edge that faces the icon is narrower, the sides bulge. Zero at both ends.
     val bend = kotlin.math.sin(Math.PI * q).toFloat()
-    val inset = w * FLAGSHIP_TAPER * bend / 2f
+    val inset = w * AppMotion.stretch * bend / 2f
     val topNarrow = icy < sh / 2f
     val t = if (topNarrow) inset else 0f
     val b = if (topNarrow) 0f else inset
@@ -316,6 +326,13 @@ private fun DrawScope.drawFlagship(
             if (snapshot != null) {
                 val a = AppMotion.flagshipPreviewAlpha(q)
                 if (a > 0f) drawBitmapRounded(snapshot, left, top, w, h, 0f, a)
+            }
+            // Splash logo in the middle of the card, visible for the whole load.
+            if (icon != null) {
+                val logoAlpha = (1f - AppMotion.flagshipIconAlpha(q)) *
+                    (if (snapshot != null) 1f - AppMotion.flagshipPreviewAlpha(q) else 1f)
+                val side = w * 0.24f
+                drawBitmapRounded(icon, left + (w - side) / 2f, top + h * 0.44f - side / 2f, side, side, side * 0.2237f, logoAlpha)
             }
             if (icon != null) {
                 val a = AppMotion.flagshipIconAlpha(q)

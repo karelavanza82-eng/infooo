@@ -261,18 +261,6 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     selectedIndex = settings.closeAnimationStyle,
                     onSelect = vm.settings::setCloseAnimationStyle,
                 )
-                var speedDraft by remember(settings.animationSpeedPercent) {
-                    mutableFloatStateOf(settings.animationSpeedPercent.toFloat())
-                }
-                SliderRow(
-                    title = "Animation speed",
-                    value = speedDraft,
-                    valueText = "${speedDraft.toInt()}%",
-                    onValueChange = { speedDraft = it },
-                    onValueChangeFinished = { vm.settings.setAnimationSpeedPercent(speedDraft.toInt()) },
-                    onValueChangeCancelled = { speedDraft = settings.animationSpeedPercent.toFloat() },
-                    valueRange = 0f..100f,
-                )
                 // Spring after the PIN and spring after the Notification Center: each has its own slider, separate
                 // from the app animation speed above. 20 % (default) plays like 0 % of that slider; lower = slower.
                 var unlockSpringDraft by remember(settings.unlockSpringPercent) {
@@ -326,7 +314,32 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 prefs = settings,
                 sampleApp = previewApp,
             )
-            AppCurveEditor()
+            SettingsCard {
+                var speedDraft by remember(settings.animationSpeedPercent) {
+                    mutableFloatStateOf(settings.animationSpeedPercent.toFloat())
+                }
+                SliderRow(
+                    title = "Kecepatan animasi",
+                    value = speedDraft,
+                    valueText = "${speedDraft.toInt()}%",
+                    onValueChange = { speedDraft = it },
+                    onValueChangeFinished = { vm.settings.setAnimationSpeedPercent(speedDraft.toInt()) },
+                    onValueChangeCancelled = { speedDraft = settings.animationSpeedPercent.toFloat() },
+                    valueRange = 0f..100f,
+                )
+                var stretchDraft by remember(settings.animationStretchPercent) {
+                    mutableFloatStateOf(settings.animationStretchPercent.toFloat())
+                }
+                SliderRow(
+                    title = "Melar (Flagship Glide)",
+                    value = stretchDraft,
+                    valueText = "${stretchDraft.toInt()}%",
+                    onValueChange = { stretchDraft = it },
+                    onValueChangeFinished = { vm.settings.setAnimationStretchPercent(stretchDraft.toInt()) },
+                    onValueChangeCancelled = { stretchDraft = settings.animationStretchPercent.toFloat() },
+                    valueRange = 0f..30f,
+                )
+            }
         }
         // The single unlock animation played right after the Hoisly lock screen is unlocked.
         item {
@@ -423,7 +436,7 @@ private fun AppAnimationStylePreview(
                 Box(
                     Modifier
                         .align(Alignment.Center)
-                        .graphicsLayer { alpha = ((progress.value - 0.78f) / 0.22f).coerceIn(0f, 1f) },
+                        .graphicsLayer { alpha = (progress.value / 0.33f).coerceIn(0f, 1f) },
                 ) {
                     if (sampleApp != null) AppIconImage(sampleApp, size = 48.dp, badge = com.hoisly.launcher.ui.icon.IconBadge.None)
                 }

@@ -77,6 +77,8 @@ data class SettingsState(
     val resumeAnimation: Boolean = true,
     /** Global animation speed preference, 0 = slowest and 100 = fastest. */
     val animationSpeedPercent: Int = 50,
+    /** "Melar" of the Flagship Glide card, 0..30. */
+    val animationStretchPercent: Int = 15,
     /**
      * Speed of the icon spring after the PIN / unlock. Separate from [animationSpeedPercent] and from
      * [notificationSpringPercent]. 20 % (default) plays like 0 % of the app animation speed; lower is slower.
@@ -251,6 +253,7 @@ data class SettingsState(
     fun sanitized(): SettingsState = copy(
         textScale = textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE),
         animationSpeedPercent = animationSpeedPercent.coerceIn(0, 100),
+        animationStretchPercent = animationStretchPercent.coerceIn(0, 30),
         unlockSpringPercent = unlockSpringPercent.coerceIn(0, 100),
         notificationSpringPercent = notificationSpringPercent.coerceIn(0, 100),
         openAnimationStyle = openAnimationStyle.coerceIn(0, OPEN_STYLE_MAX),

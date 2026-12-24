@@ -66,13 +66,28 @@ data class AppTransition(
     val snapshot: ImageBitmap? = null,
 )
 
-/** Average color of [icon], slightly darkened: the colour of the surface that grows from it. */
+/** The icon's main (most frequent) colour, normally its background: TikTok = black, not the cyan of the note. */
 fun iconSurfaceColor(icon: ImageBitmap?): Color {
-    val bitmap = icon?.asAndroidBitmap() ?: return Color.Black
+    val source = icon?.asAndroidBitmap() ?: return Color.Black
     return runCatching {
-        val pixel = android.graphics.Bitmap.createScaledBitmap(bitmap, 1, 1, true).getPixel(0, 0)
-        androidx.compose.ui.graphics.lerp(Color(pixel).copy(alpha = 1f), Color.Black, 0.25f)
+        val readable = if (source.config == android.graphics.Bitmap.Config.HARDWARE) {
+            source.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+        } else source
+        val n = 48
+        val small = android.graphics.Bitmap.createScaledBitmap(readable, n, n, false)
+        val pixels = IntArray(n * n)
+        small.getPixels(pixels, 0, n, 0, 0, n, n)
+        Color(dominantArgb(pixels))
     }.getOrDefault(Color.Black)
+}
+
+/** Average of the largest colour group among the opaque pixels. */
+internal fun dominantArgb(pixels: IntArray): Int {
+    val groups = pixels.filter { (it ushr 24) > 200 }
+        .groupBy { ((it shr 21) and 7 shl 6) or ((it shr 13) and 7 shl 3) or ((it shr 5) and 7) }
+    val main = groups.values.maxByOrNull { it.size } ?: return 0xFF000000.toInt()
+    fun average(shift: Int) = main.sumOf { (it shr shift) and 255 } / main.size
+    return (255 shl 24) or (average(16) shl 16) or (average(8) shl 8) or average(0)
 }
 
 /**
@@ -187,7 +202,6 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
             AppTransitionPhase.Closing -> {
                 val ms = AppMotion.closeMs(cStyle, speed)
                 when {
-                    AppCurve.enabled -> progress.animateTo(0f, tween(ms, easing = AppMotion.closeEase(cStyle)))
                     cStyle == 0 -> progress.animateTo(0f, tween(ms, easing = SignatureMotion.closeEasing))
                     AppMotion.isIslandClose(cStyle) -> {
                         val pulseAt = ms - SignatureMotion.ISLAND_PULSE_LEAD_MS.toLong()

@@ -464,7 +464,10 @@ class MainActivity : ComponentActivity(), LauncherActions {
             if (replace) vm.switchAppTransition(bounds, icon, livePicture) else vm.beginAppTransition(bounds, icon, livePicture)
             // LIVE OPEN: start the app now and let it load while the animation plays above it (accessibility overlay).
             val fxService = com.hoisly.launcher.controlcenter.ShadeService.running
-            if (!replace && com.hoisly.launcher.ui.home.LaunchFx.enabled && fxService != null) {
+            // A slowed animation must not delay the app: play it in the overlay while the app loads underneath.
+            val prefsNow = vm.settings.state.value
+            val slowed = com.hoisly.launcher.ui.home.AppMotion.openMs(prefsNow.openAnimationStyle, prefsNow.animationSpeedPercent) > 900
+            if (!replace && (com.hoisly.launcher.ui.home.LaunchFx.enabled || slowed) && fxService != null) {
                 if (liveOpen(app, source, options, bounds, icon, livePicture, fxService)) return@launch
                 // Live open could not start: Home's own surface ran hidden meanwhile, so it starts again from the icon
                 // (otherwise the card would just pop up full-screen with no animation).

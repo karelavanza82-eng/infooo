@@ -1404,8 +1404,8 @@ class StatusBarView(context: Context) : View(context) {
     private fun drawWifiIos(canvas: Canvas, cx: Float, cy: Float, level: Int) {
         val apexY = cy + u(Metrics.WIFI_H) / 2f
         val stroke = u(Metrics.WIFI_STROKE)
-        val gap = u(5.5f)
-        val wedgeR = u(9f)
+        val gap = u(Metrics.WIFI_GAP)
+        val wedgeR = u(Metrics.WIFI_WEDGE)
         val soften = u(2.4f)
         val dim = ColorUtils.setAlphaComponent(color, Metrics.INACTIVE_ALPHA)
         val start = 270f - 39f
@@ -1441,9 +1441,9 @@ class StatusBarView(context: Context) : View(context) {
     /** "Hiosly 3" Wi-Fi, measured from the reference video: thick wide arcs (47 degrees), narrow gaps, small wedge. */
     private fun drawWifiLiquid(canvas: Canvas, cx: Float, cy: Float, level: Int) {
         val apexY = cy + u(Metrics.WIFI_H) / 2f
-        val stroke = u(8.2f)
-        val gap = u(3.8f)
-        val wedgeR = u(10f)
+        val stroke = u(Metrics.WIFI_STROKE)
+        val gap = u(Metrics.WIFI_GAP)
+        val wedgeR = u(Metrics.WIFI_WEDGE)
         val soften = u(2.4f)
         val dim = ColorUtils.setAlphaComponent(color, Metrics.INACTIVE_ALPHA)
         val start = 270f - 47f
@@ -1899,9 +1899,9 @@ class StatusBarView(context: Context) : View(context) {
         // Wi-Fi fan
         const val WIFI_W = 46f
         const val WIFI_H = 34f
-        const val WIFI_STROKE = 7f
-        const val WIFI_GAP = 4.5f
-        const val WIFI_WEDGE = 11f
+        const val WIFI_STROKE = 7.9f
+        const val WIFI_GAP = 4.2f
+        const val WIFI_WEDGE = 9.8f
         const val WIFI_HALF_ANGLE = 40f
 
         // battery
