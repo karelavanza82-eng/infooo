@@ -55,6 +55,8 @@ fun HoislyPinGate(
     onDismiss: () -> Unit,
     /** Set when Settings sends the user here to create, change or remove the PIN; null for a normal unlock. */
     setup: PinSetupAction? = null,
+    /** Called as soon as Cancel is tapped, so the lock screen returns WHILE the pad fades out. */
+    onLeaving: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val configured = remember { HoislyPinSecurity.isConfigured(context) }
@@ -170,6 +172,7 @@ fun HoislyPinGate(
     fun cancel() {
         if (authenticationStarted) return
         authenticationStarted = true
+        onLeaving()
         scope.launch {
             exit.animateTo(1f, tween(durationMillis = 200))
             onDismiss()

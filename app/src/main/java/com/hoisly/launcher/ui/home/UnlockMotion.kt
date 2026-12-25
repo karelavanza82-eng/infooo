@@ -232,7 +232,7 @@ object UnlockMotion {
      * (see [sampleRow]): from the second keyframe (2.0x) on, the curve, the dips, the bounces and the timing are exactly
      * the measured ones, so the spring itself feels the same as before.
      */
-    private const val START_SCALE: Float = 6f
+    private const val START_SCALE: Float = 3.6f
 
     /**
      * v128: smooth start instead of a hold. The big first frame used to be held and then dropped, which felt like a stutter.
@@ -240,7 +240,7 @@ object UnlockMotion {
      * leaves its big start state gently, with no jump in speed), then runs at the measured speed. Everything starts
      * [START_EASE_S] / 2 later in total; the measured curve itself is unchanged.
      */
-    private const val START_EASE_S: Float = 0.24f
+    private const val START_EASE_S: Float = 0.08f
 
     private fun easeStart(x: Float): Float = when {
         x <= 0f -> 0f

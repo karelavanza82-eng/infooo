@@ -21,7 +21,7 @@ import kotlinx.coroutines.awaitCancellation
 
 /** Wallpaper 3D: parallax dari sensor. Sensor hanya hidup saat fitur ON dan layar terlihat. */
 internal object Lock3d {
-    const val SCALE = 1.09f
+    const val SCALE = 1.14f
     var on by mutableStateOf(false)
         private set
     var tilt by mutableStateOf(Offset.Zero)
@@ -29,7 +29,7 @@ internal object Lock3d {
     private fun prefs(c: Context) = c.getSharedPreferences("lock3d", Context.MODE_PRIVATE)
     fun toggle(c: Context) { on = !on; prefs(c).edit().putBoolean("on", on).apply() }
     fun scale() = if (on) SCALE else 1f
-    fun shift(w: Float, h: Float) = if (on) Offset(tilt.x * w * 0.04f, tilt.y * h * 0.025f) else Offset.Zero
+    fun shift(w: Float, h: Float) = if (on) Offset(tilt.x * w * 0.06f, tilt.y * h * 0.025f) else Offset.Zero
 
     fun subjectScale() = if (on) SCALE * 1.04f else 1f
     fun subjectShift(w: Float, h: Float) = shift(w, h) * -0.8f
@@ -125,7 +125,7 @@ internal object Lock3d {
                         val now = Offset(e.values[0] / 9.81f, e.values[2] / 9.81f)
                         val b = base?.let { it + (now - it) * 0.004f } ?: now
                         base = b
-                        val goal = Offset(((now.x - b.x) * 3f).coerceIn(-1f, 1f), ((now.y - b.y) * 3f).coerceIn(-1f, 1f))
+                        val goal = Offset(((now.x - b.x) * 4.5f).coerceIn(-1f, 1f), ((now.y - b.y) * 3f).coerceIn(-1f, 1f))
                         val next = tilt + (goal - tilt) * 0.2f
                         // Diam = tidak menggambar ulang (hemat baterai, tidak panas).
                         if ((next - tilt).getDistanceSquared() > 0.00002f) tilt = next

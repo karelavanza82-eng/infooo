@@ -658,9 +658,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             LaunchedEffect(cancelledUnlock) {
                 if (cancelledUnlock > 0 && showPinGate && pinSetup == null) { showPinGate = false; settle.snapTo(0f) }
             }
+            var pinLeaving by remember { mutableStateOf(false) }
+            // true = kembali dari PIN: lockscreen cukup memudar masuk, tidak jatuh dari atas.
+            var pinReturning by remember { mutableStateOf(false) }
+            LaunchedEffect(showPinGate) { if (showPinGate) pinReturning = false else pinLeaving = false }
             val pinAway = animateFloatAsState(
-                if (showPinGate) 1f else 0f,
-                tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                if (showPinGate && !pinLeaving) 1f else 0f,
+                tween(if (pinReturning) 240 else 380, easing = androidx.compose.animation.core.FastOutSlowInEasing),
                 label = "pin-away",
             )
             val behindPin = wallpaper
@@ -670,12 +674,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val pinBackdrop by remember { derivedStateOf { pinAway.value > 0.001f } }
             if ((showPinGate || pinBackdrop) && behindPin != null) {
                 androidx.compose.foundation.Image(
-                    behindPin, null, Modifier.fillMaxSize(),
+                    behindPin, null, Modifier.fillMaxSize().graphicsLayer { scaleX = Lock3d.scale(); scaleY = scaleX },
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 )
                 blurredPin?.let { soft ->
                     androidx.compose.foundation.Image(
-                        soft, null, Modifier.fillMaxSize().graphicsLayer { alpha = pinAway.value },
+                        soft, null, Modifier.fillMaxSize().graphicsLayer { alpha = pinAway.value; scaleX = Lock3d.scale(); scaleY = scaleX },
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     )
                 }
@@ -817,8 +821,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         val away = pinAway.value
                         val lift = liftNow()
                         val pull = if (pullRaw > 0f) rubberBand(pullRaw, size.height * 0.28f) else pullBack.value
-                        translationY = -(lift + (size.height - lift) * away) + pull * (1f - away)
-                        alpha = 1f - away * away
+                        val travel = if (pinReturning) 24.dp.toPx() else size.height - lift
+                        translationY = -(lift + travel * away) + pull * (1f - away)
+                        alpha = if (pinReturning) 1f - away else 1f - away * away
                         shape = liftedSheetShape((lift * 1.4f).coerceIn(0f, maxCornerPx))
                         clip = true
                         // Unlock exit: ONE fade + shrink for the whole sheet, so the clock, date, notifications and the
@@ -1315,6 +1320,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     onAuthenticated = { if (pinSetup != null) { showPinGate = false; onPinSetupDone() } else actions.unlock() },
                     onDismiss = { showPinGate = false; scope.launch { settle.snapTo(0f) }; if (pinSetup != null) onPinSetupDone() },
                     setup = pinSetup,
+                    onLeaving = { if (pinSetup == null) { pinReturning = true; pinLeaving = true; scope.launch { settle.snapTo(0f) } } },
                 )
             }
 
