@@ -580,12 +580,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     val bottomZonePx = 190.dp.toPx()
                     var startedInBottom = true
                     var lastDelta = 0f
-                            speed.resetTracking()
                     val speed = androidx.compose.ui.input.pointer.util.VelocityTracker()
                     detectVerticalDragGestures(
                         onDragStart = { start ->
                             startedInBottom = !canSpread || start.y > size.height - bottomZonePx
                             lastDelta = 0f
+                            speed.resetTracking()
                         },
                         onDragEnd = {
                             if (pullRaw > 0f) {
