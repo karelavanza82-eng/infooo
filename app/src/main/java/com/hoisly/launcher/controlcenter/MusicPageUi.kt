@@ -315,7 +315,7 @@ internal fun ConnectivityPageList(states: Map<String, TileUi>, tiles: TileReposi
         return
     }
     // Same layout as the reference photo: Airplane pill, Wi-Fi + Quick Share, Cellular Data + Bluetooth, Hotspot, VPN, NFC.
-    ConnectivityBigColumn(states, tiles, host, Modifier.offset(LEFT_PAD.u, 32.u).width(CONTENT_WIDTH.u))
+    ConnectivityBigColumn(states, tiles, host, Modifier.offset(LEFT_PAD.u, 70.u).width(CONTENT_WIDTH.u))
 }
 
 /** One wide pill; sized by [modifier]. Everything inside is in `u`, so a scoped [LocalUnit] scales it. */

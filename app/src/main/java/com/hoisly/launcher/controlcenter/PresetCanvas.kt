@@ -88,33 +88,23 @@ internal fun PresetCanvas(
     val live = liveSliders && page == 0
     if (live) {
         val stored = CcCustom.slots(androidx.compose.ui.platform.LocalContext.current)
-        val extra = preset.items.indices.any { preset.items[it].page != 0 && slotTiles[it] != null }
-        if (CcCustom.editing || stored.isNotEmpty() || extra) {
-            val available = preset.items.withIndex().mapNotNull { (i, item) ->
-                when (item.kind) {
-                    ItemKind.Connectivity -> "conn"
-                    ItemKind.MediaWide, ItemKind.MediaCompact -> "media"
-                    ItemKind.Brightness -> "bright"
-                    ItemKind.Volume -> "vol"
-                    ItemKind.Pill, ItemKind.Round -> slotTiles[i]?.takeIf { it in states }
-                }
-            }.distinct()
-            // Same order as the stock layout, so entering edit mode barely moves anything.
-            val order = listOf("conn", "media", "rotlock", "mirror", "bright", "vol", "dnd")
-            val sorted = available.sortedBy { order.indexOf(it).let { n -> if (n < 0) order.size else n } }
-            CcCustomCanvas(stored, sorted, states, media, host, actions, modifier, entrance)
-            return
-        }
+        // Urutan awal mengikuti posisi layout asli (atas ke bawah, kiri ke kanan).
+        val order = preset.items.indices.sortedWith(
+            compareBy<Int>({ preset.items[it].page }, { preset.items[it].y }, { preset.items[it].x }),
+        )
+        val available = order.mapNotNull { i ->
+            when (preset.items[i].kind) {
+                ItemKind.Connectivity -> "conn"
+                ItemKind.MediaWide, ItemKind.MediaCompact -> "media"
+                ItemKind.Brightness -> "bright"
+                ItemKind.Volume -> "vol"
+                ItemKind.Pill, ItemKind.Round -> slotTiles[i]?.takeIf { it in states }
+            }
+        }.distinct()
+        CcCustomCanvas(stored, available, states, media, host, actions, modifier, entrance)
+        return
     }
-    val unit = with(androidx.compose.ui.platform.LocalDensity.current) { 1f.u.toPx() }
-    val onBlock: (androidx.compose.ui.geometry.Offset) -> Boolean = remember(preset, unit) {
-        { p: androidx.compose.ui.geometry.Offset ->
-            val x = p.x / unit
-            val y = p.y / unit
-            y < 62f || preset.items.any { it.page == 0 && x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h }
-        }
-    }
-    Box(modifier.fillMaxSize().ccEditEntry(live, onBlock)) {
+    Box(modifier.fillMaxSize()) {
         preset.items.forEachIndexed { index, item ->
             if (item.page != page) return@forEachIndexed
             when (item.kind) {

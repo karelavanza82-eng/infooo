@@ -130,9 +130,15 @@ fun Modifier.glass(
     val active = isActiveWhite(fill)
     Modifier.hoislyGlass(
         shape = shape,
-        tint = if (active) shadeGlassTint(fill) else Color.Unspecified,
+        // Idle glass gets a fixed smoked veil, so a bright wallpaper can no longer wash it out.
+        tint = when {
+            active -> shadeGlassTint(fill)
+            fill == G.fillDeep -> Color.White.copy(alpha = 0.14f) // buttons inside a panel
+            else -> CC_VEIL
+        },
+        stroke = Color.White.copy(alpha = 0.20f),
         profile = profile,
-        solidTint = active,
+        solidTint = true,
     )
 }
 
@@ -142,6 +148,9 @@ fun Modifier.glass(
  * recognised inside it. Only the EDGE is crisp: Liquid mode adds its refracting lens rim, Frosted mode its gradient
  * edge, and [glassShine] adds the white glass sparkle on top of both.
  */
+/** Grey smoke of the iOS reference. Raise the alpha (first byte) for darker glass. */
+private val CC_VEIL = Color(0xA62C2C30)
+
 /** The fill of an active tile (G.white), tolerant of float round-off at the end of the colour animation. */
 private fun isActiveWhite(fill: Color): Boolean =
     fill != Color.Unspecified && fill.red > 0.99f && fill.green > 0.99f && fill.blue > 0.99f && fill.alpha > 0.9f

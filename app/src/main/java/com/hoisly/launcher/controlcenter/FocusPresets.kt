@@ -215,13 +215,15 @@ private fun MenuItem(text: String, destructive: Boolean = false, onClick: () -> 
 /** One stadium of the list: glyph on the left, name (and a small state line) centred, "..." on the right. */
 @Composable
 private fun PresetRow(icon: ImageVector, title: String, subtitle: String?, on: Boolean, onClick: () -> Unit, onMore: (() -> Unit)?, modifier: Modifier = Modifier) {
-    val text = if (on) G.ink else Color.White
-    GlassButton(modifier.width(279.u).height(67.u), RoundedCornerShape(50), if (on) G.white else G.fill, onClick) {
+    val text = Color.White
+    GlassButton(modifier.width(279.u).height(67.u), RoundedCornerShape(50), G.fill, onClick) {
         Box(Modifier.fillMaxSize()) {
-            Icon(
-                icon, null, tint = if (on) Color(0xFFB08D57) else Color.White,
-                modifier = Modifier.align(Alignment.CenterStart).padding(start = 22.u).size(26.u),
-            )
+            // Only the badge of the icon takes colour when this row is on.
+            Box(
+                Modifier.align(Alignment.CenterStart).padding(start = 14.u).size(42.u).clip(CircleShape)
+                    .background(if (on) Color(0xFFB08D57) else Color.Transparent),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.u)) }
             Column(
                 Modifier.align(Alignment.Center).padding(horizontal = 62.u),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -239,10 +241,10 @@ private fun PresetRow(icon: ImageVector, title: String, subtitle: String?, on: B
                     Modifier.align(Alignment.CenterEnd).padding(end = 12.u).size(44.u).clip(CircleShape)
                         .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onMore),
                     contentAlignment = Alignment.Center,
-                ) { Dots(if (on) text.copy(alpha = 0.35f) else Color.White) }
+                ) { Dots(Color.White) }
             } else {
                 Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.u).size(44.u), contentAlignment = Alignment.Center) {
-                    Dots(if (on) text.copy(alpha = 0.35f) else Color.White)
+                    Dots(Color.White)
                 }
             }
         }

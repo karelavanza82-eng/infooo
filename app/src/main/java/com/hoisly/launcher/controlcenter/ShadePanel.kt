@@ -311,8 +311,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             LocalPalette provides tonePalette,
             LocalPanelRadius provides ccPrefs.panelCornerRadius,
             LocalShadeLight provides light,
-            com.hoisly.launcher.ui.theme.LocalLightBackdrop provides (light ||
-                com.hoisly.launcher.ui.icon.LabelColor.lightWallpaper || com.hoisly.launcher.ui.icon.LockInk.lightWallpaper),
+            // Control Center glass is always smoked (dark), so its labels stay white on any wallpaper.
+            com.hoisly.launcher.ui.theme.LocalLightBackdrop provides false,
             // Control Center follows the same global Hoisly glass mode as the launcher and lock screen.
             // Reference look = frosted blur with ONE thin rim: no refracting lens bevel (it showed up as layered rings).
             LocalCcFrost provides true,
@@ -321,7 +321,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             LocalGlassStyle provides launcherSettings.glassStyle().copy(
                 mode = activeGlassMode,
                 // Control Center blurs harder than everything else: the global slider is amplified (saturates at ~62 %), 0 stays clear.
-                blurStrength = (launcherSettings.glassBlurStrength * CC_BLUR_BOOST).coerceIn(0f, 1f),
+                blurStrength = 1f,
+                shadow = false,
                 fallback = Color(0x59FFFFFF),
             ),
             LocalTileSizes provides tileSizes,

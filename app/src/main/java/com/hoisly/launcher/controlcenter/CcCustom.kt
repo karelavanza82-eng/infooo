@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -56,7 +57,9 @@ internal data class CcCell(val col: Int, val row: Int)
 
 internal object CcCustom {
     const val COLS = 4
-    const val MAX_ROWS = 8
+    const val MAX_ROWS = 10
+    /** Up to this many rows are drawn at full size; a taller layout is scaled down to fit. */
+    const val FULL_ROWS = 8
     const val CELL = 62f
     const val TOP = 70f
     const val GAP_X = (CC_CONTENT_W - COLS * CELL) / (COLS - 1)
@@ -138,7 +141,8 @@ internal object CcCustom {
     }
 
     fun x(col: Int) = CC_LEFT + col * (CELL + GAP_X)
-    fun y(row: Int) = TOP + row * (CELL + GAP_Y)
+    // Baris 2 ke bawah mulai di 216, sama persis dengan layout asli.
+    fun y(row: Int) = if (row < 2) TOP + row * (CELL + GAP_Y) else 216f + (row - 2) * (CELL + GAP_Y)
     fun width(w: Int) = w * CELL + (w - 1) * GAP_X
     fun height(h: Int) = h * CELL + (h - 1) * GAP_Y
 }
@@ -200,7 +204,17 @@ internal fun CcCustomCanvas(
         }
     }
 
-    Box(modifier.fillMaxSize().ccEditEntry(true, onBlock)) {
+    val bottom = CcCustom.y((CcCustom.rows(shown) - 1).coerceAtLeast(0)) + CcCustom.CELL
+    val fit by animateFloatAsState(
+        ((CcCustom.y(CcCustom.FULL_ROWS - 1) + CcCustom.CELL) / bottom).coerceAtMost(1f),
+        spring(dampingRatio = 0.9f, stiffness = 380f), label = "fit",
+    )
+
+    Box(
+        modifier.fillMaxSize()
+            .graphicsLayer { scaleX = fit; scaleY = fit; transformOrigin = TransformOrigin(0.5f, 0f) }
+            .ccEditEntry(true, onBlock),
+    ) {
         shown.forEach { slot ->
             key(slot.key) {
                 CcBlock(slot, cells.getValue(slot.key), all, available, states, media, host, actions, entrance, unit)

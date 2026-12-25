@@ -239,9 +239,9 @@ fun TileZoomOverlay(state: TileZoomState) {
 @Composable
 private fun ZoomPillButton(label: String, on: Boolean, onClick: () -> Unit) {
     Text(
-        label, color = if (on) G.ink else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+        label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium,
         modifier = Modifier.fillMaxWidth()
-            .glass(RoundedCornerShape(22.dp), if (on) G.white else G.fillDeep, GlassProfile.Button)
+            .glass(RoundedCornerShape(22.dp), if (on) Color.White.copy(alpha = 0.24f) else G.fillDeep, GlassProfile.Button)
             .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
             .padding(vertical = 13.dp),
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -403,14 +403,14 @@ private fun GenericBody(tile: TileUi, active: Boolean, onAction: () -> Unit) {
     Text(tileDescription(tile), color = Color.White.copy(alpha = 0.78f), fontSize = 14.sp, lineHeight = 20.sp)
     Box(
         Modifier.fillMaxWidth()
-            .glass(RoundedCornerShape(22.dp), if (active && !tile.stateless) G.white else G.fillDeep, GlassProfile.Button)
+            .glass(RoundedCornerShape(22.dp), if (active && !tile.stateless) Color.White.copy(alpha = 0.24f) else G.fillDeep, GlassProfile.Button)
             .clickable(remember { MutableInteractionSource() }, null, onClick = onAction)
             .padding(vertical = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             tileActionLabel(tile, active),
-            color = if (active && !tile.stateless) G.ink else Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+            color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
         )
     }
 }
@@ -475,12 +475,12 @@ private fun TorchBody(ctx: Context, on: Boolean, onToggle: () -> Unit) {
     var level by remember { mutableFloatStateOf(1f) }
     Box(
         Modifier.fillMaxWidth()
-            .glass(RoundedCornerShape(22.dp), if (on) G.white else G.fillDeep, GlassProfile.Button)
+            .glass(RoundedCornerShape(22.dp), if (on) Color.White.copy(alpha = 0.24f) else G.fillDeep, GlassProfile.Button)
             .clickable(remember { MutableInteractionSource() }, null, onClick = onToggle)
             .padding(vertical = 18.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(if (on) "Senter: nyala" else "Senter: mati", color = if (on) G.ink else Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(if (on) "Senter: nyala" else "Senter: mati", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
     if (maxLevel > 1) {
         Text("Terang senter", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
