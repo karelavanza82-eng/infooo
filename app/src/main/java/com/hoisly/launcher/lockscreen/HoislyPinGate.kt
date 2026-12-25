@@ -58,6 +58,9 @@ fun HoislyPinGate(
     val configured = remember { HoislyPinSecurity.isConfigured(context) }
     // In setup mode an existing PIN is asked first (change / reset); creating a new one starts at "Create".
     val needsOld = setup != null && configured
+    // Sesudah HP dinyalakan ulang, kode sandi diminta sekali dulu (seperti iOS), baru sidik jari / wajah aktif.
+    val biometricEnrolled = remember { setup == null && configured && HoislyBiometric.isAvailable(context) }
+    val passcodeRequired = remember { biometricEnrolled && !HoislyPinSecurity.passcodeEnteredThisBoot(context) }
     var verifiedOld by remember { mutableStateOf(!needsOld) }
     var firstPin by remember { mutableStateOf("") }
     var entered by remember { mutableStateOf("") }
@@ -86,9 +89,6 @@ fun HoislyPinGate(
     var authenticationStarted by remember { mutableStateOf(false) }
     // Kode lama tetap 4 digit; kode baru 6 digit seperti iOS.
     var length by remember { mutableIntStateOf(if (configured) HoislyPinSecurity.length(context) else 6) }
-    // Sesudah HP dinyalakan ulang, kode sandi diminta sekali dulu (seperti iOS), baru sidik jari / wajah aktif.
-    val biometricEnrolled = remember { setup == null && configured && HoislyBiometric.isAvailable(context) }
-    val passcodeRequired = remember { biometricEnrolled && !HoislyPinSecurity.passcodeEnteredThisBoot(context) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) { time.animateTo(800f, tween(800, easing = LinearEasing)) }
