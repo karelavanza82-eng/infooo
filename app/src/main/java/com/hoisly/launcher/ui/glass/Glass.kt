@@ -44,6 +44,8 @@ data class GlassStyle(
     val fallback: Color = Tokens.GlassFallback,
     /** 0 = sharp/clear body, 1 = maximum blurred body. Independent from tint opacity. */
     val blurStrength: Float = SettingsState.DEFAULT_GLASS_BLUR_STRENGTH,
+    /** Multiplier of the edge highlight, 0..2. */
+    val edgeStrength: Float = 1f,
 )
 
 val LocalGlassStyle = compositionLocalOf { GlassStyle() }
@@ -56,10 +58,16 @@ fun SettingsState.glassStyle(tintAlpha: Float = glassTint, refraction: Float = g
         mode = effectiveGlassMode,
         refraction = refraction,
         blurStrength = glassBlurStrength,
+        edgeStrength = glassEdgeStrength,
     )
 
 /** Glass is always Frosted in Performance mode, whatever [SettingsState.glassMode] holds. */
-val SettingsState.effectiveGlassMode: GlassMode get() = if (performanceMode) GlassMode.Frosted else glassMode
+val SettingsState.effectiveGlassMode: GlassMode get() = when {
+    performanceMode -> GlassMode.Frosted
+    // Hiosly 1 (Vitro) baru dipakai Control Center; permukaan lain tetap jalur Cair yang sudah stabil.
+    glassMode == GlassMode.Vitro -> GlassMode.Liquid
+    else -> glassMode
+}
 
 /** Direction of the light on Liquid glass; the default one never moves (light from the top). */
 val LocalGlassLight = staticCompositionLocalOf { GlassLight() }

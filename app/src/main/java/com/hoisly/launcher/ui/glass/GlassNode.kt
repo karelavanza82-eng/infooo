@@ -160,7 +160,7 @@ internal class GlassNode(
         } else Color.White.copy(alpha = style.tintAlpha)
         with(frosted) {
             drawBody(path, source, color, windowPos, style.fallback)
-            if (style.edge) drawEdge(path, stroke)
+            if (style.edge) drawEdge(path, stroke.copy(alpha = (stroke.alpha * style.edgeStrength).coerceIn(0f, 1f)))
         }
         drawContent()
     }
@@ -183,7 +183,7 @@ internal class GlassNode(
             min(size.width, size.height) / 2f,
         )
         frame.blurStrength = style.blurStrength.coerceIn(0f, 1f)
-        frame.highlight = stroke
+        frame.highlight = stroke.copy(alpha = (stroke.alpha * style.edgeStrength).coerceIn(0f, 1f))
         frame.edge = style.edge
         frame.shadow = style.shadow
         frame.lightAngle = currentValueOf(LocalGlassLight).angle

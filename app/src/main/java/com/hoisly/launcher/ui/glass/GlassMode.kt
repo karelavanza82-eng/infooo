@@ -10,7 +10,9 @@ enum class GlassMode {
     /** A slice of the blurred wallpaper with a tint and a gradient edge: works on every Android version. */
     Frosted,
     /** A lens computed by an AGSL shader from the wallpaper under the element (Android 13+). */
-    Liquid;
+    Liquid,
+    /** "Hiosly 1": Vitro glass in the Control Center; every other surface draws it as [Liquid]. */
+    Vitro;
 
     companion object {
         fun fromStored(name: String?, default: GlassMode): GlassMode = entries.firstOrNull { it.name == name } ?: default

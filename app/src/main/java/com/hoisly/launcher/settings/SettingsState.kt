@@ -104,6 +104,12 @@ data class SettingsState(
     val glassBlurStrength: Float = DEFAULT_GLASS_BLUR_STRENGTH,
     /** The highlight of Liquid glass follows the tilt of the phone. */
     val glassTiltLight: Boolean = true,
+    val glassEdgeStrength: Float = 1.0f,
+    val vitroBlur: Float = 0.0f,
+    val vitroBrightness: Float = 0.14f,
+    val vitroRefraction: Float = 0.6f,
+    val vitroHighlight: Float = 1.35f,
+    val vitroSaturation: Float = 1.5f,
     /** Blur the home screen behind folders, menus and search. */
     val homeBlur: Boolean = true,
     /** Radius of [homeBlur] in dp, see [MIN_HOME_BLUR]..[MAX_HOME_BLUR]. */
@@ -266,6 +272,12 @@ data class SettingsState(
         folderStyle = folderStyle.sanitized(),
         folders = folders.sanitized(),
         glassTint = glassTint.coerceIn(0f, MAX_GLASS_TINT),
+        glassEdgeStrength = if (glassEdgeStrength.isNaN()) 1.0f else glassEdgeStrength.coerceIn(0.0f, 2.0f),
+        vitroBlur = if (vitroBlur.isNaN()) 0.0f else vitroBlur.coerceIn(0.0f, 1.0f),
+        vitroBrightness = if (vitroBrightness.isNaN()) 0.14f else vitroBrightness.coerceIn(0.0f, 0.6f),
+        vitroRefraction = if (vitroRefraction.isNaN()) 0.6f else vitroRefraction.coerceIn(0.0f, 1.0f),
+        vitroHighlight = if (vitroHighlight.isNaN()) 1.35f else vitroHighlight.coerceIn(0.0f, 2.0f),
+        vitroSaturation = if (vitroSaturation.isNaN()) 1.5f else vitroSaturation.coerceIn(1.0f, 2.0f),
         glassRefraction = if (glassRefraction.isNaN()) DEFAULT_GLASS_REFRACTION else glassRefraction.coerceIn(0f, 1f),
         glassBlurStrength = if (glassBlurStrength.isNaN()) DEFAULT_GLASS_BLUR_STRENGTH else glassBlurStrength.coerceIn(0f, 1f),
         homeBlurRadius = homeBlurRadius.coerceIn(MIN_HOME_BLUR, MAX_HOME_BLUR),

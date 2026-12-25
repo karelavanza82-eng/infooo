@@ -20,6 +20,8 @@ data class ControlCenterPreferences(
     val backgroundDim: Float = DEFAULT_DIM,
     val backgroundMode: Int = 1,
     val blurIntensity: Float = 0.72f,
+    /** Kecerahan kaca khusus Control Center; 0.5 = netral. */
+    val glassBrightness: Float = 0.5f,
     /** Corner radius for the large Control Center glass cards, in dp. */
     val panelCornerRadius: Float = 34f,
     /** Overall glass-panel opacity. 1 = fully visible, lower values reveal more of the backdrop. */
@@ -128,6 +130,7 @@ data class ControlCenterPreferences(
                 backgroundDim = p.getFloat("background_dim", DEFAULT_DIM).coerceIn(0f, MAX_DIM),
                 backgroundMode = p.getInt("background_mode", 1).coerceIn(0, 2),
                 blurIntensity = p.getFloat("blur_intensity", 0.72f).coerceIn(0f, 1f),
+                glassBrightness = p.getFloat("glass_brightness", 0.5f).coerceIn(0f, 1f),
                 panelCornerRadius = p.getFloat("panel_corner_radius", 34f).coerceIn(16f, 48f),
                 panelOpacity = p.getFloat("panel_opacity", 1f).coerceIn(0.45f, 1f),
                 indicatorColor = p.getInt("indicator_color", 0).coerceIn(0, 3),
@@ -192,6 +195,7 @@ data class ControlCenterPreferences(
                 .putFloat("background_dim", next.backgroundDim.coerceIn(0f, MAX_DIM))
                 .putInt("background_mode", next.backgroundMode.coerceIn(0, 2))
                 .putFloat("blur_intensity", next.blurIntensity.coerceIn(0f, 1f))
+                .putFloat("glass_brightness", next.glassBrightness.coerceIn(0f, 1f))
                 .putFloat("panel_corner_radius", next.panelCornerRadius.coerceIn(16f, 48f))
                 .putFloat("panel_opacity", next.panelOpacity.coerceIn(0.45f, 1f))
                 .putInt("indicator_color", next.indicatorColor.coerceIn(0, 3))

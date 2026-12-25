@@ -111,6 +111,12 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                         glassRefraction = Defaults.glassRefraction,
                         glassBlurStrength = Defaults.glassBlurStrength,
                         glassTiltLight = Defaults.glassTiltLight,
+                        glassEdgeStrength = Defaults.glassEdgeStrength,
+                        vitroBlur = Defaults.vitroBlur,
+                        vitroBrightness = Defaults.vitroBrightness,
+                        vitroRefraction = Defaults.vitroRefraction,
+                        vitroHighlight = Defaults.vitroHighlight,
+                        vitroSaturation = Defaults.vitroSaturation,
                         homeBlur = Defaults.homeBlur,
                         homeBlurRadius = Defaults.homeBlurRadius,
                     )
@@ -153,6 +159,76 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                 SwitchRow(stringResource(R.string.glass_edge), settings.glassEdge, onCheckedChange = { value ->
                     vm.settings.update { it.copy(glassEdge = value) }
                 })
+                if (settings.glassEdge) {
+                run {
+                    var vGlassEdgeStrength by remember(settings.glassEdgeStrength) { mutableFloatStateOf(settings.glassEdgeStrength) }
+                    SliderRow(
+                        title = "Kilau tepi kaca Hoisly",
+                        value = vGlassEdgeStrength,
+                        valueText = percent(vGlassEdgeStrength),
+                        onValueChange = { vGlassEdgeStrength = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(glassEdgeStrength = vGlassEdgeStrength) } },
+                        valueRange = 0.0f..2.0f,
+                    )
+                }
+                }
+                if (settings.glassMode == GlassMode.Vitro && !settings.performanceMode) {
+                run {
+                    var vVitroBlur by remember(settings.vitroBlur) { mutableFloatStateOf(settings.vitroBlur) }
+                    SliderRow(
+                        title = "Hiosly 1: Buram",
+                        value = vVitroBlur,
+                        valueText = percent(vVitroBlur),
+                        onValueChange = { vVitroBlur = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(vitroBlur = vVitroBlur) } },
+                        valueRange = 0.0f..1.0f,
+                    )
+                }
+                run {
+                    var vVitroBrightness by remember(settings.vitroBrightness) { mutableFloatStateOf(settings.vitroBrightness) }
+                    SliderRow(
+                        title = "Hiosly 1: Kecerahan kaca",
+                        value = vVitroBrightness,
+                        valueText = percent(vVitroBrightness),
+                        onValueChange = { vVitroBrightness = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(vitroBrightness = vVitroBrightness) } },
+                        valueRange = 0.0f..0.6f,
+                    )
+                }
+                run {
+                    var vVitroRefraction by remember(settings.vitroRefraction) { mutableFloatStateOf(settings.vitroRefraction) }
+                    SliderRow(
+                        title = "Hiosly 1: Pembiasan",
+                        value = vVitroRefraction,
+                        valueText = percent(vVitroRefraction),
+                        onValueChange = { vVitroRefraction = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(vitroRefraction = vVitroRefraction) } },
+                        valueRange = 0.0f..1.0f,
+                    )
+                }
+                run {
+                    var vVitroHighlight by remember(settings.vitroHighlight) { mutableFloatStateOf(settings.vitroHighlight) }
+                    SliderRow(
+                        title = "Hiosly 1: Kilau tepi",
+                        value = vVitroHighlight,
+                        valueText = percent(vVitroHighlight),
+                        onValueChange = { vVitroHighlight = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(vitroHighlight = vVitroHighlight) } },
+                        valueRange = 0.0f..2.0f,
+                    )
+                }
+                run {
+                    var vVitroSaturation by remember(settings.vitroSaturation) { mutableFloatStateOf(settings.vitroSaturation) }
+                    SliderRow(
+                        title = "Hiosly 1: Warna latar",
+                        value = vVitroSaturation,
+                        valueText = percent(vVitroSaturation),
+                        onValueChange = { vVitroSaturation = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(vitroSaturation = vVitroSaturation) } },
+                        valueRange = 1.0f..2.0f,
+                    )
+                }
+                }
                 if (liquid) {
                     SliderRow(
                         title = "Kekuatan Blur Liquid Glass",
@@ -217,6 +293,7 @@ private val GlassMode.labelRes: Int
     get() = when (this) {
         GlassMode.Frosted -> R.string.glass_style_frosted
         GlassMode.Liquid -> R.string.glass_style_liquid
+        GlassMode.Vitro -> R.string.glass_style_hiosly1
     }
 
 /**

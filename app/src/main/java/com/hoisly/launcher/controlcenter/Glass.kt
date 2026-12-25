@@ -131,6 +131,8 @@ fun Modifier.glass(
     val active = isActiveWhite(fill)
     // Liquid glass Vitro: dipakai di dalam Control Center (backdrop disediakan ShadePanel).
     val vitro = LocalCcVitro.current
+    val vitroReady = LocalCcVitroReady.current
+    val look = LocalCcLook.current
     val corner = when (shape) {
         is androidx.compose.foundation.shape.CornerBasedShape -> shape
         is com.hoisly.launcher.ui.shape.ContinuousRoundedShape -> shape.toCornerBased()
@@ -139,9 +141,14 @@ fun Modifier.glass(
     if (vitro != null && corner != null) {
         val tint = when {
             active -> Color.White.copy(alpha = 0.96f)
-            fill == G.fill -> Color.White.copy(alpha = 0.14f)        // abu terang tembus
-            fill == G.fillDeep -> Color.White.copy(alpha = 0.22f)    // tombol di dalam panel
+            fill == G.fill -> Color.White.copy(alpha = (look.brightness + look.shift * 0.5f).coerceIn(0f, 0.75f))
+            fill == G.fillDeep -> Color.White.copy(alpha = (look.brightness + 0.08f + look.shift * 0.5f).coerceIn(0f, 0.8f))
             else -> fill.copy(alpha = fill.alpha.coerceAtMost(0.88f))
+        }
+        if (!vitroReady) {
+            return@composed Modifier.clip(corner)
+                .background(if (active) tint else Color.White.copy(alpha = 0.18f))
+                .border(0.75.dp, frostRim, corner)
         }
         return@composed Modifier.glassEffect(
             backdrop = vitro,
@@ -149,14 +156,14 @@ fun Modifier.glass(
                 appearance = io.github.itshedimisawi.vitro.GlassAppearance.Dark,
                 tint = tint,
                 // Latar sudah diblur sekali oleh ShadeBackdrop: blur & bayangan per tile dimatikan (lebih ringan).
-                blurRadius = 0.dp,
+                blurRadius = (look.blur * 12f).dp,
                 shadowRadius = 0.dp,
                 shadowOpacity = 0f,
                 // Tepi ala iOS: bias lebih tebal, kilau lebih terang, warna latar lebih hidup.
-                refractionHeight = 16.dp,
-                refractionAmount = 32.dp,
-                highlightIntensity = 1.35f,
-                saturation = 1.5f,
+                refractionHeight = (look.refraction * 27f).dp,
+                refractionAmount = (look.refraction * 53f).dp,
+                highlightIntensity = look.highlight,
+                saturation = look.saturation,
             ),
             shape = corner,
         )
@@ -175,6 +182,12 @@ fun Modifier.glass(
         stroke = Color.White.copy(alpha = 0.55f),
         profile = profile,
         solidTint = true,
+    ).then(
+        when {
+            active || look.shift == 0f -> Modifier
+            look.shift > 0f -> Modifier.background(Color.White.copy(alpha = look.shift * 0.35f), shape)
+            else -> Modifier.background(Color.Black.copy(alpha = -look.shift * 0.5f), shape)
+        },
     )
 }
 
@@ -209,8 +222,22 @@ fun Modifier.glassShine(shape: Shape, strength: Float = 1f): Modifier = this
 /** True inside the Control Center shade: surfaces are frosted (no Liquid lens, no wallpaper sampling). */
 val LocalCcFrost = staticCompositionLocalOf { false }
 
+/** Setelan kaca di dalam Control Center. [shift] = geser kecerahan (-0.5..0.5). */
+data class CcLook(
+    val shift: Float = 0f,
+    val blur: Float = 0f,
+    val brightness: Float = 0.14f,
+    val refraction: Float = 0.6f,
+    val highlight: Float = 1.35f,
+    val saturation: Float = 1.5f,
+)
+val LocalCcLook = androidx.compose.runtime.compositionLocalOf { CcLook() }
+
 /** Latar yang dibiaskan kaca Vitro; null = di luar Control Center (pakai kaca Hoisly biasa). */
 val LocalCcVitro = staticCompositionLocalOf<io.github.itshedimisawi.vitro.GlassBackdrop?> { null }
+
+/** False selama gambar latar belum ada: kaca Vitro tanpa latar akan terlihat hitam. */
+val LocalCcVitroReady = androidx.compose.runtime.compositionLocalOf { false }
 
 /** The grey glass of the shade is near-black over the blur, like the reference; other fills pass through. */
 internal fun frostFill(fill: Color): Color = when (fill) {
