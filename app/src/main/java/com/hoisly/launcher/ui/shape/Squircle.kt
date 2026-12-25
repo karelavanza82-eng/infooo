@@ -25,6 +25,13 @@ class ContinuousRoundedShape private constructor(
     private val radiusRatio: Float?,
 ) : Shape {
 
+    /** Pendekatan sudut bulat biasa untuk kaca Vitro (butuh CornerBasedShape). */
+    fun toCornerBased(): androidx.compose.foundation.shape.CornerBasedShape =
+        radiusDp?.let { androidx.compose.foundation.shape.RoundedCornerShape(it) }
+            ?: androidx.compose.foundation.shape.RoundedCornerShape(
+                percent = ((radiusRatio ?: 0f) * 100).toInt().coerceIn(0, 50),
+            )
+
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
         Outline.Generic(continuousRect(size.width, size.height, cornerRadius(size, density)))
 

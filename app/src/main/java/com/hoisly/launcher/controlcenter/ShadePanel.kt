@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import io.github.itshedimisawi.vitro.glassBackdrop
 import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.ui.layout.boundsInRoot
@@ -304,7 +305,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         val pageHeightPx = with(LocalDensity.current) { maxHeight.toPx() }.coerceAtLeast(1f)
         pageHeightHolder[0] = pageHeightPx
         pageLag.travelPx = pageHeightPx * 0.9f
+        val vitroBackdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
         CompositionLocalProvider(
+            LocalCcVitro provides vitroBackdrop,
             LocalUnit provides unit,
             LocalPalette provides tonePalette,
             LocalPanelRadius provides ccPrefs.panelCornerRadius,
@@ -340,6 +343,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // One backdrop for both sides (Control Center and notifications), so they look the same:
             // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
             Box(Modifier.fillMaxSize()) {
+                // Semua lapisan latar di bawah ini adalah yang dibiaskan kaca Vitro.
+                Box(Modifier.fillMaxSize().glassBackdrop(vitroBackdrop)) {
                 // The blur is drawn by Hoisly itself: a live picture of whatever app is behind the shade, blurred with a
                 // CPU blur (ShadeBackdrop.backdrop). It never depends on RenderEffect, Android's window blur, the "disable window blur" developer option,
                 // battery saver or a vendor ROM. 0% = fully clear (the real app shows through); 100% = very strong frost.
@@ -440,6 +445,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         }
                         .background(Color(0xFF0B0B0C)),
                 )
+                }
 
                 // While we take over from the phone's own shade, hide it under a quick dark cover (no double panel).
                 val coverAlpha by androidx.compose.animation.core.animateFloatAsState(
