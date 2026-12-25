@@ -157,11 +157,14 @@ open class ShadeService : AccessibilityService(), TileHost {
         }
     }
 
+    private var assistive: AssistiveTouch? = null
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         A11yKeeper.markRunning(this)
         A11yKeeper.ensure(this)
         running = this
+        assistive = AssistiveTouch(this).also { it.start() }
         com.hoisly.launcher.ui.icon.LabelColor.load(this)
         wm = getSystemService(WindowManager::class.java)
         watchDisplayRotation()
@@ -390,6 +393,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         // A normal switch-off lands here; a force-stop ("clear all") does not, so the flag then stays on and Home restores it.
         A11yKeeper.markStopped(this)
         runCatching { volumeHud.remove() }
+        runCatching { assistive?.stop() }
         com.hoisly.launcher.statusbar.StatusBarStore.setControlCenterShown(false)
         try { wm.removeCrossWindowBlurEnabledListener(blurListener) } catch (_: Throwable) {}
         try { wm.removeView(ccSwipe) } catch (_: Exception) {}

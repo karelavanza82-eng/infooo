@@ -242,6 +242,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     var lockSlotsH by remember { mutableIntStateOf(0) }
     val subjectLayer by rememberSubjectLayer()
     val wakeZoom = rememberWakeZoom()
+    Lock3d.Sensors()
     val battery = rememberBattery(context)
     val preset = LockPreset.from(prefs.preset)
     // Hoisly 2: stacked clock on the left, logos + battery widget on the right, no notifications.
@@ -579,6 +580,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     val bottomZonePx = 190.dp.toPx()
                     var startedInBottom = true
                     var lastDelta = 0f
+                            speed.resetTracking()
+                    val speed = androidx.compose.ui.input.pointer.util.VelocityTracker()
                     detectVerticalDragGestures(
                         onDragStart = { start ->
                             startedInBottom = !canSpread || start.y > size.height - bottomZonePx
@@ -597,7 +600,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 dragDistance = 0f
                             } else {
                                 val pulled = dragDistance
-                                if (pulled > unlockThresholdPx) {
+                                // Flick cepat ke atas juga membuka kunci, tidak harus ditarik jauh.
+                                val flick = pulled > 24.dp.toPx() && speed.calculateVelocity().y > 800.dp.toPx()
+                                if (pulled > unlockThresholdPx || flick) {
                                     if (HoislyPinSecurity.isEnabled(context)) {
                                         // Lanjut meluncur dari posisi jari, halaman PIN muncul di atasnya.
                                         scope.launch { settle.snapTo(pulled); dragDistance = 0f; requestUnlock() }
@@ -631,7 +636,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             if (!startedInBottom) spreadRelease(0f)
                             scope.launch { settle.snapTo(dragDistance); dragDistance = 0f; settle.animateTo(0f, spring(stiffness = 420f)) }
                         },
-                        onVerticalDrag = { _, delta ->
+                        onVerticalDrag = { change, delta ->
                             if (!editMode) {
                                 lastDelta = delta
                                 val atRest = dragDistance == 0f && !showPinGate && !expanded && spreadValue() <= 0.001f
@@ -640,6 +645,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 else {
                                     if (settle.value != 0f || settle.isRunning) scope.launch { settle.snapTo(0f) }
                                     dragDistance = (dragDistance - delta).coerceAtLeast(0f)
+                                    speed.addPosition(change.uptimeMillis, androidx.compose.ui.geometry.Offset(0f, dragDistance))
                                 }
                             }
                         },
@@ -769,18 +775,34 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // Posisi jari hanya dibaca saat menggambar (lambda), supaya lock screen tidak disusun ulang tiap frame.
             val liftNow: () -> Float = { maxOf(dragDistance, settle.value) }
             val maxCornerPx = with(LocalDensity.current) { 48.dp.toPx() }
+            val filled = Lock3d.rememberFilled(current, if (prefs.clockDepth) subjectLayer else null)
             // Behind the sheet: the real wallpaper, as-is (no blur, no dimming), so the revealed area follows it live.
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (current != null) 1f - pinAway.value else 1f }.recordInto(wallShot).background(Color.Black)) {
                 if (current != null) {
                     Image(
-                        current, null,
+                        filled ?: current, null,
                         Modifier.fillMaxSize().graphicsLayer {
                             // Diam saat diusap; hanya bergerak (zoom-out halus) saat layar baru menyala.
-                            scaleX = wakeZoom.value
-                            scaleY = wakeZoom.value
+                            scaleX = wakeZoom.value * Lock3d.scale()
+                            scaleY = wakeZoom.value * Lock3d.scale()
+                            val s = Lock3d.shift(size.width, size.height)
+                            translationX = s.x
+                            translationY = s.y
                         },
                         contentScale = ContentScale.Crop,
-                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
+                    )
+                    val front = subjectLayer
+                    if (filled != null && front != null) Image(
+                        front, null,
+                        Modifier.fillMaxSize().graphicsLayer {
+                            val s = Lock3d.subjectShift(size.width, size.height)
+                            scaleX = wakeZoom.value * Lock3d.subjectScale()
+                            scaleY = scaleX
+                            translationX = s.x
+                            translationY = s.y
+                        },
+                        contentScale = ContentScale.Crop,
                     )
                     WallpaperCurtain()
                 }

@@ -76,8 +76,10 @@ internal fun Modifier.subjectInFront(
             drawIntoCanvas { it.saveLayer(Rect(left, -origin.y, left + w, -origin.y + h), Paint()) }
             drawContent()
             translate(left, top) {
-                val z = zoom()
+                val z = zoom() * Lock3d.subjectScale()
+                val s = Lock3d.subjectShift(w, h)
                 drawContext.canvas.save()
+                drawContext.transform.translate(s.x, s.y)
                 drawContext.transform.scale(z, z, Offset(w / 2f, h / 2f))
                 drawImage(
                     layer,

@@ -79,8 +79,11 @@ private class ParallaxSensor(context: Context, private val state: ParallaxState)
         smoothZ += (nz - smoothZ) * SMOOTH
         baseX += (smoothX - baseX) * DRIFT
         baseZ += (smoothZ - baseZ) * DRIFT
-        state.x = ((smoothX - baseX) * GAIN).coerceIn(-1f, 1f)
-        state.y = ((smoothZ - baseZ) * GAIN).coerceIn(-1f, 1f)
+        val x = ((smoothX - baseX) * GAIN).coerceIn(-1f, 1f)
+        val y = ((smoothZ - baseZ) * GAIN).coerceIn(-1f, 1f)
+        // Skip sensor noise so a still phone does not redraw (heat).
+        if (kotlin.math.abs(x - state.x) > 0.006f) state.x = x
+        if (kotlin.math.abs(y - state.y) > 0.006f) state.y = y
     }
 
     override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit

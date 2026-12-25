@@ -127,6 +127,9 @@ fun HomeBehaviorScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         item { SectionHeader(stringResource(R.string.home_section_pages)) }
         item {
             SettingsCard {
+                val atPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("assistive", android.content.Context.MODE_PRIVATE)
+                var atOn by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(atPrefs.getBoolean("on", true)) }
+                SwitchRow("AssistiveTouch", atOn, onCheckedChange = { atOn = it; atPrefs.edit().putBoolean("on", it).apply() })
                 SwitchRow(stringResource(R.string.home_show_today), behavior.showToday, onCheckedChange = { value ->
                     vm.settings.update { it.copy(homeBehavior = it.homeBehavior.copy(showToday = value)) }
                 })

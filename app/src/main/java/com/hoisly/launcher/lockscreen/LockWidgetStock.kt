@@ -860,6 +860,12 @@ internal fun LockLayersLayer(depthOn: Boolean, depthBusy: Boolean, depthFailed: 
                 .glass(CircleShape, profile = GlassProfile.SmallButton),
             contentAlignment = Alignment.Center,
         ) { Ico(Icons.Rounded.Layers, 30.dp, scale = 1f) }
+        Box(
+            Modifier.align(Alignment.TopEnd).offset(x = (-26).dp, y = y).size(56.dp)
+                .liquidPress(CircleShape) { Lock3d.toggle(context) }
+                .glass(CircleShape, profile = GlassProfile.SmallButton),
+            contentAlignment = Alignment.Center,
+        ) { Lock3d.Icon() }
         if (step == 1) {
             Column(
                 Modifier.align(Alignment.TopStart).offset(x = 20.dp, y = (y - 150.dp).coerceAtLeast(70.dp)).width(290.dp)
