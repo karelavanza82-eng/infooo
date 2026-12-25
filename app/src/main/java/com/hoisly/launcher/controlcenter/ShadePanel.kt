@@ -343,6 +343,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // One backdrop for both sides (Control Center and notifications), so they look the same:
             // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
             Box(Modifier.fillMaxSize()) {
+                val standInImage by ShadeBackdrop.standIn.collectAsState()
                 // Semua lapisan latar di bawah ini adalah yang dibiaskan kaca Vitro.
                 Box(Modifier.fillMaxSize().glassBackdrop(vitroBackdrop)) {
                 // The blur is drawn by Hoisly itself: a live picture of whatever app is behind the shade, blurred with a
@@ -372,7 +373,6 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     }
                 }
                 val standIn by remember { derivedStateOf { reveal.value < 1f } }
-                val standInImage by ShadeBackdrop.standIn.collectAsState()
                 // Stand-in until the real picture lands: the blurred wallpaper (same colours as the final backdrop), so there is no
                 // dark / black flash before it changes. Without a wallpaper copy only a faint neutral veil is used.
                 if (SHOW_WALLPAPER_STAND_IN && wantsBlur && standIn) {
