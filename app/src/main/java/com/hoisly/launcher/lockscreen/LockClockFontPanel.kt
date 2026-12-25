@@ -1,5 +1,7 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.foundation.verticalScroll
@@ -162,10 +164,22 @@ internal fun LockClockFontColorPanel(
                     drawRoundRect(white, Offset(0f, size.height * 0.54f), Size(size.width, h), r)
                 }
             }
-            Box(
-                Modifier.size(84.dp, 64.dp).border(2.dp, white, iosCorner(16.dp)),
-                contentAlignment = Alignment.Center,
-            ) { Text("12", color = white, fontFamily = FontFamily(Font(R.font.lock_sf_ui)), fontSize = 38.sp) }
+            // Lock screen: dua pratinjau "12" (bawaan dan font sendiri). Notification Center hanya yang bawaan.
+            val sheetContext = LocalContext.current
+            val version = CustomClockFont.version
+            val own = remember(version) { CustomClockFont.typeface(sheetContext) != null }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                FontTile(!showGap || font != "custom", "Bawaan", R.font.hoisly_lock_clock, weight) { onFont("original") }
+                if (showGap) {
+                    FontTile(font == "custom", "Font saya", if (own) CustomClockFont.res else null, weight) {
+                        if (own) onFont("custom") else FontPickActivity.start(sheetContext)
+                    }
+                }
+            }
+            if (showGap && own) {
+                Text("Ganti file font", color = white.copy(alpha = 0.75f), fontSize = 13.sp,
+                    modifier = Modifier.clickable { FontPickActivity.start(sheetContext) })
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("B", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 14.dp))
                 Box(Modifier.weight(1f)) { WeightSlider(weight, onWeightChange, onWeightDone) }
@@ -200,6 +214,25 @@ internal fun LockClockFontColorPanel(
             }
         }
     }
+    }
+}
+
+@Composable
+private fun FontTile(selected: Boolean, label: String, fontRes: Int?, weight: Float, onClick: () -> Unit) {
+    val scale by animateFloatAsState(if (selected) 1f else 0.9f, spring(dampingRatio = 0.55f, stiffness = 350f), label = "font")
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+                .size(104.dp, 72.dp)
+                .border(2.dp, Color.White.copy(alpha = if (selected) 1f else 0.25f), iosCorner(16.dp))
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Digambar dengan perender jam yang sama, jadi bentuk angkanya persis seperti di lock screen.
+            if (fontRes == null) Text("+", color = Color.White, fontSize = 34.sp)
+            else HoislySolidClock("12", Color.White, Modifier.size(76.dp, 52.dp), fontRes, weight, true) { 0f }
+        }
+        Text(label, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
     }
 }
 

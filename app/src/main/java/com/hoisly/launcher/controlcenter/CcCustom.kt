@@ -70,6 +70,9 @@ internal object CcCustom {
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("cc_custom", Context.MODE_PRIVATE)
 
+    /** Setelah preset dipulihkan: buang cache, baca ulang dari penyimpanan. */
+    fun reload() { saved = null }
+
     fun slots(ctx: Context): List<CcSlot> = saved ?: prefs(ctx).getString("slots", "").orEmpty()
         .split(";").mapNotNull { entry ->
             val p = entry.split("|")

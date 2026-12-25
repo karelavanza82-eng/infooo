@@ -606,7 +606,7 @@ private fun prismalGlyphEffect(mask: Bitmap, amount: Float, dispersion: Float, s
 internal fun rememberClockTypeface(fontRes: Int): android.graphics.Typeface {
     val context = LocalContext.current
     return remember(fontRes) {
-        runCatching { ResourcesCompat.getFont(context, fontRes) }.getOrNull()
+        (if (fontRes < 0) CustomClockFont.typeface(context) else runCatching { ResourcesCompat.getFont(context, fontRes) }.getOrNull())
             ?: android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
     }
 }

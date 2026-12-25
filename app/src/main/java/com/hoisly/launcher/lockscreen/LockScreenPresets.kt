@@ -215,6 +215,7 @@ private fun SideColumn(data: PresetData, modifier: Modifier = Modifier) {
 }
 
 private fun selectedLockFont(id: String, fallback: Int): Int = when (id) {
+    "custom" -> if (fallback == R.font.hoisly_lock_date) fallback else CustomClockFont.res
     "sf" -> R.font.lock_sf_ui
     "rothe" -> R.font.lock_rothefight
     "disclaimer" -> R.font.lock_disclaimer

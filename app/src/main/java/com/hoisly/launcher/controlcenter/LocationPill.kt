@@ -1,5 +1,14 @@
 package com.hoisly.launcher.controlcenter
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -38,8 +47,8 @@ import androidx.core.location.LocationManagerCompat
  */
 internal object LocationPill {
     private const val KEEP_MS = 10 * 60 * 1000L
-    private var pkg by mutableStateOf<String?>(null)
-    private var seenAt = 0L
+    private const val MAX = 4
+    private val seen = mutableStateListOf<Pair<String, Long>>()
     var open by mutableStateOf(false)
 
     private fun granted(ctx: Context, p: String) =
@@ -47,16 +56,20 @@ internal object LocationPill {
 
     fun onApp(ctx: Context, p: String) {
         if (p == ctx.packageName || ctx.packageManager.getLaunchIntentForPackage(p) == null || !granted(ctx, p)) return
-        pkg = p
-        seenAt = SystemClock.elapsedRealtime()
+        seen.removeAll { it.first == p }
+        seen.add(0, p to SystemClock.elapsedRealtime())
+        while (seen.size > MAX) seen.removeAt(seen.lastIndex)
     }
 
-    fun current(ctx: Context): String? {
-        val p = pkg ?: return null
-        val lm = ctx.getSystemService(LocationManager::class.java) ?: return null
-        val fresh = SystemClock.elapsedRealtime() - seenAt < KEEP_MS
-        return p.takeIf { fresh && LocationManagerCompat.isLocationEnabled(lm) && granted(ctx, p) }
+    /** Terbaru paling atas. */
+    fun recent(ctx: Context): List<String> {
+        val lm = ctx.getSystemService(LocationManager::class.java) ?: return emptyList()
+        if (!LocationManagerCompat.isLocationEnabled(lm)) return emptyList()
+        val now = SystemClock.elapsedRealtime()
+        return seen.filter { now - it.second < KEEP_MS && granted(ctx, it.first) }.map { it.first }
     }
+
+    fun current(ctx: Context): String? = recent(ctx).firstOrNull()
 }
 
 private fun label(ctx: Context, p: String): String = runCatching {
@@ -89,43 +102,81 @@ internal fun LocationPillChip(modifier: Modifier = Modifier) {
     }
 }
 
+/** Tiap kartu meluncur dari arah pil dengan pegas, berurutan; saat ditutup balik lagi. */
+@Composable
+private fun Modifier.rise(index: Int): Modifier {
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(LocationPill.open) {
+        if (LocationPill.open) {
+            delay(index * 45L)
+            a.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 300f))
+        } else a.animateTo(0f, tween(200, easing = FastOutSlowInEasing))
+    }
+    return graphicsLayer {
+        val v = a.value
+        alpha = v.coerceIn(0f, 1f)
+        translationY = -(1f - v) * (90 + index * 48).dp.toPx()
+        scaleX = 0.6f + 0.4f * v
+        scaleY = 0.6f + 0.4f * v
+        transformOrigin = TransformOrigin(0.5f, 0f)
+    }
+}
+
 @Composable
 internal fun LocationPrivacyOverlay(host: ShadeService) {
-    if (!LocationPill.open) return
     val ctx = LocalContext.current
-    val p = LocationPill.current(ctx)
-    if (p == null) {
+    var visible by remember { mutableStateOf(false) }
+    val scrim = remember { Animatable(0f) }
+    LaunchedEffect(LocationPill.open) {
+        if (LocationPill.open) {
+            visible = true
+            scrim.animateTo(1f, tween(280))
+        } else {
+            scrim.animateTo(0f, tween(240))
+            visible = false
+        }
+    }
+    if (!visible && !LocationPill.open) return
+    val apps = LocationPill.recent(ctx)
+    if (apps.isEmpty()) {
         LaunchedEffect(Unit) { LocationPill.open = false }
         return
     }
-    val icon = remember(p) { runCatching { ctx.packageManager.getApplicationIcon(p).toBitmap(96, 96).asImageBitmap() }.getOrNull() }
     fun go(intent: Intent) {
         LocationPill.open = false
         host.launch(intent)
     }
     Box(
-        Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { LocationPill.open = false },
+        Modifier.fillMaxSize()
+            .drawBehind { drawRect(Color.Black.copy(alpha = 0.25f * scrim.value)) }
+            .clickable(remember { MutableInteractionSource() }, indication = null) { LocationPill.open = false },
         contentAlignment = Alignment.Center,
     ) {
         Column(Modifier.width(300.u), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Privasi", color = Color.White, fontSize = 17.us, fontFamily = Op.Body, fontWeight = FontWeight.Medium)
+            Text("Privasi", color = Color.White, fontSize = 17.us, fontFamily = Op.Body, fontWeight = FontWeight.Medium,
+                modifier = Modifier.rise(0))
             Spacer(Modifier.height(14.u))
-            Row(
-                Modifier.fillMaxWidth().glass(RoundedCornerShape(26.u))
-                    .clickable { go(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", p, null))) }
-                    .padding(16.u),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (icon != null) Image(icon, null, Modifier.size(38.u))
-                Column(Modifier.weight(1f).padding(horizontal = 12.u)) {
-                    Text(label(ctx, p), color = Color.White, fontSize = 15.us, fontFamily = Op.Body, maxLines = 1)
-                    Text("Punya izin lokasi, baru dibuka", color = Color.White.copy(alpha = 0.7f), fontSize = 12.us, fontFamily = Op.Body)
+            apps.forEachIndexed { i, p ->
+                key(p) {
+                    val icon = remember(p) { runCatching { ctx.packageManager.getApplicationIcon(p).toBitmap(96, 96).asImageBitmap() }.getOrNull() }
+                    Row(
+                        Modifier.fillMaxWidth().rise(i + 1).glass(RoundedCornerShape(26.u))
+                            .clickable { go(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", p, null))) }
+                            .padding(horizontal = 16.u, vertical = 12.u),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (icon != null) Image(icon, null, Modifier.size(38.u))
+                        Column(Modifier.weight(1f).padding(horizontal = 12.u)) {
+                            Text(label(ctx, p), color = Color.White, fontSize = 15.us, fontFamily = Op.Body, maxLines = 1)
+                            Text("Punya izin lokasi, baru dibuka", color = Color.White.copy(alpha = 0.7f), fontSize = 12.us, fontFamily = Op.Body, maxLines = 1)
+                        }
+                        Icon(Icons.Rounded.KeyboardArrowRight, null, tint = Color.White, modifier = Modifier.size(20.u))
+                    }
+                    Spacer(Modifier.height(10.u))
                 }
-                Icon(Icons.Rounded.KeyboardArrowRight, null, tint = Color.White, modifier = Modifier.size(20.u))
             }
-            Spacer(Modifier.height(10.u))
             Box(
-                Modifier.fillMaxWidth().glass(RoundedCornerShape(26.u))
+                Modifier.fillMaxWidth().rise(apps.size + 1).glass(RoundedCornerShape(26.u))
                     .clickable { go(Intent(Settings.ACTION_PRIVACY_SETTINGS)) }.padding(14.u),
                 contentAlignment = Alignment.Center,
             ) { Text("Pengaturan privasi", color = Color.White, fontSize = 14.us, fontFamily = Op.Body) }

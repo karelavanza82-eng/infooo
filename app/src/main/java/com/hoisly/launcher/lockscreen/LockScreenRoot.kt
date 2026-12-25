@@ -706,7 +706,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // Clock geometry. Default (stretch 1 x 1) = exactly the old look: the font's digits fitted into the default box.
             // The finger-resize stretches that ink in width / height; the thickness only changes the strokes of the same font.
             val clockDensity = LocalDensity.current
-            val clockFontRes = if (h3) R.font.ios_sf_bold else when (prefs.clockFont) {
+            val clockFontRes = if (h3 && prefs.clockFont != "custom") R.font.ios_sf_bold else when (prefs.clockFont) {
+                "custom" -> CustomClockFont.res
                 "sf" -> R.font.lock_sf_ui
                 "rothe" -> R.font.lock_rothefight
                 "disclaimer" -> R.font.lock_disclaimer
@@ -947,6 +948,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             }
                                 .onGloballyPositioned { c -> if (liftNow() == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
                             fontRes = when (prefs.clockFont) {
+                                "custom" -> CustomClockFont.res
                                 "sf" -> R.font.lock_sf_ui
                                 "rothe" -> R.font.lock_rothefight
                                 "disclaimer" -> R.font.lock_disclaimer

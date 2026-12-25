@@ -1,5 +1,8 @@
 package com.hoisly.launcher.data
 
+import com.hoisly.launcher.controlcenter.CcCustom
+import com.hoisly.launcher.controlcenter.TileLayoutStore
+import com.hoisly.launcher.lockscreen.CustomClockFont
 import android.content.Context
 import com.hoisly.launcher.controlcenter.ControlCenterPreferences
 import com.hoisly.launcher.lockscreen.LockScreenOwnWallpaper
@@ -22,13 +25,14 @@ import java.io.File
 internal object PresetExtras {
     private val PREFS = listOf(
         "widget_colors", "hoisly_lockscreen", "hoisly_notification_center", "status_bar_prefs",
-        "hoisly_control_center", "tiles_ios", "bold_clock_widget", "digital_clock_widget",
+        "hoisly_control_center", "tiles_ios", "cc_custom", "bold_clock_widget", "digital_clock_widget",
         "hoisly_iscreen_widgets", "hoisly_custom_badges",
         "hoisly_label_color", // warna teks Hoisly (otomatis / putih / hitam)
     )
     private val FILES = listOf(
         "lockscreen_own_wallpaper.jpg", "lock_subject_layer.png", "lock_subject_layer.key",
         "notification_center_wallpaper.jpg", "notification_center_subject.png",
+        "lock_custom_font",
     )
 
     fun save(context: Context, dir: File) {
@@ -87,7 +91,7 @@ internal object PresetExtras {
             if (from.isFile) {
                 from.copyTo(to, overwrite = true)
                 to.setLastModified(System.currentTimeMillis())
-            } else if (!keepMissing) to.delete()
+            } else if (!keepMissing && name != "lock_custom_font") to.delete() // font impor jangan hilang karena preset lama
         }
         // A new stamp, so the Notification Center does not keep showing its cached picture.
         val nc = context.getSharedPreferences("hoisly_notification_center", Context.MODE_PRIVATE)
@@ -107,6 +111,9 @@ internal object PresetExtras {
         NotificationCenterPreferences.reload(context)
         StatusBarStore.reload(context)
         ControlCenterPreferences.reload(context)
+        CcCustom.reload()
+        TileLayoutStore.reload(context)
+        CustomClockFont.version++
         LockScreenOwnWallpaper.clearCache()
         LockScreenOwnWallpaper.init(context)
         LockSubjectLayer.version.value += 1
