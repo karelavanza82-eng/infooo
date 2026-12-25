@@ -569,11 +569,14 @@ open class ShadeService : AccessibilityService(), TileHost {
         // strength (the system's window blur left the screen edges sharp at high strengths). Window blur is only a
         // stop-gap, with a capped radius, for the moments before that picture exists.
         val prefs = ControlCenterPreferences.state.value
-        val gap = blurEnabled && prefs.backgroundMode != 0 && prefs.blurIntensity > 0f && ShadeBackdrop.backdrop.value == null
+        val ls = com.hoisly.launcher.settings.LauncherSettings.get(this).state.value
+        val hiosly1 = ls.glassMode == com.hoisly.launcher.ui.glass.GlassMode.Vitro && !ls.performanceMode
+        val strength = if (hiosly1) ls.vitroBgBlur else prefs.blurIntensity
+        val gap = blurEnabled && (hiosly1 || prefs.backgroundMode != 0) && strength > 0f && ShadeBackdrop.backdrop.value == null
         if (ShadeBackdrop.windowBlur.value != gap) ShadeBackdrop.windowBlur.value = gap
         val target = if (gap) {
             val steps = (expansion / 0.4f).coerceIn(0f, 1f) * BLUR_STEPS
-            (WINDOW_BLUR_MAX_DP * prefs.blurIntensity * resources.displayMetrics.density * (steps.roundToInt().toFloat() / BLUR_STEPS)).roundToInt()
+            (WINDOW_BLUR_MAX_DP * strength * resources.displayMetrics.density * (steps.roundToInt().toFloat() / BLUR_STEPS)).roundToInt()
         } else 0
         // Also re-sync when the real panel window is out of step (it only follows the shade while the shade is visible).
         val panelOut = ::panelParams.isInitialized && ::shadeRoot.isInitialized && shadeRoot.visibility == View.VISIBLE && panelParams.blurBehindRadius != target

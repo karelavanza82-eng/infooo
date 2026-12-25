@@ -116,6 +116,8 @@ class LauncherSettings private constructor(context: Context) {
             putBoolean(KEY_GLASS_TILT, next.glassTiltLight)
             putFloat(KEY_EDGE_STRENGTH, next.glassEdgeStrength)
             putFloat(KEY_VITRO_BLUR, next.vitroBlur)
+            putFloat(KEY_VITRO_BG_BLUR, next.vitroBgBlur)
+            putFloat(KEY_VITRO_BG_DIM, next.vitroBgDim)
             putFloat(KEY_VITRO_BRIGHTNESS, next.vitroBrightness)
             putFloat(KEY_VITRO_REFRACTION, next.vitroRefraction)
             putFloat(KEY_VITRO_HIGHLIGHT, next.vitroHighlight)
@@ -350,6 +352,8 @@ class LauncherSettings private constructor(context: Context) {
         glassTiltLight = prefs.getBoolean(KEY_GLASS_TILT, Defaults.glassTiltLight),
         glassEdgeStrength = prefs.getFloat(KEY_EDGE_STRENGTH, Defaults.glassEdgeStrength),
         vitroBlur = prefs.getFloat(KEY_VITRO_BLUR, Defaults.vitroBlur),
+        vitroBgBlur = prefs.getFloat(KEY_VITRO_BG_BLUR, Defaults.vitroBgBlur),
+        vitroBgDim = prefs.getFloat(KEY_VITRO_BG_DIM, Defaults.vitroBgDim),
         vitroBrightness = prefs.getFloat(KEY_VITRO_BRIGHTNESS, Defaults.vitroBrightness),
         vitroRefraction = prefs.getFloat(KEY_VITRO_REFRACTION, Defaults.vitroRefraction),
         vitroHighlight = prefs.getFloat(KEY_VITRO_HIGHLIGHT, Defaults.vitroHighlight),
@@ -533,10 +537,12 @@ class LauncherSettings private constructor(context: Context) {
         private const val KEY_GLASS_BLUR_STRENGTH = "glass_blur_strength_v1"
         private const val KEY_GLASS_TILT = "glass_tilt_light"
         private const val KEY_EDGE_STRENGTH = "glass_edge_strength"
-        private const val KEY_VITRO_BLUR = "vitro_blur"
-        private const val KEY_VITRO_BRIGHTNESS = "vitro_brightness"
-        private const val KEY_VITRO_REFRACTION = "vitro_refraction"
-        private const val KEY_VITRO_HIGHLIGHT = "vitro_highlight"
+        private const val KEY_VITRO_BLUR = "vitro_blur_v2"
+        private const val KEY_VITRO_BRIGHTNESS = "vitro_brightness_v2"
+        private const val KEY_VITRO_REFRACTION = "vitro_refraction_v2"
+        private const val KEY_VITRO_HIGHLIGHT = "vitro_highlight_v2"
+        private const val KEY_VITRO_BG_BLUR = "vitro_bg_blur"
+        private const val KEY_VITRO_BG_DIM = "vitro_bg_dim"
         private const val KEY_VITRO_SATURATION = "vitro_saturation"
         private const val KEY_HOME_BLUR = "home_blur"
         private const val KEY_HOME_BLUR_RADIUS = "home_blur_radius"

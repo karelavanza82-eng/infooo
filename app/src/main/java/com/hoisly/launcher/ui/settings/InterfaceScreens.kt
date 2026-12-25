@@ -95,7 +95,8 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
     var radius by remember(settings.homeBlurRadius) { mutableFloatStateOf(settings.homeBlurRadius) }
     // Android 12 has no runtime shaders: the choice isn't offered and glass stays Frosted.
     val liquidSupported = isLiquidGlassSupported(Build.VERSION.SDK_INT)
-    val liquid = liquidSupported && settings.effectiveGlassMode == GlassMode.Liquid
+    val simple = settings.glassMode == GlassMode.Vitro && !settings.performanceMode
+    val liquid = liquidSupported && !simple && settings.effectiveGlassMode == GlassMode.Liquid
 
     SettingsPage(
         title = stringResource(R.string.row_glass),
@@ -113,6 +114,8 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                         glassTiltLight = Defaults.glassTiltLight,
                         glassEdgeStrength = Defaults.glassEdgeStrength,
                         vitroBlur = Defaults.vitroBlur,
+                        vitroBgBlur = Defaults.vitroBgBlur,
+                        vitroBgDim = Defaults.vitroBgDim,
                         vitroBrightness = Defaults.vitroBrightness,
                         vitroRefraction = Defaults.vitroRefraction,
                         vitroHighlight = Defaults.vitroHighlight,
@@ -147,6 +150,7 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                         )
                     }
                 }
+                if (!simple) {
                 SwitchRow(stringResource(R.string.general_blur), settings.blurEffect, vm.settings::setBlurEffect)
                 SliderRow(
                     title = stringResource(R.string.glass_tint),
@@ -172,11 +176,34 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                     )
                 }
                 }
+                }
                 if (settings.glassMode == GlassMode.Vitro && !settings.performanceMode) {
+                run {
+                    var vVitroBgBlur by remember(settings.vitroBgBlur) { mutableFloatStateOf(settings.vitroBgBlur) }
+                    SliderRow(
+                        title = "Blur latar CC",
+                        value = vVitroBgBlur,
+                        valueText = percent(vVitroBgBlur),
+                        onValueChange = { vVitroBgBlur = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(vitroBgBlur = vVitroBgBlur) } },
+                        valueRange = 0.0f..1.0f,
+                    )
+                }
+                run {
+                    var vVitroBgDim by remember(settings.vitroBgDim) { mutableFloatStateOf(settings.vitroBgDim) }
+                    SliderRow(
+                        title = "Gelap latar CC",
+                        value = vVitroBgDim,
+                        valueText = percent(vVitroBgDim),
+                        onValueChange = { vVitroBgDim = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(vitroBgDim = vVitroBgDim) } },
+                        valueRange = 0.0f..0.85f,
+                    )
+                }
                 run {
                     var vVitroBlur by remember(settings.vitroBlur) { mutableFloatStateOf(settings.vitroBlur) }
                     SliderRow(
-                        title = "Hiosly 1: Buram",
+                        title = "Blur kaca",
                         value = vVitroBlur,
                         valueText = percent(vVitroBlur),
                         onValueChange = { vVitroBlur = it },
@@ -184,49 +211,20 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                         valueRange = 0.0f..1.0f,
                     )
                 }
-                run {
-                    var vVitroBrightness by remember(settings.vitroBrightness) { mutableFloatStateOf(settings.vitroBrightness) }
-                    SliderRow(
-                        title = "Hiosly 1: Kecerahan kaca",
-                        value = vVitroBrightness,
-                        valueText = percent(vVitroBrightness),
-                        onValueChange = { vVitroBrightness = it },
-                        onValueChangeFinished = { vm.settings.update { it.copy(vitroBrightness = vVitroBrightness) } },
-                        valueRange = 0.0f..0.6f,
-                    )
-                }
-                run {
-                    var vVitroRefraction by remember(settings.vitroRefraction) { mutableFloatStateOf(settings.vitroRefraction) }
-                    SliderRow(
-                        title = "Hiosly 1: Pembiasan",
-                        value = vVitroRefraction,
-                        valueText = percent(vVitroRefraction),
-                        onValueChange = { vVitroRefraction = it },
-                        onValueChangeFinished = { vm.settings.update { it.copy(vitroRefraction = vVitroRefraction) } },
-                        valueRange = 0.0f..1.0f,
-                    )
-                }
-                run {
-                    var vVitroHighlight by remember(settings.vitroHighlight) { mutableFloatStateOf(settings.vitroHighlight) }
-                    SliderRow(
-                        title = "Hiosly 1: Kilau tepi",
-                        value = vVitroHighlight,
-                        valueText = percent(vVitroHighlight),
-                        onValueChange = { vVitroHighlight = it },
-                        onValueChangeFinished = { vm.settings.update { it.copy(vitroHighlight = vVitroHighlight) } },
-                        valueRange = 0.0f..2.0f,
-                    )
-                }
-                run {
-                    var vVitroSaturation by remember(settings.vitroSaturation) { mutableFloatStateOf(settings.vitroSaturation) }
-                    SliderRow(
-                        title = "Hiosly 1: Warna latar",
-                        value = vVitroSaturation,
-                        valueText = percent(vVitroSaturation),
-                        onValueChange = { vVitroSaturation = it },
-                        onValueChangeFinished = { vm.settings.update { it.copy(vitroSaturation = vVitroSaturation) } },
-                        valueRange = 1.0f..2.0f,
-                    )
+                SettingsRow(onClick = {
+                    vm.settings.update {
+                        it.copy(
+                            vitroBlur = Defaults.vitroBlur,
+                            vitroBgBlur = Defaults.vitroBgBlur,
+                            vitroBgDim = Defaults.vitroBgDim,
+                            vitroBrightness = Defaults.vitroBrightness,
+                            vitroRefraction = Defaults.vitroRefraction,
+                            vitroHighlight = Defaults.vitroHighlight,
+                            vitroSaturation = Defaults.vitroSaturation,
+                        )
+                    }
+                }) {
+                    RowTitle("Kembalikan gaya iOS", Modifier.weight(1f))
                 }
                 }
                 if (liquid) {

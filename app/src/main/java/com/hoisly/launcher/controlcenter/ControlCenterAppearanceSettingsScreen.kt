@@ -121,6 +121,7 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
         }
         item {
             SectionHeader("Tampilan Control Center")
+            SectionFooter("Khusus Hiosly 1: blur dan gelap latar diatur di menu Kaca, bukan di sini.")
             SettingsCard {
                 Text("Gaya latar", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 SegmentedControl(

@@ -155,8 +155,9 @@ fun Modifier.glass(
             glass = io.github.itshedimisawi.vitro.Glass.Regular.copy(
                 appearance = io.github.itshedimisawi.vitro.GlassAppearance.Dark,
                 tint = tint,
-                // Latar sudah diblur sekali oleh ShadeBackdrop: blur & bayangan per tile dimatikan (lebih ringan).
-                blurRadius = (look.blur * 12f).dp,
+                // Bayangan per tile dimatikan (lebih ringan).
+                // Tile blur is pre-rendered once by ShadeBackdrop (cheaper than one blur per tile).
+                blurRadius = 0.dp,
                 shadowRadius = 0.dp,
                 shadowOpacity = 0f,
                 // Tepi ala iOS: bias lebih tebal, kilau lebih terang, warna latar lebih hidup.
