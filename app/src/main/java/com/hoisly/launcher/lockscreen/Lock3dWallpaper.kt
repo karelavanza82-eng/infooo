@@ -31,8 +31,8 @@ internal object Lock3d {
     fun scale() = if (on) SCALE else 1f
     fun shift(w: Float, h: Float) = if (on) Offset(tilt.x * w * 0.04f, tilt.y * h * 0.025f) else Offset.Zero
 
-    fun subjectScale() = if (on) SCALE * 1.02f else 1f
-    fun subjectShift(w: Float, h: Float) = shift(w, h) * -0.5f
+    fun subjectScale() = if (on) SCALE * 1.04f else 1f
+    fun subjectShift(w: Float, h: Float) = shift(w, h) * -0.8f
 
     /** Wallpaper dengan bekas objek ditambal, supaya objek bisa bergerak terpisah dari latar. */
     @Composable
@@ -81,6 +81,33 @@ internal object Lock3d {
         return base.asImageBitmap()
     }
 
+    private const val COLS = 12
+    private const val ROWS = 24
+
+    /** Center-crop seperti Image biasa; bagian bawah (dekat) bergerak searah, bagian atas (jauh) berlawanan. */
+    @Composable
+    fun DepthWallpaper(image: ImageBitmap, modifier: Modifier) {
+        val bitmap = remember(image) { image.asAndroidBitmap() }
+        val verts = remember { FloatArray((COLS + 1) * (ROWS + 1) * 2) }
+        val paint = remember { android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG) }
+        Canvas(modifier) {
+            val zoom = maxOf(size.width / bitmap.width, size.height / bitmap.height)
+            val dw = bitmap.width * zoom
+            val dh = bitmap.height * zoom
+            val s = shift(size.width, size.height)
+            var i = 0
+            for (row in 0..ROWS) {
+                val f = row.toFloat() / ROWS
+                val depth = -0.4f + 1.4f * f * f * (3f - 2f * f)
+                for (col in 0..COLS) {
+                    verts[i++] = (size.width - dw) / 2f + dw * col / COLS + s.x * depth
+                    verts[i++] = (size.height - dh) / 2f + dh * f + s.y * depth
+                }
+            }
+            drawContext.canvas.nativeCanvas.drawBitmapMesh(bitmap, COLS, ROWS, verts, 0, null, 0, paint)
+        }
+    }
+
     @Composable
     fun Sensors() {
         val context = LocalContext.current
@@ -96,10 +123,10 @@ internal object Lock3d {
                 val listener = object : SensorEventListener {
                     override fun onSensorChanged(e: SensorEvent) {
                         val now = Offset(e.values[0] / 9.81f, e.values[2] / 9.81f)
-                        val b = base?.let { it + (now - it) * 0.01f } ?: now
+                        val b = base?.let { it + (now - it) * 0.004f } ?: now
                         base = b
                         val goal = Offset(((now.x - b.x) * 3f).coerceIn(-1f, 1f), ((now.y - b.y) * 3f).coerceIn(-1f, 1f))
-                        val next = tilt + (goal - tilt) * 0.15f
+                        val next = tilt + (goal - tilt) * 0.2f
                         // Diam = tidak menggambar ulang (hemat baterai, tidak panas).
                         if ((next - tilt).getDistanceSquared() > 0.00002f) tilt = next
                     }

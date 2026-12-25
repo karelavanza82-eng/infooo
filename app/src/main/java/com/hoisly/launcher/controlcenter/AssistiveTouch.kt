@@ -33,10 +33,6 @@ internal class AssistiveTouch(private val s: A) {
     private val changed = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "on") { if (prefs.getBoolean("on", true)) show() else { close(false); hide() } }
     }
-    private fun glass(radius: Float) = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR, intArrayOf(0xE6484850.toInt(), 0xE61C1C1E.toInt(), 0xE62C2C32.toInt()),
-    ).apply { cornerRadius = radius * d; setStroke(dp(1), 0x59FFFFFF) }
-
     fun start() {
         prefs.registerOnSharedPreferenceChangeListener(changed)
         s.registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) })
@@ -68,7 +64,7 @@ internal class AssistiveTouch(private val s: A) {
                 close(false); post { if (isAttachedToWindow) { place(p); wm.updateViewLayout(this, p) } }
             }
         }
-        v.background = glass(18f)
+        v.background = circle(0xB31C1C1E.toInt())
         listOf(44 to 0x40FFFFFF, 36 to 0x80FFFFFF.toInt(), 28 to -1).forEach { (size, c) ->
             v.addView(View(s).apply { background = circle(c) }, FrameLayout.LayoutParams(dp(size), dp(size), Gravity.CENTER))
         }
@@ -122,9 +118,9 @@ internal class AssistiveTouch(private val s: A) {
         val root = FrameLayout(s).apply { setOnClickListener { close(true) } }
         val panel = FrameLayout(s).apply {
             isClickable = true
-            background = glass(34f)
+            background = GradientDrawable().apply { setColor(0xF2262628.toInt()); cornerRadius = 30 * d }
         }
-        root.addView(panel, FrameLayout.LayoutParams(dp(288), dp(288), Gravity.CENTER))
+        root.addView(panel, FrameLayout.LayoutParams(dp(PANEL), dp(PANEL), Gravity.CENTER))
         main(panel)
         wm.addView(root, params(-1, -1)); overlay = root
         button?.visibility = View.INVISIBLE
@@ -141,46 +137,72 @@ internal class AssistiveTouch(private val s: A) {
             .scaleX(.19f).scaleY(.19f).alpha(0f).setDuration(220).setInterpolator(ease).withEndAction { done() }.start()
     }
 
-    /** Sel grid 3x3. */
-    private fun cell(panel: FrameLayout, col: Int, row: Int, icon: String, label: String, tap: () -> Unit) {
+    /** Satu tombol menu; (x, y) = titik tengahnya sebagai pecahan ukuran panel. */
+    private fun cell(panel: FrameLayout, x: Float, y: Float, icon: String, label: String, tap: () -> Unit) {
         val box = LinearLayout(s).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            contentDescription = label.ifEmpty { "Kembali" }
             addView(Glyph(s, icon), LinearLayout.LayoutParams(dp(34), dp(34)))
-            addView(TextView(s).apply { text = label; textSize = 11f; setTextColor(-1); gravity = Gravity.CENTER })
+            if (label.isNotEmpty()) addView(TextView(s).apply {
+                text = label; textSize = 12f; setTextColor(-1); gravity = Gravity.CENTER; includeFontPadding = false
+            }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6) })
             setOnClickListener { tap() }
         }
-        panel.addView(box, FrameLayout.LayoutParams(dp(96), dp(96)).apply { leftMargin = dp(96 * col); topMargin = dp(96 * row) })
+        panel.addView(box, FrameLayout.LayoutParams(dp(92), dp(88)).apply {
+            leftMargin = dp((PANEL * x).roundToInt() - 46); topMargin = dp((PANEL * y).roundToInt() - 44)
+        })
     }
 
     private fun act(a: Int) { close(false); button?.postDelayed({ s.performGlobalAction(a) }, 150) }
 
+    private fun launch(i: Intent) {
+        close(false)
+        runCatching { s.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { toast("Tidak tersedia di HP ini") }
+    }
+
+    private fun toast(text: String) = Toast.makeText(s, text, Toast.LENGTH_SHORT).show()
+
     private fun main(panel: FrameLayout) {
         panel.removeAllViews()
-        val bar = ProgressBar(s, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC); visibility = View.INVISIBLE
-            progressTintList = android.content.res.ColorStateList.valueOf(-1)
+        cell(panel, .5f, .19f, "notif", "Notification\nCenter") { act(A.GLOBAL_ACTION_NOTIFICATIONS) }
+        cell(panel, .2f, .39f, "star", "Custom") { launch(Intent().setClassName(s, "com.hoisly.launcher.SettingsActivity")) }
+        cell(panel, .8f, .39f, "device", "Device") { device(panel) }
+        cell(panel, .2f, .70f, "siri", "Siri") { launch(Intent(Intent.ACTION_VOICE_COMMAND)) }
+        cell(panel, .8f, .71f, "cc", "Control\nCenter") {
+            close(false)
+            button?.postDelayed({
+                val shade = s as? ShadeService
+                if (shade != null && ControlCenterPreferences.state.value.controlCenterEnabled) shade.openShade()
+                else s.performGlobalAction(A.GLOBAL_ACTION_QUICK_SETTINGS)
+            }, 150)
         }
-        fun volume(dir: Int) {
-            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, 0)
-            bar.progress = audio.getStreamVolume(AudioManager.STREAM_MUSIC); bar.visibility = View.VISIBLE
-        }
-        cell(panel, 0, 0, "lock", "Lock\nScreen") { act(A.GLOBAL_ACTION_LOCK_SCREEN) }
-        cell(panel, 2, 0, "rotate", "Rotate\nScreen") { rotate() }
-        cell(panel, 0, 1, "up", "Volume\nUp") { volume(AudioManager.ADJUST_RAISE) }
-        cell(panel, 0, 2, "down", "Volume\nDown") { volume(AudioManager.ADJUST_LOWER) }
-        cell(panel, 2, 1, "bell", "Mute") { volume(AudioManager.ADJUST_TOGGLE_MUTE) }
-        cell(panel, 2, 2, "more", "More") { more(panel) }
-        panel.addView(bar, FrameLayout.LayoutParams(dp(92), dp(20), Gravity.CENTER))
+        cell(panel, .5f, .83f, "home", "Home") { act(A.GLOBAL_ACTION_HOME) }
+    }
+
+    private fun device(panel: FrameLayout) {
+        panel.removeAllViews()
+        fun volume(dir: Int) = audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI)
+        cell(panel, .33f, .19f, "lock", "Lock\nScreen") { act(A.GLOBAL_ACTION_LOCK_SCREEN) }
+        cell(panel, .67f, .19f, "rotate", "Rotate\nScreen") { rotate() }
+        cell(panel, .17f, .52f, "up", "Volume\nUp") { volume(AudioManager.ADJUST_RAISE) }
+        cell(panel, .5f, .5f, "back", "") { main(panel) }
+        val muted = audio.isStreamMute(AudioManager.STREAM_MUSIC)
+        cell(panel, .83f, .52f, "bell", if (muted) "Unmute" else "Mute") { volume(AudioManager.ADJUST_TOGGLE_MUTE); device(panel) }
+        cell(panel, .33f, .81f, "down", "Volume\nDown") { volume(AudioManager.ADJUST_LOWER) }
+        cell(panel, .67f, .81f, "more", "More") { more(panel) }
     }
 
     private fun more(panel: FrameLayout) {
         panel.removeAllViews()
-        cell(panel, 1, 1, "back", "Kembali") { main(panel) }
-        cell(panel, 0, 0, "home", "Home") { act(A.GLOBAL_ACTION_HOME) }
-        cell(panel, 2, 0, "recent", "Recents") { act(A.GLOBAL_ACTION_RECENTS) }
-        cell(panel, 0, 2, "bell", "Notifikasi") { act(A.GLOBAL_ACTION_NOTIFICATIONS) }
-        cell(panel, 2, 2, "shot", "Screenshot") { act(A.GLOBAL_ACTION_TAKE_SCREENSHOT) }
-        cell(panel, 1, 2, "hide", "Sembunyikan") { prefs.edit().putBoolean("on", false).apply() }
+        val soon = { toast("Belum didukung di Hoisly") }
+        cell(panel, .2f, .19f, "recent", "App Switcher") { act(A.GLOBAL_ACTION_RECENTS) }
+        cell(panel, .8f, .19f, "shot", "Screenshot") { act(A.GLOBAL_ACTION_TAKE_SCREENSHOT) }
+        cell(panel, .2f, .50f, "sos", "SOS") { launch(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112"))) }
+        cell(panel, .5f, .5f, "back", "") { device(panel) }
+        cell(panel, .8f, .50f, "shake", "Shake") { soon() }
+        cell(panel, .2f, .81f, "restart", "Restart") { act(A.GLOBAL_ACTION_POWER_DIALOG) }
+        cell(panel, .5f, .81f, "gesture", "Gestures") { soon() }
+        cell(panel, .8f, .81f, "reach", "Reachability") { soon() }
     }
 
     private fun rotate() {
@@ -195,25 +217,65 @@ internal class AssistiveTouch(private val s: A) {
     }
 
     private class Glyph(c: Context, private val kind: String) : View(c) {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = -1; style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        private fun line(w: Float = 2f) = p.apply { style = Paint.Style.STROKE; strokeWidth = w; color = -1 }
+        private fun fill(c: Int = -1) = p.apply { style = Paint.Style.FILL; color = c }
+        private fun Canvas.phone() = drawRoundRect(6.5f, 2f, 17.5f, 22f, 2.5f, 2.5f, line(1.8f))
+
         override fun onDraw(c: Canvas) {
-            c.scale(width / 24f, height / 24f); p.strokeWidth = 2f
+            c.scale(width / 24f, height / 24f)
+            val dark = 0xFF262628.toInt()
             when (kind) {
-                "lock" -> { c.drawRoundRect(5f, 10f, 19f, 21f, 2f, 2f, p); c.drawArc(8f, 3f, 16f, 13f, 180f, 180f, false, p) }
-                "rotate" -> { c.drawArc(4f, 4f, 20f, 20f, -40f, 300f, false, p); c.drawLine(13f, 4f, 17f, 2f, p); c.drawLine(13f, 4f, 16f, 7f, p) }
-                "up", "down" -> {
-                    c.drawPath(Path().apply { moveTo(3f, 9f); lineTo(7f, 9f); lineTo(12f, 4f); lineTo(12f, 20f); lineTo(7f, 15f); lineTo(3f, 15f); close() }, p)
-                    c.drawArc(10f, 8f, 17f, 16f, -60f, 120f, false, p)
-                    if (kind == "up") c.drawArc(8f, 4f, 22f, 20f, -55f, 110f, false, p)
+                "lock" -> { c.drawArc(7.5f, 2.5f, 16.5f, 14f, 180f, 180f, false, line(2.4f)); c.drawRoundRect(5f, 9f, 19f, 21.5f, 2f, 2f, fill()) }
+                "rotate" -> {
+                    c.drawArc(3.5f, 3.5f, 20.5f, 20.5f, 35f, 320f, false, line(2.2f))
+                    c.drawPath(Path().apply { moveTo(17.5f, 9.5f); lineTo(23f, 9.5f); lineTo(20.3f, 13.5f); close() }, fill())
                 }
-                "bell" -> { c.drawArc(6f, 4f, 18f, 18f, 180f, 180f, false, p); c.drawLine(6f, 11f, 4f, 18f, p); c.drawLine(18f, 11f, 20f, 18f, p); c.drawLine(4f, 18f, 20f, 18f, p); c.drawPoint(12f, 21f, p) }
-                "more" -> { p.strokeWidth = 4f; for (x in intArrayOf(5, 12, 19)) c.drawPoint(x.toFloat(), 12f, p) }
-                "back" -> { c.drawLine(4f, 12f, 20f, 12f, p); c.drawLine(4f, 12f, 10f, 6f, p); c.drawLine(4f, 12f, 10f, 18f, p) }
-                "home" -> c.drawCircle(12f, 12f, 8f, p)
-                "recent" -> c.drawRoundRect(5f, 4f, 19f, 20f, 3f, 3f, p)
-                "shot" -> { c.drawRect(3f, 6f, 21f, 19f, p); c.drawCircle(12f, 12.5f, 3.5f, p) }
-                else -> c.drawLine(5f, 12f, 19f, 12f, p)
+                "up", "down" -> {
+                    c.drawPath(Path().apply { moveTo(2f, 8.5f); lineTo(6f, 8.5f); lineTo(12f, 3.5f); lineTo(12f, 20.5f); lineTo(6f, 15.5f); lineTo(2f, 15.5f); close() }, fill())
+                    c.drawArc(9f, 8f, 16f, 16f, -55f, 110f, false, line(1.8f))
+                    if (kind == "up") { c.drawArc(8f, 5f, 19f, 19f, -58f, 116f, false, line(1.8f)); c.drawArc(7f, 2f, 22.5f, 22f, -58f, 116f, false, line(1.8f)) }
+                }
+                "bell", "notif" -> {
+                    c.drawPath(Path().apply { moveTo(3.5f, 17.5f); cubicTo(7f, 14f, 5f, 4f, 12f, 4f); cubicTo(19f, 4f, 17f, 14f, 20.5f, 17.5f); close() }, fill())
+                    c.drawArc(9.5f, 16.5f, 14.5f, 21.5f, 0f, 180f, true, fill())
+                    if (kind == "notif") { c.drawCircle(17.5f, 5.5f, 5f, fill(dark)); c.drawCircle(17.5f, 5.5f, 3.5f, fill()) }
+                }
+                "star" -> c.drawPath(Path().apply {
+                    for (i in 0 until 10) {
+                        val r = if (i % 2 == 0) 11f else 4.6f
+                        val a = Math.toRadians(-90.0 + i * 36)
+                        val x = 12f + r * cos(a).toFloat(); val y = 12.5f + r * sin(a).toFloat()
+                        if (i == 0) moveTo(x, y) else lineTo(x, y)
+                    }
+                    close()
+                }, fill())
+                "device" -> { c.phone(); c.drawLine(10f, 3.8f, 14f, 3.8f, line(1.6f)) }
+                "siri" -> { c.drawCircle(12f, 12f, 10f, line(1.6f)); c.drawCircle(12f, 12f, 7f, fill(0x80FFFFFF.toInt())); c.drawCircle(13.5f, 10.5f, 3.5f, fill()) }
+                "cc" -> {
+                    c.drawRoundRect(3f, 2.5f, 21f, 11f, 4.25f, 4.25f, line(1.8f)); c.drawCircle(7.5f, 6.75f, 2.4f, fill())
+                    c.drawRoundRect(2.2f, 13f, 21.8f, 22f, 4.5f, 4.5f, fill()); c.drawCircle(16.5f, 17.5f, 2.6f, fill(dark))
+                }
+                "home" -> { c.drawCircle(12f, 12f, 10f, line(1.2f)); c.drawCircle(12f, 12f, 8f, line(1.2f)); c.drawCircle(12f, 12f, 5.8f, fill()) }
+                "more" -> for (x in intArrayOf(4, 12, 20)) c.drawCircle(x.toFloat(), 12f, 2.6f, fill())
+                "back" -> { line(2.2f); c.drawLine(4f, 12f, 20f, 12f, p); c.drawLine(4f, 12f, 10f, 6f, p); c.drawLine(4f, 12f, 10f, 18f, p) }
+                "recent" -> { c.phone(); line(1.8f); for (x in intArrayOf(9, 12, 15)) c.drawLine(x.toFloat(), 8f, x.toFloat(), 18f, p) }
+                "shot" -> { c.phone(); c.drawRoundRect(9f, 10f, 15f, 14.5f, 1f, 1f, line(1.2f)); c.drawCircle(12f, 12.2f, 1.2f, fill()) }
+                "shake" -> { c.phone(); line(1.4f); for (x in floatArrayOf(1f, 3.8f, 20.2f, 23f)) c.drawLine(x, 5f, x, 19f, p) }
+                "reach" -> { c.phone(); for (x in intArrayOf(9, 12, 15)) for (y in intArrayOf(13, 16, 19)) c.drawCircle(x.toFloat(), y.toFloat(), 1f, fill()) }
+                "sos" -> {
+                    c.drawCircle(12f, 12f, 11f, fill())
+                    fill(dark).apply { textSize = 8.5f; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+                    c.drawText("SOS", 12f, 15f, p)
+                }
+                "restart" -> { c.drawCircle(12f, 12f, 10f, fill()); c.drawPath(Path().apply { moveTo(7.5f, 12f); lineTo(15f, 7.5f); lineTo(15f, 16.5f); close() }, fill(dark)) }
+                "gesture" -> { c.drawCircle(12f, 12f, 10f, line(1.6f)); c.drawCircle(12f, 12f, 1.6f, fill()) }
             }
         }
+    }
+
+    private companion object {
+        /** Sisi panel menu (dp). */
+        const val PANEL = 300
     }
 }

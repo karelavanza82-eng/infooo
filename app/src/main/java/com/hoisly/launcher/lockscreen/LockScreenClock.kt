@@ -369,7 +369,7 @@ fun GlassClock(
                                     gp.lightAngle = glassLight.angle
                                     gp.ios = true
                                     if (gp.ios) {
-                                        gp.blur = 1f
+                                        gp.blur = globalStyle.blurStrength
                                         if (custom == null) gp.tintA = 0.06f + 0.2f * kacaAlpha(false)
                                         gp.rimStrength = 0.8f
                                     }

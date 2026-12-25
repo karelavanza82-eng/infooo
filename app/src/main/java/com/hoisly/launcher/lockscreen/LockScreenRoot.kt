@@ -412,9 +412,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     LaunchedEffect(editMode) { if (!editMode) { colorPanelOpen = false; otherPanel = null; depthTileOpen = false; galleryIndex = -1 } }
     // Depth effect: when it is on and there is no cut-out for the current wallpaper (new wallpaper, first time),
     // the wallpaper's subject is cut out automatically.
-    LaunchedEffect(prefs.clockDepth, wallpaper, subjectLayer) {
+    LaunchedEffect(prefs.clockDepth, Lock3d.on, wallpaper, subjectLayer) {
         val wp = wallpaper
-        if (prefs.clockDepth && wp != null) {
+        if ((prefs.clockDepth || Lock3d.on) && wp != null) {
             val soft = withContext(Dispatchers.Default) {
                 val b = wp.asAndroidBitmap()
                 if (b.config == android.graphics.Bitmap.Config.ARGB_8888 && !b.isRecycled) b else b.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
@@ -528,7 +528,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         mode = activeGlassMode,
         refraction = launcherSettings.glassRefraction,
         fallback = Color.White.copy(alpha = 0.14f),
-        blurStrength = maxOf(launcherSettings.glassBlurStrength, 0.9f), // kaca lock screen lebih lembut
+        blurStrength = launcherSettings.glassBlurStrength, // ikut slider blur global (0 = bening)
     )
     CompositionLocalProvider(
         LocalGlassSource provides lockGlassSource,
@@ -775,19 +775,23 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // Posisi jari hanya dibaca saat menggambar (lambda), supaya lock screen tidak disusun ulang tiap frame.
             val liftNow: () -> Float = { maxOf(dragDistance, settle.value) }
             val maxCornerPx = with(LocalDensity.current) { 48.dp.toPx() }
-            val filled = Lock3d.rememberFilled(current, if (prefs.clockDepth) subjectLayer else null)
+            val filled = Lock3d.rememberFilled(current, if (prefs.clockDepth || Lock3d.on) subjectLayer else null)
             // Behind the sheet: the real wallpaper, as-is (no blur, no dimming), so the revealed area follows it live.
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (current != null) 1f - pinAway.value else 1f }.recordInto(wallShot).background(Color.Black)) {
                 if (current != null) {
-                    Image(
-                        filled ?: current, null,
+                    // 3D: latar digambar sebagai mesh berkedalaman, bukan digeser utuh.
+                    if (Lock3d.on) Lock3d.DepthWallpaper(
+                        filled ?: current,
+                        Modifier.fillMaxSize().graphicsLayer {
+                            scaleX = wakeZoom.value * Lock3d.scale()
+                            scaleY = scaleX
+                        },
+                    ) else Image(
+                        current, null,
                         Modifier.fillMaxSize().graphicsLayer {
                             // Diam saat diusap; hanya bergerak (zoom-out halus) saat layar baru menyala.
-                            scaleX = wakeZoom.value * Lock3d.scale()
-                            scaleY = wakeZoom.value * Lock3d.scale()
-                            val s = Lock3d.shift(size.width, size.height)
-                            translationX = s.x
-                            translationY = s.y
+                            scaleX = wakeZoom.value
+                            scaleY = wakeZoom.value
                         },
                         contentScale = ContentScale.Crop,
                         filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
@@ -918,7 +922,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         Box(
                             Modifier.fillMaxSize()
                                 .subjectInFront(
-                                    if (prefs.clockDepth) subjectLayer else null,
+                                    if (prefs.clockDepth || Lock3d.on) subjectLayer else null,
                                     liftPx = { maxOf(dragDistance, settle.value) },
                                     visible = { true },
                                     alpha = { 1f - musicT.value },
@@ -983,7 +987,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         )
                     } else if (clockVisible) Box(Modifier
                         .subjectInFront(
-                            if (prefs.clockDepth) subjectLayer else null,
+                            if (prefs.clockDepth || Lock3d.on) subjectLayer else null,
                             liftPx = { maxOf(dragDistance, settle.value) },
                             // The subject stays in front while the notifications spread: the clock slides up BEHIND it (it does not
                             // pop out of the depth when the list is swiped).

@@ -13,6 +13,14 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
+import android.media.AudioRecordingConfiguration
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.ui.graphics.vector.ImageVector
 import android.location.LocationManager
 import android.net.Uri
 import android.os.SystemClock
@@ -50,12 +58,17 @@ internal object LocationPill {
     private const val MAX = 4
     private val seen = mutableStateListOf<Pair<String, Long>>()
     var open by mutableStateOf(false)
+    /** Aplikasi terakhir di depan: nama yang ditampilkan saat hanya kamera / mikrofon yang aktif. */
+    var lastApp by mutableStateOf<String?>(null)
+        private set
 
     private fun granted(ctx: Context, p: String) =
         ctx.packageManager.checkPermission(Manifest.permission.ACCESS_COARSE_LOCATION, p) == PackageManager.PERMISSION_GRANTED
 
     fun onApp(ctx: Context, p: String) {
-        if (p == ctx.packageName || ctx.packageManager.getLaunchIntentForPackage(p) == null || !granted(ctx, p)) return
+        if (p == ctx.packageName || ctx.packageManager.getLaunchIntentForPackage(p) == null) return
+        lastApp = p
+        if (!granted(ctx, p)) return
         seen.removeAll { it.first == p }
         seen.add(0, p to SystemClock.elapsedRealtime())
         while (seen.size > MAX) seen.removeAt(seen.lastIndex)
@@ -77,28 +90,68 @@ private fun label(ctx: Context, p: String): String = runCatching {
 }.getOrDefault(p)
 
 @Composable
-private fun LocationDot() {
-    Box(Modifier.size(20.u).clip(CircleShape).background(Color(0xFF0A84FF)), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.NearMe, null, tint = Color.White, modifier = Modifier.size(13.u))
+private fun PrivacyDot(icon: ImageVector, color: Color) {
+    Box(Modifier.size(20.u).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(13.u))
     }
 }
 
-/** Tanpa kotak, tanpa latar, tanpa efek sentuh: hanya titik biru, nama aplikasi, dan panah. */
+/** Kamera dan mikrofon yang sedang dipakai (aplikasi mana pun). */
+@Composable
+private fun sensorsInUse(): Pair<Boolean, Boolean> {
+    val ctx = LocalContext.current
+    var camera by remember { mutableStateOf(false) }
+    var mic by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        val main = Handler(Looper.getMainLooper())
+        val cm = ctx.getSystemService(CameraManager::class.java)
+        val am = ctx.getSystemService(AudioManager::class.java)
+        val busy = mutableSetOf<String>()
+        val cameraCallback = object : CameraManager.AvailabilityCallback() {
+            override fun onCameraUnavailable(cameraId: String) { busy.add(cameraId); camera = true }
+            override fun onCameraAvailable(cameraId: String) { busy.remove(cameraId); camera = busy.isNotEmpty() }
+        }
+        val micCallback = object : AudioManager.AudioRecordingCallback() {
+            override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
+                mic = configs.any { !it.isClientSilenced }
+            }
+        }
+        runCatching { cm.registerAvailabilityCallback(cameraCallback, main) }
+        runCatching {
+            mic = am.activeRecordingConfigurations.any { !it.isClientSilenced }
+            am.registerAudioRecordingCallback(micCallback, main)
+        }
+        onDispose {
+            runCatching { cm.unregisterAvailabilityCallback(cameraCallback) }
+            runCatching { am.unregisterAudioRecordingCallback(micCallback) }
+        }
+    }
+    return camera to mic
+}
+
+/** Tanpa kotak, tanpa latar, tanpa efek sentuh: hanya ikon kamera / mikrofon / lokasi yang aktif, nama aplikasi, dan panah. */
 @Composable
 internal fun LocationPillChip(modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
-    val p = LocationPill.current(ctx) ?: return
-    val name = remember(p) { label(ctx, p) }
+    val (camera, mic) = sensorsInUse()
+    val location = LocationPill.current(ctx)
+    if (!camera && !mic && location == null) return
+    val p = location ?: LocationPill.lastApp
+    val name = remember(p) { p?.let { label(ctx, it) } }
     Row(
-        modifier.size(200.u, 24.u)
-            .clickable(remember { MutableInteractionSource() }, indication = null) { LocationPill.open = true },
+        modifier.size(230.u, 24.u)
+            .clickable(remember { MutableInteractionSource() }, indication = null) { if (location != null) LocationPill.open = true },
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LocationDot()
-        Text(name, color = Color.White, fontSize = 14.us, fontFamily = Op.Body, fontWeight = FontWeight.Medium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 7.u).widthIn(max = 140.u))
-        Icon(Icons.Rounded.KeyboardArrowRight, null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.u))
+        Row(horizontalArrangement = Arrangement.spacedBy(5.u)) {
+            if (camera) PrivacyDot(Icons.Rounded.Videocam, Color(0xFF34C759))
+            if (mic) PrivacyDot(Icons.Rounded.Mic, Color(0xFFFF9500))
+            if (location != null) PrivacyDot(Icons.Rounded.NearMe, Color(0xFF0A84FF))
+        }
+        if (name != null) Text(name, color = Color.White, fontSize = 14.us, fontFamily = Op.Body, fontWeight = FontWeight.Medium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 7.u).widthIn(max = 120.u))
+        if (location != null) Icon(Icons.Rounded.KeyboardArrowRight, null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.u))
     }
 }
 
