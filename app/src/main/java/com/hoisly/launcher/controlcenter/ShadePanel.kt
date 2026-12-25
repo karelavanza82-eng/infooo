@@ -151,8 +151,6 @@ private fun backdropRamp(expansion: Float, entrance: Float): Float {
 /** Pages, top to bottom: 0 main, 1 connectivity, 2 music, 3 settings. */
 private const val CC_LAST_PAGE = 3
 private const val CC_SETTINGS_PAGE = 3
-/** Spring bounce of the vertical pager (damping ratio): 0.6 = clearly springy, 1.0 = none. */
-private const val CC_PAGE_BOUNCE = 0.82f   // soft bounce (beta 5): settles with one gentle overshoot, no wobble
 
 /** Content margins taken from the reference: 34 on the left, the page rail on the right. */
 private const val LEFT = 34f
@@ -207,8 +205,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     // Finger velocity (px/s, + = down) of the last page swipe: handed to the spring so a fling keeps its speed.
     var flingVy by remember { mutableFloatStateOf(0f) }
     val pageHeightHolder = remember { floatArrayOf(1f) }
-    // Per-row lag of the pager (rows of a page follow the finger one after the other, see PageLag.kt).
-    val pageLag = remember { PageLagState() }
+    // Mantul antar halaman (lihat AnimasiMantul.kt).
+    val pageLag = remember { MantulState() }
     val pagePosNow = remember { { pagePos } }
     var settleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val swipeZones = remember { SwipeZones() }
@@ -219,13 +217,16 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         val vPages = -flingVy / (pageHeightHolder[0] * 0.9f)   // px/s -> pages/s (up = forward)
         flingVy = 0f
         settleJob = shadeScope.launch {
-            // ControlCenterVerticalPager spring: bounce 0.6 (clearly springy), stiffness 225, scaled by the animation speed.
             val k = com.hoisly.launcher.ui.home.SignatureMotion.speedScale(launcherSettings.animationSpeedPercent)
-            androidx.compose.animation.core.animate(
-                initialValue = pagePos, targetValue = target.toFloat(),
-                initialVelocity = vPages.coerceIn(-6f, 6f),
-                animationSpec = spring(dampingRatio = CC_PAGE_BOUNCE, stiffness = 260f * k * k),
-            ) { v, _ -> pagePos = v }
+            pageLag.goTo(target, vPages.coerceIn(-6f, 6f))
+            var last = 0L
+            var moving = true
+            while (moving) withFrameNanos { now ->
+                val dt = if (last == 0L) 1f / 60f else minOf((now - last) / 1e9f, 0.033f)
+                last = now
+                moving = pageLag.step(dt * k)
+                pagePos = pageLag.position
+            }
         }
     }
     LaunchedEffect(config.orientation) {
@@ -246,16 +247,6 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // Opening starts: no finger is on a page yet, so the position can only be a leftover. Always start on the main page.
             pagePos = 0f
             pageLag.snap(0f)
-        }
-    }
-    val lagScale = com.hoisly.launcher.ui.home.SignatureMotion.speedScale(launcherSettings.animationSpeedPercent)
-    LaunchedEffect(pageLag) {
-        snapshotFlow { pagePos }.collectLatest { target ->
-            while (true) {
-                var more = false
-                withFrameNanos { now -> more = pageLag.step(target, now, lagScale) }
-                if (!more) break
-            }
         }
     }
     // A new wallpaper changes the fallback brightness too.
@@ -513,6 +504,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                             settleJob?.cancel()
                                             // A little rubber band past the ends is allowed: the spring pulls it back.
                                             pagePos = (page - dy / (pageHeightPx * 0.9f)).coerceIn(-0.15f, CC_LAST_PAGE + 0.15f)
+                                            pageLag.snap(pagePos)
                                         },
                                         onSettle = { goToPage(page) },
                                         onFling = { flingVy = it },
@@ -527,8 +519,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                   // while dragging or settling, its neighbour. Each follows pagePos with a
                                   // slide, a slight shrink and a fade, so the swipe shows an effect under the finger.
                                   // Rows lag behind the position, so a page stays composed until its last row has left.
-                                  val lo by remember { derivedStateOf { pageLag.tick.longValue; kotlin.math.floor(pageLag.minPos(pagePos)).toInt().coerceIn(0, CC_LAST_PAGE) } }
-                                  val hi by remember { derivedStateOf { pageLag.tick.longValue; kotlin.math.ceil(pageLag.maxPos(pagePos)).toInt().coerceIn(0, CC_LAST_PAGE) } }
+                                  val lo by remember { derivedStateOf { pageLag.frame; kotlin.math.floor(pageLag.minPos(pagePos)).toInt().coerceIn(0, CC_LAST_PAGE) } }
+                                  val hi by remember { derivedStateOf { pageLag.frame; kotlin.math.ceil(pageLag.maxPos(pagePos)).toInt().coerceIn(0, CC_LAST_PAGE) } }
                                   for (pg in lo..hi) key(pg) {
                                    androidx.compose.runtime.CompositionLocalProvider(
                                        LocalPageLag provides pageLag, LocalPagePos provides pagePosNow, LocalCcPage provides pg,
@@ -542,13 +534,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                                 ccEntranceBlur(controller.entrance.value, density)
                                                 return@graphicsLayer
                                             }
-                                            // VerticalControlPager.applyAll: pages stacked downwards, travel = 0.9 x height,
-                                            // 5 % shrink, and a fade that is gone at one page of distance (no ghost during the bounce).
-                                            val d = pg - pagePos
-                                            val ad = kotlin.math.abs(d)
-                                            translationY = d * size.height * 0.9f
-                                            val sc = 1f - 0.05f * kotlin.math.min(1f, ad)
-                                            scaleX = sc; scaleY = sc
+                                            // Halaman lain mantul sebagai satu blok.
+                                            val ad = kotlin.math.abs(pg - pagePos)
+                                            mantul(pageLag, pg, 0f, 1f - 0.05f * kotlin.math.min(1f, ad))
                                             alpha = ccPageAlpha(ad)
                                             compositingStrategy = CompositingStrategy.ModulateAlpha
                                         }.clipToBounds(),
@@ -869,7 +857,7 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         modifier = brightnessModifier.onGloballyPositioned { bBounds = it.boundsInRoot() }.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
         onLongPress = if (preview || zoomHost == null) null else ({ zoomHost.openBrightness(bBounds) }),
         fillColor = Color.White.copy(alpha = 0.55f), idleTint = Color.White.copy(alpha = 0.75f),
-        heightU = heightU, iconDp = 28f,
+        heightU = heightU, iconDp = 26f,
     )
     VerticalSlider(
         value = if (muted) 0f else vol,
@@ -881,7 +869,7 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         modifier = volumeModifier.onGloballyPositioned { vBounds = it.boundsInRoot() }.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
         onLongPress = if (preview || zoomHost == null) null else ({ zoomHost.openVolume(vBounds) }),
         fillColor = Color.White.copy(alpha = 0.55f), idleTint = Color.White.copy(alpha = 0.75f),
-        heightU = heightU, iconDp = 30f,
+        heightU = heightU, iconDp = 27f,
     )
 }
 

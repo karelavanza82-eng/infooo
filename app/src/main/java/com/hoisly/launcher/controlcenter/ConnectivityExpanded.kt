@@ -106,7 +106,7 @@ internal fun ConnectivityBigColumn(states: Map<String, TileUi>, tiles: TileRepos
             modifier,
             verticalArrangement = Arrangement.spacedBy(12.u),
         ) {
-            states["airplane"]?.let { IosPill(it, { click("airplane") }, { long("airplane") }, Modifier.width(CC_CONTENT_W.u).height(56.u)) }
+            states["airplane"]?.let { IosPill(it, { click("airplane") }, { long("airplane") }, Modifier.width(CC_CONTENT_W.u).height(56.u), keepBox = true) }
             Row(horizontalArrangement = Arrangement.spacedBy(15.u)) {
                 BigConnTile(states["wifi"], "Wi-Fi", Icons.Rounded.Wifi, { click("wifi") }, { long("wifi") })
                 BigConnTile(states["quickshare"], "Quick Share", Icons.Rounded.Share, { click("quickshare") }, { long("quickshare") })
@@ -115,39 +115,39 @@ internal fun ConnectivityBigColumn(states: Map<String, TileUi>, tiles: TileRepos
                 BigConnTile(states["cell"], "Mobile Data", Icons.Rounded.SignalCellularAlt, { click("cell") }, { long("cell") })
                 BigConnTile(states["bt"], "Bluetooth", Icons.Rounded.Bluetooth, { click("bt") }, { long("bt") })
             }
-            states["hotspot"]?.let { IosPill(it, { click("hotspot") }, { long("hotspot") }, Modifier.width(CC_CONTENT_W.u).height(56.u)) }
+            states["hotspot"]?.let { IosPill(it, { click("hotspot") }, { long("hotspot") }, Modifier.width(CC_CONTENT_W.u).height(56.u), keepBox = true) }
             val vpn = vpnConnected(ctx)
             val openVpn = { host.launch(settingsIntent(Settings.ACTION_VPN_SETTINGS)) }
-            IosPill(TileUi("vpn", "VPN", Icons.Rounded.VpnKey, vpn, detail = if (vpn) "Connected" else "Not Connected"), openVpn, openVpn, Modifier.width(CC_CONTENT_W.u).height(56.u))
+            IosPill(TileUi("vpn", "VPN", Icons.Rounded.VpnKey, vpn, detail = if (vpn) "Connected" else "Not Connected"), openVpn, openVpn, Modifier.width(CC_CONTENT_W.u).height(56.u), keepBox = true)
             val nfc = states["nfc"]
             Box(Modifier.graphicsLayer { alpha = if (nfc == null) 0.5f else 1f }) {
                 IosPill(
                     nfc ?: TileUi("nfc", "NFC", Icons.Rounded.Nfc, false, detail = "Unavailable"),
-                    { if (nfc != null) click("nfc") }, { if (nfc != null) long("nfc") }, Modifier.width(CC_CONTENT_W.u).height(56.u),
+                    { if (nfc != null) click("nfc") }, { if (nfc != null) long("nfc") }, Modifier.width(CC_CONTENT_W.u).height(56.u), keepBox = true,
                 )
             }
         }
     }
 }
 
-/** 138 x 120 square of the expanded view: round badge top-left, name and state bottom-left. White when on. */
+/** 138 x 120 square of the expanded view: round badge top-left, name and state bottom-left. Only the badge is coloured when on. */
 @Composable
 private fun BigConnTile(ui: TileUi?, fallbackLabel: String, fallbackIcon: ImageVector, onClick: () -> Unit, onLong: () -> Unit) {
     val on = ui != null && ui.active && !ui.stateless
-    val ink = if (on) G.ink else Color.White
+    val ink = Color.White
     GlassButton(
-        Modifier.width(138.u).height(120.u), RoundedCornerShape(30.u), if (on) G.white else G.fill, onClick, onLong,
+        Modifier.width(138.u).height(120.u), RoundedCornerShape(30.u), G.fill, onClick, onLong,
         zoom = ui?.let { TileZoomSpec(it, onClick, onLong) },
     ) {
         Box(Modifier.fillMaxSize().padding(14.u)) {
             Box(
                 Modifier.align(Alignment.TopStart).size(40.u).clip(CircleShape)
-                    .background(if (on && ui != null) tileAccent(ui.id).copy(alpha = 0.16f) else Color.White.copy(alpha = 0.16f)),
+                    .background(if (on && ui != null) connAccent(ui.id) else Color.White.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     if (ui != null) tileIcon(ui) else fallbackIcon, null,
-                    tint = if (on && ui != null) tileAccent(ui.id) else Color.White, modifier = Modifier.size(22.u),
+                    tint = Color.White, modifier = Modifier.size(22.u),
                 )
             }
             Column(Modifier.align(Alignment.BottomStart)) {

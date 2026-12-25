@@ -65,6 +65,20 @@ internal fun colorTile(src: Bitmap, color: Int, layered: Boolean, glyphOnly: Boo
                 val nearD = if (layered) 0.24f else 0.03f
                 val farD = if (layered) 0.36f else 0.12f
                 val keep = if (layered) 0.95f else 0.3f
+                val source = px.copyOf()
+                // Garis kilap di tepi ikon asli jangan dianggap logo (itu yang jadi pinggiran putih).
+                val band = maxOf(2, (s * 0.042f + 0.5f).toInt())
+                val depth = edgeDepth(px, s, h, band)
+                // Piksel tepi = kilap kalau sedikit ke arah tengah sudah latar. Logo / jalan peta yang menyentuh tepi tetap.
+                fun isRim(x: Int, y: Int): Boolean {
+                    if (layered || depth[y * s + x] > band) return false  // peta: garis jalan sampai ke tepi, jangan diubah
+                    val dx = s / 2f - x
+                    val dy = h / 2f - y
+                    val len = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+                    val ix = (x + dx / len * band * 1.6f + 0.5f).toInt().coerceIn(0, s - 1)
+                    val iy = (y + dy / len * band * 1.6f + 0.5f).toInt().coerceIn(0, h - 1)
+                    return dist(source[iy * s + ix], iy) < farD
+                }
                 for (y in 0 until h) {
                     val t = y.toFloat() / h
                     val tint = FloatArray(3) { c ->
@@ -78,11 +92,12 @@ internal fun colorTile(src: Bitmap, color: Int, layered: Boolean, glyphOnly: Boo
                         val p = px[i]
                         val alpha = p ushr 24
                         if (alpha == 0) continue
-                        val q = ((farD - dist(p, y)) / (farD - nearD)).coerceIn(0f, 1f)
+                        val rim = isRim(x, y)
+                        val q = if (rim) 1f else ((farD - dist(p, y)) / (farD - nearD)).coerceIn(0f, 1f)
                         val w = q * q * (3f - 2f * q)
                         if (w <= 0f) continue
                         val rgb = FloatArray(3) { c -> ((p shr (16 - 8 * c)) and 0xFF) / 255f }
-                        val offset = (0.2126f * rgb[0] + 0.7152f * rgb[1] + 0.0722f * rgb[2] - base) * keep
+                        val offset = if (rim) 0f else (0.2126f * rgb[0] + 0.7152f * rgb[1] + 0.0722f * rgb[2] - base) * keep
                         val out = IntArray(3) { c ->
                             val target = (tint[c] + offset).coerceIn(0f, 1f)
                             ((rgb[c] + (target - rgb[c]) * w) * 255f + 0.5f).toInt().coerceIn(0, 255)
@@ -106,6 +121,16 @@ internal fun colorTile(src: Bitmap, color: Int, layered: Boolean, glyphOnly: Boo
     val dy = h * (1f - k) / 2f
     canvas.drawBitmap(src, null, RectF(dx, dy, s - dx, h - dy), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     return out
+}
+
+/** Jarak tiap piksel ikon dari tepi luar bentuknya (1 = paling luar), dihitung sampai [band] + 1. */
+private fun edgeDepth(px: IntArray, w: Int, h: Int, band: Int): IntArray {
+    val far = band + 1
+    val d = IntArray(w * h) { if ((px[it] ushr 24) < 90) 0 else far }
+    fun at(x: Int, y: Int) = if (x < 0 || y < 0 || x >= w || y >= h) 0 else d[y * w + x]
+    for (y in 0 until h) for (x in 0 until w) d[y * w + x] = minOf(d[y * w + x], at(x - 1, y) + 1, at(x, y - 1) + 1)
+    for (y in h - 1 downTo 0) for (x in w - 1 downTo 0) d[y * w + x] = minOf(d[y * w + x], at(x + 1, y) + 1, at(x, y + 1) + 1)
+    return d
 }
 
 private fun scaleRgb(color: Int, k: Float): Int {

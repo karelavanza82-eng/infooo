@@ -64,11 +64,12 @@ object CcPresets {
             CcItem(ItemKind.Connectivity, L, 70f, 138f, 138f),
             CcItem(ItemKind.MediaCompact, R, 70f, 138f, 138f),
             round("rotlock", L, 216f), round("mirror", L + 76f, 216f),
-            pill("dnd", L, 286f, 62f),
-            CcItem(ItemKind.Brightness, R, 216f, 65f, 132f),
-            CcItem(ItemKind.Volume, R + 73f, 216f, 65f, 132f),
-            round("timer", 34f, 364f), round("calculator", 110f, 364f), round("camera", 187f, 364f),
-            round("flashlight", 263f, 364f),
+            pill("dnd", L, 292f, 62f),
+            // Kapsul selebar tile bulat, setinggi blok konektivitas (rasio ~2,23 seperti iOS).
+            CcItem(ItemKind.Brightness, R, 216f, 62f, 138f),
+            CcItem(ItemKind.Volume, R + 76f, 216f, 62f, 138f),
+            round("timer", 34f, 368f), round("calculator", 110f, 368f), round("camera", 187f, 368f),
+            round("flashlight", 263f, 368f),
             // ---- page 1 (rail: note icon): empty slots that tiles / apps added from the editor fill, in order ----
             round(null, 34f, 70f, 1), round(null, 110f, 70f, 1), round(null, 187f, 70f, 1), round(null, 263f, 70f, 1),
             round(null, 34f, 146f, 1), round(null, 110f, 146f, 1), round(null, 187f, 146f, 1), round(null, 263f, 146f, 1),

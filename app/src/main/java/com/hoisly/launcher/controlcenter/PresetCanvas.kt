@@ -93,15 +93,15 @@ internal fun PresetCanvas(
                     val ui = id?.let { states[it] }
                     if (id != null && ui != null) {
                         if (item.kind == ItemKind.Pill) {
-                            IosPill(ui, { actions.onTile(id) }, { actions.onLongTile(id) }, Modifier.at(item.x, item.y, item.w, item.h).ccStagger(entrance, item.y).ccPageLag(item.y))
+                            IosPill(ui, { actions.onTile(id) }, { actions.onLongTile(id) }, Modifier.at(item.x, item.y, item.w, item.h).ccStagger(entrance, item.y).ccPageLag(item.y, item.h))
                         } else {
-                            IosCircle(ui, item.w.u, { actions.onTile(id) }, { actions.onLongTile(id) }, Modifier.offset(item.x.u, item.y.u).ccStagger(entrance, item.y).ccPageLag(item.y))
+                            IosCircle(ui, item.w.u, { actions.onTile(id) }, { actions.onLongTile(id) }, Modifier.offset(item.x.u, item.y.u).ccStagger(entrance, item.y).ccPageLag(item.y, item.h))
                         }
                     }
                 }
-                ItemKind.Connectivity -> ConnectivityCluster(states, actions, Modifier.at(item.x, item.y, item.w, item.h).ccStagger(entrance, item.y).ccPageLag(item.y))
-                ItemKind.MediaWide -> IosMediaCard(media, host, Modifier.at(item.x, item.y, item.w, item.h).ccStagger(entrance, item.y).ccPageLag(item.y))
-                ItemKind.MediaCompact -> IosMediaCompact(media, host, Modifier.at(item.x, item.y, item.w, item.h).ccStagger(entrance, item.y).ccPageLag(item.y))
+                ItemKind.Connectivity -> ConnectivityCluster(states, actions, Modifier.at(item.x, item.y, item.w, item.h).ccStagger(entrance, item.y).ccPageLag(item.y, item.h))
+                ItemKind.MediaWide -> IosMediaCard(media, host, Modifier.at(item.x, item.y, item.w, item.h).ccStagger(entrance, item.y).ccPageLag(item.y, item.h))
+                ItemKind.MediaCompact -> IosMediaCompact(media, host, Modifier.at(item.x, item.y, item.w, item.h).ccStagger(entrance, item.y).ccPageLag(item.y, item.h))
                 ItemKind.Brightness, ItemKind.Volume -> Unit // drawn together below
             }
         }
@@ -109,8 +109,8 @@ internal fun PresetCanvas(
         val v = preset.items.firstOrNull { it.kind == ItemKind.Volume && it.page == page }
         if (b != null && v != null) {
             Sliders(
-                brightnessModifier = Modifier.at(b.x, b.y, b.w, b.h).ccStagger(entrance, b.y).ccPageLag(b.y),
-                volumeModifier = Modifier.at(v.x, v.y, v.w, v.h).ccStagger(entrance, v.y).ccPageLag(v.y),
+                brightnessModifier = Modifier.at(b.x, b.y, b.w, b.h).ccStagger(entrance, b.y).ccPageLag(b.y, b.h),
+                volumeModifier = Modifier.at(v.x, v.y, v.w, v.h).ccStagger(entrance, v.y).ccPageLag(v.y, v.h),
                 preview = !liveSliders,
                 heightU = b.h,
             )
@@ -139,7 +139,7 @@ internal fun resolveSlotTiles(preset: CcPreset, assignment: TileLayout?): List<S
 @Composable
 private fun TopButton(icon: ImageVector, description: String, x: Float, onClick: () -> Unit) {
     Box(
-        Modifier.offset((x - 5f).u, 19.u).size(40.u).ccPageLag(19f).clip(CircleShape).clickable(onClick = onClick),
+        Modifier.offset((x - 5f).u, 19.u).size(40.u).ccPageLag(19f, 40f).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, tint = Color.White, modifier = Modifier.size(24.u))
@@ -151,21 +151,32 @@ private fun TopButton(icon: ImageVector, description: String, x: Float, onClick:
  * state line (SSID, "Not Connected", "Off"...) on the right. White with dark text when on.
  */
 @Composable
-internal fun IosPill(ui: TileUi, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier) {
+internal fun IosPill(
+    ui: TileUi, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier,
+    /** Halaman konektivitas: kotak tetap kaca gelap, hanya bulatan ikon yang berwarna saat aktif. */
+    keepBox: Boolean = false,
+) {
     val on = ui.active && !ui.stateless
-    val text = if (on) G.ink else Color.White
+    val whiteBox = on && !keepBox
+    val text = if (whiteBox) G.ink else Color.White
     // The Focus pill: like the reference it only says "Focus" with a <> button; the applied preset's name is its small line.
     val focusState = if (ui.id == "dnd") LocalFocusPresets.current else null
     val sub = if (focusState != null) null
         else ui.detail ?: if (ui.stateless) null else if (ui.active) "On" else "Off"
-    GlassButton(modifier, RoundedCornerShape(50), if (on) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
+    GlassButton(modifier, RoundedCornerShape(50), if (whiteBox) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
         Row(Modifier.fillMaxSize().padding(start = 10.u, end = 10.u), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(38.u).clip(CircleShape)
-                    .background(if (on) tileAccent(ui.id).copy(alpha = 0.16f) else Color.White.copy(alpha = 0.16f)),
+                    .background(
+                        when {
+                            on && keepBox -> connAccent(ui.id)
+                            on -> tileAccent(ui.id).copy(alpha = 0.16f)
+                            else -> Color.White.copy(alpha = 0.16f)
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(tileIcon(ui), null, tint = if (on) tileAccent(ui.id) else Color.White, modifier = Modifier.size(22.u))
+                Icon(tileIcon(ui), null, tint = if (whiteBox) tileAccent(ui.id) else Color.White, modifier = Modifier.size(22.u))
             }
             Column(Modifier.weight(1f).padding(start = 9.u), verticalArrangement = Arrangement.Center) {
                 Text(
