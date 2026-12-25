@@ -157,8 +157,6 @@ private const val LEFT = 34f
 private const val CONTENT_W = 291f
 
 
-/** Control Center only: factor on the global glass-blur slider (with [WallpaperBlur.CC_BODY_RADIUS] it makes the tiles far blurrier). */
-private const val CC_BLUR_BOOST = 1.6f
 
 /**
  * The whole shade, laid out like the reference control center. One stage: pulling the shade
@@ -324,8 +322,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     com.hoisly.launcher.ui.glass.GlassMode.Liquid else activeGlassMode,
                 refraction = 1f,
                 edge = true,
-                // Control Center blurs harder than everything else: the global slider is amplified (saturates at ~62 %), 0 stays clear.
-                blurStrength = (launcherSettings.glassBlurStrength * CC_BLUR_BOOST).coerceIn(0.45f, 0.65f),
+                // Tiles never mix in the sharp picture, so icons and labels behind them cannot show through.
+                blurStrength = 1f,
                 fallback = Color(0x59FFFFFF),
             ),
             LocalTileSizes provides tileSizes,
@@ -577,6 +575,17 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
                             },
                     )
+                    // Location pill: above the status row, under the island; main page only, hidden while editing.
+                    if (page == 0 && !CcCustom.editing) {
+                        LocationPillChip(
+                            Modifier.align(Alignment.TopCenter).offset(y = 37.u)
+                                .graphicsLayer {
+                                    val o = controller.openProgress(controller.expansion.value.coerceIn(0f, 1f))
+                                    alpha = frac(o, 0.5f, 1f)
+                                    translationY = ccPrefs.offsetY * pxPerU
+                                },
+                        )
+                    }
                 }
                 // Long-press on any tile: it zooms into its own glass panel (above the pages, below nothing).
                 TileZoomOverlay(tileZoom)

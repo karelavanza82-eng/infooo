@@ -68,6 +68,8 @@ object WallpaperBlur {
      * Control Center are blurred much more than anything else in Hoisly.
      */
     const val CC_BODY_RADIUS = 110
+    /** Cap for the Liquid body: wider than [FROST_RADIUS], but colours behind still vary instead of turning flat. */
+    private const val CC_MAX_LIQUID_RADIUS = 28
 
     /** Saturation boost of the blurred copy; Liquid glass applies it to the sharp copy too. */
     const val SATURATION: Float = 1.6f
@@ -161,7 +163,7 @@ object WallpaperBlur {
         val luminance = LuminanceMap.fromArgb(pixels, small.width, small.height)
         val sharp = sharpBmp.asImageBitmap()
         val body = if (isLiquidGlassSupported(Build.VERSION.SDK_INT)) {
-            renderBodyFromSharp(sharp)
+            renderBodyFromSharp(sharp, minOf(bodyRadius, CC_MAX_LIQUID_RADIUS))
         } else null
         GlassSource(small.asImageBitmap(), DOWNSCALE, sharp, PREVIEW_DOWNSCALE, luminance, body)
     }.getOrNull()

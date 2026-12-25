@@ -137,8 +137,6 @@ internal fun PresetCanvas(
         }
         // Drawn last so nothing in any layout can ever cover them: + opens the editor, power opens the power menu.
         TopButton(Icons.Rounded.Add, "Atur Control Center", CC_LEFT, actions.onAdd)
-        // Pil lokasi di tengah, di antara + dan power (hanya di Control Center asli, bukan preview).
-        if (page == 0 && liveSliders) LocationPillChip()
         if (page == 0) TopButton(Icons.Rounded.PowerSettingsNew, "Power", CC_LEFT + CC_CONTENT_W - 30f, actions.onPower)
     }
 }

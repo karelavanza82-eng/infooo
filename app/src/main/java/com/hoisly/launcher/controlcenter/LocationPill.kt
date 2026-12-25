@@ -72,12 +72,12 @@ private fun LocationDot() {
 
 /** Tanpa kotak, tanpa latar, tanpa efek sentuh: hanya titik biru, nama aplikasi, dan panah. */
 @Composable
-internal fun LocationPillChip() {
+internal fun LocationPillChip(modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val p = LocationPill.current(ctx) ?: return
     val name = remember(p) { label(ctx, p) }
     Row(
-        Modifier.offset(80.u, 24.u).size(200.u, 30.u)
+        modifier.size(200.u, 24.u)
             .clickable(remember { MutableInteractionSource() }, indication = null) { LocationPill.open = true },
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
