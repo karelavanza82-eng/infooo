@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.scaleIn
@@ -585,7 +586,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 val pulled = dragDistance
                                 if (pulled > unlockThresholdPx) {
                                     if (HoislyPinSecurity.isEnabled(context)) {
-                                        requestUnlock(); dragDistance = 0f
+                                        // Lanjut meluncur dari posisi jari, halaman PIN muncul di atasnya.
+                                        scope.launch { settle.snapTo(pulled); dragDistance = 0f; requestUnlock() }
                                     } else {
                                         // Keep going up from where the finger left it: no snap back, no shrink-fade.
                                         val offscreen = size.height.toFloat()
@@ -625,21 +627,29 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     )
                 },
         ) {
-            if (showPinGate) {
-                HoislyPinGate(
-                    // Keep the PIN canvas crisp; glass controls may sample their own backdrop,
-                    // but the full-screen wallpaper must not inherit the notification blur.
-                    wallpaper = wallpaper,
-                    onAuthenticated = { showPinGate = false; if (pinSetup != null) onPinSetupDone() else actions.unlock() },
-                    onDismiss = { showPinGate = false; if (pinSetup != null) onPinSetupDone() else actions.openApp(emptyList()) },
-                    setup = pinSetup,
-                )
-            } else {
+            // Isi lockscreen meluncur ke atas saat halaman PIN muncul, dan turun lagi saat dibatalkan.
+            val pinAway = animateFloatAsState(
+                if (showPinGate) 1f else 0f,
+                tween(330, easing = androidx.compose.animation.core.Easing { x ->
+                    // Kurva luncur diukur dari video: tiap 33 ms.
+                    val curve = floatArrayOf(0f, .13f, .35f, .575f, .74f, .85f, .927f, .957f, .97f, .985f, 1f)
+                    val at = x.coerceIn(0f, 1f) * (curve.size - 1)
+                    val i = at.toInt().coerceAtMost(curve.size - 2)
+                    curve[i] + (curve[i + 1] - curve[i]) * (at - i)
+                }),
+                label = "pin-away",
+            )
+            val lockVisible by remember { derivedStateOf { !showPinGate || pinAway.value < 0.999f } }
+            if (lockVisible) {
             Crossfade(
                 targetState = aodActive,
                 animationSpec = tween(durationMillis = 120),
                 label = "hoisly-aod-transition",
-                modifier = Modifier.hoislyEditGestures(
+                modifier = Modifier.graphicsLayer {
+                    val p = pinAway.value
+                    translationY = -size.height * p
+                    alpha = 1f - p * p
+                }.hoislyEditGestures(
                     editMode && !colorPanelOpen && galleryIndex < 0, { slotRects }, { clockBounds },
                     { step -> changeHoislyWallpaper(context, wallScope, step) },
                     { top -> wantTop = top; widgetStore.edit().putBoolean("top", top).apply() },
@@ -1283,6 +1293,17 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 }
             }
             }
+            if (showPinGate) {
+                HoislyPinGate(
+                    // Keep the PIN canvas crisp; glass controls may sample their own backdrop,
+                    // but the full-screen wallpaper must not inherit the notification blur.
+                    wallpaper = wallpaper,
+                    onAuthenticated = { showPinGate = false; if (pinSetup != null) onPinSetupDone() else actions.unlock() },
+                    onDismiss = { showPinGate = false; scope.launch { settle.snapTo(0f) }; if (pinSetup != null) onPinSetupDone() },
+                    setup = pinSetup,
+                )
+            }
+
         }
     }
 }

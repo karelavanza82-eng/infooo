@@ -29,12 +29,24 @@ object HoislyPinSecurity {
         prefs(context).edit().putBoolean(ENABLED, enabled).apply()
     }
 
+    fun length(context: Context): Int = prefs(context).getInt("pin_length", 4)
+
+    private fun bootCount(context: Context): Int =
+        android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 0)
+
+    fun markPasscodeEntered(context: Context) {
+        prefs(context).edit().putInt("passcode_boot", bootCount(context)).apply()
+    }
+
+    fun passcodeEnteredThisBoot(context: Context): Boolean = prefs(context).getInt("passcode_boot", -1) == bootCount(context)
+
     fun setPin(context: Context, pin: String) {
         require(pin.length in 4..6 && pin.all(Char::isDigit))
         val salt = ByteArray(16).also(SecureRandom()::nextBytes)
         val hash = derive(pin, salt)
         prefs(context).edit()
             .putString(SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
+            .putInt("pin_length", pin.length)
             .putString(HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
             .apply()
     }

@@ -87,10 +87,10 @@ object LiquidGlassTokens {
 
     /** The highlight never swings further than this from its base direction. */
     const val TiltMaxDegrees: Float = 35f
-    /** Low-pass factor per sensor sample (50 Hz): ~0.15 s to settle. */
-    const val TiltSmoothing: Float = 0.12f
+    /** Low-pass factor per sensor sample (~15 Hz). */
+    const val TiltSmoothing: Float = 0.3f
     /** Smaller changes are not published: a phone at rest causes no redraws. */
-    const val TiltDeadbandDegrees: Float = 0.4f
+    const val TiltDeadbandDegrees: Float = 2.5f
     /** Sensor period; slower than the display, the smoothing hides the steps. */
-    const val TiltSamplingUs: Int = 20_000
+    const val TiltSamplingUs: Int = 66_000
 }

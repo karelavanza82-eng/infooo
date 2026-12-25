@@ -132,10 +132,7 @@ object UnlockMotion {
      * only look effects up instead of creating them. Cheap (80 small objects); call it from the UI thread when Home starts.
      */
     fun prewarmBlur() {
-        for (step in 1..BLUR_PREWARM_STEPS) {
-            blurEffect(step * BLUR_STEP_PX, decal = true)
-            blurEffect(step * BLUR_STEP_PX, decal = false)
-        }
+        // Blur unlock dimatikan, tidak ada yang perlu disiapkan.
     }
 
     fun blurEffect(px: Float, decal: Boolean): RenderEffect {

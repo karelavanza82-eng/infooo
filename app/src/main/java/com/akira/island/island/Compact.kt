@@ -259,7 +259,7 @@ private fun CompactContentBody(act: Act, s: IslandSettings, wideWidth: Dp) {
                     if (recording) {
                         // Recording indicator: a deep reddish-orange dot on the LEFT, like the iOS recording
                         // indicator. No elapsed seconds are shown for recording activities.
-                        GlowDot(RecordingOrange, h * 0.50f, !s.reduceEffects && act.c.pausedMs == null)
+                        GlowDot(RecordingOrange, h * 0.34f, !s.reduceEffects && act.c.pausedMs == null)
                     } else if (act.c.pausedMs != null) {
                         Icon(Ios.pause, null, tint = tint, modifier = Modifier.size(icon))
                     } else {

@@ -1,6 +1,13 @@
 package com.hoisly.launcher.lockscreen
 
+import android.content.Context
+import android.content.Intent
+import android.os.CancellationSignal
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -66,36 +73,25 @@ fun HoislyPinGate(
             setup == PinSetupAction.Reset -> "Enter your current passcode to remove it"
             setup != null && needsOld -> "Enter your current passcode first"
             setup != null || !configured -> "Choose a passcode to protect Hoisly"
-            else -> "Enter your passcode to unlock"
+            passcodeRequired -> "Your passcode is required\nto enable Face ID"
+            else -> ""
         })
     }
     var confirm by remember { mutableStateOf(false) }
     var failed by remember { mutableIntStateOf(0) }
     val shake = remember { Animatable(0f) }
-    val entrance = remember { Animatable(0f) }
+    // Jam animasi (ms); semua gerak diambil dari titik ukur video iOS.
+    val time = remember { Animatable(0f) }
     val exit = remember { Animatable(0f) }
     var authenticationStarted by remember { mutableStateOf(false) }
-    val dotReveal = remember { List(4) { Animatable(0f) } }
-    val dotPop = remember { List(4) { Animatable(1f) } }
+    // Kode lama tetap 4 digit; kode baru 6 digit seperti iOS.
+    var length by remember { mutableIntStateOf(if (configured) HoislyPinSecurity.length(context) else 6) }
+    // Sesudah HP dinyalakan ulang, kode sandi diminta sekali dulu (seperti iOS), baru sidik jari / wajah aktif.
+    val biometricEnrolled = remember { setup == null && configured && HoislyBiometric.isAvailable(context) }
+    val passcodeRequired = remember { biometricEnrolled && !HoislyPinSecurity.passcodeEnteredThisBoot(context) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(Unit) {
-        entrance.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = 300f))
-        // Reveal the four indicators in a short, evenly paced cascade after the PIN sheet lands.
-        dotReveal.forEach { dot ->
-            dot.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 520f))
-            delay(58)
-        }
-    }
-
-    LaunchedEffect(entered.length) {
-        val index = entered.length - 1
-        if (index in dotPop.indices) {
-            dotPop[index].snapTo(1f)
-            dotPop[index].animateTo(1.24f, spring(dampingRatio = 0.48f, stiffness = 620f))
-            dotPop[index].animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 500f))
-        }
-    }
+    LaunchedEffect(Unit) { time.animateTo(800f, tween(800, easing = LinearEasing)) }
 
     fun reject(text: String) {
         entered = ""
@@ -120,9 +116,9 @@ fun HoislyPinGate(
     }
 
     fun press(digit: String) {
-        if (authenticationStarted || entered.length >= 4) return
+        if (authenticationStarted || entered.length >= length) return
         entered += digit
-        if (entered.length == 4) {
+        if (entered.length == length) {
             if (setup != null && !verifiedOld) {
                 if (HoislyPinSecurity.verify(context, entered)) {
                     if (setup == PinSetupAction.Reset) {
@@ -131,6 +127,7 @@ fun HoislyPinGate(
                         completeAuthentication()
                     } else {
                         verifiedOld = true
+                        length = 6
                         entered = ""
                         title = "Create Passcode"
                         subtitle = "Enter your new passcode"
@@ -154,6 +151,7 @@ fun HoislyPinGate(
                     reject("Passcodes don't match. Try again")
                 }
             } else if (HoislyPinSecurity.verify(context, entered)) {
+                HoislyPinSecurity.markPasscodeEntered(context)
                 completeAuthentication()
             } else {
                 reject("Incorrect passcode. Please try again.")
@@ -161,115 +159,176 @@ fun HoislyPinGate(
         }
     }
 
-    Box(
-        Modifier.fillMaxSize().background(Color.Black).graphicsLayer {
-            val p = exit.value
-            alpha = 1f - p
-            scaleX = 1f - 0.025f * p
-            scaleY = 1f - 0.025f * p
-            translationY = -18.dp.toPx() * p
-        },
-        contentAlignment = Alignment.Center,
+    fun cancel() {
+        if (authenticationStarted) return
+        authenticationStarted = true
+        scope.launch {
+            exit.animateTo(1f, tween(durationMillis = 200))
+            onDismiss()
+        }
+    }
+
+    // Sidik jari / wajah: dialog resmi Android, muncul setelah animasi selesai.
+    if (biometricEnrolled && !passcodeRequired) {
+        DisposableEffect(Unit) {
+            val signal = CancellationSignal()
+            val job = scope.launch {
+                delay(900)
+                HoislyBiometric.authenticate(context, signal) { completeAuthentication() }
+            }
+            onDispose {
+                job.cancel()
+                signal.cancel()
+            }
+        }
+    }
+
+    BoxWithConstraints(
+        Modifier.fillMaxSize()
+            // Sentuhan tidak boleh tembus ke lockscreen di bawahnya.
+            .pointerInput(Unit) { detectTapGestures { } }
+            .graphicsLayer {
+                val p = exit.value
+                alpha = 1f - p
+                translationY = -18.dp.toPx() * p
+            },
     ) {
+        val w = maxWidth
+        val h = maxHeight
+        val keySize = minOf(w * 0.198f, h * 0.092f)
+        val gapX = keySize * 0.25f
+        val pitchY = h * 0.1143f
+        val firstRow = h * 0.419f
+        val unit = h / 852f
+
         if (wallpaper != null) {
             Image(
                 bitmap = wallpaper,
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = keyframe(time.value, PinMotion.Fade) },
                 contentScale = ContentScale.Crop,
             )
         }
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = .34f),
-                    .48f to Color.Black.copy(alpha = .14f),
-                    1f to Color.Black.copy(alpha = .44f),
-                )
-            )
-        )
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = keyframe(time.value, PinMotion.Fade) }.background(Color.Black.copy(alpha = .18f)))
+
         Column(
-            Modifier.fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.systemBars)
-                .padding(horizontal = 34.dp)
-                .graphicsLayer {
-                    val p = entrance.value
-                    alpha = p
-                    scaleX = 0.92f + 0.08f * p
-                    scaleY = 0.92f + 0.08f * p
-                    translationY = (1f - p) * 34.dp.toPx()
-                },
+            Modifier.fillMaxWidth().offset(y = h * 0.181f).graphicsLayer {
+                alpha = keyframe(time.value, PinMotion.Fade)
+                translationY = keyframe(time.value, PinMotion.Title) * unit.toPx()
+            },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
-            Text(subtitle, color = Color.White.copy(alpha = .82f), fontSize = 16.sp, fontWeight = FontWeight.Normal)
-            Spacer(Modifier.height(30.dp))
-
+            Text(title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Medium)
+            Text(
+                subtitle, color = Color.White, fontSize = 14.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 6.dp).height(38.dp),
+            )
             Row(
-                Modifier.graphicsLayer {
-                    translationX = (shake.value * 10f * if (failed % 2 == 0) 1f else -1f).dp.toPx()
+                Modifier.padding(top = 10.dp).graphicsLayer {
+                    translationX = (shake.value * 22f).dp.toPx()
                 },
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(19.dp),
             ) {
-                // iOS style: an empty ring that fills white with each digit.
-                repeat(4) { index ->
+                repeat(length) { index ->
                     val filled = index < entered.length
                     Box(
-                        Modifier.size(15.dp)
-                            .graphicsLayer {
-                                val reveal = dotReveal[index].value
-                                alpha = reveal
-                                scaleX = reveal * dotPop[index].value
-                                scaleY = reveal * dotPop[index].value
-                            }
-                            .clip(CircleShape)
+                        Modifier.size(12.dp).clip(CircleShape)
                             .background(if (filled) Color.White else Color.Transparent)
-                            .border(1.5.dp, Color.White.copy(alpha = if (filled) 1f else .85f), CircleShape),
+                            .border(1.2.dp, Color.White, CircleShape),
                     )
                 }
             }
+        }
 
-            Spacer(Modifier.height(48.dp))
-            val letters = mapOf(
-                "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL",
-                "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ",
-            )
-            // No Cancel / Delete: the last row is just the centred 0.
-            listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("0")).forEach { row ->
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(26.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    row.forEach { key ->
-                        val interaction = remember { MutableInteractionSource() }
-                        val pressed by interaction.collectIsPressedAsState()
-                        val keyScale by animateFloatAsState(
-                            if (pressed) 0.92f else 1f,
-                            spring(dampingRatio = 0.58f, stiffness = 520f),
-                            label = "pin-key-$key",
-                        )
-                        Box(
-                            Modifier.size(82.dp).scale(keyScale)
-                                .wallpaperGlass(CircleShape, tint = Color.White.copy(alpha = if (pressed) .36f else .20f), border = Color.White.copy(alpha = .38f))
-                                .clickable(interactionSource = interaction, indication = null, enabled = !authenticationStarted) { press(key) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(key, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Normal, lineHeight = 38.sp)
-                                letters[key]?.let {
-                                    Text(it, color = Color.White.copy(alpha = .85f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, lineHeight = 10.sp)
-                                }
+        val letters = mapOf(
+            "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL",
+            "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ",
+        )
+        listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("0")).forEachIndexed { r, row ->
+            Row(
+                Modifier.fillMaxWidth().offset(y = firstRow + pitchY * r - keySize / 2).graphicsLayer {
+                    val scale = keyframe(time.value, PinMotion.Scale)
+                    alpha = keyframe(time.value, PinMotion.Fade)
+                    translationY = keyframe(time.value, PinMotion.Rows[r]) * unit.toPx()
+                    scaleX = scale
+                    scaleY = scale
+                },
+                horizontalArrangement = Arrangement.spacedBy(gapX, Alignment.CenterHorizontally),
+            ) {
+                row.forEach { key ->
+                    val interaction = remember { MutableInteractionSource() }
+                    val pressed by interaction.collectIsPressedAsState()
+                    val keyScale by animateFloatAsState(
+                        if (pressed) 0.92f else 1f,
+                        spring(dampingRatio = 0.58f, stiffness = 520f),
+                        label = "pin-key-$key",
+                    )
+                    Box(
+                        Modifier.size(keySize).scale(keyScale)
+                            .wallpaperGlass(CircleShape, tint = Color.White.copy(alpha = if (pressed) .45f else .20f), border = Color.White.copy(alpha = .45f))
+                            .clickable(interactionSource = interaction, indication = null, enabled = !authenticationStarted) { press(key) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(key, color = Color.White, fontSize = 33.sp, fontWeight = FontWeight.Normal, lineHeight = 36.sp)
+                            letters[key]?.let {
+                                Text(it, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, lineHeight = 10.sp)
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
             }
-            Spacer(Modifier.height(24.dp))
+        }
+
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = 32.dp, vertical = 14.dp)
+                .graphicsLayer { alpha = keyframe(time.value, PinMotion.Fade) },
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                "Emergency", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.clickable { openEmergencyDialer(context) }.padding(8.dp),
+            )
+            Text(
+                if (entered.isEmpty()) "Cancel" else "Delete",
+                color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.clickable { if (entered.isEmpty()) cancel() else entered = entered.dropLast(1) }.padding(8.dp),
+            )
         }
     }
 }
 
+/** Dialer darurat bawaan Android; cadangan: aplikasi telepon biasa. */
+private fun openEmergencyDialer(context: Context) {
+    HoislyLockGuard.allowNextWindow()
+    listOf(Intent("com.android.phone.EmergencyDialer.DIAL"), Intent(Intent.ACTION_DIAL)).firstOrNull { intent ->
+        runCatching { context.startActivity(intent) }.isSuccess
+    }
+}
+
+/** Pasangan (milidetik sejak jari lepas, nilai); geser dalam dp pada layar setinggi 852 dp. */
+private object PinMotion {
+    private fun points(vararg v: Int) = v.map { it.toFloat() }.toFloatArray()
+    val Fade = floatArrayOf(180f, 0f, 231f, .4f, 264f, .65f, 297f, .85f, 330f, 1f)
+    val Scale = floatArrayOf(231f, 1.12f, 297f, 1.1f, 363f, 1.08f, 429f, 1.02f, 560f, 1f)
+    val Title = points(231, 68, 264, 42, 297, 24, 330, 15, 363, 9, 430, 4, 560, 0)
+    val Rows = listOf(
+        points(231, 55, 264, 30, 297, 13, 330, 0),
+        points(231, 60, 264, 38, 297, 22, 330, 11, 363, 7, 430, 0),
+        points(231, 60, 264, 42, 297, 31, 330, 18, 363, 16, 396, 12, 462, 4, 528, -2, 600, 0),
+        // Tombol 0: keluar dari atas, turun melewati posisinya, lalu naik pelan.
+        points(231, -45, 297, -28, 330, -14, 363, -2, 396, 7, 429, 12, 462, 14, 528, 16, 594, 9, 660, 5, 730, 0),
+    )
+}
+
+private fun keyframe(t: Float, p: FloatArray): Float {
+    if (t <= p[0]) return p[1]
+    var i = 2
+    while (i < p.size) {
+        if (t <= p[i]) return p[i - 1] + (p[i + 1] - p[i - 1]) * (t - p[i - 2]) / (p[i] - p[i - 2])
+        i += 2
+    }
+    return p[p.size - 1]
+}

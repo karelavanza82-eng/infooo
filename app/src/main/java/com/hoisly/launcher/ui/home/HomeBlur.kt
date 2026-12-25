@@ -54,7 +54,8 @@ fun BlurredHomeCopy(
     val density = LocalDensity.current
     // One instance: an unchanged effect lets the GPU reuse the blurred result between frames.
     val effect = remember(radius, density) {
-        val px = with(density) { radius.toPx() }
+        // 70% dari radius setelan: blur layar penuh jauh lebih ringan di GPU.
+        val px = with(density) { radius.toPx() } * 0.7f
         BlurEffect(px, px, TileMode.Clamp)
     }
     Spacer(
