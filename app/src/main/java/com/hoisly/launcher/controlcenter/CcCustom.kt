@@ -135,7 +135,7 @@ internal object CcCustom {
     /** Sizes each kind of block can draw properly. */
     fun clamp(key: String, w: Int, h: Int): Pair<Int, Int> = when (key) {
         "conn" -> 2 to 2
-        "media" -> if (w >= 3) 4 to 3 else 2 to 2
+        "media" -> if (w >= 3) 4 to 2 else 2 to 2
         "bright", "vol" -> 1 to h.coerceIn(2, 3)
         else -> w.coerceIn(1, COLS) to h.coerceIn(1, 2)
     }

@@ -203,16 +203,17 @@ class AirplaneTile : Tile("airplane") {
 
 class RotationTile : Tile("rotation") {
     override fun read(ctx: Context) = TileUi(
-        id, "Auto-rotate", Icons.Rounded.ScreenRotation,
-        Settings.System.getInt(ctx.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1
+        id, "Rotation Lock", IosIcons.RotationLock,
+        // Like iOS: lit while the rotation is locked.
+        Settings.System.getInt(ctx.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 0
     )
 
     override suspend fun click(host: TileHost): Boolean? {
         val ctx = host.context
-        val on = read(ctx).active
+        val locked = read(ctx).active
         if (Settings.System.canWrite(ctx)) {
-            Settings.System.putInt(ctx.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (on) 0 else 1)
-            return !on
+            Settings.System.putInt(ctx.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (locked) 1 else 0)
+            return !locked
         }
         host.launch(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).setData(android.net.Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         return null

@@ -195,7 +195,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val focusPresets = remember { FocusPresetState() }
     val connExpand = remember { ConnectivityExpandState() }
     // While any overlay (zoom card, preset list, big connectivity view) is open, the Control Center behind it is really blurred.
-    val overlayOpen = focusPresets.open || connExpand.open || tileZoom.request != null
+    val overlayOpen = LocationPill.open || focusPresets.open || connExpand.open || tileZoom.request != null
     val overlayBlur by androidx.compose.animation.core.animateDpAsState(
         if (overlayOpen) 26.dp else 0.dp, androidx.compose.animation.core.tween(240), label = "overlayBlur",
     )
@@ -311,7 +311,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             LocalPalette provides tonePalette,
             LocalPanelRadius provides ccPrefs.panelCornerRadius,
             LocalShadeLight provides light,
-            // Control Center glass is always smoked (dark), so its labels stay white on any wallpaper.
+            // The glass is smoked, so labels stay white on any wallpaper.
             com.hoisly.launcher.ui.theme.LocalLightBackdrop provides false,
             // Control Center follows the same global Hoisly glass mode as the launcher and lock screen.
             // Reference look = frosted blur with ONE thin rim: no refracting lens bevel (it showed up as layered rings).
@@ -319,10 +319,13 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             LocalGlassSource provides glassSource,
             // Same style object as the launcher / lock screen: mode, opacity, edge, refraction and, above all, the global blur strength.
             LocalGlassStyle provides launcherSettings.glassStyle().copy(
-                mode = activeGlassMode,
+                // Control Center is always Liquid where the phone can draw it (Android 13+).
+                mode = if (runCatching { com.hoisly.launcher.ui.glass.isLiquidGlassReady() }.getOrDefault(false))
+                    com.hoisly.launcher.ui.glass.GlassMode.Liquid else activeGlassMode,
+                refraction = 1f,
+                edge = true,
                 // Control Center blurs harder than everything else: the global slider is amplified (saturates at ~62 %), 0 stays clear.
-                blurStrength = 1f,
-                shadow = false,
+                blurStrength = (launcherSettings.glassBlurStrength * CC_BLUR_BOOST).coerceIn(0.45f, 0.65f),
                 fallback = Color(0x59FFFFFF),
             ),
             LocalTileSizes provides tileSizes,
@@ -588,6 +591,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 // Long-press on the connectivity block: the big Airplane / Wi-Fi / Quick Share / Mobile Data / Bluetooth view.
                 ConnectivityExpandedOverlay(connExpand, states, tiles, host)
                 LaunchedEffect(closed) { if (closed) connExpand.close() }
+                LocationPrivacyOverlay(host)
+                LaunchedEffect(closed) { if (closed) LocationPill.open = false }
             }
         }
     }

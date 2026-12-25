@@ -137,6 +137,8 @@ internal fun PresetCanvas(
         }
         // Drawn last so nothing in any layout can ever cover them: + opens the editor, power opens the power menu.
         TopButton(Icons.Rounded.Add, "Atur Control Center", CC_LEFT, actions.onAdd)
+        // Pil lokasi di tengah, di antara + dan power (hanya di Control Center asli, bukan preview).
+        if (page == 0 && liveSliders) LocationPillChip()
         if (page == 0) TopButton(Icons.Rounded.PowerSettingsNew, "Power", CC_LEFT + CC_CONTENT_W - 30f, actions.onPower)
     }
 }
@@ -194,7 +196,9 @@ internal fun IosPill(
             }
             Column(Modifier.weight(1f).padding(start = 9.u), verticalArrangement = Arrangement.Center) {
                 Text(
-                    ui.label, color = text, fontSize = 13.us, lineHeight = 15.us, fontFamily = Op.Body,
+                    // A long single word ("Calculator") shrinks a little instead of breaking in the middle.
+                    ui.label, color = text, fontSize = if (ui.label.split(' ').any { it.length >= 10 }) 11.us else 13.us,
+                    lineHeight = 15.us, fontFamily = Op.Body,
                     fontWeight = FontWeight.SemiBold, maxLines = if (focusState != null) 1 else 2, overflow = TextOverflow.Ellipsis,
                 )
                 if (sub != null) {

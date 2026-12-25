@@ -279,6 +279,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                     pendShot = null; pendPkg = null
                 }
                 topPkg = pkg
+                LocationPill.onApp(this, pkg)
                 // The kept blurred backdrop belongs to the old screen: drop it and prepare the new one in the background.
                 ShadeBackdrop.onForegroundChanged(this)
             }

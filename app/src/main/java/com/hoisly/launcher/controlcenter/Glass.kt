@@ -128,15 +128,18 @@ fun Modifier.glass(
     // refraction. Blur follows the global glass-blur setting. Nothing of our own is layered on top.
     // An ACTIVE white tile stays solid white; every other tile uses the default Hoisly tone (no extra veil of our own).
     val active = isActiveWhite(fill)
+    // Highlighted rows inside a zoomed tile (translucent white) keep their tint, so "on" stays visible.
+    val on = fill == Color.White.copy(alpha = 0.24f)
     Modifier.hoislyGlass(
         shape = shape,
-        // Idle glass gets a fixed smoked veil, so a bright wallpaper can no longer wash it out.
         tint = when {
             active -> shadeGlassTint(fill)
+            on -> fill
             fill == G.fillDeep -> Color.White.copy(alpha = 0.14f) // buttons inside a panel
-            else -> CC_VEIL
+            else -> CC_SMOKE
         },
-        stroke = Color.White.copy(alpha = 0.20f),
+        // Brighter rim than the launcher: the thin lit edge is what reads as iOS glass on a dark shade.
+        stroke = Color.White.copy(alpha = 0.55f),
         profile = profile,
         solidTint = true,
     )
@@ -148,8 +151,8 @@ fun Modifier.glass(
  * recognised inside it. Only the EDGE is crisp: Liquid mode adds its refracting lens rim, Frosted mode its gradient
  * edge, and [glassShine] adds the white glass sparkle on top of both.
  */
-/** Grey smoke of the iOS reference. Raise the alpha (first byte) for darker glass. */
-private val CC_VEIL = Color(0xA62C2C30)
+/** Light smoke over the glass. First byte = darkness: 0x3D lighter, 0x66 darker. Keep low or it reads as frosted. */
+private val CC_SMOKE = Color(0x4D18181C)
 
 /** The fill of an active tile (G.white), tolerant of float round-off at the end of the colour animation. */
 private fun isActiveWhite(fill: Color): Boolean =
@@ -375,7 +378,8 @@ fun IosMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
     ) {
         Row(Modifier.fillMaxSize().padding(12.u)) {
             Box(
-                Modifier.size(114.u).glass(RoundedCornerShape(15.u), G.fillDeep, com.hoisly.launcher.ui.glass.GlassProfile.Tile),
+                // Clipped, so the cover itself has the curved corners (a glass shape alone does not clip the picture).
+                Modifier.size(114.u).clip(iosCorner(22.u)).background(Color(0x33FFFFFF)),
                 contentAlignment = Alignment.Center,
             ) {
                 val art = item?.art
@@ -384,20 +388,21 @@ fun IosMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
             }
             Column(Modifier.weight(1f).fillMaxHeight().padding(start = 12.u), verticalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f).padding(top = 3.u)) {
+                    Column(Modifier.weight(1f).padding(top = 1.u)) {
                         Text(
-                            item?.title ?: "Not Playing", color = Color.White.copy(alpha = 0.92f), fontSize = 17.us, lineHeight = 20.us,
+                            item?.title ?: "Not Playing", color = Color.White.copy(alpha = 0.92f), fontSize = 15.us, lineHeight = 20.us,
                             fontFamily = Op.Display, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            item?.artist.orEmpty(), color = Color.White.copy(alpha = 0.5f), fontSize = 17.us, lineHeight = 20.us,
+                            item?.artist.orEmpty(), color = Color.White.copy(alpha = 0.5f), fontSize = 15.us, lineHeight = 20.us,
                             fontFamily = Op.Display, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Box(
                         Modifier
-                            .size(37.u)
-                            .glass(CircleShape, G.fillDeep, com.hoisly.launcher.ui.glass.GlassProfile.SmallButton)
+                            .size(36.u)
+                            .clip(CircleShape)
+                            .background(Color(0x26FFFFFF))
                             .combinedClickable(enabled = enabled, onClick = { item?.let { host?.openOutputSwitcher(it.pkg, it.token) } }),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -405,15 +410,15 @@ fun IosMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    TransportButton(IosIcons.Backward, 44.u, 34.u, enabled && item!!.has(PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {
+                    TransportButton(IosIcons.Backward, 36.u, 26.u, enabled && item!!.has(PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {
                         item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.PREV) }
                     }
                     TransportButton(
-                        if (item?.playing == true) IosIcons.Pause else IosIcons.Play, 46.u, 44.u, enabled,
+                        if (item?.playing == true) IosIcons.Pause else IosIcons.Play, 36.u, 30.u, enabled,
                     ) {
                         item?.let { MediaRepo.command(it.token, if (it.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY) }
                     }
-                    TransportButton(IosIcons.Forward, 44.u, 34.u, enabled && item!!.has(PlaybackState.ACTION_SKIP_TO_NEXT)) {
+                    TransportButton(IosIcons.Forward, 36.u, 26.u, enabled && item!!.has(PlaybackState.ACTION_SKIP_TO_NEXT)) {
                         item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.NEXT) }
                     }
                 }
@@ -426,7 +431,7 @@ fun IosMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
 @Composable
 internal fun TransportButton(icon: ImageVector, box: Dp, iconSize: Dp, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(box).glass(CircleShape, G.fillDeep, com.hoisly.launcher.ui.glass.GlassProfile.Button).combinedClickable(enabled = enabled, onClick = onClick),
+        Modifier.size(box).clip(CircleShape).combinedClickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, null, tint = Color.White.copy(alpha = if (enabled) 1f else 0.35f), modifier = Modifier.size(iconSize))
