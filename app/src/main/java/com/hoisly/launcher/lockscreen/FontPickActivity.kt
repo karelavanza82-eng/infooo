@@ -25,6 +25,7 @@ class FontPickActivity : Activity() {
 
     private fun pick() {
         val get = Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         HoislyLockGuard.pickerPackages = packageManager.queryIntentActivities(get, 0).map { it.activityInfo.packageName }.toSet() +
             setOf("android", "com.android.intentresolver", "com.android.documentsui", "com.google.android.documentsui")
         @Suppress("DEPRECATION")
@@ -34,11 +35,12 @@ class FontPickActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         HoislyLockGuard.pickerPackages = emptySet()
-        val uri = data?.data
-        if (resultCode == RESULT_OK && uri != null) {
-            if (CustomClockFont.import(applicationContext, uri)) {
-                LockScreenPreferences.update(applicationContext) { it.copy(clockFont = "custom") }
-            } else Toast.makeText(this, "File itu bukan font yang bisa dibaca (pakai .ttf / .otf)", Toast.LENGTH_LONG).show()
+        val clip = data?.clipData
+        val uris = if (clip != null) (0 until clip.itemCount).map { clip.getItemAt(it).uri } else listOfNotNull(data?.data)
+        if (resultCode == RESULT_OK && uris.isNotEmpty()) {
+            val added = uris.count { CustomClockFont.import(applicationContext, it) }
+            if (added > 0) LockScreenPreferences.update(applicationContext) { it.copy(clockFont = "custom") }
+            if (added < uris.size) Toast.makeText(this, "${uris.size - added} file bukan font yang bisa dibaca (pakai .ttf / .otf)", Toast.LENGTH_LONG).show()
         }
         finish()
     }

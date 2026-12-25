@@ -20,6 +20,8 @@ import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -164,21 +166,35 @@ internal fun LockClockFontColorPanel(
                     drawRoundRect(white, Offset(0f, size.height * 0.54f), Size(size.width, h), r)
                 }
             }
-            // Lock screen: dua pratinjau "12" (bawaan dan font sendiri). Notification Center hanya yang bawaan.
+            // Lock screen: bawaan, semua font sendiri, lalu tombol tambah. Notification Center hanya yang bawaan.
             val sheetContext = LocalContext.current
             val version = CustomClockFont.version
-            val own = remember(version) { CustomClockFont.typeface(sheetContext) != null }
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            val fonts = remember(version) { CustomClockFont.list(sheetContext) }
+            var toDelete by remember(version) { mutableStateOf<java.io.File?>(null) }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
                 FontTile(!showGap || font != "custom", "Bawaan", R.font.hoisly_lock_clock, weight) { onFont("original") }
                 if (showGap) {
-                    FontTile(font == "custom", "Font saya", if (own) CustomClockFont.res else null, weight) {
-                        if (own) onFont("custom") else FontPickActivity.start(sheetContext)
+                    fonts.forEach { file ->
+                        val active = remember(version) { CustomClockFont.isActive(sheetContext, file) }
+                        OwnFontTile(font == "custom" && active, file, onLongClick = { toDelete = file }) {
+                            if (CustomClockFont.select(sheetContext, file)) onFont("custom")
+                        }
                     }
+                    FontTile(false, "Tambah", null, weight) { FontPickActivity.start(sheetContext) }
                 }
             }
-            if (showGap && own) {
-                Text("Ganti file font", color = white.copy(alpha = 0.75f), fontSize = 13.sp,
-                    modifier = Modifier.clickable { FontPickActivity.start(sheetContext) })
+            toDelete?.let { file ->
+                Text("Hapus \"${file.name}\"?", color = Color(0xFFFF6B81), fontSize = 14.sp,
+                    modifier = Modifier.clickable {
+                        if (font == "custom" && CustomClockFont.isActive(sheetContext, file)) onFont("original")
+                        CustomClockFont.delete(sheetContext, file)
+                    })
+            }
+            if (showGap && fonts.isNotEmpty()) {
+                Text("Tekan lama font untuk menghapus", color = white.copy(alpha = 0.6f), fontSize = 12.sp)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("B", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 14.dp))
@@ -233,6 +249,27 @@ private fun FontTile(selected: Boolean, label: String, fontRes: Int?, weight: Fl
             else HoislySolidClock("12", Color.White, Modifier.size(76.dp, 52.dp), fontRes, weight, true) { 0f }
         }
         Text(label, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun OwnFontTile(selected: Boolean, file: java.io.File, onLongClick: () -> Unit, onClick: () -> Unit) {
+    val family = remember(file) {
+        runCatching { FontFamily(android.graphics.Typeface.Builder(file).build()!!) }.getOrDefault(FontFamily.Default)
+    }
+    Column(Modifier.width(104.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(104.dp, 72.dp)
+                .border(2.dp, Color.White.copy(alpha = if (selected) 1f else 0.25f), iosCorner(16.dp))
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.foundation.text.BasicText(
+                "12", style = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 40.sp, fontFamily = family),
+            )
+        }
+        Text(file.name, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1)
     }
 }
 
