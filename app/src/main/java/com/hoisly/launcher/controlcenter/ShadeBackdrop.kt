@@ -337,7 +337,10 @@ object ShadeBackdrop {
         override fun run() {
             val svc = liveService ?: return
             if (!liveActive) return
-            capture(svc, retriesLeft = 0)
+            // Saat panel masih bergerak (swipe/animasi) jangan ambil gambar baru: itu sumber patah-patah.
+            val e = shadeExpansion()
+            val resting = e > 0.5f && kotlin.math.abs(e - Math.round(e)) < 0.02f
+            if (resting) capture(svc, retriesLeft = 0)
             main.postDelayed(this, LIVE_INTERVAL_MS)
         }
     }

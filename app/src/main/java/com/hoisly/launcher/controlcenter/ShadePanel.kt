@@ -1,6 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
-import com.kyant.backdrop.backdrops.layerBackdrop
+import io.github.itshedimisawi.vitro.glassBackdrop
 import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.ui.layout.boundsInRoot
@@ -305,9 +305,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         val pageHeightPx = with(LocalDensity.current) { maxHeight.toPx() }.coerceAtLeast(1f)
         pageHeightHolder[0] = pageHeightPx
         pageLag.travelPx = pageHeightPx * 0.9f
-        val kyantBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
+        val vitroBackdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
         CompositionLocalProvider(
-            LocalCcKyant provides kyantBackdrop,
+            LocalCcVitro provides vitroBackdrop,
             LocalUnit provides unit,
             LocalPalette provides tonePalette,
             LocalPanelRadius provides ccPrefs.panelCornerRadius,
@@ -344,8 +344,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
             Box(Modifier.fillMaxSize()) {
                 val standInImage by ShadeBackdrop.standIn.collectAsState()
-                // Semua lapisan latar di bawah ini adalah yang dibiaskan kaca Kyant.
-                Box(Modifier.fillMaxSize().layerBackdrop(kyantBackdrop)) {
+                // Semua lapisan latar di bawah ini adalah yang dibiaskan kaca Vitro.
+                Box(Modifier.fillMaxSize().glassBackdrop(vitroBackdrop)) {
                 // The blur is drawn by Hoisly itself: a live picture of whatever app is behind the shade, blurred with a
                 // CPU blur (ShadeBackdrop.backdrop). It never depends on RenderEffect, Android's window blur, the "disable window blur" developer option,
                 // battery saver or a vendor ROM. 0% = fully clear (the real app shows through); 100% = very strong frost.
