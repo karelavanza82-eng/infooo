@@ -5,7 +5,9 @@ import com.hoisly.launcher.ui.glass.glass as hoislyGlass
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.composed
-import io.github.itshedimisawi.vitro.glassEffect
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
 
 import android.app.NotificationManager
 import android.media.session.PlaybackState
@@ -129,30 +131,28 @@ fun Modifier.glass(
     // refraction. Blur follows the global glass-blur setting. Nothing of our own is layered on top.
     // An ACTIVE white tile stays solid white; every other tile uses the default Hoisly tone (no extra veil of our own).
     val active = isActiveWhite(fill)
-    // Liquid glass Vitro: dipakai di dalam Control Center (backdrop disediakan ShadePanel).
-    val vitro = LocalCcVitro.current
+    // Liquid glass Kyant: dipakai di dalam Control Center (backdrop disediakan ShadePanel).
+    val kyant = LocalCcKyant.current
     val corner = when (shape) {
         is androidx.compose.foundation.shape.CornerBasedShape -> shape
         is com.hoisly.launcher.ui.shape.ContinuousRoundedShape -> shape.toCornerBased()
         else -> null
     }
-    if (vitro != null && corner != null) {
+    if (kyant != null && corner != null) {
         val tint = when {
             active -> Color.White.copy(alpha = 0.92f)
-            fill == G.fill -> Color.White.copy(alpha = 0.10f)
-            fill == G.fillDeep -> Color.White.copy(alpha = 0.16f)
+            fill == G.fill -> Color.White.copy(alpha = 0.14f)
+            fill == G.fillDeep -> Color.White.copy(alpha = 0.18f)
             else -> fill
         }
-        return@composed Modifier.glassEffect(
-            backdrop = vitro,
-            glass = io.github.itshedimisawi.vitro.Glass.Regular.copy(
-                appearance = io.github.itshedimisawi.vitro.GlassAppearance.Dark,
-                tint = tint,
-                shadowRadius = 10.dp,
-                shadowOffset = 3.dp,
-                shadowOpacity = 0.10f,
-            ),
-            shape = corner,
+        // Ringan: tanpa blur per tile (latar sudah diblur sekali), tanpa bayangan, hanya lensa + garis tepi.
+        return@composed Modifier.drawBackdrop(
+            backdrop = kyant,
+            shape = { corner },
+            effects = { lens(12.dp.toPx(), 20.dp.toPx()) },
+            highlight = { Highlight.Plain },
+            shadow = null,
+            onDrawSurface = { drawRect(tint) },
         )
     }
     // Highlighted rows inside a zoomed tile (translucent white) keep their tint, so "on" stays visible.
@@ -203,8 +203,8 @@ fun Modifier.glassShine(shape: Shape, strength: Float = 1f): Modifier = this
 /** True inside the Control Center shade: surfaces are frosted (no Liquid lens, no wallpaper sampling). */
 val LocalCcFrost = staticCompositionLocalOf { false }
 
-/** Latar yang dibiaskan kaca Vitro; null = di luar Control Center (pakai kaca Hoisly biasa). */
-val LocalCcVitro = staticCompositionLocalOf<io.github.itshedimisawi.vitro.GlassBackdrop?> { null }
+/** Latar yang dibiaskan kaca Kyant; null = di luar Control Center (pakai kaca Hoisly biasa). */
+val LocalCcKyant = staticCompositionLocalOf<com.kyant.backdrop.Backdrop?> { null }
 
 /** The grey glass of the shade is near-black over the blur, like the reference; other fills pass through. */
 internal fun frostFill(fill: Color): Color = when (fill) {
