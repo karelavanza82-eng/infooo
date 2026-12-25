@@ -86,12 +86,6 @@ class LiquidGlassPanelDrawable(private val density: Float) : Drawable() {
             fill.color = imageScrim
         } else fill.color = fillColor
         canvas.drawPath(path, fill)
-        canvas.drawPath(path, sheen)
-        rim.strokeWidth = 1f * density
-        canvas.save()
-        canvas.clipPath(path)
-        canvas.drawPath(rimPath, rim)
-        canvas.restore()
     }
 
     override fun setAlpha(alpha: Int) { fill.alpha = alpha }

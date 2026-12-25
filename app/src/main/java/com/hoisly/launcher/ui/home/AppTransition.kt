@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.home
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
@@ -227,7 +228,8 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
     // Live open: the accessibility overlay draws the card above the already starting app; Home draws nothing.
     if (live && transition?.phase == AppTransitionPhase.Opening) return
     // Draw-only canvas without pointer handlers: touches reach the launcher underneath at all times.
-    Canvas(Modifier.fillMaxSize().onGloballyPositioned { canvasOrigin = it.positionInWindow() }) {
+    // graphicsLayer: animasi punya lapisan sendiri, jadi Home tidak digambar ulang tiap frame.
+    Canvas(Modifier.fillMaxSize().onGloballyPositioned { canvasOrigin = it.positionInWindow() }.graphicsLayer { }) {
         if (out != null) drawHoislySignature(out.bounds, out.icon, out.color, outProgress.value, canvasOrigin, 0f, out.snapshot)
         if (transition != null) {
             if (transition.phase == AppTransitionPhase.Closing) {

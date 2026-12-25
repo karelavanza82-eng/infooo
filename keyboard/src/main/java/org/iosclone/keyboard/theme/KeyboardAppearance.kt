@@ -116,8 +116,6 @@ class AppearanceStore(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("ios_keyboard_prefs", Context.MODE_PRIVATE)
 
-    private fun follows() = prefs.getBoolean(GlobalGlass.KEY_FOLLOW, true)
-
     fun load(): AppearanceConfig = AppearanceConfig(
         customEnabled = prefs.getBoolean("appearance_custom", false),
         preset = runCatching { ThemePreset.valueOf(prefs.getString("appearance_preset", "STOCK")!!) }
@@ -126,21 +124,18 @@ class AppearanceStore(context: Context) {
         keyTintStrength = prefs.getFloat("appearance_key_tint_strength", 0.35f),
         panelTint = prefs.getInt("appearance_panel_tint", 0xFF5AC8FA.toInt()),
         panelTintStrength = prefs.getFloat("appearance_panel_tint_strength", 0.25f),
-        glassKeys = prefs.getBoolean("appearance_glass_keys", true),
+        glassKeys = false,
         perKey = AppearanceConfig.parsePerKey(prefs.getString("appearance_per_key", null)),
-        glassBackground = if (follows()) GlobalGlass.glassOn(appContext) else prefs.getBoolean("glass_background", false),
+        glassBackground = false, // liquid glass keyboard dihapus: selalu solid
         glassTint = prefs.getInt("glass_tint", 0),
         glassTintStrength = prefs.getFloat("glass_tint_strength", 0.25f),
         glassTransparency = prefs.getFloat("glass_transparency", 0.45f),
-        glassBlur = if (follows()) GlobalGlass.blurStrength(appContext) > 0.01f else prefs.getBoolean("glass_blur", true),
+        glassBlur = false,
         colorsLight = ThemeElements.parse(prefs.getString("appearance_colors_light", null)),
         colorsDark = ThemeElements.parse(prefs.getString("appearance_colors_dark", null)),
         dynamicKey = dynamicColor(appContext, "system_accent1_500"),
         dynamicPanel = dynamicColor(appContext, "system_accent2_500")
-    ).let {
-        if (!prefs.getBoolean("liquid_glass", false)) it
-        else it.copy(liquidGlass = true, glassBackground = true, glassBlur = true, glassTransparency = 0.85f)
-    }
+    )
 
     private val appContext = context.applicationContext ?: context
 

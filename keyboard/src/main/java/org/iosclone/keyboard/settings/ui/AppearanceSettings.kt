@@ -244,41 +244,6 @@ fun KeyboardStyleSection(prefs: KeyboardPreferences, config: AppearanceConfig, o
     androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
     IOSGroupedCard {
         IOSSettingsToggleRow(
-            title = "Liquid Glass",
-            subtitle = if (config.glassBackground) "See-through, blurred glass like iOS 26" else "Off: solid keyboard background",
-            checked = config.glassBackground,
-            onCheckedChange = { onChange(config.copy(glassBackground = it)) },
-            showDivider = true
-        )
-        if (config.glassBackground) {
-            IOSSettingsSliderRow(
-                title = "Glass Transparency",
-                value = config.glassTransparency * 100f,
-                valueRange = 0f..100f,
-                onValueChange = { onChange(config.copy(glassTransparency = it / 100f)) },
-                valueDisplay = "${(config.glassTransparency * 100).toInt()}%"
-            )
-            Text("Glass Tint", fontSize = 13.sp, color = IOSLightTextSecondary, modifier = Modifier.padding(start = 16.dp, top = 6.dp))
-            ColorSwatches(config.glassTint.takeIf { it != 0 }, allowNone = true) { c -> onChange(config.copy(glassTint = c ?: 0)) }
-            if (config.glassTint != 0) {
-                IOSSettingsSliderRow(
-                    title = "Tint Strength",
-                    value = config.glassTintStrength * 100f,
-                    valueRange = 5f..90f,
-                    onValueChange = { onChange(config.copy(glassTintStrength = it / 100f)) },
-                    valueDisplay = "${(config.glassTintStrength * 100).toInt()}%"
-                )
-            }
-            IOSSettingsToggleRow(
-                title = "Blur Behind Keyboard",
-                subtitle = if (android.os.Build.VERSION.SDK_INT >= 31) "Frosts the app behind the glass (Android 12+). Turn off to save a little battery."
-                else "Needs Android 12 or newer; the glass stays frosted instead",
-                checked = config.glassBlur,
-                onCheckedChange = { onChange(config.copy(glassBlur = it)) }
-            )
-            if (config.glassBlur) BlurStatusLine()
-        }
-        IOSSettingsToggleRow(
             title = "Custom Look",
             subtitle = if (config.customEnabled) "Themes, tints and per-key styles are on"
             else "Off: the keyboard looks exactly like iOS",
@@ -309,12 +274,6 @@ fun KeyboardStyleSection(prefs: KeyboardPreferences, config: AppearanceConfig, o
                     valueDisplay = "${(config.panelTintStrength * 100).toInt()}%"
                 )
             }
-            IOSSettingsToggleRow(
-                title = "Liquid Glass Keys",
-                subtitle = "Glossy sheen and light rim on every key",
-                checked = config.glassKeys,
-                onCheckedChange = { onChange(config.copy(glassKeys = it)) }
-            )
             IOSSettingsActionRow(
                 title = "Customize Individual Keys",
                 subtitle = "Tint, label colour or your own PNG on any key",

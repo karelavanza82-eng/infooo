@@ -525,7 +525,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     )
     CompositionLocalProvider(
         LocalGlassSource provides lockGlassSource,
-        LocalClockMaterial provides ClockMaterial(prefs.clockLiquid, prefs.clockGlassBlur, prefs.clockGlassClarity),
         LocalGlassStyle provides lockGlassStyle,
     ) {
         BoxWithConstraints(
@@ -643,7 +642,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val blurredPin by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, behindPin) {
                 value = behindPin?.let { withContext(Dispatchers.Default) { blurForGlass(it) } }
             }
-            if (showPinGate && behindPin != null) {
+            val pinBackdrop by remember { derivedStateOf { pinAway.value > 0.001f } }
+            if ((showPinGate || pinBackdrop) && behindPin != null) {
                 androidx.compose.foundation.Image(
                     behindPin, null, Modifier.fillMaxSize(),
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
@@ -662,11 +662,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 targetState = aodActive,
                 animationSpec = tween(durationMillis = 120),
                 label = "hoisly-aod-transition",
-                modifier = Modifier.graphicsLayer {
-                    val p = pinAway.value
-                    translationY = -size.height * p
-                    alpha = 1f - p * p
-                }.hoislyEditGestures(
+                modifier = Modifier.hoislyEditGestures(
                     editMode && !colorPanelOpen && galleryIndex < 0, { slotRects }, { clockBounds },
                     { step -> changeHoislyWallpaper(context, wallScope, step) },
                     { top -> wantTop = top; widgetStore.edit().putBoolean("top", top).apply() },
@@ -757,7 +753,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val cornerPx = (lift * 1.4f).coerceIn(0f, with(LocalDensity.current) { 48.dp.toPx() })
             val sheetShape = remember(cornerPx) { liftedSheetShape(cornerPx) }
             // Behind the sheet: the real wallpaper, as-is (no blur, no dimming), so the revealed area follows it live.
-            Box(Modifier.fillMaxSize().lockEdgeLens(lift, cornerPx).recordInto(wallShot).background(Color.Black)) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (current != null) 1f - pinAway.value else 1f }.lockEdgeLens(lift, cornerPx).recordInto(wallShot).background(Color.Black)) {
                 if (current != null) {
                     Image(
                         current, null,
@@ -776,7 +772,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // bottom edge) is dimmed, by 25%. The sheet itself (widgets, notifications, buttons, glass) is cut out of the
             // dim, so it stays fully bright.
             Box(
-                Modifier.fillMaxSize().drawBehind {
+                Modifier.fillMaxSize().graphicsLayer { alpha = 1f - pinAway.value }.drawBehind {
                     val pulled = maxOf(dragDistance, settle.value)
                     if (pulled <= 0f) return@drawBehind
                     val k = (pulled / (unlockThresholdPx * 0.5f)).coerceIn(0f, 1f)
@@ -828,7 +824,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer {
-                        translationY = -lift
+                        val away = pinAway.value
+                        translationY = -(lift + (size.height - lift) * away)
+                        alpha = 1f - away * away
                         shape = sheetShape
                         clip = true
                         // Unlock exit: ONE fade + shrink for the whole sheet, so the clock, date, notifications and the
@@ -837,7 +835,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         if (fx != null && settle.value <= unlockThresholdPx) {
                             scaleX = fx.contentScale
                             scaleY = fx.contentScale
-                            alpha = fx.contentAlpha
+                            alpha = fx.contentAlpha * (1f - away * away)
                         }
                     }
                     .recordInto(sheetShot)
@@ -1263,10 +1261,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             if (editMode && colorPanelOpen) {
                 // The clock editor: "Font & Color" on frosted glass (fonts as "12", thickness, colours, dark / light).
                 LockClockFontColorPanel(
-                    material = ClockMaterial(prefs.clockLiquid, prefs.clockGlassBlur, prefs.clockGlassClarity),
-                    onMaterial = { m ->
-                        LockScreenPreferences.update(context) { it.copy(clockLiquid = m.glass, clockGlassBlur = m.blur, clockGlassClarity = m.clarity) }
-                    },
                     font = prefs.clockFont,
                     onFont = { f -> LockScreenPreferences.update(context) { it.copy(clockFont = f) } },
                     weight = clockWeight,

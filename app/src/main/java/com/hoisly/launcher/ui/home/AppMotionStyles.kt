@@ -1,7 +1,7 @@
 package com.hoisly.launcher.ui.home
 
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.asAndroidPath
 import android.graphics.BitmapShader
 import android.graphics.Paint as AndroidPaint
 import android.graphics.RectF
@@ -186,6 +186,13 @@ internal fun smoothStep(x: Float): Float {
 private object FlagshipScratch {
     val rect = RectF()
     val path = Path()
+    val matrix = android.graphics.Matrix()
+    private val shaders = object : LinkedHashMap<android.graphics.Bitmap, BitmapShader>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<android.graphics.Bitmap, BitmapShader>?) = size > 6
+    }
+    /** Satu shader per gambar: tidak ada objek baru di tiap frame. */
+    fun shader(b: android.graphics.Bitmap): BitmapShader =
+        shaders[b] ?: BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { shaders[b] = it }
     val paint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG or AndroidPaint.FILTER_BITMAP_FLAG)
 }
 
@@ -201,7 +208,7 @@ internal fun DrawScope.drawBitmapRounded(img: ImageBitmap, left: Float, top: Flo
     val bh = img.height.toFloat()
     val sx = w / bw
     val sy = h / bh
-    k.paint.shader = BitmapShader(img.asAndroidBitmap(), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    k.paint.shader = k.shader(img.asAndroidBitmap()).apply { setLocalMatrix(null) }
     k.paint.alpha = (alpha.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
     k.rect.set(0f, 0f, bw, bh)
     val saved = nc.save()
@@ -210,6 +217,20 @@ internal fun DrawScope.drawBitmapRounded(img: ImageBitmap, left: Float, top: Flo
     // The corner radius is given in the bitmap's own space so that it is round after the scale.
     nc.drawRoundRect(k.rect, corner / sx, corner / sy, k.paint)
     nc.restoreToCount(saved)
+    k.paint.shader = null
+}
+
+/** Mengisi [shape] langsung dengan gambar (pengganti clip, lebih ringan untuk GPU). */
+private fun DrawScope.fillShape(img: ImageBitmap, shape: Path, left: Float, top: Float, w: Float, h: Float, alpha: Float) {
+    if (alpha <= 0f || img.width <= 0 || img.height <= 0) return
+    val k = FlagshipScratch
+    val shader = k.shader(img.asAndroidBitmap())
+    k.matrix.setScale(w / img.width, h / img.height)
+    k.matrix.postTranslate(left, top)
+    shader.setLocalMatrix(k.matrix)
+    k.paint.shader = shader
+    k.paint.alpha = (alpha.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+    drawContext.canvas.nativeCanvas.drawPath(shape.asAndroidPath(), k.paint)
     k.paint.shader = null
 }
 
@@ -321,23 +342,15 @@ private fun DrawScope.drawFlagship(
     }
 
     rotate(turn, Offset(left + w / 2f, top + h / 2f)) {
-        clipPath(shape) {
-            drawRect(color, Offset(left - w * 0.05f, top), Size(w * 1.1f, h))
-            if (snapshot != null) {
-                val a = AppMotion.flagshipPreviewAlpha(q)
-                if (a > 0f) drawBitmapRounded(snapshot, left, top, w, h, 0f, a)
-            }
-            // Splash logo in the middle of the card, visible for the whole load.
-            if (icon != null) {
-                val logoAlpha = (1f - AppMotion.flagshipIconAlpha(q)) *
-                    (if (snapshot != null) 1f - AppMotion.flagshipPreviewAlpha(q) else 1f)
-                val side = w * 0.24f
-                drawBitmapRounded(icon, left + (w - side) / 2f, top + h * 0.44f - side / 2f, side, side, side * 0.2237f, logoAlpha)
-            }
-            if (icon != null) {
-                val a = AppMotion.flagshipIconAlpha(q)
-                if (a > 0f) drawBitmapRounded(icon, left, top, w, h, 0f, a)
-            }
+        drawPath(shape, color)
+        if (snapshot != null) fillShape(snapshot, shape, left, top, w, h, AppMotion.flagshipPreviewAlpha(q))
+        // Splash logo in the middle of the card, visible for the whole load.
+        if (icon != null) {
+            val logoAlpha = (1f - AppMotion.flagshipIconAlpha(q)) *
+                (if (snapshot != null) 1f - AppMotion.flagshipPreviewAlpha(q) else 1f)
+            val side = w * 0.24f
+            drawBitmapRounded(icon, left + (w - side) / 2f, top + h * 0.44f - side / 2f, side, side, side * 0.2237f, logoAlpha)
+            fillShape(icon, shape, left, top, w, h, AppMotion.flagshipIconAlpha(q))
         }
     }
 }

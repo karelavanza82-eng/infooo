@@ -114,11 +114,10 @@ fun GlassClock(
     /** 0 = tinggi penuh .. 1 = paling pendek. Lebar tidak berubah (dipakai saat notifikasi digeser). */
     squash: () -> Float = { 0f },
 ) {
-    // Mode Solid / Liquid Glass dari editor jam lockscreen.
-    val material = LocalClockMaterial.current
-    val materialColor = if (solid.isSpecified && solid != Color.Black) solid else tint
-    if (material != null && !aod && !(!material.glass && materialColor == Hoisly3Layout.SILVER)) {
-        HoislyMaterialClock(text, material, materialColor, modifier, fontRes, weight, stretch, lite, squash)
+    // Jam lockscreen hanya warna solid (liquid glass dihapus). AOD tetap memakai gambarnya sendiri.
+    if (!aod) {
+        val color = if (solid.isSpecified && solid != Color.Black) solid else if (solid == Color.Black) Color.Black else tint
+        HoislySolidClock(text, color.copy(alpha = 1f), modifier, fontRes, weight, stretch, squash)
         return
     }
     // v190: jam Hoisly digambar persis oleh kode jam versi "fixed" (folder fixedclock).

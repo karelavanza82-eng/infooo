@@ -114,9 +114,6 @@ internal fun LockClockFontColorPanel(
     compact: Boolean = false,
     /** null = tombol kecilkan jam disembunyikan. */
     onCompact: (() -> Unit)? = null,
-    /** null = pilihan Solid / Liquid Glass disembunyikan. */
-    material: ClockMaterial? = null,
-    onMaterial: (ClockMaterial) -> Unit = {},
 ) {
     val context = LocalContext.current
     val white = Color.White
@@ -181,34 +178,6 @@ internal fun LockClockFontColorPanel(
                         onValueChange = onGapChange, onValueChangeFinished = onGapDone, onValueChangeCancelled = onGapDone,
                         color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
                     )
-                }
-            }
-            if (material != null) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(false to "Solid", true to "Liquid Glass").forEach { (glass, label) ->
-                        Box(
-                            Modifier.weight(1f).height(38.dp).clip(CircleShape)
-                                .background(white.copy(alpha = if (material.glass == glass) 0.30f else 0.10f))
-                                .clickable { onMaterial(material.copy(glass = glass)) },
-                            contentAlignment = Alignment.Center,
-                        ) { Text(label, color = white, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
-                    }
-                }
-                if (material.glass) {
-                    Column(Modifier.fillMaxWidth()) {
-                        Text("Blur: ${(material.blur * 100).toInt()}%", color = white, fontSize = 13.sp)
-                        IosSlider(
-                            value = material.blur, valueRange = 0f..1f,
-                            onValueChange = { onMaterial(material.copy(blur = it)) },
-                            color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
-                        )
-                        Text("Transparan: ${(material.clarity * 100).toInt()}%", color = white, fontSize = 13.sp)
-                        IosSlider(
-                            value = material.clarity, valueRange = 0f..1f,
-                            onValueChange = { onMaterial(material.copy(clarity = it)) },
-                            color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
-                        )
-                    }
                 }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

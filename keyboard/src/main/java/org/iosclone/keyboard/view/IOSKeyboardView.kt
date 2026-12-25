@@ -203,7 +203,6 @@ class IOSKeyboardView @JvmOverloads constructor(
     // Paints
     private val keyBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val keyShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val glassPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -218,7 +217,6 @@ class IOSKeyboardView @JvmOverloads constructor(
     // Caches
     private val iconCache = HashMap<String, Drawable>()
     private val iconTints = HashMap<String, Int>()
-    private val glassShaders = HashMap<Long, Pair<Shader, Shader>>()
     private val imageShaders = HashMap<String, Pair<String, BitmapShader>>()
 
     // Popups (magnifier is drawn by the overlay above the prediction bar)
@@ -330,7 +328,6 @@ class IOSKeyboardView @JvmOverloads constructor(
     fun applyTheme(theme: ThemeColors) {
         currentTheme = theme
         iconTints.clear()
-        glassShaders.clear()
         invalidate()
     }
 
@@ -384,7 +381,6 @@ class IOSKeyboardView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        glassShaders.clear()
         imageShaders.clear()
         layout?.let {
             it.rowGapDp = rowGapDp()
@@ -501,7 +497,7 @@ class IOSKeyboardView @JvmOverloads constructor(
             else -> t.keyBackground
         }
         if (style?.tint != null && !blueReturn) {
-            val a = ColorMath.alpha(surface).coerceAtMost(if (style.glass) 0xE0 else 0xFF)
+            val a = ColorMath.alpha(surface).coerceAtMost(0xFF)
             surface = ColorMath.withAlpha(ColorMath.mix(surface, style.tint, style.tintStrength + if (pressed) 0.15f else 0f), a)
         }
         keyBgPaint.color = surface
@@ -513,10 +509,6 @@ class IOSKeyboardView @JvmOverloads constructor(
             imagePaint.alpha = if (pressed) 170 else 255
             canvas.drawRoundRect(b, radius, radius, imagePaint)
         } }
-
-        // Liquid Glass sheen + rim on tinted / image keys
-        val glass = (t.glassKeys && (!appearance.isStock || appearance.liquidGlass)) || (style != null && style.glass && (style.tint != null || style.imagePath != null))
-        if (glass) drawGlass(canvas, b, radius, d)
 
         if (previewMode && highlightedKeyId != null && highlightedKeyId == KeyIds.idFor(key)) {
             highlightPaint.color = t.accentBlue
@@ -591,25 +583,6 @@ class IOSKeyboardView @JvmOverloads constructor(
         }
     }
 
-    private fun drawGlass(canvas: Canvas, b: RectF, radius: Float, d: Float) {
-        val cacheKey = (b.top.toLong() shl 32) or (b.bottom.toLong() and 0xffffffffL)
-        val (sheen, rim) = glassShaders.getOrPut(cacheKey) {
-            Pair(
-                LinearGradient(0f, b.top, 0f, b.bottom,
-                    intArrayOf(0x66FFFFFF, 0x14FFFFFF, 0x00FFFFFF, 0x0F000000),
-                    floatArrayOf(0f, 0.45f, 0.7f, 1f), Shader.TileMode.CLAMP),
-                LinearGradient(0f, b.top, 0f, b.bottom,
-                    intArrayOf(0xCCFFFFFF.toInt(), 0x33FFFFFF, 0x59FFFFFF),
-                    floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-            )
-        }
-        glassPaint.shader = sheen
-        canvas.drawRoundRect(b, radius, radius, glassPaint)
-        rimPaint.shader = rim
-        rimPaint.strokeWidth = 1f * d
-        tmpRect.set(b); tmpRect.inset(0.5f * d, 0.5f * d)
-        canvas.drawRoundRect(tmpRect, radius, radius, rimPaint)
-    }
 
     private fun imageShaderFor(key: KeyDefinition, path: String): BitmapShader? {
         val b = key.bounds
