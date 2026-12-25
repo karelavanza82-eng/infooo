@@ -86,6 +86,10 @@ data class LockScreenPreferences(
     val clockWidget: String = LOCK_CLOCK_WIDGET_AUTO,
     /** glass (Liquid Fake preset: see-through frosted digits) or silver (polished silver digits). */
     val clockLook: String = "glass",
+    /** Mode jam: false = solid, true = Hoisly Liquid Glass. */
+    val clockLiquid: Boolean = false,
+    val clockGlassBlur: Float = 0.45f,
+    val clockGlassClarity: Float = 0.65f,
     /** Jam kecil, menyatu dengan tanggal. */
     val clockCompact: Boolean = false,
     /**
@@ -267,6 +271,9 @@ data class LockScreenPreferences(
                 lockWidgetKind = p.getString(KEY_WIDGET_KIND, d.lockWidgetKind) ?: d.lockWidgetKind,
                 clockWidget = p.getString(KEY_CLOCK_WIDGET, d.clockWidget) ?: d.clockWidget,
                 clockLook = p.getString(KEY_CLOCK_LOOK, d.clockLook) ?: d.clockLook,
+                clockLiquid = p.getBoolean("clock_liquid", d.clockLiquid),
+                clockGlassBlur = p.getFloat("clock_glass_blur", d.clockGlassBlur).coerceIn(0f, 1f),
+                clockGlassClarity = p.getFloat("clock_glass_clarity", d.clockGlassClarity).coerceIn(0f, 1f),
                 clockCompact = p.getBoolean("clock_compact", false),
                 altClockStretchX = p.getFloat(KEY_ALT_STRETCH_X, d.altClockStretchX),
                 altClockStretchY = p.getFloat(KEY_ALT_STRETCH_Y, d.altClockStretchY),
@@ -352,6 +359,9 @@ data class LockScreenPreferences(
                 .putString(KEY_WIDGET_KIND, n.lockWidgetKind)
                 .putString(KEY_CLOCK_WIDGET, n.clockWidget)
                 .putString(KEY_CLOCK_LOOK, n.clockLook)
+                .putBoolean("clock_liquid", n.clockLiquid)
+                .putFloat("clock_glass_blur", n.clockGlassBlur)
+                .putFloat("clock_glass_clarity", n.clockGlassClarity)
                 .putBoolean("clock_compact", n.clockCompact)
                 .putFloat(KEY_ALT_STRETCH_X, n.altClockStretchX)
                 .putFloat(KEY_ALT_STRETCH_Y, n.altClockStretchY)

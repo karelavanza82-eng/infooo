@@ -114,6 +114,13 @@ fun GlassClock(
     /** 0 = tinggi penuh .. 1 = paling pendek. Lebar tidak berubah (dipakai saat notifikasi digeser). */
     squash: () -> Float = { 0f },
 ) {
+    // Mode Solid / Liquid Glass dari editor jam lockscreen.
+    val material = LocalClockMaterial.current
+    val materialColor = if (solid.isSpecified && solid != Color.Black) solid else tint
+    if (material != null && !aod && !(!material.glass && materialColor == Hoisly3Layout.SILVER)) {
+        HoislyMaterialClock(text, material, materialColor, modifier, fontRes, weight, stretch, lite, squash)
+        return
+    }
     // v190: jam Hoisly digambar persis oleh kode jam versi "fixed" (folder fixedclock).
     if (fontRes == R.font.hoisly_lock_clock && !solid.isSpecified) {
         com.hoisly.launcher.lockscreen.fixedclock.FixedGlassClock(
@@ -597,7 +604,7 @@ private fun prismalGlyphEffect(mask: Bitmap, amount: Float, dispersion: Float, s
 }
 
 @Composable
-private fun rememberClockTypeface(fontRes: Int): android.graphics.Typeface {
+internal fun rememberClockTypeface(fontRes: Int): android.graphics.Typeface {
     val context = LocalContext.current
     return remember(fontRes) {
         runCatching { ResourcesCompat.getFont(context, fontRes) }.getOrNull()
@@ -723,7 +730,7 @@ internal fun isUniformStrokeFont(fontRes: Int): Boolean =
     fontRes == R.font.lock_sf_ui || fontRes == R.font.ios_sf_bold
 
 /** Thickness of the horizontal strokes (px at 1000 px text size) of [typeface], measured on its hyphen. */
-private fun barThickness(typeface: android.graphics.Typeface): Float {
+internal fun barThickness(typeface: android.graphics.Typeface): Float {
     val paint = Paint().apply { this.typeface = typeface; textSize = 1000f }
     val r = android.graphics.Rect()
     paint.getTextBounds("-", 0, 1, r)

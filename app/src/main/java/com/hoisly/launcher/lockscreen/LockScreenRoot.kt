@@ -525,6 +525,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     )
     CompositionLocalProvider(
         LocalGlassSource provides lockGlassSource,
+        LocalClockMaterial provides ClockMaterial(prefs.clockLiquid, prefs.clockGlassBlur, prefs.clockGlassClarity),
         LocalGlassStyle provides lockGlassStyle,
     ) {
         BoxWithConstraints(
@@ -628,17 +629,33 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 },
         ) {
             // Isi lockscreen meluncur ke atas saat halaman PIN muncul, dan turun lagi saat dibatalkan.
+            // Android batal membuka kunci: kembali ke lockscreen.
+            val cancelledUnlock = LockUiBus.unlockCancelled.intValue
+            LaunchedEffect(cancelledUnlock) {
+                if (cancelledUnlock > 0 && showPinGate && pinSetup == null) { showPinGate = false; settle.snapTo(0f) }
+            }
             val pinAway = animateFloatAsState(
                 if (showPinGate) 1f else 0f,
-                tween(330, easing = androidx.compose.animation.core.Easing { x ->
-                    // Kurva luncur diukur dari video: tiap 33 ms.
-                    val curve = floatArrayOf(0f, .13f, .35f, .575f, .74f, .85f, .927f, .957f, .97f, .985f, 1f)
-                    val at = x.coerceIn(0f, 1f) * (curve.size - 1)
-                    val i = at.toInt().coerceAtMost(curve.size - 2)
-                    curve[i] + (curve[i + 1] - curve[i]) * (at - i)
-                }),
+                tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing),
                 label = "pin-away",
             )
+            val behindPin = wallpaper
+            val blurredPin by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, behindPin) {
+                value = behindPin?.let { withContext(Dispatchers.Default) { blurForGlass(it) } }
+            }
+            if (showPinGate && behindPin != null) {
+                androidx.compose.foundation.Image(
+                    behindPin, null, Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                )
+                blurredPin?.let { soft ->
+                    androidx.compose.foundation.Image(
+                        soft, null, Modifier.fillMaxSize().graphicsLayer { alpha = pinAway.value },
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    )
+                }
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = pinAway.value }.background(Color.Black.copy(alpha = .18f)))
+            }
             val lockVisible by remember { derivedStateOf { !showPinGate || pinAway.value < 0.999f } }
             if (lockVisible) {
             Crossfade(
@@ -1246,6 +1263,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             if (editMode && colorPanelOpen) {
                 // The clock editor: "Font & Color" on frosted glass (fonts as "12", thickness, colours, dark / light).
                 LockClockFontColorPanel(
+                    material = ClockMaterial(prefs.clockLiquid, prefs.clockGlassBlur, prefs.clockGlassClarity),
+                    onMaterial = { m ->
+                        LockScreenPreferences.update(context) { it.copy(clockLiquid = m.glass, clockGlassBlur = m.blur, clockGlassClarity = m.clarity) }
+                    },
                     font = prefs.clockFont,
                     onFont = { f -> LockScreenPreferences.update(context) { it.copy(clockFont = f) } },
                     weight = clockWeight,
@@ -1298,7 +1319,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     // Keep the PIN canvas crisp; glass controls may sample their own backdrop,
                     // but the full-screen wallpaper must not inherit the notification blur.
                     wallpaper = wallpaper,
-                    onAuthenticated = { showPinGate = false; if (pinSetup != null) onPinSetupDone() else actions.unlock() },
+                    // Setelah PIN benar, showPinGate TETAP true: kalau dimatikan, isi lockscreen turun lagi.
+                    onAuthenticated = { if (pinSetup != null) { showPinGate = false; onPinSetupDone() } else actions.unlock() },
                     onDismiss = { showPinGate = false; scope.launch { settle.snapTo(0f) }; if (pinSetup != null) onPinSetupDone() },
                     setup = pinSetup,
                 )

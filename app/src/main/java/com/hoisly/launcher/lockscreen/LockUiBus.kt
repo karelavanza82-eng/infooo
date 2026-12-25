@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * Strip tipis di bawah ikon statusbar memakai dua nilai ini supaya ikut naik dan menghilang bersama jam.
  */
 object LockUiBus {
+    /** Naik setiap kali Android membatalkan / gagal membuka kunci. */
+    val unlockCancelled = androidx.compose.runtime.mutableIntStateOf(0)
     data class LockUi(val lift: Float = 0f, val exit: Float = 0f)
 
     val state = MutableStateFlow(LockUi())

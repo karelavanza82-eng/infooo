@@ -291,9 +291,11 @@ class LockScreenActivity : ComponentActivity() {
             override fun onDismissCancelled() {
                 // Stay on the Hoisly screen; Android keeps the device protected.
                 pendingApp = null
+                LockUiBus.unlockCancelled.intValue++
             }
 
             override fun onDismissError() {
+                LockUiBus.unlockCancelled.intValue++
                 Toast.makeText(this@LockScreenActivity, "Use Android's own lock screen to unlock", Toast.LENGTH_SHORT).show()
             }
         })

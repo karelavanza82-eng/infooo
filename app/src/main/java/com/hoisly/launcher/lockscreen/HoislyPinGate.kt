@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** What Settings asks the lock screen's passcode pad to do. */
 enum class PinSetupAction { Create, Change, Reset }
@@ -150,11 +152,17 @@ fun HoislyPinGate(
                     title = "Create Passcode"
                     reject("Passcodes don't match. Try again")
                 }
-            } else if (HoislyPinSecurity.verify(context, entered)) {
-                HoislyPinSecurity.markPasscodeEntered(context)
-                completeAuthentication()
             } else {
-                reject("Incorrect passcode. Please try again.")
+                val pin = entered
+                scope.launch {
+                    val ok = withContext(Dispatchers.Default) { HoislyPinSecurity.verify(context, pin) }
+                    // Sudah dihapus / diubah selagi dicek: abaikan hasilnya.
+                    if (entered != pin || authenticationStarted) return@launch
+                    if (ok) {
+                        HoislyPinSecurity.markPasscodeEntered(context)
+                        completeAuthentication()
+                    } else reject("Incorrect passcode. Please try again.")
+                }
             }
         }
     }
@@ -201,20 +209,10 @@ fun HoislyPinGate(
         val firstRow = h * 0.419f
         val unit = h / 852f
 
-        if (wallpaper != null) {
-            Image(
-                bitmap = wallpaper,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = keyframe(time.value, PinMotion.Fade) },
-                contentScale = ContentScale.Crop,
-            )
-        }
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = keyframe(time.value, PinMotion.Fade) }.background(Color.Black.copy(alpha = .18f)))
-
         Column(
             Modifier.fillMaxWidth().offset(y = h * 0.181f).graphicsLayer {
-                alpha = keyframe(time.value, PinMotion.Fade)
-                translationY = keyframe(time.value, PinMotion.Title) * unit.toPx()
+                alpha = PinMotion.appear(time.value, 300f)
+                translationY = 12f * (1f - alpha) * unit.toPx()
             },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -246,16 +244,10 @@ fun HoislyPinGate(
         )
         listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("0")).forEachIndexed { r, row ->
             Row(
-                Modifier.fillMaxWidth().offset(y = firstRow + pitchY * r - keySize / 2).graphicsLayer {
-                    val scale = keyframe(time.value, PinMotion.Scale)
-                    alpha = keyframe(time.value, PinMotion.Fade)
-                    translationY = keyframe(time.value, PinMotion.Rows[r]) * unit.toPx()
-                    scaleX = scale
-                    scaleY = scale
-                },
+                Modifier.fillMaxWidth().offset(y = firstRow + pitchY * r - keySize / 2),
                 horizontalArrangement = Arrangement.spacedBy(gapX, Alignment.CenterHorizontally),
             ) {
-                row.forEach { key ->
+                row.forEachIndexed { c, key ->
                     val interaction = remember { MutableInteractionSource() }
                     val pressed by interaction.collectIsPressedAsState()
                     val keyScale by animateFloatAsState(
@@ -264,7 +256,19 @@ fun HoislyPinGate(
                         label = "pin-key-$key",
                     )
                     Box(
-                        Modifier.size(keySize).scale(keyScale)
+                        Modifier.size(keySize)
+                            .graphicsLayer {
+                                // Mekar dari angka 5: mulai kecil dan merapat ke tengah, lalu menyebar ke tempatnya.
+                                val delay = PinMotion.keyDelay(r, c, row.size)
+                                val p = PinMotion.spread(time.value, delay)
+                                val column = if (row.size == 1) 0f else c - 1f
+                                alpha = PinMotion.appear(time.value, delay, 160f)
+                                translationX = -column * (keySize + gapX).toPx() * 0.6f * (1f - p)
+                                translationY = -(r - 1f) * pitchY.toPx() * 0.6f * (1f - p)
+                                scaleX = 0.4f + 0.6f * p
+                                scaleY = scaleX
+                            }
+                            .scale(keyScale)
                             .wallpaperGlass(CircleShape, tint = Color.White.copy(alpha = if (pressed) .45f else .20f), border = Color.White.copy(alpha = .45f))
                             .clickable(interactionSource = interaction, indication = null, enabled = !authenticationStarted) { press(key) },
                         contentAlignment = Alignment.Center,
@@ -284,7 +288,7 @@ fun HoislyPinGate(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(horizontal = 32.dp, vertical = 14.dp)
-                .graphicsLayer { alpha = keyframe(time.value, PinMotion.Fade) },
+                .graphicsLayer { alpha = PinMotion.appear(time.value, 340f) },
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
@@ -308,27 +312,27 @@ private fun openEmergencyDialer(context: Context) {
     }
 }
 
-/** Pasangan (milidetik sejak jari lepas, nilai); geser dalam dp pada layar setinggi 852 dp. */
+/**
+ * Animasi masuk keypad seperti video contoh: lockscreen naik, wallpaper memburam, lalu tombol muncul
+ * mulai dari angka 5 dan menyebar keluar. [t] dalam milidetik sejak halaman PIN dibuka.
+ */
 private object PinMotion {
-    private fun points(vararg v: Int) = v.map { it.toFloat() }.toFloatArray()
-    val Fade = floatArrayOf(180f, 0f, 231f, .4f, 264f, .65f, 297f, .85f, 330f, 1f)
-    val Scale = floatArrayOf(231f, 1.12f, 297f, 1.1f, 363f, 1.08f, 429f, 1.02f, 560f, 1f)
-    val Title = points(231, 68, 264, 42, 297, 24, 330, 15, 363, 9, 430, 4, 560, 0)
-    val Rows = listOf(
-        points(231, 55, 264, 30, 297, 13, 330, 0),
-        points(231, 60, 264, 38, 297, 22, 330, 11, 363, 7, 430, 0),
-        points(231, 60, 264, 42, 297, 31, 330, 18, 363, 16, 396, 12, 462, 4, 528, -2, 600, 0),
-        // Tombol 0: keluar dari atas, turun melewati posisinya, lalu naik pelan.
-        points(231, -45, 297, -28, 330, -14, 363, -2, 396, 7, 429, 12, 462, 14, 528, 16, 594, 9, 660, 5, 730, 0),
-    )
-}
-
-private fun keyframe(t: Float, p: FloatArray): Float {
-    if (t <= p[0]) return p[1]
-    var i = 2
-    while (i < p.size) {
-        if (t <= p[i]) return p[i - 1] + (p[i + 1] - p[i - 1]) * (t - p[i - 2]) / (p[i] - p[i - 2])
-        i += 2
+    /** 0 -> 1 mulai dari [delay], selama [duration], melambat di akhir. */
+    fun appear(t: Float, delay: Float, duration: Float = 240f): Float {
+        val left = 1f - ((t - delay) / duration).coerceIn(0f, 1f)
+        return 1f - left * left * left
     }
-    return p[p.size - 1]
+
+    /** 0 -> 1 dengan lewat sedikit di akhir, supaya membal. */
+    fun spread(t: Float, delay: Float): Float {
+        val x = ((t - delay) / 320f).coerceIn(0f, 1f) - 1f
+        return 1f + 2.4f * x * x * x + 1.4f * x * x
+    }
+
+    /** Angka 5 duluan, yang jauh menyusul. */
+    fun keyDelay(row: Int, column: Int, columns: Int): Float {
+        val x = if (columns == 1) 0f else column - 1f
+        val y = row - 1f
+        return 280f + kotlin.math.sqrt(x * x + y * y) * 40f
+    }
 }

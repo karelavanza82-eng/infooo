@@ -181,7 +181,7 @@ object UnlockMotion {
     // outwards: the middle icons make their 2nd bounce first, the outer and top ones follow.
     // Fit error against the tracked icons: 0.026 (log scale) = about 2.6 %, the v124 table was at 9.8 %.
     private const val KEY_DT = 1f / 30f
-    private val ROW_MID = floatArrayOf(3.6f, 2.0f, 1.285f, 0.994f, 0.881f, 0.830f, 0.826f, 0.842f, 0.877f, 0.912f, 0.947f, 0.976f, 0.997f, 1.012f, 1.020f, 1.016f, 1.009f, 1.003f, 1.0f, 1f, 1f)
+    private val ROW_MID = floatArrayOf(3.6f, 2.0f, 1.285f, 0.95f, 0.8f, 0.755f, 0.775f, 0.845f, 0.935f, 1.015f, 1.065f, 1.085f, 1.07f, 1.035f, 1.0f, 0.978f, 0.975f, 0.986f, 0.997f, 1.003f, 1.0f)
 
     // Per-icon start delay d (s) and time factor k (k > 1 plays the curve slower), fitted per screen row to the tracked icons.
     // Every start delay includes a 0.025 s start hold: the first visible frame keeps the 3.6x start state for about two refreshes, like
@@ -321,7 +321,7 @@ object UnlockMotion {
             // Opaque from the first visible frame (progress > 0). The reference shows the two or four big blurred icons in
             // the middle at full opacity; the old 50 ms fade made that frame faint or let it be skipped. Progress 0 itself
             // stays invisible: that is the hand-off state while the translucent lock screen is still on top.
-            alpha = if (progress > 0f) 1f else 0f,
+            alpha = if (progress > 0f) 1f else PREWARM_ALPHA,
             blurDp = HOME_BLUR_DP * smoother((scale - 1f) / 1.8f) * startBlurFactor(scale),
         )
     }
@@ -408,8 +408,11 @@ object UnlockMotion {
         }
     }
 
-    /** Longest time one frame may advance the Home half (about four 60 Hz frames). */
-    private const val MAX_FRAME_NS = 34_000_000L
+    /** Longest time one frame may advance the Home half (a little over one 60 Hz frame), so a dropped frame is not a jump. */
+    private const val MAX_FRAME_NS = 20_000_000L
+
+    /** Practically invisible, but the icons are still drawn (warmed up) while the lock screen covers them. */
+    private const val PREWARM_ALPHA = 0.004f
 
     /** Head start of the first frame (1 ms): just enough for progress > 0, so the start state is visible at once. */
     private const val FIRST_FRAME_NS = 1_000_000f
