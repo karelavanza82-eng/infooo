@@ -88,8 +88,9 @@ internal fun PresetCanvas(
     val live = liveSliders && page == 0
     if (live) {
         val stored = CcCustom.slots(androidx.compose.ui.platform.LocalContext.current)
-        if (CcCustom.editing || stored.isNotEmpty()) {
-            val available = preset.items.withIndex().filter { it.value.page == 0 }.mapNotNull { (i, item) ->
+        val extra = preset.items.indices.any { preset.items[it].page != 0 && slotTiles[it] != null }
+        if (CcCustom.editing || stored.isNotEmpty() || extra) {
+            val available = preset.items.withIndex().mapNotNull { (i, item) ->
                 when (item.kind) {
                     ItemKind.Connectivity -> "conn"
                     ItemKind.MediaWide, ItemKind.MediaCompact -> "media"
@@ -97,7 +98,7 @@ internal fun PresetCanvas(
                     ItemKind.Volume -> "vol"
                     ItemKind.Pill, ItemKind.Round -> slotTiles[i]?.takeIf { it in states }
                 }
-            }
+            }.distinct()
             // Same order as the stock layout, so entering edit mode barely moves anything.
             val order = listOf("conn", "media", "rotlock", "mirror", "bright", "vol", "dnd")
             val sorted = available.sortedBy { order.indexOf(it).let { n -> if (n < 0) order.size else n } }
@@ -186,26 +187,20 @@ internal fun IosPill(
     keepBox: Boolean = false,
 ) {
     val on = ui.active && !ui.stateless
-    val whiteBox = on && !keepBox
-    val text = if (whiteBox) G.ink else Color.White
+    // Capsules never turn white: only the round badge of the shortcut takes its colour.
+    val text = Color.White
     // The Focus pill: like the reference it only says "Focus" with a <> button; the applied preset's name is its small line.
     val focusState = if (ui.id == "dnd") LocalFocusPresets.current else null
     val sub = if (focusState != null) null
         else ui.detail ?: if (ui.stateless) null else if (ui.active) "On" else "Off"
-    GlassButton(modifier, RoundedCornerShape(50), if (whiteBox) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
+    GlassButton(modifier, RoundedCornerShape(50), G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
         Row(Modifier.fillMaxSize().padding(start = 10.u, end = 10.u), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(38.u).clip(CircleShape)
-                    .background(
-                        when {
-                            on && keepBox -> connAccent(ui.id)
-                            on -> tileAccent(ui.id).copy(alpha = 0.16f)
-                            else -> Color.White.copy(alpha = 0.16f)
-                        },
-                    ),
+                    .background(if (on) connAccent(ui.id) else Color.White.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(tileIcon(ui), null, tint = if (whiteBox) tileAccent(ui.id) else Color.White, modifier = Modifier.size(22.u))
+                Icon(tileIcon(ui), null, tint = Color.White, modifier = Modifier.size(22.u))
             }
             Column(Modifier.weight(1f).padding(start = 9.u), verticalArrangement = Arrangement.Center) {
                 Text(

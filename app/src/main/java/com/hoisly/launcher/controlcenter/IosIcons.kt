@@ -41,6 +41,36 @@ object IosIcons {
         close()
     }
 
+    private fun transport(name: String, block: PathBuilder.() -> Unit): ImageVector = icon(name) {
+        path(fill = ink, stroke = ink, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round, pathBuilder = block)
+    }
+
+    val Play: ImageVector = transport("IosPlay") { moveTo(6f, 4f); lineTo(20f, 12f); lineTo(6f, 20f); close() }
+
+    val Pause: ImageVector = transport("IosPause") {
+        rrect(6f, 4.5f, 9f, 19.5f, 1f)
+        rrect(15f, 4.5f, 18f, 19.5f, 1f)
+    }
+
+    val Forward: ImageVector = transport("IosForward") {
+        moveTo(2f, 6.5f); lineTo(11f, 12f); lineTo(2f, 17.5f); close()
+        moveTo(13f, 6.5f); lineTo(22f, 12f); lineTo(13f, 17.5f); close()
+    }
+
+    val Backward: ImageVector = transport("IosBackward") {
+        moveTo(22f, 6.5f); lineTo(13f, 12f); lineTo(22f, 17.5f); close()
+        moveTo(11f, 6.5f); lineTo(2f, 12f); lineTo(11f, 17.5f); close()
+    }
+
+    /** Sun with a ring of dots, the brightness glyph of iOS. */
+    val SunDots: ImageVector = icon("IosSunDots") {
+        path(fill = ink) {
+            circle(12f, 12f, 5f)
+            circle(21f, 12f, 1.3f); circle(18.36f, 18.36f, 1.3f); circle(12f, 21f, 1.3f); circle(5.64f, 18.36f, 1.3f)
+            circle(3f, 12f, 1.3f); circle(5.64f, 5.64f, 1.3f); circle(12f, 3f, 1.3f); circle(18.36f, 5.64f, 1.3f)
+        }
+    }
+
     /** Battery outline with a small level block, as on the Low Power Mode tile. */
     val Battery: ImageVector = icon("IosBattery") {
         path(stroke = ink, strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {

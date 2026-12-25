@@ -853,12 +853,12 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
     if (showBrightness) VerticalSlider(
         value = bright,
         onValueChange = { bright = it; if (!preview) Brightness.write(ctx, it) },
-        icon = Icons.Rounded.WbSunny,
+        icon = IosIcons.SunDots,
         iconTint = G.yellow,
         onIconClick = { auto = !auto; Brightness.setAuto(ctx, auto) },
         modifier = brightnessModifier.onGloballyPositioned { bBounds = it.boundsInRoot() }.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
         onLongPress = if (preview || zoomHost == null) null else ({ zoomHost.openBrightness(bBounds) }),
-        fillColor = Color.White.copy(alpha = 0.55f), idleTint = Color.White.copy(alpha = 0.75f),
+        fillColor = Color.White.copy(alpha = 0.96f), idleTint = G.yellow,
         heightU = heightU, iconDp = 26f,
     )
     if (showVolume) VerticalSlider(
@@ -870,7 +870,7 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         steps = MediaVolume.steps(ctx),
         modifier = volumeModifier.onGloballyPositioned { vBounds = it.boundsInRoot() }.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
         onLongPress = if (preview || zoomHost == null) null else ({ zoomHost.openVolume(vBounds) }),
-        fillColor = Color.White.copy(alpha = 0.55f), idleTint = Color.White.copy(alpha = 0.75f),
+        fillColor = Color.White.copy(alpha = 0.96f), idleTint = G.cyan,
         heightU = heightU, iconDp = 27f,
     )
 }

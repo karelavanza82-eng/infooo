@@ -382,13 +382,13 @@ private fun ColumnScope.MediaBody(first: MediaItem, host: ShadeService?) {
         MediaRepo.controller(item.token)?.transportControls?.seekTo(ms)
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        TransportButton(Icons.Rounded.FastRewind, 56.dp, 40.dp, item.has(PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {
+        TransportButton(IosIcons.Backward, 56.dp, 40.dp, item.has(PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {
             MediaRepo.command(item.token, MediaRepo.Cmd.PREV)
         }
-        TransportButton(if (item.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 64.dp, 48.dp, true) {
+        TransportButton(if (item.playing) IosIcons.Pause else IosIcons.Play, 64.dp, 48.dp, true) {
             MediaRepo.command(item.token, if (item.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY)
         }
-        TransportButton(Icons.Rounded.FastForward, 56.dp, 40.dp, item.has(PlaybackState.ACTION_SKIP_TO_NEXT)) {
+        TransportButton(IosIcons.Forward, 56.dp, 40.dp, item.has(PlaybackState.ACTION_SKIP_TO_NEXT)) {
             MediaRepo.command(item.token, MediaRepo.Cmd.NEXT)
         }
     }

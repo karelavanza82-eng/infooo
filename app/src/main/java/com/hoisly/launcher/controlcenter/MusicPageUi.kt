@@ -112,9 +112,9 @@ internal fun MusicPageLarge(media: List<MediaItem>, host: ShadeService) {
                 SeekRow(item)
                 Spacer(Modifier.height(8.u))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    TallButton(Icons.Rounded.FastRewind, enabled && item!!.has(android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS)) { item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.PREV) } }
-                    TallButton(if (item?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, enabled, big = true) { item?.let { MediaRepo.command(it.token, if (it.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY) } }
-                    TallButton(Icons.Rounded.FastForward, enabled && item!!.has(android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT)) { item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.NEXT) } }
+                    TallButton(IosIcons.Backward, enabled && item!!.has(android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS)) { item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.PREV) } }
+                    TallButton(if (item?.playing == true) IosIcons.Pause else IosIcons.Play, enabled, big = true) { item?.let { MediaRepo.command(it.token, if (it.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY) } }
+                    TallButton(IosIcons.Forward, enabled && item!!.has(android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT)) { item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.NEXT) } }
                 }
                 var vol by remember { mutableFloatStateOf(MediaVolume.read(ctx)) }
                 Row(Modifier.fillMaxWidth().padding(top = 8.u), verticalAlignment = Alignment.CenterVertically) {
@@ -205,17 +205,17 @@ fun TallMediaContent(item: MediaItem?, modifier: Modifier, showLyrics: Boolean =
             SeekRow(item)
             Spacer(Modifier.height(6.u))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                TallButton(Icons.Rounded.FastRewind, enabled && item!!.has(android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {
+                TallButton(IosIcons.Backward, enabled && item!!.has(android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {
                     item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.PREV) }
                 }
-                TallButton(if (shownPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, enabled, big = true) {
+                TallButton(if (shownPlaying) IosIcons.Pause else IosIcons.Play, enabled, big = true) {
                     item?.let {
                         val wantPlay = !shownPlaying
                         optimisticPlaying = wantPlay
                         MediaRepo.command(it.token, if (wantPlay) MediaRepo.Cmd.PLAY else MediaRepo.Cmd.PAUSE)
                     }
                 }
-                TallButton(Icons.Rounded.FastForward, enabled && item!!.has(android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT)) {
+                TallButton(IosIcons.Forward, enabled && item!!.has(android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT)) {
                     item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.NEXT) }
                 }
             }

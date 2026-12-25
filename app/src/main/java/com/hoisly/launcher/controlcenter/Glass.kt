@@ -396,15 +396,15 @@ fun IosMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    TransportButton(Icons.Rounded.FastRewind, 44.u, 34.u, enabled && item!!.has(PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {
+                    TransportButton(IosIcons.Backward, 44.u, 34.u, enabled && item!!.has(PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {
                         item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.PREV) }
                     }
                     TransportButton(
-                        if (item?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 46.u, 44.u, enabled,
+                        if (item?.playing == true) IosIcons.Pause else IosIcons.Play, 46.u, 44.u, enabled,
                     ) {
                         item?.let { MediaRepo.command(it.token, if (it.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY) }
                     }
-                    TransportButton(Icons.Rounded.FastForward, 44.u, 34.u, enabled && item!!.has(PlaybackState.ACTION_SKIP_TO_NEXT)) {
+                    TransportButton(IosIcons.Forward, 44.u, 34.u, enabled && item!!.has(PlaybackState.ACTION_SKIP_TO_NEXT)) {
                         item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.NEXT) }
                     }
                 }
@@ -539,13 +539,13 @@ fun IosMediaCompact(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
             )
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                CompactTransport(Icons.Rounded.FastRewind, enabled && item!!.has(PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {
+                CompactTransport(IosIcons.Backward, enabled && item!!.has(PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {
                     item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.PREV) }
                 }
-                CompactTransport(if (item?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, enabled, big = true) {
+                CompactTransport(if (item?.playing == true) IosIcons.Pause else IosIcons.Play, enabled, big = true) {
                     item?.let { MediaRepo.command(it.token, if (it.playing) MediaRepo.Cmd.PAUSE else MediaRepo.Cmd.PLAY) }
                 }
-                CompactTransport(Icons.Rounded.FastForward, enabled && item!!.has(PlaybackState.ACTION_SKIP_TO_NEXT)) {
+                CompactTransport(IosIcons.Forward, enabled && item!!.has(PlaybackState.ACTION_SKIP_TO_NEXT)) {
                     item?.let { MediaRepo.command(it.token, MediaRepo.Cmd.NEXT) }
                 }
             }

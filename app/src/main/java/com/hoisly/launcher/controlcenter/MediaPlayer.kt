@@ -170,17 +170,17 @@ fun MediaCard(item: MediaItem, host: ShadeService) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        if (item.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        if (item.playing) IosIcons.Pause else IosIcons.Play,
                         if (item.playing) "Pause" else "Play", tint = buttonFg, modifier = Modifier.size(26.u),
                     )
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                MediaButton(Icons.Rounded.SkipPrevious, "Previous", fg, item.has(PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {
+                MediaButton(IosIcons.Backward, "Previous", fg, item.has(PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {
                     MediaRepo.command(item.token, MediaRepo.Cmd.PREV)
                 }
                 SeekBar(item, fg, Modifier.weight(1f).padding(horizontal = 6.u)) { ms -> controls?.seekTo(ms) }
-                MediaButton(Icons.Rounded.SkipNext, "Next", fg, item.has(PlaybackState.ACTION_SKIP_TO_NEXT)) {
+                MediaButton(IosIcons.Forward, "Next", fg, item.has(PlaybackState.ACTION_SKIP_TO_NEXT)) {
                     MediaRepo.command(item.token, MediaRepo.Cmd.NEXT)
                 }
                 // App-defined actions (e.g. -15 / +30 seconds), as Pixel shows them after next.

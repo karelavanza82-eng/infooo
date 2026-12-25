@@ -22,6 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,7 +56,7 @@ internal data class CcCell(val col: Int, val row: Int)
 
 internal object CcCustom {
     const val COLS = 4
-    const val MAX_ROWS = 7
+    const val MAX_ROWS = 8
     const val CELL = 62f
     const val TOP = 70f
     const val GAP_X = (CC_CONTENT_W - COLS * CELL) / (COLS - 1)
@@ -88,7 +91,10 @@ internal object CcCustom {
     /** Saved order first, then anything new. Entries that are not available right now are kept in storage. */
     fun merge(stored: List<CcSlot>, available: List<String>): List<CcSlot> {
         val known = stored.map { it.key }.toSet()
-        return stored + available.filter { it !in known }.map(::defaultSlot)
+        return (stored + available.filter { it !in known }.map(::defaultSlot)).map {
+            val (w, h) = clamp(it.key, it.w, it.h)
+            it.copy(w = w, h = h)
+        }
     }
 
     /** First-fit packing in order, the same rule as the preview. */
@@ -117,10 +123,16 @@ internal object CcCustom {
         return list.maxOfOrNull { (cells[it.key]?.row ?: 0) + it.h } ?: 0
     }
 
+    /** The blocks that fit on screen; the rest stay saved and return when there is room. */
+    fun fitting(list: List<CcSlot>): List<CcSlot> {
+        val cells = pack(list)
+        return list.filter { cells.getValue(it.key).row + it.h <= MAX_ROWS }
+    }
+
     /** Sizes each kind of block can draw properly. */
     fun clamp(key: String, w: Int, h: Int): Pair<Int, Int> = when (key) {
         "conn" -> 2 to 2
-        "media" -> (if (w >= 3) 4 else 2) to 2
+        "media" -> if (w >= 3) 4 to 3 else 2 to 2
         "bright", "vol" -> 1 to h.coerceIn(2, 3)
         else -> w.coerceIn(1, COLS) to h.coerceIn(1, 2)
     }
@@ -171,8 +183,9 @@ internal fun CcCustomCanvas(
 ) {
     val ctx = LocalContext.current
     val all = CcCustom.merge(stored, available)
-    val shown = all.filter { !it.hidden && it.key in available }
-    val cells = CcCustom.pack(shown)
+    val wanted = all.filter { !it.hidden && it.key in available }
+    val shown = CcCustom.fitting(wanted)
+    val cells = CcCustom.pack(wanted)
     val editing = CcCustom.editing
     val unit = with(LocalDensity.current) { 1f.u.toPx() }
     val onBlock: (Offset) -> Boolean = remember(shown, unit) {
@@ -199,18 +212,33 @@ internal fun CcCustomCanvas(
             Chip("+ Tambah", CC_LEFT + 105f) {
                 if (hidden != null) {
                     val next = all.filter { it.key != hidden.key } + hidden.copy(hidden = false)
-                    if (CcCustom.rows(next.filter { !it.hidden && it.key in available }) <= CcCustom.MAX_ROWS) CcCustom.save(ctx, next)
+                    if (CcCustom.fitting(next.filter { !it.hidden && it.key in available }).size > shown.size) CcCustom.save(ctx, next)
                 } else {
                     CcCustom.editing = false
                     actions.onAdd()
                 }
             }
             Chip("Selesai", CC_LEFT + 210f) { CcCustom.editing = false }
+            if (wanted.size > shown.size) {
+                Text(
+                    "${wanted.size - shown.size} tile belum muat, kecilkan blok lain", color = Color.White, fontSize = 11.us,
+                    modifier = Modifier.offset(CC_LEFT.u, 57.u),
+                )
+            }
         } else {
-            Chip("+", CC_LEFT, actions.onAdd)
-            Chip("\u23FB", CC_LEFT + CC_CONTENT_W - 40f, actions.onPower)
+            PlainButton(Icons.Rounded.Add, "Tambah", CC_LEFT, actions.onAdd)
+            PlainButton(Icons.Rounded.PowerSettingsNew, "Power", CC_LEFT + CC_CONTENT_W - 30f, actions.onPower)
         }
     }
+}
+
+/** Bare glyph, placed exactly like the + and power of the stock layout. */
+@Composable
+private fun PlainButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, x: Float, onClick: () -> Unit) {
+    Box(
+        Modifier.offset((x - 5f).u, 19.u).size(40.u).clip(CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(24.u)) }
 }
 
 @Composable
@@ -257,7 +285,8 @@ private fun CcBlock(
 
     fun visible(list: List<CcSlot>) = list.filter { !it.hidden && it.key in latestAvailable }
     fun commit(list: List<CcSlot>) {
-        if (CcCustom.rows(visible(list)) <= CcCustom.MAX_ROWS) CcCustom.save(ctx, list)
+        // Refuse a change that would push more blocks off the screen.
+        if (CcCustom.fitting(visible(list)).size >= CcCustom.fitting(visible(latestAll)).size) CcCustom.save(ctx, list)
     }
 
     Box(
@@ -371,9 +400,12 @@ private fun rubber(v: Float, min: Float, max: Float) = when {
 private fun CcTile(ui: TileUi, slot: CcSlot, onClick: () -> Unit, onLongClick: () -> Unit) {
     val on = ui.active && !ui.stateless
     val icon by animateDpAsState((if (slot.w > 1 && slot.h > 1) 46f else 28f).u, spring(dampingRatio = 0.72f), label = "icon")
-    val tint = if (on) tileAccent(ui.id) else Color.White
+    // Only a small round shortcut turns white; bigger blocks keep dark glass with a coloured badge.
+    val small = slot.w == 1 && slot.h == 1
+    val tint = if (on && small) tileAccent(ui.id) else Color.White
+    val badge = if (on && !small) connAccent(ui.id) else Color.Transparent
     GlassButton(
-        Modifier.fillMaxSize(), RoundedCornerShape(31.u), if (on) G.white else G.fill, onClick, onLongClick,
+        Modifier.fillMaxSize(), RoundedCornerShape(31.u), if (on && slot.w == 1 && slot.h == 1) G.white else G.fill, onClick, onLongClick,
         zoom = TileZoomSpec(ui, onClick, onLongClick),
     ) {
         Column(
@@ -382,10 +414,12 @@ private fun CcTile(ui: TileUi, slot: CcSlot, onClick: () -> Unit, onLongClick: (
         ) {
             val bitmap = ui.bitmap
             if (bitmap != null) Image(bitmap, null, Modifier.size(icon).clip(CircleShape))
-            else Icon(tileIcon(ui), ui.label, tint = tint, modifier = Modifier.size(icon))
+            else Box(Modifier.size(icon * 1.5f).clip(CircleShape).background(badge), contentAlignment = Alignment.Center) {
+                Icon(tileIcon(ui), ui.label, tint = tint, modifier = Modifier.size(icon))
+            }
             if (slot.w > 1) {
                 Text(
-                    ui.label, color = if (on) G.ink else Color.White, fontSize = 13.us, maxLines = 1,
+                    ui.label, color = Color.White, fontSize = 13.us, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.u, start = 8.u, end = 8.u),
                 )
             }
