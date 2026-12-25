@@ -59,6 +59,8 @@ internal fun Modifier.pageSwipe(
     closeZone: Float = 0.14f,
     /** Fling velocity out of the finger, px/s (positive = down), so the pager can carry it into the spring. */
     onFling: (Float) -> Unit = {},
+    /** Izin memulai geser halaman untuk arah [dy] (negatif = ke atas). */
+    canStart: (Float) -> Boolean = { true },
 ): Modifier = composed {
     val dragCb = rememberUpdatedState(onDrag)
     val settleCb = rememberUpdatedState(onSettle)
@@ -67,6 +69,7 @@ internal fun Modifier.pageSwipe(
     val getLast = rememberUpdatedState(lastPage)
     val setPage = rememberUpdatedState(onPage)
     val isEnabled = rememberUpdatedState(enabled)
+    val allowed = rememberUpdatedState(canStart)
     val origin = remember { FloatArray(2) }
     this.onGloballyPositioned {
         val p = it.positionInRoot()
@@ -96,7 +99,7 @@ internal fun Modifier.pageSwipe(
                     if (abs(dy) > slop * 1.2f && abs(dy) > abs(dx) * 1.2f) {
                         // Up needs a next page, down needs a previous one; otherwise the shade's own drag takes it (close / pull).
                         val canMove = if (dy < 0f) getPage.value() < getLast.value() else getPage.value() > 0
-                        if (!canMove) return@awaitEachGesture
+                        if (!canMove || !allowed.value(dy)) return@awaitEachGesture
                         vertical = true
                     }
                 }

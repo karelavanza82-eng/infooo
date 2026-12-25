@@ -77,6 +77,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
@@ -255,6 +258,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val backdrop = remember { LockBackdropState() }
     var dragDistance by remember { mutableFloatStateOf(0f) }
     val settle = remember { Animatable(0f) }
+    // Tarik ke bawah di tampilan awal (karet ala iOS): pullRaw = jarak jari, pullBack = pantulan saat dilepas.
+    var pullRaw by remember { mutableFloatStateOf(0f) }
+    val pullBack = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
@@ -579,6 +585,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             lastDelta = 0f
                         },
                         onDragEnd = {
+                            if (pullRaw > 0f) {
+                                val from = rubberBand(pullRaw, size.height * 0.28f)
+                                scope.launch {
+                                    pullBack.snapTo(from); pullRaw = 0f
+                                    pullBack.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 380f))
+                                }
+                            }
                             if (!startedInBottom) {
                                 spreadRelease(lastDelta * 60f)
                                 dragDistance = 0f
@@ -611,15 +624,21 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             }
                         },
                         onDragCancel = {
+                            if (pullRaw > 0f) {
+                                val from = rubberBand(pullRaw, size.height * 0.28f)
+                                scope.launch { pullBack.snapTo(from); pullRaw = 0f; pullBack.animateTo(0f, spring(stiffness = 420f)) }
+                            }
                             if (!startedInBottom) spreadRelease(0f)
                             scope.launch { settle.snapTo(dragDistance); dragDistance = 0f; settle.animateTo(0f, spring(stiffness = 420f)) }
                         },
                         onVerticalDrag = { _, delta ->
                             if (!editMode) {
                                 lastDelta = delta
-                                if (!startedInBottom) spreadDrag(delta)
+                                val atRest = dragDistance == 0f && !showPinGate && !expanded && spreadValue() <= 0.001f
+                                if (pullRaw > 0f || (delta > 0f && atRest)) pullRaw = (pullRaw + delta).coerceAtLeast(0f)
+                                else if (!startedInBottom) spreadDrag(delta)
                                 else {
-                                    scope.launch { settle.snapTo(0f) }
+                                    if (settle.value != 0f || settle.isRunning) scope.launch { settle.snapTo(0f) }
                                     dragDistance = (dragDistance - delta).coerceAtLeast(0f)
                                 }
                             }
@@ -745,15 +764,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val clockColor = WidgetColors.text(if (h3) LOCK_H3_CLOCK_COLOR_ID else LOCK_CLOCK_COLOR_ID)
                 ?: (if (h3) Hoisly3Layout.SILVER else lockClockTint(prefs.clockTint))
                     .let { if (com.hoisly.launcher.ui.icon.LockInk.dark && (h3 || it == Color.White)) Color.Black else it }
-            // The whole lock screen is a "sheet": it slides up with the finger and its bottom edge is a
-            // rounded bottom edge (curved sides) with the real wallpaper showing underneath.
-            val lift = maxOf(dragDistance, settle.value)
-            // During an upward pull the lock UI is one glass sheet: flat bottom edge, big rounded bottom
-            // corners (like the iOS reference), the wallpaper stays fixed behind it.
-            val cornerPx = (lift * 1.4f).coerceIn(0f, with(LocalDensity.current) { 48.dp.toPx() })
-            val sheetShape = remember(cornerPx) { liftedSheetShape(cornerPx) }
+            // The whole lock screen is a "sheet": it slides up with the finger, with rounded bottom corners.
+            // Posisi jari hanya dibaca saat menggambar (lambda), supaya lock screen tidak disusun ulang tiap frame.
+            val liftNow: () -> Float = { maxOf(dragDistance, settle.value) }
+            val maxCornerPx = with(LocalDensity.current) { 48.dp.toPx() }
             // Behind the sheet: the real wallpaper, as-is (no blur, no dimming), so the revealed area follows it live.
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (current != null) 1f - pinAway.value else 1f }.lockEdgeLens(lift, cornerPx).recordInto(wallShot).background(Color.Black)) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (current != null) 1f - pinAway.value else 1f }.recordInto(wallShot).background(Color.Black)) {
                 if (current != null) {
                     Image(
                         current, null,
@@ -768,66 +784,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     WallpaperCurtain()
                 }
             }
-            // Same idea as the Notification Center: only the wallpaper the sheet has REVEALED (the strip below its curved
-            // bottom edge) is dimmed, by 25%. The sheet itself (widgets, notifications, buttons, glass) is cut out of the
-            // dim, so it stays fully bright.
-            Box(
-                Modifier.fillMaxSize().graphicsLayer { alpha = 1f - pinAway.value }.drawBehind {
-                    val pulled = maxOf(dragDistance, settle.value)
-                    if (pulled <= 0f) return@drawBehind
-                    val k = (pulled / (unlockThresholdPx * 0.5f)).coerceIn(0f, 1f)
-                    val sheetBottom = (size.height - pulled).coerceAtLeast(0f)
-                    val passed = androidx.compose.ui.graphics.Path().apply {
-                        addRoundRect(
-                            androidx.compose.ui.geometry.RoundRect(
-                                0f, 0f, size.width, sheetBottom,
-                                bottomRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerPx, cornerPx),
-                                bottomLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerPx, cornerPx),
-                            ),
-                        )
-                    }
-                    clipPath(passed, androidx.compose.ui.graphics.ClipOp.Difference) {
-                        drawRect(Color.Black.copy(alpha = 0.25f * k))
-                    }
-                },
-            )
-            // Real glass plate that only exists while the sheet is pulled up. It sits UNDER the UI sheet and is
-            // drawn by the shared Liquid/Frosted renderer, so the curved bottom edge is a thick lens that
-            // magnifies and bends the wallpaper (maximum refraction while swiping), and the renderer draws
-            // the soft drop shadow OUTSIDE the glass only.
-            // The old Android shadowElevation was removed: on this see-through sheet it showed through the
-            // interior as dark bands along the left/right edges.
-            val glassK = (lift / (unlockThresholdPx * 0.45f)).coerceIn(0f, 1f)
-            // The lens plate used to magnify and bend the wallpaper under the lifted sheet, which looked like the
-            // wallpaper moving with the swipe. It is off now: the wallpaper stays completely still.
-            if (false && glassK > 0f) {
-                // Top corners stay at ~0 but never exactly 0 (the shader divides by the corner radius).
-                val plateShape = remember(cornerPx) {
-                    RoundedCornerShape(2f, 2f, maxOf(cornerPx, 2f), maxOf(cornerPx, 2f))
-                }
-                CompositionLocalProvider(
-                    LocalGlassStyle provides lockGlassStyle.copy(edge = true, refraction = 1f),
-                ) {
-                    Box(
-                        Modifier.fillMaxSize()
-                            // offset (layout), not translationY, so the glass re-reads its window position every frame.
-                            .offset { IntOffset(0, -lift.roundToInt()) }
-                            .graphicsLayer {
-                                alpha = glassK * 0.94f
-                                // No offscreen layer: it would clip the shadow below the bottom edge.
-                                compositingStrategy = CompositingStrategy.ModulateAlpha
-                            }
-                            .glass(plateShape, profile = GlassProfile.Panel)
-                    )
-                }
-            }
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer {
                         val away = pinAway.value
-                        translationY = -(lift + (size.height - lift) * away)
+                        val lift = liftNow()
+                        val pull = if (pullRaw > 0f) rubberBand(pullRaw, size.height * 0.28f) else pullBack.value
+                        translationY = -(lift + (size.height - lift) * away) + pull * (1f - away)
                         alpha = 1f - away * away
-                        shape = sheetShape
+                        shape = liftedSheetShape((lift * 1.4f).coerceIn(0f, maxCornerPx))
                         clip = true
                         // Unlock exit: ONE fade + shrink for the whole sheet, so the clock, date, notifications and the
                         // shortcuts / flashlight / camera row all leave at the same moment, never one part before another.
@@ -841,21 +806,26 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     .recordInto(sheetShot)
                     // Faint, thin silhouette line along the curved sides/bottom: only a hint of the edge,
                     // the depth itself comes from the glass plate underneath.
-                    .border(
-                        width = 0.8.dp,
-                        brush = Brush.verticalGradient(
-                            0f to Color.White.copy(alpha = 0.10f),
-                            0.72f to Color.White.copy(alpha = 0.03f),
-                            1f to Color.White.copy(alpha = if (lift > 1f) 0.30f else 0.08f),
-                        ),
-                        shape = sheetShape,
-                    )
+                    .drawWithContent {
+                        drawContent()
+                        val lift = liftNow()
+                        drawOutline(
+                            liftedSheetShape((lift * 1.4f).coerceIn(0f, maxCornerPx)).createOutline(size, layoutDirection, this),
+                            brush = Brush.verticalGradient(
+                                0f to Color.White.copy(alpha = 0.10f),
+                                0.72f to Color.White.copy(alpha = 0.03f),
+                                1f to Color.White.copy(alpha = if (lift > 1f) 0.30f else 0.08f),
+                            ),
+                            style = Stroke(1.6.dp.toPx()),
+                        )
+                    }
                     // No full-screen glass plate here: the wallpaper must stay exactly the Home wallpaper.
                     // Only the individual elements (clock, keys, cards, buttons) are glass.
             ) {
             // Intentionally no second wallpaper image here. The one system/Home wallpaper is
             // rendered behind this moving UI sheet, so swipe moves only the glass interface.
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - glassK * 0.8f }.background(Brush.verticalGradient(
+            // Gradasi gelap hilang begitu ditarik, supaya tidak ikut naik seperti bayangan.
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - (liftNow() / (unlockThresholdPx * 0.45f)).coerceIn(0f, 1f) }.background(Brush.verticalGradient(
                 0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
             )))
             musicBlur?.let { blurred ->
@@ -950,7 +920,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                         scaleY = previewScaleY * (1f - 0.055f * t)
                                         transformOrigin = TransformOrigin(0.5f, 0f)
                                     }
-                                    .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
+                                    .onGloballyPositioned { c -> if (liftNow() == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
                             )
                         }
                         // Hoisly 2: the slot widgets sit on the right, next to the stacked clock (a text widget on top, two round ones below).
@@ -975,7 +945,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 scaleX = 1f - 0.045f * t
                                 scaleY = 1f - 0.045f * t
                             }
-                                .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
+                                .onGloballyPositioned { c -> if (liftNow() == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
                             fontRes = when (prefs.clockFont) {
                                 "sf" -> R.font.lock_sf_ui
                                 "rothe" -> R.font.lock_rothefight
@@ -1048,7 +1018,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 klckText, prefs.clockBrightness,
                                 Modifier.size(with(clockDensity) { clockSize.first.toDp() }, with(clockDensity) { clockSize.second.toDp() })
                                     .graphicsLayer { scaleX = previewScaleX; scaleY = previewScaleY; transformOrigin = TransformOrigin(0.5f, 0f) }
-                                    .onGloballyPositioned { c -> if (lift == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r; if (!h3 && dragBase == null && musicT.value < 0.01f && spreadValue() < 0.01f && r.height >= clockSize.second - 2f) LockClockGeometry.save(context, r) } },
+                                    .onGloballyPositioned { c -> if (liftNow() == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r; if (!h3 && dragBase == null && musicT.value < 0.01f && spreadValue() < 0.01f && r.height >= clockSize.second - 2f) LockClockGeometry.save(context, r) } },
                                 fontRes = clockFontRes,
                                 tint = clockColor,
                                 weight = clockWeight,
@@ -1152,7 +1122,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             runCatching { context.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                                 .onSuccess { requestUnlock() }
                         },
-                        onHomeBarDoubleTap = { if (exit == null && lift == 0f) editMode = true },
+                        onHomeBarDoubleTap = { if (exit == null && liftNow() == 0f) editMode = true },
                         center = {
                             val item = if (prefs.showMusic) media else null
                             if (item != null) LockMusicCapsule(
@@ -1330,3 +1300,7 @@ private const val CLOCK_TALL_RATIO = 700f / 528f
 
 /** Rentang stretch dari jam terkecil (1) sampai paling panjang (1 + nilai ini). */
 private const val CLOCK_PULL_RANGE = 2f
+
+/** Tahanan karet ala iOS: makin jauh ditarik makin berat, tidak pernah melewati [limit]. */
+private fun rubberBand(distance: Float, limit: Float): Float =
+    if (limit <= 0f) 0f else limit * (1f - 1f / (distance * 0.55f / limit + 1f))

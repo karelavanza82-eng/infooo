@@ -84,7 +84,36 @@ internal fun PresetCanvas(
 ) {
     // Which tile fills each wide / round slot, worked out once (pure, so recomposition cannot shift it).
     val slotTiles: List<String?> = resolveSlotTiles(preset, assignment)
-    Box(modifier.fillMaxSize()) {
+    // Main page of the real shade: the user can rearrange it (long-press on empty space).
+    val live = liveSliders && page == 0
+    if (live) {
+        val stored = CcCustom.slots(androidx.compose.ui.platform.LocalContext.current)
+        if (CcCustom.editing || stored.isNotEmpty()) {
+            val available = preset.items.withIndex().filter { it.value.page == 0 }.mapNotNull { (i, item) ->
+                when (item.kind) {
+                    ItemKind.Connectivity -> "conn"
+                    ItemKind.MediaWide, ItemKind.MediaCompact -> "media"
+                    ItemKind.Brightness -> "bright"
+                    ItemKind.Volume -> "vol"
+                    ItemKind.Pill, ItemKind.Round -> slotTiles[i]?.takeIf { it in states }
+                }
+            }
+            // Same order as the stock layout, so entering edit mode barely moves anything.
+            val order = listOf("conn", "media", "rotlock", "mirror", "bright", "vol", "dnd")
+            val sorted = available.sortedBy { order.indexOf(it).let { n -> if (n < 0) order.size else n } }
+            CcCustomCanvas(stored, sorted, states, media, host, actions, modifier, entrance)
+            return
+        }
+    }
+    val unit = with(androidx.compose.ui.platform.LocalDensity.current) { 1f.u.toPx() }
+    val onBlock: (androidx.compose.ui.geometry.Offset) -> Boolean = remember(preset, unit) {
+        { p: androidx.compose.ui.geometry.Offset ->
+            val x = p.x / unit
+            val y = p.y / unit
+            y < 62f || preset.items.any { it.page == 0 && x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h }
+        }
+    }
+    Box(modifier.fillMaxSize().ccEditEntry(live, onBlock)) {
         preset.items.forEachIndexed { index, item ->
             if (item.page != page) return@forEachIndexed
             when (item.kind) {

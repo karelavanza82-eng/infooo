@@ -46,13 +46,18 @@ class ShadeController(
     /** True while the opening clock is still running (see [openProgress]). */
     @Volatile private var entranceRunning = false
 
+    /** Jari sedang mendorong panel ke atas: panel ikut jari, tombol tetap terlihat. */
+    @Volatile private var closingDrag = false
+
     /**
      * Opening progress of the panel. While the entrance clock runs, the panel can never be AHEAD of it, so a fast swipe
      * no longer makes the panel appear fully at once (only the tiles animating afterwards); everything plays together.
      * Slower pulls still follow the finger. Once the clock is done (or a close started) it behaves as before.
      */
     fun openProgress(fingerProgress: Float): Float =
-        if (entranceRunning) minOf(fingerProgress, entrance.value) else maxOf(fingerProgress, entrance.value)
+        if (closingDrag) fingerProgress
+        else if (entranceRunning) minOf(fingerProgress, entrance.value)
+        else maxOf(fingerProgress, entrance.value)
 
     /**
      * Frame-driven (not wall-clock): each frame advances the clock by at most ~18 ms. The first frames of a freshly shown
@@ -61,6 +66,7 @@ class ShadeController(
     private fun startEntrance() {
         entranceJob?.cancel()
         entranceRunning = true
+        closingDrag = false
         entranceJob = scope.launch {
             entrance.snapTo(0f)
             val ease = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
@@ -79,6 +85,7 @@ class ShadeController(
     private fun resetEntrance() {
         entranceJob?.cancel()
         entranceRunning = false
+        closingDrag = false
         entranceJob = scope.launch { entrance.snapTo(0f) }
     }
     private var job: Job? = null
@@ -130,7 +137,12 @@ class ShadeController(
         if (cur > 1f && next < 1f) next = 1f - (1f - next) * expandDistance / openDistance
         next = next.coerceIn(0f, maxStage)
         if (cur <= 0f && next > 0f) startEntrance()
-        else if (next < cur - 0.01f && entrance.value >= 0.999f) resetEntrance()
+        else if (next < cur - 0.01f && entrance.value >= 0.999f) closingDrag = true
+        else if (next > cur) {
+            closingDrag = false
+            // Panel ditarik lagi saat sedang menutup: jam animasi sudah nol, harus dijalankan ulang.
+            if (!entranceRunning && entrance.value < 0.999f) startEntrance()
+        }
         dragValue = next
         if (next > 0f) { wantsOpen = true; show(true) }
         job = scope.launch { expansion.snapTo(next) }
@@ -170,7 +182,12 @@ class ShadeController(
         wantsOpen = target > 0f
         if (target > 0f) show(true)
         if (target == 0f) resetEntrance()
-        else if (expansion.value < 0.05f && !(from >= 0f && from >= 0.05f)) startEntrance()
+        else {
+            closingDrag = false
+            // Panel akan terbuka: jam animasi wajib sampai 1, kalau tidak semua tombol tetap tak terlihat.
+            val stalled = !entranceRunning && entrance.value < 0.999f
+            if (stalled || (expansion.value < 0.05f && from < 0.05f)) startEntrance()
+        }
         val opening = target >= expansion.value
         val stiffness = if (opening) 320f else 290f
         job = scope.launch {

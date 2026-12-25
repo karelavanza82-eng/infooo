@@ -210,6 +210,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val pagePosNow = remember { { pagePos } }
     var settleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val swipeZones = remember { SwipeZones() }
+    val settingsScroll = rememberScrollState()
     val shadeScope = rememberCoroutineScope()
     val goToPage: (Int) -> Unit = { target ->
         page = target
@@ -508,8 +509,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                         },
                                         onSettle = { goToPage(page) },
                                         onFling = { flingVy = it },
-                                        // Settings owns vertical scrolling; use its page rail for navigation.
-                                        enabled = page != CC_SETTINGS_PAGE,
+                                        // Halaman pengaturan punya scroll sendiri: pindah halaman hanya kalau sudah di paling atas
+                                        // lalu digeser ke bawah.
+                                        canStart = { dy -> page != CC_SETTINGS_PAGE || (dy > 0f && settingsScroll.value == 0) },
                                     ),
                             ) {
                                 // Clip both outgoing and incoming page layers to the panel viewport.
@@ -545,7 +547,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                             0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout, entrance = { controller.entrance.value }) { frac(controller.expansion.value, 1f, 2f) }
                                             1 -> ConnectivityPageList(states, tiles, host)
                                             2 -> MusicPageLarge(media, host)
-                                            else -> ControlCenterSettingsPage(ccPrefs, ctx)
+                                            else -> ControlCenterSettingsPage(ccPrefs, ctx, settingsScroll)
                                         }
                                     }
                                    }
@@ -574,7 +576,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 }
                 // Long-press on any tile: it zooms into its own glass panel (above the pages, below nothing).
                 TileZoomOverlay(tileZoom)
-                LaunchedEffect(closed) { if (closed) tileZoom.close() }
+                LaunchedEffect(closed) { if (closed) { tileZoom.close(); CcCustom.editing = false } }
                 // The <> of the Focus pill: the list of saved presets (looks), above the pages.
                 FocusPresetOverlay(
                     focusPresets, states["dnd"],
@@ -592,13 +594,13 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
 
 /** Live panel settings. Values persist immediately. Landscape: two columns, so nothing needs scrolling. */
 @Composable
-private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: android.content.Context) {
+private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: android.content.Context, scroll: androidx.compose.foundation.ScrollState) {
     var advanced by remember { mutableStateOf(false) }
     val label = Color.White.copy(alpha = 0.90f)
     val muted = Color.White.copy(alpha = 0.62f)
     val update: ((ControlCenterPreferences) -> ControlCenterPreferences) -> Unit = { ControlCenterPreferences.update(context, it) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState(), flingBehavior = rememberIosFling())
+        Modifier.fillMaxSize().verticalScroll(scroll, flingBehavior = rememberIosFling())
             .padding(start = 38.u, end = 38.u, top = 48.u, bottom = 30.u),
         verticalArrangement = Arrangement.spacedBy(9.u),
     ) {
@@ -829,7 +831,7 @@ internal fun rememberTick(): Long {
 
 /** Brightness (sun, yellow) and media volume (speaker, blue): semi-transparent fills on liquid-glass pills. */
 @Composable
-internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, preview: Boolean = false, heightU: Float = 138f) {
+internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, preview: Boolean = false, heightU: Float = 138f, showBrightness: Boolean = true, showVolume: Boolean = true) {
     val ctx = LocalContext.current
     // In the layout picker the sliders are only a picture: no polling loop, no writes to the system.
     val tick = if (preview) 0L else rememberTick()
@@ -848,7 +850,7 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
     // trackColor is no longer passed: the Canvas no longer draws a solid background, so the
     // liquid-glass surface shows through the full pill. Only the fill overlay is drawn.
 
-    VerticalSlider(
+    if (showBrightness) VerticalSlider(
         value = bright,
         onValueChange = { bright = it; if (!preview) Brightness.write(ctx, it) },
         icon = Icons.Rounded.WbSunny,
@@ -859,7 +861,7 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         fillColor = Color.White.copy(alpha = 0.55f), idleTint = Color.White.copy(alpha = 0.75f),
         heightU = heightU, iconDp = 26f,
     )
-    VerticalSlider(
+    if (showVolume) VerticalSlider(
         value = if (muted) 0f else vol,
         onValueChange = { vol = it; muted = false; if (!preview) MediaVolume.write(ctx, it) },
         icon = if (muted || vol == 0f) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
