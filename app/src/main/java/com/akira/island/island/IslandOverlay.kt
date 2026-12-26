@@ -914,7 +914,7 @@ private fun AnimatedVisibilityScope.liquidFlow(key: String, frames: Transition<F
     val fade = transition.animateFloat({ fadeSpec(s) }, label = "fade") { if (it == EnterExitState.Visible) 1f else 0f }
     DisposableEffect(key) { onDispose { widths.remove(key) } }
     val zoom = !s.reduceEffects
-    val blurDp = if (s.reduceEffects || !s.fxBlur) 0f else 14f
+    val blurDp = if (s.reduceEffects || !s.fxBlur) 0f else 6f
     return Modifier.layout { measurable, constraints ->
         val content = measurable.measure(constraints)
         widths[key] = content.width
@@ -943,7 +943,7 @@ private class BlurEffectCache {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, BlurEffect>?) = size > 48
     }
     fun effect(px: Float): BlurEffect {
-        val key = (px * 2f).toInt().coerceAtLeast(1)
+        val key = ((px / 3f).toInt() * 6).coerceAtLeast(2) // langkah 3 px: efek dipakai ulang
         return effects.getOrPut(key) { BlurEffect(key / 2f, key / 2f, TileMode.Decal) }
     }
 }

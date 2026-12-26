@@ -196,7 +196,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     // While any overlay (zoom card, preset list, big connectivity view) is open, the Control Center behind it is really blurred.
     val overlayOpen = LocationPill.open || focusPresets.open || connExpand.open || tileZoom.request != null
     val overlayBlur by androidx.compose.animation.core.animateDpAsState(
-        if (overlayOpen) 26.dp else 0.dp, androidx.compose.animation.core.tween(240), label = "overlayBlur",
+        if (overlayOpen) 14.dp else 0.dp, androidx.compose.animation.core.tween(240), label = "overlayBlur",
     )
     var page by remember { mutableIntStateOf(0) }
     // Continuous page position (1.0 = page 1): follows the finger while dragging, then springs to the page.
@@ -314,7 +314,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         // Yang direkam hanya latar (gambar blur + redup), bukan tile.
         val vitroBackdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
         CompositionLocalProvider(
-            LocalCcVitro provides vitroBackdrop.takeIf { activeGlassMode == com.hoisly.launcher.ui.glass.GlassMode.Liquid },
+            // Shader Vitro per tile terlalu berat; tile memakai kaca dari gambar yang sudah di-blur.
+            LocalCcVitro provides null,
             LocalCcLook provides CcLook(shift = ccPrefs.glassBrightness - 0.5f),
             LocalUnit provides unit,
             LocalPalette provides tonePalette,
@@ -355,7 +356,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
             Box(Modifier.fillMaxSize()) {
                 val standInImage by ShadeBackdrop.standIn.collectAsState()
-                Box(Modifier.fillMaxSize().glassBackdrop(vitroBackdrop)) {
+                Box(Modifier.fillMaxSize()) {
                 // The blur is drawn by Hoisly itself: a live picture of whatever app is behind the shade, blurred with a
                 // CPU blur (ShadeBackdrop.backdrop). It never depends on RenderEffect, Android's window blur, the "disable window blur" developer option,
                 // battery saver or a vendor ROM. 0% = fully clear (the real app shows through); 100% = very strong frost.
@@ -471,7 +472,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 }
 
                 // Control Center only: the notification page that used to sit to the side is gone. The Notification Center holds every notification.
-                val zoomBlur by androidx.compose.animation.core.animateDpAsState(if (tileZoom.request != null) 16.dp else 0.dp, tween(220), label = "zoomBlur")
+                val zoomBlur by androidx.compose.animation.core.animateDpAsState(if (tileZoom.request != null) 10.dp else 0.dp, tween(220), label = "zoomBlur")
                 Box(Modifier.fillMaxSize().then(if (zoomBlur > 0.5.dp) Modifier.blur(zoomBlur) else Modifier)) {
                         Box(
                             Modifier

@@ -1,6 +1,7 @@
 package com.akira.island.island
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -37,7 +38,18 @@ fun Modifier.islandSurface(
     return this
         .then(shadow)
         .clip(shape)
-        .then(if (s.liquidGlass) Modifier.glassSurface(shape, base, s.glassOpacity / 100f,
+        .then(if (s.liquidGlass && card) Modifier
+            // Kaca datar: hitam di atas, makin tembus ke bawah. Tanpa shader, jadi murah.
+            .background(Brush.verticalGradient(
+                0f to base.copy(alpha = 0.97f),
+                0.28f to base.copy(alpha = 0.82f),
+                0.62f to base.copy(alpha = 0.46f),
+                1f to base.copy(alpha = 0.24f)))
+            .border(1.dp, Brush.verticalGradient(
+                0f to Color.White.copy(alpha = 0.05f),
+                0.6f to Color.White.copy(alpha = 0.16f),
+                1f to Color.White.copy(alpha = 0.55f)), shape)
+        else if (s.liquidGlass) Modifier.glassSurface(shape, base, s.glassOpacity / 100f,
             tilt = { if (s.reduceEffects) GlassTilt.Zero else tilt() },
             sheen = { if (s.reduceEffects) -1f else sheen() }) else Modifier.background(fill))
         .then(if (s.bottomGradient > 0) Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = s.bottomGradient.coerceIn(0, 80) / 100f)))) else Modifier)

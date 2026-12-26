@@ -84,6 +84,7 @@ internal class IslandBackdropBlur(private val context: Context, private val pare
         true
     }
     private val listener = Consumer<Boolean> { render() }
+    private val settle = Runnable { render() }
     private val attach = object : View.OnAttachStateChangeListener {
         override fun onViewAttachedToWindow(v: View) = render()
         override fun onViewDetachedFromWindow(v: View) {
@@ -115,7 +116,10 @@ internal class IslandBackdropBlur(private val context: Context, private val pare
         val strength = strengthPercent.coerceIn(0, 100)
         if (bounds == target && corner == clippedBottom && topCorner == clippedTop && wanted == enabled && blurStrength == strength) return
         bounds.set(target); corner = clippedBottom; topCorner = clippedTop; wanted = enabled; blurStrength = strength
-        render()
+        // Jangan relayout window blur di tiap frame animasi; pasang sekali setelah bentuknya diam.
+        parent.removeCallbacks(settle)
+        dialog?.hide()
+        parent.postDelayed(settle, 90L)
     }
 
     private fun render() {
@@ -177,11 +181,12 @@ internal class IslandBackdropBlur(private val context: Context, private val pare
         }
     }
 
-    fun hide() { wanted = false; dialog?.hide() }
+    fun hide() { wanted = false; parent.removeCallbacks(settle); dialog?.hide() }
 
     override fun close() {
         if (closed) return
         closed = true
+        parent.removeCallbacks(settle)
         parent.removeOnAttachStateChangeListener(attach)
         if (Build.VERSION.SDK_INT >= 31 && listening) runCatching { manager.removeCrossWindowBlurEnabledListener(listener) }
         runCatching { dialog?.dismiss() }; dialog = null
