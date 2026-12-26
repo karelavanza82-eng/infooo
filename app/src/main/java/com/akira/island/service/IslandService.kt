@@ -508,6 +508,9 @@ class IslandService : ShadeService() {
             }
             return
         }
+        // Tanpa blur: latar island hanya gradasi hitam transparan.
+        backdrop?.hide(); bubbleBackdrop?.hide()
+        if (true) return
         val view = display ?: return
         val geometry = backdropGeometry
         if (geometry != null && backdropTransmits(s, geometry.card) && !body.isEmpty && !geometry.area.isEmpty) {

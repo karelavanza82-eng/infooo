@@ -208,10 +208,10 @@ fun TileZoomOverlay(state: TileZoomState) {
                     ZoomKind.Tile -> if (spec != null && tile != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
-                                Modifier.size(48.dp).glass(CircleShape, if (active && !tile.stateless) G.white else G.fillDeep, GlassProfile.Button),
+                                Modifier.size(48.dp).glass(CircleShape, G.fillDeep, GlassProfile.Button),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(tileIcon(tile), null, tint = if (active && !tile.stateless) tileAccent(tile.id) else Color.White, modifier = Modifier.size(26.dp))
+                                Icon(tileIcon(tile), null, tint = if (active && !tile.stateless) connAccent(tile.id) else Color.White, modifier = Modifier.size(26.dp))
                             }
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                 Text(tile.label, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -264,11 +264,11 @@ private fun ZoomPillButton(label: String, on: Boolean, onClick: () -> Unit) {
 private fun ZoomToggle(label: String, on: Boolean, icon: ImageVector, sub: String? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(52.dp).glass(CircleShape, if (on) G.white else G.fillDeep, GlassProfile.Button)
+            Modifier.size(52.dp).glass(CircleShape, G.fillDeep, GlassProfile.Button)
                 .clickable(remember { MutableInteractionSource() }, null, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, null, tint = if (on) G.ink else Color.White, modifier = Modifier.size(26.dp))
+            Icon(icon, null, tint = if (on) G.blue else Color.White, modifier = Modifier.size(26.dp))
         }
         Text(
             label, color = Color.White, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2,
@@ -466,19 +466,50 @@ private fun BluetoothBody(ctx: Context) {
 
 @Composable
 private fun WifiBody(ctx: Context, current: String?) {
-    val networks = remember { nearbyWifiNames(ctx) }
+    val networks = rememberWifiNetworks(ctx)
     ListPanel {
         if (!current.isNullOrBlank()) ListRow(current, "Tersambung", checked = true)
-        networks.filter { it != current }.take(5).forEach { ListRow(it) }
+        networks.filter { it.first != current }.take(5).forEach { ListRow(it.first, it.second) }
         if (current.isNullOrBlank() && networks.isEmpty()) ListRow("Tidak tersambung", "Aktifkan Wi-Fi atau beri izin lokasi untuk melihat jaringan.")
     }
 }
 
+/** Jaringan sekitar sebagai (nama, keterangan). Scan diulang beberapa kali karena hasilnya datang belakangan. */
+@Composable
+private fun rememberWifiNetworks(ctx: Context): List<Pair<String, String>> {
+    var list by remember { mutableStateOf(scanWifi(ctx)) }
+    LaunchedEffect(Unit) {
+        @Suppress("DEPRECATION")
+        runCatching { ctx.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)?.startScan() }
+        repeat(4) {
+            kotlinx.coroutines.delay(1200)
+            val found = scanWifi(ctx).ifEmpty { shellScanWifi() }
+            if (found.isNotEmpty()) list = found
+        }
+    }
+    return list
+}
+
 @Suppress("DEPRECATION", "MissingPermission")
-private fun nearbyWifiNames(ctx: Context): List<String> = try {
+private fun scanWifi(ctx: Context): List<Pair<String, String>> = try {
     val wm = ctx.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
-    wm?.scanResults.orEmpty().sortedByDescending { it.level }.mapNotNull { it.SSID?.takeIf { n -> n.isNotBlank() } }.distinct()
+    wm?.scanResults.orEmpty().sortedByDescending { it.level }
+        .filter { !it.SSID.isNullOrBlank() }.distinctBy { it.SSID }
+        .map {
+            val signal = when { it.level >= -55 -> "Sinyal kuat"; it.level >= -70 -> "Sinyal sedang"; else -> "Sinyal lemah" }
+            val lock = if (listOf("WPA", "WEP", "SAE").any { k -> k in it.capabilities }) "Terkunci" else "Terbuka"
+            it.SSID to "$signal \u00b7 $lock"
+        }
 } catch (_: Throwable) { emptyList() }
+
+/** Cadangan lewat Shizuku bila Android menyembunyikan hasil scan dari aplikasi. */
+private suspend fun shellScanWifi(): List<Pair<String, String>> {
+    val out = Shell.output("cmd wifi list-scan-results") ?: return emptyList()
+    val row = Regex("""^\s*[0-9a-fA-F:]{17}\s+\d+\s+\S+\s+\S+\s+(.*?)\s*(\[.*)$""")
+    return out.lineSequence().mapNotNull { row.find(it) }
+        .map { it.groupValues[1] to if ("WPA" in it.groupValues[2]) "Terkunci" else "Terbuka" }
+        .filter { it.first.isNotBlank() }.distinctBy { it.first }.toList()
+}
 
 @Composable
 private fun TorchBody(ctx: Context, on: Boolean, onToggle: () -> Unit) {
@@ -557,12 +588,13 @@ private fun RadioMenu(state: TileZoomState, origin: Rect, spec: TileZoomSpec, ti
     val density = LocalDensity.current
     val wifi = tile.id == "wifi"
     // Pasangan (nama, tersambung); yang tersambung di paling atas.
-    val rows = remember(tile) {
+    val scanned = if (wifi) rememberWifiNetworks(ctx) else emptyList()
+    val rows = remember(tile, scanned) {
         if (wifi) {
             val current = tile.detail?.takeIf { it != "Off" && it != "Not Connected" }
             val name = if (current == "Connected") "Wi-Fi saat ini" else current
             listOfNotNull(name?.let { it to true }) +
-                nearbyWifiNames(ctx).filter { it != current }.map { it to false }
+                scanned.filter { it.first != current }.map { it.first to false }
         } else {
             bluetoothDevices(ctx).sortedByDescending { it.second }
         }
@@ -610,7 +642,7 @@ private fun RadioMenu(state: TileZoomState, origin: Rect, spec: TileZoomSpec, ti
                     clip = true
                     alpha = if (p > 0.001f) 1f else 0f
                 }
-                .background(Color(0xFFE6E9E6))
+                .background(Color(0xF22A2A2E))
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
             Column(
@@ -629,10 +661,10 @@ private fun RadioMenu(state: TileZoomState, origin: Rect, spec: TileZoomSpec, ti
             ) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     if (rows.isEmpty()) {
-                        MenuRow(if (wifi) "Belum ada jaringan" else "Belum ada perangkat", "Cek izin dan sakelarnya") {}
+                        MenuRow(if (wifi) "Belum ada jaringan" else "Belum ada perangkat", if (wifi) "Nyalakan Lokasi & izin lokasi presisi" else "Cek izin dan sakelarnya") {}
                     }
                     rows.forEach { (name, connected) ->
-                        MenuRow(name, if (connected) "Connected" else "Not Connected", connected) { dismiss(spec.onSystem) }
+                        MenuRow(name, if (connected) "Tersambung" else scanned.firstOrNull { it.first == name }?.second ?: "Tidak tersambung", connected) { dismiss(spec.onSystem) }
                     }
                 }
                 MenuRow(if (wifi) "Wi-Fi Settings..." else "Bluetooth Settings...", null) { dismiss(spec.onSystem) }
@@ -650,10 +682,10 @@ private fun MenuRow(title: String, caption: String?, checked: Boolean = false, o
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = G.ink, fontSize = 15.sp, maxLines = 1)
-            if (caption != null) Text(caption, color = G.ink.copy(alpha = 0.55f), fontSize = 12.sp, maxLines = 1)
+            Text(title, color = Color.White, fontSize = 15.sp, maxLines = 1)
+            if (caption != null) Text(caption, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1)
         }
-        if (checked) Icon(Icons.Rounded.Check, null, tint = G.ink, modifier = Modifier.size(18.dp))
+        if (checked) Icon(Icons.Rounded.Check, null, tint = G.blue, modifier = Modifier.size(18.dp))
     }
 }
 

@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.notifFade
 import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -287,8 +288,7 @@ private fun NcCard(item: NotifItem, expanded: Boolean, onClick: () -> Unit, onCh
     val shape = RoundedCornerShape(32.dp)
     Column(
         Modifier.fillMaxWidth()
-            .glass(shape, profile = GlassProfile.Panel)
-            .clip(shape)
+            .notifFade(shape)
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),

@@ -54,10 +54,7 @@ class ShadeController(
      * no longer makes the panel appear fully at once (only the tiles animating afterwards); everything plays together.
      * Slower pulls still follow the finger. Once the clock is done (or a close started) it behaves as before.
      */
-    fun openProgress(fingerProgress: Float): Float =
-        if (closingDrag) fingerProgress
-        else if (entranceRunning) minOf(fingerProgress, entrance.value)
-        else maxOf(fingerProgress, entrance.value)
+    fun openProgress(fingerProgress: Float): Float = fingerProgress
 
     /**
      * Frame-driven (not wall-clock): each frame advances the clock by at most ~18 ms. The first frames of a freshly shown
@@ -196,8 +193,8 @@ class ShadeController(
                 // Closing: normal-looking, about 0.2 s, critically damped (no bounce, no long tail). The window already
                 // lets touches through the moment the close starts, so nothing underneath is blocked meanwhile.
                 target == 0f -> spring<Float>(dampingRatio = 1f, stiffness = CLOSE_STIFFNESS, visibilityThreshold = CLOSE_THRESHOLD)
-                smooth -> spring<Float>(dampingRatio = 0.82f, stiffness = 340f, visibilityThreshold = 0.001f)
-                else -> spring<Float>(dampingRatio = 0.76f, stiffness = stiffness, visibilityThreshold = 0.001f)
+                smooth -> spring<Float>(dampingRatio = 0.92f, stiffness = 300f, visibilityThreshold = 0.001f)
+                else -> spring<Float>(dampingRatio = 0.9f, stiffness = stiffness, visibilityThreshold = 0.001f)
             }
             expansion.animateTo(target, spec, initialVelocity = velocity)
             if (target == 0f) {

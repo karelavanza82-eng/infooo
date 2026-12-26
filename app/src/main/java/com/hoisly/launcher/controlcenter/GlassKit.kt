@@ -116,14 +116,14 @@ fun Modifier.glassPill(fill: Color = G.fill): Modifier =
 fun GlassCircle(tile: TileUi, size: Dp, modifier: Modifier = Modifier) {
     val on = tile.active && !tile.stateless
     Box(
-        modifier.size(size).glass(CircleShape, if (on) G.white else G.fill, GlassProfile.Tile),
+        modifier.size(size).glass(CircleShape, G.fill, GlassProfile.Tile),
         contentAlignment = Alignment.Center,
     ) {
         val bmp = tile.bitmap
         if (bmp != null) {
             Image(bmp, null, modifier = Modifier.size(size * 0.55f).clip(CircleShape))
         } else {
-            Icon(tileIcon(tile), null, tint = if (on) tileAccent(tile.id) else Color.White, modifier = Modifier.size(size * 0.46f))
+            Icon(tileIcon(tile), null, tint = if (on) connAccent(tile.id) else Color.White, modifier = Modifier.size(size * 0.46f))
         }
     }
 }

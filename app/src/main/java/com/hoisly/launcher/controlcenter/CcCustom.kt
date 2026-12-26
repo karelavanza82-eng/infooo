@@ -423,10 +423,10 @@ private fun CcTile(ui: TileUi, slot: CcSlot, onClick: () -> Unit, onLongClick: (
     val icon by animateDpAsState((if (slot.w > 1 && slot.h > 1) 46f else 28f).u, spring(dampingRatio = 0.72f), label = "icon")
     // Only a small round shortcut turns white; bigger blocks keep dark glass with a coloured badge.
     val small = slot.w == 1 && slot.h == 1
-    val tint = if (on && small) tileAccent(ui.id) else Color.White
+    val tint = if (on && small) connAccent(ui.id) else Color.White
     val badge = if (on && !small) connAccent(ui.id) else Color.Transparent
     GlassButton(
-        Modifier.fillMaxSize(), RoundedCornerShape(31.u), if (on && slot.w == 1 && slot.h == 1) G.white else G.fill, onClick, onLongClick,
+        Modifier.fillMaxSize(), RoundedCornerShape(31.u), G.fill, onClick, onLongClick,
         zoom = TileZoomSpec(ui, onClick, onLongClick),
     ) {
         Column(

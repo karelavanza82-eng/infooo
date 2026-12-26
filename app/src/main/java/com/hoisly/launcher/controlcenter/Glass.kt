@@ -300,12 +300,12 @@ fun GlassCircleTile(tile: TileUi, size: Dp, onClick: () -> Unit, onLongClick: ()
     val on = tile.active && !tile.stateless
     val factor = LocalTileSizes.current[tile.id] ?: 1f
     val actualSize = size * factor
-    GlassButton(Modifier.size(actualSize), CircleShape, if (on) G.white else G.fill, onClick, onLongClick = onLongClick, zoom = TileZoomSpec(tile, onClick, onLongClick)) {
+    GlassButton(Modifier.size(actualSize), CircleShape, G.fill, onClick, onLongClick = onLongClick, zoom = TileZoomSpec(tile, onClick, onLongClick)) {
         val bmp = tile.bitmap
         if (bmp != null) {
             Image(bmp, null, modifier = Modifier.size(actualSize * 0.55f).clip(CircleShape))
         } else {
-            Icon(tileIcon(tile), null, tint = if (on) tileAccent(tile.id) else Color.White, modifier = Modifier.size(actualSize * 0.46f))
+            Icon(tileIcon(tile), null, tint = if (on) connAccent(tile.id) else Color.White, modifier = Modifier.size(actualSize * 0.46f))
         }
     }
 }

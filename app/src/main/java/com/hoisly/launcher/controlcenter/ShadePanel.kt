@@ -144,8 +144,8 @@ private fun frac(v: Float, start: Float, end: Float) = ((v - start) / (end - sta
  * 1 % of the pull, tiles only after the panel fade and the row stagger), which showed a few blank blurred frames before the first
  * tile. Now backdrop and dim ramp on one smooth curve driven by the same finger / entrance clock as the tiles.
  */
-private fun backdropRamp(expansion: Float, entrance: Float): Float {
-    val m = maxOf(frac(expansion, 0f, 0.30f), frac(entrance, 0f, 0.30f))
+private fun backdropRamp(expansion: Float, @Suppress("UNUSED_PARAMETER") entrance: Float): Float {
+    val m = frac(expansion, 0f, 0.6f)
     return m * m * (3f - 2f * m)
 }
 
@@ -169,7 +169,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val ctx = LocalContext.current
     val launcherSettings by LauncherSettings.get(ctx).state.collectAsState()
     // Control Center follows the global Hoisly glass mode (Liquid when the device can draw it, otherwise Frosted) and the global blur.
-    val activeGlassMode = resolveGlassMode(launcherSettings.effectiveGlassMode, android.os.Build.VERSION.SDK_INT, runCatching { com.hoisly.launcher.ui.glass.isLiquidGlassReady() }.getOrDefault(false))
+    val activeGlassMode = resolveGlassMode(if (launcherSettings.performanceMode) launcherSettings.effectiveGlassMode else com.hoisly.launcher.ui.glass.GlassMode.Liquid, android.os.Build.VERSION.SDK_INT, runCatching { com.hoisly.launcher.ui.glass.isLiquidGlassReady() }.getOrDefault(false))
     val config = LocalConfiguration.current
     val palette = remember(config.uiMode, config.hashCode()) { ShadePalette.from(ctx) }
     val states by tiles.state.collectAsState()
@@ -494,10 +494,10 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                         // HyperOS-like smooth ease-in-out.
                                         progress * progress * (3f - 2f * progress)
                                     }
-                                    alpha = (if (landscapeStage) progress else frac(progress, 0f, 0.18f)) * ccPrefs.panelOpacity
+                                    alpha = (if (landscapeStage) progress else frac(progress, 0f, 0.5f)) * ccPrefs.panelOpacity
                                     // Reference video: no vertical slide, the controls themselves grow (see ccStagger);
                                     // the panel only breathes a little (94% -> 100%).
-                                    translationY = (if (landscapeStage) -(1f - eased) * 56f * pxPerU else -(1f - eased) * 10f * pxPerU) + ccPrefs.offsetY * pxPerU
+                                    translationY = (if (landscapeStage) -(1f - eased) * 56f * pxPerU else -(1f - eased) * 36f * pxPerU) + ccPrefs.offsetY * pxPerU
                                     translationX = ccPrefs.offsetX * pxPerU
                                     val base = if (landscapeStage) 0.90f + 0.10f * eased else 0.94f + 0.06f * eased
                                     scaleX = base * ccPrefs.scale
@@ -551,8 +551,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                             if (pg == 0) {
                                                 // HOISLY-CC-GLITCH-FIX: the "grow out of a blur" entrance is ONE blur on the whole page (it used to be
                                                 // one RenderEffect per tile, dozens of offscreen layers in the first frames = dropped frames / flicker).
-                                                ccEntranceBlur(controller.entrance.value, density)
-                                                return@graphicsLayer
+                                                                                                return@graphicsLayer
                                             }
                                             // Halaman lain mantul sebagai satu blok.
                                             val ad = kotlin.math.abs(pg - pagePos)

@@ -164,6 +164,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         A11yKeeper.markRunning(this)
         A11yKeeper.ensure(this)
         running = this
+        scope.launch { PowerAssist.apply(this@ShadeService) }
         assistive = AssistiveTouch(this).also { it.start() }
         com.hoisly.launcher.ui.icon.LabelColor.load(this)
         wm = getSystemService(WindowManager::class.java)

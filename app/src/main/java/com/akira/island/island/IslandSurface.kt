@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import com.hoisly.launcher.ui.notifLight
 import com.akira.island.core.GlassTilt
 import com.akira.island.core.glassBodyDensity
 import com.akira.island.data.IslandSettings
@@ -31,22 +32,14 @@ fun Modifier.islandSurface(
     }
     val shadow = if ((s.shadow || s.liquidGlass) && !s.reduceEffects) {
         val elevation = if (s.liquidGlass) 6.dp else 10.dp
-        val alpha = if (s.liquidGlass) base.alpha * glassBodyDensity(s.glassOpacity / 100f) else fill.alpha
+        val alpha = 0.22f
         if (alpha < 1f) Modifier.outsideSurfaceShadow(shape, elevation)
         else Modifier.shadow(elevation, shape, clip = false)
     } else Modifier
     return this
         .then(shadow)
         .clip(shape)
-        .then(if (s.liquidGlass && card) Modifier
-            .siriGlass(base, !s.reduceEffects)
-            .border(1.dp, Brush.verticalGradient(
-                0f to Color.White.copy(alpha = 0.05f),
-                0.6f to Color.White.copy(alpha = 0.16f),
-                1f to Color.White.copy(alpha = 0.55f)), shape)
-        // Kapsul kecil tetap hitam pekat; warna baru muncul saat dibuka.
-        else if (s.liquidGlass) Modifier.background(Color.Black)
-        else Modifier.background(fill))
-        .then(if (s.bottomGradient > 0) Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = s.bottomGradient.coerceIn(0, 80) / 100f)))) else Modifier)
+        .background(com.hoisly.launcher.ui.NotifFadeBrush)
+        .notifLight(!s.reduceEffects)
         .then(if (outline.visible) Modifier.islandEdgeOutline(shape, color, outline.edges[0].dp, outline.edges[1].dp, outline.edges[2].dp, outline.edges[3].dp) else Modifier)
 }

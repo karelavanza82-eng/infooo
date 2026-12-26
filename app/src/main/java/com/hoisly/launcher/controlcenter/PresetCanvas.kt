@@ -178,13 +178,13 @@ internal fun IosPill(
 ) {
     val on = ui.active && !ui.stateless
     // Seperti referensi: kapsul aktif jadi putih, teks gelap, ikon berwarna.
-    val white = on && !keepBox
+    val white = false // capsule never turns white; only the icon badge is coloured
     val text = if (white) G.ink else Color.White
     // The Focus pill: like the reference it only says "Focus" with a <> button; the applied preset's name is its small line.
     val focusState = if (ui.id == "dnd") LocalFocusPresets.current else null
     val sub = if (focusState != null) null
         else ui.detail ?: if (ui.stateless) null else if (ui.active) "On" else "Off"
-    GlassButton(modifier, RoundedCornerShape(50), if (white) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
+    GlassButton(modifier, RoundedCornerShape(50), G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
         Row(Modifier.fillMaxSize().padding(start = 10.u, end = 10.u), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(38.u).clip(CircleShape)
@@ -225,12 +225,12 @@ internal fun IosPill(
 @Composable
 internal fun IosCircle(ui: TileUi, size: Dp, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier) {
     val on = ui.active && !ui.stateless
-    GlassButton(modifier.size(size), CircleShape, if (on) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
+    GlassButton(modifier.size(size), CircleShape, G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
         val bmp = ui.bitmap
         if (bmp != null) {
             Image(bmp, null, modifier = Modifier.size(size * 0.55f).clip(CircleShape))
         } else {
-            Icon(tileIcon(ui), null, tint = if (on) tileAccent(ui.id) else Color.White, modifier = Modifier.size(size * 0.46f))
+            Icon(tileIcon(ui), null, tint = if (on) connAccent(ui.id) else Color.White, modifier = Modifier.size(size * 0.46f))
         }
     }
 }
@@ -252,11 +252,11 @@ internal fun ConnectivityButton(
 ) {
     val on = ui != null && ui.active && !ui.stateless
     // Active = white glass with the tile's coloured glyph, exactly like every other tile (never a coloured or dark fill).
-    GlassButton(modifier.size(size), CircleShape, if (on) G.white else offFill, onClick, onLongClick = onLongClick, zoom = ui?.let { TileZoomSpec(it, onClick, onLongClick) }) {
+    GlassButton(modifier.size(size), CircleShape, offFill, onClick, onLongClick = onLongClick, zoom = ui?.let { TileZoomSpec(it, onClick, onLongClick) }) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(
                 if (ui != null) tileIcon(ui) else fallbackIcon, null,
-                tint = if (on && ui != null) tileAccent(ui.id) else Color.White,
+                tint = if (on && ui != null) connAccent(ui.id) else Color.White,
                 modifier = Modifier.size(iconSize),
             )
         }
@@ -303,25 +303,6 @@ internal fun ConnectivityCluster(states: Map<String, TileUi>, actions: PresetAct
  * Entrance of one control, as in the reference video: it starts small and blurred and sharpens while it grows to full
  * size, the top rows a few frames before the lower ones (sliders last). Driven by [entrance] (time), not by the finger.
  */
-internal fun Modifier.ccStagger(entrance: (() -> Float)?, y: Float): Modifier {
-    if (entrance == null) return this
-    return graphicsLayer {
-        val t = entrance()
-        if (t >= 0.999f) return@graphicsLayer
-        val delay = (y / CcPresets.DESIGN_HEIGHT).coerceIn(0f, 1f) * STAGGER_SPREAD
-        val local = ((t - delay) / (1f - STAGGER_SPREAD)).coerceIn(0f, 1f)
-        // Ease-out with a very small overshoot: quick grow, soft settle (iOS spring feel).
-        val k = local - 1f
-        val e = 1f + 2.4f * k * k * k + 1.4f * k * k
-        alpha = (local * 2.2f).coerceIn(0f, 1f)
-        // Seperti video: terlempar ke bawah sambil meregang, lalu mental balik. Baris bawah lebih jauh (jeli).
-        val bump = kotlin.math.sin(Math.PI.toFloat() * local)
-        val rebound = kotlin.math.sin(2f * Math.PI.toFloat() * local) * (1f - local)
-        translationY = (bump * (48f + y * 0.1f)).dp.toPx()
-        scaleX = 1f - 0.07f * bump + 0.02f * rebound
-        scaleY = 1f + 0.12f * bump - 0.03f * rebound
-        // The blur of the entrance is one effect on the whole page now (ccEntranceBlur in PageLag.kt), not one per tile.
-    }
-}
+internal fun Modifier.ccStagger(entrance: (() -> Float)?, y: Float): Modifier = this
 
 private const val STAGGER_SPREAD = 0.3f

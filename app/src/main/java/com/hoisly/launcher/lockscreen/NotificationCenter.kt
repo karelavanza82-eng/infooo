@@ -724,7 +724,6 @@ fun NotificationCenterGuide(topDp: Float, heightDp: Float) {
 // ------------------------------------------------------------------------------------------ sheet
 
 private const val NC_REF_WIDTH_DP = 390f
-private const val NC_DIM_AHEAD = 0.30f
 private const val NC_REF_HEIGHT_DP = 844f
 private const val NC_MIN_SCALE = 0.72f
 private const val NC_MAX_SCALE = 1.35f
@@ -860,48 +859,6 @@ private fun NotificationCenterSheet(
                 )
             }
         }
-        // Area the sheet has not reached yet: slightly dimmed. The passed area stays clear.
-        Box(
-            Modifier.fillMaxSize().drawBehind {
-                val f = state.fraction
-                if (f <= 0f || f >= 0.995f) return@drawBehind
-                val r = ((1f - f) * 6f).coerceIn(0f, 1f) * NC_CORNER_DP.dp.toPx()
-                val passed = androidx.compose.ui.graphics.Path().apply {
-                    addRoundRect(
-                        androidx.compose.ui.geometry.RoundRect(
-                            0f, 0f, size.width, f * size.height,
-                            bottomRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
-                            bottomLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
-                        ),
-                    )
-                }
-                clipPath(passed, androidx.compose.ui.graphics.ClipOp.Difference) {
-                    drawRect(Color.Black.copy(alpha = NC_DIM_AHEAD))
-                    // Thin soft shadow along the curved bottom edge and its rounded corners, so the sheet has depth
-                    // and reads as see-through glass instead of a flat cut. Only the outside half of each stroke is
-                    // visible (the inside is clipped away), so the glass itself is never darkened.
-                    val edgeFade = (f * 4f).coerceIn(0f, 1f)
-                    val offsetY = 0.8.dp.toPx()
-                    translate(0f, offsetY) {
-                        listOf(
-                            0.8.dp to 0.09f,
-                            2.0.dp to 0.055f,
-                            3.5.dp to 0.03f,
-                            6.0.dp to 0.014f,
-                        ).forEach { (reach, a) ->
-                            drawPath(
-                                passed,
-                                Color.Black.copy(alpha = a * edgeFade),
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                    width = reach.toPx() * 2f,
-                                    join = androidx.compose.ui.graphics.StrokeJoin.Round,
-                                ),
-                            )
-                        }
-                    }
-                }
-            },
-        )
         // No solid background: the sheet itself is transparent, Home stays visible through it while pulling.
         BoxWithConstraints(
             Modifier.fillMaxSize()
