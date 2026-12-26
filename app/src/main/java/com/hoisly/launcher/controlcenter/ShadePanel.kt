@@ -280,7 +280,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val blurredBackdrop = if (windowBlur) null else trustedBackdrop ?: heldBackdrop
     // Kaca timbul Vitro: khusus CC, tidak mengikuti/mengubah mode kaca Hoisly. Butuh Android 13+.
     // Vitro hanya bisa membiaskan gambar milik Hoisly sendiri; dengan blur bawaan latarnya kosong (tile jadi hitam).
-    val vitroOn = android.os.Build.VERSION.SDK_INT >= 33 && !windowBlur
+    val vitroOn = false // kaca bevel lama dimatikan: CC selalu pakai kaca pantulan atas-bawah
     remember { VitroTune.load(ctx) }
     LaunchedEffect(ccPrefs.blurIntensity, VitroTune.blur.value) {
         ShadeBackdrop.setBlurStrength(if (vitroOn) VitroTune.backdropStrength(ccPrefs.blurIntensity) else ccPrefs.blurIntensity)
@@ -320,7 +320,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         val vitroBackdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
         CompositionLocalProvider(
             LocalCcVitro provides vitroBackdrop.takeIf { vitroOn },
-            LocalCcNative provides windowBlur,
+            LocalCcNative provides true,
             LocalCcLook provides CcLook(shift = ccPrefs.glassBrightness - 0.5f),
             LocalUnit provides unit,
             LocalPalette provides tonePalette,

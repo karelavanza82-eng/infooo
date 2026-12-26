@@ -53,17 +53,14 @@ object CcPresets {
         "Kapsul konektivitas di kiri, musik dan slider di kanan",
         topButtons = true,
         items = listOf(
-            // ---- page 0: kolom kapsul seperti video referensi --------------------------
-            pill("wifi", L, 70f), CcItem(ItemKind.MediaCompact, R, 70f, 138f, 138f),
-            pill("bt", L, 146f),
-            pill("cell", L, 216f), CcItem(ItemKind.Brightness, R, 216f, 62f, 138f),
-            CcItem(ItemKind.Volume, R + 76f, 216f, 62f, 138f),
-            pill("quickshare", L, 292f),
-            round("rotlock", 34f, 368f), round("camera", 110f, 368f), round("screenrecord", 187f, 368f),
-            round("screenshot", 263f, 368f),
-            pill("flashlight", L, 444f), pill("dnd", R, 444f),
-            pill("shazam", L, 520f), pill("hotspot", R, 520f),
-            pill("battery", L, 596f), pill("airplane", R, 596f),
+            // ---- page 0: susunan sesuai preview ----------------------------------------
+            CcItem(ItemKind.Connectivity, L, 70f, 138f, 138f), CcItem(ItemKind.MediaCompact, R, 70f, 138f, 138f),
+            round("rotlock", 34f, 222f), round("mirror", 110f, 222f),
+            CcItem(ItemKind.Brightness, R, 222f, 62f, 138f), CcItem(ItemKind.Volume, R + 76f, 222f, 62f, 138f),
+            pill("dnd", L, 298f),
+            round("flashlight", 34f, 374f), round("timer", 110f, 374f), round("screenrecord", 187f, 374f),
+            round("calculator", 263f, 374f),
+            round("location", 34f, 450f),
             // ---- page 1 (rail: note icon): empty slots that tiles / apps added from the editor fill, in order ----
             round(null, 34f, 70f, 1), round(null, 110f, 70f, 1), round(null, 187f, 70f, 1), round(null, 263f, 70f, 1),
             round(null, 34f, 146f, 1), round(null, 110f, 146f, 1), round(null, 187f, 146f, 1), round(null, 263f, 146f, 1),

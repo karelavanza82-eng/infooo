@@ -128,7 +128,7 @@ object TileLayoutStore {
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("tiles_ios", Context.MODE_PRIVATE)
 
     /** Bumped when the preset's slots changed (iOS 26 photo layout), so lists saved for the old arrangement are not reused. */
-    private fun key(layout: CcLayout) = "${layout.name}_v5"
+    private fun key(layout: CcLayout) = "${layout.name}_v6"
 
     private fun load(ctx: Context): TileLayout {
         val layout = current(ctx)

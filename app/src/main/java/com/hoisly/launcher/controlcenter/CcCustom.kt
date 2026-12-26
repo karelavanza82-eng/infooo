@@ -73,7 +73,7 @@ internal object CcCustom {
     /** Setelah preset dipulihkan: buang cache, baca ulang dari penyimpanan. */
     fun reload() { saved = null }
 
-    fun slots(ctx: Context): List<CcSlot> = saved ?: prefs(ctx).getString("slots_v2", "").orEmpty()
+    fun slots(ctx: Context): List<CcSlot> = saved ?: prefs(ctx).getString("slots_v3", "").orEmpty()
         .split(";").mapNotNull { entry ->
             val p = entry.split("|")
             if (p.size != 4) null
@@ -83,7 +83,7 @@ internal object CcCustom {
     fun save(ctx: Context, list: List<CcSlot>) {
         saved = list
         prefs(ctx).edit()
-            .putString("slots_v2", list.joinToString(";") { "${it.key}|${it.w}|${it.h}|${if (it.hidden) 1 else 0}" })
+            .putString("slots_v3", list.joinToString(";") { "${it.key}|${it.w}|${it.h}|${if (it.hidden) 1 else 0}" })
             .apply()
     }
 
