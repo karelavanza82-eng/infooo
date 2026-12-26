@@ -175,6 +175,7 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
                             }
                             Spacer(Modifier.height(20.dp))
                         }
+                        item { TanyaSiriCard(indo, entries, navigate); Spacer(Modifier.height(20.dp)) }
                         if (finishList.isNotEmpty()) destGroup(null, finishList)
                         destGroup(null, mainList)
                         item { KeyboardThemeCard(indo); Spacer(Modifier.height(20.dp)) }

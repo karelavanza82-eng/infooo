@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 /** The glyph of a tile. The airplane is always upright (never rotated). */
 internal fun tileIcon(ui: TileUi): ImageVector = when (ui.id) {
     "hotspot" -> Icons.Rounded.LinkOff
-    "airplane" -> Icons.Rounded.AirplanemodeActive
     else -> IosIcons.forTile(ui.id) ?: ui.icon
 }
 

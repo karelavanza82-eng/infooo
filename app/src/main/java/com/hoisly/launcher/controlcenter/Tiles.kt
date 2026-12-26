@@ -427,7 +427,7 @@ class TileRepository(private val ctx: Context) {
     private fun tile(id: String): Tile? = cache[id] ?: TileCatalog.create(id, ctx)?.also { cache[id] = it }
 
     /** Tiles the connectivity block and page always need, whatever the user placed. */
-    private val coreIds = (listOf("wifi", "bt", "cell", "airplane", "hotspot", "datasaver", "nfc", "location") + CcPresets.allTileIds).distinct()
+    private val coreIds = (listOf("wifi", "bt", "cell", "airplane", "hotspot", "datasaver", "nfc", "location", "quickshare") + CcPresets.allTileIds).distinct()
 
     fun byId(id: String): Tile? = tile(id)
 

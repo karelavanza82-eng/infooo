@@ -102,8 +102,9 @@ object IosIcons {
     /** Two overlapping screens: screen mirroring. */
     val ScreenMirror: ImageVector = icon("IosScreenMirror") {
         path(stroke = ink, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
-            rrect(3f, 4.6f, 16.2f, 15f, 2.6f)
-            rrect(8f, 9.2f, 21f, 19.6f, 2.6f)
+            rrect(8.4f, 9f, 21f, 19.4f, 2.6f)
+            moveTo(5.6f, 15f); horizontalLineTo(5f); arcTo(2f, 2f, 0f, false, true, 3f, 13f); verticalLineTo(6.6f)
+            arcTo(2f, 2f, 0f, false, true, 5f, 4.6f); horizontalLineTo(14f); arcTo(2f, 2f, 0f, false, true, 16f, 6.4f)
         }
     }
 
@@ -207,9 +208,41 @@ object IosIcons {
         }
     }
 
+    /** Pesawat menghadap kanan, seperti mode pesawat iOS. */
+    val Airplane: ImageVector = icon("IosAirplane") {
+        path(fill = ink) {
+            moveTo(21.5f, 10.4f); arcTo(1.6f, 1.6f, 0f, false, true, 21.5f, 13.6f); lineTo(15.5f, 13.6f)
+            lineTo(10.5f, 21.5f); lineTo(8.3f, 21.5f); lineTo(10.8f, 13.6f); lineTo(6.2f, 13.6f)
+            lineTo(4.3f, 16f); lineTo(2.6f, 16f); lineTo(3.8f, 12f); lineTo(2.6f, 8f); lineTo(4.3f, 8f)
+            lineTo(6.2f, 10.4f); lineTo(10.8f, 10.4f); lineTo(8.3f, 2.5f); lineTo(10.5f, 2.5f); lineTo(15.5f, 10.4f); close()
+        }
+    }
+
+    /** Lingkaran konsentris terbuka di bawah: AirDrop. */
+    val AirDrop: ImageVector = icon("IosAirDrop") {
+        path(stroke = ink, strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round) {
+            moveTo(7.2f, 20f); arcTo(9.4f, 9.4f, 0f, true, true, 16.8f, 20f)
+            moveTo(8.8f, 16.6f); arcTo(5.6f, 5.6f, 0f, true, true, 15.2f, 16.6f)
+        }
+        path(fill = ink) { circle(12f, 12f, 2.3f) }
+    }
+
+    /** Stopwatch polos dengan satu jarum: Timer. */
+    val Timer: ImageVector = icon("IosTimer") {
+        path(stroke = ink, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
+            moveTo(12f, 3f); arcTo(9f, 9f, 0f, true, true, 5.6f, 5.6f)
+            moveTo(12f, 12f); lineTo(8f, 8f)
+        }
+    }
+
     /** Looks for tiles of the iOS layout; null keeps the tile's own icon. */
     fun forTile(id: String): ImageVector? = when (id) {
         "wifi" -> Wifi
+        "airplane" -> Airplane
+        "quickshare" -> AirDrop
+        "timer" -> Timer
+        "mirror" -> ScreenMirror
+        "calculator" -> Calculator
         "cell" -> Cellular
         "bt" -> Bluetooth
         "darkmode" -> Contrast

@@ -652,12 +652,6 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
                 GlassChip(name, value.backgroundMode == index, 12f, { update { it.copy(backgroundMode = index) } }, Modifier.swipeExempt())
             }
         }
-        Text("Kaca timbul (Android 13+)", color = label, fontSize = 13.us)
-        VitroTune.knobs.forEach { k ->
-            Text("${k.label} · ${String.format("%.2f", k.value)}", color = muted, fontSize = 11.us)
-            GlassSlider(k.value, { v -> VitroTune.set(context, k, v) }, k.range, Modifier.swipeExempt())
-        }
-        GlassChip("Reset kaca", false, 12f, { VitroTune.reset(context) }, Modifier.swipeExempt())
         Text("Blur · ${(value.blurIntensity * 100).toInt()}%", color = label, fontSize = 13.us)
         GlassSlider(value.blurIntensity, { v -> update { it.copy(blurIntensity = v) } }, 0f..1f, Modifier.swipeExempt())
         Text("Transparansi panel · ${((1f - value.panelOpacity) * 100).toInt()}%", color = label, fontSize = 13.us)

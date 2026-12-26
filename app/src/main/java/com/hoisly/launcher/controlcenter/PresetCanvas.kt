@@ -252,11 +252,11 @@ internal fun ConnectivityButton(
 ) {
     val on = ui != null && ui.active && !ui.stateless
     // Active = white glass with the tile's coloured glyph, exactly like every other tile (never a coloured or dark fill).
-    GlassButton(modifier.size(size), CircleShape, offFill, onClick, onLongClick = onLongClick, zoom = ui?.let { TileZoomSpec(it, onClick, onLongClick) }) {
+    GlassButton(modifier.size(size), CircleShape, if (on && ui != null) connAccent(ui.id) else offFill, onClick, onLongClick = onLongClick, zoom = ui?.let { TileZoomSpec(it, onClick, onLongClick) }) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(
                 if (ui != null) tileIcon(ui) else fallbackIcon, null,
-                tint = if (on && ui != null) connAccent(ui.id) else Color.White,
+                tint = Color.White,
                 modifier = Modifier.size(iconSize),
             )
         }
@@ -284,11 +284,11 @@ internal fun ConnectivityCluster(states: Map<String, TileUi>, actions: PresetAct
             .pointerInput(expand) { if (expand != null) detectTapGestures(onTap = { expand.show() }) },
     ) {
         ClusterButton(states, actions, "airplane", 14f, 14f, 48f, 26f)
-        ClusterButton(states, actions, "hotspot", 76f, 14f, 48f, 26f)
+        ClusterButton(states, actions, "quickshare", 76f, 14f, 48f, 28f)
         ClusterButton(states, actions, "wifi", 13f, 74f, 50f, 29f)
         ClusterButton(states, actions, "cell", 75f, 75f, 23f, 14f)
         ClusterButton(states, actions, "bt", 103f, 75f, 23f, 13f)
-        ClusterButton(states, actions, "datasaver", 75f, 103f, 23f, 13f)
+        ClusterButton(states, actions, "hotspot", 75f, 103f, 23f, 13f)
         // The globe opens Android's internet panel.
         GlassButton(
             Modifier.offset(103.u, 103.u).size(23.u), CircleShape, G.fillDeep,
