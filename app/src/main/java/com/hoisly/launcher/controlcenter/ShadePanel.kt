@@ -124,7 +124,7 @@ import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.GlassStyle
 import com.hoisly.launcher.ui.glass.GlassSource
 import com.hoisly.launcher.ui.glass.effectiveGlassMode
-import com.hoisly.launcher.ui.kyantbackdrop.backdrops.layerBackdrop
+import io.github.itshedimisawi.vitro.glassBackdrop
 import com.hoisly.launcher.ui.glass.glassStyle
 import com.hoisly.launcher.ui.glass.resolveGlassMode
 import com.hoisly.launcher.ui.glass.isLiquidGlassReady
@@ -310,10 +310,11 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         val pageHeightPx = with(LocalDensity.current) { maxHeight.toPx() }.coerceAtLeast(1f)
         pageHeightHolder[0] = pageHeightPx
         pageLag.travelPx = pageHeightPx * 0.9f
+        remember { VitroTune.load(ctx) }
         // Yang direkam hanya latar (gambar blur + redup), bukan tile.
-        val kyantBackdrop = com.hoisly.launcher.ui.kyantbackdrop.backdrops.rememberLayerBackdrop()
+        val vitroBackdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
         CompositionLocalProvider(
-            LocalCcKyant provides kyantBackdrop.takeIf { activeGlassMode == com.hoisly.launcher.ui.glass.GlassMode.Liquid },
+            LocalCcVitro provides vitroBackdrop.takeIf { activeGlassMode == com.hoisly.launcher.ui.glass.GlassMode.Liquid },
             LocalCcLook provides CcLook(shift = ccPrefs.glassBrightness - 0.5f),
             LocalUnit provides unit,
             LocalPalette provides tonePalette,
@@ -344,13 +345,17 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             val pxPerU = with(LocalDensity.current) { 1.u.toPx() }
             // Darkness of the backdrop, set by the user (0 = clear .. 85% = dark). The glass on top
             // stays see-through at every value: only the dim behind it changes.
-            val scrimAlpha = if (ccPrefs.backgroundMode == 0) 0f else ccPrefs.backgroundDim
+            val scrimAlpha = when {
+                ccPrefs.backgroundMode == 0 -> 0f
+                activeGlassMode == com.hoisly.launcher.ui.glass.GlassMode.Liquid -> maxOf(ccPrefs.backgroundDim, VitroTune.MIN_SCRIM)
+                else -> ccPrefs.backgroundDim
+            }
 
             // One backdrop for both sides (Control Center and notifications), so they look the same:
             // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
             Box(Modifier.fillMaxSize()) {
                 val standInImage by ShadeBackdrop.standIn.collectAsState()
-                Box(Modifier.fillMaxSize().layerBackdrop(kyantBackdrop)) {
+                Box(Modifier.fillMaxSize().glassBackdrop(vitroBackdrop)) {
                 // The blur is drawn by Hoisly itself: a live picture of whatever app is behind the shade, blurred with a
                 // CPU blur (ShadeBackdrop.backdrop). It never depends on RenderEffect, Android's window blur, the "disable window blur" developer option,
                 // battery saver or a vendor ROM. 0% = fully clear (the real app shows through); 100% = very strong frost.
@@ -639,6 +644,12 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
                 GlassChip(name, value.backgroundMode == index, 12f, { update { it.copy(backgroundMode = index) } }, Modifier.swipeExempt())
             }
         }
+        Text("Kaca (gaya Cair)", color = label, fontSize = 13.us)
+        VitroTune.knobs.forEach { k ->
+            Text("${k.label} · ${String.format("%.2f", k.value)}", color = muted, fontSize = 11.us)
+            GlassSlider(k.value, { v -> VitroTune.set(context, k, v) }, k.range, Modifier.swipeExempt())
+        }
+        GlassChip("Reset kaca", false, 12f, { VitroTune.reset(context) }, Modifier.swipeExempt())
         Text("Blur · ${(value.blurIntensity * 100).toInt()}%", color = label, fontSize = 13.us)
         GlassSlider(value.blurIntensity, { v -> update { it.copy(blurIntensity = v) } }, 0f..1f, Modifier.swipeExempt())
         Text("Transparansi panel · ${((1f - value.panelOpacity) * 100).toInt()}%", color = label, fontSize = 13.us)
