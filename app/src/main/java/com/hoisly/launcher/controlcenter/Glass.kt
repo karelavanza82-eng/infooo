@@ -133,13 +133,12 @@ fun Modifier.glass(
     if (LocalCcNative.current) {
         // Di atas blur bawaan: isi bening tipis + pantulan lembut hanya di tepi atas dan bawah.
         val body = when {
-            active -> Color.White.copy(alpha = 0.95f)
-            fill == G.fill -> Color(0x24FFFFFF)
+            active || fill == G.fill -> Color(0x24FFFFFF) // on or off, the capsule stays see-through
             fill == G.fillDeep -> Color(0x38FFFFFF)
             else -> fill
         }
         return@composed Modifier.clip(shape).background(body)
-            .then(if (active) Modifier else Modifier.border(1.dp, nativeRim(), shape))
+            .border(1.dp, nativeRim(), shape)
     }
     if (vitro != null && shape is androidx.compose.foundation.shape.CornerBasedShape) {
         // Tile aktif: putih pekat seperti iOS, bukan kaca.
@@ -228,10 +227,11 @@ private fun nativeRim(): Brush {
             override fun createShader(size: androidx.compose.ui.geometry.Size): androidx.compose.ui.graphics.Shader {
                 val h = size.height.coerceAtLeast(1f)
                 val edge = minOf(0.34f, px / h)
+                val w = size.width.coerceAtLeast(1f)
                 return androidx.compose.ui.graphics.LinearGradientShader(
                     from = androidx.compose.ui.geometry.Offset.Zero,
-                    to = androidx.compose.ui.geometry.Offset(0f, h),
-                    colors = listOf(Color(0x99FFFFFF), Color.Transparent, Color.Transparent, Color(0x73FFFFFF)),
+                    to = androidx.compose.ui.geometry.Offset(w, h), // lit top-left and bottom-right
+                    colors = listOf(Color(0xB3FFFFFF), Color(0x14FFFFFF), Color(0x14FFFFFF), Color(0x8CFFFFFF)),
                     colorStops = listOf(0f, edge, 1f - edge, 1f),
                 )
             }

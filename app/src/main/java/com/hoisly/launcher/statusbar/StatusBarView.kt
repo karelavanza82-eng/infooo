@@ -101,6 +101,32 @@ class StatusBarView(context: Context) : View(context) {
     var navigationActive: Boolean = false
         set(value) { if (field != value) { field = value; invalidate() } }
 
+    /** Screen x range covered by the island; icons inside it fade out (clock and battery stay). */
+    var capsuleSpan: Pair<Int, Int>? = null
+        set(value) { if (field != value) { field = value; invalidate() } }
+
+    private val iconShown = HashMap<String, Float>()
+    private val screenOrigin = IntArray(2)
+    private var fadeStep = 0f
+    private var fadeAt = 0L
+
+    private inline fun unlessCovered(canvas: Canvas, key: String, left: Float, right: Float, cy: Float, draw: () -> Unit) {
+        val span = capsuleSpan
+        val x = screenOrigin[0]
+        val target = if (span != null && x + right > span.first && x + left < span.second) 0f else 1f
+        var shown = iconShown[key] ?: target
+        shown += (target - shown) * fadeStep
+        if (abs(target - shown) < 0.02f) shown = target else postInvalidateOnAnimation()
+        iconShown[key] = shown
+        if (shown <= 0f) return
+        if (shown >= 1f) { draw(); return }
+        val count = canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), (255 * shown).toInt())
+        val scale = 0.6f + 0.4f * shown
+        canvas.scale(scale, scale, (left + right) / 2f, cy)
+        draw()
+        canvas.restoreToCount(count)
+    }
+
     /** 0 = bar visible, 1 = content slid off both sides (a notification pill is showing in the island). */
     private var hideT = 0f
     private var hideAnimator: ValueAnimator? = null
@@ -386,6 +412,9 @@ class StatusBarView(context: Context) : View(context) {
         drawnOnce = true
         val frame = SystemClock.uptimeMillis()
         frameNow = frame
+        fadeStep = ((frame - fadeAt).coerceIn(8L, 32L) / 80f)
+        fadeAt = frame
+        getLocationOnScreen(screenOrigin)
         val m = duoBlend(duoT)
         rightScale = lerp(prefs.scale, prefs.duoScale, m)
         clockScaleNow = lerp(prefs.clockScale, prefs.clockDuoScale, m)
@@ -474,14 +503,16 @@ class StatusBarView(context: Context) : View(context) {
         val slideFix = -m * (shiftR - shiftL)
         if (state.doNotDisturb) {
             val moonSize = cdp(12.5f) * bellScale
-            drawDoNotDisturbMoon(canvas, lerp(afterClock, duoLeft, m) + slideFix + eox("bell", m), cy - moonSize / 2f + eoy("bell", m), moonSize)
+            val mx = lerp(afterClock, duoLeft, m) + slideFix + eox("bell", m)
+            unlessCovered(canvas, "bell", mx, mx + moonSize, cy) { drawDoNotDisturbMoon(canvas, mx, cy - moonSize / 2f + eoy("bell", m), moonSize) }
             return
         }
         if (!prefs.showSilent || !state.silent) return
         val box = cdp(Metrics.BELL_BOX) * bellScale
         val leftN = afterClock + cdp(Metrics.BELL_GAP) - box * (4f / 24f)
         val leftD = duoLeft - box * (4f / 24f)
-        drawMutedBell(canvas, lerp(leftN, leftD, m) + slideFix + eox("bell", m), cy - box / 2f + eoy("bell", m), box)
+        val bx = lerp(leftN, leftD, m) + slideFix + eox("bell", m)
+        unlessCovered(canvas, "bell", bx, bx + box, cy) { drawMutedBell(canvas, bx, cy - box / 2f + eoy("bell", m), box) }
     }
 
 
@@ -717,11 +748,15 @@ class StatusBarView(context: Context) : View(context) {
         val crossColor = ColorUtils.setAlphaComponent(color, (Color.alpha(color) * crossFade).toInt())
         for ((i, ind) in inds.withIndex()) {
             val x = lerp(indLeftN[i], indLeftD[i], m) + leftSlide
-            drawIndicator(canvas, ind.kind, x + eox(ind.key, m), cyInd + eoy(ind.key, m), glyph * es(ind.key, m), color)
+            val ix = x + eox(ind.key, m)
+            unlessCovered(canvas, "ind${ind.kind}", ix, ix + ind.w, cyInd) {
+                drawIndicator(canvas, ind.kind, ix, cyInd + eoy(ind.key, m), glyph * es(ind.key, m), color)
+            }
         }
         if (showActivityDot) {
             dotPaint.color = Metrics.ORANGE
-            canvas.drawCircle(lerp(dotLeftN, dotLeftD, m) + leftSlide + dotR, cyInd, dotR, dotPaint)
+            val dx = lerp(dotLeftN, dotLeftD, m) + leftSlide
+            unlessCovered(canvas, "dot", dx, dx + dotR * 2f, cyInd) { canvas.drawCircle(dx + dotR, cyInd, dotR, dotPaint) }
         }
 
         // ---- middle of the ring: Wi-Fi (shrunk to fit), taken over by the earbuds while a headset is connected.
@@ -736,7 +771,11 @@ class StatusBarView(context: Context) : View(context) {
                 canvas.save()
                 canvas.translate(eox("wifi", m), eoy("wifi", m))
                 canvas.scale(sc, sc, wifiCx, cy)
-                drawWifi(canvas, wifiCx - wifiW / 2f, cy, st.wifiLevel)
+                // In Duo the Wi-Fi sits inside the battery ring, so it stays with the battery.
+                if (m >= 0.5f) drawWifi(canvas, wifiCx - wifiW / 2f, cy, st.wifiLevel)
+                else unlessCovered(canvas, "wifi", wifiCx - wifiWl / 2f, wifiCx + wifiWl / 2f, cy) {
+                    drawWifi(canvas, wifiCx - wifiW / 2f, cy, st.wifiLevel)
+                }
                 canvas.restore()
                 if (layer >= 0) canvas.restoreToCount(layer)
             }
@@ -755,18 +794,25 @@ class StatusBarView(context: Context) : View(context) {
             netPaint.typeface = font(600)
             netPaint.getTextBounds("5", 0, 1, bounds)
             val labelLeftN = labelRightN - labelTw
-            canvas.drawText(st.networkLabel, lerp(labelLeftN, labelLeftD, m) + slideDelta + eox("label", m), cy + bounds.height() / 2f + eoy("label", m), netPaint)
+            val lx = lerp(labelLeftN, labelLeftD, m) + slideDelta + eox("label", m)
+            unlessCovered(canvas, "label", lx, lx + labelTw, cy) {
+                canvas.drawText(st.networkLabel, lx, cy + bounds.height() / 2f + eoy("label", m), netPaint)
+            }
         }
 
         // ---- airplane (Duo: left edge), or cellular bars -> dots -> dots under Wi-Fi
         if (st.airplane) {
             val planeLeftN = sigRightN - planeSize
-            drawAirplaneGlyph(canvas, lerp(planeLeftN, planeLeftD, m) + slideDelta + eox("plane", m), cy + eoy("plane", m), planeSize)
+            val px = lerp(planeLeftN, planeLeftD, m) + slideDelta + eox("plane", m)
+            unlessCovered(canvas, "plane", px, px + planeSize, cy) { drawAirplaneGlyph(canvas, px, cy + eoy("plane", m), planeSize) }
         } else if (showSignal) {
             canvas.save()
             canvas.translate(eox("signal", m), eoy("signal", m))
             canvas.scale(sSig, sSig, lerp(sigRightN, wifiCx, m), cy)
-            drawSignal(canvas, sigRightN, cy, a, m, wifiCx, ringR, st.signalLevel)
+            if (m >= 0.5f) drawSignal(canvas, sigRightN, cy, a, m, wifiCx, ringR, st.signalLevel)
+            else unlessCovered(canvas, "signal", sigRightN - u(sigWUnits) * sSig, sigRightN, cy) {
+                drawSignal(canvas, sigRightN, cy, a, m, wifiCx, ringR, st.signalLevel)
+            }
             canvas.restore()
         }
     }

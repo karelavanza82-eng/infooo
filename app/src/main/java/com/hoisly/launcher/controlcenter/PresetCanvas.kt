@@ -188,10 +188,10 @@ internal fun IosPill(
         Row(Modifier.fillMaxSize().padding(start = 10.u, end = 10.u), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(38.u).clip(CircleShape)
-                    .background(if (white) Color.Transparent else if (on) connAccent(ui.id) else Color.White.copy(alpha = 0.16f)),
+                    .background(if (white) Color.Transparent else Color.White.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(tileIcon(ui), null, tint = if (white) connAccent(ui.id) else Color.White, modifier = Modifier.size(if (white) 28.u else 22.u))
+                Icon(tileIcon(ui), null, tint = if (white || on) connAccent(ui.id) else Color.White, modifier = Modifier.size(if (white) 28.u else 22.u))
             }
             Column(Modifier.weight(1f).padding(start = 9.u), verticalArrangement = Arrangement.Center) {
                 Text(

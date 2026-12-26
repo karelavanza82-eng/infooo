@@ -1,5 +1,19 @@
+@file:OptIn(androidx.compose.animation.ExperimentalAnimationApi::class)
+
 package com.akira.island.island
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.animateDp
+import android.os.Looper
+import android.os.Handler
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
@@ -264,6 +278,7 @@ fun IslandOverlay(
     }
     // Смахнутый входящий не показываем, пока звонит (сбрасывает служба, когда звонить перестали)
     val callHidden by IslandBus.callHidden.collectAsState()
+    val order by IslandBus.activityOrder.collectAsState()
     val acts = buildList {
         // Входящий звонок важнее всего, как на iPhone
         if (call != null && call.incoming && !callHidden) add(Act.CallA(call))
@@ -305,6 +320,12 @@ fun IslandOverlay(
 
         if (s.hideWhenSourceOpen) persistent.removeAll { it.pkg != null && it.pkg == foreground }
 
+        // Order chosen by swiping; a ringing timer and a pending payment stay in front.
+        if (order.isNotEmpty()) persistent.sortBy {
+            if (it is Act.PayA || it is Act.TimerA && it.t.ringing) -1
+            else order.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i }
+        }
+
         // Выбранная активность выходит вперёд, но звонящий таймер всегда главный
         val ringing = (persistent.firstOrNull() as? Act.TimerA)?.t?.ringing == true || call?.incoming == true
         val i = persistent.indexOfFirst { it.id == focus }
@@ -335,14 +356,19 @@ fun IslandOverlay(
     val secondary = if (!s.bubble || primary.transient || incoming || calibrating || s.collapseOnShade && shadeOpen) null
     else secondaryWithPendingAlarm(acts, primary)
     val showExpanded = expanded && !primary.transient && !incoming && !calibrating && !(s.collapseOnShade && shadeOpen)
+    val tertiary = secondary?.let { second -> acts.firstOrNull { !it.transient && it.id != primary.id && it.id != second.id } }
+    val lastTertiary = remember { arrayOfNulls<Act>(1) }
+    if (tertiary != null) lastTertiary[0] = tertiary
     val h = s.height.dp
 
     // Пузырь уходит с анимацией, поэтому помним последнюю активность в нём
     val lastSecondary = remember { arrayOfNulls<Act>(1) }
     if (secondary != null) lastSecondary[0] = secondary
-    val bubbleVisible = secondary != null && !showExpanded
+    val merging by IslandBus.bubblesMerging.collectAsState()
+    val hasBubble = secondary != null && !showExpanded
+    val bubbleVisible = hasBubble && !merging
     // Место под пузырь читается при измерении: кадр анимации не пересобирает остров
-    val slot = animateDpAsState(if (bubbleVisible) activeHeight(s) + 6.dp else 0.dp, islandSpec(s), label = "slot")
+    val slot = animateDpAsState(if (hasBubble) activeHeight(s) + 6.dp else 0.dp, popSpec(s), label = "slot")
 
     // Раскрытая активность пропала (музыку закрыли, таймер отменили) — сворачиваемся, а не показываем часы
     val focusGone = expanded && focus != null && focus != Act.Idle.id && acts.none { it.id == focus }
@@ -398,13 +424,11 @@ fun IslandOverlay(
     // Only a capsule wide enough to reach the clock or status icons pushes them away.
     val metrics = LocalContext.current.resources.displayMetrics
     val screenPx = metrics.widthPixels
-    val bubbleShown = rememberUpdatedState(bubbleVisible)
-    // derivedStateOf: recompose only when the answer flips, not on every frame of the width spring.
+    // Only a card or a nearly edge-to-edge capsule slides the whole bar away. Otherwise the bar hides
+    // just the icons under the capsule (see capsuleSpan), keeping the clock and battery.
+    val expandedNow = rememberUpdatedState(showExpanded)
     val overlapping by remember(screenPx) {
-        derivedStateOf {
-            body.value.width > screenPx * STATUS_HIDE_FRACTION || bubbleShown.value &&
-                body.value.right + slot.value.value * metrics.density > screenPx * (.5f + STATUS_HIDE_FRACTION / 2f)
-        }
+        derivedStateOf { expandedNow.value || body.value.width > screenPx * STATUS_HIDE_FRACTION }
     }
     val siriCovering by HoislySiri.covering.collectAsState()
     val islandWide = siri || !hidden && overlapping
@@ -418,7 +442,31 @@ fun IslandOverlay(
             onBodyBounds(if (hiddenNow.value) { if (timedHiddenNow.value) wakeBounds.value else Rect.Zero } else r)
         }
     }
-    val onBubble = remember(onBubbleBounds) { { r: Rect -> onBubbleBounds(if (hiddenNow.value) Rect.Zero else r) } }
+    val secondBounds = remember { mutableStateOf(Rect.Zero) }
+    val thirdBounds = remember { mutableStateOf(Rect.Zero) }
+    fun reportBubbles() {
+        val a = secondBounds.value
+        val b = thirdBounds.value
+        val union = when {
+            a.isEmpty -> b
+            b.isEmpty -> a
+            else -> Rect(minOf(a.left, b.left), minOf(a.top, b.top), maxOf(a.right, b.right), maxOf(a.bottom, b.bottom))
+        }
+        onBubbleBounds(if (hiddenNow.value) Rect.Zero else union)
+    }
+    val onBubble = remember(onBubbleBounds) { { r: Rect -> secondBounds.value = r; reportBubbles() } }
+    val onThird = remember(onBubbleBounds) { { r: Rect -> thirdBounds.value = r; reportBubbles() } }
+    val hostView = LocalView.current
+    LaunchedEffect(Unit) {
+        snapshotFlow {
+            val rects = listOf(body.value, secondBounds.value, thirdBounds.value).filter { !it.isEmpty }
+            if (hiddenNow.value || rects.isEmpty()) null else {
+                val origin = IntArray(2).also { hostView.getLocationOnScreen(it) }
+                (origin[0] + rects.minOf { it.left }.toInt()) to (origin[0] + rects.maxOf { it.right }.toInt())
+            }
+        }.collect { IslandBus.capsuleSpan.value = it }
+    }
+    DisposableEffect(Unit) { onDispose { IslandBus.capsuleSpan.value = null } }
     val eggOn = egg && !calibrating
 
     // Остров меряется по своему размеру, а не по окну, и стоит сверху по центру окна
@@ -442,7 +490,8 @@ fun IslandOverlay(
                         r.width > 1f && r.height > 1f && r.height <= 64f * density
                     alpha = if (oval || siriCovering) 0f else 1f
                 }) {
-                    IslandRow(slot, s, primary, showExpanded, lyrics, battery, bubbleVisible, lastSecondary[0], calibrating, onBody, onBubble, onBackdropShape, onBackdropSampler)
+                    IslandRow(slot, s, primary, showExpanded, lyrics, battery, bubbleVisible, lastSecondary[0], calibrating, onBody, onBubble, onBackdropShape, onBackdropSampler,
+                        tertiary != null && !showExpanded && !merging, lastTertiary[0], onThird)
                 }
             }
         }
@@ -466,7 +515,7 @@ fun IslandOverlay(
 }
 
 /** Only the area at the camera remains tappable after a timed hide, not the old wide capsule. */
-private const val STATUS_HIDE_FRACTION = 0.46f
+private const val STATUS_HIDE_FRACTION = 0.82f
 
 @Composable
 internal fun CameraWakeTarget(s: IslandSettings, onBounds: (Rect) -> Unit, onWake: () -> Unit) {
@@ -499,6 +548,9 @@ internal fun IslandRow(
     onBubbleBounds: (Rect) -> Unit,
     onBackdropShape: ((BackdropGeometry) -> Unit)? = null,
     onBackdropSampler: (((() -> Unit)?) -> Unit)? = null,
+    thirdVisible: Boolean = false,
+    thirdAct: Act? = null,
+    onThirdBounds: (Rect) -> Unit = {},
 ) {
     Row(
         Modifier
@@ -517,9 +569,9 @@ internal fun IslandRow(
     ) {
         // Пустое место с другой стороны уравновешивает пузырь, чтобы остров стоял над камерой
         val left = s.bubbleSide == BubbleSide.LEFT
-        if (left) BubbleSlot(slot, bubbleVisible, bubbleAct, s, onBubbleBounds, left = true) else Spacer(Modifier.animatedWidth(slot))
+        if (left) BubbleSlot(slot, bubbleVisible, bubbleAct, s, onBubbleBounds, left = true) else BubbleSlot(slot, thirdVisible, thirdAct, s, onThirdBounds, left = true)
         IslandBody(primary, showExpanded, s, lyrics, battery, calibrating, onBodyBounds, onBackdropShape, onBackdropSampler)
-        if (left) Spacer(Modifier.animatedWidth(slot)) else BubbleSlot(slot, bubbleVisible, bubbleAct, s, onBubbleBounds, left = false)
+        if (left) BubbleSlot(slot, thirdVisible, thirdAct, s, onThirdBounds, left = false) else BubbleSlot(slot, bubbleVisible, bubbleAct, s, onBubbleBounds, left = false)
     }
 }
 
@@ -549,17 +601,55 @@ private fun BubbleSlot(slot: State<Dp>, visible: Boolean, act: Act?, s: IslandSe
                 layout(w, p.height) { p.place(if (left) 0 else w - p.width, 0) }
             },
     ) {
-        val drop = TransformOrigin(if (left) 1f else 0f, 0.5f)
-        AnimatedVisibility(
-            visible && act != null,
-            enter = if (s.reduceEffects) fadeIn() else scaleIn(islandSpec(s), initialScale = 0.4f, transformOrigin = drop) + fadeIn(tween(90)),
-            exit = if (s.reduceEffects) fadeOut() else scaleOut(islandSpec(s), targetScale = 0.4f, transformOrigin = drop) + fadeOut(tween(120, delayMillis = 60)),
+        // 0 = inside the capsule, 1 = resting beside it. A liquid neck joins the two on the way.
+        val out = remember { Animatable(if (visible) 1f else 0f) }
+        LaunchedEffect(visible) {
+            if (visible) out.animateTo(1f, popSpec(s))
+            else out.animateTo(0f, if (s.reduceEffects) snap() else tween(170, easing = FastOutSlowInEasing))
+        }
+        val present by remember { derivedStateOf { out.value > 0.01f } }
+        val fill = islandFill(s)
+        if (act != null && (visible || present)) Box(
+            Modifier
+                .graphicsLayer {
+                    val t = out.value
+                    translationX = (if (left) 1f else -1f) * (1f - t) * (size.width + 6.dp.toPx())
+                    scaleX = 0.7f + 0.3f * t
+                    scaleY = scaleX
+                    alpha = (t * 4f).coerceIn(0f, 1f)
+                }
+                .drawBehind { if (!s.reduceEffects && !s.notch) liquidNeck(out.value, left, fill) }
+                .onGloballyPositioned { onBounds(if (visible) it.boundsInWindow() else Rect.Zero) },
         ) {
-            if (act != null) Box(Modifier.onGloballyPositioned {
-                onBounds(if (visible) it.boundsInWindow() else Rect.Zero)
-            }) { Bubble(act, s) }
+            AnimatedContent(
+                targetState = act,
+                contentKey = { it.id },
+                transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(90)) using SizeTransform(clip = false) },
+                label = "bubbleSwap",
+            ) { Bubble(it, s) }
         }
     }
+}
+
+private fun DrawScope.liquidNeck(t: Float, left: Boolean, color: Color) {
+    val d = size.width
+    val gap = 6.dp.toPx()
+    val distance = t * (d + gap) - d
+    if (distance >= gap || distance <= -d * 0.6f) return
+    val waist = d * 0.8f * (1f - (distance / gap).coerceIn(0f, 1f))
+    val cx = d / 2f
+    val cy = size.height / 2f
+    val half = d * 0.42f
+    val inward = if (left) 1f else -1f
+    val edge = cx + inward * (cx + distance)
+    val mid = (edge + cx) / 2f
+    drawPath(Path().apply {
+        moveTo(edge, cy - half)
+        quadraticBezierTo(mid, cy - waist / 2f, cx, cy - half)
+        lineTo(cx, cy + half)
+        quadraticBezierTo(mid, cy + waist / 2f, edge, cy + half)
+        close()
+    }, color)
 }
 
 @Composable
@@ -642,6 +732,16 @@ internal fun IslandBody(
             jellyY.animateTo(1f, rebound)
         }
     }
+    // Tap to open: the capsule gathers itself for a moment, then springs out into the card.
+    val gather = remember { Animatable(1f) }
+    LaunchedEffect(expanded) {
+        if (!expanded || s.reduceEffects || s.expandStyle == ExpandStyle.INSTANT) {
+            gather.snapTo(1f)
+            return@LaunchedEffect
+        }
+        gather.animateTo(0.82f, tween(150))
+        gather.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 260f))
+    }
     // Оттягивание вниз пальцем
     val pull = remember { Animatable(0f) }
 
@@ -715,7 +815,7 @@ internal fun IslandBody(
                 val bump = if (preview) 1f else Egg.bump() * PayFx.pop.floatValue
                 // An app was just swallowed by the island (Hoisly app close style): widen a little, then settle.
                 val swallow = if (preview) 0f else com.akira.island.core.SwallowFx.stretch.floatValue
-                scaleX = jellyX.value * (1f + 0.03f * pull.value) * bump * (1f + com.akira.island.core.SwallowFx.STRETCH_X * swallow)
+                scaleX = gather.value * jellyX.value * (1f + 0.03f * pull.value) * bump * (1f + com.akira.island.core.SwallowFx.STRETCH_X * swallow)
                 scaleY = jellyY.value * (1f + 0.08f * pull.value) * bump * (1f + com.akira.island.core.SwallowFx.STRETCH_Y * swallow)
                 translationX = shake.value.dp.toPx()
                 transformOrigin = TransformOrigin(0.5f, 0f)
@@ -784,15 +884,10 @@ internal fun IslandBody(
                     },
                     onDragEnd = {
                         scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.45f)) }
+                        scope.launch { shake.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = 400f)) }
                         val vertical = abs(dy) > abs(dx)
                         val act = current
                         when {
-                            !isExpanded && vertical && dy > threshold && settings.swipeExpand &&
-                                !act.transient && act !is Act.CallA && act !is Act.AlarmA &&
-                                !(act is Act.TimerA && act.t.ringing) -> {
-                                haptic()
-                                HoislySiri.show(context, settings)
-                            }
                             !isExpanded && vertical && dy > threshold && settings.swipeExpand && !act.transient &&
                                 (act !is Act.Idle || settings.idleExpand) -> {
                                 haptic()
@@ -821,10 +916,14 @@ internal fun IslandBody(
                                 haptic()
                                 Controls.hideIncomingCall()
                             }
-                            !isExpanded && !vertical && abs(dx) > side && settings.swipeActivities && activities.size > 1 -> {
-                                val i = activities.indexOfFirst { it.id == act.id }.coerceAtLeast(0)
-                                val next = Math.floorMod(i + if (dx < 0) 1 else -1, activities.size)
-                                IslandBus.focus.value = activities[next].id
+                            !isExpanded && !vertical && abs(dx) > side && !act.transient && activities.size > 1 &&
+                                !(act is Act.CallA && act.c.incoming) -> {
+                                haptic()
+                                swapActivities(activities, dx, settings)
+                                scope.launch {
+                                    shake.snapTo(if (dx < 0) -18f else 18f)
+                                    shake.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 380f))
+                                }
                             }
                             !isExpanded && !vertical && abs(dx) > side && act is Act.MediaA && settings.swipeTracks -> {
                                 haptic()
@@ -833,11 +932,18 @@ internal fun IslandBody(
                             }
                         }
                     },
-                    onDragCancel = { scope.launch { pull.animateTo(0f) } },
+                    onDragCancel = {
+                        scope.launch { pull.animateTo(0f) }
+                        scope.launch { shake.animateTo(0f) }
+                    },
                     onDrag = { change, amount ->
                         change.consume()
                         dx += amount.x
                         dy += amount.y
+                        // The capsule follows the finger a little while swapping.
+                        if (!isExpanded && activities.size > 1 && abs(dx) > abs(dy)) {
+                            scope.launch { shake.snapTo((dx.toDp().value / 5f).coerceIn(-18f, 18f)) }
+                        }
                         if (!isExpanded && settings.swipeExpand) {
                             scope.launch { pull.snapTo((dy / (threshold * 3)).coerceIn(0f, 1f)) }
                         }
@@ -854,10 +960,23 @@ internal fun IslandBody(
             contentKey = { it.key },
             transitionSpec = {
                 val change = if (s.liquidExpand) EnterTransition.None togetherWith ExitTransition.None else classicChange(s)
-                change.using(SizeTransform(clip = true) { _, _ -> islandSpec(s) })
+                val opening = targetState.expanded && !initialState.expanded &&
+                    !s.reduceEffects && s.expandStyle != ExpandStyle.INSTANT
+                change.using(SizeTransform(clip = true) { _, _ ->
+                    // As in the reference clip: hold as a small pill, then grow with a slight overshoot.
+                    if (opening) tween(380, delayMillis = 150, easing = CubicBezierEasing(0.22f, 1.12f, 0.36f, 1f))
+                    else islandSpec(s)
+                })
             },
         ) { f ->
-            Box(if (s.liquidExpand) liquidFlow(f.key, frames, widths, s) else classicFlow(s)) {
+            val soft by transition.animateDp(label = "contentBlur", transitionSpec = {
+                // Opening stays soft until the card is nearly full size; leaving blurs at once.
+                if (targetState == EnterExitState.Visible && f.expanded) tween(200, delayMillis = 330) else tween(140)
+            }) {
+                if (it == EnterExitState.Visible || s.reduceEffects) 0.dp else 14.dp
+            }
+            Box((if (s.liquidExpand) liquidFlow(f.key, frames, widths, s) else classicFlow(s))
+                .then(if (soft > 0.dp) Modifier.blur(soft, BlurredEdgeTreatment.Unbounded) else Modifier)) {
                 if (f.expanded) {
                     ExpandedContent(f.act, s, lyrics, battery, expandedWidth)
                 } else {
@@ -1077,9 +1196,23 @@ private fun BubbleContent(act: Act, s: IslandSettings) {
     val tilt = IslandBus.glassTilt.collectAsState()
     val previewTilt = LocalGlassTilt.current
     val now = rememberNow(500, active = act is Act.TimerA)
+    val activities by rememberUpdatedState(LocalActivities.current)
+    val settings by rememberUpdatedState(s)
     Box(
         Modifier
             .size(h)
+            .pointerInput(Unit) {
+                var dx = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { dx = 0f },
+                    onDragEnd = {
+                        if (abs(dx) > 24.dp.toPx() && activities.size > 1) {
+                            haptic()
+                            swapActivities(activities, dx, settings)
+                        }
+                    },
+                ) { change, amount -> change.consume(); dx += amount }
+            }
             .islandSurface(s, false, CircleShape, act.surfaceAccent(), tilt = { previewTilt ?: tilt.value })
             .clickable {
                 haptic()
@@ -1102,8 +1235,9 @@ private fun BubbleContent(act: Act, s: IslandSettings) {
             is Act.StopwatchA -> Icon(Ios.stopwatch, null, tint = Tints.Orange, modifier = Modifier.size(inner * 0.8f))
             is Act.AlarmA -> Icon(Ios.alarm, tr("Будильник", "Alarm"), tint = AlarmTint, modifier = Modifier.size(inner * 0.8f))
             is Act.TorchA -> Icon(Ios.flashlight, null, tint = Tints.Yellow, modifier = Modifier.size(inner * 0.75f))
-            is Act.ChronoA -> AppIcon(act.c.icon, inner, act.c.recordingKind?.icon ?: Ios.timer,
-                if (act.c.recording) Tints.Red else Tints.Orange)
+            // A recording is always a red dot, never the recorder app's icon.
+            is Act.ChronoA -> if (act.c.recording) Box(Modifier.size(inner * 0.62f).background(Tints.Red, CircleShape))
+            else AppIcon(act.c.icon, inner, Ios.timer, Tints.Orange)
             is Act.ProgressA -> {
                 ProgressRing(act.p.fraction, Tints.Blue, Modifier.size(inner), stroke = 2.5.dp)
                 Icon(Ios.download, null, tint = Tints.Blue, modifier = Modifier.size(inner * 0.5f))
@@ -1187,6 +1321,31 @@ fun expandedWidth(screen: Dp, s: IslandSettings): Dp {
 
 
 private val LocalActivities = staticCompositionLocalOf<List<Act>> { emptyList() }
+
+/** Bouncy spring for bubbles popping in, out and swapping. */
+private fun <T> popSpec(s: IslandSettings): FiniteAnimationSpec<T> =
+    if (s.reduceEffects || s.expandStyle == ExpandStyle.INSTANT) islandSpec(s)
+    else spring(dampingRatio = 0.58f, stiffness = 380f)
+
+/** Rotates centre, bubble side and other side in the direction of the swipe. */
+private fun swapActivities(acts: List<Act>, dx: Float, s: IslandSettings) {
+    if (IslandBus.bubblesMerging.value) return
+    val ids = acts.map { it.id }
+    val forward = (dx < 0) != (s.bubbleSide == BubbleSide.LEFT)
+    val next = if (forward) ids.drop(1) + ids.first() else listOf(ids.last()) + ids.dropLast(1)
+    val apply = {
+        IslandBus.activityOrder.value = next
+        IslandBus.focus.value = null
+        IslandBus.bubblesMerging.value = false
+    }
+    if (s.reduceEffects || !s.bubble) {
+        apply()
+        return
+    }
+    // A main-looper post survives the bubble leaving the composition mid-swap.
+    IslandBus.bubblesMerging.value = true
+    Handler(Looper.getMainLooper()).postDelayed({ apply() }, 180)
+}
 
 /** Stable aggregate: notification update times must not switch between downloads every second. */
 internal fun groupedProgress(items: List<com.akira.island.core.ProgressInfo>): com.akira.island.core.ProgressInfo? {

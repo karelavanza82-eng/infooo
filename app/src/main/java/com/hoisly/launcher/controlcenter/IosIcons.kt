@@ -207,6 +207,54 @@ object IosIcons {
         }
     }
 
+    /** Swept-wing airliner, pointing right. */
+    val Airplane: ImageVector = icon("IosAirplane") {
+        path(fill = ink) {
+            moveTo(22f, 12f); curveTo(22f, 10.9f, 20.8f, 10.4f, 19.5f, 10.4f); horizontalLineTo(15f)
+            lineTo(9.6f, 2.8f); horizontalLineTo(7.4f); lineTo(10f, 10.4f); horizontalLineTo(5.6f)
+            lineTo(3.8f, 8f); horizontalLineTo(2f); lineTo(3.2f, 12f); lineTo(2f, 16f); horizontalLineTo(3.8f)
+            lineTo(5.6f, 13.6f); horizontalLineTo(10f); lineTo(7.4f, 21.2f); horizontalLineTo(9.6f)
+            lineTo(15f, 13.6f); horizontalLineTo(19.5f); curveTo(20.8f, 13.6f, 22f, 13.1f, 22f, 12f); close()
+        }
+    }
+
+    /** Open dial with one hand, the iOS timer. */
+    val Timer: ImageVector = icon("IosTimer") {
+        path(stroke = ink, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
+            moveTo(12f, 3f); arcTo(9f, 9f, 0f, true, true, 4.2f, 7.5f)
+            moveTo(12f, 12f); lineTo(8f, 8f)
+        }
+    }
+
+    val Alarm: ImageVector = icon("IosAlarm") {
+        path(stroke = ink, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
+            circle(12f, 13f, 7.6f)
+            moveTo(12f, 9f); verticalLineTo(13f); horizontalLineTo(9.2f)
+            moveTo(2.8f, 6.4f); lineTo(6f, 3.4f)
+            moveTo(21.2f, 6.4f); lineTo(18f, 3.4f)
+        }
+    }
+
+    val Camera: ImageVector = icon("IosCamera") {
+        path(fill = ink, pathFillType = PathFillType.EvenOdd) {
+            moveTo(8.4f, 4.6f); horizontalLineTo(15.6f); lineTo(17f, 7f); horizontalLineTo(20f)
+            curveTo(21.2f, 7f, 22f, 7.8f, 22f, 9f); verticalLineTo(17.5f)
+            curveTo(22f, 18.7f, 21.2f, 19.5f, 20f, 19.5f); horizontalLineTo(4f)
+            curveTo(2.8f, 19.5f, 2f, 18.7f, 2f, 17.5f); verticalLineTo(9f)
+            curveTo(2f, 7.8f, 2.8f, 7f, 4f, 7f); horizontalLineTo(7f); close()
+            circle(12f, 13f, 3.9f)
+        }
+    }
+
+    /** Concentric open rings around a dot: AirDrop. */
+    val AirDrop: ImageVector = icon("IosAirDrop") {
+        path(stroke = ink, strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round) {
+            moveTo(6.3f, 18.8f); arcTo(9f, 9f, 0f, true, true, 17.7f, 18.8f)
+            moveTo(8.5f, 15.9f); arcTo(5.4f, 5.4f, 0f, true, true, 15.5f, 15.9f)
+        }
+        path(fill = ink) { circle(12f, 11.8f, 1.9f) }
+    }
+
     /** Looks for tiles of the iOS layout; null keeps the tile's own icon. */
     fun forTile(id: String): ImageVector? = when (id) {
         "wifi" -> Wifi
@@ -220,6 +268,11 @@ object IosIcons {
         "shazam" -> Shazam
         "rotlock" -> RotationLock
         "extradim" -> Sun
+        "airplane" -> Airplane
+        "timer" -> Timer
+        "alarm" -> Alarm
+        "camera" -> Camera
+        "quickshare" -> AirDrop
         else -> null
     }
 }

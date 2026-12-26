@@ -90,7 +90,7 @@ class IslandService : ShadeService() {
         /** Dipakai tombol daya (asisten digital). false kalau layanan aksesibilitas belum aktif. */
         fun showSiri(): Boolean {
             val service = live ?: return false
-            com.akira.island.island.HoislySiri.show(service, SettingsRepo.current, chat = true)
+            com.akira.island.island.HoislySiri.show(service, SettingsRepo.current)
             return true
         }
     }
@@ -546,6 +546,7 @@ class IslandService : ShadeService() {
         visible = s.enabled && !(s.hideWhileRecording && IslandBus.chrono.value.values.any { it.screenRecording }) &&
             !(landscape && s.landscape == LandscapeMode.HIDE) && !IslandBus.offSchedule.value &&
             !(keyguard && s.lockScreen == LockScreenMode.HIDE) && !(s.hideOnAod && isAmbientDisplay())
+        IslandBus.islandVisible.value = visible
         // «У камеры»: в альбомной ориентации остров повёрнут к краю с камерой; иначе — как обычно, сверху
         val turn = when {
             !landscape -> 0

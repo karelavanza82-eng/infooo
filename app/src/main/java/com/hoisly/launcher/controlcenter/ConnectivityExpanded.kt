@@ -142,12 +142,12 @@ private fun BigConnTile(ui: TileUi?, fallbackLabel: String, fallbackIcon: ImageV
         Box(Modifier.fillMaxSize().padding(14.u)) {
             Box(
                 Modifier.align(Alignment.TopStart).size(40.u).clip(CircleShape)
-                    .background(if (on && ui != null) connAccent(ui.id) else Color.White.copy(alpha = 0.16f)),
+                    .background(Color.White.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     if (ui != null) tileIcon(ui) else fallbackIcon, null,
-                    tint = Color.White, modifier = Modifier.size(22.u),
+                    tint = if (on && ui != null) connAccent(ui.id) else Color.White, modifier = Modifier.size(22.u),
                 )
             }
             Column(Modifier.align(Alignment.BottomStart)) {

@@ -51,6 +51,16 @@ object IslandBus {
     val notice = MutableStateFlow<Notice?>(null)
     /** The island is wider than before the current notice (and stays true until it has shrunk back): the status bar's cue to step aside. */
     val noticeWidening = MutableStateFlow(false)
+
+    /** Activity ids in the order the user swiped them: centre, bubble side, other side. */
+    val activityOrder = MutableStateFlow<List<String>>(emptyList())
+
+    /** Screen x range (left, right) covered by the capsule and its bubbles; null while hidden. */
+    val capsuleSpan = MutableStateFlow<Pair<Int, Int>?>(null)
+    /** False while the service hides the island window. */
+    val islandVisible = MutableStateFlow(true)
+    /** True while the bubbles are absorbed into the capsule in the middle of a swap. */
+    val bubblesMerging = MutableStateFlow(false)
     /** User expanded the compact notification to read it inside the island. */
     val messageDetail = MutableStateFlow(false)
     /** «История уведомлений»: показанные сообщения, которые ещё ждут в острове */

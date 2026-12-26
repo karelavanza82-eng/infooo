@@ -78,8 +78,18 @@ object ShadeBackdrop {
         return (BACKDROP_MAX_BLUR_DP * blurStrength * density / SNAPSHOT_DOWNSCALE).toInt().coerceIn(1, 60)
     }
 
+    /** iOS glass soaks up the wallpaper colour: boost saturation of the blurred picture. */
+    private fun vivid(src: Bitmap): Bitmap {
+        val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+        val paint = android.graphics.Paint().apply {
+            colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(1.6f) })
+        }
+        android.graphics.Canvas(out).drawBitmap(src, 0f, 0f, paint)
+        return out
+    }
+
     private fun blurBackdrop(small: Bitmap): ImageBitmap? =
-        runCatching { WallpaperBlur.blurCopy(withWallpaper(small), blurRadiusPx()).asImageBitmap() }.getOrNull()
+        runCatching { vivid(WallpaperBlur.blurCopy(withWallpaper(small), blurRadiusPx())).asImageBitmap() }.getOrNull()
 
     /**
      * Over Home (and any window that draws nothing in places) the window screenshot is mostly see-through: the system draws
@@ -206,7 +216,7 @@ object ShadeBackdrop {
         wallLum = wallSmall?.let { runCatching { medianLuminance(it) }.getOrDefault(-1f) } ?: -1f
         // Blur it here, off the main thread, so showing it later costs nothing.
         wallBackdropRadius = blurRadiusPx()
-        wallBackdrop = wallSmall?.let { w -> runCatching { WallpaperBlur.blurCopy(w, wallBackdropRadius).asImageBitmap() }.getOrNull() }
+        wallBackdrop = wallSmall?.let { w -> runCatching { vivid(WallpaperBlur.blurCopy(w, wallBackdropRadius)).asImageBitmap() }.getOrNull() }
         wallGlass = runCatching { WallpaperBlur.fromScreenshot(soft, WallpaperBlur.CC_BODY_RADIUS) }.getOrNull()
         mutableStandIn.value = wallBackdrop
         if (wallSmall !== soft) soft.recycle()
@@ -227,7 +237,7 @@ object ShadeBackdrop {
             if (small != null) {
                 val r = blurRadiusPx()
                 val cached = if (wallBackdropRadius == r) wallBackdrop else null
-                val img = cached ?: runCatching { WallpaperBlur.blurCopy(small, r).asImageBitmap() }.getOrNull()
+                val img = cached ?: runCatching { vivid(WallpaperBlur.blurCopy(small, r)).asImageBitmap() }.getOrNull()
                 if (img != null) { wallBackdrop = img; wallBackdropRadius = r; mutableBackdrop.value = img }
             }
         }

@@ -74,6 +74,11 @@ class StatusBarOverlay(
             scope.launch {
                 IslandBus.noticeWidening.collect { view?.setSlidAway(it) }
             },
+            // Icons under the capsule or its bubbles hide until it shrinks again.
+            scope.launch {
+                combine(IslandBus.capsuleSpan, IslandBus.islandVisible) { span, visible -> span.takeIf { visible } }
+                    .collect { view?.capsuleSpan = it }
+            },
             // Dynamic Island on/off and the services Android only reveals through notifications.
             scope.launch {
                 SettingsRepo.state.map { it.enabled }.distinctUntilChanged().collect {
