@@ -125,6 +125,9 @@ fun Modifier.glass(
     fill: Color = G.fill,
     profile: com.hoisly.launcher.ui.glass.GlassProfile = com.hoisly.launcher.ui.glass.GlassProfile.Panel,
 ): Modifier = this.composed {
+    // Kapsul tidak pernah jadi putih pekat saat aktif: tetap transparan, hanya ikonnya berwarna.
+    @Suppress("NAME_SHADOWING")
+    val fill = if (isActiveWhite(fill)) G.fill else fill
     // Pure Hoisly glass: the shader (Liquid) or the blurred slice (Frosted) from ui/glass draws the body, the rim and the
     // refraction. Blur follows the global glass-blur setting. Nothing of our own is layered on top.
     // An ACTIVE white tile stays solid white; every other tile uses the default Hoisly tone (no extra veil of our own).

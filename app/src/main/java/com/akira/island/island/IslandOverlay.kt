@@ -601,14 +601,13 @@ private fun BubbleSlot(slot: State<Dp>, visible: Boolean, act: Act?, s: IslandSe
                 layout(w, p.height) { p.place(if (left) 0 else w - p.width, 0) }
             },
     ) {
-        // 0 = inside the capsule, 1 = resting beside it. A liquid neck joins the two on the way.
+        // 0 = inside the capsule, 1 = resting beside it. Tanpa jembatan leher: bulatan meluncur bersih.
         val out = remember { Animatable(if (visible) 1f else 0f) }
         LaunchedEffect(visible) {
             if (visible) out.animateTo(1f, popSpec(s))
             else out.animateTo(0f, if (s.reduceEffects) snap() else tween(170, easing = FastOutSlowInEasing))
         }
         val present by remember { derivedStateOf { out.value > 0.01f } }
-        val fill = islandFill(s)
         if (act != null && (visible || present)) Box(
             Modifier
                 .graphicsLayer {
@@ -618,7 +617,6 @@ private fun BubbleSlot(slot: State<Dp>, visible: Boolean, act: Act?, s: IslandSe
                     scaleY = scaleX
                     alpha = (t * 4f).coerceIn(0f, 1f)
                 }
-                .drawBehind { if (!s.reduceEffects && !s.notch) liquidNeck(out.value, left, fill) }
                 .onGloballyPositioned { onBounds(if (visible) it.boundsInWindow() else Rect.Zero) },
         ) {
             AnimatedContent(
@@ -629,27 +627,6 @@ private fun BubbleSlot(slot: State<Dp>, visible: Boolean, act: Act?, s: IslandSe
             ) { Bubble(it, s) }
         }
     }
-}
-
-private fun DrawScope.liquidNeck(t: Float, left: Boolean, color: Color) {
-    val d = size.width
-    val gap = 6.dp.toPx()
-    val distance = t * (d + gap) - d
-    if (distance >= gap || distance <= -d * 0.6f) return
-    val waist = d * 0.8f * (1f - (distance / gap).coerceIn(0f, 1f))
-    val cx = d / 2f
-    val cy = size.height / 2f
-    val half = d * 0.42f
-    val inward = if (left) 1f else -1f
-    val edge = cx + inward * (cx + distance)
-    val mid = (edge + cx) / 2f
-    drawPath(Path().apply {
-        moveTo(edge, cy - half)
-        quadraticBezierTo(mid, cy - waist / 2f, cx, cy - half)
-        lineTo(cx, cy + half)
-        quadraticBezierTo(mid, cy + waist / 2f, edge, cy + half)
-        close()
-    }, color)
 }
 
 @Composable
@@ -1325,7 +1302,7 @@ private val LocalActivities = staticCompositionLocalOf<List<Act>> { emptyList() 
 /** Bouncy spring for bubbles popping in, out and swapping. */
 private fun <T> popSpec(s: IslandSettings): FiniteAnimationSpec<T> =
     if (s.reduceEffects || s.expandStyle == ExpandStyle.INSTANT) islandSpec(s)
-    else spring(dampingRatio = 0.58f, stiffness = 380f)
+    else spring(dampingRatio = 0.78f, stiffness = 300f)
 
 /** Rotates centre, bubble side and other side in the direction of the swipe. */
 private fun swapActivities(acts: List<Act>, dx: Float, s: IslandSettings) {

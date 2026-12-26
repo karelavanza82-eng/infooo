@@ -109,11 +109,20 @@ class StatusBarView(context: Context) : View(context) {
     private val screenOrigin = IntArray(2)
     private var fadeStep = 0f
     private var fadeAt = 0L
+    private val coveredAt = HashMap<String, Long>()
+    private var islandPushL = 0f
+    private var islandPushR = 0f
 
     private inline fun unlessCovered(canvas: Canvas, key: String, left: Float, right: Float, cy: Float, draw: () -> Unit) {
         val span = capsuleSpan
         val x = screenOrigin[0]
-        val target = if (span != null && x + right > span.first && x + left < span.second) 0f else 1f
+        val now = android.os.SystemClock.uptimeMillis()
+        val hit = span != null && x + right > span.first && x + left < span.second
+        if (hit) coveredAt[key] = now
+        // Muncul lagi hanya setelah island benar-benar tenang, supaya tidak kedip saat pindah halaman.
+        val recent = now - (coveredAt[key] ?: -1000L) < 220L
+        if (recent && !hit) postInvalidateOnAnimation()
+        val target = if (hit || recent) 0f else 1f
         var shown = iconShown[key] ?: target
         shown += (target - shown) * fadeStep
         if (abs(target - shown) < 0.02f) shown = target else postInvalidateOnAnimation()
@@ -426,8 +435,17 @@ class StatusBarView(context: Context) : View(context) {
         // right side slides right, never off the screen. In Duo the clock belongs to the RIGHT side, so it goes with the ring.
         val push = com.akira.island.core.SwallowFx.stretch.floatValue.coerceIn(0f, 1.2f) *
             com.akira.island.core.SwallowFx.STATUS_PUSH_DP * density
-        val pushRight = minOf(push, (rightPad - 2f * density).coerceAtLeast(0f))
-        pushLeftPx = minOf(push, (clockPad - 2f * density).coerceAtLeast(0f))
+        // Jam dan baterai menjauh mengikuti lebar island tiap frame, dengan jarak 8dp.
+        val span = capsuleSpan
+        val gap = 8f * density
+        val wantL = if (span == null) 0f else (clockPad + clockTextWidth() + gap - (span.first - screenOrigin[0])).coerceAtLeast(0f)
+        val wantR = if (span == null) 0f else ((span.second - screenOrigin[0]) + gap - (width - rightPad - 30f * density * rightScale)).coerceAtLeast(0f)
+        // Menjauh langsung (tidak pernah ketindihan), kembali pelan.
+        islandPushL = max(wantL, islandPushL + (wantL - islandPushL) * fadeStep.coerceAtMost(1f) * 0.6f)
+        islandPushR = max(wantR, islandPushR + (wantR - islandPushR) * fadeStep.coerceAtMost(1f) * 0.6f)
+        if (kotlin.math.abs(islandPushL - wantL) > 0.5f || kotlin.math.abs(islandPushR - wantR) > 0.5f) postInvalidateOnAnimation()
+        val pushRight = minOf(push + islandPushR, (rightPad - 2f * density).coerceAtLeast(0f))
+        pushLeftPx = minOf(push + islandPushL, (clockPad - 2f * density).coerceAtLeast(0f))
         leftStartPx = clockPad
         // Slide-away while an island notification is shown (hideT 0..1), each side to its own edge.
         val hv = hideT
@@ -491,7 +509,9 @@ class StatusBarView(context: Context) : View(context) {
         // On the lock screen the clock is hidden (the big lock clock is there); it comes back as soon as Home shows.
         if (lockMode) { /* no clock */ }
         else if (pill != PILL_NONE) drawServicePill(canvas, x, cy, pill)
-        else canvas.drawText(state.time, x, cy + bounds.height() / 2f, clockPaint)
+        else unlessCovered(canvas, "clock", x, x + clockPaint.measureText(state.time), cy) {
+            canvas.drawText(state.time, x, cy + bounds.height() / 2f, clockPaint)
+        }
 
         val bellScale = lerp(prefs.elementScale("bell", false), prefs.elementScale("bell", true), m)
         // Normal: right after the clock. Duo: the first thing of the left group, far left. Blended by the morph.
@@ -746,10 +766,14 @@ class StatusBarView(context: Context) : View(context) {
         // The crossFade only applies to the label / airplane, which really do travel from the right to the left.
         val crossFade = if (m > 0f && m < 1f) abs(1f - 2f * m) else 1f
         val crossColor = ColorUtils.setAlphaComponent(color, (Color.alpha(color) * crossFade).toInt())
+        val islandBusy = capsuleSpan?.let { s ->
+            inds.indices.any { indLeftN[it] + inds[it].w + 8f * density > s.first - screenOrigin[0] } ||
+                s.second - screenOrigin[0] > width - 100f * density
+        } == true
         for ((i, ind) in inds.withIndex()) {
             val x = lerp(indLeftN[i], indLeftD[i], m) + leftSlide
             val ix = x + eox(ind.key, m)
-            unlessCovered(canvas, "ind${ind.kind}", ix, ix + ind.w, cyInd) {
+            unlessCovered(canvas, "ind${ind.kind}", if (islandBusy) 0f else ix, if (islandBusy) width.toFloat() else ix + ind.w, cyInd) {
                 drawIndicator(canvas, ind.kind, ix, cyInd + eoy(ind.key, m), glyph * es(ind.key, m), color)
             }
         }

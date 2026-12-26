@@ -646,18 +646,6 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
         Text("Tampilan Control Center", color = Color.White, fontSize = 21.us, fontWeight = FontWeight.SemiBold)
         Text("Atur tampilan dengan mudah. Perubahan tersimpan otomatis.", color = muted, fontSize = 11.us)
 
-        Text("Gaya latar", color = label, fontSize = 13.us)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.u)) {
-            listOf("Jernih" to 0, "Glass" to 1, "Solid" to 2).forEach { (name, index) ->
-                GlassChip(name, value.backgroundMode == index, 12f, { update { it.copy(backgroundMode = index) } }, Modifier.swipeExempt())
-            }
-        }
-        Text("Kaca timbul (Android 13+)", color = label, fontSize = 13.us)
-        VitroTune.knobs.forEach { k ->
-            Text("${k.label} · ${String.format("%.2f", k.value)}", color = muted, fontSize = 11.us)
-            GlassSlider(k.value, { v -> VitroTune.set(context, k, v) }, k.range, Modifier.swipeExempt())
-        }
-        GlassChip("Reset kaca", false, 12f, { VitroTune.reset(context) }, Modifier.swipeExempt())
         Text("Blur · ${(value.blurIntensity * 100).toInt()}%", color = label, fontSize = 13.us)
         GlassSlider(value.blurIntensity, { v -> update { it.copy(blurIntensity = v) } }, 0f..1f, Modifier.swipeExempt())
         Text("Transparansi panel · ${((1f - value.panelOpacity) * 100).toInt()}%", color = label, fontSize = 13.us)
@@ -665,37 +653,6 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
         Text("Gelapkan latar · ${(value.backgroundDim * 100).toInt()}%", color = label, fontSize = 13.us)
         GlassSlider(value.backgroundDim, { v -> update { it.copy(backgroundDim = v) } }, 0f..ControlCenterPreferences.MAX_DIM, Modifier.swipeExempt())
 
-        Text("Warna indikator", color = label, fontSize = 13.us)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.u)) {
-            listOf("Auto", "Biru", "Hijau", "Oranye").forEachIndexed { index, name ->
-                GlassChip(name, value.indicatorColor == index, 11f, { update { it.copy(indicatorColor = index) } }, Modifier.swipeExempt())
-            }
-        }
-
-        Text(
-            if (advanced) "Tutup pengaturan lanjutan  −" else "Pengaturan lanjutan  +",
-            color = Color.White, fontSize = 13.us, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clip(iosCorner(14.u))
-                .background(Color.White.copy(alpha = 0.12f))
-                .clickable { advanced = !advanced }
-                .padding(horizontal = 13.u, vertical = 10.u),
-        )
-        if (advanced) {
-            Text("Ukuran dan posisi", color = label, fontSize = 13.us, fontWeight = FontWeight.SemiBold)
-            Text("Ukuran panel · ${(value.scale * 100).toInt()}%", color = label, fontSize = 12.us)
-            GlassSlider(value.scale, { v -> update { it.copy(scale = v) } }, 0.75f..1.2f, Modifier.swipeExempt())
-            Text("Geser horizontal · ${value.offsetX.toInt()} dp", color = label, fontSize = 12.us)
-            GlassSlider(value.offsetX, { v -> update { it.copy(offsetX = v) } }, -48f..48f, Modifier.swipeExempt())
-            Text("Geser vertikal · ${value.offsetY.toInt()} dp", color = label, fontSize = 12.us)
-            GlassSlider(value.offsetY, { v -> update { it.copy(offsetY = v) } }, -48f..48f, Modifier.swipeExempt())
-            Text("Bulat sudut · ${value.panelCornerRadius.toInt()} dp", color = label, fontSize = 12.us)
-            GlassSlider(value.panelCornerRadius, { v -> update { it.copy(panelCornerRadius = v) } }, 16f..48f, Modifier.swipeExempt())
-            Text("Panjang strip pembuka · ${value.handleLength.toInt()} dp", color = label, fontSize = 12.us)
-            GlassSlider(value.handleLength, { v -> update { it.copy(handleLength = v) } }, ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH, Modifier.swipeExempt())
-            Text("Reset pengaturan", color = Color.White, fontSize = 12.us,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.12f))
-                    .clickable { ControlCenterPreferences.reset(context) }.padding(horizontal = 14.u, vertical = 8.u))
-        }
     }
 }
 

@@ -46,7 +46,7 @@ import androidx.compose.runtime.collectAsState
 fun glassPalette(): ShadePalette = ShadePalette(
     dark = true,
     active = Color(0xF2FFFFFF),
-    onActive = G.ink,
+    onActive = Color.White,
     inactive = Color(0x2EFFFFFF),
     onInactive = Color.White,
     card = Color(0x26FFFFFF),

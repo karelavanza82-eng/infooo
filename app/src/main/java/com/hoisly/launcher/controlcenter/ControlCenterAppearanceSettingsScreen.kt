@@ -122,23 +122,9 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
         item {
             SectionHeader("Tampilan Control Center")
             SettingsCard {
-                Text("Gaya latar", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                SegmentedControl(
-                    options = listOf("Jernih", "Glass", "Solid"),
-                    selectedIndex = value.backgroundMode.coerceIn(0, 2),
-                    onSelect = { i -> save { it.copy(backgroundMode = i) } },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
                 PrefSlider("Kekuatan blur", value.blurIntensity, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(blurIntensity = v) } }
-                PrefSlider("Kecerahan kaca CC", value.glassBrightness, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(glassBrightness = v) } }
                 PrefSlider("Transparansi panel", value.panelOpacity, 0.45f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(panelOpacity = v) } }
                 PrefSlider("Gelapkan latar", value.backgroundDim, 0f..ControlCenterPreferences.MAX_DIM, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(backgroundDim = v) } }
-                SegmentedControl(
-                    options = listOf("Otomatis", "Biru", "Hijau", "Oranye"),
-                    selectedIndex = value.indicatorColor,
-                    onSelect = { i -> save { it.copy(indicatorColor = i) } },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
             }
             val diagStatus by ShadeBackdrop.status.collectAsState()
             val diagCross by ShadeBackdrop.crossBlurAllowed.collectAsState()

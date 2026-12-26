@@ -35,11 +35,11 @@ internal fun tileAccent(id: String): Color = when (id) {
     "dnd" -> G.purple
     "rotlock" -> Color(0xFFFF453A)
     "battery", "night" -> Color(0xFFFFB800)
-    else -> G.ink
+    else -> Color.White
 }
 
 /** Warna bulatan ikon di halaman konektivitas; ikon putih, jadi tidak boleh pakai warna gelap. */
-internal fun connAccent(id: String): Color = tileAccent(id).let { if (it == G.ink) G.blue else it }
+internal fun connAccent(id: String): Color = tileAccent(id).let { if (it == Color.White) G.blue else it }
 
 /** Fixed demo tiles for the layout picker: same icons as the shade, a few switched on like the reference. */
 internal object PreviewTiles {

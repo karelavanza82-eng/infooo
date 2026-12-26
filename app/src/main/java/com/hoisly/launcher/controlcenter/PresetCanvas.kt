@@ -179,7 +179,7 @@ internal fun IosPill(
     val on = ui.active && !ui.stateless
     // Seperti referensi: kapsul aktif jadi putih, teks gelap, ikon berwarna.
     val white = false // capsule never turns white; only the icon badge is coloured
-    val text = if (white) G.ink else Color.White
+    val text = Color.White
     // The Focus pill: like the reference it only says "Focus" with a <> button; the applied preset's name is its small line.
     val focusState = if (ui.id == "dnd") LocalFocusPresets.current else null
     val sub = if (focusState != null) null

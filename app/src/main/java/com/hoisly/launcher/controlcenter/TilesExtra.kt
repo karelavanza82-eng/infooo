@@ -343,7 +343,7 @@ internal fun extraTile(id: String): Tile? = when (id) {
     "invert" -> InversionTile()
     "wallet" -> LaunchTile(id, "Wallet", Icons.Rounded.Wallet) { it.packageManager.getLaunchIntentForPackage("com.google.android.apps.walletnfcrel") }
     "alarm" -> LaunchTile(id, "Alarm", Icons.Rounded.Alarm) { Intent(AlarmClock.ACTION_SHOW_ALARMS) }
-    "timer" -> LaunchTile(id, "Timer", Icons.Rounded.Timer) { Intent(AlarmClock.ACTION_SHOW_TIMERS) }
+    "timer" -> LaunchTile(id, "Timer", IosIcons.Timer) { Intent(AlarmClock.ACTION_SHOW_TIMERS) }
     "calculator" -> LaunchTile(id, "Calculator", IosIcons.Calculator) {
         Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR)
     }

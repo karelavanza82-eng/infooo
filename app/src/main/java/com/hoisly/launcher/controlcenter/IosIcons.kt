@@ -110,13 +110,13 @@ object IosIcons {
     /** Circular arrow around a padlock: rotation lock. */
     val RotationLock: ImageVector = icon("IosRotationLock") {
         path(stroke = ink, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
-            moveTo(3.6f, 12f)
-            arcTo(8.4f, 8.4f, 0f, true, true, 12f, 20.4f)
-            moveTo(15.2f, 17.2f); lineTo(12f, 20.4f); lineTo(15.2f, 23.4f)
+            moveTo(18.9f, 16.8f)
+            arcTo(8.4f, 8.4f, 0f, true, true, 20.4f, 11.6f)
             moveTo(10.3f, 11.4f); verticalLineTo(10.2f)
             arcTo(1.7f, 1.7f, 0f, false, true, 13.7f, 10.2f)
             verticalLineTo(11.4f)
         }
+        path(fill = ink) { moveTo(17.5f, 11f); lineTo(23.3f, 11f); lineTo(20.4f, 15.2f); close() }
         path(fill = ink) { rrect(8.9f, 11.2f, 15.1f, 16.4f, 1.3f) }
     }
 
