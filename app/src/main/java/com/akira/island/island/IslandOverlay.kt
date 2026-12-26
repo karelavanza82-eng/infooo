@@ -3,6 +3,7 @@ package com.akira.island.island
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ContentTransform
@@ -390,15 +391,27 @@ fun IslandOverlay(
         }
     }
     val hiddenNow = rememberUpdatedState(hidden)
+    // Где остров в окне — вокруг него рисуются эффекты пасхалки
+    val body = remember { mutableStateOf(Rect.Zero) }
     // Any wide island (activity, notice, expanded card, Hoisly orb): the status bar slides fully away.
     val siri by HoislySiri.showing.collectAsState()
-    val islandWide = siri || !hidden && (primary !is Act.Idle || showExpanded)
+    // Only a capsule wide enough to reach the clock or status icons pushes them away.
+    val metrics = LocalContext.current.resources.displayMetrics
+    val screenPx = metrics.widthPixels
+    val bubbleShown = rememberUpdatedState(bubbleVisible)
+    // derivedStateOf: recompose only when the answer flips, not on every frame of the width spring.
+    val overlapping by remember(screenPx) {
+        derivedStateOf {
+            body.value.width > screenPx * STATUS_HIDE_FRACTION || bubbleShown.value &&
+                body.value.right + slot.value.value * metrics.density > screenPx * (.5f + STATUS_HIDE_FRACTION / 2f)
+        }
+    }
+    val siriCovering by HoislySiri.covering.collectAsState()
+    val islandWide = siri || !hidden && overlapping
     LaunchedEffect(islandWide) { IslandBus.noticeWidening.value = islandWide }
     DisposableEffect(Unit) { onDispose { IslandBus.noticeWidening.value = false } }
     val timedHiddenNow = rememberUpdatedState(timedHidden)
 
-    // Где остров в окне — вокруг него рисуются эффекты пасхалки
-    val body = remember { mutableStateOf(Rect.Zero) }
     val onBody = remember(onBodyBounds) {
         { r: Rect ->
             body.value = r
@@ -427,7 +440,7 @@ fun IslandOverlay(
                     val r = body.value
                     val oval = PerformanceTimeline.blob(PerformanceFx.elapsedMs) > 0.001f &&
                         r.width > 1f && r.height > 1f && r.height <= 64f * density
-                    alpha = if (oval) 0f else 1f
+                    alpha = if (oval || siriCovering) 0f else 1f
                 }) {
                     IslandRow(slot, s, primary, showExpanded, lyrics, battery, bubbleVisible, lastSecondary[0], calibrating, onBody, onBubble, onBackdropShape, onBackdropSampler)
                 }
@@ -453,6 +466,8 @@ fun IslandOverlay(
 }
 
 /** Only the area at the camera remains tappable after a timed hide, not the old wide capsule. */
+private const val STATUS_HIDE_FRACTION = 0.46f
+
 @Composable
 internal fun CameraWakeTarget(s: IslandSettings, onBounds: (Rect) -> Unit, onWake: () -> Unit) {
     val label = tr("Показать остров", "Show the island")
@@ -772,7 +787,9 @@ internal fun IslandBody(
                         val vertical = abs(dy) > abs(dx)
                         val act = current
                         when {
-                            !isExpanded && vertical && dy > threshold && settings.swipeExpand && act is Act.Idle -> {
+                            !isExpanded && vertical && dy > threshold && settings.swipeExpand &&
+                                !act.transient && act !is Act.CallA && act !is Act.AlarmA &&
+                                !(act is Act.TimerA && act.t.ringing) -> {
                                 haptic()
                                 HoislySiri.show(context, settings)
                             }

@@ -43,7 +43,7 @@ internal class HoislySiri private constructor(context: Context, private val s: I
     private val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; color = Color.WHITE }
 
     private val pool = SoundPool.Builder().setMaxStreams(2).setAudioAttributes(
-        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).build()).build()
+        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()).build()
     private val listen: Int
     private val done: Int
     private var tts: TextToSpeech? = null
@@ -107,47 +107,86 @@ internal class HoislySiri private constructor(context: Context, private val s: I
         val x = ((t - a) / (b - a)).coerceIn(0f, 1f)
         return 1f - (1f - x).pow(3)
     }
+    private fun spring(x: Float, damp: Float, freq: Float) =
+        if (x <= 0f) 0f else 1f - exp(-damp * x) * (cos(freq * x) + damp / freq * sin(freq * x))
     private fun mix(a: Float, b: Float, f: Float) = a + (b - a) * f
 
     override fun onDraw(canvas: Canvas) {
         val now = SystemClock.uptimeMillis()
         val t = (now - start) / 1000f
-        val c = if (closing == 0L) 0f else ease(0f, .35f, (now - closing) / 1000f)
+        val c = if (closing == 0L) 0f else ease(0f, .45f, (now - closing) / 1000f)
         if (c >= 1f) { post { dismiss() }; return }
 
         val pw = s.width * d
         val ph = s.height * d
         val top = s.topOffset * d
         val orb = ease(.05f, .55f, t)
-        // liquid drop: overshoot, then settle
-        val drop = 1f - exp(-6f * t) * cos(13f * t)
-        val wide = ease(2.75f, 3.05f, t)
+        // pegas cair: tinggi sedikit lebih lambat dari lebar, jadi bentuknya melar lalu membal
+        val wide = ease(2.75f, 3.15f, t)
         val card = ease(4.5f, 5.0f, t)
-        var bw = mix(mix(mix(pw, w * .36f, drop), w * .53f, wide), w * .93f, card)
-        var bh = mix(mix(mix(ph, w * .29f, drop), w * .145f, wide), w * .62f, card)
+        var bw = pw + (w * .40f - pw) * spring(t - .05f, 6.5f, 12f) + w * .34f * spring(t - 2.75f, 7f, 11f) +
+            w * .19f * spring(t - 4.5f, 7f, 10f)
+        var bh = ph + (w * .30f - ph) * spring(t - .09f, 6f, 10.5f) - w * .125f * spring(t - 2.78f, 7.5f, 11f) +
+            w * .445f * spring(t - 4.55f, 6.5f, 9.5f)
         bw = mix(bw, pw, c); bh = mix(bh, ph, c)
+        if (current === this) {
+            showing.value = bw > w * .46f
+            covering.value = c < .6f
+        }
         val cx = width / 2f + s.offsetX * d * (1f - card)
         val box = RectF(cx - bw / 2, top, cx + bw / 2, top + bh)
         val r = min(bh / 2, w * .13f)
 
         val glass = orb * (1f - wide) * (1f - c)
         paint.style = Paint.Style.FILL
-        if (glass > .01f) {
-            drawOrb(canvas, box, t, glass)
-        } else {
+        // kapsul selalu digambar di bawah bola, supaya keduanya melebur tanpa lompatan
+        if (glass < .99f) {
+            // hitam pekat di atas, makin bening ke bawah seperti kaca notifikasi
+            val clear = wide * (1f - c)
+            val body = (255 * (1f - glass)).toInt()
+            fun black(alpha: Int) = Color.argb(mix(255f, alpha.toFloat(), clear).toInt(), 0, 0, 0)
             paint.color = Color.BLACK
+            paint.alpha = body
+            paint.shader = LinearGradient(0f, box.top, 0f, box.bottom,
+                intArrayOf(black(250), black(215), black(135)), floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
             canvas.drawRoundRect(box, r, r, paint)
+            // kilau tepi kaca
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.2f * d
+            paint.color = Color.WHITE
+            paint.shader = LinearGradient(box.left, box.top, box.right, box.bottom,
+                intArrayOf(0x66FFFFFF, 0x0DFFFFFF, 0x80FFFFFF.toInt()), null, Shader.TileMode.CLAMP)
+            paint.alpha = (255 * clear).toInt()
+            canvas.drawRoundRect(box, r, r, paint)
+            paint.shader = null
+            paint.style = Paint.Style.FILL
         }
+        if (glass > .01f) drawOrb(canvas, box, t, glass)
 
         val dots = wide * (1f - card) * (1f - c)
         if (dots > .01f) {
+            // drifting light along the lower edge while thinking
+            val glowY = box.bottom - bh * .08f
+            val move = sin(t * 4f) * bw * .24f
+            val pulse = .8f + .2f * sin(t * 7f)
+            oval(canvas, cx - bw * .08f + move, glowY - 2 * d, bw * .24f, bh * .1f, 0xCC3E8BFF.toInt(), dots * pulse, 9f)
+            oval(canvas, cx + bw * .1f - move, glowY + d, bw * .2f, bh * .08f, 0xDDFF9A3C.toInt(), dots * pulse, 7f)
+            oval(canvas, cx + move * .5f, glowY, bw * .26f, bh * .035f, Color.WHITE, dots, 4f)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.6f * d
+            paint.color = Color.WHITE
+            paint.shader = LinearGradient(0f, box.top, 0f, box.bottom, 0x00FFFFFF, 0xCCFFF0E0.toInt(), Shader.TileMode.CLAMP)
+            paint.alpha = (255 * dots).toInt()
+            canvas.drawRoundRect(box, r, r, paint)
+            paint.shader = null
+            paint.style = Paint.Style.FILL
             val x = box.left + bh * .55f
             val y = box.centerY()
             repeat(8) { i ->
                 val a = i * (PI / 4).toFloat()
                 val f = ((i / 8f - t * 1.3f) % 1f + 1f) % 1f
                 paint.color = Color.argb((255 * dots * (.2f + .8f * f)).toInt(), 255, 255, 255)
-                canvas.drawCircle(x + cos(a) * 7 * d, y + sin(a) * 7 * d, (1f + f * 1.3f) * d, paint)
+                canvas.drawCircle(x + cos(a) * 10 * d, y + sin(a) * 10 * d, (1.4f + f * 1.8f) * d, paint)
             }
         }
 
@@ -159,14 +198,17 @@ internal class HoislySiri private constructor(context: Context, private val s: I
             text.textSize = w * .046f; text.alpha = (255 * show).toInt()
             val layout = StaticLayout.Builder.obtain(message, 0, message.length, text, tw)
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL).setMaxLines(3).build()
-            canvas.save(); canvas.translate(cx - tw / 2f, top + w * .07f); layout.draw(canvas); canvas.restore()
+            canvas.save(); canvas.translate(cx - tw / 2f, top + w * (.07f + .05f * (1f - ease(4.65f, 5.15f, t)))); layout.draw(canvas); canvas.restore()
 
             val k = RectF(cx - w * .43f, top + w * .29f, cx + w * .43f, top + w * .565f)
+            canvas.save()
+            val pop = .86f + .14f * spring(t - 4.75f, 7f, 10f)
+            canvas.scale(pop, pop, k.centerX(), k.centerY())
             paint.style = Paint.Style.FILL
             paint.color = Color.BLACK
             paint.shader = LinearGradient(0f, k.top, 0f, k.bottom, intArrayOf(0xFF17406E.toInt(),
                 0xFF3F72A8.toInt(), 0xFF9DBBDD.toInt()), floatArrayOf(0f, .65f, 1f), Shader.TileMode.CLAMP)
-            paint.alpha = (255 * show).toInt()
+            paint.alpha = (225 * show).toInt()
             canvas.drawRoundRect(k, w * .07f, w * .07f, paint)
             paint.shader = null
             val l = k.left + w * .045f
@@ -180,6 +222,7 @@ internal class HoislySiri private constructor(context: Context, private val s: I
             text.textSize = w * .033f
             end(sky, k.top + w * .15f)
             end(range, k.top + w * .2f)
+            canvas.restore()
 
             // light along the bottom edge: blue above, white core, warm spill, slowly drifting
             val y = box.bottom - w * .05f
@@ -226,8 +269,8 @@ internal class HoislySiri private constructor(context: Context, private val s: I
         val bw = box.width()
         val bh = box.height()
         val x = box.centerX()
-        val m = box.top + bh * .67f + sin(t * 2.3f) * bh * .025f
-        val len = bw * .74f
+        val m = box.top + bh * .55f + sin(t * 2.3f) * bh * .025f
+        val len = bw * .82f
         val left = x - len / 2
         val th = bh * (.075f + .022f * sin(t * 6.1f))
         val p = t * 4.2f
@@ -277,59 +320,74 @@ internal class HoislySiri private constructor(context: Context, private val s: I
         paint.style = Paint.Style.FILL
     }
 
+    /** Bulat telur gemuk (superellipse) seperti bola kaca di referensi. */
+    private fun orbPath(box: RectF) = Path().apply {
+        val rx = box.width() / 2
+        val ry = box.height() / 2
+        for (i in 0..96) {
+            val a = i / 96f * 2f * PI.toFloat()
+            val x = box.centerX() + rx * sign(cos(a)) * abs(cos(a)).pow(2f / 2.5f)
+            val y = box.centerY() + ry * sign(sin(a)) * abs(sin(a)).pow(2f / 2.5f)
+            if (i == 0) moveTo(x, y) else lineTo(x, y)
+        }
+        close()
+    }
+
     private fun drawOrb(canvas: Canvas, box: RectF, t: Float, g: Float) {
         val bw = box.width()
         val bh = box.height()
         val x = box.centerX()
-        val r = bh * .48f
-        fun fill(shader: Shader, rect: RectF, radius: Float) {
+        val shape = orbPath(box)
+        fun fill(shader: Shader) {
             paint.style = Paint.Style.FILL
             paint.color = Color.BLACK
             paint.shader = shader
             paint.alpha = (255 * g).toInt()
-            canvas.drawRoundRect(rect, radius, radius, paint)
+            canvas.drawPath(shape, paint)
+            paint.shader = null
         }
-        oval(canvas, x, box.top + bh * .92f, bw * .44f, bh * .14f, 0x55000000, g, 12f)
-        fill(RadialGradient(x, box.top + bh * .45f, bw * .54f,
-            intArrayOf(0x9014100E.toInt(), 0x90140E0A.toInt(), 0x66140904, 0xE80A0402.toInt()),
-            floatArrayOf(0f, .37f, .72f, 1f), Shader.TileMode.CLAMP), box, r)
-        fill(LinearGradient(0f, box.top, 0f, box.bottom, intArrayOf(Color.BLACK, 0xCC000000.toInt(), 0),
-            floatArrayOf(0f, .42f, .66f), Shader.TileMode.CLAMP), box, r)
-        paint.shader = null
-        paint.color = Color.BLACK
-        paint.alpha = (255 * g).toInt()
-        canvas.drawRoundRect(box.left + bw * .12f, box.top + bh * .04f, box.right - bw * .12f, box.top + bh * .49f,
-            bh * .2f, bh * .2f, paint)
+        oval(canvas, x, box.top + bh * .93f, bw * .4f, bh * .1f, 0x44000000, g, 12f)
+        // kaca bening: tengah tembus pandang, pinggir gelap
+        fill(RadialGradient(x, box.top + bh * .55f, bw * .53f,
+            intArrayOf(0x1A140E0A, 0x2A140E0A, 0x66140904, 0xD00A0402.toInt()),
+            floatArrayOf(0f, .55f, .82f, 1f), Shader.TileMode.CLAMP))
+        fill(LinearGradient(0f, box.top, 0f, box.bottom,
+            intArrayOf(0xF2000000.toInt(), 0xE6000000.toInt(), 0x73000000, 0),
+            floatArrayOf(0f, .34f, .52f, .74f), Shader.TileMode.CLAMP))
 
         canvas.save()
-        canvas.clipPath(Path().apply { addRoundRect(box, r, r, Path.Direction.CW) })
+        canvas.clipPath(shape)
         drawLight(canvas, box, t, g)
+        // pill hitam di dalam bola: 0.31w x 0.092w, jarak 0.022w dari atas
+        val pill = RectF(x - w * .156f, box.top + bh * .073f, x + w * .156f, box.top + bh * .38f)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.BLACK
+        paint.alpha = (255 * g).toInt()
+        paint.maskFilter = BlurMaskFilter(1.5f * d, BlurMaskFilter.Blur.NORMAL)
+        canvas.drawRoundRect(pill, pill.height() / 2, pill.height() / 2, paint)
+        paint.maskFilter = null
         canvas.restore()
 
-        // side reflections and the bright lower rim
+        // pantulan kecil di sisi dan rim terang di bawah
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1.3f * d
-        paint.shader = null
+        paint.strokeWidth = 1.2f * d
         paint.color = Color.WHITE
-        paint.alpha = (69 * g).toInt()
+        paint.alpha = (50 * g).toInt()
         paint.maskFilter = BlurMaskFilter(d, BlurMaskFilter.Blur.NORMAL)
         for (side in intArrayOf(-1, 1)) {
-            val cx = x + side * bw * .4f
-            val cy = box.top + bh * .6f
-            canvas.save()
-            canvas.rotate(-side * 14f, cx, cy)
-            canvas.drawOval(cx - bw * .045f, cy - bh * .22f, cx + bw * .045f, cy + bh * .22f, paint)
-            canvas.restore()
+            val cx = x + side * bw * .43f
+            val cy = box.top + bh * .52f
+            canvas.drawOval(cx - bw * .03f, cy - bh * .15f, cx + bw * .03f, cy + bh * .15f, paint)
         }
         paint.maskFilter = null
-        oval(canvas, x, box.top + bh * .95f, bw * .22f, bh * .03f, 0xAAFFE6C8.toInt(), g, 3f)
+        oval(canvas, x, box.top + bh * .955f, bw * .2f, bh * .022f, 0x99FFE6C8.toInt(), g, 3f)
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1.6f * d
+        paint.strokeWidth = 1.4f * d
         paint.color = Color.WHITE
         paint.shader = LinearGradient(0f, box.top, 0f, box.bottom,
             intArrayOf(0x00FFE9D4, 0x55FFE9D4, 0xEEFFE9D4.toInt()), floatArrayOf(.15f, .6f, 1f), Shader.TileMode.CLAMP)
         paint.alpha = (255 * g).toInt()
-        canvas.drawRoundRect(box, r, r, paint)
+        canvas.drawPath(shape, paint)
         paint.style = Paint.Style.FILL
         paint.shader = null
     }
@@ -373,7 +431,7 @@ internal class HoislySiri private constructor(context: Context, private val s: I
     private fun dismiss() {
         if (current !== this) return
         current = null
-        showing.value = false
+        showing.value = false; covering.value = false
         runCatching { wm.removeView(this) }
     }
 
@@ -383,12 +441,14 @@ internal class HoislySiri private constructor(context: Context, private val s: I
         voice?.release(); voice = null
         tts?.shutdown(); tts = null
         pool.release()
-        if (current === this) { current = null; showing.value = false }
+        if (current === this) { current = null; showing.value = false; covering.value = false }
     }
 
     companion object {
         private var current: HoislySiri? = null
         val showing = MutableStateFlow(false)
+        /** Selama Siri tampil, island asli disembunyikan supaya tidak menimpa bola. */
+        val covering = MutableStateFlow(false)
 
         fun show(context: Context, s: IslandSettings) {
             if (current != null) return
@@ -406,8 +466,7 @@ internal class HoislySiri private constructor(context: Context, private val s: I
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
             current = view
-            showing.value = true
-            runCatching { view.wm.addView(view, params) }.onFailure { current = null; showing.value = false; view.scope.cancel(); view.tts?.shutdown(); view.pool.release() }
+            runCatching { view.wm.addView(view, params) }.onFailure { current = null; showing.value = false; covering.value = false; view.scope.cancel(); view.tts?.shutdown(); view.pool.release() }
         }
     }
 }

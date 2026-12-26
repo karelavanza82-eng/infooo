@@ -86,6 +86,29 @@ fun HideStatusBarSettingsScreen(onBack: () -> Unit) {
             }
         }
         item {
+            var popupHidden by remember(revision) {
+                mutableStateOf(android.provider.Settings.Global.getInt(context.contentResolver, "heads_up_notifications_enabled", 1) == 0)
+            }
+            SettingsCard {
+                SwitchRow(
+                    title = "Notifikasi hanya di Dynamic Island",
+                    checked = popupHidden,
+                    onCheckedChange = { hide ->
+                        if (!running || !allowed) {
+                            message = "Hubungkan Shizuku dan berikan izin Hoisly terlebih dahulu."
+                        } else {
+                            scope.launch {
+                                val value = if (hide) 0 else 1
+                                if (com.hoisly.launcher.controlcenter.Shell.run("settings put global heads_up_notifications_enabled $value")) popupHidden = hide
+                                else message = "Gagal mengubah popup notifikasi."
+                            }
+                        }
+                    },
+                    description = "Matikan popup notifikasi bawaan HP supaya tidak dobel.",
+                )
+            }
+        }
+        item {
             SettingsCard {
                 Text(
                     when {
