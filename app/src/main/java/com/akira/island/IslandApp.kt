@@ -14,15 +14,6 @@ import kotlinx.coroutines.launch
 class IslandApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        // Keep the last crash in Android/data/<package>/files/hiosly-crash.txt, then let Android handle it as usual.
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            runCatching {
-                java.io.File(getExternalFilesDir(null), "hiosly-crash.txt")
-                    .writeText("${java.util.Date()}\n${thread.name}\n${error.stackTraceToString()}")
-            }
-            previous?.uncaughtException(thread, error)
-        }
         com.hoisly.launcher.ui.icon.LabelColor.load(this)
         com.hoisly.launcher.ui.theme.HoislyTypefaces.init(this)
         org.iosclone.keyboard.view.HoislyKbFonts.init(this)

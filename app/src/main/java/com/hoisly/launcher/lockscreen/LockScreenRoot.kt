@@ -841,8 +841,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     .drawWithContent {
                         drawContent()
                         val lift = liftNow()
-                        // No outline while pulled down: its top side would be a visible line.
-                        if (pullRaw > 0f || pullBack.value > 1f) return@drawWithContent
                         drawOutline(
                             liftedSheetShape((lift * 1.4f).coerceIn(0f, maxCornerPx)).createOutline(size, layoutDirection, this),
                             brush = Brush.verticalGradient(
@@ -859,11 +857,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // Intentionally no second wallpaper image here. The one system/Home wallpaper is
             // rendered behind this moving UI sheet, so swipe moves only the glass interface.
             // Gradasi gelap hilang begitu ditarik, supaya tidak ikut naik seperti bayangan.
-            Box(Modifier.fillMaxSize().graphicsLayer {
-                // Also gone while pulled DOWN, otherwise its top edge shows as a grey band over the wallpaper.
-                val down = if (pullRaw > 0f) pullRaw else pullBack.value
-                alpha = 1f - maxOf(liftNow() / (unlockThresholdPx * 0.45f), down / 24.dp.toPx()).coerceIn(0f, 1f)
-            }.background(Brush.verticalGradient(
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - (liftNow() / (unlockThresholdPx * 0.45f)).coerceIn(0f, 1f) }.background(Brush.verticalGradient(
                 0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
             )))
             musicBlur?.let { blurred ->

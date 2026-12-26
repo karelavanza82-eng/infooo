@@ -11,11 +11,11 @@ enum class GlassMode {
     Frosted,
     /** A lens computed by an AGSL shader from the wallpaper under the element (Android 13+). */
     Liquid,
-    /** "Hiosly 1": Vitro glass in the Control Center; every other surface draws it as [Liquid]. */
-    Vitro;
+    /** Liquid Glass in the Control Center; every other surface draws it as [Liquid]. */
+    LiquidLens;
 
     companion object {
-        fun fromStored(name: String?, default: GlassMode): GlassMode = entries.firstOrNull { it.name == name } ?: default
+        fun fromStored(name: String?, default: GlassMode): GlassMode = if (name == "Vitro") LiquidLens else entries.firstOrNull { it.name == name } ?: default
     }
 }
 

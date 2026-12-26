@@ -115,13 +115,6 @@ class LauncherSettings private constructor(context: Context) {
             putFloat(KEY_GLASS_BLUR_STRENGTH, next.glassBlurStrength)
             putBoolean(KEY_GLASS_TILT, next.glassTiltLight)
             putFloat(KEY_EDGE_STRENGTH, next.glassEdgeStrength)
-            putFloat(KEY_VITRO_BLUR, next.vitroBlur)
-            putFloat(KEY_VITRO_BG_BLUR, next.vitroBgBlur)
-            putFloat(KEY_VITRO_BG_DIM, next.vitroBgDim)
-            putFloat(KEY_VITRO_BRIGHTNESS, next.vitroBrightness)
-            putFloat(KEY_VITRO_REFRACTION, next.vitroRefraction)
-            putFloat(KEY_VITRO_HIGHLIGHT, next.vitroHighlight)
-            putFloat(KEY_VITRO_SATURATION, next.vitroSaturation)
             putBoolean(KEY_HOME_BLUR, next.homeBlur)
             putFloat(KEY_HOME_BLUR_RADIUS, next.homeBlurRadius)
             putFloat(KEY_MENU_DIM, next.menuDim)
@@ -351,13 +344,6 @@ class LauncherSettings private constructor(context: Context) {
         glassBlurStrength = prefs.getFloat(KEY_GLASS_BLUR_STRENGTH, Defaults.glassBlurStrength),
         glassTiltLight = prefs.getBoolean(KEY_GLASS_TILT, Defaults.glassTiltLight),
         glassEdgeStrength = prefs.getFloat(KEY_EDGE_STRENGTH, Defaults.glassEdgeStrength),
-        vitroBlur = prefs.getFloat(KEY_VITRO_BLUR, Defaults.vitroBlur),
-        vitroBgBlur = prefs.getFloat(KEY_VITRO_BG_BLUR, Defaults.vitroBgBlur),
-        vitroBgDim = prefs.getFloat(KEY_VITRO_BG_DIM, Defaults.vitroBgDim),
-        vitroBrightness = prefs.getFloat(KEY_VITRO_BRIGHTNESS, Defaults.vitroBrightness),
-        vitroRefraction = prefs.getFloat(KEY_VITRO_REFRACTION, Defaults.vitroRefraction),
-        vitroHighlight = prefs.getFloat(KEY_VITRO_HIGHLIGHT, Defaults.vitroHighlight),
-        vitroSaturation = prefs.getFloat(KEY_VITRO_SATURATION, Defaults.vitroSaturation),
         homeBlur = prefs.getBoolean(KEY_HOME_BLUR, Defaults.homeBlur),
         homeBlurRadius = prefs.getFloat(KEY_HOME_BLUR_RADIUS, Defaults.homeBlurRadius),
         menuDim = prefs.getFloat(KEY_MENU_DIM, Defaults.menuDim),
@@ -537,13 +523,6 @@ class LauncherSettings private constructor(context: Context) {
         private const val KEY_GLASS_BLUR_STRENGTH = "glass_blur_strength_v1"
         private const val KEY_GLASS_TILT = "glass_tilt_light"
         private const val KEY_EDGE_STRENGTH = "glass_edge_strength"
-        private const val KEY_VITRO_BLUR = "vitro_blur_v2"
-        private const val KEY_VITRO_BRIGHTNESS = "vitro_brightness_v2"
-        private const val KEY_VITRO_REFRACTION = "vitro_refraction_v2"
-        private const val KEY_VITRO_HIGHLIGHT = "vitro_highlight_v2"
-        private const val KEY_VITRO_BG_BLUR = "vitro_bg_blur"
-        private const val KEY_VITRO_BG_DIM = "vitro_bg_dim"
-        private const val KEY_VITRO_SATURATION = "vitro_saturation"
         private const val KEY_HOME_BLUR = "home_blur"
         private const val KEY_HOME_BLUR_RADIUS = "home_blur_radius"
         private const val KEY_MENU_DIM = "menu_dim"
@@ -591,7 +570,6 @@ class LauncherSettings private constructor(context: Context) {
             KEY_WGRID_SIDE, KEY_WGRID_TOP, KEY_WGRID_GAP, KEY_WGRID_ROW_HEIGHT,
             KEY_TRANSITION, KEY_OPEN_ANIM, KEY_OPEN_ANIM_STYLE, KEY_CLOSE_ANIM_STYLE, KEY_RESUME_ANIM, KEY_ANIMATION_SPEED, KEY_ANIMATION_STRETCH, KEY_UNLOCK_SPRING, KEY_NOTIFICATION_SPRING,
             KEY_GLASS_TINT, KEY_GLASS_EDGE, KEY_GLASS_MODE, KEY_PERFORMANCE_MODE, KEY_GLASS_REFRACTION, KEY_GLASS_BLUR_STRENGTH, KEY_GLASS_TILT,
-            KEY_EDGE_STRENGTH, KEY_VITRO_BLUR, KEY_VITRO_BRIGHTNESS, KEY_VITRO_REFRACTION, KEY_VITRO_HIGHLIGHT, KEY_VITRO_SATURATION,
             KEY_HOME_BLUR, KEY_HOME_BLUR_RADIUS, KEY_MENU_DIM,
             KEY_ICON_SCALE, KEY_ICON_CORNER, KEY_SHOW_LABELS, KEY_ICON_APPEARANCE,
             KEY_ICON_TINT_WALLPAPER, KEY_ICON_TINT_COLOR, KEY_ICON_TINT_SATURATION, KEY_TINT_CUSTOM_ICONS, KEY_ICON_EDGE,

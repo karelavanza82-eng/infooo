@@ -55,13 +55,6 @@ object ShadeBackdrop {
      * RenderEffect / Modifier.blur, which could silently draw the screen sharp. Null until a picture exists.
      */
     private val mutableBackdrop = MutableStateFlow<ImageBitmap?>(null)
-
-    /** Picture seen INSIDE the Hiosly 1 tiles, blurred on its own. Null in every other glass mode. */
-    private val mutableTiles = MutableStateFlow<ImageBitmap?>(null)
-    val tiles: StateFlow<ImageBitmap?> = mutableTiles
-    @Volatile private var tileStrength: Float? = null
-    /** True while Control Center pages are being swiped: no live capture then. */
-    @Volatile var pageMoving = false
     val backdrop: StateFlow<ImageBitmap?> = mutableBackdrop
 
     /** Sharp 1/4-size copy of the last picture, kept so the blur can be redone when the slider moves. */
@@ -82,25 +75,11 @@ object ShadeBackdrop {
     /** Blur radius, in pixels of the 1/4-size copy, that matches the slider (0..1) over 0..[BACKDROP_MAX_BLUR_DP] dp. */
     private fun blurRadiusPx(): Int {
         val density = android.content.res.Resources.getSystem().displayMetrics.density
-        return (BACKDROP_MAX_BLUR_DP * blurStrength * density / SNAPSHOT_DOWNSCALE).toInt().coerceIn(0, 60)
+        return (BACKDROP_MAX_BLUR_DP * blurStrength * density / SNAPSHOT_DOWNSCALE).toInt().coerceIn(1, 60)
     }
 
-    private fun blurred(small: Bitmap, radius: Int): ImageBitmap? = runCatching {
-        val full = withWallpaper(small)
-        (if (radius <= 0) full else WallpaperBlur.blurCopy(full, radius)).asImageBitmap()
-    }.getOrNull()
-
-    private fun blurTiles(small: Bitmap): ImageBitmap? {
-        val s = tileStrength ?: return null
-        val density = android.content.res.Resources.getSystem().displayMetrics.density
-        return blurred(small, (TILE_MAX_BLUR_DP * s * density / SNAPSHOT_DOWNSCALE).toInt().coerceIn(0, 60))
-    }
-
-    /** Also refreshes the tile picture, so both always come from the same screenshot. */
-    private fun blurBackdrop(small: Bitmap): ImageBitmap? {
-        mutableTiles.value = blurTiles(small)
-        return blurred(small, blurRadiusPx())
-    }
+    private fun blurBackdrop(small: Bitmap): ImageBitmap? =
+        runCatching { WallpaperBlur.blurCopy(withWallpaper(small), blurRadiusPx()).asImageBitmap() }.getOrNull()
 
     /**
      * Over Home (and any window that draws nothing in places) the window screenshot is mostly see-through: the system draws
@@ -127,7 +106,7 @@ object ShadeBackdrop {
         }
     }
 
-    suspend fun prepareProvisional(ctx: Context) {
+    private suspend fun prepareProvisionalImpl(ctx: Context) {
         provisionalLock.withLock {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 try { prepareProvisionalImpl(ctx) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { }
@@ -212,7 +191,7 @@ object ShadeBackdrop {
     /** True when the wallpaper stand-in (and the wallpaper under screenshots) is ready, i.e. the first pull will already have its blur. */
     fun provisionalReady(): Boolean = wallSmall != null && wallBase != null
 
-    private suspend fun prepareProvisionalImpl(ctx: Context) {
+    suspend fun prepareProvisional(ctx: Context) {
         val id = runCatching { WallpaperBlur.wallpaperId(ctx) }.getOrDefault(-1)
         if (wallSmall != null && id == provId) return
         // Remembered only AFTER the picture was really read: a read that fails right after the screen turned on must not make the
@@ -227,7 +206,7 @@ object ShadeBackdrop {
         wallLum = wallSmall?.let { runCatching { medianLuminance(it) }.getOrDefault(-1f) } ?: -1f
         // Blur it here, off the main thread, so showing it later costs nothing.
         wallBackdropRadius = blurRadiusPx()
-        wallBackdrop = wallSmall?.let { blurred(it, wallBackdropRadius) }
+        wallBackdrop = wallSmall?.let { w -> runCatching { WallpaperBlur.blurCopy(w, wallBackdropRadius).asImageBitmap() }.getOrNull() }
         wallGlass = runCatching { WallpaperBlur.fromScreenshot(soft, WallpaperBlur.CC_BODY_RADIUS) }.getOrNull()
         mutableStandIn.value = wallBackdrop
         if (wallSmall !== soft) soft.recycle()
@@ -248,8 +227,7 @@ object ShadeBackdrop {
             if (small != null) {
                 val r = blurRadiusPx()
                 val cached = if (wallBackdropRadius == r) wallBackdrop else null
-                val img = cached ?: blurred(small, r)
-                mutableTiles.value = blurTiles(small)
+                val img = cached ?: runCatching { WallpaperBlur.blurCopy(small, r).asImageBitmap() }.getOrNull()
                 if (img != null) { wallBackdrop = img; wallBackdropRadius = r; mutableBackdrop.value = img }
             }
         }
@@ -258,12 +236,11 @@ object ShadeBackdrop {
     }
 
     /** Blur slider moved: redo the blur of the current picture (off the main thread). */
-    fun setBlurStrength(value: Float, tile: Float? = null) {
+    fun setBlurStrength(value: Float) {
         val v = value.coerceIn(0f, 1f)
-        if (kotlin.math.abs(v - blurStrength) < 0.005f && tile == tileStrength) return
+        if (kotlin.math.abs(v - blurStrength) < 0.005f) return
         blurStrength = v
-        tileStrength = tile
-        val small = lastSmall ?: wallSmall?.takeIf { mutableBackdrop.value != null } ?: return
+        val small = lastSmall ?: return
         val e = epoch
         worker.execute { blurBackdrop(small)?.let { if (e == epoch) mutableBackdrop.value = it } }
     }
@@ -288,7 +265,6 @@ object ShadeBackdrop {
             mutableSnapshot.value = null
             mutableGlass.value = null
             mutableBackdrop.value = null
-            mutableTiles.value = null
             lastService?.let { schedulePrefetch(it, PREFETCH_DELAY_MS) }
         }
     }
@@ -303,7 +279,6 @@ object ShadeBackdrop {
         mutableSnapshot.value = null
         mutableGlass.value = null
         mutableBackdrop.value = null
-            mutableTiles.value = null
     }
 
     private var prefetchTask: Runnable? = null
@@ -365,7 +340,7 @@ object ShadeBackdrop {
             // Saat panel masih bergerak (swipe/animasi) jangan ambil gambar baru: itu sumber patah-patah.
             val e = shadeExpansion()
             val resting = e > 0.5f && kotlin.math.abs(e - Math.round(e)) < 0.02f
-            if (resting && !pageMoving) capture(svc, retriesLeft = 0)
+            if (resting) capture(svc, retriesLeft = 0)
             main.postDelayed(this, LIVE_INTERVAL_MS)
         }
     }
@@ -699,7 +674,6 @@ object ShadeBackdrop {
     private const val SNAPSHOT_DOWNSCALE = 4
     /** Strongest backdrop blur (slider at 100%), in dp of the real screen. */
     private const val BACKDROP_MAX_BLUR_DP = 72f
-    private const val TILE_MAX_BLUR_DP = 48f
     private const val MIN_INTERVAL_MS = 30L
     private const val RETRY_MS = 30L
     private const val GLASS_MIN_INTERVAL_MS = 250L

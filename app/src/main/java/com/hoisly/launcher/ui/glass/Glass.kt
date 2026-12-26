@@ -64,8 +64,8 @@ fun SettingsState.glassStyle(tintAlpha: Float = glassTint, refraction: Float = g
 /** Glass is always Frosted in Performance mode, whatever [SettingsState.glassMode] holds. */
 val SettingsState.effectiveGlassMode: GlassMode get() = when {
     performanceMode -> GlassMode.Frosted
-    // Hiosly 1 (Vitro) baru dipakai Control Center; permukaan lain tetap jalur Cair yang sudah stabil.
-    glassMode == GlassMode.Vitro -> GlassMode.Liquid
+    // Liquid Glass dipakai Control Center; permukaan lain tetap jalur Cair.
+    glassMode == GlassMode.LiquidLens -> GlassMode.Liquid
     else -> glassMode
 }
 

@@ -1,6 +1,5 @@
 package com.hoisly.launcher.controlcenter
 
-import io.github.itshedimisawi.vitro.glassBackdrop
 import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.ui.layout.boundsInRoot
@@ -180,12 +179,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val ccPrefs by ControlCenterPreferences.state.collectAsState()
     // Text colour of the notification side follows the real brightness behind the shade.
     val backdropLum by ShadeBackdrop.luminance.collectAsState()
-    // Hiosly 1 has its OWN background blur and dim: the shared Control Center sliders do not touch it.
-    val hiosly1 = launcherSettings.glassMode == com.hoisly.launcher.ui.glass.GlassMode.Vitro && !launcherSettings.performanceMode
-    val bgBlur = if (hiosly1) launcherSettings.vitroBgBlur else ccPrefs.blurIntensity
-    val bgDim = if (hiosly1) launcherSettings.vitroBgDim else ccPrefs.backgroundDim
-    val showBackdrop = hiosly1 || (ccPrefs.backgroundMode != 0 && ccPrefs.blurIntensity > 0f)
-    val light = ShadeBackdrop.isLight(backdropLum, bgDim)
+    val light = ShadeBackdrop.isLight(backdropLum, ccPrefs.backgroundDim)
     val tonePalette = remember(palette, light, ccPrefs.indicatorColor) {
         val base = palette.adaptTo(light)
         when (ccPrefs.indicatorColor) {
@@ -283,13 +277,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     if (trustedBackdrop != null) heldBackdrop = trustedBackdrop else if (shadeClosed) heldBackdrop = null
     val blurredBackdrop = trustedBackdrop ?: heldBackdrop
     val windowBlur by ShadeBackdrop.windowBlur.collectAsState()
-    val tileBlur = if (hiosly1) launcherSettings.vitroBlur else null
-    LaunchedEffect(bgBlur, tileBlur) { ShadeBackdrop.setBlurStrength(bgBlur, tileBlur) }
-    val tileBackdrop by ShadeBackdrop.tiles.collectAsState()
-    LaunchedEffect(Unit) {
-        snapshotFlow { kotlin.math.abs(pagePos - kotlin.math.round(pagePos)) > 0.002f }
-            .collect { ShadeBackdrop.pageMoving = it }
-    }
+    LaunchedEffect(ccPrefs.blurIntensity) { ShadeBackdrop.setBlurStrength(ccPrefs.blurIntensity) }
     // Real status-bar height: the shade draws its own status row at the top of its panel (see below).
     val statusBarDp = remember(ctx) {
         val id = ctx.resources.getIdentifier("status_bar_height", "dimen", "android")
@@ -321,19 +309,12 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         val pageHeightPx = with(LocalDensity.current) { maxHeight.toPx() }.coerceAtLeast(1f)
         pageHeightHolder[0] = pageHeightPx
         pageLag.travelPx = pageHeightPx * 0.9f
-        val vitroBackdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
+        val liquidSelected = launcherSettings.glassMode == com.hoisly.launcher.ui.glass.GlassMode.LiquidLens
+        val liquidBackdrop = rememberLiquidBackdrop(glassSource, liquidSelected)
         CompositionLocalProvider(
-            // Vitro hanya kalau "Hiosly 1" dipilih dan Mode Performa mati.
-            LocalCcVitro provides vitroBackdrop.takeIf { hiosly1 },
-            LocalCcLook provides CcLook(
-                shift = if (hiosly1) 0f else ccPrefs.glassBrightness - 0.5f,
-                blur = launcherSettings.vitroBlur,
-                brightness = launcherSettings.vitroBrightness,
-                refraction = launcherSettings.vitroRefraction,
-                highlight = launcherSettings.vitroHighlight,
-                saturation = launcherSettings.vitroSaturation,
-            ),
-            LocalCcVitroReady provides (blurredBackdrop != null && tileBackdrop != null),
+            LocalCcLiquid provides liquidSelected,
+            LocalCcLiquidBackdrop provides liquidBackdrop,
+            LocalCcLook provides CcLook(shift = ccPrefs.glassBrightness - 0.5f),
             LocalUnit provides unit,
             LocalPalette provides tonePalette,
             LocalPanelRadius provides ccPrefs.panelCornerRadius,
@@ -346,7 +327,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             LocalGlassSource provides glassSource,
             // Same style object as the launcher / lock screen: mode, opacity, edge, refraction and, above all, the global blur strength.
             LocalGlassStyle provides launcherSettings.glassStyle().copy(
-                // Control Center mengikuti pilihan global: Frosted, Cair, atau Hiosly 1.
+                // Control Center mengikuti pilihan global: Frosted atau Cair (Liquid Glass punya jalur sendiri).
                 mode = activeGlassMode,
                 refraction = 1f,
                 edge = true,
@@ -363,13 +344,12 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             val pxPerU = with(LocalDensity.current) { 1.u.toPx() }
             // Darkness of the backdrop, set by the user (0 = clear .. 85% = dark). The glass on top
             // stays see-through at every value: only the dim behind it changes.
-            val scrimAlpha = if (!hiosly1 && ccPrefs.backgroundMode == 0) 0f else bgDim
+            val scrimAlpha = if (ccPrefs.backgroundMode == 0) 0f else ccPrefs.backgroundDim
 
             // One backdrop for both sides (Control Center and notifications), so they look the same:
             // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
             Box(Modifier.fillMaxSize()) {
                 val standInImage by ShadeBackdrop.standIn.collectAsState()
-                // Semua lapisan latar di bawah ini adalah yang dibiaskan kaca Vitro.
                 Box(Modifier.fillMaxSize()) {
                 // The blur is drawn by Hoisly itself: a live picture of whatever app is behind the shade, blurred with a
                 // CPU blur (ShadeBackdrop.backdrop). It never depends on RenderEffect, Android's window blur, the "disable window blur" developer option,
@@ -377,7 +357,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 val backdropImage: androidx.compose.ui.graphics.ImageBitmap? = blurredBackdrop
                 // Until the blurred picture is ready, a dark stand-in covers the app so its text never collides with the
                 // tiles. It starts after 0.08 so the screenshot taken before opening stays clean.
-                val wantsBlur = showBackdrop
+                val wantsBlur = ccPrefs.backgroundMode != 0 && ccPrefs.blurIntensity > 0f
                 val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
                 LaunchedEffect(backdropImage == null) {
                     // A picture that is already there (kept from the last time / prefetched) is in place from the first
@@ -414,20 +394,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     }
                 }
                 // Mode 0 ("Jernih") stays clear; Glass and Solid both blur everything around the tiles.
-                // Hidden under the visible background: only the Hiosly 1 tiles sample this layer.
-                val tileImage = tileBackdrop
-                if (hiosly1 && backdropImage != null && tileImage != null) {
-                    Image(
-                        tileImage, null, contentScale = ContentScale.Crop,
-                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
-                        modifier = Modifier.fillMaxSize().graphicsLayer {
-                            val expansion = controller.expansion.value.coerceIn(0f, 2f)
-                            val p = if (landscape) frac(expansion, 1.0f, 1.2f) else backdropRamp(expansion, controller.entrance.value)
-                            alpha = p * reveal.value * backdropLife.value
-                        }.glassBackdrop(vitroBackdrop),
-                    )
-                }
-                if (showBackdrop && backdropImage != null) {
+                if (ccPrefs.backgroundMode != 0 && ccPrefs.blurIntensity > 0f && backdropImage != null) {
                     // New pictures arrive several times a second. The old picture stays fully opaque underneath and the new
                     // one fades in on top, so the blur never lets go (a plain cross-fade would flash the sharp screen).
                     var base by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
@@ -672,7 +639,6 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
                 GlassChip(name, value.backgroundMode == index, 12f, { update { it.copy(backgroundMode = index) } }, Modifier.swipeExempt())
             }
         }
-        Text("Hiosly 1 punya setelan sendiri di menu Kaca", color = label, fontSize = 11.us)
         Text("Blur · ${(value.blurIntensity * 100).toInt()}%", color = label, fontSize = 13.us)
         GlassSlider(value.blurIntensity, { v -> update { it.copy(blurIntensity = v) } }, 0f..1f, Modifier.swipeExempt())
         Text("Transparansi panel · ${((1f - value.panelOpacity) * 100).toInt()}%", color = label, fontSize = 13.us)

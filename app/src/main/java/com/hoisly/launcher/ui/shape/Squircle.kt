@@ -25,7 +25,7 @@ class ContinuousRoundedShape private constructor(
     private val radiusRatio: Float?,
 ) : Shape {
 
-    /** Pendekatan sudut bulat biasa untuk kaca Vitro (butuh CornerBasedShape). */
+    /** Pendekatan sudut bulat biasa untuk kaca Liquid Glass (butuh CornerBasedShape). */
     fun toCornerBased(): androidx.compose.foundation.shape.CornerBasedShape =
         radiusDp?.let { androidx.compose.foundation.shape.RoundedCornerShape(it) }
             ?: androidx.compose.foundation.shape.RoundedCornerShape(

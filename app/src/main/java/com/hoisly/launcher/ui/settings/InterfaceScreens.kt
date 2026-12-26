@@ -95,8 +95,7 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
     var radius by remember(settings.homeBlurRadius) { mutableFloatStateOf(settings.homeBlurRadius) }
     // Android 12 has no runtime shaders: the choice isn't offered and glass stays Frosted.
     val liquidSupported = isLiquidGlassSupported(Build.VERSION.SDK_INT)
-    val simple = settings.glassMode == GlassMode.Vitro && !settings.performanceMode
-    val liquid = liquidSupported && !simple && settings.effectiveGlassMode == GlassMode.Liquid
+    val liquid = liquidSupported && settings.effectiveGlassMode == GlassMode.Liquid
 
     SettingsPage(
         title = stringResource(R.string.row_glass),
@@ -113,13 +112,6 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                         glassBlurStrength = Defaults.glassBlurStrength,
                         glassTiltLight = Defaults.glassTiltLight,
                         glassEdgeStrength = Defaults.glassEdgeStrength,
-                        vitroBlur = Defaults.vitroBlur,
-                        vitroBgBlur = Defaults.vitroBgBlur,
-                        vitroBgDim = Defaults.vitroBgDim,
-                        vitroBrightness = Defaults.vitroBrightness,
-                        vitroRefraction = Defaults.vitroRefraction,
-                        vitroHighlight = Defaults.vitroHighlight,
-                        vitroSaturation = Defaults.vitroSaturation,
                         homeBlur = Defaults.homeBlur,
                         homeBlurRadius = Defaults.homeBlurRadius,
                     )
@@ -150,7 +142,6 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                         )
                     }
                 }
-                if (!simple) {
                 SwitchRow(stringResource(R.string.general_blur), settings.blurEffect, vm.settings::setBlurEffect)
                 SliderRow(
                     title = stringResource(R.string.glass_tint),
@@ -176,60 +167,9 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                     )
                 }
                 }
-                }
-                if (settings.glassMode == GlassMode.Vitro && !settings.performanceMode) {
-                run {
-                    var vVitroBgBlur by remember(settings.vitroBgBlur) { mutableFloatStateOf(settings.vitroBgBlur) }
-                    SliderRow(
-                        title = "Blur latar CC",
-                        value = vVitroBgBlur,
-                        valueText = percent(vVitroBgBlur),
-                        onValueChange = { vVitroBgBlur = it },
-                        onValueChangeFinished = { vm.settings.update { it.copy(vitroBgBlur = vVitroBgBlur) } },
-                        valueRange = 0.0f..1.0f,
-                    )
-                }
-                run {
-                    var vVitroBgDim by remember(settings.vitroBgDim) { mutableFloatStateOf(settings.vitroBgDim) }
-                    SliderRow(
-                        title = "Gelap latar CC",
-                        value = vVitroBgDim,
-                        valueText = percent(vVitroBgDim),
-                        onValueChange = { vVitroBgDim = it },
-                        onValueChangeFinished = { vm.settings.update { it.copy(vitroBgDim = vVitroBgDim) } },
-                        valueRange = 0.0f..0.85f,
-                    )
-                }
-                run {
-                    var vVitroBlur by remember(settings.vitroBlur) { mutableFloatStateOf(settings.vitroBlur) }
-                    SliderRow(
-                        title = "Blur kaca",
-                        value = vVitroBlur,
-                        valueText = percent(vVitroBlur),
-                        onValueChange = { vVitroBlur = it },
-                        onValueChangeFinished = { vm.settings.update { it.copy(vitroBlur = vVitroBlur) } },
-                        valueRange = 0.0f..1.0f,
-                    )
-                }
-                SettingsRow(onClick = {
-                    vm.settings.update {
-                        it.copy(
-                            vitroBlur = Defaults.vitroBlur,
-                            vitroBgBlur = Defaults.vitroBgBlur,
-                            vitroBgDim = Defaults.vitroBgDim,
-                            vitroBrightness = Defaults.vitroBrightness,
-                            vitroRefraction = Defaults.vitroRefraction,
-                            vitroHighlight = Defaults.vitroHighlight,
-                            vitroSaturation = Defaults.vitroSaturation,
-                        )
-                    }
-                }) {
-                    RowTitle("Kembalikan gaya iOS", Modifier.weight(1f))
-                }
-                }
                 if (liquid) {
                     SliderRow(
-                        title = "Kekuatan Blur Liquid Glass",
+                        title = "Kekuatan Blur kaca Cair",
                         value = glassBlur,
                         valueText = percent(glassBlur),
                         onValueChange = { glassBlur = it },
@@ -291,7 +231,7 @@ private val GlassMode.labelRes: Int
     get() = when (this) {
         GlassMode.Frosted -> R.string.glass_style_frosted
         GlassMode.Liquid -> R.string.glass_style_liquid
-        GlassMode.Vitro -> R.string.glass_style_hiosly1
+        GlassMode.LiquidLens -> R.string.glass_style_liquid_glass
     }
 
 /**
