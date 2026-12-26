@@ -342,9 +342,9 @@ open class ShadeService : AccessibilityService(), TileHost {
     private var openedAt = 0L
     /** Covers the dismiss loop in takeOverFromSystemShade, which runs for about 1.5 s. */
     private val REFOCUS_GRACE_MS = 1600L
-    private val BLUR_STEPS = 10
+    private val BLUR_STEPS = 24
     /** Strongest system window blur (slider at 100%) used for the real-time backdrop. */
-    private val WINDOW_BLUR_MAX_DP = 24f
+    private val WINDOW_BLUR_MAX_DP = 60f
     /** The strips are usable again once a closing panel is below this expansion (no waiting for the spring to end). */
     private val STRIP_BACK_AT = 0.3f
     /** How far the Control Center follows a finger on its swipe strip (1 = pixel for pixel). */
@@ -523,7 +523,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (!shown) { shadeParams.blurBehindRadius = 0; ShadeBackdrop.stopLive(); ShadeBackdrop.clear() }
         else {
             scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService); ShadeBackdrop.prepareProvisional(this@ShadeService) }
-            ShadeBackdrop.startLive(this)
+            // Dengan blur bawaan, screenshot berulang tidak dipakai (hemat baterai, tanpa delay).
+            if (!blurEnabled) ShadeBackdrop.startLive(this)
             // Instant stand-in picture (the app's last stored one) until the first live capture lands.
             // (no stored-picture stand-in any more: it was often the PREVIOUS app, which flashed before the real picture)
             // If no fresh screenshot has arrived after a moment, show the app's last stored picture instead of the wallpaper.
@@ -566,11 +567,10 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     private fun applyBlur(expansion: Float) {
-        // The backdrop is the CPU-blurred picture drawn by ShadePanel: it is opaque and covers the WHOLE screen at every
-        // strength (the system's window blur left the screen edges sharp at high strengths). Window blur is only a
-        // stop-gap, with a capped radius, for the moments before that picture exists.
+        // HOISLY-CC-NATIVE-BLUR: blur bawaan Android (live, tiap frame) dipakai selama HP mengizinkan. Tidak menunggu
+        // screenshot, jadi tidak ada delay. Kalau dimatikan HP, ShadePanel jatuh ke gambar blur CPU yang lama.
         val prefs = ControlCenterPreferences.state.value
-        val gap = blurEnabled && prefs.backgroundMode != 0 && prefs.blurIntensity > 0f && ShadeBackdrop.backdrop.value == null
+        val gap = blurEnabled && prefs.backgroundMode != 0 && prefs.blurIntensity > 0f
         if (ShadeBackdrop.windowBlur.value != gap) ShadeBackdrop.windowBlur.value = gap
         val target = if (gap) {
             val steps = (expansion / 0.4f).coerceIn(0f, 1f) * BLUR_STEPS

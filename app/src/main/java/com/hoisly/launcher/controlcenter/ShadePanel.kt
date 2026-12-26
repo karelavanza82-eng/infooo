@@ -276,10 +276,11 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val trustedBackdrop = if (backdropFresh || keptTrusted) rawBackdrop else null
     val shadeClosed by remember(controller) { derivedStateOf { controller.expansion.value < 0.01f } }
     if (trustedBackdrop != null) heldBackdrop = trustedBackdrop else if (shadeClosed) heldBackdrop = null
-    val blurredBackdrop = trustedBackdrop ?: heldBackdrop
     val windowBlur by ShadeBackdrop.windowBlur.collectAsState()
+    val blurredBackdrop = if (windowBlur) null else trustedBackdrop ?: heldBackdrop
     // Kaca timbul Vitro: khusus CC, tidak mengikuti/mengubah mode kaca Hoisly. Butuh Android 13+.
-    val vitroOn = android.os.Build.VERSION.SDK_INT >= 33
+    // Vitro hanya bisa membiaskan gambar milik Hoisly sendiri; dengan blur bawaan latarnya kosong (tile jadi hitam).
+    val vitroOn = android.os.Build.VERSION.SDK_INT >= 33 && !windowBlur
     remember { VitroTune.load(ctx) }
     LaunchedEffect(ccPrefs.blurIntensity, VitroTune.blur.value) {
         ShadeBackdrop.setBlurStrength(if (vitroOn) VitroTune.backdropStrength(ccPrefs.blurIntensity) else ccPrefs.blurIntensity)
@@ -319,6 +320,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         val vitroBackdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
         CompositionLocalProvider(
             LocalCcVitro provides vitroBackdrop.takeIf { vitroOn },
+            LocalCcNative provides windowBlur,
             LocalCcLook provides CcLook(shift = ccPrefs.glassBrightness - 0.5f),
             LocalUnit provides unit,
             LocalPalette provides tonePalette,
@@ -389,7 +391,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 val standIn by remember { derivedStateOf { reveal.value < 1f } }
                 // Stand-in until the real picture lands: the blurred wallpaper (same colours as the final backdrop), so there is no
                 // dark / black flash before it changes. Without a wallpaper copy only a faint neutral veil is used.
-                if (SHOW_WALLPAPER_STAND_IN && wantsBlur && standIn) {
+                if (SHOW_WALLPAPER_STAND_IN && wantsBlur && standIn && !windowBlur) {
                     val sImg = standInImage
                     val gate: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
                         val expansion = controller.expansion.value.coerceIn(0f, 2f)
@@ -455,7 +457,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
                             val scrimProgress = if (landscape) frac(expansion, 1.0f, 1.2f) else backdropRamp(expansion, controller.entrance.value)
                             // The dim only appears together with the backdrop picture, never alone over the bare app (that read as a black flash).
-                            alpha = scrimProgress * scrimAlpha * backdropLife.value * (if (wantsBlur) reveal.value else 1f)
+                            alpha = scrimProgress * scrimAlpha * backdropLife.value * (if (wantsBlur && !windowBlur) reveal.value else 1f)
                         }
                         .background(Color(0xFF0B0B0C)),
                 )
@@ -469,14 +471,16 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 )
                 // The cover that hides the phone's own shade is the blurred wallpaper (same look as the backdrop), not black.
                 if (coverAlpha > 0.001f) {
-                    val cover = rawBackdrop ?: standInImage
+                    val cover = if (windowBlur) null else rawBackdrop ?: standInImage
                     if (cover != null) Image(cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha })
-                    else Box(Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha }.background(if (light) Color(0xFFC4CAD3) else Color(0xFF6E747E)))
+                    else Box(Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha }.background(if (windowBlur) Color(0x66000000) else if (light) Color(0xFFC4CAD3) else Color(0xFF6E747E)))
                 }
 
                 // Control Center only: the notification page that used to sit to the side is gone. The Notification Center holds every notification.
                 val zoomBlur by androidx.compose.animation.core.animateDpAsState(if (tileZoom.request != null) 16.dp else 0.dp, tween(220), label = "zoomBlur")
-                Box(Modifier.fillMaxSize().then(if (zoomBlur > 0.5.dp) Modifier.blur(zoomBlur) else Modifier)) {
+                // Halaman tombol disembunyikan selama popup terbuka supaya tidak bertabrakan dengan isinya.
+                val zoomFade by androidx.compose.animation.core.animateFloatAsState(if (tileZoom.request != null) 0f else 1f, tween(180), label = "zoomFade")
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = zoomFade }.then(if (zoomBlur > 0.5.dp) Modifier.blur(zoomBlur) else Modifier)) {
                         Box(
                             Modifier
                                 .fillMaxSize()
@@ -607,7 +611,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     }
                 }
                 // Long-press on any tile: it zooms into its own glass panel (above the pages, below nothing).
-                TileZoomOverlay(tileZoom)
+                // Popup tidak boleh membiaskan gambar apa pun: screenshot lama bisa berisi tombol CC (tampak tembus).
+                CompositionLocalProvider(LocalCcNative provides true) { TileZoomOverlay(tileZoom) }
                 LaunchedEffect(closed) { if (closed) { tileZoom.close(); CcCustom.editing = false } }
                 // The <> of the Focus pill: the list of saved presets (looks), above the pages.
                 FocusPresetOverlay(

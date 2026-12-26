@@ -130,6 +130,17 @@ fun Modifier.glass(
     // An ACTIVE white tile stays solid white; every other tile uses the default Hoisly tone (no extra veil of our own).
     val active = isActiveWhite(fill)
     val vitro = LocalCcVitro.current
+    if (LocalCcNative.current) {
+        // Di atas blur bawaan: isi bening tipis + pantulan lembut hanya di tepi atas dan bawah.
+        val body = when {
+            active -> Color.White.copy(alpha = 0.95f)
+            fill == G.fill -> Color(0x24FFFFFF)
+            fill == G.fillDeep -> Color(0x38FFFFFF)
+            else -> fill
+        }
+        return@composed Modifier.clip(shape).background(body)
+            .then(if (active) Modifier else Modifier.border(1.dp, nativeRim(), shape))
+    }
     if (vitro != null && shape is androidx.compose.foundation.shape.CornerBasedShape) {
         // Tile aktif: putih pekat seperti iOS, bukan kaca.
         if (active) return@composed Modifier.clip(shape).background(Color.White.copy(alpha = 0.95f))
@@ -204,6 +215,29 @@ fun Modifier.glassShine(shape: Shape, strength: Float = 1f): Modifier = this
 
 /** True inside the Control Center shade: surfaces are frosted (no Liquid lens, no wallpaper sampling). */
 val LocalCcFrost = staticCompositionLocalOf { false }
+
+/** True = latar CC memakai blur bawaan Android. */
+val LocalCcNative = staticCompositionLocalOf { false }
+
+/** Garis cahaya: terang di atas dan bawah, sisi kiri-kanan kosong. Tinggi pantulan dibatasi 30dp. */
+@Composable
+private fun nativeRim(): Brush {
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { 30.dp.toPx() }
+    return remember(px) {
+        object : androidx.compose.ui.graphics.ShaderBrush() {
+            override fun createShader(size: androidx.compose.ui.geometry.Size): androidx.compose.ui.graphics.Shader {
+                val h = size.height.coerceAtLeast(1f)
+                val edge = minOf(0.34f, px / h)
+                return androidx.compose.ui.graphics.LinearGradientShader(
+                    from = androidx.compose.ui.geometry.Offset.Zero,
+                    to = androidx.compose.ui.geometry.Offset(0f, h),
+                    colors = listOf(Color(0x99FFFFFF), Color.Transparent, Color.Transparent, Color(0x73FFFFFF)),
+                    colorStops = listOf(0f, edge, 1f - edge, 1f),
+                )
+            }
+        }
+    }
+}
 
 /** Setelan kaca di dalam Control Center. [shift] = geser kecerahan (-0.5..0.5). */
 data class CcLook(val shift: Float = 0f)
