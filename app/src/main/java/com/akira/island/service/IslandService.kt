@@ -90,7 +90,7 @@ class IslandService : ShadeService() {
         /** Dipakai tombol daya (asisten digital). false kalau layanan aksesibilitas belum aktif. */
         fun showSiri(): Boolean {
             val service = live ?: return false
-            com.akira.island.island.HoislySiri.show(service, SettingsRepo.current)
+            com.akira.island.island.HoislySiri.show(service, SettingsRepo.current, chat = true)
             return true
         }
     }

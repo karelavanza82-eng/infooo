@@ -28,7 +28,7 @@ import kotlin.math.*
 
 /** Swipe down on the idle island: pill -> glass orb -> thinking pill -> spoken answer card. */
 @SuppressLint("ViewConstructor", "DiscouragedApi")
-internal class HoislySiri private constructor(context: Context, private val s: IslandSettings) : View(context) {
+internal class HoislySiri private constructor(context: Context, private val s: IslandSettings, private val chat: Boolean) : View(context) {
     private val wm = context.getSystemService(WindowManager::class.java)
     private val d = resources.displayMetrics.density
     private val w = min(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels).toFloat()
@@ -119,6 +119,13 @@ internal class HoislySiri private constructor(context: Context, private val s: I
     override fun onDraw(canvas: Canvas) {
         val now = SystemClock.uptimeMillis()
         val t = (now - start) / 1000f
+        // Tombol Power: bola dulu seperti biasa, lalu percakapan.
+        if (chat && closing == 0L && !greeted && t >= .7f) greet()
+        val talking = voice?.isPlaying == true || tts?.isSpeaking == true
+        if (chat && closing == 0L && greeted && t >= 2.6f && (!talking || t > 12f)) {
+            post { if (current === this) { dismiss(); HoislyChat.show(context) } }
+            return
+        }
         val c = if (closing == 0L) 0f else settle((now - closing) / 1000f)
         // isi memudar lebih dulu, baru bentuknya mengecil
         val gone = if (closing == 0L) 0f else smooth(0f, .18f, (now - closing) / 1000f)
@@ -126,14 +133,16 @@ internal class HoislySiri private constructor(context: Context, private val s: I
         val pw = s.width * d
         val ph = s.height * d
         val top = s.topOffset * d
-        val orb = smooth(.05f, .5f, t)
+        // Mode chat: bentuk tetap bola selama suara berjalan.
+        val k0 = if (chat) min(t, 2.6f) else t
+        val orb = smooth(.05f, .5f, k0)
         // pegas cair: tinggi sedikit lebih lambat dari lebar, jadi bentuknya melar lalu membal
-        val wide = smooth(2.75f, 3.2f, t)
-        val card = smooth(4.5f, 5.05f, t)
-        var bw = pw + (w * .40f - pw) * spring(t - .05f, 9f, 10f) + w * .34f * spring(t - 2.75f, 9f, 9.5f) +
-            w * .19f * spring(t - 4.5f, 8.5f, 9f)
-        var bh = ph + (w * .30f - ph) * spring(t - .09f, 8.5f, 9.5f) - w * .125f * spring(t - 2.79f, 9.5f, 10f) +
-            w * .445f * spring(t - 4.54f, 8f, 8.5f)
+        val wide = smooth(2.75f, 3.2f, k0)
+        val card = smooth(4.5f, 5.05f, k0)
+        var bw = pw + (w * .40f - pw) * spring(k0 - .05f, 9f, 10f) + w * .34f * spring(k0 - 2.75f, 9f, 9.5f) +
+            w * .19f * spring(k0 - 4.5f, 8.5f, 9f)
+        var bh = ph + (w * .30f - ph) * spring(k0 - .09f, 8.5f, 9.5f) - w * .125f * spring(k0 - 2.79f, 9.5f, 10f) +
+            w * .445f * spring(k0 - 4.54f, 8f, 8.5f)
         bw = mix(bw, pw, c); bh = mix(bh, ph, c)
         if (current === this) {
             showing.value = bw > w * .46f
@@ -185,11 +194,52 @@ internal class HoislySiri private constructor(context: Context, private val s: I
         val glow = wide * (1f - gone)
         if (glow > .01f) drawBottomLight(canvas, box, r, t, glow)
 
-        // Selesai berpikir: serahkan ke panel tanya yang tingginya mengikuti jawaban.
-        if (t >= 2.6f && closing == 0L) {
-            post { dismiss(); SiriPanel.show(context, s) }
-            return
+        if (!spoken) readWeather()
+        val show = smooth(4.68f, 5.1f, t) * (1f - gone)
+        if (show > .01f) {
+            canvas.save(); canvas.clipRect(box)
+            val tw = (w * .8f).toInt()
+            text.textSize = w * .046f; text.alpha = (255 * show).toInt()
+            val layout = StaticLayout.Builder.obtain(message, 0, message.length, text, tw)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL).setMaxLines(3).build()
+            canvas.save(); canvas.translate(cx - tw / 2f, top + w * (.07f + .05f * (1f - ease(4.65f, 5.2f, t)))); layout.draw(canvas); canvas.restore()
+
+            val k = RectF(cx - w * .43f, top + w * .29f, cx + w * .43f, top + w * .565f)
+            canvas.save()
+            val pop = .92f + .08f * spring(t - 4.78f, 9f, 9f)
+            val cardAlpha = smooth(4.8f, 5.2f, t) * (1f - gone)
+            text.alpha = (255 * cardAlpha).toInt()
+            canvas.scale(pop, pop, k.centerX(), k.centerY())
+            paint.style = Paint.Style.FILL
+            paint.color = Color.BLACK
+            paint.shader = LinearGradient(0f, k.top, 0f, k.bottom, intArrayOf(0xFF17406E.toInt(),
+                0xFF3F72A8.toInt(), 0xFF9DBBDD.toInt()), floatArrayOf(0f, .65f, 1f), Shader.TileMode.CLAMP)
+            paint.alpha = (225 * cardAlpha).toInt()
+            canvas.drawRoundRect(k, w * .07f, w * .07f, paint)
+            paint.shader = null
+            val l = k.left + w * .045f
+            val right = k.right - w * .045f
+            fun end(v: String, y: Float) = canvas.drawText(v, right - text.measureText(v), y, text)
+            text.textSize = w * .037f
+            canvas.drawText(city, l, k.top + w * .075f, text)
+            end("☁", k.top + w * .075f)
+            text.textSize = w * .085f
+            canvas.drawText(degrees, l, k.top + w * .18f, text)
+            text.textSize = w * .033f
+            end(sky, k.top + w * .15f)
+            end(range, k.top + w * .2f)
+            canvas.restore()
+
+            canvas.restore()
         }
+
+        if (!chat && !chimed && t >= 2.75f && closing == 0L) { chimed = true; pool.play(done, 1f, 1f, 1, 0, 1f) }
+        if (!chat && !spoken && t >= 5f && (!loading || t >= 7f) && (clips.isNotEmpty() || ttsReady) && closing == 0L) {
+            spoken = true
+            if (clips.isNotEmpty()) play(0) else speak()
+        }
+        if (!chat && !spoken && t >= 8f && !ttsReady && closing == 0L) { spoken = true; warn() }
+        if (!chat && t > 12f && voice == null && tts?.isSpeaking != true) close()
         // Frame terakhir tetap digambar; jendela baru dilepas setelah island asli sempat muncul.
         if (c >= 1f) postDelayed({ dismiss() }, HANDOFF_MS) else postInvalidateOnAnimation()
     }
@@ -378,6 +428,23 @@ internal class HoislySiri private constructor(context: Context, private val s: I
         player.start()
     }
 
+    private var greeted = false
+
+    /** Sapaan di dalam bola. Pakai rekaman res/raw/hv_hello_id|en (suara Emma) kalau ada, selain itu TTS. */
+    private fun greet() {
+        val en = context.getSharedPreferences("hoisly_ai", Context.MODE_PRIVATE).getBoolean("en", Locale.getDefault().language == "en")
+        val id = resources.getIdentifier(if (en) "hv_hello_en" else "hv_hello_id", "raw", context.packageName)
+        if (id != 0) {
+            greeted = true
+            voice = MediaPlayer.create(context, id)?.apply { start() }
+        } else if (ttsReady) {
+            greeted = true
+            tts?.language = if (en) Locale.US else Locale("id", "ID")
+            tts?.speak(if (en) "Hello, I'm Hiosly AI. How can I help you with Hiosly settings?"
+                else "Halo, saya dari Hiosly AI. Ada yang bisa saya bantu seputar pengaturan Hiosly?", TextToSpeech.QUEUE_FLUSH, null, "hello")
+        } else if (SystemClock.uptimeMillis() - start > 4000) greeted = true
+    }
+
     private fun speak() {
         val engine = tts ?: return
         if (engine.isLanguageAvailable(Locale.US) >= TextToSpeech.LANG_AVAILABLE) engine.language = Locale.US
@@ -432,9 +499,9 @@ internal class HoislySiri private constructor(context: Context, private val s: I
         /** Selama Siri tampil, island asli disembunyikan supaya tidak menimpa bola. */
         val covering = MutableStateFlow(false)
 
-        fun show(context: Context, s: IslandSettings) {
+        fun show(context: Context, s: IslandSettings, chat: Boolean = false) {
             if (current != null) return
-            val view = HoislySiri(context, s)
+            val view = HoislySiri(context, s, chat)
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 (view.w * .68f + s.topOffset.coerceAtLeast(0) * view.d).toInt(),
