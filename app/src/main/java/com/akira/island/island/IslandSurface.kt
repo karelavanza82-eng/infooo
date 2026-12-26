@@ -39,7 +39,7 @@ fun Modifier.islandSurface(
     return this
         .then(shadow)
         .clip(shape)
-        .background(com.hoisly.launcher.ui.NotifFadeBrush)
-        .notifLight(!s.reduceEffects)
+        .then(if (card) Modifier.background(com.hoisly.launcher.ui.NotifFadeBrush).notifLight(!s.reduceEffects)
+            else Modifier.background(Color.Black))
         .then(if (outline.visible) Modifier.islandEdgeOutline(shape, color, outline.edges[0].dp, outline.edges[1].dp, outline.edges[2].dp, outline.edges[3].dp) else Modifier)
 }

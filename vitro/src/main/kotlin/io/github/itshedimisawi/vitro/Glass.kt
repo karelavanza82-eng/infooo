@@ -49,6 +49,7 @@ public class Glass private constructor(
     public val shadowOpacity: Float,
     public val isInteractive: Boolean,
     internal val isIdentity: Boolean = false,
+    public val raised: Raised? = null,
 ) {
 
     /** Returns a copy tinted with [color], to make a control stand out. Its alpha sets the strength. */
@@ -81,6 +82,7 @@ public class Glass private constructor(
         shadowOffset: Dp = this.shadowOffset,
         shadowOpacity: Float = this.shadowOpacity,
         isInteractive: Boolean = this.isInteractive,
+        raised: Raised? = this.raised,
     ): Glass = Glass(
         blurRadius = blurRadius,
         refractionHeight = refractionHeight,
@@ -99,6 +101,7 @@ public class Glass private constructor(
         shadowOpacity = shadowOpacity,
         isInteractive = isInteractive,
         isIdentity = isIdentity,
+        raised = raised,
     )
 
     override fun equals(other: Any?): Boolean {
@@ -120,7 +123,8 @@ public class Glass private constructor(
             shadowOffset == other.shadowOffset &&
             shadowOpacity == other.shadowOpacity &&
             isInteractive == other.isInteractive &&
-            isIdentity == other.isIdentity
+            isIdentity == other.isIdentity &&
+            raised == other.raised
     }
 
     override fun hashCode(): Int {
@@ -141,6 +145,7 @@ public class Glass private constructor(
         result = 31 * result + shadowOpacity.hashCode()
         result = 31 * result + isInteractive.hashCode()
         result = 31 * result + isIdentity.hashCode()
+        result = 31 * result + (raised?.hashCode() ?: 0)
         return result
     }
 

@@ -682,7 +682,7 @@ object ShadeBackdrop {
     /** An app change needs this long to settle (its open / close motion) before a picture of it can be trusted. */
     private const val FG_SETTLE_MS = 450L
     private const val REFRESH_DELAY_MS = 320L
-    private const val LIVE_INTERVAL_MS = 500L
+    private const val LIVE_INTERVAL_MS = 1500L
     /** A request that never answered is treated as dead after this long, so it can never block the next one. */
     private const val BUSY_TIMEOUT_MS = 450L
     /** Retries are 30 ms apart now, so the count must cover Android's ~333 ms screenshot gap. */

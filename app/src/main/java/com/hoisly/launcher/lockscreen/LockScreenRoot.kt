@@ -815,6 +815,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     WallpaperCurtain()
                 }
             }
+            // Gradasi gelap diam di belakang lembar: tidak ikut bergeser, jadi tidak ada garis belang.
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - (liftNow() / (unlockThresholdPx * 0.45f)).coerceIn(0f, 1f) }.background(Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
+            )))
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer {
@@ -841,7 +845,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     .drawWithContent {
                         drawContent()
                         val lift = liftNow()
-                        drawOutline(
+                        if (lift > 1f) drawOutline(
                             liftedSheetShape((lift * 1.4f).coerceIn(0f, maxCornerPx)).createOutline(size, layoutDirection, this),
                             brush = Brush.verticalGradient(
                                 0f to Color.White.copy(alpha = 0.10f),
@@ -856,10 +860,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             ) {
             // Intentionally no second wallpaper image here. The one system/Home wallpaper is
             // rendered behind this moving UI sheet, so swipe moves only the glass interface.
-            // Gradasi gelap hilang begitu ditarik, supaya tidak ikut naik seperti bayangan.
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - (liftNow() / (unlockThresholdPx * 0.45f)).coerceIn(0f, 1f) }.background(Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
-            )))
             musicBlur?.let { blurred ->
                 if (musicT.value > 0.001f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = musicT.value.coerceIn(0f, 1f) }) {
                     Image(blurred, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

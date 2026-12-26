@@ -169,7 +169,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val ctx = LocalContext.current
     val launcherSettings by LauncherSettings.get(ctx).state.collectAsState()
     // Control Center follows the global Hoisly glass mode (Liquid when the device can draw it, otherwise Frosted) and the global blur.
-    val activeGlassMode = resolveGlassMode(if (launcherSettings.performanceMode) launcherSettings.effectiveGlassMode else com.hoisly.launcher.ui.glass.GlassMode.Liquid, android.os.Build.VERSION.SDK_INT, runCatching { com.hoisly.launcher.ui.glass.isLiquidGlassReady() }.getOrDefault(false))
+    val activeGlassMode = resolveGlassMode(com.hoisly.launcher.ui.glass.GlassMode.Frosted, android.os.Build.VERSION.SDK_INT, runCatching { com.hoisly.launcher.ui.glass.isLiquidGlassReady() }.getOrDefault(false))
     val config = LocalConfiguration.current
     val palette = remember(config.uiMode, config.hashCode()) { ShadePalette.from(ctx) }
     val states by tiles.state.collectAsState()
@@ -278,7 +278,12 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     if (trustedBackdrop != null) heldBackdrop = trustedBackdrop else if (shadeClosed) heldBackdrop = null
     val blurredBackdrop = trustedBackdrop ?: heldBackdrop
     val windowBlur by ShadeBackdrop.windowBlur.collectAsState()
-    LaunchedEffect(ccPrefs.blurIntensity) { ShadeBackdrop.setBlurStrength(ccPrefs.blurIntensity) }
+    // Kaca timbul Vitro: khusus CC, tidak mengikuti/mengubah mode kaca Hoisly. Butuh Android 13+.
+    val vitroOn = android.os.Build.VERSION.SDK_INT >= 33
+    remember { VitroTune.load(ctx) }
+    LaunchedEffect(ccPrefs.blurIntensity, VitroTune.blur.value) {
+        ShadeBackdrop.setBlurStrength(if (vitroOn) VitroTune.backdropStrength(ccPrefs.blurIntensity) else ccPrefs.blurIntensity)
+    }
     // Real status-bar height: the shade draws its own status row at the top of its panel (see below).
     val statusBarDp = remember(ctx) {
         val id = ctx.resources.getIdentifier("status_bar_height", "dimen", "android")
@@ -310,11 +315,10 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         val pageHeightPx = with(LocalDensity.current) { maxHeight.toPx() }.coerceAtLeast(1f)
         pageHeightHolder[0] = pageHeightPx
         pageLag.travelPx = pageHeightPx * 0.9f
-        remember { VitroTune.load(ctx) }
         // Yang direkam hanya latar (gambar blur + redup), bukan tile.
         val vitroBackdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
         CompositionLocalProvider(
-            LocalCcVitro provides vitroBackdrop.takeIf { activeGlassMode == com.hoisly.launcher.ui.glass.GlassMode.Liquid },
+            LocalCcVitro provides vitroBackdrop.takeIf { vitroOn },
             LocalCcLook provides CcLook(shift = ccPrefs.glassBrightness - 0.5f),
             LocalUnit provides unit,
             LocalPalette provides tonePalette,
@@ -347,7 +351,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // stays see-through at every value: only the dim behind it changes.
             val scrimAlpha = when {
                 ccPrefs.backgroundMode == 0 -> 0f
-                activeGlassMode == com.hoisly.launcher.ui.glass.GlassMode.Liquid -> maxOf(ccPrefs.backgroundDim, VitroTune.MIN_SCRIM)
+                vitroOn -> maxOf(ccPrefs.backgroundDim, VitroTune.MIN_SCRIM)
                 else -> ccPrefs.backgroundDim
             }
 
@@ -643,7 +647,7 @@ private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: 
                 GlassChip(name, value.backgroundMode == index, 12f, { update { it.copy(backgroundMode = index) } }, Modifier.swipeExempt())
             }
         }
-        Text("Kaca (gaya Cair)", color = label, fontSize = 13.us)
+        Text("Kaca timbul (Android 13+)", color = label, fontSize = 13.us)
         VitroTune.knobs.forEach { k ->
             Text("${k.label} · ${String.format("%.2f", k.value)}", color = muted, fontSize = 11.us)
             GlassSlider(k.value, { v -> VitroTune.set(context, k, v) }, k.range, Modifier.swipeExempt())

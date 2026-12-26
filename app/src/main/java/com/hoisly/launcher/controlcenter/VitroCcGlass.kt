@@ -14,8 +14,9 @@ import io.github.itshedimisawi.vitro.Glass
 import io.github.itshedimisawi.vitro.GlassAppearance
 import io.github.itshedimisawi.vitro.GlassBackdrop
 import io.github.itshedimisawi.vitro.glassEffect
+import io.github.itshedimisawi.vitro.Raised
 
-/** Non-null hanya saat gaya kaca "Cair" aktif. */
+/** Non-null di Android 13+: seluruh CC memakai satu latar bersama ini. */
 val LocalCcVitro = staticCompositionLocalOf<GlassBackdrop?> { null }
 
 /** Satu angka setelan kaca; bisa digeser di pengaturan CC. */
@@ -23,21 +24,30 @@ class VitroKnob(val key: String, val label: String, val default: Float, val rang
     var value by mutableFloatStateOf(default)
 }
 
-/** Bawaan diarahkan ke Control Center iOS 26 (material gelap). */
+/** Kaca tipis yang sedikit timbul, khusus Control Center. */
 object VitroTune {
-    val blur = VitroKnob("blur", "Blur isi kaca", 10f, 0f..20f)
-    val height = VitroKnob("height", "Tebal tepi", 14f, 0f..40f)
-    val amount = VitroKnob("amount", "Kekuatan bias", 28f, 0f..80f)
-    val veil = VitroKnob("veil", "Kuat material gelap", 0.8f, 0f..1f)
-    val saturation = VitroKnob("saturation", "Kepekatan warna", 1.2f, 0.5f..2.5f)
-    val dim = VitroKnob("dim", "Gelapkan", 0.15f, 0f..0.6f)
-    val rim = VitroKnob("rim", "Kilau tepi", 0.7f, 0f..2f)
-    val dispersion = VitroKnob("dispersion", "Pelangi tepi", 0f, 0f..1f)
-    /** Latar CC minimal digelapkan segini, supaya wallpaper terang tidak menyilaukan. */
+    val blur = VitroKnob("blur", "Blur latar (dp)", 10f, 0f..50f)
+    val opacity = VitroKnob("opacity", "Kepekatan kaca", 0.14f, 0f..0.4f)
+    val saturation = VitroKnob("saturation", "Kepekatan warna", 1.25f, 0.5f..2f)
+    val depth = VitroKnob("depth", "Kedalaman", 0.12f, 0f..0.3f)
+    val bevelWidth = VitroKnob("bevelWidth", "Lebar bevel (dp)", 2.5f, 0f..6f)
+    val bevel = VitroKnob("bevel", "Kuat bevel", 0.18f, 0f..0.5f)
+    val refraction = VitroKnob("refraction", "Refraksi tepi", 0.12f, 0f..0.4f)
+    val edge = VitroKnob("edge", "Lebar refraksi (dp)", 4f, 0f..12f)
+    val borderWidth = VitroKnob("borderWidth", "Tebal garis (dp)", 0.8f, 0f..2f)
+    val border = VitroKnob("border", "Garis putih", 0.32f, 0f..0.8f)
+    val specular = VitroKnob("specular", "Kilau arah cahaya", 0.22f, 0f..0.6f)
+    val inner = VitroKnob("inner", "Bayangan dalam", 0.08f, 0f..0.3f)
+    val outer = VitroKnob("outer", "Bayangan luar", 0.12f, 0f..0.15f)
     const val MIN_SCRIM = 0.32f
-    val knobs = listOf(blur, height, amount, veil, saturation, dim, rim, dispersion)
+    /** Blur maksimum ShadeBackdrop (BACKDROP_MAX_BLUR_DP). */
+    private const val MAX_BACKDROP_DP = 72f
+    val knobs = listOf(blur, opacity, saturation, depth, bevelWidth, bevel, refraction, edge, borderWidth, border, specular, inner, outer)
 
-    private fun prefs(context: Context) = context.getSharedPreferences("vitro_cc_v2", Context.MODE_PRIVATE)
+    /** 10 dp pada slider Blur bawaan (72%); slider itu tetap berfungsi. */
+    fun backdropStrength(slider: Float): Float = (slider / 0.72f) * (blur.value / MAX_BACKDROP_DP)
+
+    private fun prefs(context: Context) = context.getSharedPreferences("vitro_cc_v4", Context.MODE_PRIVATE)
     fun load(context: Context) {
         val p = prefs(context)
         knobs.forEach { it.value = p.getFloat(it.key, it.default).coerceIn(it.range.start, it.range.endInclusive) }
@@ -48,24 +58,33 @@ object VitroTune {
     }
     fun reset(context: Context) = knobs.forEach { set(context, it, it.default) }
 
-    fun glass(tint: Color): Glass = Glass.Regular.copy(
-        // Latar CC sudah di-blur sekali di CPU; blur ulang per tile itu yang bikin berat.
+    fun glass(tint: Color, shift: Float): Glass = Glass.Regular.copy(
+        // Satu latar bersama sudah di-blur di CPU: tiap tile cukup satu pass, tanpa blur ulang.
         blurRadius = 0.dp,
-        refractionHeight = height.value.dp,
-        refractionAmount = amount.value.dp,
-        brightness = veil.value,
+        refractionHeight = edge.value.dp,
+        refractionAmount = (refraction.value * 48f).dp,
+        dispersion = 0f,
         saturation = saturation.value,
-        dimming = dim.value,
-        highlightIntensity = rim.value,
-        dispersion = dispersion.value,
-        // Tetap material gelap, tidak berganti sendiri mengikuti latar.
         appearance = GlassAppearance.Dark,
         tint = tint,
-        shadowRadius = 0.dp,
-        shadowOffset = 0.dp,
-        shadowOpacity = 0f,
+        shadowRadius = 8.dp,
+        shadowOffset = 3.dp,
+        // Vitro mengalikan bayangan material gelap dengan 0.15.
+        shadowOpacity = outer.value / 0.15f,
+        raised = Raised(
+            opacity = opacity.value,
+            adaptive = true,
+            depth = depth.value,
+            bevelWidth = bevelWidth.value.dp,
+            bevelStrength = bevel.value,
+            borderWidth = borderWidth.value.dp,
+            border = border.value,
+            specular = specular.value,
+            innerShadow = inner.value,
+            lift = shift * 0.25f,
+        ),
     )
 }
 
-fun Modifier.vitroCcGlass(backdrop: GlassBackdrop, shape: CornerBasedShape, tint: Color): Modifier =
-    this.glassEffect(backdrop, VitroTune.glass(tint), shape).clip(shape)
+fun Modifier.vitroCcGlass(backdrop: GlassBackdrop, shape: CornerBasedShape, tint: Color, shift: Float): Modifier =
+    this.glassEffect(backdrop, VitroTune.glass(tint, shift), shape).clip(shape)

@@ -166,6 +166,19 @@ internal class ShaderRenderer : GlassRenderer {
         material.setFloatUniform("highlight", glass.highlightIntensity)
         material.setFloatUniform("shadow", glass.shadowRadius.toPx(), glass.shadowOffset.toPx())
 
+        val raised = glass.raised
+        material.setFloatUniform("raisedOn", if (raised != null) 1f else 0f)
+        material.setFloatUniform(
+            "raisedBody",
+            raised?.opacity ?: 0f, if (raised?.adaptive == true) 1f else 0f, raised?.depth ?: 0f, raised?.lift ?: 0f,
+        )
+        material.setFloatUniform(
+            "raisedEdge",
+            raised?.bevelWidth?.toPx() ?: 0f, raised?.bevelStrength ?: 0f,
+            raised?.borderWidth?.toPx() ?: 0f, raised?.border ?: 0f,
+        )
+        material.setFloatUniform("raisedShade", raised?.specular ?: 0f, raised?.innerShadow ?: 0f)
+
         // The shaders blur across in one pass and down as the material reads the content. A blur
         // too strong for them uses the platform's.
         val blur = glass.blurRadius.toPx()

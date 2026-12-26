@@ -1,7 +1,5 @@
 package com.hoisly.launcher.controlcenter
 
-import com.hoisly.launcher.ui.notifFade
-import androidx.compose.runtime.CompositionLocalProvider
 import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.ui.graphics.Color
 
@@ -91,24 +89,6 @@ fun NotificationCard(
     onMenuOpenChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Latar kartu selalu hitam, jadi teksnya selalu putih.
-    CompositionLocalProvider(LocalPalette provides P.copy(text = Color.White, textSecondary = Color.White.copy(alpha = 0.7f))) {
-        NotificationCardBody(item = item, onOpen = onOpen, onDismiss = onDismiss, onAction = onAction, onSnooze = onSnooze, onSettings = onSettings, menuOpen = menuOpen, onMenuOpenChange = onMenuOpenChange, modifier = modifier)
-    }
-}
-
-@Composable
-private fun NotificationCardBody(
-    item: NotifItem,
-    onOpen: (NotifItem) -> Unit,
-    onDismiss: (NotifItem) -> Unit,
-    onAction: (NotifItem, Int) -> Unit,
-    onSnooze: (NotifItem) -> Unit,
-    onSettings: (NotifItem) -> Unit,
-    menuOpen: Boolean,
-    onMenuOpenChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
     var expanded by remember(item.key) { mutableStateOf(false) }
     // Ellipsized text also makes a card expandable, as on Pixel.
     var overflow by remember(item.key) { mutableStateOf(false) }
@@ -124,6 +104,8 @@ private fun NotificationCardBody(
     val dismissAt = { width * 0.6f }
     var pastThreshold by remember(item.key) { mutableStateOf(false) }
     val spring = spring<Float>(dampingRatio = 1f, stiffness = 500f)
+    // On a bright backdrop the card turns light so the (then black) text stays readable; otherwise dark frost.
+    val cardFill = if (LocalShadeLight.current) Color(0x8CFFFFFF) else G.fill
 
     // Another card opened its menu (or the list scrolled): fold this one back.
     LaunchedEffect(menuOpen) { if (!menuOpen && offsetX.value < 0f && !offsetX.isRunning) offsetX.animateTo(0f, spring) }
@@ -186,7 +168,7 @@ private fun NotificationCardBody(
                     },
                 )
                 .clip(iosCorner(20.u))
-                .notifFade(RoundedCornerShape(20.u))
+                .glass(RoundedCornerShape(20.u), cardFill, com.hoisly.launcher.ui.glass.GlassProfile.Panel)
                 .clickable {
                     when {
                         offsetX.value != 0f -> { onMenuOpenChange(false); scope.launch { offsetX.animateTo(0f, spring) } }

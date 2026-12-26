@@ -161,6 +161,10 @@ uniform float brightness;
 uniform float2 light;
 uniform float highlight;
 uniform float2 shadow;
+uniform float raisedOn;
+uniform float4 raisedBody;  // opacity, adaptive, depth, lift
+uniform float4 raisedEdge;  // bevel px, bevel strength, border px, border alpha
+uniform float2 raisedShade; // specular, inner shadow
 
 // The backdrop at p, blurred down the view: the second half of the blur, after it was blurred
 // across. With no taps it is the backdrop as it comes, blurred beforehand by the platform.
@@ -183,6 +187,7 @@ half4 main(float2 coord) {
     float glow = 0.0;
     float4 tint = float4(0.0);
     float owner = 0.0;
+    float halfY = 1.0;
     for (int i = 0; i < $MaxShapes; i++) {
         if (float(i) >= count) { break; }
         if (isAway(coord, frames[i], grows[i].xy, clips[i], blend + 1.0)) { continue; }
@@ -193,6 +198,7 @@ half4 main(float2 coord) {
         if (h > 0.5) { owner = float(i); }
         sd = join(sd, d, h);
         normal = mix(normal, outward(p / grows[i].xy, halfSize, corners[i]), h);
+        halfY = mix(halfY, halfSize.y, h);
         pivot = mix(pivot, frames[i].xy, h);
         dark = mix(dark, traits[i].x, h);
         dimming = mix(dimming, traits[i].y, h);
@@ -244,6 +250,28 @@ half4 main(float2 coord) {
     color = max(mix(float3(dot(color, weights)), color, saturation), 0.0);
 
     float facing = dot(dir, light);
+
+    // Raised glass: every term is plain arithmetic on the one sample above, no extra reads.
+    if (raisedOn > 0.5) {
+        float bright = clamp(dot(color, weights), 0.0, 1.0);
+        float milk = raisedBody.x * mix(1.0, mix(1.35, 0.65, bright), raisedBody.y);
+        float3 body = mix(color, float3(1.0), milk);
+        body = mix(body, tint.rgb, tint.a) * (1.0 - dimming);
+        body *= 1.0 - 0.5 * raisedBody.z * clamp(p.y / max(halfY, 1.0), -1.0, 1.0);
+        float soft = 1.0 - smoothstep(0.0, 8.0 * density, inset);
+        body *= 1.0 - raisedShade.y * soft * clamp(-facing, 0.0, 1.0);
+        float slant = 1.0 - smoothstep(0.0, max(raisedEdge.x, 1.0), inset);
+        body += raisedEdge.y * slant * facing;
+        float rimLine = 1.0 - smoothstep(raisedEdge.z - 0.5, raisedEdge.z + 0.5, inset);
+        body = mix(body, float3(1.0), rimLine * raisedEdge.w);
+        float aim = facing * facing;
+        float glint = aim * aim * aim * (facing > 0.0 ? 1.0 : 0.45);
+        body += raisedShade.x * glint * (1.0 - smoothstep(0.0, 2.0 * raisedEdge.x, inset));
+        body += raisedShade.x * 0.25 * soft * clamp(facing, 0.0, 1.0);
+        body = clamp(body + raisedBody.w + glow, 0.0, 1.0);
+        return half4(body * cover, cover);
+    }
+
     float rim = 1.0 - smoothstep(0.75 * density, 1.25 * density, inset);
     float edge = rim * ($RimFloor + (1.0 - $RimFloor) * abs(facing)) * highlight;
 

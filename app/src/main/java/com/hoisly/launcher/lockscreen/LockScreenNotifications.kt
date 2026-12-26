@@ -1,6 +1,5 @@
 package com.hoisly.launcher.lockscreen
 
-import com.hoisly.launcher.ui.notifFade
 import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.animation.core.Animatable
@@ -417,7 +416,11 @@ fun NotificationCard(item: NotifItem, modifier: Modifier = Modifier, onClick: ((
     val k = if (large && !compact) 1.22f else 1f // size factor of the Notification Center capsules
     // Compact changes density only. Every notification still uses the shared Hiosly glass
     // renderer, so switching to Liquid never leaves a plain opaque card behind.
-    val cardSurface = Modifier.notifFade(shape)
+    val cardSurface = Modifier.wallpaperGlass(
+        shape,
+        tint = Color.Black.copy(alpha = if (compact) 0.055f else 0.075f),
+        border = Color.White.copy(alpha = if (compact) 0.16f else 0.20f),
+    )
     // Swipe LEFT = delete this notification (lock screen). Only notification cards use it, the music card has no such gesture.
     val swipe = remember { Animatable(0f) }
     val swipeScope = rememberCoroutineScope()

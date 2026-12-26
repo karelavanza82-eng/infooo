@@ -138,7 +138,7 @@ fun Modifier.glass(
             G.fillDeep -> Color.White.copy(alpha = 0.16f)
             else -> fill.copy(alpha = fill.alpha.coerceAtMost(0.7f))
         }
-        return@composed Modifier.vitroCcGlass(vitro, shape, tint)
+        return@composed Modifier.vitroCcGlass(vitro, shape, tint, LocalCcLook.current.shift)
     }
     // Liquid Glass berdiri sendiri: warna, blur, bias, dan kilaunya tidak membaca setelan Hoisly.
     if (LocalCcLiquid.current) {

@@ -791,9 +791,30 @@ class IslandService : ShadeService() {
     private fun dp(v: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 
+    private var ellaReplacedAt = 0L
+
+    /**
+     * Tecno/Infinix: tahan tombol daya selalu membuka Ella. Kalau Hoisly asisten default, tutup Ella lalu
+     * tampilkan asisten Hoisly sebagai gantinya.
+     */
+    private fun replaceElla(event: AccessibilityEvent): Boolean {
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return false
+        if (event.packageName?.toString() != "com.transsion.aivoiceassistant") return false
+        val assistant = android.provider.Settings.Secure.getString(contentResolver, "assistant").orEmpty()
+        if (!assistant.startsWith("$packageName/")) return false
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - ellaReplacedAt > 1500L) {
+            ellaReplacedAt = now
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            handler.postDelayed({ showSiri() }, 250L)
+        }
+        return true
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         super.onAccessibilityEvent(event)
         statusBar?.onAccessibilityEvent()
+        if (event != null && replaceElla(event)) return
         scrollToTop?.onAccessibilityEvent(event)
         when (event?.eventType) {
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> onWindowsChanged()

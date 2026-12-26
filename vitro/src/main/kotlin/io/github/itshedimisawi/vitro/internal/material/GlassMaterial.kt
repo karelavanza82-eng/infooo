@@ -1,5 +1,7 @@
 package io.github.itshedimisawi.vitro.internal.material
 
+import io.github.itshedimisawi.vitro.Raised
+
 import androidx.compose.ui.unit.Dp
 import io.github.itshedimisawi.vitro.Glass
 
@@ -19,6 +21,7 @@ internal data class GlassMaterial(
     val highlightIntensity: Float,
     val shadowRadius: Dp,
     val shadowOffset: Dp,
+    val raised: Raised?,
 )
 
 internal fun Glass.material(): GlassMaterial = GlassMaterial(
@@ -33,4 +36,5 @@ internal fun Glass.material(): GlassMaterial = GlassMaterial(
     highlightIntensity = highlightIntensity,
     shadowRadius = shadowRadius,
     shadowOffset = shadowOffset,
+    raised = raised,
 )
