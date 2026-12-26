@@ -390,6 +390,11 @@ fun IslandOverlay(
         }
     }
     val hiddenNow = rememberUpdatedState(hidden)
+    // Any wide island (activity, notice, expanded card, Hoisly orb): the status bar slides fully away.
+    val siri by HoislySiri.showing.collectAsState()
+    val islandWide = siri || !hidden && (primary !is Act.Idle || showExpanded)
+    LaunchedEffect(islandWide) { IslandBus.noticeWidening.value = islandWide }
+    DisposableEffect(Unit) { onDispose { IslandBus.noticeWidening.value = false } }
     val timedHiddenNow = rememberUpdatedState(timedHidden)
 
     // Где остров в окне — вокруг него рисуются эффекты пасхалки
@@ -688,7 +693,6 @@ internal fun IslandBody(
                 onBounds(it.boundsInWindow())
                 if (!preview) {
                     com.akira.island.core.SwallowFx.bounds = it.boundsInWindow()
-                    com.akira.island.core.NoticeWidth.onWidth(it.size.width.toFloat(), IslandBus.notice.value != null)
                 }
             }
             .graphicsLayer {
@@ -768,6 +772,10 @@ internal fun IslandBody(
                         val vertical = abs(dy) > abs(dx)
                         val act = current
                         when {
+                            !isExpanded && vertical && dy > threshold && settings.swipeExpand && act is Act.Idle -> {
+                                haptic()
+                                HoislySiri.show(context, settings)
+                            }
                             !isExpanded && vertical && dy > threshold && settings.swipeExpand && !act.transient &&
                                 (act !is Act.Idle || settings.idleExpand) -> {
                                 haptic()

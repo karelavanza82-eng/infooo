@@ -74,15 +74,6 @@ class StatusBarOverlay(
             scope.launch {
                 IslandBus.noticeWidening.collect { view?.setSlidAway(it) }
             },
-            // Safety net: if the island window vanished mid-notice, the bar still returns.
-            scope.launch {
-                IslandBus.notice.collectLatest { n ->
-                    if (n == null) {
-                        delay(NOTICE_BAR_FAILSAFE_MS)
-                        IslandBus.noticeWidening.value = false
-                    }
-                }
-            },
             // Dynamic Island on/off and the services Android only reveals through notifications.
             scope.launch {
                 SettingsRepo.state.map { it.enabled }.distinctUntilChanged().collect {

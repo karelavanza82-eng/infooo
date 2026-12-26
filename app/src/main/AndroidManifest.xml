@@ -135,6 +135,7 @@
         <service android:name="com.hoisly.launcher.controlcenter.ScreenRecordService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />
     </application>
     <queries>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
