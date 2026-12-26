@@ -49,7 +49,8 @@ object VitroTune {
     fun reset(context: Context) = knobs.forEach { set(context, it, it.default) }
 
     fun glass(tint: Color): Glass = Glass.Regular.copy(
-        blurRadius = blur.value.dp,
+        // Latar CC sudah di-blur sekali di CPU; blur ulang per tile itu yang bikin berat.
+        blurRadius = 0.dp,
         refractionHeight = height.value.dp,
         refractionAmount = amount.value.dp,
         brightness = veil.value,
@@ -60,9 +61,9 @@ object VitroTune {
         // Tetap material gelap, tidak berganti sendiri mengikuti latar.
         appearance = GlassAppearance.Dark,
         tint = tint,
-        shadowRadius = 18.dp,
-        shadowOffset = 6.dp,
-        shadowOpacity = 0.2f,
+        shadowRadius = 0.dp,
+        shadowOffset = 0.dp,
+        shadowOpacity = 0f,
     )
 }
 
