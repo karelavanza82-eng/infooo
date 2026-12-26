@@ -110,30 +110,36 @@ internal class HoislySiri private constructor(context: Context, private val s: I
     private fun spring(x: Float, damp: Float, freq: Float) =
         if (x <= 0f) 0f else 1f - exp(-damp * x) * (cos(freq * x) + damp / freq * sin(freq * x))
     private fun mix(a: Float, b: Float, f: Float) = a + (b - a) * f
+    /** Mulus di awal dan akhir (smootherstep), untuk pudar dan perpindahan. */
+    private fun smooth(a: Float, b: Float, t: Float): Float {
+        val x = ((t - a) / (b - a)).coerceIn(0f, 1f)
+        return x * x * x * (x * (x * 6f - 15f) + 10f)
+    }
 
     override fun onDraw(canvas: Canvas) {
         val now = SystemClock.uptimeMillis()
         val t = (now - start) / 1000f
-        val c = if (closing == 0L) 0f else ease(0f, .45f, (now - closing) / 1000f)
-        if (c >= 1f) { post { dismiss() }; return }
+        val c = if (closing == 0L) 0f else settle((now - closing) / 1000f)
+        // isi memudar lebih dulu, baru bentuknya mengecil
+        val gone = if (closing == 0L) 0f else smooth(0f, .18f, (now - closing) / 1000f)
 
         val pw = s.width * d
         val ph = s.height * d
         val top = s.topOffset * d
-        val orb = ease(.05f, .55f, t)
+        val orb = smooth(.05f, .5f, t)
         // pegas cair: tinggi sedikit lebih lambat dari lebar, jadi bentuknya melar lalu membal
-        val wide = ease(2.75f, 3.15f, t)
-        val card = ease(4.5f, 5.0f, t)
-        var bw = pw + (w * .40f - pw) * spring(t - .05f, 6.5f, 12f) + w * .34f * spring(t - 2.75f, 7f, 11f) +
-            w * .19f * spring(t - 4.5f, 7f, 10f)
-        var bh = ph + (w * .30f - ph) * spring(t - .09f, 6f, 10.5f) - w * .125f * spring(t - 2.78f, 7.5f, 11f) +
-            w * .445f * spring(t - 4.55f, 6.5f, 9.5f)
+        val wide = smooth(2.75f, 3.2f, t)
+        val card = smooth(4.5f, 5.05f, t)
+        var bw = pw + (w * .40f - pw) * spring(t - .05f, 9f, 10f) + w * .34f * spring(t - 2.75f, 9f, 9.5f) +
+            w * .19f * spring(t - 4.5f, 8.5f, 9f)
+        var bh = ph + (w * .30f - ph) * spring(t - .09f, 8.5f, 9.5f) - w * .125f * spring(t - 2.79f, 9.5f, 10f) +
+            w * .445f * spring(t - 4.54f, 8f, 8.5f)
         bw = mix(bw, pw, c); bh = mix(bh, ph, c)
         if (current === this) {
             showing.value = bw > w * .46f
-            covering.value = c < .6f
+            covering.value = c < 1f
         }
-        val cx = width / 2f + s.offsetX * d * (1f - card)
+        val cx = width / 2f + s.offsetX * d * (1f - card * (1f - c))
         val box = RectF(cx - bw / 2, top, cx + bw / 2, top + bh)
         val r = min(bh / 2, w * .13f)
 
@@ -148,14 +154,15 @@ internal class HoislySiri private constructor(context: Context, private val s: I
             paint.color = Color.BLACK
             paint.alpha = body
             paint.shader = LinearGradient(0f, box.top, 0f, box.bottom,
-                intArrayOf(black(250), black(215), black(135)), floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
+                intArrayOf(black(255), black(252), black(232), black(178), black(112)),
+                floatArrayOf(0f, .46f, .66f, .85f, 1f), Shader.TileMode.CLAMP)
             canvas.drawRoundRect(box, r, r, paint)
             // kilau tepi kaca
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 1.2f * d
             paint.color = Color.WHITE
             paint.shader = LinearGradient(box.left, box.top, box.right, box.bottom,
-                intArrayOf(0x66FFFFFF, 0x0DFFFFFF, 0x80FFFFFF.toInt()), null, Shader.TileMode.CLAMP)
+                intArrayOf(0x73FFFFFF, 0x12FFFFFF, 0x66FFFFFF), null, Shader.TileMode.CLAMP)
             paint.alpha = (255 * clear).toInt()
             canvas.drawRoundRect(box, r, r, paint)
             paint.shader = null
@@ -163,23 +170,8 @@ internal class HoislySiri private constructor(context: Context, private val s: I
         }
         if (glass > .01f) drawOrb(canvas, box, t, glass)
 
-        val dots = wide * (1f - card) * (1f - c)
+        val dots = wide * (1f - smooth(4.4f, 4.7f, t)) * (1f - gone)
         if (dots > .01f) {
-            // drifting light along the lower edge while thinking
-            val glowY = box.bottom - bh * .08f
-            val move = sin(t * 4f) * bw * .24f
-            val pulse = .8f + .2f * sin(t * 7f)
-            oval(canvas, cx - bw * .08f + move, glowY - 2 * d, bw * .24f, bh * .1f, 0xCC3E8BFF.toInt(), dots * pulse, 9f)
-            oval(canvas, cx + bw * .1f - move, glowY + d, bw * .2f, bh * .08f, 0xDDFF9A3C.toInt(), dots * pulse, 7f)
-            oval(canvas, cx + move * .5f, glowY, bw * .26f, bh * .035f, Color.WHITE, dots, 4f)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 1.6f * d
-            paint.color = Color.WHITE
-            paint.shader = LinearGradient(0f, box.top, 0f, box.bottom, 0x00FFFFFF, 0xCCFFF0E0.toInt(), Shader.TileMode.CLAMP)
-            paint.alpha = (255 * dots).toInt()
-            canvas.drawRoundRect(box, r, r, paint)
-            paint.shader = null
-            paint.style = Paint.Style.FILL
             val x = box.left + bh * .55f
             val y = box.centerY()
             repeat(8) { i ->
@@ -190,25 +182,30 @@ internal class HoislySiri private constructor(context: Context, private val s: I
             }
         }
 
+        val glow = wide * (1f - gone)
+        if (glow > .01f) drawBottomLight(canvas, box, r, t, glow)
+
         if (!spoken) readWeather()
-        val show = ease(4.7f, 5.2f, t) * (1f - c)
+        val show = smooth(4.68f, 5.1f, t) * (1f - gone)
         if (show > .01f) {
             canvas.save(); canvas.clipRect(box)
             val tw = (w * .8f).toInt()
             text.textSize = w * .046f; text.alpha = (255 * show).toInt()
             val layout = StaticLayout.Builder.obtain(message, 0, message.length, text, tw)
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL).setMaxLines(3).build()
-            canvas.save(); canvas.translate(cx - tw / 2f, top + w * (.07f + .05f * (1f - ease(4.65f, 5.15f, t)))); layout.draw(canvas); canvas.restore()
+            canvas.save(); canvas.translate(cx - tw / 2f, top + w * (.07f + .05f * (1f - ease(4.65f, 5.2f, t)))); layout.draw(canvas); canvas.restore()
 
             val k = RectF(cx - w * .43f, top + w * .29f, cx + w * .43f, top + w * .565f)
             canvas.save()
-            val pop = .86f + .14f * spring(t - 4.75f, 7f, 10f)
+            val pop = .92f + .08f * spring(t - 4.78f, 9f, 9f)
+            val cardAlpha = smooth(4.8f, 5.2f, t) * (1f - gone)
+            text.alpha = (255 * cardAlpha).toInt()
             canvas.scale(pop, pop, k.centerX(), k.centerY())
             paint.style = Paint.Style.FILL
             paint.color = Color.BLACK
             paint.shader = LinearGradient(0f, k.top, 0f, k.bottom, intArrayOf(0xFF17406E.toInt(),
                 0xFF3F72A8.toInt(), 0xFF9DBBDD.toInt()), floatArrayOf(0f, .65f, 1f), Shader.TileMode.CLAMP)
-            paint.alpha = (225 * show).toInt()
+            paint.alpha = (225 * cardAlpha).toInt()
             canvas.drawRoundRect(k, w * .07f, w * .07f, paint)
             paint.shader = null
             val l = k.left + w * .045f
@@ -224,32 +221,24 @@ internal class HoislySiri private constructor(context: Context, private val s: I
             end(range, k.top + w * .2f)
             canvas.restore()
 
-            // light along the bottom edge: blue above, white core, warm spill, slowly drifting
-            val y = box.bottom - w * .05f
-            val sway = sin(t * 1.8f) * w * .07f
-            val pulse = .85f + .15f * sin(t * 3.3f)
-            oval(canvas, cx - w * .08f + sway, y - w * .012f, w * .4f, w * .03f, 0xAA5AA8FF.toInt(), show * pulse, 9f)
-            oval(canvas, cx + w * .1f - sway, y + w * .01f, w * .36f, w * .022f, 0xCCFFB066.toInt(), show * pulse, 6f)
-            oval(canvas, cx + sway * .5f, y, w * .4f, w * .017f, Color.WHITE, show, 4f)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 1.6f * d
-            paint.color = Color.WHITE
-            paint.shader = LinearGradient(0f, box.bottom - w * .18f, 0f, box.bottom, 0x00FFFFFF, 0xDDFFF0E0.toInt(), Shader.TileMode.CLAMP)
-            paint.alpha = (255 * show).toInt()
-            canvas.drawRoundRect(box, r, r, paint)
-            paint.shader = null
-            paint.style = Paint.Style.FILL
             canvas.restore()
         }
 
-        if (!chimed && t >= 2.75f) { chimed = true; pool.play(done, 1f, 1f, 1, 0, 1f) }
+        if (!chimed && t >= 2.75f && closing == 0L) { chimed = true; pool.play(done, 1f, 1f, 1, 0, 1f) }
         if (!spoken && t >= 5f && (!loading || t >= 7f) && (clips.isNotEmpty() || ttsReady) && closing == 0L) {
             spoken = true
             if (clips.isNotEmpty()) play(0) else speak()
         }
         if (!spoken && t >= 8f && !ttsReady && closing == 0L) { spoken = true; warn() }
         if (t > 12f && voice == null && tts?.isSpeaking != true) close()
-        postInvalidateOnAnimation()
+        // Frame terakhir tetap digambar; jendela baru dilepas setelah island asli sempat muncul.
+        if (c >= 1f) postDelayed({ dismiss() }, HANDOFF_MS) else postInvalidateOnAnimation()
+    }
+
+    /** Pegas teredam kritis: langsung bergerak, mendarat halus tanpa membal. */
+    private fun settle(x: Float): Float {
+        fun curve(v: Float) = 1f - (1f + 14f * v) * exp(-14f * v)
+        return if (x >= CLOSE_S) 1f else curve(x.coerceAtLeast(0f)) / curve(CLOSE_S)
     }
 
     private fun oval(canvas: Canvas, x: Float, y: Float, rx: Float, ry: Float, color: Int, a: Float, blur: Float) {
@@ -259,6 +248,34 @@ internal class HoislySiri private constructor(context: Context, private val s: I
         paint.maskFilter = BlurMaskFilter(blur * d, BlurMaskFilter.Blur.NORMAL)
         canvas.drawOval(x - rx, y - ry, x + rx, y + ry, paint)
         paint.maskFilter = null
+    }
+
+    /** Cahaya bibir bawah: pendar biru/hangat, inti putih tajam, dan garis tepi tegas. */
+    private fun drawBottomLight(canvas: Canvas, box: RectF, r: Float, t: Float, g: Float) {
+        val bw = box.width()
+        val x = box.centerX()
+        val y = box.bottom - 3f * d
+        val sway = sin(t * 1.7f) * bw * .08f
+        val pulse = .9f + .1f * sin(t * 3.1f)
+        canvas.save()
+        // ikut lengkung kapsul, supaya cahaya tidak terpotong kotak
+        canvas.clipPath(Path().apply { addRoundRect(box, r, r, Path.Direction.CW) })
+        oval(canvas, x - bw * .17f + sway, y - 4f * d, bw * .28f, 10f * d, 0xA62F8CFF.toInt(), g * pulse, 18f)
+        oval(canvas, x + bw * .18f - sway, y - 2f * d, bw * .26f, 8f * d, 0x99FF9436.toInt(), g * pulse, 16f)
+        oval(canvas, x + sway * .5f, y, bw * .30f, 5f * d, 0xB3FFFFFF.toInt(), g, 11f)
+        oval(canvas, x + sway * .5f, y, bw * .20f, 2f * d, 0xB3FFFFFF.toInt(), g, 6f)
+        canvas.restore()
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1f * d
+        paint.color = Color.WHITE
+        paint.shader = horizontal(box.left, bw, 0x00FFFFFF, 0x408CC8FF, 0x80FFFFFF.toInt(), 0x40FFC890, 0x00FFFFFF)
+        paint.alpha = (255 * g).toInt()
+        canvas.save()
+        canvas.clipRect(box.left - d, box.bottom - min(r, box.height() * .4f), box.right + d, box.bottom + d)
+        canvas.drawRoundRect(box, r, r, paint)
+        canvas.restore()
+        paint.shader = null
+        paint.style = Paint.Style.FILL
     }
 
     private fun horizontal(x: Float, len: Float, vararg c: Int) =
@@ -415,7 +432,11 @@ internal class HoislySiri private constructor(context: Context, private val s: I
     private fun warn() = Toast.makeText(context, "Suara AI belum aktif. Cek Text-to-Speech di Setelan HP.", Toast.LENGTH_LONG).show()
 
     private fun close() {
-        if (closing == 0L) { closing = SystemClock.uptimeMillis(); tts?.stop(); voice?.release(); voice = null }
+        if (closing != 0L) return
+        closing = SystemClock.uptimeMillis()
+        // Jeda saja; release() dilakukan setelah animasi supaya frame awalnya tidak tersendat.
+        runCatching { voice?.pause() }
+        tts?.let { engine -> Thread { runCatching { engine.stop() } }.start() }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -445,6 +466,8 @@ internal class HoislySiri private constructor(context: Context, private val s: I
     }
 
     companion object {
+        private const val CLOSE_S = .55f
+        private const val HANDOFF_MS = 50L
         private var current: HoislySiri? = null
         val showing = MutableStateFlow(false)
         /** Selama Siri tampil, island asli disembunyikan supaya tidak menimpa bola. */

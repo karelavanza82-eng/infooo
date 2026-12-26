@@ -47,29 +47,23 @@ object CcPresets {
     private const val L = 34f
     private const val R = 187f
 
-    /**
-     * Copied from the iOS 26 reference photo:
-     *  - top: the connectivity block (airplane, hotspot, big Wi-Fi + four small buttons) next to Now Playing
-     *  - rotation lock + screen mirroring, the Focus pill, and the brightness / volume sliders on the right
-     *  - a row of four round tiles (stopwatch, calculator, camera, flashlight) in one line
-     * Every round / wide tile is a slot: Edit tiles can swap any of them (stopwatch, calculator ... or an app).
-     * There is NO dashed + slot any more. Tiles added with the + at the top left continue on the shortcuts page.
-     */
+    /** Susunan mengikuti video referensi: kapsul Wi-Fi, Bluetooth, dll. di samping musik dan slider. */
     private val hiosly = CcPreset(
         CcLayout.Hiosly,
-        "iOS 26: blok konektivitas dan musik di atas, rotation lock + mirroring, Focus, dua slider, lalu tile bulat yang bisa diganti",
+        "Kapsul konektivitas di kiri, musik dan slider di kanan",
         topButtons = true,
         items = listOf(
-            // ---- page 0: same arrangement as the iOS 26 reference photo ----------------
-            CcItem(ItemKind.Connectivity, L, 70f, 138f, 138f),
-            CcItem(ItemKind.MediaCompact, R, 70f, 138f, 138f),
-            round("rotlock", L, 216f), round("mirror", L + 76f, 216f),
-            pill("dnd", L, 292f, 62f),
-            // Kapsul selebar tile bulat, setinggi blok konektivitas (rasio ~2,23 seperti iOS).
-            CcItem(ItemKind.Brightness, R, 216f, 62f, 138f),
+            // ---- page 0: kolom kapsul seperti video referensi --------------------------
+            pill("wifi", L, 70f), CcItem(ItemKind.MediaCompact, R, 70f, 138f, 138f),
+            pill("bt", L, 146f),
+            pill("cell", L, 216f), CcItem(ItemKind.Brightness, R, 216f, 62f, 138f),
             CcItem(ItemKind.Volume, R + 76f, 216f, 62f, 138f),
-            round("timer", 34f, 368f), round("calculator", 110f, 368f), round("camera", 187f, 368f),
-            round("flashlight", 263f, 368f),
+            pill("quickshare", L, 292f),
+            round("rotlock", 34f, 368f), round("camera", 110f, 368f), round("screenrecord", 187f, 368f),
+            round("screenshot", 263f, 368f),
+            pill("flashlight", L, 444f), pill("dnd", R, 444f),
+            pill("shazam", L, 520f), pill("hotspot", R, 520f),
+            pill("battery", L, 596f), pill("airplane", R, 596f),
             // ---- page 1 (rail: note icon): empty slots that tiles / apps added from the editor fill, in order ----
             round(null, 34f, 70f, 1), round(null, 110f, 70f, 1), round(null, 187f, 70f, 1), round(null, 263f, 70f, 1),
             round(null, 34f, 146f, 1), round(null, 110f, 146f, 1), round(null, 187f, 146f, 1), round(null, 263f, 146f, 1),

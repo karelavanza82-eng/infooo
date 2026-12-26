@@ -32,19 +32,19 @@ class CcLayoutTest {
     @Test
     fun mainPageMatchesTheReference() {
         val main = CcPresets.get(CcLayout.Hiosly).items.filter { it.page == 0 }
-        // Top row of the iOS 26 reference: the 2x2 connectivity block on the left, Now Playing on the right.
-        assertEquals(1, main.count { it.kind == ItemKind.Connectivity && it.x == 34f && it.y == 70f })
+        // Wi-Fi capsule at the top left, Now Playing on the right, sliders as a pair.
+        assertEquals(1, main.count { it.tile == "wifi" && it.x == 34f && it.y == 70f })
         assertEquals(1, main.count { it.kind == ItemKind.MediaCompact && it.x == 187f && it.y == 70f })
-        // Both sliders sit in the right column, as a pair.
         assertEquals(1, main.count { it.kind == ItemKind.Brightness })
         assertEquals(1, main.count { it.kind == ItemKind.Volume })
-        // Rotation lock + screen mirroring beside the sliders, Focus underneath them, then stopwatch, calculator,
-        // camera and flashlight in one row (every one of them can be swapped in Edit tiles).
         assertEquals(
-            listOf("rotlock", "mirror", "timer", "calculator", "camera", "flashlight"),
+            listOf("rotlock", "camera", "screenrecord", "screenshot"),
             main.filter { it.kind == ItemKind.Round }.map { it.tile },
         )
-        assertEquals(listOf("dnd"), main.filter { it.kind == ItemKind.Pill }.map { it.tile })
+        assertEquals(
+            listOf("wifi", "bt", "cell", "quickshare", "flashlight", "dnd", "shazam", "hotspot", "battery", "airplane"),
+            main.filter { it.kind == ItemKind.Pill }.map { it.tile },
+        )
     }
 
     @Test
@@ -54,8 +54,8 @@ class CcLayoutTest {
         assertTrue(extra.isNotEmpty())
         assertTrue("page 1 ships with no tiles", extra.all { it.tile == null })
         // Defaults are only the page-0 tiles; the empty slots are room to add more later.
-        assertEquals(1, preset.defaults().highlight.size)
-        assertEquals(6, preset.defaults().grid.size)
+        assertEquals(10, preset.defaults().highlight.size)
+        assertEquals(4, preset.defaults().grid.size)
         assertTrue(preset.pillSlots > preset.defaults().highlight.size)
         assertTrue(preset.roundSlots > preset.defaults().grid.size)
     }

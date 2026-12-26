@@ -84,6 +84,17 @@ import kotlin.math.floor
  * островом и передаёт касания в окно рисования; его перекладывают, когда остров замер.
  */
 class IslandService : ShadeService() {
+    companion object {
+        private var live: IslandService? = null
+
+        /** Dipakai tombol daya (asisten digital). false kalau layanan aksesibilitas belum aktif. */
+        fun showSiri(): Boolean {
+            val service = live ?: return false
+            com.akira.island.island.HoislySiri.show(service, SettingsRepo.current)
+            return true
+        }
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val handler = Handler(Looper.getMainLooper())
     private var wm: WindowManager? = null
@@ -221,6 +232,7 @@ class IslandService : ShadeService() {
             return
         }
         connected = true
+        live = this
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         IslandBus.landscape.value = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         readRotation()
@@ -940,6 +952,7 @@ class IslandService : ShadeService() {
     }
 
     override fun onDestroy() {
+        live = null
         faceUnlock?.stop(); faceUnlock = null
         networkRateMonitor?.stop(); networkRateMonitor = null
         backdropClosed = true

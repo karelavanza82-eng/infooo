@@ -73,7 +73,7 @@ internal object CcCustom {
     /** Setelah preset dipulihkan: buang cache, baca ulang dari penyimpanan. */
     fun reload() { saved = null }
 
-    fun slots(ctx: Context): List<CcSlot> = saved ?: prefs(ctx).getString("slots", "").orEmpty()
+    fun slots(ctx: Context): List<CcSlot> = saved ?: prefs(ctx).getString("slots_v2", "").orEmpty()
         .split(";").mapNotNull { entry ->
             val p = entry.split("|")
             if (p.size != 4) null
@@ -83,14 +83,18 @@ internal object CcCustom {
     fun save(ctx: Context, list: List<CcSlot>) {
         saved = list
         prefs(ctx).edit()
-            .putString("slots", list.joinToString(";") { "${it.key}|${it.w}|${it.h}|${if (it.hidden) 1 else 0}" })
+            .putString("slots_v2", list.joinToString(";") { "${it.key}|${it.w}|${it.h}|${if (it.hidden) 1 else 0}" })
             .apply()
+    }
+
+    private val widePills: Set<String> by lazy {
+        CcPresets.get(CcLayout.Hiosly).items.filter { it.kind == ItemKind.Pill }.mapNotNull { it.tile }.toSet()
     }
 
     fun defaultSlot(key: String) = when (key) {
         "conn", "media" -> CcSlot(key, 2, 2)
         "bright", "vol" -> CcSlot(key, 1, 2)
-        "dnd" -> CcSlot(key, 2, 1)
+        in widePills -> CcSlot(key, 2, 1)
         else -> CcSlot(key, 1, 1)
     }
 

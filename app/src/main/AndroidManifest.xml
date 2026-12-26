@@ -59,6 +59,13 @@
         <activity android:name=".lockscreen.LockScreenActivity" android:stateNotNeeded="true" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|fontScale|keyboard|keyboardHidden|navigation|uiMode|layoutDirection|locale" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTask" android:taskAffinity="com.hoisly.launcher.lockscreen" android:screenOrientation="portrait" android:showWhenLocked="true" android:turnScreenOn="false" android:resizeableActivity="false" android:theme="@style/Theme.Hoisly.Lock" tools:ignore="DiscouragedApi,LockedOrientationActivity,NonResizeableActivity" />
         <activity android:name=".lockscreen.FontPickActivity" android:exported="false" android:excludeFromRecents="true" android:showWhenLocked="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity android:name=".lockscreen.WallpaperPickActivity" android:exported="false" android:excludeFromRecents="true" android:showWhenLocked="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Membuat Hoisly bisa dipilih sebagai asisten digital (tahan tombol daya membuka Siri). -->
+        <activity android:name="com.akira.island.ui.AssistActivity" android:exported="true" android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <activity android:name=".PermissionsActivity" android:exported="false" android:theme="@style/Theme.Hoisly.Settings" />
         <activity android:name=".SettingsActivity" android:configChanges="locale|layoutDirection" android:exported="true" android:screenOrientation="portrait" android:theme="@style/Theme.Hoisly.Settings" tools:ignore="DiscouragedApi,LockedOrientationActivity">
             <intent-filter>

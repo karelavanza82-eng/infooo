@@ -1,5 +1,10 @@
 package com.hoisly.launcher.controlcenter
 
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Context
@@ -128,6 +133,12 @@ fun TileZoomOverlay(state: TileZoomState) {
     LaunchedEffect(req) { progress.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 380f)) }
     var activeOverride by remember(req) { mutableStateOf<Boolean?>(null) }
     val active = activeOverride ?: tile?.active ?: false
+
+    // Wi-Fi dan Bluetooth: menu daftar kecil di dekat kapsulnya, seperti video referensi.
+    if (spec != null && tile != null && (tile.id == "wifi" || tile.id == "bt")) {
+        RadioMenu(state, req.origin, spec, tile)
+        return
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val screenW = with(density) { maxWidth.toPx() }
@@ -539,3 +550,118 @@ private fun setTorchLevel(ctx: Context, level: Int) {
         if (Build.VERSION.SDK_INT >= 33) torchCamera(ctx)?.let { (cm, id) -> cm.turnOnTorchWithStrengthLevel(id, level) }
     } catch (_: Throwable) { }
 }
+
+@Composable
+private fun RadioMenu(state: TileZoomState, origin: Rect, spec: TileZoomSpec, tile: TileUi) {
+    val ctx = LocalContext.current
+    val density = LocalDensity.current
+    val wifi = tile.id == "wifi"
+    // Pasangan (nama, tersambung); yang tersambung di paling atas.
+    val rows = remember(tile) {
+        if (wifi) {
+            val current = tile.detail?.takeIf { it != "Off" && it != "Not Connected" }
+            val name = if (current == "Connected") "Wi-Fi saat ini" else current
+            listOfNotNull(name?.let { it to true }) +
+                nearbyWifiNames(ctx).filter { it != current }.map { it to false }
+        } else {
+            bluetoothDevices(ctx).sortedByDescending { it.second }
+        }
+    }
+    val progress = remember(tile.id) { Animatable(0f) }
+    LaunchedEffect(tile.id) { progress.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 260f)) }
+    val scope = rememberCoroutineScope()
+    var closing by remember(tile.id) { mutableStateOf(false) }
+    // Menyusut kembali ke kapsulnya dulu, baru ditutup.
+    fun dismiss(then: () -> Unit = {}) {
+        if (closing) return
+        closing = true
+        scope.launch {
+            progress.animateTo(0f, spring(dampingRatio = 1f, stiffness = 500f))
+            then()
+            state.close()
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize().pointerInput(tile.id) { detectTapGestures { dismiss() } }) {
+        val screenW = with(density) { maxWidth.toPx() }
+        val screenH = with(density) { maxHeight.toPx() }
+        val width = with(density) { 240.dp.toPx() }
+        val height = with(density) { (rows.size.coerceAtLeast(1) * 52 + 56).dp.toPx() }
+            .coerceAtMost(minOf(with(density) { 380.dp.toPx() }, screenH * 0.7f))
+        val gap = with(density) { 8.dp.toPx() }
+        val left = origin.left.coerceIn(gap, (screenW - width - gap).coerceAtLeast(gap))
+        val top = origin.top.coerceAtMost((screenH - height - gap).coerceAtLeast(gap))
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = 0.22f)))
+        // Bentuk "cair": mulai persis sebesar kapsul, lalu melar jadi menu dan sedikit membal.
+        Box(
+            Modifier
+                .layout { measurable, constraints ->
+                    val p = progress.value
+                    val w = lerpF(origin.width, width, p).roundToInt().coerceAtLeast(1)
+                    val h = lerpF(origin.height, height, p).roundToInt().coerceAtLeast(1)
+                    val child = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        child.place(lerpF(origin.left, left, p).roundToInt(), lerpF(origin.top, top, p).roundToInt())
+                    }
+                }
+                .graphicsLayer {
+                    val p = progress.value.coerceIn(0f, 1f)
+                    shape = RoundedCornerShape(lerpF(minOf(size.width, size.height) / 2f, 28.dp.toPx(), p))
+                    clip = true
+                    alpha = if (p > 0.001f) 1f else 0f
+                }
+                .background(Color(0xFFE6E9E6))
+                .pointerInput(Unit) { detectTapGestures { } },
+        ) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val p = progress.value.coerceIn(0f, 1f)
+                        alpha = ((p - 0.25f) / 0.75f).coerceIn(0f, 1f)
+                        // Isinya ikut tertarik seperti terlihat lewat tetesan.
+                        scaleY = 1f + (1f - p) * 0.22f
+                        scaleX = 1f - (1f - p) * 0.08f
+                        val blur = (1f - p) * 14.dp.toPx()
+                        renderEffect = if (blur > 0.5f) androidx.compose.ui.graphics.BlurEffect(blur, blur) else null
+                    }
+                    .padding(vertical = 8.dp),
+            ) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    if (rows.isEmpty()) {
+                        MenuRow(if (wifi) "Belum ada jaringan" else "Belum ada perangkat", "Cek izin dan sakelarnya") {}
+                    }
+                    rows.forEach { (name, connected) ->
+                        MenuRow(name, if (connected) "Connected" else "Not Connected", connected) { dismiss(spec.onSystem) }
+                    }
+                }
+                MenuRow(if (wifi) "Wi-Fi Settings..." else "Bluetooth Settings...", null) { dismiss(spec.onSystem) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuRow(title: String, caption: String?, checked: Boolean = false, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = G.ink, fontSize = 15.sp, maxLines = 1)
+            if (caption != null) Text(caption, color = G.ink.copy(alpha = 0.55f), fontSize = 12.sp, maxLines = 1)
+        }
+        if (checked) Icon(Icons.Rounded.Check, null, tint = G.ink, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Suppress("MissingPermission")
+private fun bluetoothDevices(ctx: Context): List<Pair<String, Boolean>> = try {
+    ctx.getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices.orEmpty().mapNotNull { d ->
+        d.name?.takeIf { it.isNotBlank() }?.let { name ->
+            name to runCatching { d.javaClass.getMethod("isConnected").invoke(d) as Boolean }.getOrDefault(false)
+        }
+    }
+} catch (_: Throwable) { emptyList() }

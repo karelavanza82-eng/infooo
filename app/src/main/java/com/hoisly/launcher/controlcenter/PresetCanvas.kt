@@ -177,20 +177,21 @@ internal fun IosPill(
     keepBox: Boolean = false,
 ) {
     val on = ui.active && !ui.stateless
-    // Capsules never turn white: only the round badge of the shortcut takes its colour.
-    val text = Color.White
+    // Seperti referensi: kapsul aktif jadi putih, teks gelap, ikon berwarna.
+    val white = on && !keepBox
+    val text = if (white) G.ink else Color.White
     // The Focus pill: like the reference it only says "Focus" with a <> button; the applied preset's name is its small line.
     val focusState = if (ui.id == "dnd") LocalFocusPresets.current else null
     val sub = if (focusState != null) null
         else ui.detail ?: if (ui.stateless) null else if (ui.active) "On" else "Off"
-    GlassButton(modifier, RoundedCornerShape(50), G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
+    GlassButton(modifier, RoundedCornerShape(50), if (white) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
         Row(Modifier.fillMaxSize().padding(start = 10.u, end = 10.u), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(38.u).clip(CircleShape)
-                    .background(if (on) connAccent(ui.id) else Color.White.copy(alpha = 0.16f)),
+                    .background(if (white) Color.Transparent else if (on) connAccent(ui.id) else Color.White.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(tileIcon(ui), null, tint = Color.White, modifier = Modifier.size(22.u))
+                Icon(tileIcon(ui), null, tint = if (white) connAccent(ui.id) else Color.White, modifier = Modifier.size(if (white) 28.u else 22.u))
             }
             Column(Modifier.weight(1f).padding(start = 9.u), verticalArrangement = Arrangement.Center) {
                 Text(
@@ -313,11 +314,14 @@ internal fun Modifier.ccStagger(entrance: (() -> Float)?, y: Float): Modifier {
         val k = local - 1f
         val e = 1f + 2.4f * k * k * k + 1.4f * k * k
         alpha = (local * 2.2f).coerceIn(0f, 1f)
-        val s = 0.78f + 0.22f * e
-        scaleX = s
-        scaleY = s
+        // Seperti video: terlempar ke bawah sambil meregang, lalu mental balik. Baris bawah lebih jauh (jeli).
+        val bump = kotlin.math.sin(Math.PI.toFloat() * local)
+        val rebound = kotlin.math.sin(2f * Math.PI.toFloat() * local) * (1f - local)
+        translationY = (bump * (48f + y * 0.1f)).dp.toPx()
+        scaleX = 1f - 0.07f * bump + 0.02f * rebound
+        scaleY = 1f + 0.12f * bump - 0.03f * rebound
         // The blur of the entrance is one effect on the whole page now (ccEntranceBlur in PageLag.kt), not one per tile.
     }
 }
 
-private const val STAGGER_SPREAD = 0.24f
+private const val STAGGER_SPREAD = 0.3f

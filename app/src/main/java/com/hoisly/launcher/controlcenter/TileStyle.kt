@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import androidx.compose.material.icons.rounded.Screenshot
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.Alarm
@@ -68,6 +69,7 @@ internal object PreviewTiles {
         t("alarm", "Alarm", Icons.Rounded.Alarm, stateless = true),
         t("calculator", "Calculator", IosIcons.Calculator, stateless = true),
         t("camera", "Camera", Icons.Rounded.PhotoCamera, stateless = true),
+        t("screenshot", "Screenshot", Icons.Rounded.Screenshot, stateless = true),
         t("mirror", "Screen Mirroring", IosIcons.ScreenMirror, stateless = true),
     ).associateBy { it.id }
 }

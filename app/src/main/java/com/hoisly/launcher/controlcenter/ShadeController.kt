@@ -210,7 +210,7 @@ class ShadeController(
     fun isSettled(): Boolean = !expansion.isRunning && abs(expansion.value - expansion.value.roundToInt()) < 0.001f
 
     private companion object {
-        const val ENTRANCE_MS = 560f
+        const val ENTRANCE_MS = 600f
         const val CLOSE_STIFFNESS = 900f
         const val CLOSE_THRESHOLD = 0.02f
     }

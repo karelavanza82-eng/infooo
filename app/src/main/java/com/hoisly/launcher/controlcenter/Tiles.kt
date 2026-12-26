@@ -13,6 +13,11 @@ import android.content.res.Configuration
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
@@ -82,17 +87,59 @@ abstract class Tile(val id: String) {
 
 internal fun settingsIntent(action: String) = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+/** Android 12+ hanya memberi nama Wi-Fi lewat callback yang meminta info lokasi. */
+private object WifiWatch {
+    private val names = java.util.concurrent.ConcurrentHashMap<Network, String>()
+    private var started = false
+
+    fun clean(raw: String?): String? = raw?.trim('"')?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+
+    fun name(): String? = names.values.firstOrNull()
+
+    @Synchronized fun start(ctx: Context) {
+        if (started) return
+        val cm = ctx.applicationContext.getSystemService(ConnectivityManager::class.java)
+        val callback = object : ConnectivityManager.NetworkCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                val name = clean((caps.transportInfo as? WifiInfo)?.ssid)
+                if (name != null) names[network] = name else names.remove(network)
+            }
+
+            override fun onLost(network: Network) { names.remove(network) }
+        }
+        val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
+        started = runCatching { cm.registerNetworkCallback(request, callback) }.isSuccess
+    }
+}
+
 class WifiTile : Tile("wifi") {
     override val needsShizuku = true
+
+    @Volatile private var shellName: String? = null
+
+    override suspend fun prefetch(ctx: Context) {
+        WifiWatch.start(ctx)
+        // Cadangan lewat Shizuku kalau Android menyembunyikan nama Wi-Fi dari aplikasi.
+        shellName = Shell.output("cmd wifi status")
+            ?.let { Regex("connected to \"([^\\n]+)\"").find(it)?.groupValues?.get(1) }
+    }
 
     @Suppress("DEPRECATION")
     override fun read(ctx: Context): TileUi {
         val wm = ctx.getSystemService(WifiManager::class.java)
         val on = wm.isWifiEnabled
-        val ssid = if (on) wm.connectionInfo?.ssid?.trim('"')?.takeIf { it.isNotBlank() && it != "<unknown ssid>" } else null
+        // Status tersambung dibaca dari jaringan, bukan dari nama: nama bisa disembunyikan Android.
+        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        val connected = on && cm.allNetworks.any {
+            cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        }
+        val ssid = if (connected) {
+            WifiWatch.clean(wm.connectionInfo?.ssid) ?: WifiWatch.name() ?: shellName
+        } else null
         val detail = when {
             !on -> "Off"
             ssid != null -> if (Demo.enabled(ctx)) Demo.WIFI else ssid
+            connected -> "Connected"
             else -> "Not Connected"
         }
         return TileUi(id, "Wi-Fi", Icons.Rounded.Wifi, on, detail = detail)
@@ -120,7 +167,14 @@ class BluetoothTile : Tile("bt") {
             listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET, BluetoothProfile.GATT)
                 .any { a?.getProfileConnectionState(it) == BluetoothProfile.STATE_CONNECTED }
         } catch (_: SecurityException) { false }
-        return TileUi(id, "Bluetooth", Icons.Rounded.Bluetooth, on, detail = if (!on) "Off" else if (connected) "Connected" else "Not Connected")
+        // Jam, TWS, dan speaker tidak selalu muncul di profil di atas, jadi cek juga perangkat tersimpan.
+        val device = if (!on) null else try {
+            adapter(ctx)?.bondedDevices?.firstOrNull { d ->
+                runCatching { d.javaClass.getMethod("isConnected").invoke(d) as Boolean }.getOrDefault(false)
+            }?.name
+        } catch (_: SecurityException) { null }
+        val detail = if (!on) "Off" else device ?: if (connected) "Connected" else "Not Connected"
+        return TileUi(id, "Bluetooth", Icons.Rounded.Bluetooth, on, detail = detail)
     }
 
     override suspend fun click(host: TileHost): Boolean? {
