@@ -62,12 +62,8 @@ fun SettingsState.glassStyle(tintAlpha: Float = glassTint, refraction: Float = g
     )
 
 /** Glass is always Frosted in Performance mode, whatever [SettingsState.glassMode] holds. */
-val SettingsState.effectiveGlassMode: GlassMode get() = when {
-    performanceMode -> GlassMode.Frosted
-    // Liquid Glass dipakai Control Center; permukaan lain tetap jalur Cair.
-    glassMode == GlassMode.LiquidLens -> GlassMode.Liquid
-    else -> glassMode
-}
+val SettingsState.effectiveGlassMode: GlassMode
+    get() = if (performanceMode) GlassMode.Frosted else glassMode
 
 /** Direction of the light on Liquid glass; the default one never moves (light from the top). */
 val LocalGlassLight = staticCompositionLocalOf { GlassLight() }

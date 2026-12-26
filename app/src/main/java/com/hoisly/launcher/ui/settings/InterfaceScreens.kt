@@ -231,7 +231,6 @@ private val GlassMode.labelRes: Int
     get() = when (this) {
         GlassMode.Frosted -> R.string.glass_style_frosted
         GlassMode.Liquid -> R.string.glass_style_liquid
-        GlassMode.LiquidLens -> R.string.glass_style_liquid_glass
     }
 
 /**

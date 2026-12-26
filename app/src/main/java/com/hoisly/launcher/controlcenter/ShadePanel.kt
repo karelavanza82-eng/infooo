@@ -124,6 +124,7 @@ import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.GlassStyle
 import com.hoisly.launcher.ui.glass.GlassSource
 import com.hoisly.launcher.ui.glass.effectiveGlassMode
+import com.hoisly.launcher.ui.kyantbackdrop.backdrops.layerBackdrop
 import com.hoisly.launcher.ui.glass.glassStyle
 import com.hoisly.launcher.ui.glass.resolveGlassMode
 import com.hoisly.launcher.ui.glass.isLiquidGlassReady
@@ -309,11 +310,10 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         val pageHeightPx = with(LocalDensity.current) { maxHeight.toPx() }.coerceAtLeast(1f)
         pageHeightHolder[0] = pageHeightPx
         pageLag.travelPx = pageHeightPx * 0.9f
-        val liquidSelected = launcherSettings.glassMode == com.hoisly.launcher.ui.glass.GlassMode.LiquidLens
-        val liquidBackdrop = rememberLiquidBackdrop(glassSource, liquidSelected)
+        // Yang direkam hanya latar (gambar blur + redup), bukan tile.
+        val kyantBackdrop = com.hoisly.launcher.ui.kyantbackdrop.backdrops.rememberLayerBackdrop()
         CompositionLocalProvider(
-            LocalCcLiquid provides liquidSelected,
-            LocalCcLiquidBackdrop provides liquidBackdrop,
+            LocalCcKyant provides kyantBackdrop.takeIf { activeGlassMode == com.hoisly.launcher.ui.glass.GlassMode.Liquid },
             LocalCcLook provides CcLook(shift = ccPrefs.glassBrightness - 0.5f),
             LocalUnit provides unit,
             LocalPalette provides tonePalette,
@@ -327,7 +327,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             LocalGlassSource provides glassSource,
             // Same style object as the launcher / lock screen: mode, opacity, edge, refraction and, above all, the global blur strength.
             LocalGlassStyle provides launcherSettings.glassStyle().copy(
-                // Control Center mengikuti pilihan global: Frosted atau Cair (Liquid Glass punya jalur sendiri).
+                // Control Center mengikuti pilihan global: Frosted atau Cair.
                 mode = activeGlassMode,
                 refraction = 1f,
                 edge = true,
@@ -350,7 +350,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
             Box(Modifier.fillMaxSize()) {
                 val standInImage by ShadeBackdrop.standIn.collectAsState()
-                Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().layerBackdrop(kyantBackdrop)) {
                 // The blur is drawn by Hoisly itself: a live picture of whatever app is behind the shade, blurred with a
                 // CPU blur (ShadeBackdrop.backdrop). It never depends on RenderEffect, Android's window blur, the "disable window blur" developer option,
                 // battery saver or a vendor ROM. 0% = fully clear (the real app shows through); 100% = very strong frost.

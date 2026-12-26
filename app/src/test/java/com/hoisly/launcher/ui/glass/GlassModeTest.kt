@@ -22,6 +22,8 @@ class GlassModeTest {
     @Test
     fun storedModeFallsBackToDefault() {
         assertEquals(GlassMode.Liquid, GlassMode.fromStored("Liquid", GlassMode.Frosted))
+        assertEquals(GlassMode.Liquid, GlassMode.fromStored("LiquidLens", GlassMode.Frosted))
+        assertEquals(GlassMode.Liquid, GlassMode.fromStored("Vitro", GlassMode.Frosted))
         assertEquals(GlassMode.Frosted, GlassMode.fromStored(null, GlassMode.Frosted))
         assertEquals(GlassMode.Liquid, GlassMode.fromStored("Glossy", GlassMode.Liquid))
     }

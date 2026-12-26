@@ -129,6 +129,16 @@ fun Modifier.glass(
     // refraction. Blur follows the global glass-blur setting. Nothing of our own is layered on top.
     // An ACTIVE white tile stays solid white; every other tile uses the default Hoisly tone (no extra veil of our own).
     val active = isActiveWhite(fill)
+    val kyant = LocalCcKyant.current
+    if (kyant != null && shape is androidx.compose.foundation.shape.CornerBasedShape) {
+        val tint = when {
+            active -> Color.White.copy(alpha = 0.94f)
+            fill == G.fill -> Color.White.copy(alpha = 0.14f)
+            fill == G.fillDeep -> Color.White.copy(alpha = 0.18f)
+            else -> fill.copy(alpha = fill.alpha.coerceAtMost(0.65f))
+        }
+        return@composed Modifier.kyantCcGlass(kyant, shape, tint)
+    }
     // Liquid Glass berdiri sendiri: warna, blur, bias, dan kilaunya tidak membaca setelan Hoisly.
     if (LocalCcLiquid.current) {
         val body = when {
