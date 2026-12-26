@@ -185,52 +185,11 @@ internal class HoislySiri private constructor(context: Context, private val s: I
         val glow = wide * (1f - gone)
         if (glow > .01f) drawBottomLight(canvas, box, r, t, glow)
 
-        if (!spoken) readWeather()
-        val show = smooth(4.68f, 5.1f, t) * (1f - gone)
-        if (show > .01f) {
-            canvas.save(); canvas.clipRect(box)
-            val tw = (w * .8f).toInt()
-            text.textSize = w * .046f; text.alpha = (255 * show).toInt()
-            val layout = StaticLayout.Builder.obtain(message, 0, message.length, text, tw)
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL).setMaxLines(3).build()
-            canvas.save(); canvas.translate(cx - tw / 2f, top + w * (.07f + .05f * (1f - ease(4.65f, 5.2f, t)))); layout.draw(canvas); canvas.restore()
-
-            val k = RectF(cx - w * .43f, top + w * .29f, cx + w * .43f, top + w * .565f)
-            canvas.save()
-            val pop = .92f + .08f * spring(t - 4.78f, 9f, 9f)
-            val cardAlpha = smooth(4.8f, 5.2f, t) * (1f - gone)
-            text.alpha = (255 * cardAlpha).toInt()
-            canvas.scale(pop, pop, k.centerX(), k.centerY())
-            paint.style = Paint.Style.FILL
-            paint.color = Color.BLACK
-            paint.shader = LinearGradient(0f, k.top, 0f, k.bottom, intArrayOf(0xFF17406E.toInt(),
-                0xFF3F72A8.toInt(), 0xFF9DBBDD.toInt()), floatArrayOf(0f, .65f, 1f), Shader.TileMode.CLAMP)
-            paint.alpha = (225 * cardAlpha).toInt()
-            canvas.drawRoundRect(k, w * .07f, w * .07f, paint)
-            paint.shader = null
-            val l = k.left + w * .045f
-            val right = k.right - w * .045f
-            fun end(v: String, y: Float) = canvas.drawText(v, right - text.measureText(v), y, text)
-            text.textSize = w * .037f
-            canvas.drawText(city, l, k.top + w * .075f, text)
-            end("☁", k.top + w * .075f)
-            text.textSize = w * .085f
-            canvas.drawText(degrees, l, k.top + w * .18f, text)
-            text.textSize = w * .033f
-            end(sky, k.top + w * .15f)
-            end(range, k.top + w * .2f)
-            canvas.restore()
-
-            canvas.restore()
+        // Selesai berpikir: serahkan ke panel tanya yang tingginya mengikuti jawaban.
+        if (t >= 2.6f && closing == 0L) {
+            post { dismiss(); SiriPanel.show(context, s) }
+            return
         }
-
-        if (!chimed && t >= 2.75f && closing == 0L) { chimed = true; pool.play(done, 1f, 1f, 1, 0, 1f) }
-        if (!spoken && t >= 5f && (!loading || t >= 7f) && (clips.isNotEmpty() || ttsReady) && closing == 0L) {
-            spoken = true
-            if (clips.isNotEmpty()) play(0) else speak()
-        }
-        if (!spoken && t >= 8f && !ttsReady && closing == 0L) { spoken = true; warn() }
-        if (t > 12f && voice == null && tts?.isSpeaking != true) close()
         // Frame terakhir tetap digambar; jendela baru dilepas setelah island asli sempat muncul.
         if (c >= 1f) postDelayed({ dismiss() }, HANDOFF_MS) else postInvalidateOnAnimation()
     }

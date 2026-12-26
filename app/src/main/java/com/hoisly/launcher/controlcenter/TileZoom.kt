@@ -642,7 +642,7 @@ private fun RadioMenu(state: TileZoomState, origin: Rect, spec: TileZoomSpec, ti
                     clip = true
                     alpha = if (p > 0.001f) 1f else 0f
                 }
-                .background(Color(0xF22A2A2E))
+                .glass(RoundedCornerShape(28.dp), G.fillDeep, GlassProfile.Panel).glassShine(RoundedCornerShape(28.dp))
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
             Column(
