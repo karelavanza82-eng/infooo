@@ -124,7 +124,7 @@ fun GlassClock(
     @Suppress("NAME_SHADOWING") val silver = silver && !kaca
     if (!aod && !kaca) {
         val color = if (solid.isSpecified && solid != Color.Black) solid else if (solid == Color.Black) Color.Black else tint
-        HoislySolidClock(text, color.copy(alpha = 1f), modifier, fontRes, weight, stretch, squash)
+        HoislySolidClock(text, color.copy(alpha = 1f), modifier, fontRes, weight, stretch, squash = squash)
         return
     }
     if (kaca) {
