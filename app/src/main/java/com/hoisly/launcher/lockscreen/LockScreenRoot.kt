@@ -533,8 +533,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         fallback = Color.White.copy(alpha = 0.14f),
         blurStrength = launcherSettings.glassBlurStrength, // ikut slider blur global (0 = bening)
     )
+    // Saat lembar digeser, yang ada di belakangnya adalah Home, bukan wallpaper layar kunci: kaca tidak boleh
+    // lagi mengambil gambar wallpaper layar kunci, supaya bening dan warnanya tidak tabrakan.
+    val sheetMoving by remember { derivedStateOf { dragDistance > 0f || settle.value > 0.5f } }
     CompositionLocalProvider(
-        LocalGlassSource provides lockGlassSource,
+        LocalGlassSource provides if (sheetMoving || exiting) null else lockGlassSource,
         LocalGlassStyle provides lockGlassStyle,
     ) {
         BoxWithConstraints(

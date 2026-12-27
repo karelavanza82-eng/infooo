@@ -294,6 +294,22 @@ object UnlockMotion {
     fun zoomAt(sec: Float, yNorm: Float, dxNorm: Float): Float =
         sampleRow(ROW_MID, sec / stretchFor(yNorm, dxNorm))  // [sec] already has the element's own delay taken off
 
+    private const val WALLPAPER_ZOOM_FROM = 1.35f
+    private const val WALLPAPER_ZOOM_S = 0.7f
+    private const val WALLPAPER_SLIDE = 0.12f
+
+    /** Wallpaper Home: mulai agak besar lalu mengendap halus ke 1x, masih bergerak saat Home sudah tampil. */
+    fun wallpaperZoom(progress: Float): Float {
+        val rest = 1f - unit(homeSeconds(progress) / WALLPAPER_ZOOM_S)
+        return 1f + (WALLPAPER_ZOOM_FROM - 1f) * rest * rest * rest
+    }
+
+    /** Geseran dari samping kanan (bagian dari lebar layar), habis bersamaan dengan zoom sehingga tepi tidak kelihatan. */
+    fun wallpaperSlide(progress: Float): Float {
+        val rest = 1f - unit(homeSeconds(progress) / WALLPAPER_ZOOM_S)
+        return WALLPAPER_SLIDE * rest * rest * rest
+    }
+
     /** Seconds into the Home half for a linear [progress] 0..1. */
     fun homeSeconds(progress: Float): Float = unit(progress) * HOME_TOTAL_S
 

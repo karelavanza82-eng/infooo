@@ -267,6 +267,8 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     // are read only in layer / draw blocks, so the animation never recomposes the home screen.
     val unlockActive = remember { mutableStateOf(false) }
     val unlockProgress = remember { Animatable(0f) }
+    // Zoom wallpaper hanya untuk buka kunci, bukan saat Notification Center ditutup.
+    val unlockWallpaper = remember { mutableStateOf(false) }
     // Passed down as a lambda and read only inside graphicsLayer blocks. Passing `unlockProgress.value` (a Float)
     // made the whole Home page (every icon and widget) recompose on every frame of the unlock, which is what
     // made it stutter.
@@ -296,6 +298,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
             if (!unlockRunning.value) {
                 goToMainPage()
                 unlockProgress.snapTo(0f)
+                unlockWallpaper.value = true
                 unlockActive.value = true
             }
             // Ikon tidak boleh tertahan kosong: kalau lockscreen sudah tutup tapi animasi belum mulai, mulai dari sini.
@@ -327,6 +330,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
             try {
                 if (jumpToMainPage) goToMainPage()
                 unlockProgress.snapTo(0f)
+                unlockWallpaper.value = jumpToMainPage
                 unlockActive.value = true
                 UnlockMotion.playHome(unlockProgress, springPercent)
             } finally {
@@ -435,9 +439,15 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
             parallaxWallpaper,
             enabled = !settings.performanceMode,
             modifier = Modifier.graphicsLayer {
-                val zoom = 1f + 0.14f * appProgress.value.coerceIn(0f, 1f)
+                val unlockZoom = if (unlockActive.value && unlockWallpaper.value) {
+                    UnlockMotion.wallpaperZoom(unlockProgress.value)
+                } else 1f
+                val zoom = (1f + 0.14f * appProgress.value.coerceIn(0f, 1f)) * unlockZoom
                 scaleX = zoom
                 scaleY = zoom
+                translationX = if (unlockActive.value && unlockWallpaper.value) {
+                    size.width * UnlockMotion.wallpaperSlide(unlockProgress.value)
+                } else 0f
             },
         )
         // UI Lab: darken the wallpaper behind the icons (icons and glass keep their own look).
