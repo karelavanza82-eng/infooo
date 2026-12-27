@@ -164,13 +164,13 @@ half4 main(float2 fragCoord) {
         c += sharpImage.eval((q + float2(r, -r)) * imageScale).rgb;
         c += sharpImage.eval((q + float2(-r, -r)) * imageScale).rgb;
         c /= 6.0;
-        c = mix(c * 0.93 + 0.045, tint.rgb, tint.a);
+        c = mix(c, tint.rgb, tint.a);
         float f = abs(dot(m, lightDir));
         // Garis rambut tipis di sekeliling, sedikit lebih terang di sisi yang kena cahaya.
         float line = exp(-sq((depth - 1.6 * k) / (1.3 * k)));
         float inner = exp(-sq((depth - 5.0 * k) / (2.0 * k)));
         c *= 1.0 - 0.10 * inner;
-        float shine = clamp(rimColor.a * (line * (0.22 + 0.45 * f * f) + 0.06 * e * e), 0.0, 1.0);
+        float shine = clamp(rimColor.a * line * (0.10 + 0.40 * f * f), 0.0, 1.0);
         c = mix(c, float3(1.0, 0.90, 0.92), shine);
         return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
     }

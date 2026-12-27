@@ -272,28 +272,11 @@ class MainActivity : ComponentActivity(), LauncherActions {
         // Back in front because the Hoisly lock screen was unlocked: Home plays the second half of the unlock
         // animation. Otherwise the surface shrinks into the icon, or the icons zoom into place.
         if (com.hoisly.launcher.lockscreen.UnlockHandoff.consume()) {
-            com.hoisly.launcher.lockscreen.UnlockHandoff.owed = false
             vm.pendingUnlock = true
             vm.unlockedHome.tryEmit(Unit)
-        } else if (!playOwedUnlock()) {
-            if (returning && !closing) vm.returnedHome.tryEmit(Unit)
-            // USER_PRESENT bisa datang sesaat setelah onResume: coba sekali lagi.
-            window.decorView.postDelayed({
-                if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) playOwedUnlock()
-            }, 350L)
+        } else if (returning && !closing) {
+            vm.returnedHome.tryEmit(Unit)
         }
-    }
-
-    /** Cadangan: layar sempat mati tapi belum ada animasi unlock (mis. dibuka lewat PIN Android). */
-    private fun playOwedUnlock(): Boolean {
-        val handoff = com.hoisly.launcher.lockscreen.UnlockHandoff
-        val guard = com.hoisly.launcher.lockscreen.HoislyLockGuard
-        if (!handoff.owed || guard.engaged || guard.lockOnTop) return false
-        if (getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) return false
-        handoff.owed = false
-        vm.pendingUnlock = true
-        vm.unlockedHome.tryEmit(Unit)
-        return true
     }
 
     override fun onStart() {
@@ -322,7 +305,6 @@ class MainActivity : ComponentActivity(), LauncherActions {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) playOwedUnlock()
         if (hasFocus && !isFinishing) {
             applyStatusBarVisibility(hidden = vm.editMode.value)
         }

@@ -379,10 +379,7 @@ object UnlockMotion {
         val ms = (LOCK_MS * springFactor(springPercent) / SPRING_BASE_FACTOR).roundToInt().coerceAtLeast(1)
         val ease: androidx.compose.animation.core.Easing = LockEase
         progress.snapTo(0f)
-        // Tetap beranimasi walau penghemat baterai / skala animasi sistem dimatikan.
-        kotlinx.coroutines.withContext(object : androidx.compose.ui.MotionDurationScale {
-            override val scaleFactor: Float get() = 1f
-        }) { progress.animateTo(1f, tween(ms, easing = ease)) }
+        progress.animateTo(1f, tween(ms, easing = ease))
     }
 
     /** Plays the Home half on [progress]: a LINEAR 0 -> 1 over [HOME_TOTAL_S]; each element shapes its own motion from it. */

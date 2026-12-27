@@ -89,7 +89,9 @@ internal fun ClearGlassClock(
                     params.refractionPx = if (!ClockGlassParams.refraction) 0f else if (clear) bevelPx * 1.8f else bevelPx * 0.9f
                     val tint = custom ?: Color(0xFFE8DCFF)
                     params.tintR = tint.red; params.tintG = tint.green; params.tintB = tint.blue
-                    params.tintA = if (!clear) 0.52f else if (custom != null) 0.20f else 0f
+                    // Bening: putih / abu / hitam tidak diberi campuran warna sama sekali; hanya warna yang jelas berwarna.
+                    val colored = maxOf(tint.red, tint.green, tint.blue) - minOf(tint.red, tint.green, tint.blue) > 0.35f
+                    params.tintA = if (!clear) 0.52f else if (custom != null && colored) 0.12f else 0f
                     params.rimStrength = 0.9f // satu garis pantulan tipis
                     params.lightAngle = light.angle
                     val canvas = drawContext.canvas.nativeCanvas

@@ -298,8 +298,19 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                 unlockProgress.snapTo(0f)
                 unlockActive.value = true
             }
-            // Nobody picked the hand-off up (the lock screen closed over another app): release the hold.
-            delay(3_000L)
+            // Ikon tidak boleh tertahan kosong: kalau lockscreen sudah tutup tapi animasi belum mulai, mulai dari sini.
+            var waited = 0
+            while (!UnlockHandoff.lockGone.value && !unlockRunning.value && waited < 1_500) {
+                delay(16L)
+                waited += 16
+            }
+            delay(120L)
+            if (!unlockRunning.value && UnlockHandoff.pending.value) {
+                UnlockHandoff.consume()
+                vm.unlockedHome.tryEmit(Unit)
+            }
+            // Cadangan terakhir: lepaskan tahanan.
+            delay(500L)
             if (!unlockRunning.value) {
                 unlockActive.value = false
                 UnlockHandoff.release()
@@ -313,7 +324,6 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         suspend fun playUnlock(jumpToMainPage: Boolean = true, springPercent: Int = unlockSpringPercent) {
             if (unlockRunning.value) return
             unlockRunning.value = true
-            if (jumpToMainPage) UnlockHandoff.owed = false
             try {
                 if (jumpToMainPage) goToMainPage()
                 unlockProgress.snapTo(0f)
