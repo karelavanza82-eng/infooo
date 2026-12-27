@@ -215,21 +215,24 @@ internal fun LockClockFontColorPanel(
                 }
             }
             // Seperti iOS: kiri = kaca jernih, kanan = buram.
-            if (ClockGlassParams.liquid) {
-                IosSlider(
-                    value = 1f - ClockGlassParams.clarity, valueRange = 0f..1f,
-                    onValueChange = { ClockGlassParams.clarity = 1f - it },
-                    onValueChangeFinished = { ClockGlassParams.save(context) },
-                    onValueChangeCancelled = { ClockGlassParams.save(context) },
-                    color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
-                )
-            }
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
                 listOf(true to "Glass", false to "Solid").forEach { (value, name) ->
                     Box(
                         Modifier.width(120.dp).clip(CircleShape)
                             .background(if (ClockGlassParams.liquid == value) white.copy(alpha = 0.22f) else Color.Transparent)
                             .clickable { ClockGlassParams.liquid = value; ClockGlassParams.save(context) }
+                            .padding(vertical = 9.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(name, color = white, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                }
+            }
+            // Pilihan gaya kaca, hanya muncul kalau Glass dipilih.
+            if (ClockGlassParams.liquid) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
+                listOf(true to "Transparan", false to "Blur").forEach { (value, name) ->
+                    Box(
+                        Modifier.width(120.dp).clip(CircleShape)
+                            .background(if (ClockGlassParams.clear == value) white.copy(alpha = 0.22f) else Color.Transparent)
+                            .clickable { ClockGlassParams.clear = value; ClockGlassParams.save(context) }
                             .padding(vertical = 9.dp),
                         contentAlignment = Alignment.Center,
                     ) { Text(name, color = white, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }

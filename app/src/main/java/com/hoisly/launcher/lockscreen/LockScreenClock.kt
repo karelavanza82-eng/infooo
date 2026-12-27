@@ -936,6 +936,10 @@ internal object ClockGlassParams {
     /** Extra crisp rim line round the digits (0 = none, the look of the reference). */
     var rim by mutableFloatStateOf(0f)
     var refraction by mutableStateOf(true)
+    /** Blur khusus jam kaca (0 = jernih .. 1 = buram penuh), terpisah dari slider blur Hoisly. */
+    var blur by mutableFloatStateOf(0.35f)
+    /** true = kaca bening (Transparan), false = kaca buram (Blur). */
+    var clear by mutableStateOf(true)
     /** Pilihan "Kaca" (bening) atau "Padat". */
     var liquid by mutableStateOf(false)
     private var loaded = false
@@ -948,6 +952,8 @@ internal object ClockGlassParams {
         loaded = true
         val sp = c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         clarity = sp.getFloat("clarity", 0.75f)
+        blur = sp.getFloat("blur", 0.35f)
+        clear = sp.getBoolean("clear", true)
         rim = sp.getFloat("rim", 0f)
         refraction = sp.getBoolean("refraction", true)
         liquid = sp.getBoolean("liquid", false)
@@ -955,7 +961,7 @@ internal object ClockGlassParams {
 
     fun save(c: Context) {
         c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putFloat("clarity", clarity).putFloat("rim", rim).putBoolean("refraction", refraction).putBoolean("liquid", liquid).apply()
+            .putFloat("clarity", clarity).putFloat("blur", blur).putBoolean("clear", clear).putFloat("rim", rim).putBoolean("refraction", refraction).putBoolean("liquid", liquid).apply()
     }
 }
 

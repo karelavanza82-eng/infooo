@@ -6,6 +6,9 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
+import android.os.Build
+import com.hoisly.launcher.ui.glass.LocalGlassLight
+import com.hoisly.launcher.ui.glass.isLiquidGlassReady
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -42,18 +45,62 @@ internal fun ClearGlassClock(
     val fill = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
     val rim = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE } }
     val matrix = remember { Matrix() }
+    // Mekanisme kaca sama dengan Hoisly, nilainya milik jam sendiri.
+    val light = LocalGlassLight.current
+    val params = remember { HoislyGlyphGlass.Params() }
+    val liquidMode = Build.VERSION.SDK_INT >= 33 && isLiquidGlassReady()
+    // [bentuk angka] -> shader kaca; height map hanya dibuat ulang saat bentuk angka berubah.
+    val glassFor = remember { arrayOfNulls<Any>(3) }
     // [glyph, lebar tepi] -> pita tepi; dihitung ulang hanya saat bentuk angka berubah.
     val edge = remember { Path() }
     val edgeFor = remember { arrayOfNulls<Path>(1) }
 
     Box(modifier.onGloballyPositioned { position = it.positionInWindow() + windowOrigin }) {
-        HoislySolidClock(text, Color.White, Modifier.matchParentSize(), fontRes, weight, stretch, paintGlyph = { glyph ->
+        HoislySolidClock(text, Color.White, Modifier.matchParentSize(), fontRes, weight, stretch, paintGlyph = paint@{ glyph ->
             val frost = (1f - ClockGlassParams.clarity).coerceIn(0f, 1f)
             val bevel = 7f * density
             if (edgeFor[0] !== glyph) {
                 edge.reset()
                 Paint().apply { style = Paint.Style.STROKE; strokeWidth = bevel * 2 }.getFillPath(glyph, edge)
                 edgeFor[0] = glyph
+            }
+            if (liquidMode && Build.VERSION.SDK_INT >= 33 && source?.sharp != null && source.body != null) {
+                if (glassFor[0] !== glyph) {
+                    val hm = buildGlassHeight(
+                        android.graphics.Path(glyph), size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1),
+                        0.032f, // selebar setengah goresan angka
+                    )
+                    glassFor[0] = glyph
+                    glassFor[1] = runCatching { HoislyGlyphGlass(hm) }.getOrNull()
+                    glassFor[2] = hm.bevel
+                }
+                val glass = glassFor[1] as HoislyGlyphGlass?
+                if (glass != null) {
+                    val bevelPx = glassFor[2] as Float
+                    val clear = ClockGlassParams.clear
+                    params.style = if (clear) 1 else 2
+                    params.origin = position
+                    val tint = custom ?: Color(0xFFE8DCFF)
+                    params.tintR = tint.red; params.tintG = tint.green; params.tintB = tint.blue; params.tintA = 0.52f
+                    params.lightAngle = light.angle
+                    if (clear) {
+                        // Bayangan lembut di luar angka supaya terasa timbul dari wallpaper yang sama.
+                        val canvas = drawContext.canvas.nativeCanvas
+                        fill.shader = null
+                        fill.color = android.graphics.Color.argb(87, 0, 0, 0)
+                        fill.maskFilter = android.graphics.BlurMaskFilter(bevelPx * 0.55f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+                        canvas.save()
+                        canvas.translate(bevelPx * 0.25f, bevelPx * 0.45f)
+                        canvas.drawPath(glyph, fill)
+                        canvas.restore()
+                        fill.maskFilter = null
+                    }
+                    drawContext.canvas.nativeCanvas.save()
+                    drawContext.canvas.nativeCanvas.clipPath(glyph)
+                    glass.draw(this, source, params)
+                    drawContext.canvas.nativeCanvas.restore()
+                    return@paint
+                }
             }
             drawIntoCanvas { c ->
                 val canvas = c.nativeCanvas

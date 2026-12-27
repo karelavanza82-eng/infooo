@@ -52,6 +52,8 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         var rimStrength: Float = 1f,
         var lightAngle: Float = 0f,
         var ios: Boolean = false,
+        /** 1 = kaca bening tebal, 2 = kaca buram pastel. */
+        var style: Int = 0,
     )
 
     /** Menggambar kaca di seluruh kotak; panggil di dalam aaClip supaya hanya digit yang terlihat. false = tidak bisa digambar. */
@@ -67,6 +69,7 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
             boundBody = body
         }
         shader.setFloatUniform("imageScale", 1f / source.sharpDownscale)
+        shader.setFloatUniform("style", p.style.toFloat())
         shader.setFloatUniform("iosK", if (p.ios) 1f else 0f)
         shader.setFloatUniform("frost", 9f * scope.density)
         shader.setFloatUniform("blurStrength", p.blur.coerceIn(0f, 1f))
@@ -78,9 +81,9 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         with(scope) {
             shader.setFloatUniform(
                 "specular",
-                // Clock digits: wider rim, less ambient (not every edge lit), steeper falloff (reflection only where the light hits, spaced).
-                LiquidGlassTokens.HighlightWidth.toPx() * 1.4f, 0.45f,
-                0.20f, LiquidGlassTokens.SpecularFalloff,
+                // Sama dengan LiquidGlassShader.setConstants (kartu notifikasi).
+                LiquidGlassTokens.HighlightWidth.toPx(), LiquidGlassTokens.ReflexRatio,
+                LiquidGlassTokens.HighlightAmbient, LiquidGlassTokens.SpecularFalloff,
             )
         }
         shader.setFloatUniform("origin", p.origin.x, p.origin.y)
@@ -110,6 +113,7 @@ uniform shader heightMap;
 uniform float imageScale;
 uniform float blurStrength;
 uniform float iosK;
+uniform float style;       // 0 = lama, 1 = Transparan, 2 = Blur
 uniform float frost;          // extra frost radius, screen px
 uniform float4 optics;       // aberration, edge clarity, saturation, bevel glow ratio
 uniform float4 specular;     // rim width px, reflex ratio, ambient share, falloff
@@ -120,6 +124,7 @@ uniform float4 tint;
 uniform float4 rimColor;
 uniform float2 lightDir;
 
+float sq(float x) { return x * x; }
 float heightAt(float2 p) { return heightMap.eval(p).a; }
 
 half4 main(float2 fragCoord) {
@@ -138,6 +143,48 @@ half4 main(float2 fragCoord) {
     if (len > 0.0005) { n = -slope / len; }          // outward normal of the digit edge
 
     float2 w = origin + fragCoord;
+    if (style > 0.5) {
+        float k = lens.x / 16.0;                 // skala terhadap rancangan (bevel 16 px)
+        float e = 1.0 - clamp(depth / lens.x, 0.0, 1.0);
+        float d = depth / k;
+        float facing0 = dot(n, lightDir);
+        float3 c3;
+        if (style < 1.5) {
+            // Arah pembiasan diambil dari tetangga yang lebih jauh supaya garisnya mengalir, tidak bergerigi.
+            float2 g = float2(0.0, 0.0);
+            for (int j = 1; j <= 3; j++) {
+                float o = float(j) * 3.0 * k;
+                g += float2(
+                    heightAt(fragCoord + float2(o, 0.0)) - heightAt(fragCoord - float2(o, 0.0)),
+                    heightAt(fragCoord + float2(0.0, o)) - heightAt(fragCoord - float2(0.0, o)));
+            }
+            float2 ns = -g / (length(g) + 0.15);
+            float facing1 = dot(ns, lightDir);
+            // Nol tepat di garis tepi, jadi garis wallpaper di luar dan di dalam angka tetap menyambung.
+            float bend0 = 7.0 * (d / 4.5) * exp(1.0 - d / 4.5) * k;
+            c3 = float3(
+                sharpImage.eval((w - ns * bend0 * 0.92) * imageScale).r,
+                sharpImage.eval((w - ns * bend0) * imageScale).g,
+                sharpImage.eval((w - ns * bend0 * 1.08) * imageScale).b);
+            float lip = exp(-sq((d - 2.5) / 2.6));
+            float shine = lip * pow(max(facing1, 0.0), 1.5) * 0.75 + exp(-sq(d - 1.0)) * 0.14;
+            c3 += clamp(shine, 0.0, 1.0) * (1.0 - c3);
+            c3 *= 1.0 - 0.45 * lip * max(-facing1, 0.0);
+            c3 += (1.0 - c3) * 0.04;
+        } else {
+            float2 q = w - n * (16.0 * e * e * k);
+            float3 sum = bodyImage.eval(q * imageScale).rgb;
+            for (int i = 0; i < 16; i++) {
+                float a = float(i) * 2.39996;
+                float r = sqrt((float(i) + 0.5) / 16.0) * 26.0 * k;
+                sum += bodyImage.eval((q + float2(cos(a), sin(a)) * r) * imageScale).rgb;
+            }
+            c3 = mix(sum / 17.0, tint.rgb, tint.a);
+            float shine = exp(-sq((d - 1.2) / 1.4)) * (0.15 + 0.5 * pow(max(facing0, 0.0), 2.0));
+            c3 += shine * (1.0 - c3);
+        }
+        return half4(half3(clamp(c3, 0.0, 1.0)), 1.0);
+    }
     float inv = 1.0 - clamp(depth / lens.x, 0.0, 1.0);
     float bend = 1.0 - sqrt(max(1.0 - inv * inv, 0.0));
     w -= n * (bend * lens.y);
