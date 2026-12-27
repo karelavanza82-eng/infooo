@@ -92,6 +92,9 @@ object AppSnapshotStore {
 
     @Synchronized fun forgetAll() { perApp.clear() }
 
+    /** Membuang gambar aplikasi yang tidak ada di [packages] (sudah digeser dari recent). */
+    @Synchronized fun retainOnly(packages: Set<String>) { perApp.keys.retainAll(packages) }
+
     /**
      * `false` for a picture that is (nearly) one flat colour or almost pure black: that is an app that is still starting
      * (black window before its first frame) or a blank page, never the app's real content. Such a picture must not become

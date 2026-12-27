@@ -3,6 +3,7 @@ package com.hoisly.launcher
 import com.hoisly.launcher.ui.theme.Motion
 import kotlinx.coroutines.Job
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import android.Manifest
@@ -246,7 +247,6 @@ class MainActivity : ComponentActivity(), LauncherActions {
         if (com.hoisly.launcher.lockscreen.HoislyLockGuard.engaged) {
             com.hoisly.launcher.lockscreen.HoislyLockGuard.bounce(this)
         }
-        com.hoisly.launcher.controlcenter.A11yKeeper.ensure(this)
         applyStatusBarVisibility(hidden = vm.editMode.value)
         // Android 12: the language was changed in settings while the home screen was paused.
         if (AppLanguage.isStale(this)) {
@@ -254,8 +254,18 @@ class MainActivity : ComponentActivity(), LauncherActions {
             return
         }
         // Cheap when nothing changed; also picks up a freshly granted file access permission.
-        vm.refreshWallpaper()
-        vm.refreshWidgets()
+        // Saat baru unlock, pekerjaan ini ditunda sampai spring selesai (paling lama 3 detik).
+        lifecycleScope.launch {
+            var waited = 0
+            while (com.hoisly.launcher.lockscreen.UnlockHandoff.pending.value && waited < 3_000) {
+                delay(50L)
+                waited += 50
+            }
+            com.hoisly.launcher.controlcenter.A11yKeeper.ensure(this@MainActivity)
+            vm.refreshWallpaper()
+            vm.refreshWidgets()
+            prefetchRecentPictures()
+        }
         if (homeIntents.resume()) vm.returnToHome.tryEmit(Unit)
         var closing = false
         var returning = false
@@ -277,6 +287,43 @@ class MainActivity : ComponentActivity(), LauncherActions {
         } else if (returning && !closing) {
             vm.returnedHome.tryEmit(Unit)
         }
+    }
+
+    private var snapshotJob: Job? = null
+
+    /**
+     * Saat Home santai, ambil gambar terakhir aplikasi yang masih ada di recent (lewat Shizuku), supaya kartu
+     * animasi buka aplikasi langsung menampilkan isinya. Tanpa Shizuku tidak melakukan apa-apa.
+     */
+    private fun prefetchRecentPictures() {
+        snapshotJob?.cancel()
+        snapshotJob = lifecycleScope.launch {
+            // Tunggu animasi tutup / spring unlock selesai dulu.
+            delay(SNAPSHOT_PREFETCH_DELAY_MS)
+            val store = com.hoisly.launcher.ui.home.AppSnapshotStore
+            val tasks = com.hoisly.launcher.controlcenter.RecentTasks.load(this@MainActivity) ?: return@launch
+            // Daftar dibatasi 12: hanya buang yang lain kalau daftarnya pasti lengkap.
+            if (tasks.size < 12) store.retainOnly(tasks.mapTo(HashSet()) { it.packageName })
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                tasks.distinctBy { it.packageName }.forEach { task ->
+                    val shot = task.snapshot ?: return@forEach
+                    runCatching {
+                        val soft = shot.asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false) ?: return@runCatching
+                        val picture = soft.asImageBitmap()
+                        // Gambar hitam/polos (aplikasi aman atau belum tergambar) tidak dipakai.
+                        // Hasil beresolusi rendah tidak menimpa gambar yang sudah ada.
+                        if (store.isUsable(picture) && (!store.hasFor(task.packageName) || soft.width >= resources.displayMetrics.widthPixels / 2)) {
+                            store.putFor(task.packageName, picture)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onPause() {
+        snapshotJob?.cancel()
+        super.onPause()
     }
 
     override fun onStart() {
@@ -778,6 +825,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
         const val KEY_PENDING_PHOTO = "pending_photo_widget"
         /** An opened app that left Home in front for this long is treated as not started, so a new tap animates at once. */
         private const val STALE_OPEN_MS = 1500L
+        private const val SNAPSHOT_PREFETCH_DELAY_MS = 800L
         /** The opening card moves this long before the app is started, so a cold start cannot freeze its first frames. */
         private const val CARD_HEAD_START_MS = 30L
         /** Time for Home to repaint without the tapped icon before its picture is taken (about 1-2 frames). */

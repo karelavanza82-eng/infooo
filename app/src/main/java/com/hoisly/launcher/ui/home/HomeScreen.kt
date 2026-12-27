@@ -108,6 +108,9 @@ interface LauncherActions {
     fun addAppWidget(info: AppWidgetProviderInfo, target: WidgetTarget)
 }
 
+/** Jumlah frame jeda setelah Home RESUMED sebelum spring unlock mulai. Naikkan bila awalnya masih patah. */
+private const val UNLOCK_SETTLE_FRAMES = 2
+
 /**
  * Root of the launcher UI: swipeable pages, the page pill, the glass dock, and the layers
  * above them (edit bar, open folder, long-press menu, the icon being dragged).
@@ -332,6 +335,19 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                 unlockActive.value = true
                 // Buka kunci tanpa lock screen Hoisly: mulai dari posisi samping penuh. Kalau sudah jalan, diabaikan.
                 if (jumpToMainPage && !WallGlide.committed) { WallGlide.dragging(0f, 0f); WallGlide.commit() }
+                // Setelah unlock: tunggu perpindahan Activity selesai (Home RESUMED) lalu beberapa frame, supaya
+                // frame awal spring tidak bertabrakan dengan penutupan lockscreen. unlockRunning sudah true,
+                // jadi pemicu lain (onResume, cadangan 120 ms) tidak bisa memulai spring lebih dulu.
+                // Selama menunggu, ikon sudah digambar nyaris transparan (lihat UnlockMotion.elementFx).
+                if (jumpToMainPage) {
+                    val owner = homeContext as? androidx.lifecycle.LifecycleOwner
+                    var waited = 0
+                    while (owner != null && !owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && waited < 500) {
+                        delay(16L)
+                        waited += 16
+                    }
+                    repeat(UNLOCK_SETTLE_FRAMES) { androidx.compose.runtime.withFrameNanos { } }
+                }
                 UnlockMotion.playHome(unlockProgress, springPercent)
             } finally {
                 unlockActive.value = false

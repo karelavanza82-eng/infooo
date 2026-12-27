@@ -340,7 +340,8 @@ object UnlockMotion {
             // Opaque from the first visible frame (progress > 0). The reference shows the two or four big blurred icons in
             // the middle at full opacity; the old 50 ms fade made that frame faint or let it be skipped. Progress 0 itself
             // stays invisible: that is the hand-off state while the translucent lock screen is still on top.
-            alpha = if (progress > 0f) 1f else 0f,
+            // 0.004 (bukan 0): tidak terlihat, tetapi ikon tetap digambar lebih awal sebelum spring mulai.
+            alpha = if (progress > 0f) 1f else 0.004f,
             blurDp = HOME_BLUR_DP * smoother((scale - 1f) / 1.8f) * startBlurFactor(scale),
         )
     }
