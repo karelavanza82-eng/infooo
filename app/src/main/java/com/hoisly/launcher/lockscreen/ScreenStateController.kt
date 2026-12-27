@@ -147,6 +147,7 @@ object ScreenStateController {
             }
             Intent.ACTION_SCREEN_OFF -> {
                 cancelRecheck()
+                UnlockHandoff.owed = true
                 LockScreenPreferences.sessionActive = false
                 HoislyLockGuard.release()
                 // Decode the wallpaper now so the first frame after SCREEN_ON is not a black window.

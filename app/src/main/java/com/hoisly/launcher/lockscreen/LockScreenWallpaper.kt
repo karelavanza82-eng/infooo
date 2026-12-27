@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
  * the same number (GlassSource.sharpDownscale), otherwise it reads the bitmap with screen coordinates and
  * runs off its edge, which shows up as stretched green stripes.
  */
-const val LOCK_WALLPAPER_DOWNSCALE = 2
+const val LOCK_WALLPAPER_DOWNSCALE = 1 // resolusi layar penuh supaya kaca tajam (HD)
 
 object LockWallpaperCache {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

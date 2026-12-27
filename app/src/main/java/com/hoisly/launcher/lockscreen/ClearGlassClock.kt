@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.dp
 import com.hoisly.launcher.ui.glass.LocalGlassSource
 import com.hoisly.launcher.ui.glass.LocalGlassWindowOrigin
 
@@ -43,6 +44,7 @@ internal fun ClearGlassClock(
     var position by remember { mutableStateOf(Offset.Zero) }
     val bitmapPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     val fill = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+    val mask = remember { Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) } }
     val rim = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE } }
     val matrix = remember { Matrix() }
     // Mekanisme kaca sama dengan Hoisly, nilainya milik jam sendiri.
@@ -65,40 +67,39 @@ internal fun ClearGlassClock(
                 edgeFor[0] = glyph
             }
             if (liquidMode && Build.VERSION.SDK_INT >= 33 && source?.sharp != null && source.body != null) {
-                if (glassFor[0] !== glyph) {
+                val clear = ClockGlassParams.clear
+                val key = glyph to clear
+                if (glassFor[0] != key) {
+                    // Transparan: bevel bulat selebar setengah goresan angka. Blur: selebar setengah goresan angka.
+                    val frac = if (clear) 0.036f else 0.032f
                     val hm = buildGlassHeight(
-                        android.graphics.Path(glyph), size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1),
-                        0.032f, // selebar setengah goresan angka
+                        android.graphics.Path(glyph), size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1), frac,
                     )
-                    glassFor[0] = glyph
+                    glassFor[0] = key
                     glassFor[1] = runCatching { HoislyGlyphGlass(hm) }.getOrNull()
                     glassFor[2] = hm.bevel
                 }
                 val glass = glassFor[1] as HoislyGlyphGlass?
                 if (glass != null) {
                     val bevelPx = glassFor[2] as Float
-                    val clear = ClockGlassParams.clear
                     params.style = if (clear) 1 else 2
+                    params.ios = false
+                    params.blur = 0f // Transparan: wallpaper tetap tajam
                     params.origin = position
+                    params.refractionPx = if (!ClockGlassParams.refraction) 0f else if (clear) bevelPx * 1.8f else bevelPx * 0.9f
                     val tint = custom ?: Color(0xFFE8DCFF)
-                    params.tintR = tint.red; params.tintG = tint.green; params.tintB = tint.blue; params.tintA = 0.52f
+                    params.tintR = tint.red; params.tintG = tint.green; params.tintB = tint.blue
+                    params.tintA = if (!clear) 0.52f else if (custom != null) 0.20f else 0f
+                    params.rimStrength = 0.9f // satu garis pantulan tipis
                     params.lightAngle = light.angle
-                    if (clear) {
-                        // Bayangan lembut di luar angka supaya terasa timbul dari wallpaper yang sama.
-                        val canvas = drawContext.canvas.nativeCanvas
-                        fill.shader = null
-                        fill.color = android.graphics.Color.argb(87, 0, 0, 0)
-                        fill.maskFilter = android.graphics.BlurMaskFilter(bevelPx * 0.55f, android.graphics.BlurMaskFilter.Blur.NORMAL)
-                        canvas.save()
-                        canvas.translate(bevelPx * 0.25f, bevelPx * 0.45f)
-                        canvas.drawPath(glyph, fill)
-                        canvas.restore()
-                        fill.maskFilter = null
-                    }
-                    drawContext.canvas.nativeCanvas.save()
-                    drawContext.canvas.nativeCanvas.clipPath(glyph)
+                    val canvas = drawContext.canvas.nativeCanvas
+                    canvas.saveLayer(0f, 0f, size.width, size.height, null)
                     glass.draw(this, source, params)
-                    drawContext.canvas.nativeCanvas.restore()
+                    canvas.saveLayer(0f, 0f, size.width, size.height, mask)
+                    fill.color = android.graphics.Color.WHITE
+                    canvas.drawPath(glyph, fill)
+                    canvas.restore()
+                    canvas.restore()
                     return@paint
                 }
             }

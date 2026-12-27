@@ -664,12 +664,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             LaunchedEffect(showPinGate) { if (showPinGate) pinReturning = false else pinLeaving = false }
             val pinAway = animateFloatAsState(
                 if (showPinGate && !pinLeaving) 1f else 0f,
-                tween(if (pinReturning) 240 else 380, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                // Masuk PIN: langsung melaju lalu melambat, menyambung gerakan jari (tidak berhenti dulu).
+                tween(if (pinReturning) 240 else 300, easing = if (pinReturning) androidx.compose.animation.core.FastOutSlowInEasing else androidx.compose.animation.core.LinearOutSlowInEasing),
                 label = "pin-away",
             )
             val behindPin = wallpaper
             val blurredPin by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, behindPin) {
-                value = behindPin?.let { withContext(Dispatchers.Default) { blurForGlass(it) } }
+                value = behindPin?.let { withContext(Dispatchers.Default) { blurForGlass(it, 360) } }
             }
             val pinBackdrop by remember { derivedStateOf { pinAway.value > 0.001f } }
             if ((showPinGate || pinBackdrop) && behindPin != null) {
@@ -683,7 +684,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     )
                 }
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = pinAway.value }.background(Color.Black.copy(alpha = .18f)))
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = pinAway.value }.background(Color.Black.copy(alpha = .12f)))
             }
             val lockVisible by remember { derivedStateOf { !showPinGate || pinAway.value < 0.999f } }
             if (lockVisible) {

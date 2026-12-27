@@ -614,9 +614,9 @@ class StatusBarView(context: Context) : View(context) {
         val h = height.coerceAtLeast(1).toFloat()
         val fade = (1f - lockLiftPx / (h * 2.5f)).coerceIn(0f, 1f) * (1f - lockExit).coerceIn(0f, 1f)
         if (fade <= 0.01f) return
-        val stripW = (r - l) * 0.66f
+        val stripW = (r - l) * 0.93f
         val cx = (l + r) / 2f
-        val th = 2f * density
+        val th = 2.4f * density
         val y = h - 3f * density - lockLiftPx
         stripPaint.color = STRIP_SILVER
         stripPaint.alpha = (235f * fade).toInt().coerceIn(0, 255)

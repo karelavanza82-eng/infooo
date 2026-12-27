@@ -71,9 +71,8 @@ fun Modifier.wallpaperGlass(
 )
 
 /** Small, heavily blurred copy of [source] for [wallpaperGlass]. Call off the main thread. */
-fun blurForGlass(source: ImageBitmap): ImageBitmap? = runCatching {
+fun blurForGlass(source: ImageBitmap, targetW: Int = 140): ImageBitmap? = runCatching {
     val src = source.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
-    val targetW = 140
     val targetH = (src.height * targetW / src.width.toFloat()).roundToInt().coerceAtLeast(1)
     val small = Bitmap.createScaledBitmap(src, targetW, targetH, true).copy(Bitmap.Config.ARGB_8888, true)
     val w = small.width

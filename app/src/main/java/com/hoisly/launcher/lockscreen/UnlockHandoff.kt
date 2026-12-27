@@ -17,6 +17,9 @@ object UnlockHandoff {
 
     @Volatile private var armedAt = NOT_ARMED
 
+    /** True sejak layar mati sampai Home benar-benar memutar animasi unlock. Tanpa batas waktu. */
+    @Volatile var owed = false
+
     /**
      * True from [arm] until Home's half has finished (or the hand-off was dropped). Home watches it to put its icons
      * into the start state while the translucent lock screen is still on top, so nothing flashes at the hand-over.

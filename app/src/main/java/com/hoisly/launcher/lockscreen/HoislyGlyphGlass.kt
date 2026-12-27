@@ -52,7 +52,7 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         var rimStrength: Float = 1f,
         var lightAngle: Float = 0f,
         var ios: Boolean = false,
-        /** 1 = kaca bening tebal, 2 = kaca buram pastel. */
+        /** 0 = lama, 1 = kaca bening tebal ala iOS, 2 = kaca buram pastel. */
         var style: Int = 0,
     )
 
@@ -88,7 +88,8 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         }
         shader.setFloatUniform("origin", p.origin.x, p.origin.y)
         shader.setFloatUniform("lens", hm.bevel, p.refractionPx)
-        shader.setFloatUniform("slopeStep", LiquidClock.SLOPE_STEP)
+        // Jarak sampel lebih lebar: arah tepi halus, garis bias tidak bergerigi.
+        shader.setFloatUniform("slopeStep", LiquidClock.SLOPE_STEP * 2.5f)
         shader.setFloatUniform("tint", p.tintR, p.tintG, p.tintB, p.tintA)
         shader.setFloatUniform("rimColor", 1f, 1f, 1f, p.rimStrength)
         val angle = LIGHT_BASE + p.lightAngle
@@ -113,7 +114,7 @@ uniform shader heightMap;
 uniform float imageScale;
 uniform float blurStrength;
 uniform float iosK;
-uniform float style;       // 0 = lama, 1 = Transparan, 2 = Blur
+uniform float style;       // 0 = lama, 1 = Transparan (iOS), 2 = Blur
 uniform float frost;          // extra frost radius, screen px
 uniform float4 optics;       // aberration, edge clarity, saturation, bevel glow ratio
 uniform float4 specular;     // rim width px, reflex ratio, ambient share, falloff
@@ -143,46 +144,52 @@ half4 main(float2 fragCoord) {
     if (len > 0.0005) { n = -slope / len; }          // outward normal of the digit edge
 
     float2 w = origin + fragCoord;
-    if (style > 0.5) {
+    if (style > 0.5 && style < 1.5) {
+        // Ditiru dari foto iOS: batang kaca bening, bias lembut, garis pantulan sehalus rambut, tanpa bayangan.
+        float e = 1.0 - clamp(depth / lens.x, 0.0, 1.0);
+        float k = lens.x / 32.0;
+        // Arah tepi diambil dengan jarak lebih lebar supaya bias tidak bergerigi.
+        float st = slopeStep * 2.5;
+        float2 g = float2(
+            heightAt(fragCoord + float2(st, 0.0)) - heightAt(fragCoord - float2(st, 0.0)),
+            heightAt(fragCoord + float2(0.0, st)) - heightAt(fragCoord - float2(0.0, st)));
+        float gl = length(g);
+        float2 m = gl > 0.0005 ? -g / gl : float2(0.0, 0.0);
+        float sure = smoothstep(0.0, 0.8 * st / lens.x, gl);
+        float2 q = w - m * (lens.y * pow(e, 1.3) * sure);
+        float r = 2.5 * k;
+        float3 c = sharpImage.eval(q * imageScale).rgb * 2.0;
+        c += sharpImage.eval((q + float2(r, r)) * imageScale).rgb;
+        c += sharpImage.eval((q + float2(-r, r)) * imageScale).rgb;
+        c += sharpImage.eval((q + float2(r, -r)) * imageScale).rgb;
+        c += sharpImage.eval((q + float2(-r, -r)) * imageScale).rgb;
+        c /= 6.0;
+        c = mix(c * 0.93 + 0.045, tint.rgb, tint.a);
+        float f = abs(dot(m, lightDir));
+        // Garis rambut tipis di sekeliling, sedikit lebih terang di sisi yang kena cahaya.
+        float line = exp(-sq((depth - 1.6 * k) / (1.3 * k)));
+        float inner = exp(-sq((depth - 5.0 * k) / (2.0 * k)));
+        c *= 1.0 - 0.10 * inner;
+        float shine = clamp(rimColor.a * (line * (0.22 + 0.45 * f * f) + 0.06 * e * e), 0.0, 1.0);
+        c = mix(c, float3(1.0, 0.90, 0.92), shine);
+        return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
+    }
+    if (style > 1.5) {
         float k = lens.x / 16.0;                 // skala terhadap rancangan (bevel 16 px)
         float e = 1.0 - clamp(depth / lens.x, 0.0, 1.0);
         float d = depth / k;
         float facing0 = dot(n, lightDir);
         float3 c3;
-        if (style < 1.5) {
-            // Arah pembiasan diambil dari tetangga yang lebih jauh supaya garisnya mengalir, tidak bergerigi.
-            float2 g = float2(0.0, 0.0);
-            for (int j = 1; j <= 3; j++) {
-                float o = float(j) * 3.0 * k;
-                g += float2(
-                    heightAt(fragCoord + float2(o, 0.0)) - heightAt(fragCoord - float2(o, 0.0)),
-                    heightAt(fragCoord + float2(0.0, o)) - heightAt(fragCoord - float2(0.0, o)));
-            }
-            float2 ns = -g / (length(g) + 0.15);
-            float facing1 = dot(ns, lightDir);
-            // Nol tepat di garis tepi, jadi garis wallpaper di luar dan di dalam angka tetap menyambung.
-            float bend0 = 7.0 * (d / 4.5) * exp(1.0 - d / 4.5) * k;
-            c3 = float3(
-                sharpImage.eval((w - ns * bend0 * 0.92) * imageScale).r,
-                sharpImage.eval((w - ns * bend0) * imageScale).g,
-                sharpImage.eval((w - ns * bend0 * 1.08) * imageScale).b);
-            float lip = exp(-sq((d - 2.5) / 2.6));
-            float shine = lip * pow(max(facing1, 0.0), 1.5) * 0.75 + exp(-sq(d - 1.0)) * 0.14;
-            c3 += clamp(shine, 0.0, 1.0) * (1.0 - c3);
-            c3 *= 1.0 - 0.45 * lip * max(-facing1, 0.0);
-            c3 += (1.0 - c3) * 0.04;
-        } else {
-            float2 q = w - n * (16.0 * e * e * k);
-            float3 sum = bodyImage.eval(q * imageScale).rgb;
-            for (int i = 0; i < 16; i++) {
-                float a = float(i) * 2.39996;
-                float r = sqrt((float(i) + 0.5) / 16.0) * 26.0 * k;
-                sum += bodyImage.eval((q + float2(cos(a), sin(a)) * r) * imageScale).rgb;
-            }
-            c3 = mix(sum / 17.0, tint.rgb, tint.a);
-            float shine = exp(-sq((d - 1.2) / 1.4)) * (0.15 + 0.5 * pow(max(facing0, 0.0), 2.0));
-            c3 += shine * (1.0 - c3);
+        float2 q = w - n * (16.0 * e * e * k);
+        float3 sum = bodyImage.eval(q * imageScale).rgb;
+        for (int i = 0; i < 16; i++) {
+            float a = float(i) * 2.39996;
+            float r = sqrt((float(i) + 0.5) / 16.0) * 26.0 * k;
+            sum += bodyImage.eval((q + float2(cos(a), sin(a)) * r) * imageScale).rgb;
         }
+        c3 = mix(sum / 17.0, tint.rgb, tint.a);
+        float shine = exp(-sq((d - 1.2) / 1.4)) * (0.15 + 0.5 * pow(max(facing0, 0.0), 2.0));
+        c3 += shine * (1.0 - c3);
         return half4(half3(clamp(c3, 0.0, 1.0)), 1.0);
     }
     float inv = 1.0 - clamp(depth / lens.x, 0.0, 1.0);

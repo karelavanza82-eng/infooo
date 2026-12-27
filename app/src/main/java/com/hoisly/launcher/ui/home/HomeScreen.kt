@@ -313,6 +313,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         suspend fun playUnlock(jumpToMainPage: Boolean = true, springPercent: Int = unlockSpringPercent) {
             if (unlockRunning.value) return
             unlockRunning.value = true
+            if (jumpToMainPage) UnlockHandoff.owed = false
             try {
                 if (jumpToMainPage) goToMainPage()
                 unlockProgress.snapTo(0f)
