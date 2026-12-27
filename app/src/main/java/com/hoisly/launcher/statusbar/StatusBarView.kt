@@ -117,14 +117,17 @@ class StatusBarView(context: Context) : View(context) {
         val span = capsuleSpan
         val x = screenOrigin[0]
         val now = android.os.SystemClock.uptimeMillis()
-        val hit = span != null && x + right > span.first && x + left < span.second
+        // Jarak awal 10dp: ikon sudah hilang sebelum island yang sedang melar menyentuhnya.
+        val lead = 10f * resources.displayMetrics.density
+        val hit = span != null && x + right > span.first - lead && x + left < span.second + lead
         if (hit) coveredAt[key] = now
         // Muncul lagi hanya setelah island benar-benar tenang, supaya tidak kedip saat pindah halaman.
         val recent = now - (coveredAt[key] ?: -1000L) < 220L
         if (recent && !hit) postInvalidateOnAnimation()
         val target = if (hit || recent) 0f else 1f
         var shown = iconShown[key] ?: target
-        shown += (target - shown) * fadeStep
+        // Hilang seketika (tanpa pudar); hanya muncul kembali yang dibuat halus.
+        shown = if (target == 0f) 0f else shown + (target - shown) * fadeStep
         if (abs(target - shown) < 0.02f) shown = target else postInvalidateOnAnimation()
         iconShown[key] = shown
         if (shown <= 0f) return

@@ -310,12 +310,11 @@ private fun MediaLyrics(m: MediaInfo, s: IslandSettings, lyrics: Lyrics?, clock:
     val lines = lyrics?.takeIf { it.key == m.key && s.lyricsEnabled && it.lines.isNotEmpty() }
     val status by IslandBus.lyricsStatus.collectAsState()
     if (lines != null) {
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(6.dp))
         KaraokeLine(lines, m.positionAt(clock.value), s, m.playing, m.durationMs)
-    } else if (s.lyricsEnabled && status?.first == m.key) {
-        Spacer(Modifier.height(12.dp))
-        Text(if (status?.second == LyricsStatus.LOADING) tr("Ищу текст песни…", "Looking for lyrics…") else tr("Текст песни не найден", "No lyrics found"),
-            color = Color.White.copy(alpha = 0.35f), fontSize = 13.sp)
+    } else if (s.lyricsEnabled && status?.first == m.key && status?.second == LyricsStatus.LOADING) {
+        Spacer(Modifier.height(6.dp))
+        Text(tr("Ищу текст песни…", "Looking for lyrics…"), color = Color.White.copy(alpha = 0.35f), fontSize = 13.sp)
     }
 }
 
@@ -323,7 +322,7 @@ private fun MediaLyrics(m: MediaInfo, s: IslandSettings, lyrics: Lyrics?, clock:
 private fun MediaSeek(m: MediaInfo, clock: State<Long>) {
     val pos = m.positionAt(rememberNow(1_000, active = m.playing))
     // Время по краям полосы, как на iPhone и в ролике
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(6.dp))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(formatDuration(pos), color = Tints.Gray, fontSize = 11.sp, style = Digits.copy(fontWeight = FontWeight.Normal.island),
             maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 34.dp))
@@ -370,12 +369,8 @@ private fun MediaControls(like: PlayerAction?, dislike: PlayerAction?, playing: 
                 RoundButton(Ios.forward, size = if (narrow) 36.dp else 44.dp, bg = Color.Transparent, iconScale = 0.636f) { Controls.next() }
             }
         }
-        if (narrow) Column(Modifier.fillMaxWidth()) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { transport() }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                ratings(); Spacer(Modifier.weight(1f)); output()
-            }
-        } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // Satu baris saja (juga di layar sempit) supaya kartu musik lebih pendek; lebarnya tetap.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { ratings() }
             transport()
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { output() }

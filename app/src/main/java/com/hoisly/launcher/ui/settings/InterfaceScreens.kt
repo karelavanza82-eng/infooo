@@ -239,7 +239,7 @@ private val GlassMode.labelRes: Int
  */
 @Composable
 private fun GlassPreview(apps: List<AppInfo>, style: GlassStyle, blur: Boolean, wallpaper: ImageBitmap?) {
-    val source = LocalGlassSource.current
+    val source = LocalGlassSource.current ?: com.hoisly.launcher.controlcenter.rememberGlassSource()
     var origin by remember { mutableStateOf(Offset.Zero) }
     CompositionLocalProvider(
         LocalGlassStyle provides style,
