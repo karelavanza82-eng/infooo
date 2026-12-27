@@ -67,6 +67,7 @@ import com.hoisly.launcher.ui.library.AppLibraryPage
 import com.hoisly.launcher.ui.theme.Motion
 import androidx.compose.runtime.snapshotFlow
 import com.hoisly.launcher.lockscreen.UnlockHandoff
+import com.hoisly.launcher.lockscreen.WallGlide
 import com.hoisly.launcher.lockscreen.LockScreenPreferences
 import com.hoisly.launcher.lockscreen.NotificationCenterGuide
 import com.hoisly.launcher.lockscreen.NotificationCenterBridge
@@ -267,8 +268,6 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     // are read only in layer / draw blocks, so the animation never recomposes the home screen.
     val unlockActive = remember { mutableStateOf(false) }
     val unlockProgress = remember { Animatable(0f) }
-    // Zoom wallpaper hanya untuk buka kunci, bukan saat Notification Center ditutup.
-    val unlockWallpaper = remember { mutableStateOf(false) }
     // Passed down as a lambda and read only inside graphicsLayer blocks. Passing `unlockProgress.value` (a Float)
     // made the whole Home page (every icon and widget) recompose on every frame of the unlock, which is what
     // made it stutter.
@@ -298,7 +297,6 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
             if (!unlockRunning.value) {
                 goToMainPage()
                 unlockProgress.snapTo(0f)
-                unlockWallpaper.value = true
                 unlockActive.value = true
             }
             // Ikon tidak boleh tertahan kosong: kalau lockscreen sudah tutup tapi animasi belum mulai, mulai dari sini.
@@ -324,19 +322,22 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     LaunchedEffect(vm) {
         // Create the blur effects the unlock needs now (idle), not during its first, heaviest frames.
         UnlockMotion.prewarmBlur()
+        WallGlide.load(homeContext)
         suspend fun playUnlock(jumpToMainPage: Boolean = true, springPercent: Int = unlockSpringPercent) {
             if (unlockRunning.value) return
             unlockRunning.value = true
             try {
                 if (jumpToMainPage) goToMainPage()
                 unlockProgress.snapTo(0f)
-                unlockWallpaper.value = jumpToMainPage
                 unlockActive.value = true
+                // Buka kunci tanpa lock screen Hoisly: mulai dari posisi samping penuh. Kalau sudah jalan, diabaikan.
+                if (jumpToMainPage && !WallGlide.committed) { WallGlide.dragging(0f, 0f); WallGlide.commit() }
                 UnlockMotion.playHome(unlockProgress, springPercent)
             } finally {
                 unlockActive.value = false
                 unlockRunning.value = false
                 UnlockHandoff.release()
+                if (jumpToMainPage) WallGlide.release()
             }
         }
         // Start the moment the lock screen closes (Home is visible under it). consume() makes sure only one path
@@ -439,15 +440,9 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
             parallaxWallpaper,
             enabled = !settings.performanceMode,
             modifier = Modifier.graphicsLayer {
-                val unlockZoom = if (unlockActive.value && unlockWallpaper.value) {
-                    UnlockMotion.wallpaperZoom(unlockProgress.value)
-                } else 1f
-                val zoom = (1f + 0.14f * appProgress.value.coerceIn(0f, 1f)) * unlockZoom
+                val zoom = 1f + 0.14f * appProgress.value.coerceIn(0f, 1f)
                 scaleX = zoom
                 scaleY = zoom
-                translationX = if (unlockActive.value && unlockWallpaper.value) {
-                    size.width * UnlockMotion.wallpaperSlide(unlockProgress.value)
-                } else 0f
             },
         )
         // UI Lab: darken the wallpaper behind the icons (icons and glass keep their own look).

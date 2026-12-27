@@ -16,7 +16,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import com.hoisly.launcher.lockscreen.WallGlide
+import com.hoisly.launcher.lockscreen.glideShift
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -114,7 +116,8 @@ internal fun ParallaxWallpaper(wallpaper: ImageBitmap?, enabled: Boolean, modifi
     Spacer(
         modifier
             .fillMaxSize()
-            .drawBehind {
+            .glideShift { _, _ -> WallGlide.offset() }
+            .drawWithContent {
                 drawImage(wallpaper, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
             },
     )

@@ -75,6 +75,8 @@ data class LockScreenPreferences(
     val ncShowGuide: Boolean = false,
     /** Edit mode (double tap on the home bar): thickness of the clock digits. -1 = thinnest, 0 = the font as it is, 1 = boldest. */
     val clockWeight: Float = 0f,
+    /** Ukuran jam: 1 = selebar layar, lebih kecil = ada jarak di pinggir. */
+    val clockScale: Float = 0.9f,
     /** Edit mode: finger-resized clock. 1 = the original size; width and height are stretched independently. */
     val clockStretchX: Float = 1f,
     val clockStretchY: Float = 1f,
@@ -130,6 +132,7 @@ data class LockScreenPreferences(
         clockHeightFraction = clockHeightFraction.coerceIn(MIN_CLOCK_HEIGHT_FRACTION, MAX_CLOCK_HEIGHT_FRACTION),
         clockTint = clockTint.takeIf { it in CLOCK_TINTS } ?: DEFAULT_CLOCK_TINT,
         clockWeight = clockWeight.coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT),
+        clockScale = clockScale.coerceIn(0.5f, 1f),
         clockStretchX = clockStretchX.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         clockStretchY = clockStretchY.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         clockLook = clockLook.takeIf { it == "glass" || it == "silver" } ?: "glass",
@@ -265,6 +268,7 @@ data class LockScreenPreferences(
                 ncZoneHeightDp = p.getFloat(KEY_NC_ZONE_HEIGHT, d.ncZoneHeightDp),
                 ncShowGuide = p.getBoolean(KEY_NC_GUIDE, d.ncShowGuide),
                 clockWeight = p.getFloat(KEY_CLOCK_WEIGHT, d.clockWeight),
+                clockScale = p.getFloat("clock_scale_v1", d.clockScale),
                 clockStretchX = p.getFloat(KEY_CLOCK_STRETCH_X, d.clockStretchX),
                 clockStretchY = p.getFloat(KEY_CLOCK_STRETCH_Y, d.clockStretchY),
                 clockDepth = p.getBoolean(KEY_CLOCK_DEPTH, d.clockDepth),
@@ -353,6 +357,7 @@ data class LockScreenPreferences(
                 .putFloat(KEY_NC_ZONE_HEIGHT, n.ncZoneHeightDp)
                 .putBoolean(KEY_NC_GUIDE, n.ncShowGuide)
                 .putFloat(KEY_CLOCK_WEIGHT, n.clockWeight)
+                .putFloat("clock_scale_v1", n.clockScale)
                 .putFloat(KEY_CLOCK_STRETCH_X, n.clockStretchX)
                 .putFloat(KEY_CLOCK_STRETCH_Y, n.clockStretchY)
                 .putBoolean(KEY_CLOCK_DEPTH, n.clockDepth)

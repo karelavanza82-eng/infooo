@@ -401,6 +401,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     var snapJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     LaunchedEffect(prefs.clockStretchX, prefs.clockStretchY) { liveStretch = null }
     LaunchedEffect(prefs.clockWeight) { liveWeight = null }
+    var liveScale by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(prefs.clockScale) { liveScale = null }
     LaunchedEffect(prefs.clockGapDp) { liveGap = null }
     LaunchedEffect(Unit) { WidgetColors.load(context) }
     LaunchedEffect(exiting, showPinGate, aodActive) {
@@ -620,8 +622,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                             settle.snapTo(pulled); dragDistance = 0f
                                             // No Hoisly PIN: ask Android to unlock RIGHT NOW, in parallel with the slide, instead of after it
                                             // (waiting for the slide first left ~1 s of bare wallpaper before Home appeared).
+                                            WallGlide.commit()
                                             actions.unlock()
-                                            settle.animateTo(offscreen, tween(durationMillis = 150, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                                            settle.animateTo(offscreen, tween(durationMillis = 280, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
                                             // Unlock cancelled (system PIN dismissed): bring the lock screen back.
                                             delay(1_500L)
                                             if (latestExit == null) settle.snapTo(0f)
@@ -662,6 +665,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             // Isi lockscreen meluncur ke atas saat halaman PIN muncul, dan turun lagi saat dibatalkan.
             // Android batal membuka kunci: kembali ke lockscreen.
             val cancelledUnlock = LockUiBus.unlockCancelled.intValue
+            LaunchedEffect(cancelledUnlock) { if (cancelledUnlock > 0) WallGlide.reset() }
             LaunchedEffect(cancelledUnlock) {
                 if (cancelledUnlock > 0 && showPinGate && pinSetup == null) { showPinGate = false; settle.snapTo(0f) }
             }
@@ -780,10 +784,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val morphW = realScreen.first * CLOCK_MORPH_WIDTH
             val smallH = morphW * clockInk.second / clockInk.first
             val tallH = maxOf(smallH, minOf(clockMaxHpx, morphW * CLOCK_TALL_RATIO))
-            val clockSizeLive = if (growing) {
+            val clockScale = liveScale ?: prefs.clockScale
+            val clockSizeFull = if (growing) {
                 val u = ((clockStretch.second - 1f) / CLOCK_PULL_RANGE).coerceIn(0f, 1f)
                 morphW to smallH + (tallH - smallH) * u
             } else clockSizeRaw
+            val clockSizeLive = clockSizeFull.first * clockScale to clockSizeFull.second * clockScale
             // Layout size: frozen at the size the drag started with, so nothing is re-laid out or re-rendered per finger move.
             // v133: the variable SF Pro clock is re-fitted (wght / wdth / height) on EVERY finger move, like jam-tarik-sfpro.html, so nothing is frozen.
             // Other fonts keep the old frozen box + scaled preview.
@@ -801,7 +807,16 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val maxCornerPx = with(LocalDensity.current) { 48.dp.toPx() }
             val filled = Lock3d.rememberFilled(current, if (prefs.clockDepth || Lock3d.on) subjectLayer else null)
             // Behind the sheet: the real wallpaper, as-is (no blur, no dimming), so the revealed area follows it live.
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (current != null) 1f - pinAway.value else 1f }.recordInto(wallShot).background(Color.Black)) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (current != null) 1f - pinAway.value else 1f }.recordInto(wallShot).background(Color.Black).glideShift { _, height ->
+                // Seluruh latar bergeser bareng, jadi garis wallpaper lock dan Home tetap pas.
+                if (launcherSettings.performanceMode) 0f
+                else if (WallGlide.committed) WallGlide.offset()
+                else maxOf(
+                    WallGlide.dragging(0f, liftNow() / (height * 0.45f)),
+                    // Layar baru menyala: liukan tipis yang mereda bersama zoom.
+                    if (WallGlide.enabled) (wakeZoom.value - 1f) * 1.2f else 0f,
+                )
+            }) {
                 val home = homeWall
                 if (dualWall && home != null) {
                     // Melebur mengikuti jari (bisa maju-mundur): foto lockscreen memudar, foto home muncul.
@@ -811,18 +826,31 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         maxOf(byFinger, exitFx.value?.let { 1f - it.contentAlpha } ?: 0f)
                     }
                     Image(home, null, Modifier.fillMaxSize().graphicsLayer {
-                        // Posisinya sama dengan frame pertama animasi wallpaper Home, supaya sambungannya mulus.
+                        // Ukuran 1x, hanya bergeser (glideShift), sama persis dengan yang dilanjutkan Home.
                         if (launcherSettings.performanceMode) {
                             scaleX = 1.10f - 0.10f * morph(size.height); scaleY = scaleX
-                        } else {
-                            scaleX = UnlockMotion.wallpaperZoom(0f); scaleY = scaleX
-                            translationX = size.width * UnlockMotion.wallpaperSlide(0f)
                         }
                     }, contentScale = ContentScale.Crop)
-                    if (current != null) Image(current, null, Modifier.fillMaxSize().graphicsLayer {
+                    if (current != null && Lock3d.on) {
+                        // 3D juga untuk wallpaper lock yang berbeda dari Home (dulu hanya jalan kalau sama).
+                        Lock3d.DepthWallpaper(filled ?: current, Modifier.fillMaxSize().graphicsLayer {
+                            val p = morph(size.height)
+                            alpha = 1f - p
+                            scaleX = wakeZoom.value * Lock3d.scale() * 1f; scaleY = scaleX
+                        })
+                        val front = subjectLayer
+                        if (filled != null && front != null) Image(front, null, Modifier.fillMaxSize().graphicsLayer {
+                            val p = morph(size.height)
+                            val s = Lock3d.subjectShift(size.width, size.height)
+                            alpha = 1f - p
+                            scaleX = wakeZoom.value * Lock3d.subjectScale() * 1f; scaleY = scaleX
+                            translationX = s.x
+                            translationY = s.y
+                        }, contentScale = ContentScale.Crop)
+                    } else if (current != null) Image(current, null, Modifier.fillMaxSize().graphicsLayer {
                         val p = morph(size.height)
                         alpha = 1f - p
-                        scaleX = wakeZoom.value * (1f + 0.08f * p); scaleY = scaleX
+                        scaleX = wakeZoom.value * 1f; scaleY = scaleX
                     }, contentScale = ContentScale.Crop)
                 } else if (current != null) {
                     // 3D: latar digambar sebagai mesh berkedalaman, bukan digeser utuh.
@@ -1290,10 +1318,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     onResize = { dx, dy ->
                         liveStretch = if (growing && tallH > smallH) {
                             // Tinggi kotak mengikuti jari persis; stretch = posisi tarikan antara kecil dan paling panjang.
-                            1f to 1f + CLOCK_PULL_RANGE * ((resizeStartSize.second + dy - smallH) / (tallH - smallH)).coerceIn(0f, 1f)
+                            1f to 1f + CLOCK_PULL_RANGE * (((resizeStartSize.second + dy) / clockScale - smallH) / (tallH - smallH)).coerceIn(0f, 1f)
                         } else LockClockLayout.stretchAfterDrag(
-                            clockFit.first, clockFit.second, resizeStartSize.first, resizeStartSize.second,
-                            dx, dy, clockMaxWpx, clockMaxHpx,
+                            clockFit.first, clockFit.second, resizeStartSize.first / clockScale, resizeStartSize.second / clockScale,
+                            dx / clockScale, dy / clockScale, clockMaxWpx, clockMaxHpx,
                         )
                     },
                     onResizeEnd = {
@@ -1324,6 +1352,12 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 LockClockFontColorPanel(
                     font = prefs.clockFont,
                     onFont = { f -> LockScreenPreferences.update(context) { it.copy(clockFont = f) } },
+                    scale = clockScale,
+                    onScaleChange = { liveScale = it },
+                    onScaleDone = {
+                        val v = liveScale
+                        if (v != null) LockScreenPreferences.update(context) { it.copy(clockScale = v) }
+                    },
                     weight = clockWeight,
                     onWeightChange = { liveWeight = it },
                     onWeightDone = {
@@ -1342,9 +1376,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         liveStretch = null
                         liveWeight = null
                         liveGap = null
+                        liveScale = null
                         WidgetColors.set(clockColorId, true, null)
                         WidgetColors.save(context, clockColorId)
-                        LockScreenPreferences.update(context) { it.copy(clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f, clockGapDp = CLOCK_GAP_AUTO) }
+                        LockScreenPreferences.update(context) { it.copy(clockScale = 0.9f, clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f, clockGapDp = CLOCK_GAP_AUTO) }
                     },
                     onClose = { WidgetColors.save(context, clockColorId); colorPanelOpen = false },
                     colorId = clockColorId,

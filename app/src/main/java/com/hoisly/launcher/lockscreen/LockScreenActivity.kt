@@ -80,6 +80,7 @@ class LockScreenActivity : ComponentActivity() {
         pendingApp?.let { app -> pendingApp = null; HoislyLockGuard.openByUser(app.component?.packageName); runCatching { startActivity(app) } }
         HoislyLockGuard.pendingNotification?.let { n -> HoislyLockGuard.pendingNotification = null; n.sendOpening() }
         val settings = LauncherSettings.get(this).state.value
+        WallGlide.commit()
         UnlockHandoff.arm()
         unlockExit = UnlockExit(settings.unlockSpringPercent)
         // Never leave the lock screen up if the animation cannot run (screen turned off, window not drawn).
@@ -140,6 +141,8 @@ class LockScreenActivity : ComponentActivity() {
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         LockScreenPreferences.init(this)
         UnlockHandoff.clear()
+        WallGlide.reset()
+        WallGlide.load(this)
         hideFromRecents()
         // Keep the app-level gate visible on Back. This is not a system security boundary:
         // Home/Recents, force-stop, reboot, safe mode or uninstall can still bypass an app overlay.

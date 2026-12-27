@@ -107,6 +107,11 @@ fun HomeBehaviorScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         }
         item {
             SettingsCard {
+                val glideContext = androidx.compose.ui.platform.LocalContext.current
+                androidx.compose.runtime.LaunchedEffect(Unit) { com.hoisly.launcher.lockscreen.WallGlide.load(glideContext) }
+                SwitchRow("Wallpaper bergerak saat buka kunci", com.hoisly.launcher.lockscreen.WallGlide.enabled, onCheckedChange = { value ->
+                    com.hoisly.launcher.lockscreen.WallGlide.choose(glideContext, value)
+                })
                 SwitchRow(stringResource(R.string.home_wallpaper_parallax), behavior.wallpaperParallax, onCheckedChange = { value ->
                     vm.settings.update { it.copy(homeBehavior = it.homeBehavior.copy(wallpaperParallax = value)) }
                 })

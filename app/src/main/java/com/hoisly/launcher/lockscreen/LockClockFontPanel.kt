@@ -112,6 +112,10 @@ internal fun LockClockFontColorPanel(
     onGapDone: () -> Unit,
     onReset: () -> Unit,
     onClose: () -> Unit,
+    /** null = slider ukuran disembunyikan (Notification Center). */
+    scale: Float? = null,
+    onScaleChange: (Float) -> Unit = {},
+    onScaleDone: () -> Unit = {},
     /** Which stored colour this panel edits (the lock screen and the Notification Center keep their own). */
     colorId: String = LOCK_CLOCK_COLOR_ID,
     /** The "distance from the status bar" slider only exists on the lock screen. */
@@ -195,6 +199,14 @@ internal fun LockClockFontColorPanel(
                     })
             }
             WeightSlider(weight, onWeightChange, onWeightDone)
+            if (scale != null) {
+                Text("Ukuran  ${(scale * 100).toInt()}%", color = white, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                IosSlider(
+                    value = scale, valueRange = 0.5f..1f,
+                    onValueChange = onScaleChange, onValueChangeFinished = onScaleDone, onValueChangeCancelled = onScaleDone,
+                    color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
+                )
+            }
             Box(Modifier.fillMaxWidth().height(1.dp).background(white.copy(alpha = 0.15f)))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 (listOf<Color?>(null) + PRESETS).forEach { c ->
