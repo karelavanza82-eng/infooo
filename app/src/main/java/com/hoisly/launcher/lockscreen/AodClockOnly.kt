@@ -28,7 +28,19 @@ internal fun AodClockOnly(
     prefs: LockScreenPreferences,
     screenHeight: Dp,
     topClearance: Dp,
+    /** Tanggal + jam dalam satu baris (mode "jam kecil"), atau null kalau jam besar. */
+    compactText: String? = null,
+    compactTop: Dp = 0.dp,
 ) {
+    if (compactText != null) {
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.TopCenter) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(compactTop))
+                LockDate(compactText)
+            }
+        }
+        return
+    }
     val clockFont = when (prefs.clockFont) {
         "custom" -> CustomClockFont.res
         "sf" -> R.font.lock_sf_ui

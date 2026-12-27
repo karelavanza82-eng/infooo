@@ -225,7 +225,7 @@ internal fun IosPill(
 @Composable
 internal fun IosCircle(ui: TileUi, size: Dp, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier) {
     val on = ui.active && !ui.stateless
-    GlassButton(modifier.size(size), CircleShape, G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
+    GlassButton(modifier.size(size), CircleShape, if (on) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
         val bmp = ui.bitmap
         if (bmp != null) {
             Image(bmp, null, modifier = Modifier.size(size * 0.55f).clip(CircleShape))
@@ -252,7 +252,7 @@ internal fun ConnectivityButton(
 ) {
     val on = ui != null && ui.active && !ui.stateless
     // Active = white glass with the tile's coloured glyph, exactly like every other tile (never a coloured or dark fill).
-    GlassButton(modifier.size(size), CircleShape, offFill, onClick, onLongClick = onLongClick, zoom = ui?.let { TileZoomSpec(it, onClick, onLongClick) }) {
+    GlassButton(modifier.size(size), CircleShape, if (on) G.white else offFill, onClick, onLongClick = onLongClick, zoom = ui?.let { TileZoomSpec(it, onClick, onLongClick) }) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(
                 if (ui != null) tileIcon(ui) else fallbackIcon, null,

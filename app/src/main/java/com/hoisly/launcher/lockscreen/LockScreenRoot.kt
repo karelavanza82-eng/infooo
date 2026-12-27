@@ -217,6 +217,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val mediaList by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
     val wallpaper by rememberLockScreenWallpaper()
+    // Dua wallpaper: lockscreen punya foto sendiri, home memakai wallpaper sistem.
+    val ownWallVersion by LockScreenOwnWallpaper.version.collectAsState()
+    val homeWall by rememberLockWallpaper("")
     androidx.compose.runtime.LaunchedEffect(wallpaper) {
         val image = wallpaper ?: return@LaunchedEffect
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
@@ -706,12 +709,17 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         prefs = prefs,
                         screenHeight = maxHeight,
                         topClearance = islandClearance,
+                        // AOD ikut bentuk jam di lockscreen: jam kecil tetap kecil, dan menitnya ikut berjalan.
+                        compactText = if (prefs.clockCompact && prefs.showDate && !stacked && !h3 && prefs.clockStyle != "minimal") "$dateText  ${clock.text}" else null,
+                        compactTop = if (prefs.clockGapDp >= 0f) prefs.clockGapDp.dp else systemTop + 5.dp + islandClearance + prefs.clockOffsetY.dp,
                     )
                 } else {
             val screenHeight = maxHeight
             val screenWidthDp = maxWidth
             val screenHeightDpNow = maxHeight
             val current = wallpaper
+            // Aktif hanya kalau lockscreen punya foto sendiri; kalau tidak, semuanya seperti sebelumnya.
+            val dualWall = ownWallVersion > 0L && current != null && homeWall != null && homeWall !== current
             val wallShot = androidx.compose.ui.graphics.rememberGraphicsLayer()
             val sheetShot = androidx.compose.ui.graphics.rememberGraphicsLayer()
             // Clock geometry. Default (stretch 1 x 1) = exactly the old look: the font's digits fitted into the default box.
@@ -783,7 +791,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val filled = Lock3d.rememberFilled(current, if (prefs.clockDepth || Lock3d.on) subjectLayer else null)
             // Behind the sheet: the real wallpaper, as-is (no blur, no dimming), so the revealed area follows it live.
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (current != null) 1f - pinAway.value else 1f }.recordInto(wallShot).background(Color.Black)) {
-                if (current != null) {
+                val home = homeWall
+                if (dualWall && home != null) {
+                    // Di belakang lembar: wallpaper home, diam, terbuka saat lockscreen digeser.
+                    Image(home, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                } else if (current != null) {
                     // 3D: latar digambar sebagai mesh berkedalaman, bukan digeser utuh.
                     if (Lock3d.on) Lock3d.DepthWallpaper(
                         filled ?: current,
@@ -859,8 +871,18 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     // No full-screen glass plate here: the wallpaper must stay exactly the Home wallpaper.
                     // Only the individual elements (clock, keys, cards, buttons) are glass.
             ) {
-            // Intentionally no second wallpaper image here. The one system/Home wallpaper is
-            // rendered behind this moving UI sheet, so swipe moves only the glass interface.
+            // Satu wallpaper: tidak digambar lagi di sini, hanya UI yang bergeser.
+            // Dua wallpaper: foto lockscreen ikut naik bersama lembarannya.
+            if (dualWall && current != null) {
+                Image(
+                    current, null,
+                    Modifier.fillMaxSize().graphicsLayer { scaleX = wakeZoom.value; scaleY = wakeZoom.value },
+                    contentScale = ContentScale.Crop,
+                )
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
+                )))
+            }
             musicBlur?.let { blurred ->
                 if (musicT.value > 0.001f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = musicT.value.coerceIn(0f, 1f) }) {
                     Image(blurred, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

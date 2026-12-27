@@ -125,9 +125,6 @@ fun Modifier.glass(
     fill: Color = G.fill,
     profile: com.hoisly.launcher.ui.glass.GlassProfile = com.hoisly.launcher.ui.glass.GlassProfile.Panel,
 ): Modifier = this.composed {
-    // Kapsul tidak pernah jadi putih pekat saat aktif: tetap transparan, hanya ikonnya berwarna.
-    @Suppress("NAME_SHADOWING")
-    val fill = if (isActiveWhite(fill)) G.fill else fill
     // Pure Hoisly glass: the shader (Liquid) or the blurred slice (Frosted) from ui/glass draws the body, the rim and the
     // refraction. Blur follows the global glass-blur setting. Nothing of our own is layered on top.
     // An ACTIVE white tile stays solid white; every other tile uses the default Hoisly tone (no extra veil of our own).
@@ -135,13 +132,15 @@ fun Modifier.glass(
     // Kaca "Abu halus": abu netral bening + garis cahaya kiri-atas & kanan-bawah, sama di semua mode latar.
     // Slider Transparansi panel mengatur ketebalan abunya; blur & gelap dari latar.
     if (true) {
-        val a = 0.17f + (LocalCcLook.current.opacity - 0.45f).coerceIn(0f, 0.55f) * 0.3f
+        val a = 0.13f + (LocalCcLook.current.opacity - 0.45f).coerceIn(0f, 0.55f) * 0.3f
+        // Bening netral (tanpa abu) supaya warna di belakang tembus; yang aktif putih solid ala iOS.
         val body = when {
-            fill == G.fill -> Color(0xFF8C8C92).copy(alpha = a)
+            active -> Color.White.copy(alpha = 0.96f)
+            fill == G.fill -> Color.White.copy(alpha = a)
             fill == G.fillDeep -> Color.White.copy(alpha = 0.18f)
             else -> fill
         }
-        return@composed Modifier.clip(shape).background(body).border(1.dp, nativeRim(), shape)
+        return@composed Modifier.clip(shape).background(body).border(0.7.dp, nativeRim(), shape)
     }
     val vitro = LocalCcVitro.current
     if (LocalCcNative.current) {
@@ -245,7 +244,7 @@ private fun nativeRim(): Brush {
                 return androidx.compose.ui.graphics.LinearGradientShader(
                     from = androidx.compose.ui.geometry.Offset.Zero,
                     to = androidx.compose.ui.geometry.Offset(w, h), // lit top-left and bottom-right
-                    colors = listOf(Color(0xB3FFFFFF), Color(0x14FFFFFF), Color(0x14FFFFFF), Color(0x8CFFFFFF)),
+                    colors = listOf(Color(0xCCFFFFFF), Color(0x1AFFFFFF), Color(0x1AFFFFFF), Color(0xA6FFFFFF)),
                     colorStops = listOf(0f, edge, 1f - edge, 1f),
                 )
             }
@@ -348,7 +347,7 @@ fun GlassCircleTile(tile: TileUi, size: Dp, onClick: () -> Unit, onLongClick: ()
     val on = tile.active && !tile.stateless
     val factor = LocalTileSizes.current[tile.id] ?: 1f
     val actualSize = size * factor
-    GlassButton(Modifier.size(actualSize), CircleShape, G.fill, onClick, onLongClick = onLongClick, zoom = TileZoomSpec(tile, onClick, onLongClick)) {
+    GlassButton(Modifier.size(actualSize), CircleShape, if (on) G.white else G.fill, onClick, onLongClick = onLongClick, zoom = TileZoomSpec(tile, onClick, onLongClick)) {
         val bmp = tile.bitmap
         if (bmp != null) {
             Image(bmp, null, modifier = Modifier.size(actualSize * 0.55f).clip(CircleShape))
@@ -376,6 +375,14 @@ fun IosStatusRow(modifier: Modifier) {
     var rotationLocked by remember { mutableStateOf(false) }
     var dnd by remember { mutableStateOf(false) }
     var carrier by remember { mutableStateOf("") }
+    // Mode pesawat dibaca lebih sering supaya animasinya langsung jalan saat tombol ditekan.
+    var airplane by remember { mutableStateOf(st.airplane) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            airplane = Settings.Global.getInt(ctx.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
+            delay(150)
+        }
+    }
     LaunchedEffect(Unit) {
         while (true) {
             st = StatusIcons.read(ctx)
@@ -388,15 +395,46 @@ fun IosStatusRow(modifier: Modifier) {
         }
     }
     Row(modifier.padding(horizontal = 6.u), verticalAlignment = Alignment.CenterVertically) {
-        Text(carrier, color = Color.White, fontSize = 15.us, fontFamily = Op.Body, fontWeight = FontWeight.Medium, maxLines = 1)
-        if (st.wifiLevel != null) {
+        // Pesawat meluncur masuk dari kiri; operator memudar. Saat mati, pesawat terbang keluar ke kanan.
+        androidx.compose.animation.AnimatedVisibility(
+            visible = airplane,
+            enter = androidx.compose.animation.slideInHorizontally(spring(0.7f, 260f)) { -it * 2 } +
+                androidx.compose.animation.fadeIn(tween(220)) + androidx.compose.animation.expandHorizontally(spring(1f, 300f), clip = false),
+            exit = androidx.compose.animation.slideOutHorizontally(tween(320)) { it * 2 } +
+                androidx.compose.animation.fadeOut(tween(300)) + androidx.compose.animation.shrinkHorizontally(tween(320, delayMillis = 80), clip = false),
+        ) {
+            Canvas(Modifier.padding(end = 2.u).size(17.u)) {
+                val k = size.width / 24f
+                val plane = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                    "M22,12c0,-0.83 -0.67,-1.5 -1.5,-1.5H15L10,2H8l2.5,8.5H5L3.5,8.5H2L3,12l-1,3.5h1.5L5,13.5h5.5L8,22h2l5,-8.5h5.5c0.83,0 1.5,-0.67 1.5,-1.5z",
+                ).toPath()
+                drawContext.transform.scale(k, k, Offset.Zero)
+                drawPath(plane, Color.White)
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = !airplane,
+            enter = androidx.compose.animation.fadeIn(tween(350, delayMillis = 200)) + androidx.compose.animation.expandHorizontally(tween(350), clip = false),
+            exit = androidx.compose.animation.fadeOut(tween(180)) + androidx.compose.animation.shrinkHorizontally(tween(260), clip = false),
+        ) {
+            Text(carrier, color = Color.White, fontSize = 15.us, fontFamily = Op.Body, fontWeight = FontWeight.Medium, maxLines = 1)
+        }
+        androidx.compose.animation.AnimatedVisibility(visible = st.wifiLevel != null) {
             Icon(Icons.Rounded.Wifi, null, tint = Color.White, modifier = Modifier.padding(start = 5.u).size(17.u))
         }
         Spacer(Modifier.weight(1f))
-        if (rotationLocked) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = rotationLocked,
+            enter = androidx.compose.animation.scaleIn(spring(0.55f, 380f)) + androidx.compose.animation.fadeIn() + androidx.compose.animation.expandHorizontally(clip = false),
+            exit = androidx.compose.animation.scaleOut(tween(180)) + androidx.compose.animation.fadeOut(tween(180)) + androidx.compose.animation.shrinkHorizontally(tween(240), clip = false),
+        ) {
             Icon(IosIcons.RotationLock, null, tint = Color.White, modifier = Modifier.padding(end = 8.u).size(17.u))
         }
-        if (dnd) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = dnd,
+            enter = androidx.compose.animation.scaleIn(spring(0.55f, 380f)) + androidx.compose.animation.fadeIn() + androidx.compose.animation.expandHorizontally(clip = false),
+            exit = androidx.compose.animation.scaleOut(tween(180)) + androidx.compose.animation.fadeOut(tween(180)) + androidx.compose.animation.shrinkHorizontally(tween(240), clip = false),
+        ) {
             Icon(Icons.Rounded.DarkMode, null, tint = Color.White, modifier = Modifier.padding(end = 8.u).size(16.u))
         }
         Text(
