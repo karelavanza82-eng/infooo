@@ -161,13 +161,19 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
     var canvasOrigin by remember { mutableStateOf(Offset.Zero) }
     // Styles are fixed when a transition appears, so its first frame already draws the right look.
     val openStyle = remember(transition?.id) { vm.settings.state.value.openAnimationStyle }
-    val closeStyle = remember(transition?.id) { vm.settings.state.value.closeAnimationStyle }
+    // App musik yang sedang memutar lagu selalu masuk ke Dynamic Island saat ditutup.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val closeStyle = remember(transition?.id) {
+        if (transition?.phase == AppTransitionPhase.Closing && isPlayingMedia(context, vm.launchedPackage)) 1
+        else vm.settings.state.value.closeAnimationStyle
+    }
 
     LaunchedEffect(transition?.id, transition?.phase) {
         val t = transition ?: return@LaunchedEffect
         val speed = vm.settings.state.value.animationSpeedPercent
         val style = vm.settings.state.value.openAnimationStyle
-        val cStyle = vm.settings.state.value.closeAnimationStyle
+        val cStyle = if (t.phase == AppTransitionPhase.Closing && isPlayingMedia(context, vm.launchedPackage)) 1
+            else vm.settings.state.value.closeAnimationStyle
         val duration = AppMotion.openMs(style, speed)
         when (t.phase) {
             AppTransitionPhase.Opening -> {
@@ -241,6 +247,12 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
         }
     }
 }
+
+private fun isPlayingMedia(context: android.content.Context, pkg: String?): Boolean = pkg != null && runCatching {
+    val manager = context.getSystemService(android.media.session.MediaSessionManager::class.java)
+    manager.getActiveSessions(com.hoisly.launcher.island.IslandAccess.component(context))
+        .any { it.packageName == pkg && it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING }
+}.getOrDefault(false)
 
 private fun smooth(x: Float): Float {
     val t = x.coerceIn(0f, 1f)
@@ -372,34 +384,29 @@ fun DrawScope.drawIslandSuck(
     val screenH = size.height
     val landscape = kotlin.math.abs(turnDeg) > 45f
 
-    // Position: straight line to the island, plus a soft sideways swing to the right in the middle (zero at both ends).
-    val posT = smooth(t)
-    val swing = Math.pow(kotlin.math.sin(Math.PI * t.toDouble()), 1.3).toFloat() * screenW * ISLAND_SWING
-    val cx = lerp(screenW / 2f, target.center.x, posT) + swing
-    val cy = lerp(screenH / 2f, target.center.y, smooth(Math.pow(t.toDouble(), 1.12).toFloat()))
+    // Sama seperti video referensi: layar mengecil UTUH (proporsi tetap), naik ke bawah island, lalu memudar.
+    fun key(a: Float, b: Float, c: Float, d: Float) = when {
+        t < 0.45f -> lerp(a, b, t / 0.45f)
+        t < 0.72f -> lerp(b, c, (t - 0.45f) / 0.27f)
+        else -> lerp(c, d, (t - 0.72f) / 0.28f)
+    }
+    val k = key(1f, 0.55f, 0.36f, 0.22f)
+    val w = screenW * k
+    val h = screenH * k
+    val cx = lerp(screenW / 2f, target.center.x, smooth(t))
+    val cy = key(screenH * 0.5f, screenH * 0.437f, target.center.y + screenH * 0.19f, target.center.y + screenH * 0.09f)
+    val turn = if (landscape) turnDeg * (1f - smooth(t / 0.9f)) else 0f
 
-    // Size is the card's own (unturned) width and height. Turned a quarter turn at the end, a portrait card
-    // of (island height x island width) is exactly the island pill.
-    val sizeT = smooth(Math.pow(t.toDouble(), 0.9).toFloat())
-    val w0 = if (landscape) screenH else screenW
-    val h0 = if (landscape) screenW else screenH
-    val w1 = if (landscape) target.width else target.height
-    val h1 = if (landscape) target.height else target.width
-    val w = lerp(w0, w1, sizeT)
-    val h = lerp(h0, h1, sizeT)
-    val turn = if (landscape) turnDeg * (1f - smooth(t / 0.9f)) else ISLAND_TURN_DEG * smooth((t - 0.10f) / 0.90f)
-
-    val half = minOf(w, h) / 2f
-    val corner = lerp(Motion.APP_WINDOW_CORNER_DP * density, half, smooth(t / 0.95f)).coerceAtMost(half)
-    // Everything fades into the island's black late, so the picture stays readable for most of the way.
-    val wash = smooth((t - 0.72f) / 0.24f)
-    // Only the very last moment fades, so the real island takes over without a pop.
-    val alpha = 1f - smooth((t - 0.94f) / 0.06f)
+    val corner = lerp(Motion.APP_WINDOW_CORNER_DP * density, w * 0.18f, smooth(t))
+    val wash = 0.5f * smooth((t - 0.6f) / 0.4f)
+    val alpha = 1f - smooth((t - 0.93f) / 0.07f)
+    // Bagian bawah ditarik masuk ke island: hanya area potong yang memendek, gambarnya tidak digepengkan.
+    val pull = 1f - 0.96f * smooth((t - 0.72f) / 0.28f)
     val left = cx - w / 2f
     val top = cy - h / 2f
 
     rotate(turn, Offset(cx, cy)) {
-        val shape = Path().apply { addRoundRect(RoundRect(Rect(left, top, left + w, top + h), CornerRadius(corner))) }
+        val shape = Path().apply { addRoundRect(RoundRect(Rect(left, top, left + w, top + h * pull), CornerRadius(corner))) }
         clipPath(shape) {
             if (snapshot != null) {
                 drawImage(
@@ -437,6 +444,6 @@ fun DrawScope.drawIslandSuck(
 }
 
 /** How far (fraction of the screen width) the closing app swings out to the right on its way to the island. */
-private const val ISLAND_SWING = 0.16f
+private const val ISLAND_SWING = 0f
 /** The quarter turn (clockwise) the closing app makes on its way into the island. */
-private const val ISLAND_TURN_DEG = 90f
+private const val ISLAND_TURN_DEG = 0f

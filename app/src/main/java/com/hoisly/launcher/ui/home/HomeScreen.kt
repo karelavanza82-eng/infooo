@@ -420,7 +420,15 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
             onPauseOrDispose { NotificationCenterBridge.homeResumed = false }
         }
         Box(Modifier.fillMaxSize().ncEdgeLens(ncState)) {
-        ParallaxWallpaper(parallaxWallpaper, enabled = !settings.performanceMode)
+        ParallaxWallpaper(
+            parallaxWallpaper,
+            enabled = !settings.performanceMode,
+            modifier = Modifier.graphicsLayer {
+                val zoom = 1f + 0.14f * appProgress.value.coerceIn(0f, 1f)
+                scaleX = zoom
+                scaleY = zoom
+            },
+        )
         // UI Lab: darken the wallpaper behind the icons (icons and glass keep their own look).
         if (settings.wallpaperDim > 0f) {
             Box(

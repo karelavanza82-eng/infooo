@@ -100,8 +100,8 @@ fun <T> islandSpec(s: IslandSettings): FiniteAnimationSpec<T> {
     return when (s.expandStyle) {
         ExpandStyle.INSTANT -> snap()
         ExpandStyle.SMOOTH -> tween(animDurationMs(s), easing = FastOutSlowInEasing)
-        ExpandStyle.SPRING -> spring(dampingRatio = (damping + 0.1f).coerceAtMost(1f), stiffness = animStiffness(s))
-        ExpandStyle.FRUIT -> spring(dampingRatio = damping, stiffness = animStiffness(s))
+        ExpandStyle.SPRING -> spring(dampingRatio = (damping + 0.1f).coerceIn(0.8f, 1f), stiffness = animStiffness(s).coerceAtMost(320f))
+        ExpandStyle.FRUIT -> spring(dampingRatio = damping.coerceIn(0.76f, 1f), stiffness = animStiffness(s).coerceAtMost(320f))
     }
 }
 

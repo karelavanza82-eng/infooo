@@ -132,6 +132,17 @@ fun Modifier.glass(
     // refraction. Blur follows the global glass-blur setting. Nothing of our own is layered on top.
     // An ACTIVE white tile stays solid white; every other tile uses the default Hoisly tone (no extra veil of our own).
     val active = isActiveWhite(fill)
+    // Kaca "Abu halus": abu netral bening + garis cahaya kiri-atas & kanan-bawah, sama di semua mode latar.
+    // Slider Transparansi panel mengatur ketebalan abunya; blur & gelap dari latar.
+    if (true) {
+        val a = 0.17f + (LocalCcLook.current.opacity - 0.45f).coerceIn(0f, 0.55f) * 0.3f
+        val body = when {
+            fill == G.fill -> Color(0xFF8C8C92).copy(alpha = a)
+            fill == G.fillDeep -> Color.White.copy(alpha = 0.18f)
+            else -> fill
+        }
+        return@composed Modifier.clip(shape).background(body).border(1.dp, nativeRim(), shape)
+    }
     val vitro = LocalCcVitro.current
     if (LocalCcNative.current) {
         // Di atas blur bawaan: isi bening tipis + pantulan lembut hanya di tepi atas dan bawah.
@@ -243,7 +254,7 @@ private fun nativeRim(): Brush {
 }
 
 /** Setelan kaca di dalam Control Center. [shift] = geser kecerahan (-0.5..0.5). */
-data class CcLook(val shift: Float = 0f)
+data class CcLook(val shift: Float = 0f, val opacity: Float = 0.7f)
 val LocalCcLook = androidx.compose.runtime.compositionLocalOf { CcLook() }
 
 /** The grey glass of the shade is near-black over the blur, like the reference; other fills pass through. */

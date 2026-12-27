@@ -189,6 +189,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The surface of an app that was cancelled by tapping another icon: it shrinks away quickly. */
+    var launchedPackage: String? = null
     val appTransitionOut: MutableStateFlow<AppTransition?> = MutableStateFlow(null)
 
     /**

@@ -426,6 +426,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
         launchJob?.cancel()
         appStarted = false
         launchTargetKey = app.key
+        vm.launchedPackage = app.packageName
         launchJob = lifecycleScope.launch {
             // cached() is intentionally non-blocking and may return null for an icon that has
             // never been drawn. Starting the surface with that null icon painted a black card.

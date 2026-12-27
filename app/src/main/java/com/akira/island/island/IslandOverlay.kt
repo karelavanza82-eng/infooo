@@ -948,7 +948,8 @@ internal fun IslandBody(
         ) { f ->
             val soft by transition.animateDp(label = "contentBlur", transitionSpec = {
                 // Opening stays soft until the card is nearly full size; leaving blurs at once.
-                if (targetState == EnterExitState.Visible && f.expanded) tween(200, delayMillis = 330) else tween(140)
+                if (targetState != EnterExitState.Visible) tween(160)
+                else if (f.expanded) tween(220, delayMillis = 300) else tween(300, delayMillis = 70)
             }) {
                 if (it == EnterExitState.Visible || s.reduceEffects) 0.dp else 14.dp
             }
@@ -983,12 +984,12 @@ private fun classicChange(s: IslandSettings): ContentTransform {
     val enter = if (s.reduceEffects) {
         fadeIn(tween(150))
     } else {
-        fadeIn(inSpec) + scaleIn(inSpec, initialScale = 0.9f, transformOrigin = origin)
+        fadeIn(inSpec) + scaleIn(inSpec, initialScale = 0.8f, transformOrigin = origin)
     }
     val exit = if (s.reduceEffects) {
         fadeOut(tween(90))
     } else {
-        fadeOut(outSpec) + scaleOut(outSpec, targetScale = 0.95f, transformOrigin = origin)
+        fadeOut(outSpec) + scaleOut(outSpec, targetScale = 0.85f, transformOrigin = origin)
     }
     return enter togetherWith exit
 }

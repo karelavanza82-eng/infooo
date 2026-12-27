@@ -441,8 +441,8 @@ class StatusBarView(context: Context) : View(context) {
         val wantL = if (span == null) 0f else (clockPad + clockTextWidth() + gap - (span.first - screenOrigin[0])).coerceAtLeast(0f)
         val wantR = if (span == null) 0f else ((span.second - screenOrigin[0]) + gap - (width - rightPad - 30f * density * rightScale)).coerceAtLeast(0f)
         // Menjauh langsung (tidak pernah ketindihan), kembali pelan.
-        islandPushL = max(wantL, islandPushL + (wantL - islandPushL) * fadeStep.coerceAtMost(1f) * 0.6f)
-        islandPushR = max(wantR, islandPushR + (wantR - islandPushR) * fadeStep.coerceAtMost(1f) * 0.6f)
+        islandPushL = max(wantL, islandPushL + (wantL - islandPushL) * fadeStep.coerceAtMost(1f) * 0.35f)
+        islandPushR = max(wantR, islandPushR + (wantR - islandPushR) * fadeStep.coerceAtMost(1f) * 0.35f)
         if (kotlin.math.abs(islandPushL - wantL) > 0.5f || kotlin.math.abs(islandPushR - wantR) > 0.5f) postInvalidateOnAnimation()
         val pushRight = minOf(push + islandPushR, (rightPad - 2f * density).coerceAtLeast(0f))
         pushLeftPx = minOf(push + islandPushL, (clockPad - 2f * density).coerceAtLeast(0f))

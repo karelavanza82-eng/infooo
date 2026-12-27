@@ -321,7 +321,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         CompositionLocalProvider(
             LocalCcVitro provides vitroBackdrop.takeIf { vitroOn },
             LocalCcNative provides true,
-            LocalCcLook provides CcLook(shift = ccPrefs.glassBrightness - 0.5f),
+            LocalCcLook provides CcLook(shift = ccPrefs.glassBrightness - 0.5f, opacity = ccPrefs.panelOpacity),
             LocalUnit provides unit,
             LocalPalette provides tonePalette,
             LocalPanelRadius provides ccPrefs.panelCornerRadius,
