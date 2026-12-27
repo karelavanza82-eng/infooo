@@ -538,7 +538,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val sheetMoving by remember { derivedStateOf { dragDistance > 0f || settle.value > 0.5f } }
     CompositionLocalProvider(
         LocalGlassSource provides if (sheetMoving || exiting) null else lockGlassSource,
-        LocalGlassStyle provides lockGlassStyle,
+        // Saat digeser kaca tidak punya gambar sumber: pakai lapisan gelap tipis, bukan putih (terlalu cerah).
+        LocalGlassStyle provides if (sheetMoving || exiting) lockGlassStyle.copy(fallback = Color.Black.copy(alpha = .28f)) else lockGlassStyle,
     ) {
         BoxWithConstraints(
             Modifier.fillMaxSize().background(Color.Black)
@@ -810,7 +811,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         maxOf(byFinger, exitFx.value?.let { 1f - it.contentAlpha } ?: 0f)
                     }
                     Image(home, null, Modifier.fillMaxSize().graphicsLayer {
-                        scaleX = 1.10f - 0.10f * morph(size.height); scaleY = scaleX
+                        // Posisinya sama dengan frame pertama animasi wallpaper Home, supaya sambungannya mulus.
+                        if (launcherSettings.performanceMode) {
+                            scaleX = 1.10f - 0.10f * morph(size.height); scaleY = scaleX
+                        } else {
+                            scaleX = UnlockMotion.wallpaperZoom(0f); scaleY = scaleX
+                            translationX = size.width * UnlockMotion.wallpaperSlide(0f)
+                        }
                     }, contentScale = ContentScale.Crop)
                     if (current != null) Image(current, null, Modifier.fillMaxSize().graphicsLayer {
                         val p = morph(size.height)
