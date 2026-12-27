@@ -30,6 +30,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hoisly.launcher.ui.widgets.LOCK_CLOCK_COLOR_ID
+import com.hoisly.launcher.ui.widgets.LOCK_DATE_COLOR_ID
+import com.hoisly.launcher.ui.widgets.LOCK_SHORTCUT_COLOR_ID
+import com.hoisly.launcher.ui.widgets.LOCK_WIDGET_COLOR_ID
 import com.hoisly.launcher.ui.widgets.WidgetColors
 import org.json.JSONArray
 import org.json.JSONObject
