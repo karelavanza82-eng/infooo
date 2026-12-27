@@ -115,13 +115,20 @@ fun GlassClock(
     squash: () -> Float = { 0f },
 ) {
     // Jam lockscreen hanya warna solid (liquid glass dihapus). AOD tetap memakai gambarnya sendiri.
-    if (!aod) {
+    val paramsContext = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { ClockGlassParams.load(paramsContext) }
+    val kaca = !aod && ClockGlassParams.liquid
+    @Suppress("NAME_SHADOWING") val solid = if (kaca) Color.Unspecified else solid
+    // Kaca memakai satu jalur render untuk SEMUA font, supaya slider selalu berpengaruh.
+    @Suppress("NAME_SHADOWING") val klck = klck || kaca
+    @Suppress("NAME_SHADOWING") val silver = silver && !kaca
+    if (!aod && !kaca) {
         val color = if (solid.isSpecified && solid != Color.Black) solid else if (solid == Color.Black) Color.Black else tint
         HoislySolidClock(text, color.copy(alpha = 1f), modifier, fontRes, weight, stretch, squash)
         return
     }
     // v190: jam Hoisly digambar persis oleh kode jam versi "fixed" (folder fixedclock).
-    if (fontRes == R.font.hoisly_lock_clock && !solid.isSpecified) {
+    if (fontRes == R.font.hoisly_lock_clock && !solid.isSpecified && !kaca) {
         com.hoisly.launcher.lockscreen.fixedclock.FixedGlassClock(
             text = text, brightness = brightness, modifier = modifier, fontRes = fontRes, tint = tint, aod = aod,
             weight = weight, stretch = stretch, silver = silver, prismal = prismal, klck = klck,
@@ -129,8 +136,6 @@ fun GlassClock(
         return
     }
     // Two looks again: [silver] = polished silver relief, otherwise the clear liquid glass (glassV2 below).
-    // Liquid glass dihapus: jam selalu solid (AOD tetap memakai gambar AOD-nya sendiri).
-    @Suppress("NAME_SHADOWING") val solid = if (solid.isSpecified || aod) solid else tint
     val latestSquash by androidx.compose.runtime.rememberUpdatedState(squash)
     val squashStep = remember { androidx.compose.runtime.derivedStateOf { Math.round(latestSquash() * 100f) / 100f } }
     val solidOn = solid.isSpecified
@@ -369,8 +374,9 @@ fun GlassClock(
                                     gp.lightAngle = glassLight.angle
                                     gp.ios = true
                                     if (gp.ios) {
-                                        gp.blur = globalStyle.blurStrength
-                                        if (custom == null) gp.tintA = 0.06f + 0.2f * kacaAlpha(false)
+                                        val frost = 1f - ClockGlassParams.clarity.coerceIn(0f, 1f)
+                                        gp.blur = frost
+                                        if (custom == null) gp.tintA = 0.02f + 0.50f * frost
                                         gp.rimStrength = 0.8f
                                     }
                                     glyphGlass.draw(this, src, gp)
@@ -386,7 +392,7 @@ fun GlassClock(
                             } else aaClip(clip) {
                                 this@onDrawWithContent.drawContent()
                                 // Shader unavailable / failed: still show the veil and the picked colour, so the colour never silently does nothing.
-                                if (glassV2) drawRect(fbColor, alpha = fbAlpha)
+                                if (glassV2 || kaca) drawRect(fbColor, alpha = fbAlpha)
                             }
                             if (!newClock) drawPath(
                                 clip,
@@ -421,7 +427,7 @@ fun GlassClock(
                         }
                         // A picked colour is the BODY of the digits (solid, bright), the relief (rim, glints, shadow) sits on top of it.
                         // Before it was a 50 % overlay on the translucent silver, so every colour ended up looking silver.
-                        if (klck && !aod && !glassV2 && custom != null) drawPath(clip, bodyBrush)
+                        if (klck && !aod && !glassV2 && !kaca && custom != null) drawPath(clip, bodyBrush)
                         if (glassV2) {
                             // Liquid glass: veil, tint, bevel light and the Tepi gain are all inside the AGSL pass (LiquidGlassClock.kt).
                         } else drawImage(relief, topLeft = Offset(-pad.toFloat(), -pad.toFloat()))
@@ -926,7 +932,12 @@ internal object ClockGlassParams {
     /** Extra crisp rim line round the digits (0 = none, the look of the reference). */
     var rim by mutableFloatStateOf(0f)
     var refraction by mutableStateOf(true)
+    /** Pilihan "Kaca" (bening) atau "Padat". */
+    var liquid by mutableStateOf(false)
     private var loaded = false
+
+    /** Baca ulang dari penyimpanan (setelah ganti preset). */
+    fun reload(c: Context) { loaded = false; load(c) }
 
     fun load(c: Context) {
         if (loaded) return
@@ -935,11 +946,12 @@ internal object ClockGlassParams {
         clarity = sp.getFloat("clarity", 0.75f)
         rim = sp.getFloat("rim", 0f)
         refraction = sp.getBoolean("refraction", true)
+        liquid = sp.getBoolean("liquid", false)
     }
 
     fun save(c: Context) {
         c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putFloat("clarity", clarity).putFloat("rim", rim).putBoolean("refraction", refraction).apply()
+            .putFloat("clarity", clarity).putFloat("rim", rim).putBoolean("refraction", refraction).putBoolean("liquid", liquid).apply()
     }
 }
 

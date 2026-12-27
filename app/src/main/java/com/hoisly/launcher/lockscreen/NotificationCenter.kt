@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.ui.draw.clip
 import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.ui.graphics.TransformOrigin
@@ -1329,26 +1330,23 @@ private fun NotificationCenterContent(
                 shortcutsBounds = shortcutsBounds,
                 topInset = maxOf(statusBarTop, NC_TOP_SAFE_DP.dp) + 4.dp,
                 onClockTap = { depthTileOpen = false; panel = LOCK_CLOCK_COLOR_ID },
-                onClockHold = { panel = null; NotificationCenterSubject.failure.value = ""; depthTileOpen = true },
                 onDateTap = { depthTileOpen = false; panel = LOCK_DATE_COLOR_ID },
                 onWidgetsTap = { depthTileOpen = false; panel = LOCK_WIDGET_COLOR_ID },
                 onShortcutsTap = { depthTileOpen = false; panel = LOCK_SHORTCUT_COLOR_ID },
-                depthTile = if (depthTileOpen) ({
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                        val density = LocalDensity.current
-                        LockDepthTile(
-                            enabled = ncLook.clockDepth,
-                            busy = ncLook.clockDepth && subjectLayer == null,
-                            failed = depthError.isNotEmpty(), error = depthError,
-                            onToggle = {
-                                NotificationCenterSubject.failure.value = ""
-                                NotificationCenterSubject.failedKey = ""
-                                NotificationCenterPreferences.update(context) { it.copy(clockDepth = !it.clockDepth) }
-                            },
-                            modifier = Modifier.padding(top = with(density) { clockBounds.bottom.toDp() } + 14.dp),
-                        )
-                    }
-                }) else null,
+                // Sama persis dengan lock screen: tombol Lapisan, tanpa tahan jam.
+                layers = {
+                    LockLayersLayer(
+                        depthOn = ncLook.clockDepth,
+                        depthBusy = ncLook.clockDepth && subjectLayer == null,
+                        depthFailed = depthError.isNotEmpty(), depthError = depthError,
+                        onDepth = {
+                            NotificationCenterSubject.failure.value = ""
+                            NotificationCenterSubject.failedKey = ""
+                            NotificationCenterPreferences.update(context) { it.copy(clockDepth = !it.clockDepth) }
+                        },
+                        show3d = false,
+                    )
+                },
                 onResizeStart = { resizeStartSize = clockInfo.size },
                 onResize = { dx, dy ->
                     liveStretch = if (clockInfo.variable) {

@@ -72,6 +72,12 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
         return true
     }
 
+    /** Dipakai AssistiveTouch: naik / turun volume media dengan HUD Hoisly (bukan panel bawaan). */
+    fun press(dir: Int) {
+        stream = AudioManager.STREAM_MUSIC
+        step(dir, view == null)
+    }
+
     private val repeat = object : Runnable {
         override fun run() {
             if (heldDir == 0 || SystemClock.uptimeMillis() - heldSince > MAX_HOLD_MS) { stopRepeat(); return }

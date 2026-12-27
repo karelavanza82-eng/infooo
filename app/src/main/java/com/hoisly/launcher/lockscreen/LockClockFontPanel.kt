@@ -158,7 +158,7 @@ internal fun LockClockFontColorPanel(
                     drawOval(white, Offset(size.width * 0.27f, 0f), Size(size.width * 0.46f, size.height), style = st)
                     drawLine(white, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), st.width)
                 }
-                Text("Font & Warna", color = white, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("Font & Color", color = white, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 if (onCompact != null) RoundIcon(Modifier.align(Alignment.CenterEnd), compact, onCompact) {
                     val h = size.height * 0.38f
                     val r = CornerRadius(3.dp.toPx())
@@ -226,6 +226,27 @@ internal fun LockClockFontColorPanel(
                             .clip(CircleShape)
                             .background(c ?: white.copy(alpha = 0.18f)),
                     )
+                }
+            }
+            // Seperti iOS: kiri = kaca jernih, kanan = buram.
+            if (ClockGlassParams.liquid) {
+                IosSlider(
+                    value = 1f - ClockGlassParams.clarity, valueRange = 0f..1f,
+                    onValueChange = { ClockGlassParams.clarity = 1f - it },
+                    onValueChangeFinished = { ClockGlassParams.save(context) },
+                    onValueChangeCancelled = { ClockGlassParams.save(context) },
+                    color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
+                listOf(true to "Glass", false to "Solid").forEach { (value, name) ->
+                    Box(
+                        Modifier.width(120.dp).clip(CircleShape)
+                            .background(if (ClockGlassParams.liquid == value) white.copy(alpha = 0.22f) else Color.Transparent)
+                            .clickable { ClockGlassParams.liquid = value; ClockGlassParams.save(context) }
+                            .padding(vertical = 9.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(name, color = white, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
                 }
             }
         }

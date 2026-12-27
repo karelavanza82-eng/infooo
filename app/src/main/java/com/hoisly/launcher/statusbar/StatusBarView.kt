@@ -118,7 +118,7 @@ class StatusBarView(context: Context) : View(context) {
         val x = screenOrigin[0]
         val now = android.os.SystemClock.uptimeMillis()
         // Jarak awal 10dp: ikon sudah hilang sebelum island yang sedang melar menyentuhnya.
-        val lead = 10f * resources.displayMetrics.density
+        val lead = if (key == "wifi") 0f else 10f * resources.displayMetrics.density
         val hit = span != null && x + right > span.first - lead && x + left < span.second + lead
         if (hit) coveredAt[key] = now
         // Muncul lagi hanya setelah island benar-benar tenang, supaya tidak kedip saat pindah halaman.

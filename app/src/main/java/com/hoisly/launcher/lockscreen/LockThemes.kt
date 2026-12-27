@@ -44,7 +44,7 @@ internal fun Modifier.recordInto(layer: GraphicsLayer): Modifier = drawWithConte
 
 /** Saved lock-screen looks of the user: settings, widgets, wallpaper and a real screenshot of each. */
 internal object LockThemes {
-    private val STORES = listOf("hoisly_lockscreen", "hoisly1_widget_slots", "hoisly_clock_tune", "widget_colors", "lock_shortcut_edit", "hoisly_widgets")
+    private val STORES = listOf("hoisly_lockscreen", "hoisly1_widget_slots", "hoisly_clock_tune", "widget_colors", "lock_shortcut_edit", "hoisly_widgets", "hoisly_clock_glass_v6")
     private const val WALL = "lockscreen_own_wallpaper.jpg"
 
     private fun root(c: Context) = File(c.filesDir, "lock_themes").apply { mkdirs() }
@@ -97,6 +97,8 @@ internal object LockThemes {
         val wall = File(c.filesDir, WALL)
         val saved = File(dir, "wall.jpg")
         if (saved.exists()) { saved.copyTo(wall, overwrite = true); wall.setLastModified(System.currentTimeMillis()) } else wall.delete()
+        // Preset lama belum menyimpan setelan kaca: pakai bawaan, jangan ikut preset sebelumnya.
+        if (!all.has("hoisly_clock_glass_v6")) c.getSharedPreferences("hoisly_clock_glass_v6", 0).edit().clear().commit()
         meta(c).edit().putString("active", id).apply()
         reload(c)
         // On/off switches and the Notification Center pull area are not part of a theme.
@@ -113,13 +115,24 @@ internal object LockThemes {
         LockShortcutEdit.load(c)
         LockScreenOwnWallpaper.clearCache()
         LockScreenOwnWallpaper.init(c)
+        ClockGlassParams.reload(c)
     }
 
     /** New theme: default clock and widgets, ready for its own wallpaper. The current one is already saved. */
     fun create(c: Context) {
         meta(c).edit().putString("active", System.currentTimeMillis().toString().also { File(root(c), it).mkdirs() }).apply()
+        // Jangan bawa apa pun dari preset sebelumnya.
+        listOf("hoisly_clock_tune", "lock_shortcut_edit", "hoisly_clock_glass_v6").forEach { c.getSharedPreferences(it, 0).edit().clear().commit() }
+        File(c.filesDir, WALL).delete()
+        reload(c)
+        listOf(LOCK_CLOCK_COLOR_ID, LOCK_DATE_COLOR_ID, LOCK_WIDGET_COLOR_ID, LOCK_SHORTCUT_COLOR_ID).forEach {
+            WidgetColors.set(it, true, null)
+            WidgetColors.save(c, it)
+        }
+        // Preset baru = dari nol: semua setelan tampilan bawaan, hanya saklar kunci & area Notification Center dipertahankan.
         LockScreenPreferences.update(c) {
-            it.copy(clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f, clockGapDp = CLOCK_GAP_AUTO, clockDepth = false, clockTint = DEFAULT_CLOCK_TINT)
+            LockScreenPreferences().copy(enabled = it.enabled, aodEnabled = it.aodEnabled, ncEnabled = it.ncEnabled,
+                ncZoneTopDp = it.ncZoneTopDp, ncZoneHeightDp = it.ncZoneHeightDp, ncShowGuide = it.ncShowGuide)
         }
         LockWidgetSlotsPrefs.update(c) { emptyList() }
     }
@@ -143,6 +156,7 @@ internal fun LockThemeGallery(
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     var revision by remember { mutableIntStateOf(0) }
+    var creating by remember { mutableStateOf(false) }
     val active = remember(revision) { LockThemes.active(c) }
     val themes = remember(revision) { LockThemes.list(c) }
     val pager = rememberPagerState(initialPage = themes.indexOf(active).coerceAtLeast(0)) { themes.size + 1 } // last page = add a new one
@@ -163,12 +177,13 @@ internal fun LockThemeGallery(
         if (shown != active) { keep(); LockThemes.apply(c, shown); onApplied() }
         then()
     }
-    fun addTheme() = scope.launch {
+    fun addTheme(spec: NewLockSpec) = scope.launch {
         keep()
         LockThemes.create(c)
+        applyNewLook(c, spec)
         onApplied()
         onCustomize()
-        pickLockWallpaper(c)
+        if (spec.colors == null) pickLockWallpaper(c)
     }
 
     Column(
@@ -178,7 +193,7 @@ internal fun LockThemeGallery(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
-            Text(if (adding) "Tambah" else "LAYAR KUNCI", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(if (adding) "TAMBAH BARU" else "FOTO", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         }
         HorizontalPager(pager, Modifier.weight(1f).padding(vertical = 24.dp), contentPadding = PaddingValues(horizontal = 70.dp), pageSpacing = 16.dp) { page ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -194,7 +209,7 @@ internal fun LockThemeGallery(
                     Box(
                         Modifier.aspectRatio(w.toFloat() / h).clip(iosCorner(30.dp)).background(Color(0xFF161616))
                             .border(1.dp, Color.White.copy(alpha = 0.12f), iosCorner(30.dp))
-                            .clickable { addTheme() },
+                            .clickable { creating = true },
                     ) {
                         Column(Modifier.align(Alignment.TopCenter).padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(java.text.SimpleDateFormat("EEEE, d MMM", java.util.Locale.getDefault()).format(now), color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
@@ -213,19 +228,25 @@ internal fun LockThemeGallery(
                 }
             }
         }
-        Text(if (adding) "Preset baru" else "Tema ${pager.currentPage + 1} / ${themes.size}", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            repeat(themes.size + 1) { i ->
+                Box(Modifier.size(7.dp).clip(CircleShape).background(Color.White.copy(alpha = if (i == pager.currentPage) 1f else 0.3f)))
+            }
+        }
         if (!adding && shown != active) Text("Hapus", color = Color(0xFFFF453A), fontSize = 14.sp,
             modifier = Modifier.clickable { LockThemes.delete(c, shown); revision++ }.padding(8.dp))
-        val p by LockScreenPreferences.state.collectAsState()
-        // Hidden (but keeping its height, so the cards do not jump) on the "add" page.
-        Row(Modifier.graphicsLayer { alpha = if (adding) 0f else 1f }, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(220.dp, 54.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).clickable(enabled = !adding) { use(onCustomize) }, contentAlignment = Alignment.Center) {
-                Text("Sesuaikan", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(170.dp, 48.dp).graphicsLayer { alpha = if (adding) 0f else 1f }.clip(CircleShape)
+                .background(Color(0xFF1C1C1E)).clickable(enabled = !adding) { use(onCustomize) }, contentAlignment = Alignment.Center) {
+                Text("Sesuaikan", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
-            // + = change the wallpaper of the preset shown.
-            Box(Modifier.size(54.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).clickable(enabled = !adding) { use { pickLockWallpaper(c) } }, contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 30.sp) }
+            // + seperti iOS: buat wallpaper lock screen baru.
+            Box(Modifier.align(Alignment.CenterEnd).padding(end = 36.dp).size(48.dp).clip(CircleShape).background(Color(0xFF1C1C1E))
+                .clickable { creating = true }, contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 28.sp) }
         }
     }
+    if (creating) NewLockScreenSheet(onCancel = { creating = false }, onAdd = { creating = false; addTheme(it) })
     // Save the theme on screen as soon as the gallery opens, so it is never lost.
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(200); keep() }
 }

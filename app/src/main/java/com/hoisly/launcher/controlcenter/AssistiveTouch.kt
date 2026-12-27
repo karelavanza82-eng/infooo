@@ -155,6 +155,12 @@ internal class AssistiveTouch(private val s: A) {
 
     private fun act(a: Int) { close(false); button?.postDelayed({ s.performGlobalAction(a) }, 150) }
 
+    /** Tutup menu, lalu jalankan fitur milik Hoisly. */
+    private fun hoisly(run: (ShadeService) -> Unit) {
+        close(false)
+        button?.postDelayed({ (s as? ShadeService)?.let(run) }, 150)
+    }
+
     private fun launch(i: Intent) {
         close(false)
         runCatching { s.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { toast("Tidak tersedia di HP ini") }
@@ -164,24 +170,24 @@ internal class AssistiveTouch(private val s: A) {
 
     private fun main(panel: FrameLayout) {
         panel.removeAllViews()
-        cell(panel, .5f, .19f, "notif", "Notification\nCenter") { act(A.GLOBAL_ACTION_NOTIFICATIONS) }
+        cell(panel, .5f, .19f, "notif", "Notification\nCenter") {
+            hoisly { if (!it.assistiveNotificationCenter()) toast("Nyalakan Notification Center di pengaturan Hoisly") }
+        }
         cell(panel, .2f, .39f, "star", "Custom") { launch(Intent().setClassName(s, "com.hoisly.launcher.SettingsActivity")) }
         cell(panel, .8f, .39f, "device", "Device") { device(panel) }
-        cell(panel, .2f, .70f, "siri", "Siri") { launch(Intent(Intent.ACTION_VOICE_COMMAND)) }
-        cell(panel, .8f, .71f, "cc", "Control\nCenter") {
+        cell(panel, .2f, .70f, "siri", "Siri") {
             close(false)
             button?.postDelayed({
-                val shade = s as? ShadeService
-                if (shade != null && ControlCenterPreferences.state.value.controlCenterEnabled) shade.openShade()
-                else s.performGlobalAction(A.GLOBAL_ACTION_QUICK_SETTINGS)
+                if (!com.akira.island.service.IslandService.showSiri()) toast("Aktifkan dulu layanan aksesibilitas Hoisly Island")
             }, 150)
         }
+        cell(panel, .8f, .71f, "cc", "Control\nCenter") { hoisly { it.assistiveControlCenter() } }
         cell(panel, .5f, .83f, "home", "Home") { act(A.GLOBAL_ACTION_HOME) }
     }
 
     private fun device(panel: FrameLayout) {
         panel.removeAllViews()
-        fun volume(dir: Int) = audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI)
+        fun volume(dir: Int) { (s as? ShadeService)?.assistiveVolume(dir) }
         cell(panel, .33f, .19f, "lock", "Lock\nScreen") { act(A.GLOBAL_ACTION_LOCK_SCREEN) }
         cell(panel, .67f, .19f, "rotate", "Rotate\nScreen") { rotate() }
         cell(panel, .17f, .52f, "up", "Volume\nUp") { volume(AudioManager.ADJUST_RAISE) }
@@ -195,7 +201,7 @@ internal class AssistiveTouch(private val s: A) {
     private fun more(panel: FrameLayout) {
         panel.removeAllViews()
         val soon = { toast("Belum didukung di Hoisly") }
-        cell(panel, .2f, .19f, "recent", "App Switcher") { act(A.GLOBAL_ACTION_RECENTS) }
+        cell(panel, .2f, .19f, "recent", "App Switcher") { hoisly { it.assistiveRecents() } }
         cell(panel, .8f, .19f, "shot", "Screenshot") { act(A.GLOBAL_ACTION_TAKE_SCREENSHOT) }
         cell(panel, .2f, .50f, "sos", "SOS") { launch(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112"))) }
         cell(panel, .5f, .5f, "back", "") { device(panel) }

@@ -843,7 +843,7 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
 private val LAYERS_BUTTON_FROM_BOTTOM = 380.dp
 
 @Composable
-internal fun LockLayersLayer(depthOn: Boolean, depthBusy: Boolean, depthFailed: Boolean, depthError: String, onDepth: () -> Unit) {
+internal fun LockLayersLayer(depthOn: Boolean, depthBusy: Boolean, depthFailed: Boolean, depthError: String, onDepth: () -> Unit, show3d: Boolean = true) {
     val context = LocalContext.current
     remember(context) { LockWidgetSlotsPrefs.init(context) }
     val slots by LockWidgetSlotsPrefs.state.collectAsState()
@@ -860,7 +860,7 @@ internal fun LockLayersLayer(depthOn: Boolean, depthBusy: Boolean, depthFailed: 
                 .glass(CircleShape, profile = GlassProfile.SmallButton),
             contentAlignment = Alignment.Center,
         ) { Ico(Icons.Rounded.Layers, 30.dp, scale = 1f) }
-        Box(
+        if (show3d) Box(
             Modifier.align(Alignment.TopEnd).offset(x = (-26).dp, y = y).size(56.dp)
                 .liquidPress(CircleShape) { Lock3d.toggle(context) }
                 .glass(CircleShape, profile = GlassProfile.SmallButton),

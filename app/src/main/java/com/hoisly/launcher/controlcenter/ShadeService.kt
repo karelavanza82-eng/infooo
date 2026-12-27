@@ -1848,6 +1848,33 @@ open class ShadeService : AccessibilityService(), TileHost {
         }
     }
 
+    // region AssistiveTouch: semua membuka versi Hoisly
+
+    fun assistiveControlCenter() {
+        ControlCenterPreferences.init(this)
+        tiles.refresh()
+        if (controller.expansion.value < 0.01f) ShadeBackdrop.sample(this)
+        controller.open(1f)
+    }
+
+    /** false kalau Notification Center Hoisly sedang dimatikan di pengaturan. */
+    fun assistiveNotificationCenter(): Boolean {
+        if (!::ncState.isInitialized) return false
+        val on = com.hoisly.launcher.lockscreen.LockScreenPreferences.state.value.ncEnabled &&
+            NotificationCenterPreferences.state.value.globalEnabled
+        if (!on) return false
+        if (controller.isOpen) controller.closeNow()
+        ncFrontPkg = topPkg
+        ncState.settle(open = true)
+        return true
+    }
+
+    fun assistiveRecents() = openRecents()
+
+    fun assistiveVolume(dir: Int) = volumeHud.press(dir)
+
+    // endregion
+
     fun openShade() {
         if (!ControlCenterPreferences.state.value.controlCenterEnabled) return
         tiles.refresh()
