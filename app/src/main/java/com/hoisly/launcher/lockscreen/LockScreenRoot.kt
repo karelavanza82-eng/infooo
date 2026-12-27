@@ -677,17 +677,24 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             }
             val pinBackdrop by remember { derivedStateOf { pinAway.value > 0.001f } }
             if ((showPinGate || pinBackdrop) && behindPin != null) {
+                // Dua wallpaper: saat PIN benar, foto lockscreen memudar ke foto home (tidak "cut").
+                val pinDual = ownWallVersion > 0L && homeWall != null && homeWall !== behindPin
+                val pinHome = homeWall
+                if (pinDual && pinHome != null) androidx.compose.foundation.Image(
+                    pinHome, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                )
+                val outAlpha: () -> Float = { if (pinDual) exitFx.value?.contentAlpha ?: 1f else 1f }
                 androidx.compose.foundation.Image(
-                    behindPin, null, Modifier.fillMaxSize().graphicsLayer { scaleX = Lock3d.scale(); scaleY = scaleX },
+                    behindPin, null, Modifier.fillMaxSize().graphicsLayer { alpha = outAlpha(); scaleX = Lock3d.scale(); scaleY = scaleX },
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 )
                 blurredPin?.let { soft ->
                     androidx.compose.foundation.Image(
-                        soft, null, Modifier.fillMaxSize().graphicsLayer { alpha = pinAway.value; scaleX = Lock3d.scale(); scaleY = scaleX },
+                        soft, null, Modifier.fillMaxSize().graphicsLayer { alpha = pinAway.value * outAlpha(); scaleX = Lock3d.scale(); scaleY = scaleX },
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     )
                 }
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = pinAway.value }.background(Color.Black.copy(alpha = .12f)))
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = pinAway.value * outAlpha() }.background(Color.Black.copy(alpha = .12f)))
             }
             val lockVisible by remember { derivedStateOf { !showPinGate || pinAway.value < 0.999f } }
             if (lockVisible) {
@@ -793,8 +800,20 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (current != null) 1f - pinAway.value else 1f }.recordInto(wallShot).background(Color.Black)) {
                 val home = homeWall
                 if (dualWall && home != null) {
-                    // Di belakang lembar: wallpaper home, diam, terbuka saat lockscreen digeser.
-                    Image(home, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    // Melebur mengikuti jari (bisa maju-mundur): foto lockscreen memudar, foto home muncul.
+                    val morph: (Float) -> Float = { height ->
+                        val x = (liftNow() / (height * 0.5f)).coerceIn(0f, 1f)
+                        val byFinger = x * x * (3f - 2f * x)
+                        maxOf(byFinger, exitFx.value?.let { 1f - it.contentAlpha } ?: 0f)
+                    }
+                    Image(home, null, Modifier.fillMaxSize().graphicsLayer {
+                        scaleX = 1.10f - 0.10f * morph(size.height); scaleY = scaleX
+                    }, contentScale = ContentScale.Crop)
+                    if (current != null) Image(current, null, Modifier.fillMaxSize().graphicsLayer {
+                        val p = morph(size.height)
+                        alpha = 1f - p
+                        scaleX = wakeZoom.value * (1f + 0.08f * p); scaleY = scaleX
+                    }, contentScale = ContentScale.Crop)
                 } else if (current != null) {
                     // 3D: latar digambar sebagai mesh berkedalaman, bukan digeser utuh.
                     if (Lock3d.on) Lock3d.DepthWallpaper(
@@ -872,16 +891,22 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     // Only the individual elements (clock, keys, cards, buttons) are glass.
             ) {
             // Satu wallpaper: tidak digambar lagi di sini, hanya UI yang bergeser.
-            // Dua wallpaper: foto lockscreen ikut naik bersama lembarannya.
-            if (dualWall && current != null) {
-                Image(
-                    current, null,
-                    Modifier.fillMaxSize().graphicsLayer { scaleX = wakeZoom.value; scaleY = wakeZoom.value },
-                    contentScale = ContentScale.Crop,
-                )
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = .16f), .30f to Color.Transparent, .72f to Color.Transparent, 1f to Color.Black.copy(alpha = .30f),
-                )))
+            // Dua wallpaper: yang bergeser hanya lembar kaca tipis; gambarnya melebur di belakang mengikuti jari.
+            if (dualWall) {
+                Box(Modifier.fillMaxSize().drawBehind {
+                    val g = (liftNow() / 80.dp.toPx()).coerceIn(0f, 1f)
+                    if (g <= 0f) return@drawBehind
+                    drawRect(Color.White.copy(alpha = 0.10f * g))
+                    val band = 46.dp.toPx()
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent, 1f to Color.White.copy(alpha = 0.28f * g),
+                            startY = size.height - band, endY = size.height,
+                        ),
+                        topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - band),
+                        size = androidx.compose.ui.geometry.Size(size.width, band),
+                    )
+                })
             }
             musicBlur?.let { blurred ->
                 if (musicT.value > 0.001f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = musicT.value.coerceIn(0f, 1f) }) {

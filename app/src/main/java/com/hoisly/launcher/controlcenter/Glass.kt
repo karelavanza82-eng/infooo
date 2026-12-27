@@ -405,8 +405,9 @@ fun IosStatusRow(modifier: Modifier) {
         ) {
             Canvas(Modifier.padding(end = 2.u).size(17.u)) {
                 val k = size.width / 24f
+                // Pesawat "Hiosly 3": sama dengan yang di status bar.
                 val plane = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
-                    "M22,12c0,-0.83 -0.67,-1.5 -1.5,-1.5H15L10,2H8l2.5,8.5H5L3.5,8.5H2L3,12l-1,3.5h1.5L5,13.5h5.5L8,22h2l5,-8.5h5.5c0.83,0 1.5,-0.67 1.5,-1.5z",
+                    "M23.4,12C23.4,10.9 21.9,9.7 20,9.6L15.8,9.6L10.8,3.2C10.5,2.8 10.1,2.6 9.6,2.6L7.6,2.6C7.2,2.6 7,3 7.1,3.3L9.8,9.6L5.4,9.6L3.8,7.2C3.6,6.9 3.3,6.8 3,6.8L1.7,6.8C1.3,6.8 1.1,7.1 1.2,7.5L2.6,12L1.2,16.5C1.1,16.9 1.3,17.2 1.7,17.2L3,17.2C3.3,17.2 3.6,17.1 3.8,16.8L5.4,14.4L9.8,14.4L7.1,20.7C7,21 7.2,21.4 7.6,21.4L9.6,21.4C10.1,21.4 10.5,21.2 10.8,20.8L15.8,14.4L20,14.4C21.9,14.3 23.4,13.1 23.4,12Z",
                 ).toPath()
                 drawContext.transform.scale(k, k, Offset.Zero)
                 drawPath(plane, Color.White)
