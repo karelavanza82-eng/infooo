@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import com.hoisly.launcher.ui.shape.iosCorner
@@ -138,7 +139,7 @@ internal fun LockClockFontColorPanel(
                 .navigationBarsPadding()
                 .padding(10.dp)
                 .graphicsLayer { translationY = drag }
-                .glass(RoundedCornerShape(36.dp), tint = Color.Black.copy(alpha = 0.22f), profile = GlassProfile.Panel)
+                .glass(RoundedCornerShape(36.dp), tint = Color.Black.copy(alpha = 0.10f), profile = GlassProfile.Panel)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
@@ -175,7 +176,7 @@ internal fun LockClockFontColorPanel(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                FontTile(!showGap || font != "custom", "Bawaan", R.font.hoisly_lock_clock, weight) { onFont("original") }
+                FontTile(!showGap || font != "custom", "", R.font.hoisly_lock_clock, weight) { onFont("original") }
                 if (showGap) {
                     fonts.forEach { file ->
                         val active = remember(version) { CustomClockFont.isActive(sheetContext, file) }
@@ -193,23 +194,8 @@ internal fun LockClockFontColorPanel(
                         CustomClockFont.delete(sheetContext, file)
                     })
             }
-            if (showGap && fonts.isNotEmpty()) {
-                Text("Tekan lama font untuk menghapus", color = white.copy(alpha = 0.6f), fontSize = 12.sp)
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("B", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 14.dp))
-                Box(Modifier.weight(1f)) { WeightSlider(weight, onWeightChange, onWeightDone) }
-            }
-            if (showGap) {
-                Column(Modifier.fillMaxWidth()) {
-                    Text("Jarak status bar (termasuk date): ${gap.toInt()}", color = white, fontSize = 13.sp)
-                    IosSlider(
-                        value = gap.coerceIn(0f, 200f), valueRange = 0f..200f,
-                        onValueChange = onGapChange, onValueChangeFinished = onGapDone, onValueChangeCancelled = onGapDone,
-                        color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
-                    )
-                }
-            }
+            WeightSlider(weight, onWeightChange, onWeightDone)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(white.copy(alpha = 0.15f)))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 (listOf<Color?>(null) + PRESETS).forEach { c ->
                     Box(
@@ -224,7 +210,7 @@ internal fun LockClockFontColorPanel(
                             .then(if (stored == c) Modifier.border(2.dp, white, CircleShape) else Modifier)
                             .padding(4.dp)
                             .clip(CircleShape)
-                            .background(c ?: white.copy(alpha = 0.18f)),
+                            .background(if (c != null) SolidColor(c) else Brush.linearGradient(listOf(Color(0xFF8E7A9E), Color(0xFFD19A80)))),
                     )
                 }
             }
@@ -249,6 +235,12 @@ internal fun LockClockFontColorPanel(
                     ) { Text(name, color = white, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
                 }
             }
+            // Jarak jam dari status bar (tidak ada di iOS, dipertahankan agar fiturnya tidak hilang).
+            if (showGap) IosSlider(
+                value = gap.coerceIn(0f, 200f), valueRange = 0f..200f,
+                onValueChange = onGapChange, onValueChangeFinished = onGapDone, onValueChangeCancelled = onGapDone,
+                color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
+            )
         }
     }
     }
@@ -260,16 +252,16 @@ private fun FontTile(selected: Boolean, label: String, fontRes: Int?, weight: Fl
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-                .size(104.dp, 72.dp)
-                .border(2.dp, Color.White.copy(alpha = if (selected) 1f else 0.25f), iosCorner(16.dp))
+                .size(78.dp, 64.dp)
+                .border(2.dp, Color.White.copy(alpha = if (selected) 0.6f else 0f), iosCorner(16.dp))
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             // Digambar dengan perender jam yang sama, jadi bentuk angkanya persis seperti di lock screen.
             if (fontRes == null) Text("+", color = Color.White, fontSize = 34.sp)
-            else HoislySolidClock("12", Color.White, Modifier.size(76.dp, 52.dp), fontRes, weight, true) { 0f }
+            else HoislySolidClock("12", Color.White, Modifier.size(56.dp, 42.dp), fontRes, weight, true) { 0f }
         }
-        Text(label, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+        if (label.isNotEmpty()) Text(label, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
     }
 }
 
@@ -279,10 +271,10 @@ private fun OwnFontTile(selected: Boolean, file: java.io.File, onLongClick: () -
     val family = remember(file) {
         runCatching { FontFamily(android.graphics.Typeface.Builder(file).build()!!) }.getOrDefault(FontFamily.Default)
     }
-    Column(Modifier.width(104.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(78.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(104.dp, 72.dp)
-                .border(2.dp, Color.White.copy(alpha = if (selected) 1f else 0.25f), iosCorner(16.dp))
+            Modifier.size(78.dp, 64.dp)
+                .border(2.dp, Color.White.copy(alpha = if (selected) 0.6f else 0f), iosCorner(16.dp))
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -290,7 +282,6 @@ private fun OwnFontTile(selected: Boolean, file: java.io.File, onLongClick: () -
                 "12", style = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 40.sp, fontFamily = family),
             )
         }
-        Text(file.name, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1)
     }
 }
 

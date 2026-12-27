@@ -127,6 +127,10 @@ fun GlassClock(
         HoislySolidClock(text, color.copy(alpha = 1f), modifier, fontRes, weight, stretch, squash)
         return
     }
+    if (kaca) {
+        ClearGlassClock(text, tint.takeIf { it.isSpecified && it != Color.White }, modifier, fontRes, weight, stretch, squash)
+        return
+    }
     // v190: jam Hoisly digambar persis oleh kode jam versi "fixed" (folder fixedclock).
     if (fontRes == R.font.hoisly_lock_clock && !solid.isSpecified && !kaca) {
         com.hoisly.launcher.lockscreen.fixedclock.FixedGlassClock(

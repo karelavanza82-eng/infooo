@@ -457,10 +457,13 @@ fun IslandOverlay(
     val onBubble = remember(onBubbleBounds) { { r: Rect -> secondBounds.value = r; reportBubbles() } }
     val onThird = remember(onBubbleBounds) { { r: Rect -> thirdBounds.value = r; reportBubbles() } }
     val hostView = LocalView.current
+    // Lebar pil saat diam: ikon status bar baru disembunyikan kalau pil benar-benar melebar.
+    val idleLimitPx = rememberUpdatedState((s.width + 8) * metrics.density)
     LaunchedEffect(Unit) {
         snapshotFlow {
             val rects = listOf(body.value, secondBounds.value, thirdBounds.value).filter { !it.isEmpty }
-            if (hiddenNow.value || rects.isEmpty()) null else {
+            val wide = rects.isNotEmpty() && rects.maxOf { it.right } - rects.minOf { it.left } > idleLimitPx.value
+            if (hiddenNow.value || !wide) null else {
                 val origin = IntArray(2).also { hostView.getLocationOnScreen(it) }
                 (origin[0] + rects.minOf { it.left }.toInt()) to (origin[0] + rects.maxOf { it.right }.toInt())
             }

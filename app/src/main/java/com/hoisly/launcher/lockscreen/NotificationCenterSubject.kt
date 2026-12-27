@@ -9,7 +9,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -121,16 +120,10 @@ object NotificationCenterSubject {
 /** True when at least one pixel (ARGB) is see-through, the same alpha limit [SubjectSolidify.hardenAlpha] uses. */
 internal fun subjectHasTransparency(pixels: IntArray): Boolean = pixels.any { (it ushr 24) < 12 }
 
-/**
- * The depth layer the Notification Center draws: its own PNG when one was picked. Without one, the Lock Screen's PNG is
- * used only while the sheet shows the same (Home / Lock) wallpaper, because then it still lines up. With an own
- * wallpaper and no own PNG there is no depth effect.
- */
+/** The depth layer of the Notification Center. Only its own PNG: it never borrows the Lock Screen's. */
 @Composable
-fun rememberNotificationCenterSubject(ownWallpaper: Boolean): State<ImageBitmap?> {
+fun rememberNotificationCenterSubject(): State<ImageBitmap?> {
     val context = LocalContext.current
     val v by NotificationCenterSubject.version.collectAsState()
-    val own = produceState<ImageBitmap?>(initialValue = null, v) { value = NotificationCenterSubject.load(context) }
-    val shared = rememberSubjectLayer()
-    return rememberUpdatedState(own.value ?: if (ownWallpaper) null else shared.value)
+    return produceState<ImageBitmap?>(initialValue = null, v) { value = NotificationCenterSubject.load(context) }
 }

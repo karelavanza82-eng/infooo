@@ -126,7 +126,7 @@ internal object LockThemes {
     fun create(c: Context) {
         meta(c).edit().putString("active", System.currentTimeMillis().toString().also { File(root(c), it).mkdirs() }).apply()
         // Jangan bawa apa pun dari preset sebelumnya.
-        listOf("hoisly_clock_tune", "lock_shortcut_edit", "hoisly_clock_glass_v6").forEach { c.getSharedPreferences(it, 0).edit().clear().commit() }
+        listOf("hoisly_widgets", "hoisly_clock_tune", "lock_shortcut_edit", "hoisly_clock_glass_v6").forEach { c.getSharedPreferences(it, 0).edit().clear().commit() }
         File(c.filesDir, WALL).delete()
         reload(c)
         listOf(LOCK_CLOCK_COLOR_ID, LOCK_DATE_COLOR_ID, LOCK_WIDGET_COLOR_ID, LOCK_SHORTCUT_COLOR_ID).forEach {
@@ -160,7 +160,6 @@ internal fun LockThemeGallery(
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     var revision by remember { mutableIntStateOf(0) }
-    var creating by remember { mutableStateOf(false) }
     val active = remember(revision) { LockThemes.active(c) }
     val themes = remember(revision) { LockThemes.list(c) }
     val pager = rememberPagerState(initialPage = themes.indexOf(active).coerceAtLeast(0)) { themes.size + 1 } // last page = add a new one
@@ -181,13 +180,12 @@ internal fun LockThemeGallery(
         if (shown != active) { keep(); LockThemes.apply(c, shown); onApplied() }
         then()
     }
-    fun addTheme(spec: NewLockSpec) = scope.launch {
+    // + di kartu kosong: langsung jadi lock screen bawaan (jam kecil, tanpa widget), tanpa halaman tambahan.
+    fun addTheme() = scope.launch {
         keep()
         LockThemes.create(c)
-        applyNewLook(c, spec)
         onApplied()
-        onCustomize()
-        if (spec.colors == null) pickLockWallpaper(c)
+        onDismiss()
     }
 
     Column(
@@ -213,7 +211,7 @@ internal fun LockThemeGallery(
                     Box(
                         Modifier.aspectRatio(w.toFloat() / h).clip(iosCorner(30.dp)).background(Color(0xFF161616))
                             .border(1.dp, Color.White.copy(alpha = 0.12f), iosCorner(30.dp))
-                            .clickable { creating = true },
+                            .clickable { addTheme() },
                     ) {
                         Column(Modifier.align(Alignment.TopCenter).padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(java.text.SimpleDateFormat("EEEE, d MMM", java.util.Locale.getDefault()).format(now), color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
@@ -245,12 +243,11 @@ internal fun LockThemeGallery(
                 .background(Color(0xFF1C1C1E)).clickable(enabled = !adding) { use(onCustomize) }, contentAlignment = Alignment.Center) {
                 Text("Sesuaikan", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
-            // + seperti iOS: buat wallpaper lock screen baru.
-            Box(Modifier.align(Alignment.CenterEnd).padding(end = 36.dp).size(48.dp).clip(CircleShape).background(Color(0xFF1C1C1E))
-                .clickable { creating = true }, contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 28.sp) }
+            // + di samping Sesuaikan: ganti wallpaper lock screen yang sedang ditampilkan.
+            if (!adding) Box(Modifier.align(Alignment.CenterEnd).padding(end = 36.dp).size(48.dp).clip(CircleShape).background(Color(0xFF1C1C1E))
+                .clickable { use { onDismiss(); pickLockWallpaper(c) } }, contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 28.sp) }
         }
     }
-    if (creating) NewLockScreenSheet(onCancel = { creating = false }, onAdd = { creating = false; addTheme(it) })
     // Save the theme on screen as soon as the gallery opens, so it is never lost.
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(200); keep() }
 }

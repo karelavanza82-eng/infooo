@@ -53,7 +53,8 @@ internal const val LOCK_H3_WIDGET_COLOR_ID = "lock_h3_widget"
 /** True inside the Notification Center: its elements may carry colours of their own. */
 internal val LocalNcColors = androidx.compose.runtime.staticCompositionLocalOf { false }
 
-internal fun ncColorId(id: String) = "lock_nc_" + id.removePrefix("lock_")
+/** Warna Notification Center = warna Lock Screen (yang terpisah hanya Depth Effect). */
+internal fun ncColorId(id: String) = id
 
 /** Picked colour of a lock element; in the Notification Center its own one first, else the lock screen's. */
 @Composable

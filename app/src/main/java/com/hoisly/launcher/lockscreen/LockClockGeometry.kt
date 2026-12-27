@@ -55,6 +55,8 @@ internal fun Modifier.subjectInFront(
     alpha: () -> Float = { 1f },
     /** Ikut zoom wallpaper saat layar menyala supaya subjek depth tetap pas. */
     zoom: () -> Float = { 1f },
+    /** false = tidak ikut mode 3D Lock Screen (Notification Center punya depth sendiri). */
+    follow3d: Boolean = true,
 ): Modifier {
     val view = LocalView.current
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -76,8 +78,8 @@ internal fun Modifier.subjectInFront(
             drawIntoCanvas { it.saveLayer(Rect(left, -origin.y, left + w, -origin.y + h), Paint()) }
             drawContent()
             translate(left, top) {
-                val z = zoom() * Lock3d.subjectScale()
-                val s = Lock3d.subjectShift(w, h)
+                val z = zoom() * if (follow3d) Lock3d.subjectScale() else 1f
+                val s = if (follow3d) Lock3d.subjectShift(w, h) else Offset.Zero
                 drawContext.canvas.save()
                 drawContext.transform.translate(s.x, s.y)
                 drawContext.transform.scale(z, z, Offset(w / 2f, h / 2f))

@@ -23,6 +23,8 @@ internal fun HoislySolidClock(
     fontRes: Int,
     weight: Float,
     stretch: Boolean,
+    /** Kalau diisi, angka digambar oleh ini (mis. kaca bening) sebagai ganti warna solid. */
+    paintGlyph: (androidx.compose.ui.graphics.drawscope.DrawScope.(Path) -> Unit)? = null,
     squash: () -> Float,
 ) {
     val context = LocalContext.current
@@ -61,7 +63,7 @@ internal fun HoislySolidClock(
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color.toArgb() }
 
                 onDrawBehind {
-                    drawIntoCanvas { c ->
+                    if (paintGlyph != null) paintGlyph(glyph) else drawIntoCanvas { c ->
                         val canvas = c.nativeCanvas
                         canvas.drawPath(glyph, paint)
                     }

@@ -952,7 +952,7 @@ private fun NotificationCenterContent(
     LaunchedEffect(ncLook.clockWeight) { liveWeight = null }
     LaunchedEffect(editMode) { if (!editMode) { panel = null; depthTileOpen = false } }
     // Depth effect: the Notification Center's own PNG (picked by hand), see NotificationCenterSubject.
-    val subjectLayer by rememberNotificationCenterSubject(ownWallpaper = ncLook.wallpaperVersion > 0L)
+    val subjectLayer by rememberNotificationCenterSubject()
     val battery = rememberBattery(context)
     // Hoisly 2 has no notifications (and Hoisly 3 is a lock-screen-only look): the Notification Center always keeps the Hoisly 1 look.
     val preset = LockPreset.from(prefs.preset).let { if (it == LockPreset.HOISLY_2 || it == LockPreset.HOISLY_3) LockPreset.IOS_GLASS else it }
@@ -1146,7 +1146,7 @@ private fun NotificationCenterContent(
                     }
                     // The subject box itself never moves or fades; only the clock inside it does. It stays visible while the notifications
                     // spread (no "&& spread < 0.01" any more), so the clock keeps passing behind the subject the whole way.
-                    Box(Modifier.subjectInFront(if (ncLook.clockDepth && !musicOn) subjectLayer else null, liftPx = { 0f }, visible = { subjectAlpha > 0f })) {
+                    Box(Modifier.subjectInFront(if (ncLook.clockDepth && !musicOn) subjectLayer else null, liftPx = { 0f }, visible = { subjectAlpha > 0f }, follow3d = false)) {
                     Box(Modifier.fillMaxWidth().height(with(ncDensity) { maxOf(ncBaseH, ncSize.second).toDp() }).graphicsLayer(clockFx), contentAlignment = Alignment.TopCenter) {
                         GlassClock(
                             clock.text, prefs.clockBrightness,
