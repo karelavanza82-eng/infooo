@@ -66,6 +66,8 @@ data class AppTransition(
     val turnDeg: Float = 0f,
     /** The last picture of the real app (kept in memory): opening grows it out of the icon, closing shrinks it back. */
     val snapshot: ImageBitmap? = null,
+    /** Nama aplikasi, ditulis di layar animasi Flagship. */
+    val label: String = "",
 )
 
 /** The icon's main (most frequent) colour, normally its background: TikTok = black, not the cyan of the note. */
@@ -189,10 +191,14 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                 }
                 progress.snapTo(0f)
                 openVelocity[0] = 0f
-                progress.animateTo(
-                    1f,
-                    tween(duration, easing = AppMotion.openEase(style)),
-                ) { openVelocity[0] = velocity }
+                if (style == 1) {
+                    progress.runLikeHtml(1f, duration) { openVelocity[0] = it }
+                } else {
+                    progress.animateTo(
+                        1f,
+                        tween(duration, easing = AppMotion.openEase(style)),
+                    ) { openVelocity[0] = velocity }
+                }
                 openVelocity[0] = 0f
                 // The card now covers the screen completely: only now may the app window appear.
                 vm.appSurfaceNearFull.value = t.id
@@ -221,7 +227,7 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                         }
                     }
                     // Flagship Glide: the exact reverse of its opening path, with its own fitted easing.
-                    else -> progress.animateTo(0f, tween(ms, easing = AppMotion.flagshipCloseEasing))
+                    else -> progress.runLikeHtml(0f, ms)
                 }
                 vm.endAppTransition(t.id)
             }
@@ -242,8 +248,8 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                 val island = if (AppMotion.isIslandClose(closeStyle)) {
                     SwallowFx.target(size, density).translate(-canvasOrigin.x, -canvasOrigin.y)
                 } else Rect.Zero
-                drawAppClose(closeStyle, transition.bounds, transition.icon, transition.color, progress.value, canvasOrigin, transition.turnDeg, transition.snapshot, island)
-            } else drawAppOpen(openStyle, transition.bounds, transition.icon, transition.color, progress.value, canvasOrigin, transition.snapshot)
+                drawAppClose(closeStyle, transition.bounds, transition.icon, transition.color, progress.value, canvasOrigin, transition.turnDeg, transition.snapshot, island, transition.label)
+            } else drawAppOpen(openStyle, transition.bounds, transition.icon, transition.color, progress.value, canvasOrigin, transition.snapshot, transition.label)
         }
     }
 }
@@ -253,6 +259,27 @@ private fun isPlayingMedia(context: android.content.Context, pkg: String?): Bool
     manager.getActiveSessions(com.hoisly.launcher.island.IslandAccess.component(context))
         .any { it.packageName == pkg && it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING }
 }.getOrDefault(false)
+
+/**
+ * Jalankan progress linear seperti requestAnimationFrame di HTML: satu frame paling banyak memajukan 33 ms,
+ * jadi frame berat di awal tidak melompati fase ikon memulur.
+ */
+private suspend fun Animatable<Float, AnimationVector1D>.runLikeHtml(
+    target: Float,
+    durationMs: Int,
+    onVelocity: (Float) -> Unit = {},
+) {
+    val direction = if (target >= value) 1f else -1f
+    var last = withFrameNanos { it }
+    while (value != target) {
+        val now = withFrameNanos { it }
+        val dt = ((now - last) / 1_000_000f).coerceIn(0f, 33f)
+        last = now
+        val next = value + direction * dt / durationMs.coerceAtLeast(1)
+        snapTo(if (direction > 0f) minOf(next, target) else maxOf(next, target))
+        onVelocity(direction * 1000f / durationMs.coerceAtLeast(1))
+    }
+}
 
 private fun smooth(x: Float): Float {
     val t = x.coerceIn(0f, 1f)

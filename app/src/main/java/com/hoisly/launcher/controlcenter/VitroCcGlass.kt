@@ -26,20 +26,20 @@ class VitroKnob(val key: String, val label: String, val default: Float, val rang
 
 /** Kaca tipis yang sedikit timbul, khusus Control Center. */
 object VitroTune {
-    val blur = VitroKnob("blur", "Blur latar (dp)", 10f, 0f..50f)
-    val opacity = VitroKnob("opacity", "Kepekatan kaca", 0.14f, 0f..0.4f)
-    val saturation = VitroKnob("saturation", "Kepekatan warna", 1.25f, 0.5f..2f)
-    val depth = VitroKnob("depth", "Kedalaman", 0.12f, 0f..0.3f)
-    val bevelWidth = VitroKnob("bevelWidth", "Lebar bevel (dp)", 2.5f, 0f..6f)
-    val bevel = VitroKnob("bevel", "Kuat bevel", 0.18f, 0f..0.5f)
-    val refraction = VitroKnob("refraction", "Refraksi tepi", 0.12f, 0f..0.4f)
-    val edge = VitroKnob("edge", "Lebar refraksi (dp)", 4f, 0f..12f)
-    val borderWidth = VitroKnob("borderWidth", "Tebal garis (dp)", 0.8f, 0f..2f)
-    val border = VitroKnob("border", "Garis putih", 0.32f, 0f..0.8f)
-    val specular = VitroKnob("specular", "Kilau arah cahaya", 0.22f, 0f..0.6f)
-    val inner = VitroKnob("inner", "Bayangan dalam", 0.08f, 0f..0.3f)
-    val outer = VitroKnob("outer", "Bayangan luar", 0.12f, 0f..0.15f)
-    const val MIN_SCRIM = 0.32f
+    val blur = VitroKnob("blur", "Blur latar (dp)", 40.0f, 0f..50f)
+    val opacity = VitroKnob("opacity", "Kepekatan kaca", 0.1f, 0f..0.4f)
+    val saturation = VitroKnob("saturation", "Kepekatan warna", 1.5f, 0.5f..2f)
+    val depth = VitroKnob("depth", "Kedalaman", 0.1f, 0f..0.3f)
+    val bevelWidth = VitroKnob("bevelWidth", "Lebar bevel (dp)", 1.5f, 0f..6f)
+    val bevel = VitroKnob("bevel", "Kuat bevel", 0.14f, 0f..0.5f)
+    val refraction = VitroKnob("refraction", "Refraksi tepi", 0.4f, 0f..0.4f)
+    val edge = VitroKnob("edge", "Lebar refraksi (dp)", 12.0f, 0f..12f)
+    val borderWidth = VitroKnob("borderWidth", "Tebal garis (dp)", 0.7f, 0f..2f)
+    val border = VitroKnob("border", "Garis putih", 0.28f, 0f..0.8f)
+    val specular = VitroKnob("specular", "Kilau arah cahaya", 0.35f, 0f..0.6f)
+    val inner = VitroKnob("inner", "Bayangan dalam", 0.05f, 0f..0.3f)
+    val outer = VitroKnob("outer", "Bayangan luar", 0.08f, 0f..0.15f)
+    const val MIN_SCRIM = 0.36f
     /** Blur maksimum ShadeBackdrop (BACKDROP_MAX_BLUR_DP). */
     private const val MAX_BACKDROP_DP = 72f
     val knobs = listOf(blur, opacity, saturation, depth, bevelWidth, bevel, refraction, edge, borderWidth, border, specular, inner, outer)
@@ -47,7 +47,7 @@ object VitroTune {
     /** 10 dp pada slider Blur bawaan (72%); slider itu tetap berfungsi. */
     fun backdropStrength(slider: Float): Float = (slider / 0.72f) * (blur.value / MAX_BACKDROP_DP)
 
-    private fun prefs(context: Context) = context.getSharedPreferences("vitro_cc_v4", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = context.getSharedPreferences("vitro_cc_v5", Context.MODE_PRIVATE)
     fun load(context: Context) {
         val p = prefs(context)
         knobs.forEach { it.value = p.getFloat(it.key, it.default).coerceIn(it.range.start, it.range.endInclusive) }

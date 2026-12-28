@@ -19,27 +19,22 @@ class FlagshipMotionTest {
     }
 
     @Test
-    fun openBouncesPastFullScreenButStaysUnderTheCap() {
-        val v = sweep { AppMotion.flagshipOpenEasing.transform(it) }
-        val peak = v.max()
-        assertTrue("peak $peak", peak > 1.005f && peak < 1.06f)
+    fun springsMatchHtmlAndHeightTrailsWidth() {
+        assertEquals(0f, AppMotion.htmlSpringX(0f), 1e-6f)
+        assertEquals(1f, AppMotion.htmlSpringX(1f), 1e-5f)
+        assertEquals(1f, AppMotion.htmlSpringY(1f), 1e-5f)
+        for (i in 1..50) {
+            val f = i / 100f
+            assertTrue(AppMotion.htmlSpringY(f) < AppMotion.htmlSpringX(f))
+        }
     }
 
     @Test
-    fun closeNeverOvershootsAndNeverGoesBack() {
-        val v = sweep { AppMotion.flagshipCloseEasing.transform(it) }
-        assertTrue(v.all { it >= 0f && it <= 1.0001f })
-        for (i in 1 until v.size) assertTrue("went backwards at $i", v[i] >= v[i - 1] - 1e-6f)
-    }
-
-    @Test
-    fun windowHelpersMatchTheMorphView() {
+    fun windowHelpersMatchTheHtml() {
         assertEquals(0f, AppMotion.flagshipScrimAlpha(0f), 1e-6f)
         assertEquals(0.6f, AppMotion.flagshipScrimAlpha(1f), 1e-6f)
         assertEquals(1f, AppMotion.flagshipIconAlpha(0f), 1e-6f)
-        assertEquals(0f, AppMotion.flagshipIconAlpha(0.33f), 1e-6f)
-        assertEquals(0f, AppMotion.flagshipPreviewAlpha(0.04f), 1e-6f)
-        assertEquals(1f, AppMotion.flagshipPreviewAlpha(0.36f), 1e-6f)
+        assertEquals(0f, AppMotion.flagshipIconAlpha(0.34f), 1e-6f)
     }
 
     @Test
@@ -52,9 +47,9 @@ class FlagshipMotionTest {
     }
 
     @Test
-    fun eightyPercentIsOneTimesAndTenPercentIsSlowMotion() {
-        assertEquals(600, SignatureMotion.durationMs(AppMotion.openBaseMs(1), 50))
-        assertEquals(3000, SignatureMotion.durationMs(AppMotion.openBaseMs(1), 10))
-        assertTrue(SignatureMotion.durationMs(600, 100) < 600)
+    fun defaultSpeedMatchesVideoAndFullSpeedMatchesHtml() {
+        assertEquals(3000, AppMotion.openMs(1, 50))
+        assertEquals(600f, AppMotion.openMs(1, 100).toFloat(), 2f)
+        assertEquals(6000, AppMotion.openMs(1, 10))
     }
 }

@@ -130,7 +130,7 @@ fun Modifier.glass(
     // An ACTIVE white tile stays solid white; every other tile uses the default Hoisly tone (no extra veil of our own).
     val active = isActiveWhite(fill)
     // Liquid Glass: bias optik dari potret layar. Tanpa potret (atau < Android 13) jatuh ke isian bening di bawah.
-    if (LocalCcLiquid.current && LocalCcLiquidBackdrop.current != null) {
+    if (LocalCcVitro.current == null && LocalCcLiquid.current && LocalCcLiquidBackdrop.current != null) {
         if (active) return@composed Modifier.clip(shape).background(LgFillActive).border(0.7.dp, nativeRim(), shape)
         val veil = 0.08f + (LocalCcLook.current.opacity - 0.45f).coerceIn(0f, 0.55f) * 0.3f
         val body = when (fill) {
@@ -142,7 +142,8 @@ fun Modifier.glass(
     }
     // Kaca "Abu halus": abu netral bening + garis cahaya kiri-atas & kanan-bawah, sama di semua mode latar.
     // Slider Transparansi panel mengatur ketebalan abunya; blur & gelap dari latar.
-    if (true) {
+    // Vitro jadi renderer utama; kapsul datar hanya cadangan kalau Vitro tidak tersedia.
+    if (LocalCcVitro.current == null || shape !is androidx.compose.foundation.shape.CornerBasedShape) {
         val a = 0.13f + (LocalCcLook.current.opacity - 0.45f).coerceIn(0f, 0.55f) * 0.3f
         // Bening netral (tanpa abu) supaya warna di belakang tembus; yang aktif putih solid ala iOS.
         val body = when {
@@ -154,7 +155,7 @@ fun Modifier.glass(
         return@composed Modifier.clip(shape).background(body).border(0.7.dp, nativeRim(), shape)
     }
     val vitro = LocalCcVitro.current
-    if (LocalCcNative.current) {
+    if (LocalCcNative.current && vitro == null) {
         // Di atas blur bawaan: isi bening tipis + pantulan lembut hanya di tepi atas dan bawah.
         val body = when {
             active || fill == G.fill -> Color(0x24FFFFFF) // on or off, the capsule stays see-through
@@ -167,6 +168,8 @@ fun Modifier.glass(
     if (vitro != null && shape is androidx.compose.foundation.shape.CornerBasedShape) {
         // Tile aktif: putih pekat seperti iOS, bukan kaca.
         if (active) return@composed Modifier.clip(shape).background(Color.White.copy(alpha = 0.95f))
+        // Warna aktif iOS (Wi-Fi biru, pesawat oranye, seluler hijau) solid, bukan kaca.
+        if (fill != Color.Unspecified && fill.alpha > 0.99f) return@composed Modifier.clip(shape).background(fill)
         val tint = when (fill) {
             G.fill -> Color.Unspecified
             G.fillDeep -> Color.White.copy(alpha = 0.16f)

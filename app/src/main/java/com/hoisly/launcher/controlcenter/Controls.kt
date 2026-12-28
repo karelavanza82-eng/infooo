@@ -187,7 +187,7 @@ fun VerticalSlider(
     val stretch = remember { Animatable(0f) }
     val maxStretch = 4.u
     val iconBox = 36.u
-    val iconBottom = 10.u
+    val iconBottom = 13.u
 
     Box(
         modifier
@@ -283,10 +283,12 @@ fun VerticalSlider(
         Canvas(Modifier.fillMaxSize()) {
             val r = size.width / 2f
             val fillH = size.height * animated
+            // iOS: bagian kosong kapsul sedikit lebih gelap daripada latar.
+            drawRoundRect(Color.Black.copy(alpha = 0.14f), cornerRadius = CornerRadius(r * 0.7f))
             if (fillH > 0f) {
                 // Draw only the filled (bottom) portion of the pill, leaving the top glass visible.
                 clipRect(0f, size.height - fillH, size.width, size.height) {
-                    drawRoundRect(fill.copy(alpha = fill.alpha * 0.72f), cornerRadius = CornerRadius(r))
+                    drawRoundRect(fill, cornerRadius = CornerRadius(r * 0.7f))
                 }
             }
         }

@@ -328,11 +328,11 @@ class LauncherSettings private constructor(context: Context) {
             ?: PageTransition.Default,
         openCloseAnimation = prefs.getBoolean(KEY_OPEN_ANIM, true),
         // Styles that were removed (Glass Zoom, Spring Pop, Cinematic, Island Liquid / Bloom) fall back to Hoisly Signature.
-        openAnimationStyle = prefs.getInt(KEY_OPEN_ANIM_STYLE, 0).let { if (it in 0..SettingsState.OPEN_STYLE_MAX) it else 0 },
-        closeAnimationStyle = prefs.getInt(KEY_CLOSE_ANIM_STYLE, 0).let { if (it in 0..SettingsState.CLOSE_STYLE_MAX) it else 0 },
+        openAnimationStyle = prefs.getInt(KEY_OPEN_ANIM_STYLE, 1).let { if (it in 0..SettingsState.OPEN_STYLE_MAX) it else 0 },
+        closeAnimationStyle = prefs.getInt(KEY_CLOSE_ANIM_STYLE, 2).let { if (it in 0..SettingsState.CLOSE_STYLE_MAX) it else 0 },
         resumeAnimation = prefs.getBoolean(KEY_RESUME_ANIM, true),
         animationSpeedPercent = prefs.getInt(KEY_ANIMATION_SPEED, 50).coerceIn(0, 100).also { com.hoisly.launcher.ui.theme.Motion.setSpeedPercent(legacyMotionPercent(it)) },
-        animationStretchPercent = prefs.getInt(KEY_ANIMATION_STRETCH, 70).coerceIn(0, 70)
+        animationStretchPercent = prefs.getInt(KEY_ANIMATION_STRETCH, 30).coerceIn(0, 70)
             .also { com.hoisly.launcher.ui.home.AppMotion.stretch = it / 100f },
         unlockSpringPercent = prefs.getInt(KEY_UNLOCK_SPRING, SettingsState.DEFAULT_SPRING_PERCENT).coerceIn(0, 100),
         notificationSpringPercent = prefs.getInt(KEY_NOTIFICATION_SPRING, SettingsState.DEFAULT_SPRING_PERCENT).coerceIn(0, 100),
@@ -504,7 +504,7 @@ class LauncherSettings private constructor(context: Context) {
             return if (p <= 50) p * 70 / 50 else 70 + (p - 50) * 30 / 50
         }
 
-        private const val KEY_ANIMATION_STRETCH = "animation_stretch_percent_v2"
+        private const val KEY_ANIMATION_STRETCH = "animation_stretch_percent_v4"
         private const val KEY_ANIMATION_SPEED = "animation_speed_percent"
         private const val KEY_UNLOCK_SPRING = "unlock_spring_percent"
         private const val KEY_NOTIFICATION_SPRING = "notification_spring_percent"

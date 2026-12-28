@@ -509,7 +509,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
             // Never wait for the system's picture here (it cost up to 0.3 s between the tap and the first moving frame).
             val livePicture = com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(app.packageName)
                 ?.takeIf { it.height > it.width }
-            if (replace) vm.switchAppTransition(bounds, icon, livePicture) else vm.beginAppTransition(bounds, icon, livePicture)
+            if (replace) vm.switchAppTransition(bounds, icon, livePicture, app.label) else vm.beginAppTransition(bounds, icon, livePicture, app.label)
             // LIVE OPEN: start the app now and let it load while the animation plays above it (accessibility overlay).
             val fxService = com.hoisly.launcher.controlcenter.ShadeService.running
             // A slowed animation must not delay the app: play it in the overlay while the app loads underneath.
@@ -519,7 +519,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
                 if (liveOpen(app, source, options, bounds, icon, livePicture, fxService)) return@launch
                 // Live open could not start: Home's own surface ran hidden meanwhile, so it starts again from the icon
                 // (otherwise the card would just pop up full-screen with no animation).
-                vm.beginAppTransition(bounds, icon, livePicture)
+                vm.beginAppTransition(bounds, icon, livePicture, app.label)
             }
             // Start the app once the surface has (almost) filled the screen, so the app window never appears
             // over a half-grown card. The timeout only matters if Home draws no surface at all.

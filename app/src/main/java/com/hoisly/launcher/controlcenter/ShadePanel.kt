@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import androidx.compose.foundation.border
 import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.ui.layout.boundsInRoot
@@ -150,8 +151,8 @@ private fun backdropRamp(expansion: Float, @Suppress("UNUSED_PARAMETER") entranc
 }
 
 /** Pages, top to bottom: 0 main, 1 connectivity, 2 music, 3 settings. */
-private const val CC_LAST_PAGE = 3
-private const val CC_SETTINGS_PAGE = 3
+private const val CC_LAST_PAGE = 2
+private const val CC_SETTINGS_PAGE = -1
 
 /** Content margins taken from the reference: 34 on the left, the page rail on the right. */
 private const val LEFT = 34f
@@ -280,7 +281,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val blurredBackdrop = if (windowBlur) null else trustedBackdrop ?: heldBackdrop
     // Kaca timbul Vitro: khusus CC, tidak mengikuti/mengubah mode kaca Hoisly. Butuh Android 13+.
     // Vitro hanya bisa membiaskan gambar milik Hoisly sendiri; dengan blur bawaan latarnya kosong (tile jadi hitam).
-    val vitroOn = false // kaca bevel lama dimatikan: CC selalu pakai kaca pantulan atas-bawah
+    val vitroOn = android.os.Build.VERSION.SDK_INT >= 33 && blurredBackdrop != null &&
+        ccPrefs.backgroundMode != 0 && ccPrefs.blurIntensity > 0f
     remember { VitroTune.load(ctx) }
     LaunchedEffect(ccPrefs.blurIntensity, VitroTune.blur.value) {
         ShadeBackdrop.setBlurStrength(if (vitroOn) VitroTune.backdropStrength(ccPrefs.blurIntensity) else ccPrefs.blurIntensity)
@@ -320,7 +322,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         val vitroBackdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
         val liquidBackdrop = rememberLiquidBackdrop(glassSource, android.os.Build.VERSION.SDK_INT >= 33)
         CompositionLocalProvider(
-            LocalCcLiquid provides (liquidBackdrop != null),
+            LocalCcLiquid provides (liquidBackdrop != null && !vitroOn),
             LocalCcLiquidBackdrop provides liquidBackdrop,
             LocalCcVitro provides vitroBackdrop.takeIf { vitroOn },
             LocalCcNative provides true,
@@ -573,9 +575,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     ) {
                                         when (pg) {
                                             0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout, entrance = { controller.entrance.value }) { frac(controller.expansion.value, 1f, 2f) }
-                                            1 -> ConnectivityPageList(states, tiles, host)
-                                            2 -> MusicPageLarge(media, host)
-                                            else -> ControlCenterSettingsPage(ccPrefs, ctx, settingsScroll)
+                                            1 -> MusicPageLarge(media, host)
+                                            else -> ConnectivityPageList(states, tiles, host)
                                         }
                                     }
                                    }
@@ -756,7 +757,7 @@ private fun ConnectivityPage(states: Map<String, TileUi>, tiles: TileRepository,
 @Composable
 private fun PageRail(page: Int, landscape: Boolean, onPage: (Int) -> Unit) {
     // Same order as the pages: main, connectivity, music, settings (iOS 26 photo: heart, antenna, note).
-    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.CellTower, Icons.Rounded.MusicNote, Icons.Rounded.Settings)
+    val icons = listOf(Icons.Rounded.Favorite, Icons.Rounded.MusicNote, Icons.Rounded.CellTower)
     // Icon centres and the rail's top edge, all in root coordinates.
     val centers = remember { FloatArray(icons.size) }
     val railTop = remember { FloatArray(1) }
@@ -848,7 +849,7 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         bright = Brightness.read(ctx); auto = Brightness.isAuto(ctx)
         vol = MediaVolume.read(ctx); muted = MediaVolume.isMuted(ctx)
     }
-    val pill = RoundedCornerShape(50)
+    val pill = RoundedCornerShape(38) // alas kaca, dipotong IosCapsule
     val zoomHost = LocalTileZoom.current
     var bBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     var vBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
@@ -861,9 +862,9 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         icon = IosIcons.SunDots,
         iconTint = G.yellow,
         onIconClick = { auto = !auto; Brightness.setAuto(ctx, auto) },
-        modifier = brightnessModifier.onGloballyPositioned { bBounds = it.boundsInRoot() }.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
+        modifier = brightnessModifier.onGloballyPositioned { bBounds = it.boundsInRoot() }.clip(IosCapsule).border(0.7.dp, Color.White.copy(alpha = 0.3f), IosCapsule).glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
         onLongPress = if (preview || zoomHost == null) null else ({ zoomHost.openBrightness(bBounds) }),
-        fillColor = Color.White.copy(alpha = 0.96f), idleTint = G.yellow,
+        fillColor = Color.White.copy(alpha = 0.97f), idleTint = Color.White,
         heightU = heightU, iconDp = 26f,
     )
     if (showVolume) VerticalSlider(
@@ -873,9 +874,9 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         iconTint = G.cyan,
         onIconClick = { MediaVolume.toggleMute(ctx); muted = MediaVolume.isMuted(ctx) },
         steps = MediaVolume.steps(ctx),
-        modifier = volumeModifier.onGloballyPositioned { vBounds = it.boundsInRoot() }.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
+        modifier = volumeModifier.onGloballyPositioned { vBounds = it.boundsInRoot() }.clip(IosCapsule).border(0.7.dp, Color.White.copy(alpha = 0.3f), IosCapsule).glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
         onLongPress = if (preview || zoomHost == null) null else ({ zoomHost.openVolume(vBounds) }),
-        fillColor = Color.White.copy(alpha = 0.96f), idleTint = G.cyan,
+        fillColor = Color.White.copy(alpha = 0.97f), idleTint = Color.White,
         heightU = heightU, iconDp = 27f,
     )
 }

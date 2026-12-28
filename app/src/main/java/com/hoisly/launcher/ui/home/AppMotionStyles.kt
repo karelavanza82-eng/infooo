@@ -7,6 +7,8 @@ import android.graphics.Paint as AndroidPaint
 import android.graphics.RectF
 import android.graphics.Shader
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.LinearEasing
+import android.graphics.Typeface
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -14,6 +16,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
@@ -41,9 +44,7 @@ import kotlin.math.sqrt
  *  - One progress value g (0 = exactly on the icon, 1 = full screen) drives everything. Position, width, height
  *    and corner radius are straight lines of g (icon -> screen), so the window is always a plain rounded
  *    rectangle: no tilt, no perspective, nothing that can look warped or "strained".
- *  - The smoothness comes from the TIME easing: a critically damped spring ([SpringEasing]). It leaves the
- *    icon quickly, glides, and settles softly on the screen edges (the same feel as the preview). Opening and
- *    closing use the same curve, closing is simply g running back to 0.
+ *  - Motion is the two springs of the reference HTML (width/x and height/y), evaluated from linear time.
  *  - OPENING shows only the animation and the app's logo: an icon-coloured card with the logo in the middle. The
  *    app's saved picture is NOT used when opening, and the app is started only after the card is full
  *    ([AppTransition] -> appSurfaceNearFull), so the animation is never competing with the app's start. The logo
@@ -60,7 +61,7 @@ object AppMotion {
     val closeNames = listOf("Hoisly Signature", "Dynamic Island", "Flagship Glide")
 
     const val OPEN_STYLE_MAX = 1
-    const val DEFAULT_STRETCH_PERCENT = 70
+    const val DEFAULT_STRETCH_PERCENT = 30
     const val MAX_STRETCH_PERCENT = 70
 
     /** "Melar" 0..0.7. Kept up to date by LauncherSettings. */
@@ -77,8 +78,8 @@ object AppMotion {
     fun isIslandClose(style: Int): Boolean = style == 1
 
     /** Time (ms) at 1x (= the 80 % animation scale) for the spring below to be at rest. */
-    const val FLAGSHIP_OPEN_MS = 600
-    const val FLAGSHIP_CLOSE_MS = 600
+    const val FLAGSHIP_OPEN_MS = 3000
+    const val FLAGSHIP_CLOSE_MS = 3000
     /** The home screen shrinks 5 % while the app is up (same as IosLaunchAnimator.applyHome). */
     private const val FLAGSHIP_HOME_SHRINK = 0f
 
@@ -86,10 +87,6 @@ object AppMotion {
     internal const val FLAGSHIP_G_MIN = 0f
     internal const val FLAGSHIP_G_MAX = 1.12f
 
-    /** IosLaunchAnimator spring: omega = 17 rad/s (stiffness 289). Opening bounces (zeta 0.78), closing is critically damped. */
-    private const val FLAGSHIP_OMEGA = 16f
-    private const val FLAGSHIP_OPEN_ZETA = 0.82f
-    private const val FLAGSHIP_CLOSE_ZETA = 1f
     private const val FLAGSHIP_SETTLE_SEC = 0.6f
 
     fun openBaseMs(style: Int): Int = when (style) {
@@ -103,8 +100,17 @@ object AppMotion {
     }
 
     /** Real duration of the open / close animation: the style's base time scaled by the speed slider. */
-    fun openMs(style: Int, speedPercent: Int): Int = SignatureMotion.durationMs(openBaseMs(style), speedPercent)
-    fun closeMs(style: Int, speedPercent: Int): Int = SignatureMotion.durationMs(closeBaseMs(style), speedPercent)
+    fun openMs(style: Int, speedPercent: Int): Int =
+        if (style == 1) flagshipMs(speedPercent) else SignatureMotion.durationMs(openBaseMs(style), speedPercent)
+    fun closeMs(style: Int, speedPercent: Int): Int =
+        if (style == 2) flagshipMs(speedPercent) else SignatureMotion.durationMs(closeBaseMs(style), speedPercent)
+
+    /**
+     * Flagship punya skala sendiri: slider 50 % (bawaan) = 3000 ms, sama dengan video (HTML Kecepatan 0,2);
+     * slider 100 % = 600 ms (HTML Kecepatan 1).
+     */
+    fun flagshipMs(speedPercent: Int): Int =
+        (FLAGSHIP_OPEN_MS * Math.pow(50.0 / speedPercent.coerceIn(5, 100), 2.3219)).toInt().coerceAtMost(6000)
 
     /** Home blur 0..1 while an app is up. */
     fun homeBlurFor(lookId: Int, closing: Boolean, progress: Float): Float = homeBlur(lookId, progress)
@@ -112,11 +118,27 @@ object AppMotion {
     /** Scale factor of Home behind the app (1 = normal). */
     fun homeScaleFor(lookId: Int, closing: Boolean, progress: Float): Float = 1f - homeShrink(lookId) * progress
 
-    /** Opening: the exact step response of the user's SpringAnimation (zeta 0.78, a ~2 % overshoot past full screen). */
-    val flagshipOpenEasing: Easing = SpringEasing(FLAGSHIP_OMEGA, FLAGSHIP_OPEN_ZETA, FLAGSHIP_SETTLE_SEC)
+    /**
+     * HTML memakai DUA pegas yang jalan bersamaan: lebar/X (k=260, c=28) dan tinggi/Y (k=190, c=25).
+     * Jadi progress animasi = waktu (linear), dan kedua pegas dihitung dari waktu itu saat menggambar.
+     * [tau] 0..1 = 0..600 ms waktu simulasi HTML.
+     */
+    internal fun htmlSpringX(tau: Float): Float = htmlSpring(tau, 16.1245f, 0.8682f)
+    internal fun htmlSpringY(tau: Float): Float = htmlSpring(tau, 13.7840f, 0.9069f)
 
-    /** Closing: critically damped, glides back into the icon without wobble. */
-    val flagshipCloseEasing: Easing = SpringEasing(FLAGSHIP_OMEGA, FLAGSHIP_CLOSE_ZETA, FLAGSHIP_SETTLE_SEC)
+    private fun htmlSpring(tau: Float, omega: Float, zeta: Float): Float {
+        val f = tau.coerceIn(0f, 1f)
+        fun response(t: Float): Float {
+            val wd = omega * sqrt(1f - zeta * zeta)
+            val k = zeta * omega
+            return 1f - exp(-k * t) * (cos(wd * t) + (k / wd) * sin(wd * t))
+        }
+        // Sisa sangat kecil di akhir dibaurkan supaya mendarat tepat 1.
+        return response(f * FLAGSHIP_SETTLE_SEC) + (1f - response(FLAGSHIP_SETTLE_SEC)) * f * f * f
+    }
+
+    val flagshipOpenEasing: Easing = LinearEasing
+    val flagshipCloseEasing: Easing = LinearEasing
 
     fun openEase(style: Int): Easing = when (openLookId(style)) {
         0 -> SignatureMotion.openEasing
@@ -143,36 +165,8 @@ object AppMotion {
     /** The corner starts as a very round 0.28 x icon width and grows quickly to the screen corner (q^0.55). */
     internal fun flagshipCornerT(g: Float): Float = Math.pow(g.coerceIn(0f, 1f).toDouble(), 0.55).toFloat()
 
-    /** The app picture (closing) fades in between g = 0.04 and 0.36. */
-    internal fun flagshipPreviewAlpha(g: Float): Float = ((g - 0.04f) / 0.32f).coerceIn(0f, 1f)
-
     /** The icon (stretched to the window) fades out over the first 20 % of g. */
     internal fun flagshipIconAlpha(g: Float): Float = 1f - (g / 0.33f).coerceIn(0f, 1f)
-}
-
-/**
- * Step response of a damped spring (rest 0 -> target 1) used as a time easing; the same curve as Android's
- * SpringAnimation with stiffness = omega^2 and damping ratio [zeta]. With zeta < 1 it overshoots 1 a little and
- * comes back (the bounce); with zeta = 1 it never passes 1. [settleSec] is the time at which the spring is at rest;
- * the tiny leftover is blended away so the value is exactly 1 at fraction 1.
- */
-internal class SpringEasing(private val omega: Float, private val zeta: Float, private val settleSec: Float) : Easing {
-    private val endValue = response(settleSec)
-
-    private fun response(t: Float): Float {
-        if (zeta >= 1f) {
-            val x = omega * t
-            return 1f - exp(-x) * (1f + x)
-        }
-        val wd = omega * sqrt(1f - zeta * zeta)
-        val k = zeta * omega
-        return 1f - exp(-k * t) * (cos(wd * t) + (k / wd) * sin(wd * t))
-    }
-
-    override fun transform(fraction: Float): Float {
-        val f = fraction.coerceIn(0f, 1f)
-        return response(f * settleSec) + (1f - endValue) * f * f * f
-    }
 }
 
 internal fun smoothStep(x: Float): Float {
@@ -194,6 +188,24 @@ private object FlagshipScratch {
     fun shader(b: android.graphics.Bitmap): BitmapShader =
         shaders[b] ?: BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { shaders[b] = it }
     val paint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG or AndroidPaint.FILTER_BITMAP_FLAG)
+    val text = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG or AndroidPaint.SUBPIXEL_TEXT_FLAG)
+    val semiBold: Typeface by lazy { weight(600) }
+    val bold: Typeface by lazy { weight(700) }
+    private fun weight(w: Int): Typeface =
+        if (android.os.Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, w, false) else Typeface.DEFAULT_BOLD
+
+    private var minute = -1L
+    private var time = ""
+    private val format = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
+    fun clock(): String {
+        val now = System.currentTimeMillis()
+        if (now / 60_000L != minute) {
+            minute = now / 60_000L
+            format.timeZone = java.util.TimeZone.getDefault()
+            time = format.format(java.util.Date(now))
+        }
+        return time
+    }
 }
 
 /**
@@ -243,10 +255,11 @@ fun DrawScope.drawAppOpen(
     progress: Float,
     origin: Offset = Offset.Zero,
     snapshot: ImageBitmap? = null,
+    label: String = "",
 ) {
     if (AppMotion.openLookId(style) == 0) drawHoislySignature(bounds, icon, color, progress, origin, 0f, snapshot)
     // Flagship opens with the animation and the logo only: the app's saved picture is not used.
-    else drawFlagship(bounds, icon, color, progress, origin, 0f, null, closing = false)
+    else drawFlagship(bounds, icon, color, progress, origin, 0f, null, closing = false, label = label)
 }
 
 /** Dispatches to the chosen close style (see [AppMotion]). [island] is the Dynamic Island rect, in this draw area. */
@@ -260,11 +273,12 @@ fun DrawScope.drawAppClose(
     turnDeg: Float,
     snapshot: ImageBitmap?,
     island: Rect,
+    label: String = "",
 ) {
     when (style) {
         0 -> drawHoislySignature(bounds, icon, color, progress, origin, turnDeg, snapshot)
         1 -> drawIslandSuck(icon, color, progress, island, turnDeg, snapshot)
-        else -> drawFlagship(bounds, icon, color, progress, origin, turnDeg, snapshot, closing = true)
+        else -> drawFlagship(bounds, icon, color, progress, origin, turnDeg, null, closing = true, label = label)
     }
 }
 
@@ -283,6 +297,7 @@ private fun DrawScope.drawFlagship(
     turnDeg: Float,
     snapshot: ImageBitmap?,
     closing: Boolean,
+    label: String,
 ) {
     val sw = size.width
     val sh = size.height
@@ -291,7 +306,10 @@ private fun DrawScope.drawFlagship(
     if (w0 <= 0f || h0 <= 0f || sw <= 0f || sh <= 0f) return
     val icx = bounds.center.x - origin.x
     val icy = bounds.center.y - origin.y
-    val g = progress.coerceIn(AppMotion.FLAGSHIP_G_MIN, AppMotion.FLAGSHIP_G_MAX)
+    // Buka: p = pegas(waktu). Tutup: progress berjalan 1 -> 0, jadi waktu = 1 - progress.
+    val pr = progress.coerceIn(0f, 1f)
+    val g = if (closing) 1f - AppMotion.htmlSpringX(1f - pr) else AppMotion.htmlSpringX(pr)
+    val gh = if (closing) 1f - AppMotion.htmlSpringY(1f - pr) else AppMotion.htmlSpringY(pr)
     val q = g.coerceIn(0f, 1f)
 
     val scrim = AppMotion.flagshipScrimAlpha(q)
@@ -303,16 +321,9 @@ private fun DrawScope.drawFlagship(
     val fullW = lerp(sw, sh, swap)
     val fullH = lerp(sh, sw, swap)
 
-    // Height and y lag a little behind width and x, so the card stretches like liquid.
-    // Like the HTML's two springs: height trails width, both opening and closing.
-    val lag = 1.0 + AppMotion.stretch * 1.6
-    val gh = when {
-        g >= 1f -> g
-        closing -> 1f - Math.pow(1.0 - q, lag).toFloat()
-        else -> Math.pow(q.toDouble(), lag).toFloat()
-    }
-    val w = lerp(w0, fullW, g).coerceAtLeast(1f)
-    val h = lerp(h0, fullH, gh).coerceAtLeast(1f)
+    // Ukuran minimum kartu = 60/96 ikon, sama seperti HTML.
+    val w = lerp(w0, fullW, g).coerceAtLeast(w0 * 0.625f)
+    val h = lerp(h0, fullH, gh).coerceAtLeast(h0 * 0.625f)
     val left = lerp(icx - w0 / 2f, (sw - fullW) / 2f, g)
     val top = lerp(icy - h0 / 2f, (sh - fullH) / 2f, gh)
 
@@ -322,8 +333,7 @@ private fun DrawScope.drawFlagship(
     val topNarrow = icy < sh / 2f
     val t = if (topNarrow) inset else 0f
     val b = if (topNarrow) 0f else inset
-    val r = (lerp(0.23f * w0, Motion.APP_WINDOW_CORNER_DP * density, q) + 0.1f * w * bend)
-        .coerceAtMost(minOf(w - 2f * inset, h) / 2.4f)
+    val r = (sw * (22f + 62f * q) / 576f).coerceAtMost(minOf(w, h) / 2.4f)
     val x1 = left + w
     val y1 = top + h
     val bulge = (t + b) * 0.04f
@@ -342,15 +352,49 @@ private fun DrawScope.drawFlagship(
     }
 
     rotate(turn, Offset(left + w / 2f, top + h / 2f)) {
-        drawPath(shape, color)
-        if (snapshot != null) fillShape(snapshot, shape, left, top, w, h, AppMotion.flagshipPreviewAlpha(q))
-        // Splash logo in the middle of the card, visible for the whole load.
-        if (icon != null) {
-            val logoAlpha = (1f - AppMotion.flagshipIconAlpha(q)) *
-                (if (snapshot != null) 1f - AppMotion.flagshipPreviewAlpha(q) else 1f)
-            val side = w * 0.24f
-            drawBitmapRounded(icon, left + (w - side) / 2f, top + h * 0.44f - side / 2f, side, side, side * 0.2237f, logoAlpha)
-            fillShape(icon, shape, left, top, w, h, AppMotion.flagshipIconAlpha(q))
-        }
+        if (snapshot != null) fillShape(snapshot, shape, left, top, w, h, 1f)
+        else drawHtmlScreen(shape, icon, color, label, left, top, w, h)
+        // Ikon melar menutupi kartu lalu hilang di sepertiga pertama.
+        if (icon != null) fillShape(icon, shape, left, top, w, h, AppMotion.flagshipIconAlpha(q))
     }
+}
+
+/** Layar aplikasi persis HTML (kanvas 576 x 1250 yang ikut melar bersama kartu). */
+private fun DrawScope.drawHtmlScreen(
+    shape: Path,
+    icon: ImageBitmap?,
+    iconColor: Color,
+    label: String,
+    left: Float,
+    top: Float,
+    w: Float,
+    h: Float,
+) {
+    // Ikon gelap -> layar mengikuti warnanya, selain itu layar terang #F7F7F9.
+    val dark = iconColor.luminance() < 0.1f
+    drawPath(shape, if (dark) iconColor else Color(0xFFF7F7F9))
+    val nc = drawContext.canvas.nativeCanvas
+    val k = FlagshipScratch
+    val saved = nc.save()
+    nc.clipPath(shape.asAndroidPath())
+    nc.translate(left, top)
+    nc.scale(w / 576f, h / 1250f)
+    val p = k.text
+    p.color = if (dark) 0xFFFFFFFF.toInt() else 0xFF111111.toInt()
+    fun text(value: String, x: Float, y: Float, size: Float, face: Typeface, align: AndroidPaint.Align) {
+        p.textSize = size
+        p.typeface = face
+        p.textAlign = align
+        nc.drawText(value, x, y, p)
+    }
+    text(k.clock(), 50f, 55f, 26f, k.semiBold, AndroidPaint.Align.LEFT)
+    text(label, 36f, 140f, 40f, k.bold, AndroidPaint.Align.LEFT)
+    text(label, 288f, 660f, 30f, k.semiBold, AndroidPaint.Align.CENTER)
+    nc.drawRect(188f, 1225f, 388f, 1233f, p)
+    if (icon != null) {
+        k.rect.set(228f, 480f, 348f, 600f)
+        k.paint.alpha = 255
+        nc.drawBitmap(icon.asAndroidBitmap(), null, k.rect, k.paint)
+    }
+    nc.restoreToCount(saved)
 }
