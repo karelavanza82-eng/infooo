@@ -230,11 +230,13 @@ class IconLoader(
                     applyPackColor(src, spec.packColor).asImageBitmap()
                 }.getOrDefault(icon)
             } else icon
-            val colored = spec.tileColor?.takeIf { stamp == null || spec.styleCustomIcons }?.let { color ->
+            val colored = spec.tileColor?.takeIf { stamp == null || spec.styleCustomIcons || it == CLEAR_TILE_COLOR }?.let { color ->
                 // Shizuku: kotak asli aplikasinya sulit dipisahkan dari logo, jadi ikonnya digambar sendiri.
                 if (stamp == null && app.packageName == "moe.shizuku.privileged.api") {
                     finish(shizukuSilver(sizePx, color), spec, sizePx)
-                } else applyTile(result, color, spec, layered = app.packageName.contains("maps"), glyphOnly = stamp == null && variant != null, pkg = app.packageName)
+                } else if (stamp == null && color == CLEAR_TILE_COLOR && isGalleryApp(app.packageName)) {
+                    clearGalleryFlower(sizePx).asImageBitmap()
+                } else applyTile(result, color, spec, layered = app.packageName.contains("maps"), glyphOnly = stamp == null && variant != null, pkg = app.packageName, custom = stamp != null)
             } ?: result
             if (!mappingFailed && liveSuffixes.any(key::contains)) cache.put(key, colored)
             colored
@@ -436,7 +438,7 @@ class IconLoader(
         return spec.tileColor?.let { applyTile(icon, it, spec, layered = false, glyphOnly = false) } ?: icon
     }
 
-    private fun applyTile(icon: ImageBitmap, color: Int, spec: IconSpec, layered: Boolean, glyphOnly: Boolean, pkg: String = ""): ImageBitmap =
+    private fun applyTile(icon: ImageBitmap, color: Int, spec: IconSpec, layered: Boolean, glyphOnly: Boolean, pkg: String = "", custom: Boolean = false): ImageBitmap =
         runCatching {
             val src = icon.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
             // Luas bentuk ikon yang sedang dipakai (squircle sampai lingkaran).
@@ -444,7 +446,8 @@ class IconLoader(
             maskToSquircle(shape, spec.corner)
             val pixels = IntArray(shape.width * shape.height).also { shape.getPixels(it, 0, shape.width, 0, 0, shape.width, shape.height) }
             shape.recycle()
-            val out = if (color == DARK_TILE_COLOR || color == CLEAR_TILE_COLOR) iosTile(src, color == CLEAR_TILE_COLOR, hasLayeredLogo(pkg))
+            val out = if (color == DARK_TILE_COLOR || color == CLEAR_TILE_COLOR) iosTile(src, color == CLEAR_TILE_COLOR, !custom && hasLayeredLogo(pkg),
+                    petals = !custom && listOf("gallery", "photo").any { pkg.lowercase().contains(it) })
                 else colorTile(src, color, layered, glyphOnly, pixels.count { (it ushr 24) >= 90 })
             maskToSquircle(out, spec.corner)
             out.asImageBitmap()

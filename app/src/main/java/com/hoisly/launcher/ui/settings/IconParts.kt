@@ -93,6 +93,7 @@ fun BadgeRows(
     // Colour of the badge box: classic red, or the system colour of the wallpaper (the number is darker than the box).
     CheckRow("Warna badge: Merah", color == com.hoisly.launcher.settings.BadgeColor.Red, onClick = { onColor(com.hoisly.launcher.settings.BadgeColor.Red) })
     CheckRow("Warna badge: Sistem (ikut wallpaper)", color == com.hoisly.launcher.settings.BadgeColor.System, onClick = { onColor(com.hoisly.launcher.settings.BadgeColor.System) })
+    CheckRow("Warna badge: Clear (kaca)", color == com.hoisly.launcher.settings.BadgeColor.Clear, onClick = { onColor(com.hoisly.launcher.settings.BadgeColor.Clear) })
     NavRow(Icons.Rounded.Notifications, stringResource(R.string.badges_access), actions::requestIslandMusicAccess,
         value = stringResource(if (grants.notifications) R.string.island_allowed else R.string.island_allow), tileColor = SettingsStyle.Tile.Red)
     if (grants.notifications && !grants.connected) {

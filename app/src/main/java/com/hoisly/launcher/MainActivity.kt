@@ -171,7 +171,11 @@ class MainActivity : ComponentActivity(), LauncherActions {
             val badgeWallpaper = iconLoader.wallpaperColor
             val badges = remember(badgeCounts, settings.badges, settings.badgeColor, badgeWallpaper) {
                 settings.badges.takeIf { it != BadgeStyle.Off }?.let {
-                    val palette = if (settings.badgeColor == com.hoisly.launcher.settings.BadgeColor.System) com.hoisly.launcher.ui.icon.systemBadgePalette(badgeWallpaper) else null
+                    val palette = when (settings.badgeColor) {
+                        com.hoisly.launcher.settings.BadgeColor.System -> com.hoisly.launcher.ui.icon.systemBadgePalette(badgeWallpaper)
+                        com.hoisly.launcher.settings.BadgeColor.Clear -> com.hoisly.launcher.ui.icon.ClearBadgePalette
+                        else -> null
+                    }
                     BadgeSource(badgeCounts, it, palette)
                 }
             }
@@ -214,13 +218,19 @@ class MainActivity : ComponentActivity(), LauncherActions {
      * Runs the tilt sensor only while the home screen is started (stopped when another app
      * covers it or the screen turns off) and Liquid glass with a wallpaper to refract asks for it.
      */
+    private val screenRecorded = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val recordingCallback = java.util.function.Consumer<Int> { state ->
+        screenRecorded.value = state == android.view.WindowManager.SCREEN_RECORDING_STATE_VISIBLE
+    }
+
     private fun trackTilt() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 try {
-                    combine(vm.settings.state, vm.glass) { settings, source ->
+                    combine(vm.settings.state, vm.glass, screenRecorded) { settings, source, recorded ->
                         val mode = resolveGlassMode(settings.effectiveGlassMode, Build.VERSION.SDK_INT, isLiquidGlassReady())
-                        Triple(mode, settings.glassTiltLight, settings.blurEffect && source != null)
+                        // Saat layar direkam, kilau tidak mengikuti sensor agar kaca tidak digambar ulang terus.
+                        Triple(mode, settings.glassTiltLight && !recorded, settings.blurEffect && source != null)
                     }.distinctUntilChanged().collect { (mode, tilt, hasGlass) ->
                         tiltSensor.update(mode, tilt, visible = hasGlass)
                     }
@@ -328,12 +338,16 @@ class MainActivity : ComponentActivity(), LauncherActions {
 
     override fun onStart() {
         super.onStart()
+        if (Build.VERSION.SDK_INT >= 35) {
+            recordingCallback.accept(windowManager.addScreenRecordingCallback(mainExecutor, recordingCallback))
+        }
         // Widgets of other apps only update while their host listens.
         vm.appWidgets.startListening()
     }
 
     override fun onStop() {
         super.onStop()
+        if (Build.VERSION.SDK_INT >= 35) windowManager.removeScreenRecordingCallback(recordingCallback)
         vm.appWidgets.stopListening()
         leftHome = true
         homeIntents.stop()

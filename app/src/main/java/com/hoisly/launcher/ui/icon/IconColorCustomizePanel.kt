@@ -4,6 +4,7 @@ import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.foundation.Canvas
 import com.hoisly.launcher.ui.glass.glassSurface
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -72,34 +73,35 @@ internal fun IconColorCustomizePanel(
                 .padding(horizontal = 22.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(17.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Brightness6, "Panel terang atau gelap", tint = ink,
-                    modifier = Modifier.size(26.dp).clickable { darkPanel = !darkPanel })
-                Row {
-                    listOf("Background", "Teks").forEachIndexed { index, label ->
-                        val active = textTab == (index == 1)
-                        Text(label, color = if (active) Color(0xFF1C1C1E) else ink, fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.clip(RoundedCornerShape(50)).background(if (active) Color.White else Color.Transparent)
-                                .clickable { textTab = index == 1 }.padding(horizontal = 18.dp, vertical = 8.dp))
+            fun labels(show: Boolean) = onUpdate {
+                it.copy(showLabels = show, homeStyle = it.homeStyle.copy(showLabels = null), folderStyle = it.folderStyle.copy(showLabels = null))
+            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.LightMode, "Terang atau gelap", tint = ink, modifier = Modifier.align(Alignment.CenterStart).size(26.dp).clickable {
+                    onUpdate { it.copy(iconAppearance = if (it.iconAppearance == IconAppearance.Dark) IconAppearance.Default else IconAppearance.Dark, packAuto = false, packTintAmount = 0f) }
+                })
+                Text("Customize", color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                // Kotak kecil = nama tampil, kotak besar = nama disembunyikan (seperti iOS).
+                Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(true to 14.dp, false to 24.dp).forEach { (show, side) ->
+                        val on = settings.showLabels == show
+                        Box(Modifier.size(side).clip(iosCorner(side / 3)).background(if (on) Color.White else Color.Transparent)
+                            .border(2.dp, Color.White, iosCorner(side / 3)).clickable { labels(show) })
                     }
                 }
-                Icon(Icons.Rounded.Edit, "Pilih warna", tint = ink, modifier = Modifier.size(26.dp)
-                    .alpha(if (settings.iconAppearance == IconAppearance.Tinted) 1f else 0f)
-                    .clickable(enabled = settings.iconAppearance == IconAppearance.Tinted) { showPalette = !showPalette })
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                AppearanceTile("Terang", sample, null, ink, settings.iconAppearance == IconAppearance.Default) {
+                AppearanceTile("Default", sample, null, ink, settings.iconAppearance == IconAppearance.Default) {
                     onUpdate { it.copy(iconAppearance = IconAppearance.Default, packAuto = false, packTintAmount = 0f) }
                 }
-                AppearanceTile("Gelap", sample, DARK_TILE_COLOR, ink, settings.iconAppearance == IconAppearance.Dark) {
+                AppearanceTile("Dark", sample, DARK_TILE_COLOR, ink, settings.iconAppearance == IconAppearance.Dark) {
                     onUpdate { it.copy(iconAppearance = IconAppearance.Dark, packAuto = false, packTintAmount = 0f) }
                 }
                 AppearanceTile("Clear", sample, CLEAR_TILE_COLOR, ink, settings.iconAppearance == IconAppearance.Clear) {
                     onUpdate { it.copy(iconAppearance = IconAppearance.Clear, packAuto = false, packTintAmount = 0f) }
                 }
-                AppearanceTile("Berwarna", sample, selectedColor(), ink, settings.iconAppearance == IconAppearance.Tinted) {
-                    setTint(selectedColor())
+                AppearanceTile("Tinted", sample, selectedColor(), ink, settings.iconAppearance == IconAppearance.Tinted) {
+                    if (settings.iconAppearance == IconAppearance.Tinted) showPalette = true else setTint(selectedColor())
                 }
             }
             if (settings.iconAppearance == IconAppearance.Tinted) {
@@ -113,11 +115,6 @@ internal fun IconColorCustomizePanel(
                     shade = 0.08f + nextValue * 0.92f
                     setTint(selectedColor())
                 }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Rounded.Apps, null, tint = ink, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Warna diterapkan ke ikon Home, Dock, Folder, dan icon pack APK", color = ink.copy(alpha = .78f), fontSize = 11.sp)
             }
         }
     }
@@ -151,7 +148,8 @@ private fun AppearanceTile(label: String, sample: com.hoisly.launcher.data.AppIn
             if (selected) Canvas(Modifier.fillMaxSize()) { drawRoundRect(Color.White, cornerRadius = CornerRadius(15.dp.toPx()), style = Stroke(2.dp.toPx())) }
         }
         Spacer(Modifier.height(6.dp))
-        Text(label, color = ink, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+        Text(label, color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) Color.White.copy(alpha = .22f) else Color.Transparent).padding(horizontal = 10.dp, vertical = 3.dp))
     }
 }
 

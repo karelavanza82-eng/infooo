@@ -93,7 +93,7 @@ internal fun HomeOverlays(
         settings = LocalSettingsState.current,
         onUpdate = { change -> vm.settings.update(change) },
         onDismiss = { iconColorsOpen = false },
-        sample = visibleApps.firstOrNull { it.packageName == "com.whatsapp" } ?: visibleApps.firstOrNull(),
+        sample = visibleApps.firstOrNull { it.packageName.contains("weather") } ?: visibleApps.firstOrNull { it.packageName == "com.whatsapp" } ?: visibleApps.firstOrNull(),
     )
 
     AnimatedVisibility(

@@ -78,6 +78,9 @@ fun systemBadgePalette(wallpaperColor: Int?): BadgePalette {
     return BadgePalette(box, text)
 }
 
+/** Kapsul kaca bening dengan angka putih. Tanpa shader, jadi ringan. */
+val ClearBadgePalette = BadgePalette(box = 0x4DFFFFFF, text = 0xF2FFFFFF.toInt())
+
 val LocalBadges = staticCompositionLocalOf<BadgeSource?> { null }
 
 /** Count for [key] ([com.hoisly.launcher.data.AppInfo.badgeKey]); the caller recomposes only when it changes. */
@@ -164,6 +167,7 @@ private class BadgeNode(private var count: Long, private var dot: Boolean, priva
         val paint = BadgePaint.apply {
             textSize = height * Tokens.BadgeTextRatio
             color = colors?.text ?: Tokens.BadgeText.toArgb()
+            if (colors == ClearBadgePalette) setShadowLayer(height * 0.08f, 0f, height * 0.03f, 0x66000000) else clearShadowLayer()
         }
         val textWidth = text?.let(paint::measureText) ?: 0f
         val width = if (text == null || text.length == 1) height else maxOf(height, textWidth + height * Tokens.BadgePaddingRatio * 2)
@@ -176,7 +180,7 @@ private class BadgeNode(private var count: Long, private var dot: Boolean, priva
             val radius = CornerRadius(height / 2)
             drawRoundRect(if (colors != null) androidx.compose.ui.graphics.Color(colors.box) else Tokens.BadgeColor, Offset(left, top), Size(width, height), radius)
             val stroke = icon * Tokens.BadgeStrokeRatio
-            drawRoundRect(Tokens.BadgeStroke, Offset(left, top), Size(width, height), radius, style = Stroke(stroke))
+            drawRoundRect(if (colors == ClearBadgePalette) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.75f) else Tokens.BadgeStroke, Offset(left, top), Size(width, height), radius, style = Stroke(stroke))
             if (text != null) {
                 val baseline = center.y - (paint.ascent() + paint.descent()) / 2
                 drawContext.canvas.nativeCanvas.drawText(text, center.x, baseline, paint)

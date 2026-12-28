@@ -4,7 +4,7 @@ import android.graphics.Bitmap
 import kotlin.math.abs
 
 /** Mode Gelap dan Clear seperti iOS: latar ikon dipisah dari logonya. */
-internal fun iosTile(src: Bitmap, clear: Boolean, keepSilver: Boolean = false): Bitmap {
+internal fun iosTile(src: Bitmap, clear: Boolean, keepSilver: Boolean = false, petals: Boolean = false): Bitmap {
     val w = src.width
     val h = src.height
     val px = IntArray(w * h).also { src.getPixels(it, 0, w, 0, 0, w, h) }
@@ -26,13 +26,12 @@ internal fun iosTile(src: Bitmap, clear: Boolean, keepSilver: Boolean = false): 
                 val p = px[i]
                 val a = p ushr 24
                 if (a == 0) continue
-                val m = ((lumOf(p) - base - 0.04f) / 0.40f).coerceIn(0f, 1f)
+                val m = ((lumOf(p) - base - 0.04f) / 0.25f).coerceIn(0f, 1f)
                 val alpha = (m * a + 0.5f).toInt()
-                // Logo polos putih solid; logo berlapis tetap silver asli supaya detailnya tidak hilang.
-                fun silver(c: Int) = (ch(p, c).coerceAtLeast(0.6f) * 255f + 0.5f).toInt()
-                val rgb = if (keepSilver) (silver(0) shl 16) or (silver(1) shl 8) or silver(2) else 0xFFFFFF
-                px[i] = (alpha shl 24) or rgb
+                // Semua logo putih, apa pun ikonnya.
+                px[i] = (alpha shl 24) or 0xFFFFFF
             }
+            defineTwoTone(src, px, w, h)
             return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).copy(Bitmap.Config.ARGB_8888, true)
         }
     }
@@ -83,7 +82,68 @@ internal fun iosTile(src: Bitmap, clear: Boolean, keepSilver: Boolean = false): 
         fun b(v: Float) = (v * 255f + 0.5f).toInt().coerceIn(0, 255)
         px[i] = (b(alpha * a / 255f) shl 24) or (b(out[0]) shl 16) or (b(out[1]) shl 8) or b(out[2])
     }
+    if (clear && !art) defineTwoTone(src, px, w, h)
     return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).copy(Bitmap.Config.ARGB_8888, true)
+}
+
+/**
+ * Logo dua warna tetap putih tapi tetap terbaca: warna yang lebih gelap dibuat lebih tembus, dan
+ * batas antar warna diberi celah tipis. Logo satu warna atau gradasi halus dibiarkan putih solid.
+ */
+private fun defineTwoTone(src: Bitmap, px: IntArray, w: Int, h: Int) {
+    val orig = IntArray(w * h).also { src.getPixels(it, 0, w, 0, 0, w, h) }
+    val lum = FloatArray(w * h) { i ->
+        val p = orig[i]
+        (0.2126f * ((p shr 16) and 0xFF) + 0.7152f * ((p shr 8) and 0xFF) + 0.0722f * (p and 0xFF)) / 255f
+    }
+    val inside = BooleanArray(w * h) { (px[it] ushr 24) > 128 }
+    val r = maxOf(1, w / 96)
+    val edge = BooleanArray(w * h)
+    var edges = 0
+    var total = 0
+    for (y in r until h - r) for (x in r until w - r) {
+        val i = y * w + x
+        if (!inside[i]) continue
+        total++
+        // Hanya batas di DALAM logo; tepi luarnya tidak disentuh.
+        if (!inside[i - r] || !inside[i + r] || !inside[i - r * w] || !inside[i + r * w]) continue
+        if (abs(lum[i + r] - lum[i - r]) + abs(lum[i + r * w] - lum[i - r * w]) > 0.12f) {
+            edge[i] = true
+            edges++
+        }
+    }
+    if (total == 0 || edges < total / 100) return
+    val tones = lum.filterIndexed { i, _ -> inside[i] }.sorted()
+    val lo = tones[tones.size / 10]
+    val range = tones[tones.size * 9 / 10] - lo
+    for (i in px.indices) {
+        val a = px[i] ushr 24
+        if (a == 0) continue
+        val t = if (range > 0.10f) ((lum[i] - lo) / range).coerceIn(0f, 1f) else 1f
+        // Celah hanya memotong sisi yang redup: garis tipis dan jarum yang terang tetap utuh.
+        val k = if (edge[i] && t < 0.5f) 0.20f else 0.18f + 0.82f * t * t * (3f - 2f * t)
+        px[i] = ((a * k + 0.5f).toInt() shl 24) or (px[i] and 0xFFFFFF)
+    }
+}
+
+internal fun isGalleryApp(packageName: String): Boolean =
+    listOf("gallery", "apps.photos").any { packageName.lowercase().contains(it) }
+
+/** Bunga Galeri mode Clear: 8 kelopak putih, selang-seling tegas dan tembus, saling menumpuk. */
+internal fun clearGalleryFlower(size: Int): Bitmap {
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    val unit = size / 198f
+    val center = size / 2f
+    for (i in 0 until 8) {
+        paint.color = android.graphics.Color.argb(if (i % 2 == 0) 205 else 150, 255, 255, 255)
+        canvas.save()
+        canvas.rotate(i * 45f, center, center)
+        canvas.drawOval(center - 22f * unit, center - 82f * unit, center + 22f * unit, center - 6f * unit, paint)
+        canvas.restore()
+    }
+    return bitmap
 }
 
 /** Aplikasi yang logonya berlapis: melebur kalau dipaksa putih solid. */

@@ -42,7 +42,7 @@ enum class BadgeStyle {
 
 /** Colour of the notification badge: classic red, or the system colour taken from the wallpaper (number darker than the box). */
 enum class BadgeColor {
-    Red, System;
+    Red, System, Clear;
 
     companion object {
         fun fromStored(name: String?): BadgeColor = entries.firstOrNull { it.name == name } ?: Red
