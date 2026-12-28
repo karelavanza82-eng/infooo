@@ -26,8 +26,8 @@ const val SQUIRCLE_SDF_EXPONENT: Float = 2.611f
 const val SQUIRCLE_SDF_EXTENT: Float = 1.241f
 
 /** Ujung kapsul iOS (diukur dari foto CC iOS): panjang lengkung x setengah sisi pendek, dan eksponennya. */
-const val CAPSULE_EXTENT: Float = 1.10f
-const val CAPSULE_EXPONENT: Float = 2.15f
+const val CAPSULE_EXTENT: Float = 1.05f
+const val CAPSULE_EXPONENT: Float = 2.0f
 
 /** Corners smaller than this (px) are treated as sharp; keeps the shader away from 0/0. */
 private const val MIN_CORNER = 0.5f
@@ -47,6 +47,8 @@ class GlassOutline(
     /** Regangan lengkung per sumbu; 1 = sudut biasa. Dipakai ujung kapsul. */
     val stretchX: Float = 1f,
     val stretchY: Float = 1f,
+    /** Gendut kapsul: seberapa sisi panjang menyempit dari tengah ke ujung. 0 = lurus. */
+    val bulge: Float = 0f,
 ) {
     /**
      * Signed distance (px) from the point ([x], [y]), relative to the top-left corner, to the
@@ -54,8 +56,12 @@ class GlassOutline(
      * order estimate (value / gradient length) near superellipse corners. Mirrors `sdf()` of the shader.
      */
     fun signedDistance(x: Float, y: Float): Float {
-        val px = x - width / 2f
-        val py = y - height / 2f
+        var px = x - width / 2f
+        var py = y - height / 2f
+        if (bulge > 0f) {
+            if (height > width) px /= capsuleSwell(py / (height / 2f), bulge)
+            else py /= capsuleSwell(px / (width / 2f), bulge)
+        }
         val a = cornerAt(px, py)
         val ax = a * stretchX
         val ay = a * stretchY
@@ -89,13 +95,16 @@ class GlassOutline(
         }
 
         /** Kapsul iOS: hanya sisi panjang yang diregangkan. Sama dengan path di `IosShape`. */
-        fun capsule(width: Float, height: Float): GlassOutline {
+        fun capsule(width: Float, height: Float, bulge: Float = 0f): GlassOutline {
             val half = max(min(width, height) / 2f, MIN_CORNER)
             val stretch = max(1f, min(CAPSULE_EXTENT, max(width, height) / 2f / half))
             val wide = width >= height
+            // Bentuk mendekati lingkaran tidak digendutkan.
+            val elongation = (max(width, height) / 2f / half - 1f).coerceIn(0f, 1f)
             return GlassOutline(
                 width, height, half, half, half, half, CAPSULE_EXPONENT,
                 if (wide) stretch else 1f, if (wide) 1f else stretch,
+                bulge * elongation,
             )
         }
 
@@ -125,6 +134,9 @@ class GlassOutline(
         private fun fit(side: Float, sum: Float): Float = if (sum > side && sum > 0f) side / sum else 1f
     }
 }
+
+/** Faktor lebar kapsul pada posisi [t] (-1..1) sepanjang sisi panjang: 1 di tengah. */
+fun capsuleSwell(t: Float, bulge: Float): Float = 1f - bulge * min(t * t, 1f)
 
 /**
  * Lens profile: how far a sample is pulled in from the edge, as a fraction of the full

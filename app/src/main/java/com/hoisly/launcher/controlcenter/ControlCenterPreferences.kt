@@ -22,6 +22,15 @@ data class ControlCenterPreferences(
     val blurIntensity: Float = 0.72f,
     /** Blur isi kaca Liquid Control Center, terpisah dari setelan Hoisly. */
     val liquidBlur: Float = 0.35f,
+    val lgRefraction: Float = 1.0f,
+    val lgEmboss: Float = 0.0f,
+    val lgDispersion: Float = 0.0f,
+    val lgShine: Float = 1.0f,
+    val lgEdge: Float = 2.0f,
+    val lgMilk: Float = 0.0f,
+    val lgSaturation: Float = 1f,
+    val lgDepth: Float = 0f,
+    val capsuleBulge: Float = 0.03f,
     /** Kecerahan kaca khusus Control Center; 0.5 = netral. */
     val glassBrightness: Float = 0.5f,
     /** Corner radius for the large Control Center glass cards, in dp. */
@@ -133,6 +142,15 @@ data class ControlCenterPreferences(
                 backgroundMode = p.getInt("background_mode", 1).coerceIn(0, 2),
                 blurIntensity = p.getFloat("blur_intensity", 0.72f).coerceIn(0f, 1f),
                 liquidBlur = p.getFloat("liquid_blur", 0.35f).coerceIn(0f, 1f),
+                lgRefraction = p.getFloat("lg_refraction", 1.0f).coerceIn(0f, 1f),
+                lgEmboss = p.getFloat("lg_emboss", 0.0f).coerceIn(0f, 1f),
+                lgDispersion = p.getFloat("lg_dispersion", 0.0f).coerceIn(0f, 1f),
+                lgShine = p.getFloat("lg_shine", 1.0f).coerceIn(0f, 1f),
+                lgEdge = p.getFloat("lg_edge", 2.0f).coerceIn(0f, 4f),
+                lgMilk = p.getFloat("lg_milk", 0.0f).coerceIn(0f, 1f),
+                lgSaturation = p.getFloat("lg_saturation", 1f).coerceIn(0f, 2f),
+                lgDepth = p.getFloat("lg_depth", 0f).coerceIn(0f, 1f),
+                capsuleBulge = p.getFloat("capsule_bulge", 0.03f).coerceIn(0f, 0.08f),
                 glassBrightness = p.getFloat("glass_brightness", 0.5f).coerceIn(0f, 1f),
                 panelCornerRadius = p.getFloat("panel_corner_radius", 34f).coerceIn(16f, 48f),
                 panelOpacity = p.getFloat("panel_opacity", 1f).coerceIn(0.45f, 1f),
@@ -199,6 +217,15 @@ data class ControlCenterPreferences(
                 .putInt("background_mode", next.backgroundMode.coerceIn(0, 2))
                 .putFloat("blur_intensity", next.blurIntensity.coerceIn(0f, 1f))
                 .putFloat("liquid_blur", next.liquidBlur.coerceIn(0f, 1f))
+                .putFloat("lg_refraction", next.lgRefraction.coerceIn(0f, 1f))
+                .putFloat("lg_emboss", next.lgEmboss.coerceIn(0f, 1f))
+                .putFloat("lg_dispersion", next.lgDispersion.coerceIn(0f, 1f))
+                .putFloat("lg_shine", next.lgShine.coerceIn(0f, 1f))
+                .putFloat("lg_edge", next.lgEdge.coerceIn(0f, 4f))
+                .putFloat("lg_milk", next.lgMilk.coerceIn(0f, 1f))
+                .putFloat("lg_saturation", next.lgSaturation.coerceIn(0f, 2f))
+                .putFloat("lg_depth", next.lgDepth.coerceIn(0f, 1f))
+                .putFloat("capsule_bulge", next.capsuleBulge.coerceIn(0f, 0.08f))
                 .putFloat("glass_brightness", next.glassBrightness.coerceIn(0f, 1f))
                 .putFloat("panel_corner_radius", next.panelCornerRadius.coerceIn(16f, 48f))
                 .putFloat("panel_opacity", next.panelOpacity.coerceIn(0.45f, 1f))

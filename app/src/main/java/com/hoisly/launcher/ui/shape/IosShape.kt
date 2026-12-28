@@ -2,6 +2,8 @@ package com.hoisly.launcher.ui.shape
 
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.runtime.mutableFloatStateOf
+import com.hoisly.launcher.ui.glass.capsuleSwell
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
@@ -14,6 +16,9 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sign
 import kotlin.math.sin
+
+/** Setelan "gendut kapsul" (state Compose supaya bentuk digambar ulang saat digeser). */
+val CapsuleBulge = mutableFloatStateOf(0.03f)
 
 /**
  * Bentuk iOS untuk Control Center: kotak = sudut continuous, kapsul = ujung yang "meliuk"
@@ -54,7 +59,7 @@ class IosShape(
 }
 
 private fun capsule(w: Float, h: Float): Path {
-    val o = GlassOutline.capsule(w, h)
+    val o = GlassOutline.capsule(w, h, CapsuleBulge.floatValue)
     val ex = o.topLeft * o.stretchX
     val ey = o.topLeft * o.stretchY
     val p = 2f / o.exponent
@@ -63,15 +68,25 @@ private fun capsule(w: Float, h: Float): Path {
         floatArrayOf(w - ex, ey, -90f), floatArrayOf(w - ex, h - ey, 0f),
         floatArrayOf(ex, h - ey, 90f), floatArrayOf(ex, ey, 180f),
     )
+    val points = ArrayList<Pair<Float, Float>>(4 * 33)
+    ends.forEach { (cx, cy, start) ->
+        for (i in 0..32) {
+            val t = Math.toRadians((start + i * 90f / 32f).toDouble())
+            val c = cos(t).toFloat()
+            val s = sin(t).toFloat()
+            points += (cx + ex * sign(c) * abs(c).pow(p)) to (cy + ey * sign(s) * abs(s).pow(p))
+        }
+    }
     return Path().apply {
-        ends.forEachIndexed { q, (cx, cy, start) ->
-            for (i in 0..32) {
-                val t = Math.toRadians((start + i * 90f / 32f).toDouble())
-                val c = cos(t).toFloat()
-                val s = sin(t).toFloat()
-                val x = cx + ex * sign(c) * abs(c).pow(p)
-                val y = cy + ey * sign(s) * abs(s).pow(p)
-                if (q == 0 && i == 0) moveTo(x, y) else lineTo(x, y)
+        points.forEachIndexed { i, a ->
+            val b = points[(i + 1) % points.size]
+            // Sisi lurus dipecah supaya bisa melengkung halus.
+            for (k in 0 until 16) {
+                var x = a.first + (b.first - a.first) * k / 16f
+                var y = a.second + (b.second - a.second) * k / 16f
+                if (h > w) x = w / 2f + (x - w / 2f) * capsuleSwell((y - h / 2f) / (h / 2f), o.bulge)
+                else y = h / 2f + (y - h / 2f) * capsuleSwell((x - w / 2f) / (w / 2f), o.bulge)
+                if (i == 0 && k == 0) moveTo(x, y) else lineTo(x, y)
             }
         }
         close()

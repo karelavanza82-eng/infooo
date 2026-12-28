@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import androidx.compose.runtime.collectAsState
 import com.hoisly.launcher.ui.shape.IosShape
 import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.glass.glass as hoislyGlass
@@ -126,23 +127,57 @@ fun Modifier.glass(
     shape: Shape,
     fill: Color = G.fill,
     profile: com.hoisly.launcher.ui.glass.GlassProfile = com.hoisly.launcher.ui.glass.GlassProfile.Panel,
-): Modifier = this.glassBody(shape, fill, profile).edgeShine(shape)
+): Modifier = this.glassBody(shape, fill, profile).ccEffects(shape)
+
+/** Efek tambahan pilihan pengguna: kabut, timbul, bias warna, dan kilau tepi. */
+private fun Modifier.ccEffects(shape: Shape): Modifier = this.composed {
+    val p by ControlCenterPreferences.state.collectAsState()
+    Modifier.drawWithCache {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        fun line(w: Float) = androidx.compose.ui.graphics.drawscope.Stroke(width = w.dp.toPx())
+        fun diagonal(a: Color, b: Color) = Brush.linearGradient(0f to a, 0.5f to Color.Transparent, 1f to b)
+        val emboss = diagonal(Color.White.copy(alpha = 0.7f * p.lgEmboss), Color.Black.copy(alpha = 0.65f * p.lgEmboss))
+        val warm = diagonal(Color(0xFFFF3B6B).copy(alpha = p.lgDispersion), Color.Transparent)
+        val cool = diagonal(Color.Transparent, Color(0xFF32D7FF).copy(alpha = p.lgDispersion))
+        val clip = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
+        // Kedalaman: bayangan dalam di bawah dan cahaya lembut di atas, berlapis supaya halus.
+        val shade = Brush.verticalGradient(
+            0f to Color.White.copy(alpha = 0.10f * p.lgDepth),
+            0.45f to Color.Transparent,
+            1f to Color.Black.copy(alpha = 0.22f * p.lgDepth),
+        )
+        onDrawWithContent {
+            if (p.lgMilk > 0f) drawOutline(outline, Color.White.copy(alpha = 0.3f * p.lgMilk))
+            drawContent()
+            if (p.lgDepth > 0f) clipPath(clip) {
+                for (w in 1..4) drawOutline(outline, shade, style = line(w * 5f))
+            }
+            if (p.lgEmboss > 0f) drawOutline(outline, emboss, style = line(1.5f + 1.5f * p.lgEmboss))
+            if (p.lgDispersion > 0f) {
+                drawOutline(outline, warm, style = line(2.5f))
+                drawOutline(outline, cool, style = line(2.5f))
+            }
+        }
+    }.edgeShine(shape, p.lgShine, p.lgEdge)
+}
 
 /** Pantulan putih tegas dan tipis di tepi kiri-atas dan kanan-bawah, di semua mode kaca. */
-private fun Modifier.edgeShine(shape: Shape): Modifier = drawWithCache {
+private fun Modifier.edgeShine(shape: Shape, strength: Float, width: Float): Modifier = drawWithCache {
     val outline = shape.createOutline(size, layoutDirection, this)
     val brush = Brush.linearGradient(
         0f to Color.White,
-        0.28f to Color.White.copy(alpha = 0.12f),
+        0.22f to Color.White.copy(alpha = 0.9f),
+        0.34f to Color.Transparent,
         0.5f to Color.Transparent,
-        0.72f to Color.White.copy(alpha = 0.10f),
+        0.66f to Color.Transparent,
+        0.78f to Color.White.copy(alpha = 0.9f),
         1f to Color.White.copy(alpha = 0.85f),
     )
     // Separuh garis terpotong oleh clip kaca, jadi yang terlihat sekitar 1dp.
-    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
+    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = width.dp.toPx())
     onDrawWithContent {
         drawContent()
-        drawOutline(outline, brush, style = stroke)
+        if (strength > 0f && width > 0f) drawOutline(outline, brush, alpha = strength, style = stroke)
     }
 }
 

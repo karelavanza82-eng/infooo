@@ -38,7 +38,7 @@ internal fun glassOutlineOf(shape: Shape, size: Size, layoutDirection: LayoutDir
             when {
                 r < half * 0.98f -> GlassOutline.continuous(w, h, r)
                 kotlin.math.abs(w - h) < 1f -> GlassOutline.rounded(w, h, r, r, r, r)
-                else -> GlassOutline.capsule(w, h)
+                else -> GlassOutline.capsule(w, h, com.hoisly.launcher.ui.shape.CapsuleBulge.floatValue)
             }
         }
         is IconShape -> {
@@ -111,6 +111,7 @@ internal class LiquidGlassPainter {
         shader.setFloatUniform("corners", outline.topLeft, outline.topRight, outline.bottomRight, outline.bottomLeft)
         shader.setFloatUniform("exponent", outline.exponent)
         shader.setFloatUniform("stretch", outline.stretchX, outline.stretchY)
+        shader.setFloatUniform("bulge", outline.bulge)
         shader.setFloatUniform("lens", frame.rim, frame.refraction)
         // Ikon Clear: lensa lebih lebar dan pembiasan jauh lebih kuat.
         if (frame.jewel) shader.setFloatUniform("lens", frame.rim * 1.35f, frame.refraction * 1.4f)

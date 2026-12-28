@@ -289,6 +289,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     // Vitro hanya bisa membiaskan gambar milik Hoisly sendiri; dengan blur bawaan latarnya kosong (tile jadi hitam).
     val vitroOn = false // Control Center memakai Liquid Glass Hoisly
     remember { VitroTune.load(ctx) }
+    androidx.compose.runtime.SideEffect { com.hoisly.launcher.ui.shape.CapsuleBulge.floatValue = ccPrefs.capsuleBulge }
     LaunchedEffect(ccPrefs.blurIntensity, VitroTune.blur.value) {
         ShadeBackdrop.setBlurStrength(if (vitroOn) VitroTune.backdropStrength(ccPrefs.blurIntensity) else ccPrefs.blurIntensity)
     }
@@ -328,14 +329,15 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         val liquidBackdrop = rememberLiquidBackdrop(glassSource, android.os.Build.VERSION.SDK_INT >= 33)
         // Isi kaca di-blur sendiri dari gambar tajam, mengikuti slider "Blur Liquid Glass".
         val blurDensity = LocalDensity.current.density
-        val liquidGlass by androidx.compose.runtime.produceState<GlassSource?>(null, glassSource, ccPrefs.liquidBlur) {
+        val liquidGlass by androidx.compose.runtime.produceState<GlassSource?>(null, glassSource, ccPrefs.liquidBlur, ccPrefs.lgSaturation) {
             val src = glassSource
             val sharp = src?.sharp
             value = if (src == null || sharp == null) src else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 val radius = (ccPrefs.liquidBlur * 40f * blurDensity / src.sharpDownscale).toInt()
                 val body = if (radius < 1) sharp else com.hoisly.launcher.ui.glass.WallpaperBlur
                     .blurCopy(sharp.asAndroidBitmap(), radius).asImageBitmap()
-                GlassSource(src.image, src.downscale, sharp, src.sharpDownscale, src.luminance, body)
+                val sat = ccPrefs.lgSaturation
+                GlassSource(saturated(src.image, sat), src.downscale, saturated(sharp, sat), src.sharpDownscale, src.luminance, saturated(body, sat))
             }
         }
         val ccGlassSource = liquidGlass ?: glassSource
@@ -359,8 +361,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             LocalGlassStyle provides launcherSettings.glassStyle().copy(
                 // Control Center mengikuti pilihan global: Frosted atau Cair.
                 mode = activeGlassMode,
-                refraction = 1f,
-                edge = true,
+                refraction = ccPrefs.lgRefraction,
+                edge = false, // tanpa pendar lembut; tepi digambar tajam oleh edgeShine
                 // Tiles never mix in the sharp picture, so icons and labels behind them cannot show through.
                 blurStrength = 1f,
                 fallback = Color(0x59FFFFFF),
@@ -880,7 +882,7 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         icon = IosIcons.SunDots,
         iconTint = G.yellow,
         onIconClick = { auto = !auto; Brightness.setAuto(ctx, auto) },
-        modifier = brightnessModifier.onGloballyPositioned { bBounds = it.boundsInRoot() }.clip(pill).glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
+        modifier = brightnessModifier.onGloballyPositioned { bBounds = it.boundsInRoot() }.graphicsLayer { shape = pill; clip = true; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
         onLongPress = if (preview || zoomHost == null) null else ({ zoomHost.openBrightness(bBounds) }),
         fillColor = Color.White.copy(alpha = 0.97f), idleTint = Color.White,
         heightU = heightU, iconDp = 26f,
@@ -892,7 +894,7 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         iconTint = G.cyan,
         onIconClick = { MediaVolume.toggleMute(ctx); muted = MediaVolume.isMuted(ctx) },
         steps = MediaVolume.steps(ctx),
-        modifier = volumeModifier.onGloballyPositioned { vBounds = it.boundsInRoot() }.clip(pill).glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
+        modifier = volumeModifier.onGloballyPositioned { vBounds = it.boundsInRoot() }.graphicsLayer { shape = pill; clip = true; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
         onLongPress = if (preview || zoomHost == null) null else ({ zoomHost.openVolume(vBounds) }),
         fillColor = Color.White.copy(alpha = 0.97f), idleTint = Color.White,
         heightU = heightU, iconDp = 27f,
@@ -971,3 +973,19 @@ private fun IosMainPage(
 // endregion
 
 
+
+/** Salinan gambar latar kaca dengan saturasi [amount]; 1 = asli. */
+private fun saturated(image: androidx.compose.ui.graphics.ImageBitmap, amount: Float): androidx.compose.ui.graphics.ImageBitmap {
+    if (kotlin.math.abs(amount - 1f) < 0.01f) return image
+    val raw = image.asAndroidBitmap()
+    // Bitmap HARDWARE tidak bisa digambar di Canvas biasa.
+    val source = if (android.os.Build.VERSION.SDK_INT >= 26 && raw.config == android.graphics.Bitmap.Config.HARDWARE) {
+        raw.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+    } else raw
+    val out = android.graphics.Bitmap.createBitmap(source.width, source.height, android.graphics.Bitmap.Config.ARGB_8888)
+    val paint = android.graphics.Paint().apply {
+        colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(amount) })
+    }
+    android.graphics.Canvas(out).drawBitmap(source, 0f, 0f, paint)
+    return out.asImageBitmap()
+}

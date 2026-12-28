@@ -282,14 +282,13 @@ fun VerticalSlider(
         // cover the glass).  We only overlay the filled portion at the bottom of the pill.
         val fill = if (fillColor != Color.Unspecified) fillColor else P.active
         Canvas(Modifier.fillMaxSize()) {
-            val r = size.width / 2f
             val fillH = size.height * animated
             // iOS: bagian kosong kapsul sedikit lebih gelap daripada latar.
-            drawRoundRect(Color.Black.copy(alpha = 0.14f), cornerRadius = CornerRadius(r * 0.7f))
+            drawRect(Color.Black.copy(alpha = 0.14f))
             if (fillH > 0f) {
                 // Draw only the filled (bottom) portion of the pill, leaving the top glass visible.
                 clipRect(0f, size.height - fillH, size.width, size.height) {
-                    drawRoundRect(fill, cornerRadius = CornerRadius(r * 0.7f))
+                    drawRect(fill)
                 }
             }
         }

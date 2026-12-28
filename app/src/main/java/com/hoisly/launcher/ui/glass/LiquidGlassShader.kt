@@ -42,6 +42,7 @@ uniform float2 origin;
 uniform float4 corners;      // corner extents: top-left, top-right, bottom-right, bottom-left
 uniform float exponent;      // 2 = circular corners, ~2.6 = continuous corners
 uniform float2 stretch;      // regangan lengkung per sumbu (kapsul iOS), 1 = biasa
+uniform float bulge;         // gendut kapsul, 0 = sisi lurus
 uniform float2 lens;         // bevel width px, inward refraction px
 uniform float4 tint;         // straight RGBA laid over the glass
 uniform float4 rimColor;     // specular color, alpha = strength
@@ -56,6 +57,14 @@ float cornerAt(float2 p) {
 
 // Signed distance to the contour (negative inside) and the outward unit normal.
 float sdf(float2 p, out float2 normal) {
+    if (bulge > 0.0) {
+        float2 t = p / (size * 0.5);
+        if (size.y > size.x) {
+            p.x /= 1.0 - bulge * min(t.y * t.y, 1.0);
+        } else {
+            p.y /= 1.0 - bulge * min(t.x * t.x, 1.0);
+        }
+    }
     float2 a = cornerAt(p) * stretch;
     float2 q = abs(p) - size * 0.5 + a;
     float2 s = float2(p.x > 0.0 ? 1.0 : -1.0, p.y > 0.0 ? 1.0 : -1.0);
