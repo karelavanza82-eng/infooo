@@ -91,6 +91,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -124,6 +125,30 @@ fun Modifier.glass(
     shape: Shape,
     fill: Color = G.fill,
     profile: com.hoisly.launcher.ui.glass.GlassProfile = com.hoisly.launcher.ui.glass.GlassProfile.Panel,
+): Modifier = this.glassBody(shape, fill, profile).edgeShine(shape)
+
+/** Pantulan putih tegas dan tipis di tepi kiri-atas dan kanan-bawah, di semua mode kaca. */
+private fun Modifier.edgeShine(shape: Shape): Modifier = drawWithCache {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val brush = Brush.linearGradient(
+        0f to Color.White,
+        0.28f to Color.White.copy(alpha = 0.12f),
+        0.5f to Color.Transparent,
+        0.72f to Color.White.copy(alpha = 0.10f),
+        1f to Color.White.copy(alpha = 0.85f),
+    )
+    // Separuh garis terpotong oleh clip kaca, jadi yang terlihat sekitar 1dp.
+    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
+    onDrawWithContent {
+        drawContent()
+        drawOutline(outline, brush, style = stroke)
+    }
+}
+
+private fun Modifier.glassBody(
+    shape: Shape,
+    fill: Color,
+    profile: com.hoisly.launcher.ui.glass.GlassProfile,
 ): Modifier = this.composed {
     // Pure Hoisly glass: the shader (Liquid) or the blurred slice (Frosted) from ui/glass draws the body, the rim and the
     // refraction. Blur follows the global glass-blur setting. Nothing of our own is layered on top.

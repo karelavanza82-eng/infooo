@@ -608,7 +608,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     // Location pill: above the status row, under the island; main page only, hidden while editing.
                     if (page == 0 && !CcCustom.editing) {
                         LocationPillChip(
-                            Modifier.align(Alignment.TopCenter).offset(y = 37.u)
+                            shown = { controller.expansion.value > 0.01f },
+                            modifier = Modifier.align(Alignment.TopCenter).offset(y = 37.u)
                                 .graphicsLayer {
                                     val o = controller.openProgress(controller.expansion.value.coerceIn(0f, 1f))
                                     alpha = frac(o, 0.5f, 1f)

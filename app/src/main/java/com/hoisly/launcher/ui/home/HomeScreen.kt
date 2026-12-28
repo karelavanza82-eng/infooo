@@ -271,11 +271,11 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     // are read only in layer / draw blocks, so the animation never recomposes the home screen.
     val unlockActive = remember { mutableStateOf(false) }
     val unlockProgress = remember { Animatable(0f) }
-    // True hanya saat pegas setelah Notification Center ditutup: wallpaper Home ikut bergerak.
-    val ncWallMotion = remember { mutableStateOf(false) }
     // Passed down as a lambda and read only inside graphicsLayer blocks. Passing `unlockProgress.value` (a Float)
     // made the whole Home page (every icon and widget) recompose on every frame of the unlock, which is what
     // made it stutter.
+    // True hanya saat pegas setelah Notification Center ditutup: wallpaper Home ikut mantul.
+    val ncWallMotion = remember { mutableStateOf(false) }
     val unlockProgressProvider = remember(unlockProgress) { { unlockProgress.value } }
     val unlockRootView = LocalView.current.rootView
     val unlockSpringPercent by rememberUpdatedState(settings.unlockSpringPercent)
@@ -393,7 +393,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     }
 
     // 0 = sharp, 1 = fully blurred. Read only in layer blocks: it never recomposes the screen.
-    val overlayOpen = (appTransition?.phase == AppTransitionPhase.Opening && AppMotion.openLookId(settings.openAnimationStyle) == 0) || menu != null || openFolder != null || search != null || openGroupId != null || chooserApp != null || gallery
+    val overlayOpen = (appTransition?.phase == AppTransitionPhase.Opening && AppMotion.openLookId(settings.openAnimationStyle) == 0) || menu != null || openFolder != null || (search != null && search != SearchMode.Spotlight) || openGroupId != null || chooserApp != null || gallery
     val blur = animateFloatAsState(
         if (overlayOpen && settings.homeBlur) 1f else 0f,
         Motion.fade(),
@@ -460,25 +460,15 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
             parallaxWallpaper,
             enabled = !settings.performanceMode,
             modifier = Modifier.graphicsLayer {
-                val zoom = 1f + 0.14f * appProgress.value.coerceIn(0f, 1f)
+                var zoom = 1f + 0.14f * appProgress.value.coerceIn(0f, 1f)
+                if (ncWallMotion.value) {
+                    // Lebih lambat dari ikon, supaya gerakannya masih terlihat setelah backdrop pudar.
+                    zoom *= UnlockMotion.wallpaperZoom(unlockProgress.value)
+                }
                 scaleX = zoom
                 scaleY = zoom
             },
         )
-        val movingWall = homeWallpaper
-        if (ncWallMotion.value && movingWall != null) {
-            androidx.compose.foundation.Image(
-                movingWall, null,
-                Modifier.fillMaxSize().graphicsLayer {
-                    val z = UnlockMotion.wallpaperZoom(unlockProgress.value)
-                    scaleX = z
-                    scaleY = z
-                    // Masuk dari samping kanan, berhenti pas bersamaan dengan zoom.
-                    translationX = UnlockMotion.wallpaperSlide(unlockProgress.value) * size.width
-                },
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            )
-        }
         // UI Lab: darken the wallpaper behind the icons (icons and glass keep their own look).
         if (settings.wallpaperDim > 0f) {
             Box(

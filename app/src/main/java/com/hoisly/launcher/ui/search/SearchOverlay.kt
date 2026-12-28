@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.search
 
+import com.akira.island.island.siriEdge
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -131,7 +132,7 @@ fun SearchOverlay(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = if (style27 && lastMode != SearchMode.Library) 0.28f else 0.45f))
+                .background(Color.Black.copy(alpha = if (style27 && lastMode != SearchMode.Library) 0.12f else 0.45f))
                 .pointerInput(Unit) { detectTapGestures { callbacks.onClose() } }
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .windowInsetsPadding(WindowInsets.navigationBars)
@@ -277,22 +278,23 @@ private fun Spotlight27(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
     ) { r -> r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(onQueryChange) }
     // Hitam di atas, makin tembus ke bawah.
-    val cardFill = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xF2000000), Color(0xB3000000), Color(0x73000000)))
+    val cardFill = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xD9000000), Color(0x80000000), Color(0x1A000000)))
     val card = ContinuousRoundedShape(36.dp)
-    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
         Spacer(Modifier.height(4.dp))
         SearchField(
             query, onQueryChange, "Cari atau Tanya",
             { if (query.isNotBlank()) remember27(query.trim()); submit(query, results, tracked) },
-            Modifier.padding(horizontal = 12.dp).clip(CircleShape).background(cardFill).siriGlow(CircleShape), plain = true,
+            Modifier.clip(CircleShape).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xD9000000), Color(0x73000000), Color(0x0D000000)))).siriLight(26.dp).darkRim(CircleShape), plain = true,
+            topHit = results.firstOrNull()?.takeIf { query.isNotBlank() && it.label.toString().startsWith(query, ignoreCase = true) },
             onMic = {
                 val ask = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 runCatching { voice.launch(ask) }
             },
         )
-        Spacer(Modifier.height(28.dp))
-        Column(Modifier.fillMaxWidth().clip(card).background(cardFill).siriGlow(card).consumeTaps().padding(vertical = 14.dp)) {
+        Spacer(Modifier.height(8.dp))
+        Column(Modifier.fillMaxWidth().clip(card).background(cardFill).siriLight(48.dp).darkRim(card).consumeTaps().padding(vertical = 14.dp)) {
             if (query.isBlank()) {
                 suggestions.take(SUGGESTIONS_ROW * 2).chunked(SUGGESTIONS_ROW).forEach { row ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
@@ -348,30 +350,27 @@ private fun Recent27(app: AppInfo?, title: String, subtitle: String?, clock: Boo
 
 // endregion
 
-/** Cahaya ala Siri: semburat warna yang mengalir di tepi bawah plus garis tepi tipis. */
-private fun Modifier.siriGlow(shape: androidx.compose.ui.graphics.Shape): Modifier = composed {
-    val t = rememberInfiniteTransition(label = "siri").animateFloat(
-        0f, 6.2832f, infiniteRepeatable(tween(5200, easing = LinearEasing)), label = "t",
+/** Cahaya Siri AI yang sama (siriEdge): bergerak dan menyebar di bibir bawah, di belakang isi. */
+private fun Modifier.siriLight(band: androidx.compose.ui.unit.Dp): Modifier = composed {
+    val phase = rememberInfiniteTransition(label = "siri").animateFloat(
+        0f, 6.2832f, infiniteRepeatable(tween(2250, easing = LinearEasing)), label = "phase",
     )
     drawWithContent {
-        val colors = listOf(Color(0xFF2F9BFF), Color(0xFFB65CFF), Color(0xFFFF3B8E), Color(0xFFFF9A3C), Color(0xFF19E6FF))
-        // Cahaya mengambang di seluruh isi kotak, di belakang ikon (terpotong oleh clip bentuknya).
-        val r = size.width * 0.42f
-        colors.forEachIndexed { i, c ->
-            val phase = t.value + i * 1.2566f
-            val center = Offset(
-                size.width * (0.5f + 0.42f * kotlin.math.sin(phase)),
-                size.height * (0.55f + 0.40f * kotlin.math.cos(phase)),
-            )
-            drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.52f), Color.Transparent), center, r), r, center)
-        }
+        siriEdge(phase.value, minOf(size.height * 0.4f, band.toPx()))
         drawContent()
-        val x = size.width * (0.5f + 0.5f * kotlin.math.sin(t.value))
-        val rim = Brush.linearGradient(
-            colors.map { it.copy(alpha = 0.6f) }, Offset(x, 0f), Offset(x + size.width, size.height), TileMode.Mirror,
-        )
-        drawOutline(shape.createOutline(size, layoutDirection, this), rim, style = Stroke(1.5.dp.toPx()))
     }
+}
+
+/** Tepi kaca gelap: garis cahaya tipis, terang di atas dan bawah, redup di tengah. */
+private fun Modifier.darkRim(shape: androidx.compose.ui.graphics.Shape): Modifier = drawWithContent {
+    drawContent()
+    val rim = Brush.verticalGradient(
+        0f to Color.White.copy(alpha = 0.38f),
+        0.25f to Color.White.copy(alpha = 0.08f),
+        0.75f to Color.White.copy(alpha = 0.06f),
+        1f to Color.White.copy(alpha = 0.26f),
+    )
+    drawOutline(shape.createOutline(size, layoutDirection, this), rim, style = Stroke(1.5.dp.toPx()))
 }
 
 // region App Library search
@@ -416,6 +415,7 @@ private fun SearchField(
     modifier: Modifier = Modifier,
     plain: Boolean = false,
     onMic: (() -> Unit)? = null,
+    topHit: AppInfo? = null,
 ) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -426,21 +426,34 @@ private fun SearchField(
     Row(
         modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(if (plain) 74.dp else 50.dp)
             .then(if (plain) Modifier else Modifier.glass(CircleShape, profile = GlassProfile.Button))
             .consumeTaps()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = if (plain) 24.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Filled.Search, contentDescription = null, tint = Tokens.TextSecondary, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (query.isEmpty()) Text(hint, color = Tokens.TextSecondary, fontSize = 17.sp)
+            if (query.isEmpty()) Text(hint, color = Tokens.TextSecondary, fontSize = if (plain) 20.sp else 17.sp)
+            // Saran sebaris: sisa nama aplikasi teratas + "Buka", tepat setelah teks yang diketik.
+            if (topHit != null) Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = Color.Transparent))
+                    append(query)
+                    pop()
+                    pushStyle(androidx.compose.ui.text.SpanStyle(background = Color.White.copy(alpha = 0.16f)))
+                    append(topHit.label.toString().drop(query.length) + " — Buka")
+                    pop()
+                },
+                color = Tokens.TextPrimary, fontSize = if (plain) 20.sp else 17.sp, maxLines = 1,
+                fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi,
+            )
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Tokens.TextPrimary, fontSize = 17.sp),
+                textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Tokens.TextPrimary, fontSize = if (plain) 20.sp else 17.sp),
                 cursorBrush = SolidColor(LocalAccent.current.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
@@ -453,7 +466,9 @@ private fun SearchField(
             Icon(Icons.Rounded.Mic, "Suara", tint = Tokens.TextSecondary,
                 modifier = Modifier.size(22.dp).clickable(interactionSource = null, indication = null, onClick = onMic))
         }
-        if (query.isNotEmpty()) {
+        if (topHit != null) {
+            AppIconImage(app = topHit, size = 30.dp)
+        } else if (query.isNotEmpty()) {
             Icon(
                 Icons.Rounded.Cancel,
                 contentDescription = null,

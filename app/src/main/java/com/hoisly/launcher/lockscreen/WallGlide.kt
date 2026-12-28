@@ -79,7 +79,7 @@ object WallGlide {
     }
 }
 
-// Liukan nol di tepi layar; geseran samping memantulkan tepi. Zoom hanya selama transisi; di awal dan akhir 1x.
+// Liukan nol di tepi layar; geseran samping dibatasi ruang zoom, tanpa pantulan. Zoom hanya selama transisi; di awal dan akhir 1x.
 private const val LIQUID = """
 uniform shader image;
 uniform float2 size;
@@ -91,9 +91,11 @@ half4 main(float2 c) {
     d.x = a * 0.08 * sin(uv.x * 3.14159) * sin(uv.y * 6.0 + p * 4.0);
     d.y = a * sin(uv.y * 3.14159) * (0.045 * sin(uv.x * 4.0 + p * 5.0) + 0.035);
     vec2 q = uv + d;
-    q = (q - 0.5) / (1.0 + 0.22 * a) + 0.5;            // zoom in di tengah, kembali 1x
-    q.x += 0.12 * sin(p * 6.28318);                 // geser kiri lalu kanan, berakhir di tempat semula
-    q.x = 1.0 - abs(1.0 - abs(q.x));                // tepi dipantulkan, tidak ada celah
+    float z = 1.0 + 0.30 * a;                       // zoom di tengah transisi, kembali 1x
+    q = (q - 0.5) / z + 0.5;
+    float m = 0.5 - 0.5 / z;                        // ruang sisa di tiap sisi karena zoom
+    q.x += m * sin(p * 6.28318);                    // geseran tidak pernah melewati tepi gambar
+    q = clamp(q, 0.0, 1.0);                         // tanpa pantulan cermin
     return image.eval(q * size);
 }
 """

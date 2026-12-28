@@ -36,6 +36,12 @@ internal fun iconCallbacks(
     override fun onTap(entry: HomeEntry, iconBounds: Rect) {
         when (entry) {
             is AppEntry -> if (!vm.editMode.value) {
+                val folder = vm.openFolder.value?.iconBounds
+                vm.folderReturn = if (source == DragSource.Folder && folder != null) {
+                    // Mengecil masuk ke tengah ikon folder.
+                    val half = folder.width * 0.17f
+                    iconBounds to Rect(folder.center.x - half, folder.center.y - half, folder.center.x + half, folder.center.y + half)
+                } else null
                 if (source == DragSource.Folder) vm.closeFolder()
                 actions.launch(entry.app, iconBounds)
             }

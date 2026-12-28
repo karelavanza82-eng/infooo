@@ -39,5 +39,5 @@ fun rememberIosFling(): FlingBehavior = remember { IosFling }
 @Composable
 fun rememberIosPagerFling(state: PagerState) = PagerDefaults.flingBehavior(
     state = state,
-    snapAnimationSpec = spring(dampingRatio = 1f, stiffness = 300f),
+    snapAnimationSpec = spring(dampingRatio = 1f, stiffness = 500f),
 )

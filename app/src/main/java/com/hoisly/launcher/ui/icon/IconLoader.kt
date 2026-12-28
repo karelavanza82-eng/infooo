@@ -468,7 +468,7 @@ class IconLoader(
         // Every icon, whatever its source, ends up the same size: a tile with a transparent margin is enlarged.
         val icon = fillTile(bitmap).let { if (it.isMutable) it else it.copy(Bitmap.Config.ARGB_8888, true) }
         maskToSquircle(icon, spec.corner)
-        if (spec.edge) drawEdge(icon, spec.corner, (sizePx.toFloat() / spec.sizePx).coerceAtMost(1f))
+        if (false && spec.edge) drawEdge(icon, spec.corner, (sizePx.toFloat() / spec.sizePx).coerceAtMost(1f))
         return icon.asImageBitmap()
     }
 

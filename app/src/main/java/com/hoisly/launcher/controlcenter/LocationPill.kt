@@ -23,6 +23,11 @@ import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.ui.graphics.vector.ImageVector
 import android.location.LocationManager
 import android.net.Uri
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.PanTool
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.foundation.Image
@@ -84,7 +89,73 @@ internal object LocationPill {
         return seen.filter { now - it.second < KEEP_MS && granted(ctx, it.first) }.map { it.first }
     }
 
-    fun current(ctx: Context): String? = recent(ctx).firstOrNull()
+    /** Hasil baca AppOps lewat Shizuku; null = tidak tersedia, pakai perkiraan. */
+    var scanned by mutableStateOf<List<PrivacyUse>?>(null)
+
+    /** Semua aplikasi beserta SEMUA tipe yang dipakainya. Yang sedang berjalan paling atas. */
+    fun uses(ctx: Context): List<PrivacyUse> {
+        val locationOn = ctx.getSystemService(LocationManager::class.java)
+            ?.let { LocationManagerCompat.isLocationEnabled(it) } == true
+        val map = LinkedHashMap<String, PrivacyUse>()
+        fun add(u: PrivacyUse) {
+            // Paket tanpa ikon launcher digabung jadi "Layanan Sistem".
+            val pkg = if (u.pkg.isNotEmpty() && ctx.packageManager.getLaunchIntentForPackage(u.pkg) != null) u.pkg else ""
+            val old = map[pkg]
+            map[pkg] = if (old == null) u.copy(pkg = pkg) else PrivacyUse(
+                pkg, merge(old.camera, u.camera), merge(old.mic, u.mic), merge(old.location, u.location))
+        }
+        val real = scanned
+        if (real != null) real.forEach { add(if (locationOn) it else it.copy(location = null)) }
+        else recent(ctx).forEach { add(PrivacyUse(it, location = false)) }
+        // Sensor aktif tapi pemiliknya belum diketahui: anggap aplikasi terakhir di depan.
+        if (camera && map.values.none { it.camera == true }) add(PrivacyUse(lastApp.orEmpty(), camera = true))
+        if (mic && map.values.none { it.mic == true }) add(PrivacyUse(lastApp.orEmpty(), mic = true))
+        return map.values.filter { it.camera != null || it.mic != null || it.location != null }
+            .sortedByDescending { it.camera == true || it.mic == true || it.location == true }
+    }
+
+    private fun merge(a: Boolean?, b: Boolean?): Boolean? = if (a == null) b else if (b == null) a else a || b
+}
+
+/** Tiap tipe: true = sedang berjalan, false = baru saja, null = tidak dipakai. */
+internal data class PrivacyUse(val pkg: String, val camera: Boolean? = null, val mic: Boolean? = null, val location: Boolean? = null)
+
+private val PKG_LINE = Regex("""^\s*Package (\S+):\s*$""")
+private val OP_LINE = Regex("""^\s*([A-Z0-9_]+) \(""")
+private val AGO = Regex("""\(-((?:\d+d)?(?:\d+h)?(?:(\d+)m(?!s))?(?:\d+s)?(?:\d+ms)?)\)""")
+
+/** Membaca keluaran `dumpsys appops`. Akses lebih dari 5 menit lalu diabaikan. */
+internal fun parseAppOps(out: String): List<PrivacyUse> {
+    val map = LinkedHashMap<String, PrivacyUse>()
+    var pkg: String? = null
+    var op: String? = null
+    fun mark(running: Boolean) {
+        val name = pkg ?: return
+        val u = map[name] ?: PrivacyUse(name)
+        fun v(old: Boolean?) = old == true || running
+        map[name] = when (op) {
+            "CAMERA" -> u.copy(camera = v(u.camera))
+            "RECORD_AUDIO" -> u.copy(mic = v(u.mic))
+            "FINE_LOCATION", "COARSE_LOCATION" -> u.copy(location = v(u.location))
+            else -> return
+        }
+    }
+    for (line in out.lineSequence()) {
+        val head = PKG_LINE.find(line)
+        if (head != null) { pkg = head.groupValues[1]; op = null; continue }
+        if (line.trimStart().startsWith("Uid ")) { pkg = null; op = null; continue }
+        val o = OP_LINE.find(line)
+        if (o != null) { op = o.groupValues[1]; continue }
+        if (op == null) continue
+        if ("Running start at" in line) mark(true)
+        else if ("Access:" in line) {
+            val ago = AGO.find(line) ?: continue
+            val span = ago.groupValues[1]
+            val old = 'd' in span || 'h' in span || (ago.groupValues[2].toIntOrNull() ?: 0) >= 5
+            if (!old) mark(false)
+        }
+    }
+    return map.values.toList()
 }
 
 private fun label(ctx: Context, p: String): String = runCatching {
@@ -132,30 +203,40 @@ private fun sensorsInUse(): Pair<Boolean, Boolean> {
     return camera to mic
 }
 
-/** Tanpa kotak, tanpa latar, tanpa efek sentuh: hanya ikon kamera / mikrofon / lokasi yang aktif, nama aplikasi, dan panah. */
+/** Tanpa kotak: semua ikon tipe yang aktif, nama aplikasi "dan N lainnya", dan panah. */
 @Composable
-internal fun LocationPillChip(modifier: Modifier = Modifier) {
+internal fun LocationPillChip(modifier: Modifier = Modifier, shown: () -> Boolean = { true }) {
     val ctx = LocalContext.current
-    val (camera, mic) = sensorsInUse()
-    val location = LocationPill.current(ctx)
-    if (!camera && !mic && location == null) return
-    val p = location ?: LocationPill.lastApp
-    val name = remember(p) { p?.let { label(ctx, it) } }
+    sensorsInUse()
+    // Hanya membaca saat Control Center terlihat, supaya tidak boros baterai.
+    LaunchedEffect(Unit) {
+        while (true) {
+            if (shown()) {
+                val out = Shell.output("dumpsys appops")
+                LocationPill.scanned = out?.let { withContext(Dispatchers.Default) { parseAppOps(it) } }
+            }
+            delay(2000L)
+        }
+    }
+    val uses = LocationPill.uses(ctx)
+    if (uses.isEmpty()) return
+    val first = uses.first().pkg
+    val name = if (first.isEmpty()) "Layanan Sistem" else label(ctx, first)
     Row(
-        modifier.size(230.u, 24.u)
+        modifier.size(250.u, 24.u)
             .clickable(remember { MutableInteractionSource() }, indication = null) { LocationPill.open = true },
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(5.u)) {
-            if (camera) PrivacyDot(Icons.Rounded.Videocam, Color(0xFF34C759))
-            if (mic) PrivacyDot(Icons.Rounded.Mic, Color(0xFFFF9500))
-            if (location != null) PrivacyDot(Icons.Rounded.NearMe, Color(0xFF0A84FF))
+            if (uses.any { it.camera != null }) PrivacyDot(Icons.Rounded.Videocam, Color(0xFF34C759))
+            if (uses.any { it.mic != null }) PrivacyDot(Icons.Rounded.Mic, Color(0xFFFF9500))
+            if (uses.any { it.location != null }) PrivacyDot(Icons.Rounded.NearMe, Color(0xFF0A84FF))
         }
-        val active = listOfNotNull(if (camera) "Kamera" else null, if (mic) "Mikrofon" else null, if (location != null) "Lokasi" else null)
-        val title = if (active.size > 1) "${active[0]} & ${active.size - 1} lainnya" else name ?: active.firstOrNull()
-        if (title != null) Text(title, color = Color.White, fontSize = 14.us, fontFamily = Op.Body, fontWeight = FontWeight.Medium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 7.u).widthIn(max = 150.u))
+        Text(name, color = Color.White, fontSize = 14.us, fontFamily = Op.Body, fontWeight = FontWeight.Medium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 7.u).weight(1f, fill = false))
+        if (uses.size > 1) Text(" dan ${uses.size - 1} lainnya", color = Color.White, fontSize = 14.us,
+            fontFamily = Op.Body, fontWeight = FontWeight.Medium, maxLines = 1)
         Icon(Icons.Rounded.KeyboardArrowRight, null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.u))
     }
 }
@@ -195,10 +276,8 @@ internal fun LocationPrivacyOverlay(host: ShadeService) {
         }
     }
     if (!visible && !LocationPill.open) return
-    val apps = LocationPill.recent(ctx)
-    val sensors = listOfNotNull(if (LocationPill.camera) "Kamera" to Settings.ACTION_PRIVACY_SETTINGS else null,
-        if (LocationPill.mic) "Mikrofon" to Settings.ACTION_PRIVACY_SETTINGS else null)
-    if (apps.isEmpty() && sensors.isEmpty()) {
+    val uses = LocationPill.uses(ctx)
+    if (uses.isEmpty()) {
         LaunchedEffect(Unit) { LocationPill.open = false }
         return
     }
@@ -206,50 +285,59 @@ internal fun LocationPrivacyOverlay(host: ShadeService) {
         LocationPill.open = false
         host.launch(intent)
     }
+    val line = Color.White.copy(alpha = 0.18f)
     Box(
         Modifier.fillMaxSize()
-            .drawBehind { drawRect(Color.Black.copy(alpha = 0.25f * scrim.value)) }
+            .drawBehind { drawRect(Color.Black.copy(alpha = 0.45f * scrim.value)) }
             .clickable(remember { MutableInteractionSource() }, indication = null) { LocationPill.open = false },
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Column(Modifier.width(300.u), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Privasi", color = Color.White, fontSize = 17.us, fontFamily = Op.Body, fontWeight = FontWeight.Medium,
-                modifier = Modifier.rise(0))
-            Spacer(Modifier.height(14.u))
-            sensors.forEach { (title, action) ->
-                Row(Modifier.fillMaxWidth().rise(1).glass(RoundedCornerShape(26.u)).clickable { go(Intent(action)) }
-                    .padding(horizontal = 16.u, vertical = 12.u), verticalAlignment = Alignment.CenterVertically) {
-                    PrivacyDot(if (title == "Kamera") Icons.Rounded.Videocam else Icons.Rounded.Mic,
-                        if (title == "Kamera") Color(0xFF34C759) else Color(0xFFFF9500))
-                    Text("$title sedang dipakai", color = Color.White, fontSize = 15.us, fontFamily = Op.Body,
-                        modifier = Modifier.padding(start = 12.u))
-                }
-                Spacer(Modifier.height(10.u))
+        Column(Modifier.padding(top = 90.u).width(320.u).verticalScroll(rememberScrollState())) {
+            Row(Modifier.rise(0).padding(bottom = 12.u), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.PanTool, null, tint = Color.White, modifier = Modifier.size(18.u))
+                Text("Privasi", color = Color.White, fontSize = 17.us, fontFamily = Op.Body, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 10.u))
             }
-            apps.forEachIndexed { i, p ->
-                key(p) {
-                    val icon = remember(p) { runCatching { ctx.packageManager.getApplicationIcon(p).toBitmap(96, 96).asImageBitmap() }.getOrNull() }
-                    Row(
-                        Modifier.fillMaxWidth().rise(i + 1).glass(RoundedCornerShape(26.u))
-                            .clickable { go(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", p, null))) }
-                            .padding(horizontal = 16.u, vertical = 12.u),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (icon != null) Image(icon, null, Modifier.size(38.u))
-                        Column(Modifier.weight(1f).padding(horizontal = 12.u)) {
-                            Text(label(ctx, p), color = Color.White, fontSize = 15.us, fontFamily = Op.Body, maxLines = 1)
-                            Text("Punya izin lokasi, baru dibuka", color = Color.White.copy(alpha = 0.7f), fontSize = 12.us, fontFamily = Op.Body, maxLines = 1)
-                        }
-                        Icon(Icons.Rounded.KeyboardArrowRight, null, tint = Color.White, modifier = Modifier.size(20.u))
+            uses.forEachIndexed { i, use ->
+                key(use.pkg) {
+                    val p = use.pkg
+                    val icon = remember(p) {
+                        runCatching { ctx.packageManager.getApplicationIcon(p.ifEmpty { "com.android.settings" }).toBitmap(96, 96).asImageBitmap() }.getOrNull()
                     }
-                    Spacer(Modifier.height(10.u))
+                    Column(Modifier.fillMaxWidth().rise(i + 1)) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(line))
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .clickable {
+                                    go(if (p.isEmpty()) Intent(Settings.ACTION_PRIVACY_SETTINGS)
+                                    else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", p, null)))
+                                }
+                                .padding(vertical = 14.u),
+                        ) {
+                            Row(Modifier.width(150.u), verticalAlignment = Alignment.CenterVertically) {
+                                if (icon != null) Image(icon, null, Modifier.size(28.u).clip(RoundedCornerShape(7.u)))
+                                Text(if (p.isEmpty()) "Layanan Sistem" else label(ctx, p), color = Color.White, fontSize = 15.us,
+                                    fontFamily = Op.Body, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(start = 10.u))
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.u)) {
+                                use.camera?.let { PrivacyLine(Icons.Rounded.Videocam, Color(0xFF34C759), "Kamera", it) }
+                                use.mic?.let { PrivacyLine(Icons.Rounded.Mic, Color(0xFFFF9500), "Mikrofon", it) }
+                                use.location?.let { PrivacyLine(Icons.Rounded.NearMe, Color(0xFF0A84FF), "Lokasi", it) }
+                            }
+                        }
+                    }
                 }
             }
-            Box(
-                Modifier.fillMaxWidth().rise(apps.size + 1).glass(RoundedCornerShape(26.u))
-                    .clickable { go(Intent(Settings.ACTION_PRIVACY_SETTINGS)) }.padding(14.u),
-                contentAlignment = Alignment.Center,
-            ) { Text("Pengaturan privasi", color = Color.White, fontSize = 14.us, fontFamily = Op.Body) }
         }
+    }
+}
+
+@Composable
+private fun PrivacyLine(icon: ImageVector, color: Color, title: String, running: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        PrivacyDot(icon, color)
+        Text(if (running) title else "$title, baru saja", color = Color.White.copy(alpha = 0.65f), fontSize = 13.us,
+            fontFamily = Op.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.u))
     }
 }

@@ -207,12 +207,16 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (appTransitionOut.value?.id == id) appTransitionOut.value = null
     }
 
+    /** Posisi ikon yang diketuk di dalam folder, dan tempat animasi tutupnya harus mendarat (ikon folder). */
+    var folderReturn: Pair<Rect, Rect>? = null
+
     /** Turns an opening surface into a closing one. `false` if no app was opened through the surface. */
     fun beginAppClosing(): Boolean {
         val open = appTransition.value?.takeIf { it.phase == AppTransitionPhase.Opening } ?: return false
         appTransition.value = open.copy(
             id = ++appTransitionIds,
             phase = AppTransitionPhase.Closing,
+            bounds = folderReturn?.takeIf { it.first == open.bounds }?.second ?: open.bounds,
             turnDeg = com.hoisly.launcher.ui.home.AppOrientationHint.consume(),
             snapshot = com.hoisly.launcher.ui.home.AppSnapshotStore.consume(),
         )

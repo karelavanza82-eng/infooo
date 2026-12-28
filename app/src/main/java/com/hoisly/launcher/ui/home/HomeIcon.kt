@@ -118,7 +118,27 @@ fun HomeIcon(
             }
         }
     } else {
-        Modifier.pointerInput(false) {
+        // Ketukan saat halaman masih bergeser: pager memakan sentuhan pertama, jadi ditangani di sini.
+        Modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                if (!down.isConsumed) return@awaitEachGesture
+                while (true) {
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                    if (!change.pressed) {
+                        if (change.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) {
+                            // Pakai posisi ikon saat halaman sudah diam, supaya animasi tutup kembali ke tempatnya.
+                            val now = boundsHolder.rect
+                            val page = rootView.width.toFloat()
+                            val rest = if (page > 0f) now.translate(now.center.x.mod(page) - now.center.x, 0f) else now
+                            tapAndLaunch(currentEntry, rest)
+                        }
+                        break
+                    }
+                }
+            }
+        }.pointerInput(false) {
             detectTapGestures(
                 onPress = {
                     pressed = true

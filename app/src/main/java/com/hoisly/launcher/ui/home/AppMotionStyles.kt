@@ -333,7 +333,12 @@ private fun DrawScope.drawFlagship(
     val topNarrow = icy < sh / 2f
     val t = if (topNarrow) inset else 0f
     val b = if (topNarrow) 0f else inset
-    val r = (sw * (22f + 62f * q) / 576f).coerceAtMost(minOf(w, h) / 2.4f)
+    // Dekat ikon, sudut kartu = sudut ikon, jadi tidak ada warna kartu yang menyembul di pojok.
+    val screenR = sw * (22f + 62f * q) / 576f
+    val r = lerp(minOf(w, h) * 0.2237f, screenR, smoothStep(q / 0.4f)).coerceAtMost(minOf(w, h) / 2.4f)
+    // Kartu putih baru muncul setelah ikon membesar, dan sudah hilang sebelum ikon mendarat.
+    val cardAlpha = smoothStep((q - 0.12f) / 0.18f)
+    val iconAlpha = 1f - smoothStep((q - 0.22f) / 0.23f)
     val x1 = left + w
     val y1 = top + h
     val bulge = (t + b) * 0.04f
@@ -353,9 +358,9 @@ private fun DrawScope.drawFlagship(
 
     rotate(turn, Offset(left + w / 2f, top + h / 2f)) {
         if (snapshot != null) fillShape(snapshot, shape, left, top, w, h, 1f)
-        else drawHtmlScreen(shape, icon, color, label, left, top, w, h)
+        else if (cardAlpha > 0f) drawHtmlScreen(shape, icon, color, label, left, top, w, h, cardAlpha)
         // Ikon melar menutupi kartu lalu hilang di sepertiga pertama.
-        if (icon != null) fillShape(icon, shape, left, top, w, h, AppMotion.flagshipIconAlpha(q))
+        if (icon != null) fillShape(icon, shape, left, top, w, h, iconAlpha)
     }
 }
 
@@ -369,15 +374,16 @@ private fun DrawScope.drawHtmlScreen(
     top: Float,
     w: Float,
     h: Float,
+    alpha: Float,
 ) {
     // Ikon gelap -> layar mengikuti warnanya, selain itu layar terang #F7F7F9.
     val dark = iconColor.luminance() < 0.1f
-    drawPath(shape, if (dark) iconColor else Color(0xFFF7F7F9))
+    drawPath(shape, if (dark) iconColor else Color(0xFFF7F7F9), alpha = alpha)
     if (icon == null) return
     // Hanya logo: tanpa jam, judul, nama aplikasi, atau garis home. Ukurannya tetap persegi (tidak ikut gepeng).
     val side = minOf(w, h) * 0.21f
     val k = FlagshipScratch
     k.rect.set(left + (w - side) / 2f, top + (h - side) / 2f, left + (w + side) / 2f, top + (h + side) / 2f)
-    k.paint.alpha = 255
+    k.paint.alpha = (alpha * 255f).toInt()
     drawContext.canvas.nativeCanvas.drawBitmap(icon.asAndroidBitmap(), null, k.rect, k.paint)
 }
