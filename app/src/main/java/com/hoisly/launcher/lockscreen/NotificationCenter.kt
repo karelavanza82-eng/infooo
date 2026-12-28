@@ -210,9 +210,10 @@ class NotificationCenterState(
     val active: Boolean get() = fraction > 0f || backdropAlpha > 0f
 
     private fun showBackdrop() {
-        backdropJob?.cancel()
-        backdropAlpha = 1f
+        // Tidak ada lagi wallpaper diam di belakang: wallpaper lembar ikut meluncur ke atas.
+        clearBackdrop()
     }
+    private var sprung = false
 
     private fun clearBackdrop() {
         backdropJob?.cancel()
@@ -244,7 +245,8 @@ class NotificationCenterState(
             clearBackdrop()
         }
         // The spring does not depend on how the sheet was opened or whether a finger is still down: any real pull springs.
-        if ((wasOpen || pulledFar) && springOnClose) onCloseStart()
+        if (!sprung && (wasOpen || pulledFar) && springOnClose) onCloseStart()
+        sprung = false
     }
 
     /**
@@ -284,6 +286,9 @@ class NotificationCenterState(
         val closingFromOpen = !open && wasFullyOpen
         if (closingFromOpen && backdropEnabled) showBackdrop()
         val stiffness = tuning.stiffness
+        // Ikon Home mulai mantul saat lembar mulai naik, bukan setelah hilang.
+        sprung = closingFromOpen && springOnClose
+        if (sprung) onCloseStart()
         job = scope.launch {
             animate(
                 initialValue = fraction,
@@ -784,8 +789,8 @@ private fun NotificationCenterSheet(
     // When the closing backdrop is on (over Home), the Notification Center wallpaper is already drawn BEHIND the sheet, so
     // the sheet drops its own wallpaper the moment it starts to close: only the content slides up, over that backdrop.
     // (Over other apps there is no backdrop, so the sheet keeps its wallpaper as a curtain, as before.)
-    val backdropBehind = state.backdropEnabled
-    val wallpaperOn = if (closeKeepsWallpaper && !backdropBehind) latched.value else arrived
+    val backdropBehind = false
+    val wallpaperOn = latched.value || arrived
     val revealTarget = if (!seeThrough || wallpaperOn) 1f else 0f
     val reveal = animateFloatAsState(
         targetValue = revealTarget,
@@ -837,7 +842,10 @@ private fun NotificationCenterSheet(
                     alpha = reveal.value
                     val f = state.fraction
                     val radius = ((1f - f) * 6f).coerceIn(0f, 1f) * NC_CORNER_DP.dp.toPx()
-                    shape = revealedAreaShape(f * size.height, radius)
+                    // Saat ditutup: seluruh gambar ikut naik. Saat ditarik: gambar diam, hanya tersingkap.
+                    val closing = latched.value
+                    translationY = if (closing) -(1f - f) * size.height else 0f
+                    shape = revealedAreaShape(if (closing) size.height else f * size.height, radius)
                     clip = true
                 },
             ) {

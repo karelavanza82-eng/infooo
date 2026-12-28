@@ -135,6 +135,9 @@ import android.os.Build
 /** The blurred wallpaper that used to cover the app until the first picture landed: it flashed as a different background, so it is off. */
 private const val SHOW_WALLPAPER_STAND_IN = false
 
+/** Kecepatan geser halaman Control Center (1 = normal). Sengaja tidak bisa diatur. */
+private const val CC_PAGE_SPEED = 1f
+
 /** How long the blurred backdrop takes to disappear once a close has started. */
 private const val BACKDROP_CLOSE_MS = 70
 
@@ -218,7 +221,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         val vPages = -flingVy / (pageHeightHolder[0] * 0.9f)   // px/s -> pages/s (up = forward)
         flingVy = 0f
         settleJob = shadeScope.launch {
-            val k = com.hoisly.launcher.ui.home.SignatureMotion.speedScale(launcherSettings.animationSpeedPercent)
+            val k = CC_PAGE_SPEED // paten: tidak ikut kecepatan animasi aplikasi
             pageLag.goTo(target, vPages.coerceIn(-6f, 6f))
             var last = 0L
             var moving = true
@@ -638,9 +641,14 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 }
                 LaunchedEffect(closed) { if (closed) focusPresets.close() }
                 // Long-press on the connectivity block: the big Airplane / Wi-Fi / Quick Share / Mobile Data / Bluetooth view.
-                ConnectivityExpandedOverlay(connExpand, states, tiles, host)
+                // Popup tidak membiaskan potret layar: potret lama berisi tile CC (tampak tembus dan meleyot).
+                CompositionLocalProvider(LocalCcNative provides true, LocalCcVitro provides null, LocalCcLiquidBackdrop provides null) {
+                    ConnectivityExpandedOverlay(connExpand, states, tiles, host)
+                }
                 LaunchedEffect(closed) { if (closed) connExpand.close() }
-                LocationPrivacyOverlay(host)
+                CompositionLocalProvider(LocalCcNative provides true, LocalCcVitro provides null, LocalCcLiquidBackdrop provides null) {
+                    LocationPrivacyOverlay(host)
+                }
                 LaunchedEffect(closed) { if (closed) LocationPill.open = false }
             }
         }
@@ -836,7 +844,7 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         bright = Brightness.read(ctx); auto = Brightness.isAuto(ctx)
         vol = MediaVolume.read(ctx); muted = MediaVolume.isMuted(ctx)
     }
-    val pill = RoundedCornerShape(38) // alas kaca, dipotong IosCapsule
+    val pill = RoundedCornerShape(50) // stadium, sama dengan kapsul Focus
     val zoomHost = LocalTileZoom.current
     var bBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     var vBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
@@ -849,7 +857,7 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         icon = IosIcons.SunDots,
         iconTint = G.yellow,
         onIconClick = { auto = !auto; Brightness.setAuto(ctx, auto) },
-        modifier = brightnessModifier.onGloballyPositioned { bBounds = it.boundsInRoot() }.clip(IosCapsule).border(0.7.dp, Color.White.copy(alpha = 0.3f), IosCapsule).glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
+        modifier = brightnessModifier.onGloballyPositioned { bBounds = it.boundsInRoot() }.clip(pill).glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
         onLongPress = if (preview || zoomHost == null) null else ({ zoomHost.openBrightness(bBounds) }),
         fillColor = Color.White.copy(alpha = 0.97f), idleTint = Color.White,
         heightU = heightU, iconDp = 26f,
@@ -861,7 +869,7 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         iconTint = G.cyan,
         onIconClick = { MediaVolume.toggleMute(ctx); muted = MediaVolume.isMuted(ctx) },
         steps = MediaVolume.steps(ctx),
-        modifier = volumeModifier.onGloballyPositioned { vBounds = it.boundsInRoot() }.clip(IosCapsule).border(0.7.dp, Color.White.copy(alpha = 0.3f), IosCapsule).glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
+        modifier = volumeModifier.onGloballyPositioned { vBounds = it.boundsInRoot() }.clip(pill).glass(pill, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).glassShine(pill),
         onLongPress = if (preview || zoomHost == null) null else ({ zoomHost.openVolume(vBounds) }),
         fillColor = Color.White.copy(alpha = 0.97f), idleTint = Color.White,
         heightU = heightU, iconDp = 27f,

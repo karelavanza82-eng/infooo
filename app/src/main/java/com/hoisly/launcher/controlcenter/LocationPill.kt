@@ -58,6 +58,8 @@ internal object LocationPill {
     private const val MAX = 4
     private val seen = mutableStateListOf<Pair<String, Long>>()
     var open by mutableStateOf(false)
+    var camera by mutableStateOf(false)
+    var mic by mutableStateOf(false)
     /** Aplikasi terakhir di depan: nama yang ditampilkan saat hanya kamera / mikrofon yang aktif. */
     var lastApp by mutableStateOf<String?>(null)
         private set
@@ -126,6 +128,7 @@ private fun sensorsInUse(): Pair<Boolean, Boolean> {
             runCatching { am.unregisterAudioRecordingCallback(micCallback) }
         }
     }
+    SideEffect { LocationPill.camera = camera; LocationPill.mic = mic }
     return camera to mic
 }
 
@@ -140,7 +143,7 @@ internal fun LocationPillChip(modifier: Modifier = Modifier) {
     val name = remember(p) { p?.let { label(ctx, it) } }
     Row(
         modifier.size(230.u, 24.u)
-            .clickable(remember { MutableInteractionSource() }, indication = null) { if (location != null) LocationPill.open = true },
+            .clickable(remember { MutableInteractionSource() }, indication = null) { LocationPill.open = true },
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -149,9 +152,11 @@ internal fun LocationPillChip(modifier: Modifier = Modifier) {
             if (mic) PrivacyDot(Icons.Rounded.Mic, Color(0xFFFF9500))
             if (location != null) PrivacyDot(Icons.Rounded.NearMe, Color(0xFF0A84FF))
         }
-        if (name != null) Text(name, color = Color.White, fontSize = 14.us, fontFamily = Op.Body, fontWeight = FontWeight.Medium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 7.u).widthIn(max = 120.u))
-        if (location != null) Icon(Icons.Rounded.KeyboardArrowRight, null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.u))
+        val active = listOfNotNull(if (camera) "Kamera" else null, if (mic) "Mikrofon" else null, if (location != null) "Lokasi" else null)
+        val title = if (active.size > 1) "${active[0]} & ${active.size - 1} lainnya" else name ?: active.firstOrNull()
+        if (title != null) Text(title, color = Color.White, fontSize = 14.us, fontFamily = Op.Body, fontWeight = FontWeight.Medium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 7.u).widthIn(max = 150.u))
+        Icon(Icons.Rounded.KeyboardArrowRight, null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.u))
     }
 }
 
@@ -191,7 +196,9 @@ internal fun LocationPrivacyOverlay(host: ShadeService) {
     }
     if (!visible && !LocationPill.open) return
     val apps = LocationPill.recent(ctx)
-    if (apps.isEmpty()) {
+    val sensors = listOfNotNull(if (LocationPill.camera) "Kamera" to Settings.ACTION_PRIVACY_SETTINGS else null,
+        if (LocationPill.mic) "Mikrofon" to Settings.ACTION_PRIVACY_SETTINGS else null)
+    if (apps.isEmpty() && sensors.isEmpty()) {
         LaunchedEffect(Unit) { LocationPill.open = false }
         return
     }
@@ -209,6 +216,16 @@ internal fun LocationPrivacyOverlay(host: ShadeService) {
             Text("Privasi", color = Color.White, fontSize = 17.us, fontFamily = Op.Body, fontWeight = FontWeight.Medium,
                 modifier = Modifier.rise(0))
             Spacer(Modifier.height(14.u))
+            sensors.forEach { (title, action) ->
+                Row(Modifier.fillMaxWidth().rise(1).glass(RoundedCornerShape(26.u)).clickable { go(Intent(action)) }
+                    .padding(horizontal = 16.u, vertical = 12.u), verticalAlignment = Alignment.CenterVertically) {
+                    PrivacyDot(if (title == "Kamera") Icons.Rounded.Videocam else Icons.Rounded.Mic,
+                        if (title == "Kamera") Color(0xFF34C759) else Color(0xFFFF9500))
+                    Text("$title sedang dipakai", color = Color.White, fontSize = 15.us, fontFamily = Op.Body,
+                        modifier = Modifier.padding(start = 12.u))
+                }
+                Spacer(Modifier.height(10.u))
+            }
             apps.forEachIndexed { i, p ->
                 key(p) {
                     val icon = remember(p) { runCatching { ctx.packageManager.getApplicationIcon(p).toBitmap(96, 96).asImageBitmap() }.getOrNull() }

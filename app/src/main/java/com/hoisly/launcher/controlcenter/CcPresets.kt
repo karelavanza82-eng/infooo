@@ -44,8 +44,8 @@ object CcPresets {
     private fun round(id: String?, x: Float, y: Float, page: Int = 0) = CcItem(ItemKind.Round, x, y, 62f, 62f, id, page)
 
     // Column x positions: two 138dp columns with a 15dp gap inside the 291dp content width.
-    private const val L = 34f
-    private const val R = 187f
+    private const val L = 34.5f
+    private const val R = 186.5f
 
     /** Susunan mengikuti video referensi: kapsul Wi-Fi, Bluetooth, dll. di samping musik dan slider. */
     private val hiosly = CcPreset(
@@ -55,17 +55,17 @@ object CcPresets {
         items = listOf(
             // ---- page 0: susunan sesuai preview ----------------------------------------
             CcItem(ItemKind.Connectivity, L, 70f, 138f, 138f), CcItem(ItemKind.MediaCompact, R, 70f, 138f, 138f),
-            round("rotlock", 34f, 222f), round("mirror", 110f, 222f),
+            round("rotlock", 34.5f, 222f), round("mirror", 110.5f, 222f),
             CcItem(ItemKind.Brightness, R, 222f, 62f, 138f), CcItem(ItemKind.Volume, R + 76f, 222f, 62f, 138f),
             pill("dnd", L, 298f),
-            round("flashlight", 34f, 374f), round("timer", 110f, 374f), round("screenrecord", 187f, 374f),
-            round("calculator", 263f, 374f),
-            round("location", 34f, 450f),
+            round("flashlight", 34.5f, 374f), round("timer", 110.5f, 374f), round("screenrecord", 186.5f, 374f),
+            round("calculator", 262.5f, 374f),
+            round("location", 34.5f, 450f),
             // ---- page 1 (rail: note icon): empty slots that tiles / apps added from the editor fill, in order ----
-            round(null, 34f, 70f, 1), round(null, 110f, 70f, 1), round(null, 187f, 70f, 1), round(null, 263f, 70f, 1),
-            round(null, 34f, 146f, 1), round(null, 110f, 146f, 1), round(null, 187f, 146f, 1), round(null, 263f, 146f, 1),
-            round(null, 34f, 222f, 1), round(null, 110f, 222f, 1), round(null, 187f, 222f, 1), round(null, 263f, 222f, 1),
-            round(null, 34f, 298f, 1), round(null, 110f, 298f, 1), round(null, 187f, 298f, 1), round(null, 263f, 298f, 1),
+            round(null, 34.5f, 70f, 1), round(null, 110.5f, 70f, 1), round(null, 186.5f, 70f, 1), round(null, 262.5f, 70f, 1),
+            round(null, 34.5f, 146f, 1), round(null, 110.5f, 146f, 1), round(null, 186.5f, 146f, 1), round(null, 262.5f, 146f, 1),
+            round(null, 34.5f, 222f, 1), round(null, 110.5f, 222f, 1), round(null, 186.5f, 222f, 1), round(null, 262.5f, 222f, 1),
+            round(null, 34.5f, 298f, 1), round(null, 110.5f, 298f, 1), round(null, 186.5f, 298f, 1), round(null, 262.5f, 298f, 1),
             pill(null, L, 382f, page = 1), pill(null, R, 382f, page = 1),
             pill(null, L, 452f, page = 1), pill(null, R, 452f, page = 1),
             pill(null, L, 522f, page = 1), pill(null, R, 522f, page = 1),

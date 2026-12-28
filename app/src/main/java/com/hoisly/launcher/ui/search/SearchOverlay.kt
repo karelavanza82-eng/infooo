@@ -1,5 +1,17 @@
 package com.hoisly.launcher.ui.search
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -32,6 +44,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.Icon
 import com.hoisly.launcher.ui.theme.Text
@@ -43,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
@@ -109,10 +124,14 @@ fun SearchOverlay(
     ) {
         var query by remember { mutableStateOf("") }
         val results = remember(query, apps) { search(apps, query) }
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val prefs = remember { ctx.getSharedPreferences("search_style", android.content.Context.MODE_PRIVATE) }
+        var style27 by remember { mutableStateOf(prefs.getBoolean("ios27", true)) }
+        val toggle = { style27 = !style27; prefs.edit().putBoolean("ios27", style27).apply() }
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.45f))
+                .background(Color.Black.copy(alpha = if (style27 && lastMode != SearchMode.Library) 0.28f else 0.45f))
                 .pointerInput(Unit) { detectTapGestures { callbacks.onClose() } }
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .windowInsetsPadding(WindowInsets.navigationBars)
@@ -120,7 +139,11 @@ fun SearchOverlay(
         ) {
             when (lastMode) {
                 SearchMode.Library -> LibrarySearch(query, { query = it }, results, callbacks)
-                else -> SpotlightSearch(query, { query = it }, results, suggestions, callbacks)
+                else -> if (style27) Spotlight27(query, { query = it }, apps, results, suggestions, callbacks, toggle)
+                    else {
+                        SpotlightSearch(query, { query = it }, results, suggestions, callbacks)
+                        StyleChip("27", toggle, Modifier.align(Alignment.TopCenter))
+                    }
             }
         }
     }
@@ -229,6 +252,128 @@ private fun ResultsCard(query: String, results: List<AppInfo>, callbacks: Search
 
 // endregion
 
+@Composable
+private fun StyleChip(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Text("Gaya $label", color = Tokens.TextSecondary, fontSize = 12.sp,
+        modifier = modifier.clickable(interactionSource = null, indication = null, onClick = onClick).padding(8.dp))
+}
+
+/** Gaya iOS 27: kolom "Cari atau Tanya" di atas, kartu gelap di bawahnya. */
+@Composable
+private fun Spotlight27(
+    query: String, onQueryChange: (String) -> Unit, apps: List<AppInfo>, results: List<AppInfo>, suggestions: List<AppInfo>,
+    callbacks: SearchCallbacks, onToggle: () -> Unit,
+) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("search_style", android.content.Context.MODE_PRIVATE) }
+    var recent by remember { mutableStateOf(prefs.getString("recent", "").orEmpty().split('\n').filter { it.isNotBlank() }) }
+    fun save(list: List<String>) { recent = list; prefs.edit().putString("recent", list.joinToString("\n")).apply() }
+    fun remember27(text: String) = save((listOf(text) + recent).distinct().take(2))
+    // Aplikasi yang dibuka dari sini masuk ke Pencarian Terakhir.
+    val tracked = object : SearchCallbacks by callbacks {
+        override fun onLaunch(app: AppInfo, bounds: Rect) { remember27(app.label.toString()); callbacks.onLaunch(app, bounds) }
+    }
+    val voice = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { r -> r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(onQueryChange) }
+    // Hitam di atas, makin tembus ke bawah.
+    val cardFill = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xF2000000), Color(0xB3000000), Color(0x73000000)))
+    val card = ContinuousRoundedShape(36.dp)
+    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+        Spacer(Modifier.height(4.dp))
+        SearchField(
+            query, onQueryChange, "Cari atau Tanya",
+            { if (query.isNotBlank()) remember27(query.trim()); submit(query, results, tracked) },
+            Modifier.padding(horizontal = 12.dp).clip(CircleShape).background(cardFill).siriGlow(CircleShape), plain = true,
+            onMic = {
+                val ask = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                runCatching { voice.launch(ask) }
+            },
+        )
+        Spacer(Modifier.height(28.dp))
+        Column(Modifier.fillMaxWidth().clip(card).background(cardFill).siriGlow(card).consumeTaps().padding(vertical = 14.dp)) {
+            if (query.isBlank()) {
+                suggestions.take(SUGGESTIONS_ROW * 2).chunked(SUGGESTIONS_ROW).forEach { row ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
+                        row.forEach { app ->
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                TappableIcon(app, 60.dp, tracked)
+                                Spacer(Modifier.height(6.dp))
+                                IconLabel(app.label)
+                            }
+                        }
+                        repeat(SUGGESTIONS_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                suggestions.firstOrNull()?.let { last ->
+                    Recent27(last, "Terbaru", null, clock = true) { tracked.onLaunch(last, Rect.Zero) }
+                }
+                if (recent.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
+                        Text("Pencarian Terakhir", color = Tokens.TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text("Hapus", color = Tokens.TextSecondary, fontSize = 14.sp, modifier = Modifier.clickable { save(emptyList()) })
+                    }
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(0.7.dp).background(Color.White.copy(alpha = 0.18f)))
+                    recent.forEach { q ->
+                        val app = apps.firstOrNull { it.label.toString() == q }
+                        Recent27(app, q, if (app != null) "Aplikasi" else "Pencarian") {
+                            if (app != null) tracked.onLaunch(app, Rect.Zero) else onQueryChange(q)
+                        }
+                    }
+                }
+            } else {
+                results.take(MAX_SPOTLIGHT_RESULTS).forEach { ResultRow(it, tracked) }
+                Text(stringResource(R.string.search_web, query), color = Tokens.TextPrimary, fontSize = 16.sp, maxLines = 1,
+                    modifier = Modifier.fillMaxWidth().clickable { callbacks.onWebSearch(query) }.padding(horizontal = 18.dp, vertical = 12.dp))
+            }
+        }
+        StyleChip("26", onToggle, Modifier.align(Alignment.CenterHorizontally))
+    }
+}
+
+@Composable
+private fun Recent27(app: AppInfo?, title: String, subtitle: String?, clock: Boolean = false, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (app != null) AppIconImage(app = app, size = 32.dp)
+        else Icon(Icons.Filled.Search, null, tint = Tokens.TextSecondary, modifier = Modifier.size(32.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Tokens.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (subtitle != null) Text(subtitle, color = Tokens.TextSecondary, fontSize = 13.sp, maxLines = 1)
+        }
+        if (clock) Icon(Icons.Rounded.Schedule, null, tint = Color.White, modifier = Modifier.size(20.dp))
+    }
+}
+
+// endregion
+
+/** Cahaya ala Siri: semburat warna yang mengalir di tepi bawah plus garis tepi tipis. */
+private fun Modifier.siriGlow(shape: androidx.compose.ui.graphics.Shape): Modifier = composed {
+    val t = rememberInfiniteTransition(label = "siri").animateFloat(
+        0f, 6.2832f, infiniteRepeatable(tween(5200, easing = LinearEasing)), label = "t",
+    )
+    drawWithContent {
+        val colors = listOf(Color(0xFF2F9BFF), Color(0xFFB65CFF), Color(0xFFFF3B8E), Color(0xFFFF9A3C), Color(0xFF19E6FF))
+        // Cahaya mengambang di seluruh isi kotak, di belakang ikon (terpotong oleh clip bentuknya).
+        val r = size.width * 0.42f
+        colors.forEachIndexed { i, c ->
+            val phase = t.value + i * 1.2566f
+            val center = Offset(
+                size.width * (0.5f + 0.42f * kotlin.math.sin(phase)),
+                size.height * (0.55f + 0.40f * kotlin.math.cos(phase)),
+            )
+            drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.52f), Color.Transparent), center, r), r, center)
+        }
+        drawContent()
+        val x = size.width * (0.5f + 0.5f * kotlin.math.sin(t.value))
+        val rim = Brush.linearGradient(
+            colors.map { it.copy(alpha = 0.6f) }, Offset(x, 0f), Offset(x + size.width, size.height), TileMode.Mirror,
+        )
+        drawOutline(shape.createOutline(size, layoutDirection, this), rim, style = Stroke(1.5.dp.toPx()))
+    }
+}
+
 // region App Library search
 
 @Composable
@@ -269,6 +414,8 @@ private fun SearchField(
     hint: String,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    plain: Boolean = false,
+    onMic: (() -> Unit)? = null,
 ) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -280,7 +427,7 @@ private fun SearchField(
         modifier
             .fillMaxWidth()
             .height(50.dp)
-            .glass(CircleShape, profile = GlassProfile.Button)
+            .then(if (plain) Modifier else Modifier.glass(CircleShape, profile = GlassProfile.Button))
             .consumeTaps()
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -301,6 +448,10 @@ private fun SearchField(
                     .fillMaxWidth()
                     .focusRequester(focus),
             )
+        }
+        if (query.isEmpty() && onMic != null) {
+            Icon(Icons.Rounded.Mic, "Suara", tint = Tokens.TextSecondary,
+                modifier = Modifier.size(22.dp).clickable(interactionSource = null, indication = null, onClick = onMic))
         }
         if (query.isNotEmpty()) {
             Icon(

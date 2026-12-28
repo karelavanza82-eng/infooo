@@ -171,7 +171,7 @@ fun Modifier.glass(
         // Warna aktif iOS (Wi-Fi biru, pesawat oranye, seluler hijau) solid, bukan kaca.
         if (fill != Color.Unspecified && fill.alpha > 0.99f) return@composed Modifier.clip(shape).background(fill)
         val tint = when (fill) {
-            G.fill -> Color.White.copy(alpha = 0.08f) // bening: warnanya ikut wallpaper
+            G.fill -> Color.White.copy(alpha = 0.14f) // bening: warnanya ikut wallpaper
             G.fillDeep -> Color.White.copy(alpha = 0.16f)
             else -> fill.copy(alpha = fill.alpha.coerceAtMost(0.7f))
         }

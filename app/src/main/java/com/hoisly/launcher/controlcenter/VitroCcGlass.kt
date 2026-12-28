@@ -142,17 +142,16 @@ private fun Modifier.ccRim(shape: CornerBasedShape): Modifier = drawWithContent 
     fun rim(width: Float, strength: Float) = drawOutline(
         outline,
         Brush.linearGradient(
-            0f to Color.White.copy(alpha = 0.80f * strength),
-            0.15f to Color.White.copy(alpha = 0.50f * strength),
-            0.32f to Color.White.copy(alpha = 0.16f * strength),
-            0.68f to Color.White.copy(alpha = 0.16f * strength),
-            0.85f to Color.White.copy(alpha = 0.38f * strength),
-            1f to Color.White.copy(alpha = 0.62f * strength),
+            0f to Color.White.copy(alpha = 0.55f * strength),
+            0.15f to Color.White.copy(alpha = 0.28f * strength),
+            0.32f to Color.White.copy(alpha = 0.04f * strength),
+            0.68f to Color.White.copy(alpha = 0.04f * strength),
+            0.85f to Color.White.copy(alpha = 0.20f * strength),
+            1f to Color.White.copy(alpha = 0.40f * strength),
             start = center - reach,
             end = center + reach,
         ),
         style = Stroke(width),
     )
-    rim(6.dp.toPx(), 0.16f)
-    rim(1.6.dp.toPx(), 1f)
+    rim(1.dp.toPx(), 1f)
 }

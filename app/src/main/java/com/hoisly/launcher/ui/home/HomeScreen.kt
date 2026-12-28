@@ -271,6 +271,8 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     // are read only in layer / draw blocks, so the animation never recomposes the home screen.
     val unlockActive = remember { mutableStateOf(false) }
     val unlockProgress = remember { Animatable(0f) }
+    // True hanya saat pegas setelah Notification Center ditutup: wallpaper Home ikut bergerak.
+    val ncWallMotion = remember { mutableStateOf(false) }
     // Passed down as a lambda and read only inside graphicsLayer blocks. Passing `unlockProgress.value` (a Float)
     // made the whole Home page (every icon and widget) recompose on every frame of the unlock, which is what
     // made it stutter.
@@ -333,6 +335,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                 if (jumpToMainPage) goToMainPage()
                 unlockProgress.snapTo(0f)
                 unlockActive.value = true
+                ncWallMotion.value = !jumpToMainPage
                 // Buka kunci tanpa lock screen Hoisly: mulai dari posisi samping penuh. Kalau sudah jalan, diabaikan.
                 if (jumpToMainPage && !WallGlide.committed) { WallGlide.dragging(0f, 0f); WallGlide.commit() }
                 // Setelah unlock: tunggu perpindahan Activity selesai (Home RESUMED) lalu beberapa frame, supaya
@@ -351,6 +354,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                 UnlockMotion.playHome(unlockProgress, springPercent)
             } finally {
                 unlockActive.value = false
+                ncWallMotion.value = false
                 unlockRunning.value = false
                 UnlockHandoff.release()
                 if (jumpToMainPage) WallGlide.release()
@@ -461,6 +465,20 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                 scaleY = zoom
             },
         )
+        val movingWall = homeWallpaper
+        if (ncWallMotion.value && movingWall != null) {
+            androidx.compose.foundation.Image(
+                movingWall, null,
+                Modifier.fillMaxSize().graphicsLayer {
+                    val z = UnlockMotion.wallpaperZoom(unlockProgress.value)
+                    scaleX = z
+                    scaleY = z
+                    // Masuk dari samping kanan, berhenti pas bersamaan dengan zoom.
+                    translationX = UnlockMotion.wallpaperSlide(unlockProgress.value) * size.width
+                },
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            )
+        }
         // UI Lab: darken the wallpaper behind the icons (icons and glass keep their own look).
         if (settings.wallpaperDim > 0f) {
             Box(
