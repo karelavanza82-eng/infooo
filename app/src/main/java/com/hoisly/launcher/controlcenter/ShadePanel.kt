@@ -557,12 +557,19 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                   // Rows lag behind the position, so a page stays composed until its last row has left.
                                   val lo by remember { derivedStateOf { pageLag.frame; kotlin.math.floor(pageLag.minPos(pagePos)).toInt().coerceIn(0, CC_LAST_PAGE) } }
                                   val hi by remember { derivedStateOf { pageLag.frame; kotlin.math.ceil(pageLag.maxPos(pagePos)).toInt().coerceIn(0, CC_LAST_PAGE) } }
-                                  for (pg in lo..hi) key(pg) {
+                                  // Halaman tetangga disiapkan setelah animasi buka selesai, jadi tidak dibangun di tengah swipe.
+                                  var warm by remember { androidx.compose.runtime.mutableStateOf(false) }
+                                  androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(450); warm = true }
+                                  val extra = if (warm) 1 else 0
+                                  for (pg in (lo - extra).coerceAtLeast(0)..(hi + extra).coerceAtMost(CC_LAST_PAGE)) key(pg) {
                                    androidx.compose.runtime.CompositionLocalProvider(
                                        LocalPageLag provides pageLag, LocalPagePos provides pagePosNow, LocalCcPage provides pg,
                                    ) {
                                     Box(
-                                        Modifier.fillMaxSize().graphicsLayer {
+                                        Modifier.fillMaxSize()
+                                            // Halaman cadangan diparkir di luar layar: tidak digambar di layar dan tidak menerima sentuhan.
+                                            .offset { androidx.compose.ui.unit.IntOffset(0, if (pg < lo || pg > hi) 20_000 else 0) }
+                                            .graphicsLayer {
                                             // The main page moves tile by tile (ccPageLag); the other pages move as one block.
                                             if (pg == 0) {
                                                 // HOISLY-CC-GLITCH-FIX: the "grow out of a blur" entrance is ONE blur on the whole page (it used to be

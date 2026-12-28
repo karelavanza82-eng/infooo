@@ -328,8 +328,19 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         // Create the blur effects the unlock needs now (idle), not during its first, heaviest frames.
         UnlockMotion.prewarmBlur()
         WallGlide.load(homeContext)
+        var springJob: kotlinx.coroutines.Job? = null
+        var springStartedAt = 0L
         suspend fun playUnlock(jumpToMainPage: Boolean = true, springPercent: Int = unlockSpringPercent) {
-            if (unlockRunning.value) return
+            // Spring lama yang masih jalan (lambat di 0 %, atau tertahan saat layar mati) tidak boleh menelan
+            // buka kunci berikutnya. Pemicu dobel untuk buka kunci yang sama (< 700 ms) tetap diabaikan.
+            if (unlockRunning.value) {
+                if (!jumpToMainPage || android.os.SystemClock.uptimeMillis() - springStartedAt < 700L) return
+                springJob?.cancel()
+                springJob?.join()
+            }
+            springStartedAt = android.os.SystemClock.uptimeMillis()
+            kotlinx.coroutines.coroutineScope {
+            springJob = launch {
             unlockRunning.value = true
             try {
                 if (jumpToMainPage) goToMainPage()
@@ -358,6 +369,8 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                 unlockRunning.value = false
                 UnlockHandoff.release()
                 if (jumpToMainPage) WallGlide.release()
+            }
+            }
             }
         }
         // Start the moment the lock screen closes (Home is visible under it). consume() makes sure only one path

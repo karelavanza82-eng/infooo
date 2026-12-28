@@ -126,7 +126,10 @@ object SignatureMotion {
     const val SCALE_AT_1X_PERCENT = 50
     private const val MIN_SPEED_PERCENT = 5
 
-    fun speedScale(percent: Int): Float = percent.coerceIn(MIN_SPEED_PERCENT, 100) / SCALE_AT_1X_PERCENT.toFloat()
+    /** Slider 50 % (1x) sekarang secepat posisi 80 % yang lama; 0 % dan 100 % tetap. */
+    fun effectivePercent(p: Int): Int = if (p <= 50) p * 80 / 50 else 80 + (p - 50) * 20 / 50
+
+    fun speedScale(percent: Int): Float = effectivePercent(percent).coerceIn(MIN_SPEED_PERCENT, 100) / SCALE_AT_1X_PERCENT.toFloat()
 
     /** [baseMs] divided by the scale: 50% -> baseMs, 10% -> 5x longer (slow motion), 100% -> 0.5x. */
     fun durationMs(baseMs: Int, speedPercent: Int): Int =

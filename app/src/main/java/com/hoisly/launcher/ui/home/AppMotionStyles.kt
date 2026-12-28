@@ -110,7 +110,7 @@ object AppMotion {
      * slider 100 % = 600 ms (HTML Kecepatan 1).
      */
     fun flagshipMs(speedPercent: Int): Int =
-        (FLAGSHIP_OPEN_MS * Math.pow(50.0 / speedPercent.coerceIn(5, 100), 2.3219)).toInt().coerceAtMost(6000)
+        (FLAGSHIP_OPEN_MS * Math.pow(50.0 / SignatureMotion.effectivePercent(speedPercent).coerceIn(5, 100), 2.3219)).toInt().coerceAtMost(6000)
 
     /** Home blur 0..1 while an app is up. */
     fun homeBlurFor(lookId: Int, closing: Boolean, progress: Float): Float = homeBlur(lookId, progress)

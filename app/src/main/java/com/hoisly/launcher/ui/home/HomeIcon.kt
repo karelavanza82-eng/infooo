@@ -89,6 +89,8 @@ fun HomeIcon(
     // Bounds this icon was tapped with. While the launch surface runs from exactly these bounds, the surface
     // paints the icon, so this copy is hidden: never two icons, and no gap if another icon is tapped meanwhile.
     var tappedBounds by remember { mutableStateOf<Rect?>(null) }
+    // True begitu tahan-lama terpicu: angkat jari setelahnya tidak boleh membuka aplikasi.
+    val held = remember { booleanArrayOf(false) }
     val launchSource = LocalLaunchSourceBounds.current
     val tapAndLaunch = { e: HomeEntry, b: Rect ->
         if (e is AppEntry) tappedBounds = b
@@ -123,11 +125,14 @@ fun HomeIcon(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 if (!down.isConsumed) return@awaitEachGesture
+                held[0] = false
+                val downAt = android.os.SystemClock.uptimeMillis()
                 while (true) {
                     val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                     if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
                     if (!change.pressed) {
-                        if (change.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) {
+                        // Waktu nyata, bukan waktu event: event batal membawa waktu lama (durasinya terbaca 0).
+                        if (!held[0] && android.os.SystemClock.uptimeMillis() - downAt < viewConfiguration.longPressTimeoutMillis) {
                             // Pakai posisi ikon saat halaman sudah diam, supaya animasi tutup kembali ke tempatnya.
                             val now = boundsHolder.rect
                             val page = rootView.width.toFloat()
@@ -147,6 +152,7 @@ fun HomeIcon(
                 },
                 onTap = { tapAndLaunch(currentEntry, boundsHolder.rect) },
                 onLongPress = { position ->
+                    held[0] = true
                     haptic.performHapticFeedback(Haptics.Lift)
                     currentCallbacks.onLongPress(currentEntry, boundsHolder.rect, originHolder.origin + position)
                 },
