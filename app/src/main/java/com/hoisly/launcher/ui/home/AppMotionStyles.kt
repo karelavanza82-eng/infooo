@@ -373,28 +373,11 @@ private fun DrawScope.drawHtmlScreen(
     // Ikon gelap -> layar mengikuti warnanya, selain itu layar terang #F7F7F9.
     val dark = iconColor.luminance() < 0.1f
     drawPath(shape, if (dark) iconColor else Color(0xFFF7F7F9))
-    val nc = drawContext.canvas.nativeCanvas
+    if (icon == null) return
+    // Hanya logo: tanpa jam, judul, nama aplikasi, atau garis home. Ukurannya tetap persegi (tidak ikut gepeng).
+    val side = minOf(w, h) * 0.21f
     val k = FlagshipScratch
-    val saved = nc.save()
-    nc.clipPath(shape.asAndroidPath())
-    nc.translate(left, top)
-    nc.scale(w / 576f, h / 1250f)
-    val p = k.text
-    p.color = if (dark) 0xFFFFFFFF.toInt() else 0xFF111111.toInt()
-    fun text(value: String, x: Float, y: Float, size: Float, face: Typeface, align: AndroidPaint.Align) {
-        p.textSize = size
-        p.typeface = face
-        p.textAlign = align
-        nc.drawText(value, x, y, p)
-    }
-    text(k.clock(), 50f, 55f, 26f, k.semiBold, AndroidPaint.Align.LEFT)
-    text(label, 36f, 140f, 40f, k.bold, AndroidPaint.Align.LEFT)
-    text(label, 288f, 660f, 30f, k.semiBold, AndroidPaint.Align.CENTER)
-    nc.drawRect(188f, 1225f, 388f, 1233f, p)
-    if (icon != null) {
-        k.rect.set(228f, 480f, 348f, 600f)
-        k.paint.alpha = 255
-        nc.drawBitmap(icon.asAndroidBitmap(), null, k.rect, k.paint)
-    }
-    nc.restoreToCount(saved)
+    k.rect.set(left + (w - side) / 2f, top + (h - side) / 2f, left + (w + side) / 2f, top + (h + side) / 2f)
+    k.paint.alpha = 255
+    drawContext.canvas.nativeCanvas.drawBitmap(icon.asAndroidBitmap(), null, k.rect, k.paint)
 }

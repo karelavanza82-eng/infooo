@@ -1,5 +1,7 @@
 package com.hoisly.launcher.controlcenter
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.border
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.verticalScroll
@@ -178,7 +180,11 @@ fun TileZoomOverlay(state: TileZoomState) {
                 // Normal controls get a glass card; the big brightness / volume sliders float with NO box, like the video.
                 .then(
                     if (narrow) Modifier
-                    else Modifier.glass(RoundedCornerShape(34.dp), G.fillDeep, GlassProfile.Panel).glassShine(RoundedCornerShape(34.dp)),
+                    else Modifier
+                        .clip(RoundedCornerShape(34.dp))
+                        // Padat, tanpa membiaskan potret lama: tombol CC di belakang tidak boleh tembus.
+                        .background(Color(0xF02A2A2E))
+                        .border(0.7.dp, Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x14FFFFFF), Color(0x66FFFFFF))), RoundedCornerShape(34.dp)),
                 )
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {

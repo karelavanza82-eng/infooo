@@ -1,5 +1,9 @@
 package com.hoisly.launcher.controlcenter
 
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
 import android.content.Context
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.getValue
@@ -27,16 +31,16 @@ class VitroKnob(val key: String, val label: String, val default: Float, val rang
 /** Kaca tipis yang sedikit timbul, khusus Control Center. */
 object VitroTune {
     val blur = VitroKnob("blur", "Blur latar (dp)", 40.0f, 0f..50f)
-    val opacity = VitroKnob("opacity", "Kepekatan kaca", 0.1f, 0f..0.4f)
-    val saturation = VitroKnob("saturation", "Kepekatan warna", 1.5f, 0.5f..2f)
+    val opacity = VitroKnob("opacity", "Kepekatan kaca", 0.14f, 0f..0.4f)
+    val saturation = VitroKnob("saturation", "Kepekatan warna", 1.3f, 0.5f..2f)
     val depth = VitroKnob("depth", "Kedalaman", 0.1f, 0f..0.3f)
-    val bevelWidth = VitroKnob("bevelWidth", "Lebar bevel (dp)", 1.5f, 0f..6f)
-    val bevel = VitroKnob("bevel", "Kuat bevel", 0.14f, 0f..0.5f)
+    val bevelWidth = VitroKnob("bevelWidth", "Lebar bevel (dp)", 1.0f, 0f..6f)
+    val bevel = VitroKnob("bevel", "Kuat bevel", 0.0f, 0f..0.5f)
     val refraction = VitroKnob("refraction", "Refraksi tepi", 0.4f, 0f..0.4f)
-    val edge = VitroKnob("edge", "Lebar refraksi (dp)", 12.0f, 0f..12f)
+    val edge = VitroKnob("edge", "Lebar refraksi (dp)", 18.0f, 0f..24f)
     val borderWidth = VitroKnob("borderWidth", "Tebal garis (dp)", 0.7f, 0f..2f)
-    val border = VitroKnob("border", "Garis putih", 0.28f, 0f..0.8f)
-    val specular = VitroKnob("specular", "Kilau arah cahaya", 0.35f, 0f..0.6f)
+    val border = VitroKnob("border", "Garis putih", 0.0f, 0f..0.8f)
+    val specular = VitroKnob("specular", "Kilau arah cahaya", 0.0f, 0f..0.6f)
     val inner = VitroKnob("inner", "Bayangan dalam", 0.05f, 0f..0.3f)
     val outer = VitroKnob("outer", "Bayangan luar", 0.08f, 0f..0.15f)
     const val MIN_SCRIM = 0.36f
@@ -47,7 +51,7 @@ object VitroTune {
     /** 10 dp pada slider Blur bawaan (72%); slider itu tetap berfungsi. */
     fun backdropStrength(slider: Float): Float = (slider / 0.72f) * (blur.value / MAX_BACKDROP_DP)
 
-    private fun prefs(context: Context) = context.getSharedPreferences("vitro_cc_v5", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = context.getSharedPreferences("vitro_cc_v7", Context.MODE_PRIVATE)
     fun load(context: Context) {
         val p = prefs(context)
         knobs.forEach { it.value = p.getFloat(it.key, it.default).coerceIn(it.range.start, it.range.endInclusive) }
@@ -87,4 +91,18 @@ object VitroTune {
 }
 
 fun Modifier.vitroCcGlass(backdrop: GlassBackdrop, shape: CornerBasedShape, tint: Color, shift: Float): Modifier =
-    this.glassEffect(backdrop, VitroTune.glass(tint, shift), shape).clip(shape)
+    this.glassEffect(backdrop, VitroTune.glass(tint, shift), shape).clip(shape).ccRim(shape)
+
+/** Sorot tepi tajam, hanya kiri-atas dan kanan-bawah (tanpa blur, tidak penuh). */
+private fun Modifier.ccRim(shape: CornerBasedShape): Modifier = drawWithContent {
+    drawContent()
+    drawOutline(
+        shape.createOutline(size, layoutDirection, this),
+        Brush.linearGradient(
+            0f to Color(0xF2FFFFFF), 0.17f to Color(0xB3FFFFFF), 0.31f to Color.Transparent,
+            0.69f to Color.Transparent, 0.83f to Color(0x80FFFFFF), 1f to Color(0xCCFFFFFF),
+        ),
+        // Separuh garis terpotong clip, jadi yang terlihat sekitar 1.1 dp.
+        style = Stroke(2.2.dp.toPx()),
+    )
+}

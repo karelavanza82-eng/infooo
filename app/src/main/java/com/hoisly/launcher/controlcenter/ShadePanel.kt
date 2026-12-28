@@ -616,7 +616,12 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 }
                 // Long-press on any tile: it zooms into its own glass panel (above the pages, below nothing).
                 // Popup tidak boleh membiaskan gambar apa pun: screenshot lama bisa berisi tombol CC (tampak tembus).
-                CompositionLocalProvider(LocalCcNative provides true) { TileZoomOverlay(tileZoom) }
+                CompositionLocalProvider(
+                    LocalCcNative provides true,
+                    // Tombol di dalam popup juga tidak memakai potret latar (penyebab tampak tembus & meleyot).
+                    LocalCcVitro provides null,
+                    LocalCcLiquidBackdrop provides null,
+                ) { TileZoomOverlay(tileZoom) }
                 LaunchedEffect(closed) { if (closed) { tileZoom.close(); CcCustom.editing = false } }
                 // The <> of the Focus pill: the list of saved presets (looks), above the pages.
                 FocusPresetOverlay(

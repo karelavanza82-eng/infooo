@@ -171,7 +171,7 @@ fun Modifier.glass(
         // Warna aktif iOS (Wi-Fi biru, pesawat oranye, seluler hijau) solid, bukan kaca.
         if (fill != Color.Unspecified && fill.alpha > 0.99f) return@composed Modifier.clip(shape).background(fill)
         val tint = when (fill) {
-            G.fill -> Color.Unspecified
+            G.fill -> Color.White.copy(alpha = 0.10f) // abu netral seperti referensi
             G.fillDeep -> Color.White.copy(alpha = 0.16f)
             else -> fill.copy(alpha = fill.alpha.coerceAtMost(0.7f))
         }
@@ -258,7 +258,7 @@ private fun nativeRim(): Brush {
                 return androidx.compose.ui.graphics.LinearGradientShader(
                     from = androidx.compose.ui.geometry.Offset.Zero,
                     to = androidx.compose.ui.geometry.Offset(w, h), // lit top-left and bottom-right
-                    colors = listOf(Color(0xCCFFFFFF), Color(0x1AFFFFFF), Color(0x1AFFFFFF), Color(0xA6FFFFFF)),
+                    colors = listOf(Color(0xF2FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF), Color(0xCCFFFFFF)),
                     colorStops = listOf(0f, edge, 1f - edge, 1f),
                 )
             }
