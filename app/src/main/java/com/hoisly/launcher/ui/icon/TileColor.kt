@@ -11,6 +11,7 @@ import kotlin.math.abs
 /** Warna kotak untuk tombol Terang dan Gelap. */
 const val LIGHT_TILE_COLOR: Int = 0xFF9EACBA.toInt()
 const val DARK_TILE_COLOR: Int = 0xFF1A1A1E.toInt()
+const val CLEAR_TILE_COLOR: Int = 0x38FFFFFF
 
 /**
  * Mewarnai KOTAK ikon saja; logonya tetap. Semua ikon ikut berubah:

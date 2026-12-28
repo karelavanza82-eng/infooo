@@ -64,7 +64,7 @@ private val PREVIEW_MAX_ICON = 112.dp
 /** Default / Dark / Tinted / Automatic as check rows, for use inside a [SettingsCard]. */
 @Composable
 fun IconAppearanceRows(selected: IconAppearance, onSelect: (IconAppearance) -> Unit) {
-    IconAppearance.entries.forEach { appearance ->
+    listOf(IconAppearance.Default, IconAppearance.Dark, IconAppearance.Clear, IconAppearance.Tinted).forEach { appearance ->
         CheckRow(stringResource(appearance.labelRes), selected == appearance, onClick = { onSelect(appearance) })
     }
 }
@@ -115,4 +115,5 @@ private val IconAppearance.labelRes: Int
         IconAppearance.Tinted -> R.string.icons_appearance_tinted
         IconAppearance.Auto -> R.string.icons_appearance_auto
         IconAppearance.Light -> R.string.icons_appearance_light
+        IconAppearance.Clear -> R.string.icons_appearance_clear
     }

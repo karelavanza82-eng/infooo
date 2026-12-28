@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -83,31 +84,35 @@ internal fun IconColorCustomizePanel(
                                 .clickable { textTab = index == 1 }.padding(horizontal = 18.dp, vertical = 8.dp))
                     }
                 }
-                Icon(Icons.Rounded.Edit, "Pilih warna", tint = ink, modifier = Modifier.size(26.dp).clickable { showPalette = !showPalette })
+                Icon(Icons.Rounded.Edit, "Pilih warna", tint = ink, modifier = Modifier.size(26.dp)
+                    .alpha(if (settings.iconAppearance == IconAppearance.Tinted) 1f else 0f)
+                    .clickable(enabled = settings.iconAppearance == IconAppearance.Tinted) { showPalette = !showPalette })
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                AppearanceTile("Terang", sample, LIGHT_TILE_COLOR, ink, settings.iconAppearance == IconAppearance.Light) {
-                    onUpdate { it.copy(iconAppearance = IconAppearance.Light, packAuto = false, packTintAmount = 0f) }
+                AppearanceTile("Terang", sample, null, ink, settings.iconAppearance == IconAppearance.Default) {
+                    onUpdate { it.copy(iconAppearance = IconAppearance.Default, packAuto = false, packTintAmount = 0f) }
                 }
                 AppearanceTile("Gelap", sample, DARK_TILE_COLOR, ink, settings.iconAppearance == IconAppearance.Dark) {
                     onUpdate { it.copy(iconAppearance = IconAppearance.Dark, packAuto = false, packTintAmount = 0f) }
                 }
-                AppearanceTile("Bawaan", sample, null, ink, settings.iconAppearance == IconAppearance.Default) {
-                    onUpdate { it.copy(iconAppearance = IconAppearance.Default, packAuto = false, packTintAmount = 0f) }
+                AppearanceTile("Clear", sample, CLEAR_TILE_COLOR, ink, settings.iconAppearance == IconAppearance.Clear) {
+                    onUpdate { it.copy(iconAppearance = IconAppearance.Clear, packAuto = false, packTintAmount = 0f) }
                 }
                 AppearanceTile("Berwarna", sample, selectedColor(), ink, settings.iconAppearance == IconAppearance.Tinted) {
                     setTint(selectedColor())
                 }
             }
-            HueSlider(hue, Color(selectedColor()), List(25) { Color.hsv(it * 15f, 1f, 1f) }) { nextHue ->
-                hue = nextHue
-                setTint(selectedColor())
-            }
-            HueSlider((shade - 0.08f) / 0.92f, Color(selectedColor()), listOf(
-                Color.Black, Color(android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, 1f, 0.55f))), Color.White
-            )) { nextValue ->
-                shade = 0.08f + nextValue * 0.92f
-                setTint(selectedColor())
+            if (settings.iconAppearance == IconAppearance.Tinted) {
+                HueSlider(hue, Color(selectedColor()), List(25) { Color.hsv(it * 15f, 1f, 1f) }) { nextHue ->
+                    hue = nextHue
+                    setTint(selectedColor())
+                }
+                HueSlider((shade - 0.08f) / 0.92f, Color(selectedColor()), listOf(
+                    Color.Black, Color(android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, 1f, 0.55f))), Color.White
+                )) { nextValue ->
+                    shade = 0.08f + nextValue * 0.92f
+                    setTint(selectedColor())
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Apps, null, tint = ink, modifier = Modifier.size(16.dp))

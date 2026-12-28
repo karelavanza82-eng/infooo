@@ -15,7 +15,9 @@ enum class IconAppearance {
     /** [Default] in the light system theme, [Dark] in the dark one. */
     Auto,
     /** Kotak ikon terang. */
-    Light;
+    Light,
+    /** Kaca bening: kotak tembus, logo putih. */
+    Clear;
 
     /** The appearance actually drawn: resolves [Auto] against the system night mode. */
     fun effective(nightMode: Boolean): IconAppearance = when (this) {
@@ -25,7 +27,7 @@ enum class IconAppearance {
 
     companion object {
         /** Unknown or missing values fall back to [Default]. */
-        fun fromStored(name: String?): IconAppearance = entries.firstOrNull { it.name == name } ?: Default
+        fun fromStored(name: String?): IconAppearance = entries.firstOrNull { it.name == name } ?.takeUnless { it == Light } ?: Default
     }
 }
 
@@ -135,9 +137,10 @@ fun SettingsState.iconSpec(baseSizePx: Int, nightMode: Boolean, wallpaper: Wallp
         IconAppearance.Light -> LIGHT_TILE_COLOR
         IconAppearance.Dark -> DARK_TILE_COLOR
         IconAppearance.Tinted -> (style as? IconStyle.Tinted)?.color
+        IconAppearance.Clear -> CLEAR_TILE_COLOR
         else -> null
     }
-    return IconSpec((baseSizePx * iconScale).roundToInt(), iconCorner, bitmapStyle, tintCustomIcons, iconEdge, packColor, tileColor)
+    return IconSpec((baseSizePx * iconScale).roundToInt(), iconCorner, bitmapStyle, tintCustomIcons, iconEdge && tileColor != CLEAR_TILE_COLOR, packColor, tileColor)
 }
 
 // region Tint color

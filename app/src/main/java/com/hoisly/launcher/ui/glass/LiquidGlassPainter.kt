@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.glass
 
+import androidx.compose.ui.unit.dp
 import android.graphics.Paint
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,6 +68,7 @@ internal class LiquidGlassFrame {
     var highlight: Color = Tokens.GlassStroke
     var edge: Boolean = true
     var shadow: Boolean = true
+    var jewel: Boolean = false
     /** Tilt of the light from its base direction, radians. */
     var lightAngle: Float = 0f
     var touchX: Float = 0f
@@ -88,12 +90,20 @@ internal class LiquidGlassPainter {
         LiquidGlassShader.bind(shader, sharp, body, 1f / source.sharpDownscale)
         LiquidGlassShader.setConstants(shader, this)
 
+        if (frame.jewel) {
+            // lebar kilap, pantulan sisi seberang, cahaya rata (hampir nol = bukan garis), ketajaman
+            shader.setFloatUniform("specular", 3.dp.toPx(), 0.8f, 0.06f, 3f)
+            // bias warna, kejernihan tepi, saturasi, cahaya di dalam bevel
+            shader.setFloatUniform("optics", 0f, 1f, 1.1f, 0.55f)
+        }
         val tone = frame.tone
         shader.setFloatUniform("size", outline.width, outline.height)
         shader.setFloatUniform("origin", frame.windowPos.x, frame.windowPos.y)
         shader.setFloatUniform("corners", outline.topLeft, outline.topRight, outline.bottomRight, outline.bottomLeft)
         shader.setFloatUniform("exponent", outline.exponent)
         shader.setFloatUniform("lens", frame.rim, frame.refraction)
+        // Ikon Clear: lensa lebih lebar dan pembiasan jauh lebih kuat.
+        if (frame.jewel) shader.setFloatUniform("lens", frame.rim * 1.35f, frame.refraction * 1.4f)
         shader.setFloatUniform("blurStrength", frame.blurStrength.coerceIn(0f, 1f))
         shader.setFloatUniform("tint", tone.red, tone.green, tone.blue, tone.alpha)
         // The stroke color of the call site colors the rim; its alpha is relative to the default stroke.

@@ -92,12 +92,16 @@ fun AppIconImage(
     val frosted = packVariant == IosIconPack.Variant.Frosted
     val frostTint = loader.wallpaperColor?.let { Color(it).copy(alpha = FROSTED_TILE_TINT) } ?: Color.White.copy(alpha = 0.22f)
     val glassStyle = LocalGlassStyle.current
+    val clear = loader.tileColor == CLEAR_TILE_COLOR
     val iconCorner = LocalSettingsState.current.iconCorner
     // Icon tiles keep the refraction of the lens low: at full strength the rim bends busy wallpapers (trees,
     // patterns) into wavy streaks that look like a rendering glitch. A small value gives the clean, smooth
     // iOS glass tile with a thin bright rim.
     CompositionLocalProvider(
         LocalGlassStyle provides when {
+            // Mode Clear: Liquid Glass Hoisly tanpa blur, tepi berkilap dan pembiasan kuat (seperti iOS).
+            clear -> glassStyle.copy(mode = GlassMode.Liquid, blurStrength = 0f, tintAlpha = 0.05f, edge = true, jewel = true,
+                edgeStrength = CLEAR_EDGE_STRENGTH, shadow = false, refraction = CLEAR_REFRACTION)
             liquid -> glassStyle.copy(mode = GlassMode.Liquid, refraction = minOf(glassStyle.refraction, ICON_TILE_REFRACTION))
             frosted -> glassStyle.copy(mode = GlassMode.Frosted, edge = true)
             else -> glassStyle
@@ -112,6 +116,7 @@ fun AppIconImage(
             }
             .then(
                 when {
+                    clear -> Modifier.glass(IconShape(iconCorner), profile = GlassProfile.Panel)
                     liquid -> Modifier.glass(IconShape(iconCorner), profile = GlassProfile.Tile)
                     frosted -> Modifier.glass(IconShape(iconCorner), tint = frostTint, profile = GlassProfile.Tile)
                     else -> Modifier
@@ -142,6 +147,9 @@ private const val FROSTED_TILE_TINT = 0.42f
 
 /** Upper limit of the lens refraction on White Glass icon tiles (0..1). */
 private const val ICON_TILE_REFRACTION = 0.3f
+private const val CLEAR_REFRACTION = 1f
+/** Setelan "Sorot tepi" 25%. */
+private const val CLEAR_EDGE_STRENGTH = 0.25f
 
 private val PressedDim = ColorFilter.tint(Color.Black.copy(alpha = 0.3f), BlendMode.SrcAtop)
 

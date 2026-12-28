@@ -119,7 +119,8 @@
     <string name="icons_edge">Edge highlight</string>
     <string name="icons_footer">0% is a square, 100% a circle. Label size is in General.</string>
     <string name="icons_section_appearance">Appearance</string>
-    <string name="icons_appearance_default">Default</string>
+    <string name="icons_appearance_default">Light</string>
+    <string name="icons_appearance_clear">Clear</string>
     <string name="icons_appearance_dark">Dark</string>
     <string name="icons_appearance_tinted">Tinted</string>
     <string name="icons_appearance_auto">Automatic</string>

@@ -185,6 +185,7 @@ internal class GlassNode(
         frame.blurStrength = style.blurStrength.coerceIn(0f, 1f)
         frame.highlight = stroke.copy(alpha = (stroke.alpha * style.edgeStrength).coerceIn(0f, 1f))
         frame.edge = style.edge
+        frame.jewel = style.jewel
         frame.shadow = style.shadow
         frame.lightAngle = currentValueOf(LocalGlassLight).angle
         val touch = press.touch

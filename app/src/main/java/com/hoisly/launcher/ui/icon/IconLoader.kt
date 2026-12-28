@@ -234,7 +234,7 @@ class IconLoader(
                 // Shizuku: kotak asli aplikasinya sulit dipisahkan dari logo, jadi ikonnya digambar sendiri.
                 if (stamp == null && app.packageName == "moe.shizuku.privileged.api") {
                     finish(shizukuSilver(sizePx, color), spec, sizePx)
-                } else applyTile(result, color, spec, layered = app.packageName.contains("maps"), glyphOnly = stamp == null && variant != null)
+                } else applyTile(result, color, spec, layered = app.packageName.contains("maps"), glyphOnly = stamp == null && variant != null, pkg = app.packageName)
             } ?: result
             if (!mappingFailed && liveSuffixes.any(key::contains)) cache.put(key, colored)
             colored
@@ -436,7 +436,7 @@ class IconLoader(
         return spec.tileColor?.let { applyTile(icon, it, spec, layered = false, glyphOnly = false) } ?: icon
     }
 
-    private fun applyTile(icon: ImageBitmap, color: Int, spec: IconSpec, layered: Boolean, glyphOnly: Boolean): ImageBitmap =
+    private fun applyTile(icon: ImageBitmap, color: Int, spec: IconSpec, layered: Boolean, glyphOnly: Boolean, pkg: String = ""): ImageBitmap =
         runCatching {
             val src = icon.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
             // Luas bentuk ikon yang sedang dipakai (squircle sampai lingkaran).
@@ -444,7 +444,8 @@ class IconLoader(
             maskToSquircle(shape, spec.corner)
             val pixels = IntArray(shape.width * shape.height).also { shape.getPixels(it, 0, shape.width, 0, 0, shape.width, shape.height) }
             shape.recycle()
-            val out = colorTile(src, color, layered, glyphOnly, pixels.count { (it ushr 24) >= 90 })
+            val out = if (color == DARK_TILE_COLOR || color == CLEAR_TILE_COLOR) iosTile(src, color == CLEAR_TILE_COLOR, hasLayeredLogo(pkg))
+                else colorTile(src, color, layered, glyphOnly, pixels.count { (it ushr 24) >= 90 })
             maskToSquircle(out, spec.corner)
             out.asImageBitmap()
         }.getOrDefault(icon)

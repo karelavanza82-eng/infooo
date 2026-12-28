@@ -117,7 +117,8 @@
     <string name="icons_edge">Sorotan tepi</string>
     <string name="icons_footer">0% berbentuk persegi, 100% berbentuk lingkaran. Ukuran label diatur pada bagian Umum.</string>
     <string name="icons_section_appearance">Tampilan</string>
-    <string name="icons_appearance_default">Default</string>
+    <string name="icons_appearance_default">Terang</string>
+    <string name="icons_appearance_clear">Clear</string>
     <string name="icons_appearance_dark">Gelap</string>
     <string name="icons_appearance_tinted">Berwarna</string>
     <string name="icons_appearance_auto">Otomatis</string>

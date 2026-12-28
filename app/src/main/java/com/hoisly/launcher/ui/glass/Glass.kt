@@ -46,6 +46,8 @@ data class GlassStyle(
     val blurStrength: Float = SettingsState.DEFAULT_GLASS_BLUR_STRENGTH,
     /** Multiplier of the edge highlight, 0..2. */
     val edgeStrength: Float = 1f,
+    /** Kaca tebal premium: kilap hanya di dua sudut, bias warna tipis (ikon mode Clear). */
+    val jewel: Boolean = false,
 )
 
 val LocalGlassStyle = compositionLocalOf { GlassStyle() }
