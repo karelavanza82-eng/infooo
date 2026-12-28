@@ -29,7 +29,6 @@ class IosShape(
     constructor(c: CornerSize) : this(c, c, c, c)
     constructor(radius: Dp) : this(CornerSize(radius))
     constructor(percent: Int) : this(CornerSize(percent))
-    constructor(px: Float) : this(CornerSize(px))
 
     override fun copy(topStart: CornerSize, topEnd: CornerSize, bottomEnd: CornerSize, bottomStart: CornerSize) =
         IosShape(topStart, topEnd, bottomEnd, bottomStart)

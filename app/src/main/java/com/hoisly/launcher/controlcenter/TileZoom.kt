@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import androidx.compose.foundation.shape.CornerSize
 import com.hoisly.launcher.ui.shape.IosShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.border
@@ -645,7 +646,7 @@ private fun RadioMenu(state: TileZoomState, origin: Rect, spec: TileZoomSpec, ti
                 }
                 .graphicsLayer {
                     val p = progress.value.coerceIn(0f, 1f)
-                    shape = IosShape(lerpF(minOf(size.width, size.height) / 2f, 28.dp.toPx(), p))
+                    shape = IosShape(CornerSize(lerpF(minOf(size.width, size.height) / 2f, 28.dp.toPx(), p)))
                     clip = true
                     alpha = if (p > 0.001f) 1f else 0f
                 }
