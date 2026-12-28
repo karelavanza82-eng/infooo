@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.IosShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.border
 import androidx.compose.ui.layout.layout
@@ -181,10 +182,10 @@ fun TileZoomOverlay(state: TileZoomState) {
                 .then(
                     if (narrow) Modifier
                     else Modifier
-                        .clip(RoundedCornerShape(34.dp))
+                        .clip(IosShape(34.dp))
                         // Kaca bening di atas latar blur, tanpa membiaskan potret lama.
                         .background(Color(0x2EFFFFFF))
-                        .border(0.7.dp, Brush.linearGradient(0f to Color(0xF2FFFFFF), 0.3f to Color.Transparent, 0.7f to Color.Transparent, 1f to Color(0xCCFFFFFF)), RoundedCornerShape(34.dp)),
+                        .border(0.7.dp, Brush.linearGradient(0f to Color(0xF2FFFFFF), 0.3f to Color.Transparent, 0.7f to Color.Transparent, 1f to Color(0xCCFFFFFF)), IosShape(34.dp)),
                 )
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
@@ -241,7 +242,7 @@ fun TileZoomOverlay(state: TileZoomState) {
                             if (tile.id == "bt") "Pengaturan lainnya" else "Pengaturan lanjutan",
                             color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium,
                             modifier = Modifier.fillMaxWidth()
-                                .glass(RoundedCornerShape(20.dp), G.fillDeep, GlassProfile.Button)
+                                .glass(IosShape(20.dp), G.fillDeep, GlassProfile.Button)
                                 .clickable(remember { MutableInteractionSource() }, null) { spec.onSystem(); state.close() }
                                 .padding(vertical = 13.dp),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -258,7 +259,7 @@ private fun ZoomPillButton(label: String, on: Boolean, onClick: () -> Unit) {
     Text(
         label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium,
         modifier = Modifier.fillMaxWidth()
-            .glass(RoundedCornerShape(22.dp), if (on) Color.White.copy(alpha = 0.24f) else G.fillDeep, GlassProfile.Button)
+            .glass(IosShape(22.dp), if (on) Color.White.copy(alpha = 0.24f) else G.fillDeep, GlassProfile.Button)
             .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
             .padding(vertical = 13.dp),
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -300,7 +301,7 @@ private fun ColumnScope.BrightnessBody(ctx: Context) {
         iconTint = G.yellow,
         onIconClick = { auto = !auto; Brightness.setAuto(ctx, auto) },
         modifier = Modifier.align(Alignment.CenterHorizontally).width(120.dp).weight(1f)
-            .glass(RoundedCornerShape(50), G.fill, GlassProfile.Button),
+            .glass(IosShape(50), G.fill, GlassProfile.Button),
         fillColor = Color.White.copy(alpha = 0.7f), idleTint = Color.White.copy(alpha = 0.8f),
         heightU = 230f, iconDp = 30f,
     )
@@ -341,7 +342,7 @@ private fun ColumnScope.VolumeBody(ctx: Context) {
         onIconClick = { MediaVolume.toggleMute(ctx); muted = MediaVolume.isMuted(ctx) },
         steps = MediaVolume.steps(ctx),
         modifier = Modifier.align(Alignment.CenterHorizontally).width(120.dp).weight(1f)
-            .glass(RoundedCornerShape(50), G.fill, GlassProfile.Button),
+            .glass(IosShape(50), G.fill, GlassProfile.Button),
         fillColor = Color.White.copy(alpha = 0.7f), idleTint = Color.White.copy(alpha = 0.8f),
         heightU = 230f, iconDp = 30f,
     )
@@ -384,7 +385,7 @@ private fun ColumnScope.MediaBody(first: MediaItem, host: ShadeService?) {
     val item = items.firstOrNull { it.key == first.key } ?: first
     Box(
         Modifier.align(Alignment.CenterHorizontally).size(190.dp)
-            .glass(RoundedCornerShape(24.dp), G.fillDeep, GlassProfile.Tile),
+            .glass(IosShape(24.dp), G.fillDeep, GlassProfile.Tile),
         contentAlignment = Alignment.Center,
     ) {
         val art = item.art
@@ -420,7 +421,7 @@ private fun GenericBody(tile: TileUi, active: Boolean, onAction: () -> Unit) {
     Text(tileDescription(tile), color = Color.White.copy(alpha = 0.78f), fontSize = 14.sp, lineHeight = 20.sp)
     Box(
         Modifier.fillMaxWidth()
-            .glass(RoundedCornerShape(22.dp), if (active && !tile.stateless) Color.White.copy(alpha = 0.24f) else G.fillDeep, GlassProfile.Button)
+            .glass(IosShape(22.dp), if (active && !tile.stateless) Color.White.copy(alpha = 0.24f) else G.fillDeep, GlassProfile.Button)
             .clickable(remember { MutableInteractionSource() }, null, onClick = onAction)
             .padding(vertical = 16.dp),
         contentAlignment = Alignment.Center,
@@ -435,7 +436,7 @@ private fun GenericBody(tile: TileUi, active: Boolean, onAction: () -> Unit) {
 /** iOS-style inset list: one rounded glass block holding rows. */
 @Composable
 private fun ListPanel(content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = IosShape(22.dp)
     Column(
         Modifier.fillMaxWidth().glass(shape, G.fillDeep, GlassProfile.Tile).glassShine(shape, 0.7f).padding(vertical = 4.dp),
         content = content,
@@ -523,7 +524,7 @@ private fun TorchBody(ctx: Context, on: Boolean, onToggle: () -> Unit) {
     var level by remember { mutableFloatStateOf(1f) }
     Box(
         Modifier.fillMaxWidth()
-            .glass(RoundedCornerShape(22.dp), if (on) Color.White.copy(alpha = 0.24f) else G.fillDeep, GlassProfile.Button)
+            .glass(IosShape(22.dp), if (on) Color.White.copy(alpha = 0.24f) else G.fillDeep, GlassProfile.Button)
             .clickable(remember { MutableInteractionSource() }, null, onClick = onToggle)
             .padding(vertical = 18.dp),
         contentAlignment = Alignment.Center,
@@ -644,7 +645,7 @@ private fun RadioMenu(state: TileZoomState, origin: Rect, spec: TileZoomSpec, ti
                 }
                 .graphicsLayer {
                     val p = progress.value.coerceIn(0f, 1f)
-                    shape = RoundedCornerShape(lerpF(minOf(size.width, size.height) / 2f, 28.dp.toPx(), p))
+                    shape = IosShape(lerpF(minOf(size.width, size.height) / 2f, 28.dp.toPx(), p))
                     clip = true
                     alpha = if (p > 0.001f) 1f else 0f
                 }

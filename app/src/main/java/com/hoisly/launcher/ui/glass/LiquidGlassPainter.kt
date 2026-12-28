@@ -32,6 +32,15 @@ internal fun glassOutlineOf(shape: Shape, size: Size, layoutDirection: LayoutDir
     val h = size.height
     return when (shape) {
         is ContinuousRoundedShape -> GlassOutline.continuous(w, h, shape.cornerRadius(size, density))
+        is com.hoisly.launcher.ui.shape.IosShape -> {
+            val half = min(w, h) / 2f
+            val r = shape.topStart.toPx(size, density).coerceAtMost(half)
+            when {
+                r < half * 0.98f -> GlassOutline.continuous(w, h, r)
+                kotlin.math.abs(w - h) < 1f -> GlassOutline.rounded(w, h, r, r, r, r)
+                else -> GlassOutline.capsule(w, h)
+            }
+        }
         is IconShape -> {
             val side = min(w, h)
             if (shape.cornerRatio <= CONTINUOUS_LIMIT_RATIO) {
@@ -101,6 +110,7 @@ internal class LiquidGlassPainter {
         shader.setFloatUniform("origin", frame.windowPos.x, frame.windowPos.y)
         shader.setFloatUniform("corners", outline.topLeft, outline.topRight, outline.bottomRight, outline.bottomLeft)
         shader.setFloatUniform("exponent", outline.exponent)
+        shader.setFloatUniform("stretch", outline.stretchX, outline.stretchY)
         shader.setFloatUniform("lens", frame.rim, frame.refraction)
         // Ikon Clear: lensa lebih lebar dan pembiasan jauh lebih kuat.
         if (frame.jewel) shader.setFloatUniform("lens", frame.rim * 1.35f, frame.refraction * 1.4f)

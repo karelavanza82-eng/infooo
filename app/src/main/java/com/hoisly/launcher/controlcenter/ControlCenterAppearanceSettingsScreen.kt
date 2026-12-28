@@ -123,6 +123,7 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
             SectionHeader("Tampilan Control Center")
             SettingsCard {
                 PrefSlider("Kekuatan blur", value.blurIntensity, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(blurIntensity = v) } }
+                PrefSlider("Blur Liquid Glass", value.liquidBlur, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(liquidBlur = v) } }
                 PrefSlider("Transparansi panel", value.panelOpacity, 0.45f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(panelOpacity = v) } }
                 PrefSlider("Gelapkan latar", value.backgroundDim, 0f..ControlCenterPreferences.MAX_DIM, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(backgroundDim = v) } }
             }

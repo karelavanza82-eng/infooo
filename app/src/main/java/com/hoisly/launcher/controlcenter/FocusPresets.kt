@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.IosShape
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
@@ -173,7 +174,7 @@ fun FocusPresetOverlay(state: FocusPresetState, dnd: TileUi?, onDnd: () -> Unit,
         menuFor?.let { target ->
             Column(
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 100.u).width(279.u)
-                    .glass(RoundedCornerShape(28.u), G.fill, GlassProfile.Panel)
+                    .glass(IosShape(28.u), G.fill, GlassProfile.Panel)
                     .pointerInput(Unit) { detectTapGestures { } }
                     .padding(vertical = 8.u),
             ) {
@@ -216,7 +217,7 @@ private fun MenuItem(text: String, destructive: Boolean = false, onClick: () -> 
 @Composable
 private fun PresetRow(icon: ImageVector, title: String, subtitle: String?, on: Boolean, onClick: () -> Unit, onMore: (() -> Unit)?, modifier: Modifier = Modifier) {
     val text = Color.White
-    GlassButton(modifier.width(279.u).height(67.u), RoundedCornerShape(50), G.fill, onClick) {
+    GlassButton(modifier.width(279.u).height(67.u), IosShape(50), G.fill, onClick) {
         Box(Modifier.fillMaxSize()) {
             // Only the badge of the icon takes colour when this row is on.
             Box(

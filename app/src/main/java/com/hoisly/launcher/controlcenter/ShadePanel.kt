@@ -1,5 +1,8 @@
 package com.hoisly.launcher.controlcenter
 
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import com.hoisly.launcher.ui.shape.IosShape
 import androidx.compose.foundation.border
 import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
@@ -173,7 +176,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val ctx = LocalContext.current
     val launcherSettings by LauncherSettings.get(ctx).state.collectAsState()
     // Control Center follows the global Hoisly glass mode (Liquid when the device can draw it, otherwise Frosted) and the global blur.
-    val activeGlassMode = resolveGlassMode(com.hoisly.launcher.ui.glass.GlassMode.Frosted, android.os.Build.VERSION.SDK_INT, runCatching { com.hoisly.launcher.ui.glass.isLiquidGlassReady() }.getOrDefault(false))
+    val activeGlassMode = resolveGlassMode(com.hoisly.launcher.ui.glass.GlassMode.Liquid, android.os.Build.VERSION.SDK_INT, runCatching { com.hoisly.launcher.ui.glass.isLiquidGlassReady() }.getOrDefault(false))
     val config = LocalConfiguration.current
     val palette = remember(config.uiMode, config.hashCode()) { ShadePalette.from(ctx) }
     val states by tiles.state.collectAsState()
@@ -284,8 +287,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val blurredBackdrop = if (windowBlur) null else trustedBackdrop ?: heldBackdrop
     // Kaca timbul Vitro: khusus CC, tidak mengikuti/mengubah mode kaca Hoisly. Butuh Android 13+.
     // Vitro hanya bisa membiaskan gambar milik Hoisly sendiri; dengan blur bawaan latarnya kosong (tile jadi hitam).
-    val vitroOn = android.os.Build.VERSION.SDK_INT >= 33 && blurredBackdrop != null &&
-        ccPrefs.backgroundMode != 0 && ccPrefs.blurIntensity > 0f
+    val vitroOn = false // Control Center memakai Liquid Glass Hoisly
     remember { VitroTune.load(ctx) }
     LaunchedEffect(ccPrefs.blurIntensity, VitroTune.blur.value) {
         ShadeBackdrop.setBlurStrength(if (vitroOn) VitroTune.backdropStrength(ccPrefs.blurIntensity) else ccPrefs.blurIntensity)
@@ -324,10 +326,23 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         // Yang direkam hanya latar (gambar blur + redup), bukan tile.
         val vitroBackdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
         val liquidBackdrop = rememberLiquidBackdrop(glassSource, android.os.Build.VERSION.SDK_INT >= 33)
+        // Isi kaca di-blur sendiri dari gambar tajam, mengikuti slider "Blur Liquid Glass".
+        val blurDensity = LocalDensity.current.density
+        val liquidGlass by androidx.compose.runtime.produceState<GlassSource?>(null, glassSource, ccPrefs.liquidBlur) {
+            val src = glassSource
+            val sharp = src?.sharp
+            value = if (src == null || sharp == null) src else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val radius = (ccPrefs.liquidBlur * 40f * blurDensity / src.sharpDownscale).toInt()
+                val body = if (radius < 1) sharp else com.hoisly.launcher.ui.glass.WallpaperBlur
+                    .blurCopy(sharp.asAndroidBitmap(), radius).asImageBitmap()
+                GlassSource(src.image, src.downscale, sharp, src.sharpDownscale, src.luminance, body)
+            }
+        }
+        val ccGlassSource = liquidGlass ?: glassSource
         CompositionLocalProvider(
-            LocalCcLiquid provides (liquidBackdrop != null && !vitroOn),
+            LocalCcLiquid provides false,
             LocalCcLiquidBackdrop provides liquidBackdrop,
-            LocalCcVitro provides vitroBackdrop.takeIf { vitroOn },
+            LocalCcVitro provides vitroBackdrop.takeIf { vitroOn && liquidBackdrop == null },
             LocalCcNative provides true,
             LocalCcLook provides CcLook(shift = ccPrefs.glassBrightness - 0.5f, opacity = ccPrefs.panelOpacity),
             LocalUnit provides unit,
@@ -339,7 +354,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // Control Center follows the same global Hoisly glass mode as the launcher and lock screen.
             // Reference look = frosted blur with ONE thin rim: no refracting lens bevel (it showed up as layered rings).
             LocalCcFrost provides true,
-            LocalGlassSource provides glassSource,
+            LocalGlassSource provides ccGlassSource,
             // Same style object as the launcher / lock screen: mode, opacity, edge, refraction and, above all, the global blur strength.
             LocalGlassStyle provides launcherSettings.glassStyle().copy(
                 // Control Center mengikuti pilihan global: Frosted atau Cair.
@@ -852,7 +867,7 @@ internal fun Sliders(brightnessModifier: Modifier, volumeModifier: Modifier, pre
         bright = Brightness.read(ctx); auto = Brightness.isAuto(ctx)
         vol = MediaVolume.read(ctx); muted = MediaVolume.isMuted(ctx)
     }
-    val pill = RoundedCornerShape(50) // stadium, sama dengan kapsul Focus
+    val pill = IosShape(50) // stadium, sama dengan kapsul Focus
     val zoomHost = LocalTileZoom.current
     var bBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     var vBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }

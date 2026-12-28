@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.IosShape
 import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.ui.graphics.Color
 
@@ -168,7 +169,7 @@ fun NotificationCard(
                     },
                 )
                 .clip(iosCorner(20.u))
-                .glass(RoundedCornerShape(20.u), cardFill, com.hoisly.launcher.ui.glass.GlassProfile.Panel)
+                .glass(IosShape(20.u), cardFill, com.hoisly.launcher.ui.glass.GlassProfile.Panel)
                 .clickable {
                     when {
                         offsetX.value != 0f -> { onMenuOpenChange(false); scope.launch { offsetX.animateTo(0f, spring) } }
@@ -272,7 +273,7 @@ private fun CardBody(item: NotifItem, expanded: Boolean, onOverflow: (Boolean) -
                 )
             }
             item.progress?.let { p ->
-                val mod = Modifier.padding(top = 8.u, bottom = 2.u).fillMaxWidth().height(4.u).clip(RoundedCornerShape(50))
+                val mod = Modifier.padding(top = 8.u, bottom = 2.u).fillMaxWidth().height(4.u).clip(IosShape(50))
                 if (p < 0f) {
                     androidx.compose.material3.LinearProgressIndicator(mod, color = P.active, trackColor = P.chip)
                 } else {
@@ -327,7 +328,7 @@ private fun ActionRow(item: NotifItem, onAction: (NotifItem, Int) -> Unit) {
             val reply = a.remoteInputs?.any { it.allowFreeFormInput } == true
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(50))
+                    .clip(IosShape(50))
                     .background(if (reply) P.active else P.chip)
                     .clickable { onAction(item, i) }
                     .padding(horizontal = 14.u, vertical = 7.u),
@@ -443,7 +444,7 @@ private fun SwipeBackdrop(
                             layout(pl.width, pl.height) { pl.place(0, 0) }
                         }
                         .graphicsLayer { val r = reveal(); alpha = r; val sc = 0.7f + 0.3f * r; scaleX = sc; scaleY = sc }
-                        .clip(RoundedCornerShape(50))
+                        .clip(IosShape(50))
                         .background(if (leftPast) P.danger else P.inactive)
                         .clickable(onClickLabel = "Delete notification", onClick = onDelete),
                     contentAlignment = Alignment.Center,

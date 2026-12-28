@@ -25,6 +25,10 @@ const val CIRCULAR_CORNER_EXPONENT: Float = 2f
 const val SQUIRCLE_SDF_EXPONENT: Float = 2.611f
 const val SQUIRCLE_SDF_EXTENT: Float = 1.241f
 
+/** Ujung kapsul iOS (diukur dari foto CC iOS): panjang lengkung x setengah sisi pendek, dan eksponennya. */
+const val CAPSULE_EXTENT: Float = 1.10f
+const val CAPSULE_EXPONENT: Float = 2.15f
+
 /** Corners smaller than this (px) are treated as sharp; keeps the shader away from 0/0. */
 private const val MIN_CORNER = 0.5f
 
@@ -40,6 +44,9 @@ class GlassOutline(
     val bottomRight: Float,
     val bottomLeft: Float,
     val exponent: Float,
+    /** Regangan lengkung per sumbu; 1 = sudut biasa. Dipakai ujung kapsul. */
+    val stretchX: Float = 1f,
+    val stretchY: Float = 1f,
 ) {
     /**
      * Signed distance (px) from the point ([x], [y]), relative to the top-left corner, to the
@@ -50,18 +57,20 @@ class GlassOutline(
         val px = x - width / 2f
         val py = y - height / 2f
         val a = cornerAt(px, py)
-        val qx = abs(px) - width / 2f + a
-        val qy = abs(py) - height / 2f + a
+        val ax = a * stretchX
+        val ay = a * stretchY
+        val qx = abs(px) - width / 2f + ax
+        val qy = abs(py) - height / 2f + ay
         if (qx > 0f && qy > 0f) {
             val n = exponent
-            val ux = qx / a
-            val uy = qy / a
+            val ux = qx / ax
+            val uy = qy / ay
             val norm = (ux.pow(n) + uy.pow(n)).pow(1f / n)
-            val gx = (ux / norm).pow(n - 1f)
-            val gy = (uy / norm).pow(n - 1f)
-            return (norm - 1f) * a / hypot(gx, gy)
+            val gx = (ux / norm).pow(n - 1f) / ax
+            val gy = (uy / norm).pow(n - 1f) / ay
+            return (norm - 1f) / hypot(gx, gy)
         }
-        return max(qx, qy) - a
+        return max(qx - ax, qy - ay)
     }
 
     /** Corner extent of the quadrant the point (relative to the center, y down) is in. */
@@ -77,6 +86,17 @@ class GlassOutline(
             val limit = min(width, height) / 2f / ContinuousCorner.EXTENT
             val a = max(min(radius, limit) * SQUIRCLE_SDF_EXTENT, MIN_CORNER)
             return GlassOutline(width, height, a, a, a, a, SQUIRCLE_SDF_EXPONENT)
+        }
+
+        /** Kapsul iOS: hanya sisi panjang yang diregangkan. Sama dengan path di `IosShape`. */
+        fun capsule(width: Float, height: Float): GlassOutline {
+            val half = max(min(width, height) / 2f, MIN_CORNER)
+            val stretch = max(1f, min(CAPSULE_EXTENT, max(width, height) / 2f / half))
+            val wide = width >= height
+            return GlassOutline(
+                width, height, half, half, half, half, CAPSULE_EXPONENT,
+                if (wide) stretch else 1f, if (wide) 1f else stretch,
+            )
         }
 
         /**

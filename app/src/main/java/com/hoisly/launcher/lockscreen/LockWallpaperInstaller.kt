@@ -79,6 +79,8 @@ object LockWallpaperInstaller {
             if (!homeOk) return "Sistem menolak pemasangan wallpaper."
         }
 
+        com.hoisly.launcher.ui.glass.FactoryWallpaper.remember(app, wallpaper)
+
         // 2. The old cut-out belongs to the old picture: drop it automatically.
         LockSubjectLayer.remove(app)
         LockWallpaperCache.clear()

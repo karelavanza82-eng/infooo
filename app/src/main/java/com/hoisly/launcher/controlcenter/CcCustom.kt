@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.IosShape
 import android.content.Context
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -425,7 +426,7 @@ private fun CcTile(ui: TileUi, slot: CcSlot, onClick: () -> Unit, onLongClick: (
     val tint = if (on) connAccent(ui.id) else Color.White
     val badge = Color.Transparent
     GlassButton(
-        Modifier.fillMaxSize(), RoundedCornerShape(31.u), if (on && ui.id == "rotlock") Color.White else G.fill, onClick, onLongClick,
+        Modifier.fillMaxSize(), if (minOf(slot.w, slot.h) == 1) IosShape(50) else IosShape(31.u), if (on && ui.id == "rotlock") Color.White else G.fill, onClick, onLongClick,
         zoom = TileZoomSpec(ui, onClick, onLongClick),
     ) {
         Column(

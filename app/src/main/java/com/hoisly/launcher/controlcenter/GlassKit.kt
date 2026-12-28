@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.IosShape
 import android.content.Context
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -106,10 +107,10 @@ fun GlassScreen(content: @Composable () -> Unit) {
 }
 
 fun Modifier.glassCard(radius: Dp = 28.dp, fill: Color = G.fill): Modifier =
-    this.glass(RoundedCornerShape(radius), fill, GlassProfile.Panel)
+    this.glass(IosShape(radius), fill, GlassProfile.Panel)
 
 fun Modifier.glassPill(fill: Color = G.fill): Modifier =
-    this.glass(RoundedCornerShape(50), fill, GlassProfile.Button)
+    this.glass(IosShape(50), fill, GlassProfile.Button)
 
 /** A glass circle with the tile's icon, no click handling (so a parent can drag it). */
 @Composable

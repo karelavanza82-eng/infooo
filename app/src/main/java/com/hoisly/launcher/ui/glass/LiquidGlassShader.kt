@@ -41,6 +41,7 @@ uniform float2 size;
 uniform float2 origin;
 uniform float4 corners;      // corner extents: top-left, top-right, bottom-right, bottom-left
 uniform float exponent;      // 2 = circular corners, ~2.6 = continuous corners
+uniform float2 stretch;      // regangan lengkung per sumbu (kapsul iOS), 1 = biasa
 uniform float2 lens;         // bevel width px, inward refraction px
 uniform float4 tint;         // straight RGBA laid over the glass
 uniform float4 rimColor;     // specular color, alpha = strength
@@ -55,23 +56,24 @@ float cornerAt(float2 p) {
 
 // Signed distance to the contour (negative inside) and the outward unit normal.
 float sdf(float2 p, out float2 normal) {
-    float a = cornerAt(p);
+    float2 a = cornerAt(p) * stretch;
     float2 q = abs(p) - size * 0.5 + a;
     float2 s = float2(p.x > 0.0 ? 1.0 : -1.0, p.y > 0.0 ? 1.0 : -1.0);
     if (q.x > 0.0 && q.y > 0.0) {
         float2 u = q / a;
         float norm = pow(pow(u.x, exponent) + pow(u.y, exponent), 1.0 / exponent);
-        float2 g = pow(u / norm, float2(exponent - 1.0));
+        float2 g = pow(u / norm, float2(exponent - 1.0)) / a;
         float len = length(g);
         normal = s * g / len;
-        return (norm - 1.0) * a / len;
+        return (norm - 1.0) / len;
     }
-    if (q.x > q.y) {
+    float2 e = q - a;
+    if (e.x > e.y) {
         normal = float2(s.x, 0.0);
-        return q.x - a;
+        return e.x;
     }
     normal = float2(0.0, s.y);
-    return q.y - a;
+    return e.y;
 }
 
 float3 touchLight(float2 fragCoord) {

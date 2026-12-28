@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.IosShape
 import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.runtime.mutableStateOf
@@ -84,7 +85,7 @@ internal fun MusicPageLarge(media: List<MediaItem>, host: ShadeService) {
         var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
         Row(
             Modifier.fillMaxSize().onGloballyPositioned { bounds = it.boundsInRoot() }
-                .glass(RoundedCornerShape(30.u), G.fill)
+                .glass(IosShape(30.u), G.fill)
                 .combinedClickable(
                     enabled = enabled, indication = null, interactionSource = remember { MutableInteractionSource() },
                     onClick = {}, onLongClick = { item?.let { zoomHost?.openMedia(it, host, bounds) } },
@@ -135,7 +136,7 @@ fun TallMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
     val zoomHost = LocalTileZoom.current
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     Box(
-        modifier.onGloballyPositioned { bounds = it.boundsInRoot() }.glass(RoundedCornerShape(34.u), G.fill)
+        modifier.onGloballyPositioned { bounds = it.boundsInRoot() }.glass(IosShape(34.u), G.fill)
             .combinedClickable(
                 enabled = true, indication = null, interactionSource = remember { MutableInteractionSource() },
                 onClick = {}, onLongClick = { zoomHost?.openMedia(item, host, bounds) },
@@ -295,8 +296,8 @@ private fun Bar(value: Float, modifier: Modifier, enabled: Boolean = true, onCha
             ),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Box(Modifier.fillMaxWidth().height(8.u).clip(CircleShape).background(Color.White.copy(alpha = 0.28f)))
-        Box(Modifier.fillMaxWidth(value.coerceIn(0f, 1f)).height(8.u).clip(CircleShape).background(Color.White))
+        Box(Modifier.fillMaxWidth().height(8.u).clip(IosShape(50)).background(Color.White.copy(alpha = 0.28f)))
+        Box(Modifier.fillMaxWidth(value.coerceIn(0f, 1f)).height(8.u).clip(IosShape(50)).background(Color.White))
     }
 }
 
@@ -325,7 +326,7 @@ private fun ConnectivityRow(id: String, s: TileUi, tiles: TileRepository, host: 
     val zoomHost = LocalTileZoom.current
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     Row(
-        modifier.onGloballyPositioned { bounds = it.boundsInRoot() }.glass(RoundedCornerShape(29.u), G.fill)
+        modifier.onGloballyPositioned { bounds = it.boundsInRoot() }.glass(IosShape(29.u), G.fill)
             .combinedClickable(
                 onClick = { tiles.byId(id)?.let { tiles.click(it, host) } },
                 onLongClick = {

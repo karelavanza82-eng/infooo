@@ -668,4 +668,6 @@
     <string name="grid_widgets_to_icons">Gap from widgets to icons</string>
     <string name="lock_picker_title">Schermata di blocco</string>
     <string name="lock_picker_customize">Personalizza</string>
+    <string name="wallpaper_pick">Choose wallpaper</string>
+    <string name="wallpaper_pick_failed">Couldn’t set the wallpaper</string>
 </resources>

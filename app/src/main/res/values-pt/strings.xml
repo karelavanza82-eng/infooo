@@ -667,4 +667,6 @@
     <string name="grid_widgets_to_icons">Gap from widgets to icons</string>
     <string name="lock_picker_title">Ecrã de bloqueio</string>
     <string name="lock_picker_customize">Personalizar</string>
+    <string name="wallpaper_pick">Choose wallpaper</string>
+    <string name="wallpaper_pick_failed">Couldn’t set the wallpaper</string>
 </resources>

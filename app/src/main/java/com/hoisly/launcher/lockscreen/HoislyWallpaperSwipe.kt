@@ -72,6 +72,7 @@ internal fun changeHoislyWallpaper(context: Context, scope: CoroutineScope, step
                 LockScreenOwnWallpaper.save(app, Uri.parse("android.resource://${app.packageName}/${walls[next]}"))
                 store.edit().putInt("i", next).apply()
                 WallpaperManager.getInstance(app).setBitmap(wallBitmap(app, next), null, true, WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK)
+                com.hoisly.launcher.ui.glass.FactoryWallpaper.remember(app, wallBitmap(app, next))
             }
         } catch (e: Exception) {
             android.util.Log.w("Hoisly", "ganti wallpaper gagal", e)

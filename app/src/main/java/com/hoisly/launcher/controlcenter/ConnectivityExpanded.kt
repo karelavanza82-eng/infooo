@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.IosShape
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -136,7 +137,7 @@ private fun BigConnTile(ui: TileUi?, fallbackLabel: String, fallbackIcon: ImageV
     val on = ui != null && ui.active && !ui.stateless
     val ink = Color.White
     GlassButton(
-        Modifier.width(138.u).height(120.u), RoundedCornerShape(30.u), G.fill, onClick, onLong,
+        Modifier.width(138.u).height(120.u), IosShape(30.u), G.fill, onClick, onLong,
         zoom = ui?.let { TileZoomSpec(it, onClick, onLong) },
     ) {
         Box(Modifier.fillMaxSize().padding(14.u)) {

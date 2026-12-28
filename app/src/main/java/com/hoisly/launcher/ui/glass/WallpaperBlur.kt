@@ -95,16 +95,15 @@ object WallpaperBlur {
         context.checkSelfPermission(mediaPermission()) == PackageManager.PERMISSION_GRANTED
 
     /**
-     * Whether the system lets us read the wallpaper bitmap. WallpaperManager checks the media
-     * read permission (Android 13+: READ_MEDIA_IMAGES; some ROMs report it as an ignored appop,
-     * "Op READ_MEDIA_IMAGES ignore"), and on some ROMs All files access is accepted instead.
-     * A read that already worked counts as access. UI uses this for the "allow wallpaper access" prompt.
+     * Whether the system lets us read the wallpaper bitmap. Android 13+ needs All files access; older
+     * versions accept the storage permission. A read that already worked counts as access.
      */
     fun hasAccess(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || loadedOnce) return true
         val context = appContext ?: return false
-        if (hasMediaPermission(context)) return true
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && Environment.isExternalStorageManager()
+        if (Environment.isExternalStorageManager()) return true
+        // Android 13+: the Photos permission does not open the wallpaper.
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && hasMediaPermission(context)
     }
 
     /** Changes whenever the user sets a new wallpaper; -1 if unknown. */
@@ -213,6 +212,10 @@ object WallpaperBlur {
         val manager = WallpaperManager.getInstance(context)
         val failures = mutableListOf<String>()
 
+        // A wallpaper Hoisly set itself needs no permission. Checked first, because Android 13 can answer
+        // the system routes with the default wallpaper instead of the real one.
+        FactoryWallpaper.ownDrawableIfCurrent(context)?.let { return it }
+
         // Route A: file-descriptor API. Some OEM WallpaperManager implementations expose
         // the wallpaper through this route even when drawable/peekDrawable are blocked.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -254,8 +257,6 @@ object WallpaperBlur {
                 failures += "$name: ${e.javaClass.simpleName} ${e.message}"
             }
         }
-        // Our own factory wallpaper is readable without any permission: use the bundled copy while it is still in place.
-        FactoryWallpaper.drawableIfCurrent(context)?.let { return it }
         lastFailure = failures.joinToString(" | ").ifEmpty {
             "WallpaperManager returned no system wallpaper (live wallpaper or vendor restriction)"
         }
@@ -273,7 +274,10 @@ object WallpaperBlur {
 
     /** Draws the wallpaper center-cropped to the screen, like the system does, [downscale] times smaller. */
     private fun render(context: Context, downscale: Int, saturation: Float): Bitmap? {
-        val drawable = readWallpaper(context) ?: return null
+        val drawable = readWallpaper(context) ?: run {
+            loadedOnce = false // a new wallpaper we cannot read: ask for access again
+            return null
+        }
         loadedOnce = true
         lastFailure = null
 

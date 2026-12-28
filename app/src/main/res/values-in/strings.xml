@@ -589,4 +589,6 @@
     <string name="grid_widgets_to_icons">Jarak widget ke ikon</string>
     <string name="lock_picker_title">Layar kunci</string>
     <string name="lock_picker_customize">Sesuaikan</string>
+    <string name="wallpaper_pick">Pilih wallpaper</string>
+    <string name="wallpaper_pick_failed">Gagal memasang wallpaper</string>
 </resources>

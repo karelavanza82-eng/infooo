@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.IosShape
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -184,7 +185,7 @@ internal fun IosPill(
     val focusState = if (ui.id == "dnd") LocalFocusPresets.current else null
     val sub = if (focusState != null) null
         else ui.detail ?: if (ui.stateless) null else if (ui.active) "On" else "Off"
-    GlassButton(modifier, RoundedCornerShape(50), G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
+    GlassButton(modifier, IosShape(50), G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
         Row(Modifier.fillMaxSize().padding(start = 10.u, end = 10.u), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(38.u).clip(CircleShape)
@@ -279,7 +280,7 @@ private fun ClusterButton(
 internal fun ConnectivityCluster(states: Map<String, TileUi>, actions: PresetActions, modifier: Modifier) {
     val expand = LocalConnectivityExpand.current
     Box(
-        modifier.glass(RoundedCornerShape(36.u), G.fill, GlassProfile.Panel)
+        modifier.glass(IosShape(36.u), G.fill, GlassProfile.Panel)
             // Tapping the block itself (not on a button inside it) opens the big connectivity view of the video.
             .pointerInput(expand) { if (expand != null) detectTapGestures(onTap = { expand.show() }) },
     ) {

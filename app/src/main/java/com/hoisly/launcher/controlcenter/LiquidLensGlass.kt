@@ -192,7 +192,9 @@ fun Modifier.liquidLensGlass(shape: Shape, fill: Color): Modifier = composed {
                 is com.hoisly.launcher.ui.shape.ContinuousRoundedShape -> shape.toCornerBased()
                 else -> shape
             }
-            val radius = when (val outline = corner.createOutline(size, layoutDirection, this)) {
+            val radius = if (corner is androidx.compose.foundation.shape.CornerBasedShape) {
+                corner.topStart.toPx(size, this).coerceAtMost(size.minDimension / 2f)
+            } else when (val outline = corner.createOutline(size, layoutDirection, this)) {
                 is Outline.Rounded -> outline.roundRect.topLeftCornerRadius.x
                 is Outline.Rectangle -> 0f
                 else -> 22f * density

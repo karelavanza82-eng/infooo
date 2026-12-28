@@ -139,7 +139,7 @@ class SettingsActivity : ComponentActivity(), SettingsActions {
     }
 
     override fun requestWallpaperAccess() {
-        if (!WallpaperBlur.hasMediaPermission(this)) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU && !WallpaperBlur.hasMediaPermission(this)) {
             requestWallpaperMedia.launch(WallpaperBlur.mediaPermission())
         } else {
             openAllFilesAccess()

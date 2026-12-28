@@ -1,5 +1,8 @@
 package com.hoisly.launcher.ui.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Build
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -207,6 +210,19 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                     valueRange = SettingsState.MIN_HOME_BLUR..SettingsState.MAX_HOME_BLUR,
                     enabled = settings.homeBlur,
                 )
+            }
+        }
+        if (settings.blurEffect) {
+            item {
+                val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+                    if (uri != null) vm.setWallpaper(uri)
+                }
+                Spacer(Modifier.height(12.dp))
+                SettingsCard {
+                    NavRow(Icons.Rounded.Wallpaper, stringResource(R.string.wallpaper_pick), onClick = {
+                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    })
+                }
             }
         }
         if (settings.blurEffect && !actions.hasWallpaperAccess) {

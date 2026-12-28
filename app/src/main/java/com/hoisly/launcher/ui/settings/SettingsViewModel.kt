@@ -163,6 +163,20 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         return buildHomeLayout(layout.syncedWith(snapshot, prefs), apps, prefs)
     }
 
+    /** Sets a picture picked in Settings as wallpaper; Liquid glass can read it without any permission. */
+    fun setWallpaper(uri: android.net.Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val context = getApplication<Application>()
+            if (com.hoisly.launcher.ui.glass.FactoryWallpaper.setFromUser(context, uri)) {
+                kotlinx.coroutines.withContext(Dispatchers.Main) { refreshGlass() }
+            } else {
+                kotlinx.coroutines.withContext(Dispatchers.Main) {
+                    android.widget.Toast.makeText(context, com.hoisly.launcher.R.string.wallpaper_pick_failed, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
     /**
      * A copy of the system wallpaper's original image in the cache, or null when it cannot be copied (a live wallpaper,
      * or no permission to read it).
@@ -181,6 +195,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private fun applyWallpaper(file: java.io.File): Boolean = runCatching {
         val manager = android.app.WallpaperManager.getInstance(getApplication())
         file.inputStream().use { manager.setStream(it, null, true, android.app.WallpaperManager.FLAG_SYSTEM) }
+        android.graphics.BitmapFactory.decodeFile(file.path)?.let { com.hoisly.launcher.ui.glass.FactoryWallpaper.remember(getApplication<Application>(), it) }
         true
     }.getOrDefault(false)
 

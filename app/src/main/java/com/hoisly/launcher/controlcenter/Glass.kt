@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.IosShape
 import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.glass.glass as hoislyGlass
 import androidx.compose.runtime.CompositionLocalProvider
@@ -154,6 +155,20 @@ private fun Modifier.glassBody(
     // refraction. Blur follows the global glass-blur setting. Nothing of our own is layered on top.
     // An ACTIVE white tile stays solid white; every other tile uses the default Hoisly tone (no extra veil of our own).
     val active = isActiveWhite(fill)
+    if (com.hoisly.launcher.ui.glass.LocalGlassStyle.current.mode == com.hoisly.launcher.ui.glass.GlassMode.Liquid &&
+        com.hoisly.launcher.ui.glass.LocalGlassSource.current?.sharp != null
+    ) {
+        // Tile aktif dan warna pekat (Wi-Fi, pesawat) tetap solid seperti iOS.
+        if (active || (fill != Color.Unspecified && fill.alpha > 0.99f)) return@composed Modifier.clip(shape).background(fill)
+        // clip: ujung kapsul iOS tetap terpotong sesuai bentuknya.
+        return@composed Modifier.clip(shape).hoislyGlass(
+            shape = shape,
+            tint = if (fill == G.fill) Color.White.copy(alpha = 0.08f) else fill,
+            stroke = Color.White.copy(alpha = 0.55f),
+            profile = profile,
+            solidTint = true,
+        )
+    }
     // Liquid Glass: bias optik dari potret layar. Tanpa potret (atau < Android 13) jatuh ke isian bening di bawah.
     if (LocalCcVitro.current == null && LocalCcLiquid.current && LocalCcLiquidBackdrop.current != null) {
         if (active) return@composed Modifier.clip(shape).background(LgFillActive).border(0.7.dp, nativeRim(), shape)
@@ -524,7 +539,7 @@ private fun BatteryGlyph(s: StatusState) {
  */
 @Composable
 fun IosMediaCard(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
-    val shape = RoundedCornerShape(LocalPanelRadius.current.u)
+    val shape = IosShape(LocalPanelRadius.current.u)
     val enabled = item != null
     val zoomHost = LocalTileZoom.current
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
@@ -672,8 +687,8 @@ fun IosMediaCompact(item: MediaItem?, host: ShadeService?, modifier: Modifier) {
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     Box(
         modifier.onGloballyPositioned { bounds = it.boundsInRoot() }
-            .glass(RoundedCornerShape(LocalPanelRadius.current.u), G.fill)
-            .glassShine(RoundedCornerShape(LocalPanelRadius.current.u))
+            .glass(IosShape(LocalPanelRadius.current.u), G.fill)
+            .glassShine(IosShape(LocalPanelRadius.current.u))
             .combinedClickable(
                 enabled = true, indication = null, interactionSource = remember { MutableInteractionSource() },
                 onClick = {}, onLongClick = { zoomHost?.openMedia(item, host, bounds) },

@@ -74,6 +74,7 @@ object HomePresets {
         }.getOrElse {
             file.inputStream().use { manager.setStream(it, null, true, WallpaperManager.FLAG_SYSTEM) }
         }
+        android.graphics.BitmapFactory.decodeFile(file.path)?.let { com.hoisly.launcher.ui.glass.FactoryWallpaper.remember(ctx, it) }
         true
     }.getOrDefault(false)
 

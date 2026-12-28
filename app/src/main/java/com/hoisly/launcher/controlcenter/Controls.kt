@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.IosShape
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -123,7 +124,7 @@ fun HighlightTile(tile: TileUi, onClick: () -> Unit, onDetails: () -> Unit, modi
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(50))
+            .clip(IosShape(50))
             .background(tileColor(tile.active))
             .combinedClickable(source, indication = null, onClick = onClick, onLongClick = onDetails),
     ) {

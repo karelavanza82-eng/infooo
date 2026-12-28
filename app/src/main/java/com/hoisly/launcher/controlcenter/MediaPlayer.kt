@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.shape.IosShape
 import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -229,7 +230,7 @@ private fun OutputChip(item: MediaItem, fg: Color, onClick: () -> Unit) {
     val r = route
     Row(
         Modifier
-            .clip(RoundedCornerShape(50))
+            .clip(IosShape(50))
             .background(fg.copy(alpha = 0.16f))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.u, vertical = 5.u)
