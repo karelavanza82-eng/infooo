@@ -92,6 +92,7 @@ class IslandListenerService : NotificationListenerService() {
         badges.disconnected()
         IslandAccess.connection(this, false)
         super.onListenerDisconnected()
+        runCatching { requestRebind(android.content.ComponentName(this, IslandListenerService::class.java)) }
     }
 
     override fun onDestroy(): Unit {

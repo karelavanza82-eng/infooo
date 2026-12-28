@@ -105,7 +105,7 @@ class ScreenRecordService : Service() {
 
     private fun start(code: Int, data: Intent, mic: Boolean) {
         val bounds = getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
-        val scale = minOf(1f, 1080f / minOf(bounds.width(), bounds.height()))
+        val scale = minOf(1f, 720f / minOf(bounds.width(), bounds.height()))
         val width = (bounds.width() * scale).roundToInt() / 16 * 16
         val height = (bounds.height() * scale).roundToInt() / 16 * 16
         val values = ContentValues().apply {
@@ -130,7 +130,7 @@ class ScreenRecordService : Service() {
         }
         r.setVideoSize(width, height)
         r.setVideoFrameRate(30)
-        r.setVideoEncodingBitRate(8_000_000)
+        r.setVideoEncodingBitRate(6_000_000)
         r.setOutputFile(file!!.fileDescriptor)
         r.prepare()
         val p = getSystemService(MediaProjectionManager::class.java).getMediaProjection(code, data)!!

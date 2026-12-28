@@ -85,6 +85,7 @@ class NotifListener : NotificationListenerService() {
     override fun onListenerDisconnected() {
         instance = null
         _items.value = emptyList()
+        runCatching { requestRebind(component(this)) }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) = rebuild()

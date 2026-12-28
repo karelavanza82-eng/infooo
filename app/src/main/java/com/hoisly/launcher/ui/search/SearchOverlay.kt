@@ -132,7 +132,7 @@ fun SearchOverlay(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = if (style27 && lastMode != SearchMode.Library) 0.12f else 0.45f))
+                .background(Color.Black.copy(alpha = if (style27 && lastMode != SearchMode.Library) 0.24f else 0.45f))
                 .pointerInput(Unit) { detectTapGestures { callbacks.onClose() } }
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .windowInsetsPadding(WindowInsets.navigationBars)

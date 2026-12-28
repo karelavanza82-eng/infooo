@@ -558,7 +558,7 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     private val maxRefreshRate: Float by lazy {
         @Suppress("DEPRECATION")
-        wm.defaultDisplay.supportedModes.maxOf { it.refreshRate }
+        minOf(60f, wm.defaultDisplay.supportedModes.maxOf { it.refreshRate })
     }
 
     private fun setFrameRateVote(v: View, rate: Float) {
