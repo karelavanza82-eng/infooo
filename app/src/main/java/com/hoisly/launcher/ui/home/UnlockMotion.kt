@@ -240,7 +240,7 @@ object UnlockMotion {
      * leaves its big start state gently, with no jump in speed), then runs at the measured speed. Everything starts
      * [START_EASE_S] / 2 later in total; the measured curve itself is unchanged.
      */
-    private const val START_EASE_S: Float = 0.08f
+    private const val START_EASE_S: Float = 0.01f
 
     private fun easeStart(x: Float): Float = when {
         x <= 0f -> 0f

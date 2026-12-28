@@ -109,7 +109,7 @@ interface LauncherActions {
 }
 
 /** Jumlah frame jeda setelah Home RESUMED sebelum spring unlock mulai. Naikkan bila awalnya masih patah. */
-private const val UNLOCK_SETTLE_FRAMES = 2
+private const val UNLOCK_SETTLE_FRAMES = 6
 
 /**
  * Root of the launcher UI: swipeable pages, the page pill, the glass dock, and the layers
