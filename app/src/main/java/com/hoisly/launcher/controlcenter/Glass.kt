@@ -129,6 +129,17 @@ fun Modifier.glass(
     // refraction. Blur follows the global glass-blur setting. Nothing of our own is layered on top.
     // An ACTIVE white tile stays solid white; every other tile uses the default Hoisly tone (no extra veil of our own).
     val active = isActiveWhite(fill)
+    // Liquid Glass: bias optik dari potret layar. Tanpa potret (atau < Android 13) jatuh ke isian bening di bawah.
+    if (LocalCcLiquid.current && LocalCcLiquidBackdrop.current != null) {
+        if (active) return@composed Modifier.clip(shape).background(LgFillActive).border(0.7.dp, nativeRim(), shape)
+        val veil = 0.08f + (LocalCcLook.current.opacity - 0.45f).coerceIn(0f, 0.55f) * 0.3f
+        val body = when (fill) {
+            G.fill -> Color.White.copy(alpha = veil)
+            G.fillDeep -> Color.White.copy(alpha = 0.18f)
+            else -> fill.copy(alpha = fill.alpha.coerceAtMost(0.88f))
+        }
+        return@composed Modifier.liquidLensGlass(shape, body)
+    }
     // Kaca "Abu halus": abu netral bening + garis cahaya kiri-atas & kanan-bawah, sama di semua mode latar.
     // Slider Transparansi panel mengatur ketebalan abunya; blur & gelap dari latar.
     if (true) {

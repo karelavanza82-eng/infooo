@@ -318,7 +318,10 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         pageLag.travelPx = pageHeightPx * 0.9f
         // Yang direkam hanya latar (gambar blur + redup), bukan tile.
         val vitroBackdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
+        val liquidBackdrop = rememberLiquidBackdrop(glassSource, android.os.Build.VERSION.SDK_INT >= 33)
         CompositionLocalProvider(
+            LocalCcLiquid provides (liquidBackdrop != null),
+            LocalCcLiquidBackdrop provides liquidBackdrop,
             LocalCcVitro provides vitroBackdrop.takeIf { vitroOn },
             LocalCcNative provides true,
             LocalCcLook provides CcLook(shift = ccPrefs.glassBrightness - 0.5f, opacity = ccPrefs.panelOpacity),

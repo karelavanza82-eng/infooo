@@ -41,7 +41,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** --lg-blur tema gelap. */
-private const val LG_BLUR_DP = 8f
+private const val LG_BLUR_DP = 10f
 
 /** --lg-fill dan --lg-fill-pressed tema gelap; putih pekat untuk tile aktif. */
 internal val LgFill = Color(red = 44, green = 44, blue = 48, alpha = 128)
@@ -115,11 +115,20 @@ half4 main(float2 p) {
         shift = tan(incident - refracted) * thickness * (0.35 + 0.65 * height);
     }
 
-    float3 col = float3(backdrop.eval(p - n * shift).rgb);
+    float2 at = p - n * shift;
+    float3 col = float3(backdrop.eval(at).rgb);
+    // Dispersi tipis, hanya di bevel.
+    if (shift > 0.0) {
+        col.r = backdrop.eval(at - n * shift * 0.06).r;
+        col.b = backdrop.eval(at + n * shift * 0.06).b;
+    }
     // saturate(1.6) brightness(0.96)
     float lum = dot(col, float3(0.2126, 0.7152, 0.0722));
     col = clamp(mix(float3(lum), col, 1.6), 0.0, 1.0) * 0.96;
     col = mix(col, fill.rgb, fill.a);
+    // Gradien permukaan: cahaya lembut dari atas.
+    float v = clamp(p.y / size.y, 0.0, 1.0);
+    col += 0.05 * (1.0 - smoothstep(0.0, 0.6, v));
 
     // Garis tepi tipis (--lg-edge) lalu kilau dua sudut diagonal.
     float edge = 1.0 - smoothstep(0.5 * dp, 0.5 * dp + 1.0, d);
@@ -132,8 +141,9 @@ half4 main(float2 p) {
     float line = exp(-x * x);
     float w = d / (bezel * 0.55);
     float glow = exp(-w * w) * 0.14;
-    float rim = clamp((line * 0.7 + glow) * light, 0.0, 1.0) * 0.62;
-    col = mix(col, float3(1.0), rim);
+    float rim = clamp((line * 0.7 + glow) * light, 0.0, 1.0) * 0.85;
+    // Pantulan tepi membawa warna latar, bukan putih polos.
+    col = mix(col, clamp(col * 1.5 + 0.45, 0.0, 1.0), rim);
 
     return half4(half3(col), 1.0);
 }
