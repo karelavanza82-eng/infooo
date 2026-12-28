@@ -623,12 +623,19 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     LocalCcLiquidBackdrop provides null,
                 ) { TileZoomOverlay(tileZoom) }
                 LaunchedEffect(closed) { if (closed) { tileZoom.close(); CcCustom.editing = false } }
+                if (!closed) CcLightSensor()
                 // The <> of the Focus pill: the list of saved presets (looks), above the pages.
-                FocusPresetOverlay(
-                    focusPresets, states["dnd"],
-                    onDnd = { tiles.byId("dnd")?.let { tiles.click(it, host) } },
-                    host = host,
-                )
+                CompositionLocalProvider(
+                    LocalCcNative provides true,
+                    LocalCcVitro provides null,
+                    LocalCcLiquidBackdrop provides null,
+                ) {
+                    FocusPresetOverlay(
+                        focusPresets, states["dnd"],
+                        onDnd = { tiles.byId("dnd")?.let { tiles.click(it, host) } },
+                        host = host,
+                    )
+                }
                 LaunchedEffect(closed) { if (closed) focusPresets.close() }
                 // Long-press on the connectivity block: the big Airplane / Wi-Fi / Quick Share / Mobile Data / Bluetooth view.
                 ConnectivityExpandedOverlay(connExpand, states, tiles, host)
@@ -637,31 +644,6 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 LaunchedEffect(closed) { if (closed) LocationPill.open = false }
             }
         }
-    }
-}
-
-/** Live panel settings. Values persist immediately. Landscape: two columns, so nothing needs scrolling. */
-@Composable
-private fun ControlCenterSettingsPage(value: ControlCenterPreferences, context: android.content.Context, scroll: androidx.compose.foundation.ScrollState) {
-    var advanced by remember { mutableStateOf(false) }
-    val label = Color.White.copy(alpha = 0.90f)
-    val muted = Color.White.copy(alpha = 0.62f)
-    val update: ((ControlCenterPreferences) -> ControlCenterPreferences) -> Unit = { ControlCenterPreferences.update(context, it) }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(scroll, flingBehavior = rememberIosFling())
-            .padding(start = 38.u, end = 38.u, top = 48.u, bottom = 30.u),
-        verticalArrangement = Arrangement.spacedBy(9.u),
-    ) {
-        Text("Tampilan Control Center", color = Color.White, fontSize = 21.us, fontWeight = FontWeight.SemiBold)
-        Text("Atur tampilan dengan mudah. Perubahan tersimpan otomatis.", color = muted, fontSize = 11.us)
-
-        Text("Blur · ${(value.blurIntensity * 100).toInt()}%", color = label, fontSize = 13.us)
-        GlassSlider(value.blurIntensity, { v -> update { it.copy(blurIntensity = v) } }, 0f..1f, Modifier.swipeExempt())
-        Text("Transparansi panel · ${((1f - value.panelOpacity) * 100).toInt()}%", color = label, fontSize = 13.us)
-        GlassSlider(value.panelOpacity, { v -> update { it.copy(panelOpacity = v) } }, 0.45f..1f, Modifier.swipeExempt())
-        Text("Gelapkan latar · ${(value.backgroundDim * 100).toInt()}%", color = label, fontSize = 13.us)
-        GlassSlider(value.backgroundDim, { v -> update { it.copy(backgroundDim = v) } }, 0f..ControlCenterPreferences.MAX_DIM, Modifier.swipeExempt())
-
     }
 }
 

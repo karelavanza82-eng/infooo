@@ -425,7 +425,7 @@ private fun CcTile(ui: TileUi, slot: CcSlot, onClick: () -> Unit, onLongClick: (
     val tint = if (on) connAccent(ui.id) else Color.White
     val badge = Color.Transparent
     GlassButton(
-        Modifier.fillMaxSize(), RoundedCornerShape(31.u), G.fill, onClick, onLongClick,
+        Modifier.fillMaxSize(), RoundedCornerShape(31.u), if (on && ui.id == "rotlock") Color.White else G.fill, onClick, onLongClick,
         zoom = TileZoomSpec(ui, onClick, onLongClick),
     ) {
         Column(

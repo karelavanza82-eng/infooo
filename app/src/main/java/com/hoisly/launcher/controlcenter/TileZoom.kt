@@ -182,9 +182,9 @@ fun TileZoomOverlay(state: TileZoomState) {
                     if (narrow) Modifier
                     else Modifier
                         .clip(RoundedCornerShape(34.dp))
-                        // Padat, tanpa membiaskan potret lama: tombol CC di belakang tidak boleh tembus.
-                        .background(Color(0xF02A2A2E))
-                        .border(0.7.dp, Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x14FFFFFF), Color(0x66FFFFFF))), RoundedCornerShape(34.dp)),
+                        // Kaca bening di atas latar blur, tanpa membiaskan potret lama.
+                        .background(Color(0x2EFFFFFF))
+                        .border(0.7.dp, Brush.linearGradient(0f to Color(0xF2FFFFFF), 0.3f to Color.Transparent, 0.7f to Color.Transparent, 1f to Color(0xCCFFFFFF)), RoundedCornerShape(34.dp)),
                 )
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
@@ -648,7 +648,7 @@ private fun RadioMenu(state: TileZoomState, origin: Rect, spec: TileZoomSpec, ti
                     clip = true
                     alpha = if (p > 0.001f) 1f else 0f
                 }
-                .background(Color(0xF22A2A2E))
+                .background(Color(0x59808088))
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
             Column(
