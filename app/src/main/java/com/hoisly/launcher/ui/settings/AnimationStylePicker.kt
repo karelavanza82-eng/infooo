@@ -30,10 +30,10 @@ fun AnimationStylePicker(
     onSelect: (Int) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text(title, color = Color.White, fontSize = 16.sp)
+        Text(title, color = Color(0xFF111111), fontSize = 16.sp)
         Text(
             description,
-            color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp,
+            color = Color(0xFF111111).copy(alpha = 0.65f), fontSize = 12.sp,
             modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
         )
         options.forEachIndexed { index, name ->
@@ -59,7 +59,7 @@ fun AnimationStylePicker(
                 }
                 Text(
                     name,
-                    color = if (selected) Color.White else Color.White.copy(alpha = 0.8f),
+                    color = if (selected) Color(0xFF111111) else Color(0xFF111111).copy(alpha = 0.8f),
                     fontSize = 15.sp,
                     modifier = Modifier.padding(start = 12.dp),
                 )

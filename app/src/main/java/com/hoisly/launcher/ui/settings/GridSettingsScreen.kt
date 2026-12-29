@@ -113,7 +113,7 @@ fun GridSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             )
             Text(
                 "Kolom 4 x baris 6, margin samping, ukuran ikon 64 dp, teks 12 sp, jarak ikon-teks 6 dp, sel kotak. Widget dan ikon ikut satu grid. Tekan Terapkan untuk menyimpan.",
-                color = Color.White.copy(alpha = .6f),
+                color = Color(0xFF111111).copy(alpha = .6f),
                 fontSize = 13.sp,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
             )
@@ -185,7 +185,7 @@ private fun FoldCard(title: String, content: @Composable ColumnScope.() -> Unit)
                 .padding(horizontal = SettingsStyle.RowPadding, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(title, color = Color(0xFF111111), fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Icon(
                 Icons.Rounded.KeyboardArrowDown, contentDescription = null,
                 tint = Color.White.copy(alpha = .75f),

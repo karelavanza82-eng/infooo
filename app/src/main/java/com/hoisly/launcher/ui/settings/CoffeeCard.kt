@@ -83,7 +83,7 @@ fun CoffeeCard(indo: Boolean, modifier: Modifier = Modifier) {
                 Spacer(Modifier.width(12.dp))
                 Text(
                     if (indo) "Bantu Mimin Punya PC Impian!" else "Help the Admin Get a Dream PC!",
-                    color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF111111), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     modifier = Modifier.weight(1f),
                 )
@@ -116,7 +116,7 @@ fun CoffeeCard(indo: Boolean, modifier: Modifier = Modifier) {
                 if (i > 0) Spacer(Modifier.height(10.dp))
                 Text(
                     para,
-                    color = Color.White.copy(alpha = .72f), fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Start,
+                    color = Color(0xFF111111).copy(alpha = .72f), fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Start,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -143,7 +143,7 @@ fun CoffeeCard(indo: Boolean, modifier: Modifier = Modifier) {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Text("QRIS", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+            Text("QRIS", color = Color(0xFF111111), fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
               }
             }
         }

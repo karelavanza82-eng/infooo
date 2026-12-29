@@ -113,7 +113,7 @@ fun GeneralSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBac
                     Spacer(Modifier.height(8.dp))
                     Text("${(scale * 100).roundToInt()}%", color = SettingsStyle.SecondaryText, fontSize = 14.sp)
                     Spacer(Modifier.height(18.dp))
-                    Text("Icon label spacing", color = Color.White, fontSize = 14.sp)
+                    Text("Icon label spacing", color = Color(0xFF111111), fontSize = 14.sp)
                     IosSlider(
                         value = labelSpacing,
                         onValueChange = { labelSpacing = it },

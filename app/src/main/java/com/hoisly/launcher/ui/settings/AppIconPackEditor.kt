@@ -94,7 +94,7 @@ fun AppIconPackEditor(app: AppInfo, onReset: (() -> Unit)?, onDismiss: () -> Uni
 
     Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         CompositionLocalProvider(LocalGlassStyle provides style.copy(mode = GlassMode.Liquid)) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.34f))) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.78f))) {
                 val pack = chosen
                 if (pack == null) {
                     LazyColumn(

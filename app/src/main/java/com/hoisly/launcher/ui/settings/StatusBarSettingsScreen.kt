@@ -505,7 +505,7 @@ private enum class IconKind { Signal, Wifi, Battery, Airplane, Location, Alarm, 
 @Composable
 private fun StyleChoiceRow(kind: IconKind, title: String, selected: Int, onSelect: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = SettingsStyle.RowPadding, vertical = 10.dp)) {
-        Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(title, color = Color(0xFF111111).copy(alpha = 0.6f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Box(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             (0..(when (kind) { IconKind.Battery -> 5; IconKind.Location, IconKind.Airplane, IconKind.Wifi -> 2; else -> 1 })).map { "Hiosly ${it + 1}" to it }.forEach { (label, style) ->
@@ -543,7 +543,7 @@ private fun StyleChoiceRow(kind: IconKind, title: String, selected: Int, onSelec
                             view.setBlackIcons(false, animate = false)
                         },
                     )
-                    Text(label, color = Color.White.copy(alpha = if (on) 1f else 0.6f), fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                    Text(label, color = Color(0xFF111111).copy(alpha = if (on) 1f else 0.6f), fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
         }

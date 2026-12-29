@@ -37,7 +37,6 @@ object CcProjection {
 
     // Mode tanpa jeda: frame terakhir ditahan selama CC tertutup. Hanya disentuh di thread capture.
     private var held: android.media.Image? = null
-    private var scheduled = false
     private var appContext: Context? = null
     @Volatile var frameSeq = 0L
         private set
@@ -67,7 +66,6 @@ object CcProjection {
     private val prewarm = object : Runnable {
         override fun run() {
             if (CcOneShot.busy) { worker.postDelayed(this, PREWARM_MS); return }
-            scheduled = false
             val image = held ?: return
             val bitmap = runCatching { copy(image) }.getOrNull() ?: return
             appContext?.let { CcOneShot.prepare(it, bitmap, frameSeq) }
@@ -90,7 +88,9 @@ object CcProjection {
                 held = next
                 frameSeq++
                 hasFrame = true
-                if (!scheduled) { scheduled = true; worker.postDelayed(prewarm, PREWARM_MS) }
+                // Tunda selama layar masih bergerak, supaya tidak mengganggu scroll/animasi.
+                worker.removeCallbacks(prewarm)
+                worker.postDelayed(prewarm, PREWARM_MS)
             }, worker)
             d.resize(bounds.width(), bounds.height(), context.resources.displayMetrics.densityDpi)
             d.setSurface(r.surface)
@@ -133,6 +133,52 @@ object CcProjection {
 
     /** Sesi diambil alih aplikasi lain (mis. perekam layar): jangan direbut lagi sampai HP dikunci dan dibuka. */
     @Volatile var yielded = false
+
+    /** null = tidak bisa dicek, true = masih ada sesi rekam/cast, false = sudah bebas. */
+    private fun projectionBusy(): Boolean? {
+        return runCatching {
+        if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return null
+        val method = Shizuku::class.java.getDeclaredMethod(
+            "newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java,
+        )
+        method.isAccessible = true
+        val process = method.invoke(null, arrayOf("dumpsys", "media_projection"), null, null) as java.lang.Process
+        val lines = process.inputStream.bufferedReader().readLines()
+        process.waitFor()
+        val head = lines.indexOfFirst { it.trim().startsWith("Media Projection:") }
+        if (head < 0) return null
+        val value = lines[head].substringAfter(':').trim().ifEmpty { lines.getOrNull(head + 1)?.trim().orEmpty() }
+        value != "null"
+        }.getOrNull()
+    }
+
+    private var recorderWatch: Runnable? = null
+
+    /**
+     * Cek tiap 3 detik sampai perekam selesai, lalu sambungkan lagi sendiri. Hanya tersambung lagi kalau
+     * sesi aplikasi lain pernah terlihat, jadi tombol "berhenti berbagi" dari pengguna tetap dihormati.
+     */
+    private fun watchRecorder(app: Context) {
+        recorderWatch?.let { worker.removeCallbacks(it) }
+        var seen = false
+        var idle = 0
+        val check = object : Runnable {
+            override fun run() {
+                if (!yielded) return
+                when (projectionBusy()) {
+                    true -> seen = true
+                    false -> if (seen) {
+                        main.post { yielded = false; ensure(app) }
+                        return
+                    } else if (++idle >= 3) return
+                    null -> return
+                }
+                worker.postDelayed(this, 3000L)
+            }
+        }
+        recorderWatch = check
+        worker.postDelayed(check, 1000L)
+    }
 
     private fun allowed(context: Context): Boolean = runCatching {
         context.getSystemService(AppOpsManager::class.java)
@@ -182,6 +228,7 @@ object CcProjection {
                 yielded = !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
                 release()
                 ShadeService.running?.stopForeground(Service.STOP_FOREGROUND_REMOVE)
+                if (yielded) watchRecorder(context.applicationContext)
             }
         }, main)
         val bounds = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
@@ -214,7 +261,6 @@ object CcProjection {
         // Ditutup di thread capture: menutup dari main saat frame sedang disalin bisa crash native.
         worker.post {
             worker.removeCallbacks(prewarm)
-            scheduled = false
             runCatching { held?.close() }
             held = null
             runCatching { old.close() }

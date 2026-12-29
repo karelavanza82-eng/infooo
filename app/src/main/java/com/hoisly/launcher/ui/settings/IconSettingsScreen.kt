@@ -255,13 +255,13 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
             title = { Text("Custom notification badges") },
             text = {
                 Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState(), flingBehavior = rememberIosFling())) {
-                    Text("Atur angka untuk setiap aplikasi. Kosongkan kolom untuk kembali memakai jumlah notifikasi asli.", color = Color.White.copy(alpha = 0.72f))
+                    Text("Atur angka untuk setiap aplikasi. Kosongkan kolom untuk kembali memakai jumlah notifikasi asli.", color = Color(0xFF111111).copy(alpha = 0.72f))
                     Spacer(Modifier.height(12.dp))
                     installedApps.distinctBy { it.badgeKey }.sortedBy { it.label.lowercase() }.forEach { app ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(app.label, color = Color.White)
-                                Text(app.packageName, color = Color.White.copy(alpha = 0.52f), style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                                Text(app.label, color = Color(0xFF111111))
+                                Text(app.packageName, color = Color(0xFF111111).copy(alpha = 0.52f), style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
                             }
                             OutlinedTextField(
                                 value = customBadgeCounts[app.badgeKey]?.toString().orEmpty(),
@@ -325,7 +325,7 @@ private fun PackTintSwatches(color: Int, active: Boolean, onNone: () -> Unit, on
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Swatch(Color.DarkGray, !active, "Tanpa warna", onNone) {
-            Text("✕", color = Color.White)
+            Text("✕", color = Color(0xFF111111))
         }
         ICON_TINT_PALETTE.forEach { swatch ->
             Swatch(Color(swatch), active && color == swatch, null, onClick = { onColor(swatch) })

@@ -114,11 +114,11 @@ private fun IconChip(icon: ImageVector, pulse: Boolean, size: Dp = 52.dp) {
                 scaleX = s
                 scaleY = s
             }
-            .background(Color.White.copy(alpha = 0.16f), CircleShape)
-            .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+            .background(Color.Black.copy(alpha = 0.16f), CircleShape)
+            .border(1.dp, Color.Black.copy(alpha = 0.22f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.54f))
+        Icon(icon, contentDescription = null, tint = Color(0xFF111111), modifier = Modifier.size(size * 0.54f))
     }
 }
 
@@ -151,13 +151,13 @@ internal fun BentoTile(
             .glass(shape, tint = Color.Black.copy(alpha = 0.12f), profile = GlassProfile.Tile)
             .clip(shape)
             .background(sheen)
-            .border(1.dp, Color.White.copy(alpha = 0.20f), shape),
+            .border(1.dp, Color.Black.copy(alpha = 0.20f), shape),
     ) {
         if (kind != TileKind.Compact) {
             Icon(
                 icon,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.09f),
+                tint = Color(0xFF111111).copy(alpha = 0.09f),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .offset(x = 18.dp, y = 18.dp)
@@ -176,20 +176,20 @@ internal fun BentoTile(
                     if (subtitle != null) {
                         Text(
                             subtitle,
-                            color = Color.White,
+                            color = Color(0xFF111111),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
-                                .background(Color.White.copy(alpha = 0.14f), CircleShape)
+                                .background(Color.Black.copy(alpha = 0.14f), CircleShape)
                                 .padding(horizontal = 12.dp, vertical = 5.dp),
                         )
                     }
                 }
                 Text(
                     title,
-                    color = Color.White,
+                    color = Color(0xFF111111),
                     fontSize = 20.sp,
                     lineHeight = 24.sp,
                     fontWeight = FontWeight.Bold,
@@ -204,12 +204,12 @@ internal fun BentoTile(
                 IconChip(icon, pulse, size = 60.dp)
                 Spacer(Modifier.width(18.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(title, color = Color(0xFF111111), fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (subtitle != null) {
-                        Text(subtitle, color = Color.White.copy(alpha = 0.78f), fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(subtitle, color = Color(0xFF111111).copy(alpha = 0.78f), fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(30.dp))
+                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color(0xFF111111).copy(alpha = 0.7f), modifier = Modifier.size(30.dp))
             }
             TileKind.Compact -> Row(
                 Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -218,9 +218,9 @@ internal fun BentoTile(
                 IconChip(icon, pulse, size = 46.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(title, color = Color.White, fontSize = 17.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(title, color = Color(0xFF111111), fontSize = 17.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (subtitle != null) {
-                        Text(subtitle, color = Color.White.copy(alpha = 0.78f), fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(subtitle, color = Color(0xFF111111).copy(alpha = 0.78f), fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -238,10 +238,10 @@ internal fun BentoHeader(text: String, index: Int) {
         Box(
             Modifier
                 .size(width = 18.dp, height = 5.dp)
-                .background(Color.White.copy(alpha = 0.55f), CircleShape),
+                .background(Color.Black.copy(alpha = 0.55f), CircleShape),
         )
         Spacer(Modifier.width(10.dp))
-        Text(text.uppercase(), color = Color.White.copy(alpha = 0.78f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.6.sp)
+        Text(text.uppercase(), color = Color(0xFF111111).copy(alpha = 0.78f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.6.sp)
     }
 }
 

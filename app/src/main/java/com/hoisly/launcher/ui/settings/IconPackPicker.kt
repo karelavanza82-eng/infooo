@@ -180,7 +180,7 @@ internal fun IconPackPicker(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         CompositionLocalProvider(LocalGlassStyle provides style.copy(mode = GlassMode.Liquid)) {
             // Only a light dim: the wallpaper and the glass cards carry the look.
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f))) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.78f))) {
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 88.dp, bottom = 48.dp),

@@ -63,7 +63,7 @@ import com.hoisly.launcher.ui.theme.Motion
 
 /** Sizes of the iOS controls (Apple HIG): sliders with a round knob. */
 private object ControlStyle {
-    val Track = Color.White.copy(alpha = 0.18f)
+    val Track = Color.Black.copy(alpha = 0.18f)
     val SliderTrackHeight = 4.dp
     // The knob has the shape of the Hoisly switch thumb (37 x 24 dp, not a perfect circle) and stretches the same
     // elastic way while it is held and dragged (x1.55, like the switch / Glasmio slider thumb).
@@ -72,8 +72,8 @@ private object ControlStyle {
     const val SLIDER_PRESSED_SCALE = 1.55f
     val SegmentHeight = 36.dp
     val PrimaryButtonHeight = 52.dp
-    val SegmentTrack = Color.White.copy(alpha = 0.10f)
-    val SegmentSelected = Color.White.copy(alpha = 0.22f)
+    val SegmentTrack = Color.Black.copy(alpha = 0.08f)
+    val SegmentSelected = Color.White
     val ButtonSize = 44.dp
 }
 
@@ -238,7 +238,7 @@ fun SegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             options.forEachIndexed { index, label ->
                 val color by animateColorAsState(
-                    if (index == selectedIndex) Color.White else SettingsStyle.SecondaryText, label = "segmentText",
+                    if (index == selectedIndex) Color.Black else SettingsStyle.SecondaryText, label = "segmentText",
                 )
                 Box(
                     Modifier
@@ -272,7 +272,7 @@ fun GlassCircleButton(icon: ImageVector, contentDescription: String?, onClick: (
         Icon(
             icon,
             contentDescription = contentDescription,
-            tint = if (pressed) SettingsStyle.SecondaryText else Color.White,
+            tint = if (pressed) SettingsStyle.SecondaryText else Color.Black,
             modifier = Modifier.size(26.dp),
         )
     }
@@ -290,6 +290,6 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = Color.White.copy(alpha = if (enabled) 1f else 0.6f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = Color(0xFF111111).copy(alpha = if (enabled) 1f else 0.6f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }

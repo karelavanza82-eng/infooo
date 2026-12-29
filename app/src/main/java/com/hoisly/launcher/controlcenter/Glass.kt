@@ -214,6 +214,21 @@ private fun Modifier.glassBody(
             solidTint = true,
         )
     }
+    // Frosted global: pakai renderer buram Hoisly, sama seperti launcher dan lock screen.
+    if (com.hoisly.launcher.ui.glass.LocalGlassStyle.current.mode == com.hoisly.launcher.ui.glass.GlassMode.Frosted &&
+        com.hoisly.launcher.ui.glass.LocalGlassSource.current != null
+    ) {
+        if (active || (fill != Color.Unspecified && fill.alpha > 0.99f)) {
+            return@composed Modifier.clip(shape).background(if (active) LgFillActive else fill)
+        }
+        return@composed Modifier.clip(shape).hoislyGlass(
+            shape = shape,
+            tint = if (fill == G.fill) Color.White.copy(alpha = 0.16f) else fill,
+            stroke = Color.White.copy(alpha = 0.55f),
+            profile = profile,
+            solidTint = true,
+        )
+    }
     // Liquid Glass: bias optik dari potret layar. Tanpa potret (atau < Android 13) jatuh ke isian bening di bawah.
     if (LocalCcVitro.current == null && LocalCcLiquid.current && LocalCcLiquidBackdrop.current != null) {
         if (active) return@composed Modifier.clip(shape).background(LgFillActive).ccRim(shape)

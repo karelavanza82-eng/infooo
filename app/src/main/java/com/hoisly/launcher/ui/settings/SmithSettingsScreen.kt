@@ -218,7 +218,7 @@ private fun SmithDatePage(onBack: () -> Unit) {
                     OutlinedTextField(
                         value = draft.template, onValueChange = { draft = draft.copy(template = it) },
                         label = { Text("Contoh: 📅 {EEEE}, {d} {MMM} ✨") },
-                        textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.White, fontSize = 16.sp),
+                        textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color(0xFF111111), fontSize = 16.sp),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -382,7 +382,7 @@ private fun SmithDesignPage(initial: SmithDesign, onBack: () -> Unit) {
                     OutlinedTextField(
                         value = draft.name, onValueChange = { draft = draft.copy(name = it.take(24)) },
                         label = { Text("Nama widget") }, singleLine = true,
-                        textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.White, fontSize = 16.sp), modifier = Modifier.fillMaxWidth(),
+                        textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color(0xFF111111), fontSize = 16.sp), modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 SmithSlider("Latar (0 = tanpa latar)", draft.bgAlpha, 0f..0.6f, "${(draft.bgAlpha * 100).roundToInt()}%") { draft = draft.copy(bgAlpha = it) }
@@ -418,7 +418,7 @@ private fun SmithTextEditor(e: SmithElement, update: (SmithElement) -> Unit) {
         OutlinedTextField(
             value = e.text, onValueChange = { update(e.copy(text = it)) },
             label = { Text("Teks / emoji (boleh {token} live)") }, maxLines = 4,
-            textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.White, fontSize = 16.sp), modifier = Modifier.fillMaxWidth(),
+            textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color(0xFF111111), fontSize = 16.sp), modifier = Modifier.fillMaxWidth(),
         )
     }
     SmithChipRow("Data live (tambah ke teks)") {
@@ -484,7 +484,7 @@ private fun SmithSlider(title: String, value: Float, range: ClosedFloatingPointR
 @Composable
 private fun SmithSegment(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+        Text(title, color = Color(0xFF111111).copy(alpha = 0.6f), fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
         SegmentedControl(options, selected, onSelect)
     }
 }
@@ -492,7 +492,7 @@ private fun SmithSegment(title: String, options: List<String>, selected: Int, on
 @Composable
 private fun SmithChip(label: String, selected: Boolean = false, onClick: () -> Unit) {
     Text(
-        label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        label, color = if (selected) Color.White else Color(0xFF111111), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
         fontFamily = smithFontFamily(1),
         modifier = Modifier
             .clip(RoundedCornerShape(50))
@@ -505,7 +505,7 @@ private fun SmithChip(label: String, selected: Boolean = false, onClick: () -> U
 @Composable
 private fun SmithChipRow(title: String?, content: @Composable RowScope.() -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-        if (title != null) Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+        if (title != null) Text(title, color = Color(0xFF111111).copy(alpha = 0.6f), fontSize = 12.sp)
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()).padding(top = if (title != null) 6.dp else 0.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -518,7 +518,7 @@ private fun SmithChipRow(title: String?, content: @Composable RowScope.() -> Uni
 private fun SmithColorPicker(title: String, color: Long, allowDefault: Boolean, onChange: (Long) -> Unit) {
     var hex by remember(color) { mutableStateOf(String.format("#%06X", color and 0xFFFFFFL)) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+        Text(title, color = Color(0xFF111111).copy(alpha = 0.6f), fontSize = 12.sp)
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()).padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
@@ -539,7 +539,7 @@ private fun SmithColorPicker(title: String, color: Long, allowDefault: Boolean, 
                 runCatching { android.graphics.Color.parseColor(it) }.onSuccess { parsed -> onChange(0xFF000000L or (parsed.toLong() and 0xFFFFFFL)) }
             },
             label = { Text("Hex, contoh #FF9F0A") }, singleLine = true,
-            textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.White, fontSize = 14.sp),
+            textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color(0xFF111111), fontSize = 14.sp),
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         )
     }

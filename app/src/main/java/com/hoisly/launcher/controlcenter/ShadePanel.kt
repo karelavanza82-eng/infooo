@@ -336,7 +336,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         pageLag.travelPx = pageHeightPx * 0.9f
         // Yang direkam hanya latar (gambar blur + redup), bukan tile.
         val vitroBackdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
-        val liquidBackdrop = rememberLiquidBackdrop(glassSource, android.os.Build.VERSION.SDK_INT >= 33)
+        val liquidBackdrop = rememberLiquidBackdrop(glassSource, activeGlassMode == GlassMode.Liquid && android.os.Build.VERSION.SDK_INT >= 33)
         // Isi kaca di-blur sendiri dari gambar tajam, mengikuti slider "Blur Liquid Glass".
         val blurDensity = LocalDensity.current.density
         val ccGlassSource = glassSource

@@ -132,7 +132,7 @@ fun HomeSetupsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Text("Home kamu sekarang", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Home kamu sekarang", color = Color(0xFF111111), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "Ini yang akan tersimpan: layout, ikon, widget, foto widget, dan wallpaper.",
                         color = SettingsStyle.SecondaryText, fontSize = 14.sp, textAlign = TextAlign.Center,
@@ -178,7 +178,7 @@ fun HomeSetupsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Box(Modifier.size(9.dp).clip(CircleShape).background(accent.primary))
-                    Text(status, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(status, color = Color(0xFF111111), fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -190,7 +190,7 @@ fun HomeSetupsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 SettingsCard {
                     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Rounded.AutoAwesome, null, tint = accent.primary, modifier = Modifier.size(30.dp))
-                        Text("Belum ada preset", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Belum ada preset", color = Color(0xFF111111), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                         Text("Atur Home sesukamu, beri nama di atas, lalu simpan.", color = SettingsStyle.SecondaryText, fontSize = 14.sp, textAlign = TextAlign.Center)
                     }
                 }
@@ -229,7 +229,7 @@ private fun PresetCard(
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PresetPreview(vm, setup, currentWallpaper, apps, prefs, screenRatio)
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(setup.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(setup.name, color = Color(0xFF111111), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     "${setup.layout.pages.size} halaman • ${setup.layout.dock.size} dock • ${setup.layout.grid.columns}×${setup.layout.grid.rows}" +
                         if (setup.isFull) "" else " • layout saja",
@@ -241,7 +241,7 @@ private fun PresetCard(
                 Box(
                     Modifier.weight(1f).height(44.dp).glass(CircleShape).clip(CircleShape).clickable(onClick = onApply),
                     contentAlignment = Alignment.Center,
-                ) { Text("Terapkan", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                ) { Text("Terapkan", color = Color(0xFF111111), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
                 Box(
                     Modifier.size(44.dp).glass(CircleShape).clip(CircleShape).clickable(onClick = onDelete),
                     contentAlignment = Alignment.Center,
@@ -305,7 +305,7 @@ private fun NameField(value: String, cursor: Color, onChange: (String) -> Unit) 
         value = value,
         onValueChange = { onChange(it.take(40)) },
         singleLine = true,
-        textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.White, fontSize = 16.sp),
+        textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color(0xFF111111), fontSize = 16.sp),
         cursorBrush = SolidColor(cursor),
         modifier = Modifier.fillMaxWidth().height(50.dp).glass(CircleShape).padding(horizontal = 20.dp),
         decorationBox = { inner ->

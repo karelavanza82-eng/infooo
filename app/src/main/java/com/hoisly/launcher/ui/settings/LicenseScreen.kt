@@ -51,7 +51,7 @@ fun LicenseScreen(onBack: () -> Unit) {
             SettingsCard {
                 Text(
                     stringResource(R.string.license_summary),
-                    color = Color.White,
+                    color = Color(0xFF111111),
                     fontSize = 15.sp,
                     lineHeight = 21.sp,
                     modifier = Modifier.padding(16.dp),
@@ -67,7 +67,7 @@ fun LicenseScreen(onBack: () -> Unit) {
             val isHeading = paragraph.length < HEADING_MAX_LENGTH
             Text(
                 paragraph,
-                color = if (isHeading) Color.White else Color.White.copy(alpha = 0.75f),
+                color = if (isHeading) Color(0xFF111111) else Color(0xFF111111).copy(alpha = 0.75f),
                 fontSize = if (isHeading) 15.sp else 13.sp,
                 fontWeight = if (isHeading) FontWeight.SemiBold else FontWeight.Normal,
                 lineHeight = 19.sp,
