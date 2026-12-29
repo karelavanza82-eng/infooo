@@ -56,7 +56,38 @@ import org.iosclone.keyboard.i18n.tr
  */
 @Composable
 fun IOSGlassSwitch(checked: Boolean, enabled: Boolean = true, pressed: Boolean = false, modifier: Modifier = Modifier) {
-    org.iosclone.keyboard.aurora.AuroraSwitch(checked, null, modifier, enabled)
+    val dark = isSystemInDarkTheme()
+    val trackOn = if (dark) Color(0xFF8E8E93) else Color(0xFF3A3A3C)
+    val trackOff = if (dark) Color(0x52787880) else Color(0x29787880)
+    val track by animateColorAsState(if (checked) trackOn else trackOff, tween(220), label = "track")
+    val thumbW by animateDpAsState(if (pressed) 36.dp else 27.dp, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "thumbW")
+    val travel by animateFloatAsState(if (checked) 1f else 0f, spring(dampingRatio = 0.62f, stiffness = 520f), label = "thumbX")
+    val glass by animateFloatAsState(if (pressed) 1f else 0f, tween(140), label = "glass")
+    val trackW = 51.dp; val trackH = 31.dp; val inset = 2.dp
+    val x = inset + (trackW - inset * 2 - thumbW) * travel
+    Box(
+        modifier.size(trackW, trackH).clip(RoundedCornerShape(50)).background(track)
+            .then(if (enabled) Modifier else Modifier.background(Color.Transparent))
+    ) {
+        Box(
+            Modifier.offset(x = x, y = inset).size(thumbW, trackH - inset * 2)
+                .shadow((2.5f * (1 - glass)).dp + 1.dp, RoundedCornerShape(50), ambientColor = Color(0x33000000), spotColor = Color(0x40000000))
+                .clip(RoundedCornerShape(50))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 1f - 0.55f * glass),
+                            Color.White.copy(alpha = 1f - 0.75f * glass)
+                        )
+                    )
+                )
+                .border(
+                    (0.6f + 0.6f * glass).dp,
+                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.9f), Color.White.copy(alpha = 0.25f + 0.2f * glass))),
+                    RoundedCornerShape(50)
+                )
+        )
+    }
 }
 
 /** iOS row press: the row greys a little while held (no Material ripple). */

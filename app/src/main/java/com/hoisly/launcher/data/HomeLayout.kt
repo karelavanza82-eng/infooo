@@ -7,7 +7,7 @@ sealed interface HomeEntry {
     val id: String
 }
 
-data class AppEntry(val app: AppInfo, val iconSpan: Span = Span.One) : HomeEntry {
+data class AppEntry(val app: AppInfo) : HomeEntry {
     override val id: String get() = app.key
 }
 
@@ -70,7 +70,6 @@ val HomeEntry.span: Span
     get() = when (this) {
         is PageWidgetEntry -> span
         is PlaceholderEntry -> span
-        is AppEntry -> iconSpan
         else -> Span.One
     }
 
@@ -117,14 +116,14 @@ fun buildHomeLayout(layout: LayoutData, apps: List<AppInfo>, prefs: SettingsStat
         (prefs.customLabels[key] ?: DEFAULT_LABELS[app.packageName])?.let(app::withLabel) ?: app
     }
     fun resolve(item: HomeItem): HomeEntry? = when (item) {
-        is AppItem -> app(item.appKey)?.let { AppEntry(it, item.span) }
+        is AppItem -> app(item.appKey)?.let(::AppEntry)
         is FolderItem -> FolderEntry(item.id, item.name, item.apps.mapNotNull(::app)).takeIf { it.apps.isNotEmpty() }
         is PageWidget -> item.toEntry()
     }
     val arranged = layout.normalized(prefs.dockSlots).withPageCells()
     return HomeState(
         pages = arranged.pages.map { page -> page.mapNotNull(::resolve) },
-        dock = arranged.dock.mapNotNull({ resolve(it).let { e -> if (e is AppEntry) e.copy(iconSpan = Span.One) else e } }),
+        dock = arranged.dock.mapNotNull(::resolve),
         cells = arranged.cells,
         grid = arranged.grid,
         today = layout.today.map { it.toEntry() },

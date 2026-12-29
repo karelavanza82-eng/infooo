@@ -17,7 +17,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material3.Icon
-import com.hoisly.launcher.ui.theme.Text
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -108,7 +108,7 @@ fun WeatherSettingsScreen(onBack: () -> Unit) {
                             value = query,
                             onValueChange = { query = it },
                             singleLine = true,
-                            textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color(0xFF1C1C1E), fontSize = 16.sp),
+                            textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.White, fontSize = 16.sp),
                             cursorBrush = SolidColor(LocalAccent.current.primary),
                             modifier = Modifier.fillMaxWidth(),
                         )

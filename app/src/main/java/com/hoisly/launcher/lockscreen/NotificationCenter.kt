@@ -1,6 +1,5 @@
 package com.hoisly.launcher.lockscreen
 
-import com.hoisly.launcher.ui.glass.weighted
 import androidx.compose.ui.draw.clip
 import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
@@ -646,11 +645,11 @@ fun NotificationCenterHost(
     }
     val glassStyle = GlassStyle(
         tintAlpha = launcherSettings.glassTint,
-        edge = true,
+        edge = launcherSettings.glassEdge,
         mode = activeGlassMode,
-        refraction = launcherSettings.weighted(launcherSettings.glassRefraction),
+        refraction = launcherSettings.glassRefraction,
         fallback = Color.White.copy(alpha = 0.14f),
-        blurStrength = launcherSettings.weighted(launcherSettings.glassBlurStrength),
+        blurStrength = launcherSettings.glassBlurStrength,
     )
 
     val visible by remember(state) { derivedStateOf { state.visible } }

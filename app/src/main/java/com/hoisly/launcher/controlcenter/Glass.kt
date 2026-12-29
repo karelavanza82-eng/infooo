@@ -127,7 +127,7 @@ fun Modifier.glass(
     shape: Shape,
     fill: Color = G.fill,
     profile: com.hoisly.launcher.ui.glass.GlassProfile = com.hoisly.launcher.ui.glass.GlassProfile.Panel,
-): Modifier = this.glassBody(shape, fill, profile) // sorot tepi dari shader Aurora saja
+): Modifier = this.glassBody(shape, fill, profile).ccEffects(shape)
 
 /** Efek tambahan pilihan pengguna: kabut, timbul, bias warna, dan kilau tepi. */
 private fun Modifier.ccEffects(shape: Shape): Modifier = this.composed {
@@ -190,6 +190,14 @@ private fun Modifier.glassBody(
     // refraction. Blur follows the global glass-blur setting. Nothing of our own is layered on top.
     // An ACTIVE white tile stays solid white; every other tile uses the default Hoisly tone (no extra veil of our own).
     val active = isActiveWhite(fill)
+    // Kaca bias di tepi: dipakai bila gambar latar sudah ada (Android 13+).
+    if (LocalCcLiquidBackdrop.current != null) {
+        if (active || (fill != Color.Unspecified && fill.alpha > 0.99f)) {
+            return@composed Modifier.clip(shape).background(if (active) LgFillActive else fill)
+        }
+        val body = if (fill == G.fill || fill == G.fillDeep) Color(0xFF1E100C).copy(alpha = 0.28f) else fill
+        return@composed Modifier.liquidLensGlass(shape, body)
+    }
     if (com.hoisly.launcher.ui.glass.LocalGlassStyle.current.mode == com.hoisly.launcher.ui.glass.GlassMode.Liquid &&
         com.hoisly.launcher.ui.glass.LocalGlassSource.current?.sharp != null
     ) {
@@ -204,15 +212,86 @@ private fun Modifier.glassBody(
             solidTint = true,
         )
     }
-    // Cadangan untuk mode Frosted atau tanpa potret: kapsul bening dengan garis cahaya di atas dan bawah.
-    val a = 0.13f + (LocalCcLook.current.opacity - 0.45f).coerceIn(0f, 0.55f) * 0.3f
-    val body = when {
-        active -> Color.White.copy(alpha = 0.96f)
-        fill == G.fill -> Color.White.copy(alpha = a)
-        fill == G.fillDeep -> Color.White.copy(alpha = 0.18f)
-        else -> fill
+    // Liquid Glass: bias optik dari potret layar. Tanpa potret (atau < Android 13) jatuh ke isian bening di bawah.
+    if (LocalCcVitro.current == null && LocalCcLiquid.current && LocalCcLiquidBackdrop.current != null) {
+        if (active) return@composed Modifier.clip(shape).background(LgFillActive).border(0.7.dp, nativeRim(), shape)
+        val veil = 0.08f + (LocalCcLook.current.opacity - 0.45f).coerceIn(0f, 0.55f) * 0.3f
+        val body = when (fill) {
+            G.fill -> Color.White.copy(alpha = veil)
+            G.fillDeep -> Color.White.copy(alpha = 0.18f)
+            else -> fill.copy(alpha = fill.alpha.coerceAtMost(0.88f))
+        }
+        return@composed Modifier.liquidLensGlass(shape, body)
     }
-    Modifier.clip(shape).background(body).border(0.7.dp, nativeRim(), shape)
+    // Kaca "Abu halus": abu netral bening + garis cahaya kiri-atas & kanan-bawah, sama di semua mode latar.
+    // Slider Transparansi panel mengatur ketebalan abunya; blur & gelap dari latar.
+    // Vitro jadi renderer utama; kapsul datar hanya cadangan kalau Vitro tidak tersedia.
+    if (LocalCcVitro.current == null || shape !is androidx.compose.foundation.shape.CornerBasedShape) {
+        val a = 0.13f + (LocalCcLook.current.opacity - 0.45f).coerceIn(0f, 0.55f) * 0.3f
+        // Bening netral (tanpa abu) supaya warna di belakang tembus; yang aktif putih solid ala iOS.
+        val body = when {
+            active -> Color.White.copy(alpha = 0.96f)
+            fill == G.fill -> Color.White.copy(alpha = a)
+            fill == G.fillDeep -> Color.White.copy(alpha = 0.18f)
+            else -> fill
+        }
+        return@composed Modifier.clip(shape).background(body).border(0.7.dp, nativeRim(), shape)
+    }
+    val vitro = LocalCcVitro.current
+    if (LocalCcNative.current && vitro == null) {
+        // Di atas blur bawaan: isi bening tipis + pantulan lembut hanya di tepi atas dan bawah.
+        val body = when {
+            active || fill == G.fill -> Color(0x24FFFFFF) // on or off, the capsule stays see-through
+            fill == G.fillDeep -> Color(0x38FFFFFF)
+            else -> fill
+        }
+        return@composed Modifier.clip(shape).background(body)
+            .border(1.dp, nativeRim(), shape)
+    }
+    if (vitro != null && shape is androidx.compose.foundation.shape.CornerBasedShape) {
+        // Tile aktif: putih pekat seperti iOS, bukan kaca.
+        if (active) return@composed Modifier.clip(shape).background(Color.White.copy(alpha = 0.95f))
+        // Warna aktif iOS (Wi-Fi biru, pesawat oranye, seluler hijau) solid, bukan kaca.
+        if (fill != Color.Unspecified && fill.alpha > 0.99f) return@composed Modifier.clip(shape).background(fill)
+        val tint = when (fill) {
+            G.fill -> Color.White.copy(alpha = 0.14f) // bening: warnanya ikut wallpaper
+            G.fillDeep -> Color.White.copy(alpha = 0.16f)
+            else -> fill.copy(alpha = fill.alpha.coerceAtMost(0.7f))
+        }
+        return@composed Modifier.vitroCcGlass(vitro, shape, tint, LocalCcLook.current.shift)
+    }
+    // Liquid Glass berdiri sendiri: warna, blur, bias, dan kilaunya tidak membaca setelan Hoisly.
+    if (LocalCcLiquid.current) {
+        val body = when {
+            active -> LgFillActive
+            fill == G.fill -> LgFill
+            fill == G.fillDeep -> LgFillPressed
+            else -> fill.copy(alpha = fill.alpha.coerceAtMost(0.88f)).compositeOver(LgFill)
+        }
+        return@composed Modifier.liquidLensGlass(shape, body)
+    }
+    val look = LocalCcLook.current
+    // Highlighted rows inside a zoomed tile (translucent white) keep their tint, so "on" stays visible.
+    val on = fill == Color.White.copy(alpha = 0.24f)
+    Modifier.hoislyGlass(
+        shape = shape,
+        tint = when {
+            active -> shadeGlassTint(fill)
+            on -> fill
+            fill == G.fillDeep -> Color.White.copy(alpha = 0.14f) // buttons inside a panel
+            else -> CC_SMOKE
+        },
+        // Brighter rim than the launcher: the thin lit edge is what reads as iOS glass on a dark shade.
+        stroke = Color.White.copy(alpha = 0.55f),
+        profile = profile,
+        solidTint = true,
+    ).then(
+        when {
+            active || look.shift == 0f -> Modifier
+            look.shift > 0f -> Modifier.background(Color.White.copy(alpha = look.shift * 0.35f), shape)
+            else -> Modifier.background(Color.Black.copy(alpha = -look.shift * 0.5f), shape)
+        },
+    )
 }
 
 /**
@@ -308,7 +387,8 @@ fun GlassButton(
 ) {
     val zoomHost = LocalTileZoom.current
     val outerStyle = com.hoisly.launcher.ui.glass.LocalGlassStyle.current
-    val style = outerStyle // semua tombol ikut kaca global, tanpa paksaan Frosted
+    val style = if (forceFrosted && outerStyle.mode != com.hoisly.launcher.ui.glass.GlassMode.Frosted)
+        outerStyle.copy(mode = com.hoisly.launcher.ui.glass.GlassMode.Frosted) else outerStyle
     CompositionLocalProvider(com.hoisly.launcher.ui.glass.LocalGlassStyle provides style) {
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val source = remember { MutableInteractionSource() }

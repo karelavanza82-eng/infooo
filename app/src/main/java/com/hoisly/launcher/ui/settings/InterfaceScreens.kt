@@ -1,7 +1,5 @@
 package com.hoisly.launcher.ui.settings
 
-import androidx.compose.material.icons.rounded.AcUnit
-import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,6 +16,7 @@ import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.effectiveGlassMode
 import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.WallpaperBlur
+import com.hoisly.launcher.ui.glass.glassDiagnosticsText
 import com.hoisly.launcher.ui.glass.glassStyle
 import com.hoisly.launcher.ui.glass.isLiquidGlassSupported
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +34,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.Icon
-import com.hoisly.launcher.ui.theme.Text
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -123,36 +122,107 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
             }
         },
     ) {
-        item { FlowerGlassPreview(settings.glassStyle()) }
         item {
-            var level by remember(settings.glassBlurStrength) { mutableFloatStateOf(settings.glassBlurStrength) }
-            // Slider hanya mengatur buram: 0 = bening, 1 = buram penuh. Lensa dan sorot tepi tetap.
-            fun apply(v: Float) {
-                level = v
-                vm.settings.update {
-                    it.copy(
-                        blurEffect = true,
-                        glassBlurStrength = v,
-                        glassEdge = true,
-                    )
-                }
-            }
+            GlassPreview(sampleApps(vm, 4), settings.glassStyle(tint, refraction), settings.blurEffect, wallpaper)
+        }
+        item { SectionHeader(stringResource(R.string.glass_section_panels)) }
+        item {
             SettingsCard {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.WaterDrop, null, tint = Color.Gray)
-                    org.iosclone.keyboard.aurora.AuroraSlider(
-                        value = level.coerceIn(0f, 1f),
-                        onValueChange = { apply(it) },
-                        modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
-                    )
-                    Icon(Icons.Rounded.AcUnit, null, tint = Color.Gray)
+                if (liquidSupported && settings.performanceMode) {
+                    // Performance mode keeps glass Frosted; Liquid is back once the mode is off.
+                    SettingsRow(onClick = null) {
+                        RowTitle(stringResource(R.string.glass_style), Modifier.weight(1f))
+                        RowValue("Frosted · dikunci Mode Performa")
+                    }
+                } else if (liquidSupported) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        RowTitle(stringResource(R.string.glass_style))
+                        Spacer(Modifier.height(10.dp))
+                        SegmentedControl(
+                            options = GlassMode.entries.map { stringResource(it.labelRes) },
+                            selectedIndex = GlassMode.entries.indexOf(settings.glassMode),
+                            onSelect = { index -> vm.settings.update { it.copy(glassMode = GlassMode.entries[index]) } },
+                        )
+                    }
                 }
-            }
-            Spacer(Modifier.height(12.dp))
-            SettingsCard {
-                SwitchRow("Frosted", settings.glassMode == GlassMode.Frosted, onCheckedChange = { on ->
-                    vm.settings.update { it.copy(glassMode = if (on) GlassMode.Frosted else GlassMode.Liquid) }
+                SwitchRow(stringResource(R.string.general_blur), settings.blurEffect, vm.settings::setBlurEffect)
+                SliderRow(
+                    title = stringResource(R.string.glass_tint),
+                    value = tint,
+                    valueText = percent(tint),
+                    onValueChange = { tint = it },
+                    onValueChangeFinished = { vm.settings.update { it.copy(glassTint = tint) } },
+                    valueRange = 0f..SettingsState.MAX_GLASS_TINT,
+                )
+                SwitchRow(stringResource(R.string.glass_edge), settings.glassEdge, onCheckedChange = { value ->
+                    vm.settings.update { it.copy(glassEdge = value) }
                 })
+                if (settings.glassEdge) {
+                run {
+                    var vGlassEdgeStrength by remember(settings.glassEdgeStrength) { mutableFloatStateOf(settings.glassEdgeStrength) }
+                    SliderRow(
+                        title = "Kilau tepi kaca Hoisly",
+                        value = vGlassEdgeStrength,
+                        valueText = percent(vGlassEdgeStrength),
+                        onValueChange = { vGlassEdgeStrength = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(glassEdgeStrength = vGlassEdgeStrength) } },
+                        valueRange = 0.0f..2.0f,
+                    )
+                }
+                }
+                if (liquid) {
+                    SliderRow(
+                        title = "Kekuatan Blur kaca Cair",
+                        value = glassBlur,
+                        valueText = percent(glassBlur),
+                        onValueChange = { glassBlur = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(glassBlurStrength = glassBlur) } },
+                        valueRange = 0f..1f,
+                        enabled = settings.blurEffect,
+                    )
+                    SliderRow(
+                        title = stringResource(R.string.glass_refraction),
+                        value = refraction,
+                        valueText = percent(refraction),
+                        onValueChange = { refraction = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(glassRefraction = refraction) } },
+                        valueRange = 0f..1f,
+                        enabled = settings.blurEffect,
+                    )
+                    SwitchRow(stringResource(R.string.glass_tilt_light), settings.glassTiltLight, onCheckedChange = { value ->
+                        vm.settings.update { it.copy(glassTiltLight = value) }
+                    })
+                }
+            }
+        }
+        item { SectionHeader(stringResource(R.string.glass_section_background)) }
+        item {
+            SettingsCard {
+                SwitchRow(stringResource(R.string.glass_home_blur), settings.homeBlur, onCheckedChange = { value ->
+                    vm.settings.update { it.copy(homeBlur = value) }
+                })
+                SliderRow(
+                    title = stringResource(R.string.glass_home_blur_radius),
+                    value = radius,
+                    valueText = "${radius.roundToInt()} dp",
+                    onValueChange = { radius = it },
+                    onValueChangeFinished = { vm.settings.update { it.copy(homeBlurRadius = radius) } },
+                    valueRange = SettingsState.MIN_HOME_BLUR..SettingsState.MAX_HOME_BLUR,
+                    enabled = settings.homeBlur,
+                )
+            }
+        }
+        if (settings.blurEffect) {
+            item {
+                val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+                    if (uri != null) vm.setWallpaper(uri)
+                }
+                Spacer(Modifier.height(12.dp))
+                SettingsCard {
+                    NavRow(Icons.Rounded.Wallpaper, stringResource(R.string.wallpaper_pick), onClick = {
+                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    })
+                }
             }
         }
         if (settings.blurEffect && !actions.hasWallpaperAccess) {
@@ -162,6 +232,12 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                 SettingsCard {
                     NavRow(Icons.Rounded.Wallpaper, stringResource(R.string.general_wallpaper_access), onClick = actions::requestWallpaperAccess)
                 }
+            }
+        }
+        if (settings.blurEffect) {
+            item {
+                val diag = glassDiagnosticsText(LocalGlassSource.current)
+                SectionFooter("Glass diagnostics\n$diag")
             }
         }
     }

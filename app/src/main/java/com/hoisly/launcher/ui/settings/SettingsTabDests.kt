@@ -46,7 +46,7 @@ internal fun appearanceDests(
     onDynamicColor: (Boolean) -> Unit,
     go: (SettingsRoute) -> Unit,
 ): List<Dest> = listOf(
-    Dest("sparkles", stringResource(R.string.row_glass), pick(indo, "Liquid Glass dan blur", "Liquid Glass and blur")) { go(SettingsRoute.Glass) },
+    Dest("sparkles", stringResource(R.string.row_glass), pick(indo, "Liquid Glass, Frosted Glass, dan blur", "Liquid Glass, Frosted Glass and blur")) { go(SettingsRoute.Glass) },
     Dest(
         "paintpalette", stringResource(R.string.row_dynamic_color), pick(indo, "Warna antarmuka", "Interface colors"),
         trailing = { GlassSwitch(dynamicColor, onDynamicColor) },

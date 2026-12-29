@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import com.hoisly.launcher.ui.theme.Text
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,11 +33,11 @@ fun KeyboardThemeCard(indo: Boolean, modifier: Modifier = Modifier) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(
                 if (indo) "Tema keyboard" else "Keyboard theme",
-                color = Color(0xFF1C1C1E), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
             )
             Text(
                 if (indo) "Sistem, terang, atau gelap" else "System, light or dark",
-                color = Color(0xFF1C1C1E).copy(alpha = .68f), fontSize = 12.sp,
+                color = Color.White.copy(alpha = .68f), fontSize = 12.sp,
             )
             Spacer(Modifier.height(12.dp))
             SegmentedControl(

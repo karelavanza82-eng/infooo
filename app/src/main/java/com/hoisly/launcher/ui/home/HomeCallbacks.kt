@@ -75,13 +75,6 @@ internal fun widgetCallbacks(
     drag: DragController,
     onToday: Boolean,
 ): WidgetCallbacks = object : WidgetCallbacks {
-    private val menu = widgetMenuActions(vm, actions)
-
-    override fun resizeSizes(entry: PageWidgetEntry): List<Span> =
-        if (vm.settings.state.value.layoutLocked) emptyList() else menu.sizes(entry).filter { menu.isSizeAvailable(entry, it) || it == entry.span }
-
-    override fun onResize(entry: PageWidgetEntry, span: Span) = vm.resizeWidget(entry.id, span)
-
     override fun onTap(entry: PageWidgetEntry, position: Offset, bounds: Rect) {
         // Other apps' widgets handle their own taps.
         if (vm.editMode.value || entry !is WidgetEntry) return

@@ -47,7 +47,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
-import org.iosclone.keyboard.aurora.AuroraSlider as Slider
+import androidx.compose.material3.Slider
 import com.hoisly.launcher.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider

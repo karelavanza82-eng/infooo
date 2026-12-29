@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -534,7 +533,6 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                             onEnterEdit = vm::enterEditMode,
                             onExitEdit = vm::exitEditMode,
                             modifier = Modifier
-                                .zIndex(if (page == pager.currentPage) 1f else 0f)
                                 .hideSidePageWhileUnlocking(unlockActive, page == pager.currentPage)
                                 .pageTransition(settings.pageTransition) { (page - pager.currentPage) - pager.currentPageOffsetFraction }
                                 .padding(top = editInset)
@@ -583,7 +581,6 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                         unlockActive = unlockActive.value && page == pager.currentPage,
                         unlockProgress = unlockProgressProvider,
                         modifier = Modifier
-                            .zIndex(if (page == pager.currentPage) 1f else 0f)
                             .hideSidePageWhileUnlocking(unlockActive, page == pager.currentPage)
                             .pageTransition(settings.pageTransition) {
                                 (page - pager.currentPage) - pager.currentPageOffsetFraction

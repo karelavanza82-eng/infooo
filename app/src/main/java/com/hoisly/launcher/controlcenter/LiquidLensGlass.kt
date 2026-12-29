@@ -1,10 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
-/*
- * Port Android (AGSL) dari kaca "surface" milik Liquid-Glass (@zakisheriff/liquid-glass, MIT).
- * Semua angka di sini adalah nilai bawaan library (tema gelap). Tidak ada satu pun yang dibaca
- * dari setelan Hoisly. 1 px CSS = 1 dp.
- */
+/* Kaca Control Center: blur, bias di tepi, dispersi tipis, dan garis cahaya. */
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
@@ -41,7 +37,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** --lg-blur tema gelap. */
-private const val LG_BLUR_DP = 10f
+private const val LG_BLUR_DP = 16f
 
 /** --lg-fill dan --lg-fill-pressed tema gelap; putih pekat untuk tile aktif. */
 internal val LgFill = Color(red = 44, green = 44, blue = 48, alpha = 128)
@@ -82,70 +78,35 @@ uniform float dp;
 uniform float4 fill;
 
 half4 main(float2 p) {
-    float2 hsize = size * 0.5;
-    float2 c = p - hsize;
-    float2 q = abs(c) - (hsize - float2(radius));
-    float2 o = max(q, float2(0.0));
-    float len = length(o);
-    float d = radius - (len + min(max(q.x, q.y), 0.0));
+    float2 halfSize = size * 0.5;
+    float2 c = p - halfSize;
+    float2 q = abs(c) - halfSize + radius;
+    float2 outer = max(q, float2(0.0));
+    float inside = radius - length(outer) - min(max(q.x, q.y), 0.0);
+    float2 n = (q.x > 0.0 && q.y > 0.0) ? normalize(outer + 0.001) : (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
+    n *= sign(c);
 
-    float2 n;
-    if (len > 0.0) {
-        n = (o / len) * sign(c);
-    } else if (q.x > q.y) {
-        n = float2(sign(c.x), 0.0);
-    } else {
-        n = float2(0.0, sign(c.y));
-    }
-
-    float shortSide = min(size.x, size.y) / dp;
-    float bezel = clamp(shortSide * 0.2, 5.0, 16.0) * dp;
-    float thickness = clamp(shortSide * 0.32, 8.0, 26.0) * dp;
-
-    // Snell (ior 1.5) pada bevel squircle cembung.
-    float shift = 0.0;
-    if (d >= 0.0 && d < bezel) {
-        float t = max(0.002, d / bezel);
-        float k = 1.0 - t;
-        float base = 1.0 - k * k * k * k;
-        float height = pow(base, 0.25);
-        float slope = k * k * k / max(0.0001, pow(base, 0.75));
-        float incident = atan(slope);
-        float refracted = asin(sin(incident) / 1.5);
-        shift = tan(incident - refracted) * thickness * (0.35 + 0.65 * height);
-    }
-
-    float2 at = p - n * shift;
+    float band = min(14.0 * dp, min(halfSize.x, halfSize.y) * 0.45);
+    float t = 1.0 - clamp(inside / band, 0.0, 1.0);
+    float bend = t * t * t;
+    float2 at = p - n * bend * band * 0.9;
     float3 col = float3(backdrop.eval(at).rgb);
-    // Dispersi tipis, hanya di bevel.
-    if (shift > 0.0) {
-        col.r = backdrop.eval(at - n * shift * 0.06).r;
-        col.b = backdrop.eval(at + n * shift * 0.06).b;
+    if (bend > 0.02) {
+        float2 split = n * bend * 1.5 * dp;
+        col.r = backdrop.eval(at - split).r;
+        col.b = backdrop.eval(at + split).b;
     }
-    // saturate(1.6) brightness(0.96)
-    float lum = dot(col, float3(0.2126, 0.7152, 0.0722));
-    col = clamp(mix(float3(lum), col, 1.6), 0.0, 1.0) * 0.96;
+
+    float gray = dot(col, float3(0.213, 0.715, 0.072));
+    col = mix(float3(gray), col, 1.35);
     col = mix(col, fill.rgb, fill.a);
-    // Gradien permukaan: cahaya lembut dari atas.
-    float v = clamp(p.y / size.y, 0.0, 1.0);
-    col += 0.05 * (1.0 - smoothstep(0.0, 0.6, v));
 
-    // Garis tepi tipis (--lg-edge) lalu kilau dua sudut diagonal.
-    float edge = 1.0 - smoothstep(0.5 * dp, 0.5 * dp + 1.0, d);
-    col = mix(col, float3(1.0), 0.09 * edge);
+    float line = 1.0 - smoothstep(0.4 * dp, 1.4 * dp, inside);
+    float diagonal = abs(dot(n, float2(0.6, 0.8)));
+    col += line * (0.06 + 0.28 * diagonal * diagonal * diagonal);
+    col += bend * 0.05;
 
-    float facing = -(n.x + n.y) * 0.70710678;
-    float light = 0.22 + 0.78 * pow(abs(facing), 2.2) * (facing > 0.0 ? 1.0 : 0.62);
-    float hair = 0.55 * dp;
-    float x = (d - hair) / hair;
-    float line = exp(-x * x);
-    float w = d / (bezel * 0.55);
-    float glow = exp(-w * w) * 0.14;
-    float rim = clamp((line * 0.7 + glow) * light, 0.0, 1.0) * 0.85;
-    // Pantulan tepi membawa warna latar, bukan putih polos.
-    col = mix(col, clamp(col * 1.5 + 0.45, 0.0, 1.0), rim);
-
-    return half4(half3(col), 1.0);
+    return half4(half3(clamp(col, 0.0, 1.0)), 1.0);
 }
 """
 

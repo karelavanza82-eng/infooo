@@ -128,4 +128,4 @@ fun <T> cascadePages(
 
 /** Grid footprint of a persisted layout item. */
 val HomeItem.span: Span
-    get() = (this as? PageWidget)?.span ?: (this as? AppItem)?.span ?: Span.One
+    get() = (this as? PageWidget)?.span ?: Span.One

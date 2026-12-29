@@ -99,6 +99,7 @@ kotlin {
 dependencies {
     implementation(project(":keyboard"))
     implementation(project(":glasmio-ui"))
+    implementation(project(":vitro"))
     implementation(project(":glasmio-scaffold"))
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)

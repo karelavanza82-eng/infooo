@@ -1,6 +1,5 @@
 package com.akira.island.ui
 
-import org.iosclone.keyboard.aurora.AuroraSlider as Slider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState

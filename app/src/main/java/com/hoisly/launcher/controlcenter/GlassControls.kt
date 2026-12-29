@@ -40,7 +40,46 @@ internal fun GlassSlider(
     valueRange: ClosedFloatingPointRange<Float>,
     modifier: Modifier = Modifier,
 ) {
-    org.iosclone.keyboard.aurora.AuroraSlider(value, onValueChange, modifier, valueRange = valueRange)
+    val current by rememberUpdatedState(onValueChange)
+    val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
+    val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    val trackHeight = 16.dp
+    // Same pill-shaped thumb as the Hoisly switch (37 x 24 dp), not a perfect circle.
+    val thumb = 37.dp
+    val thumbHeight = 24.dp
+    BoxWithConstraints(modifier.fillMaxWidth().height(thumbHeight + 12.dp)) {
+        val totalWidth = maxWidth
+        val widthPx = with(LocalDensity.current) { totalWidth.toPx() }
+        val thumbPx = with(LocalDensity.current) { thumb.toPx() }
+        fun valueAt(x: Float): Float {
+            val usable = (widthPx - thumbPx).coerceAtLeast(1f)
+            return valueRange.start + ((x - thumbPx / 2f) / usable).coerceIn(0f, 1f) * span
+        }
+        Box(
+            Modifier.fillMaxWidth().height(thumbHeight + 12.dp)
+                .pointerInput(valueRange) { detectTapGestures { current(valueAt(it.x)) } }
+                .pointerInput(valueRange) { detectDragGestures { change, _ -> change.consume(); current(valueAt(change.position.x)) } },
+        ) {
+            // track
+            Box(
+                Modifier.align(androidx.compose.ui.Alignment.CenterStart).fillMaxWidth().height(trackHeight)
+                    .glass(CircleShape, tint = Color.White.copy(alpha = 0.07f), profile = GlassProfile.Tile),
+            )
+            // filled part
+            val fillWidth: Dp = thumb / 2 + (totalWidth - thumb) * fraction
+            Box(
+                Modifier.align(androidx.compose.ui.Alignment.CenterStart).width(fillWidth).height(trackHeight)
+                    .glass(CircleShape, tint = Color.White.copy(alpha = 0.30f), profile = GlassProfile.Tile),
+            )
+            // thumb
+            Box(
+                Modifier.align(androidx.compose.ui.Alignment.CenterStart)
+                    .offset { androidx.compose.ui.unit.IntOffset(((widthPx - thumbPx) * fraction).roundToInt(), 0) }
+                    .size(width = thumb, height = thumbHeight)
+                    .glass(CircleShape, tint = Color.White.copy(alpha = 0.42f), profile = GlassProfile.SmallButton),
+            )
+        }
+    }
 }
 
 /** Option chip in the same glass: the selected one is a stronger, brighter glass; no colour. */

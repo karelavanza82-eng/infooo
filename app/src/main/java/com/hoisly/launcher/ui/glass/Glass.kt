@@ -56,16 +56,14 @@ val LocalGlassStyle = compositionLocalOf { GlassStyle() }
 fun SettingsState.glassStyle(tintAlpha: Float = glassTint, refraction: Float = glassRefraction): GlassStyle =
     GlassStyle(
         tintAlpha = tintAlpha,
-        edge = true,
+        edge = glassEdge,
         mode = effectiveGlassMode,
-        refraction = weighted(refraction),
-        blurStrength = weighted(glassBlurStrength),
+        refraction = refraction,
+        blurStrength = glassBlurStrength,
+        edgeStrength = glassEdgeStrength,
     )
 
-/** The single glass slider stores lens and blur directly. */
-fun SettingsState.weighted(value: Float): Float = value
-
-/** Glass is Frosted in Performance mode, whatever [SettingsState.glassMode] holds (and below Android 13 when drawing). */
+/** Glass is always Frosted in Performance mode, whatever [SettingsState.glassMode] holds. */
 val SettingsState.effectiveGlassMode: GlassMode
     get() = if (performanceMode) GlassMode.Frosted else glassMode
 

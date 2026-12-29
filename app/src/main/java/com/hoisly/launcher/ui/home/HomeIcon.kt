@@ -197,7 +197,6 @@ fun HomeIcon(
             androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 700f),
             label = "ikon-tekan",
         )
-        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.TopCenter) {
         Box(
             Modifier.graphicsLayer { scaleX = pressScale.value; scaleY = pressScale.value },
             contentAlignment = Alignment.Center,
@@ -219,7 +218,6 @@ fun HomeIcon(
                         .offset(x = (-8).dp, y = (-8).dp),
                 )
             }
-        }
         }
         if (slot.showLabel) {
             LabelSpacer(slot.labelGap)

@@ -105,7 +105,7 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
             fallback = Color.White.copy(alpha = 0.035f),
         )
         // Auto is the classic Hiosly FROSTED blur (never the Liquid lens - that is what "Liquid Glass" is for).
-        WidgetVisualStyle.Auto, WidgetVisualStyle.FrostedDark, WidgetVisualStyle.FrostedLight -> currentGlass
+        WidgetVisualStyle.Auto, WidgetVisualStyle.FrostedDark, WidgetVisualStyle.FrostedLight -> currentGlass.copy(mode = GlassMode.Frosted)
         else -> currentGlass
     }
     val hasMedia = entry.kind.supportsMediaBackground && entry.photo != null

@@ -63,8 +63,6 @@ fun AppIconImage(
     dimmed: Boolean = false,
     renderSize: Dp = size,
     badge: IconBadge = IconBadge.None,
-    /** Tall / wide / big glass icon: one glass tile of this size, the glyph centred in it. */
-    body: androidx.compose.ui.unit.DpSize? = null,
 ) {
     val loader = LocalIconLoader.current
     val sizePx = with(LocalDensity.current) { renderSize.roundToPx() }.coerceAtLeast(1)
@@ -102,16 +100,16 @@ fun AppIconImage(
     CompositionLocalProvider(
         LocalGlassStyle provides when {
             // Mode Clear: Liquid Glass Hoisly tanpa blur, tepi berkilap dan pembiasan kuat (seperti iOS).
-            clear -> glassStyle.copy(mode = GlassMode.Liquid, blurStrength = 0f, tintAlpha = 0.05f, edge = true,
+            clear -> glassStyle.copy(mode = GlassMode.Liquid, blurStrength = 0f, tintAlpha = 0.05f, edge = true, jewel = true,
                 edgeStrength = CLEAR_EDGE_STRENGTH, shadow = false, refraction = CLEAR_REFRACTION)
             liquid -> glassStyle.copy(mode = GlassMode.Liquid, refraction = minOf(glassStyle.refraction, ICON_TILE_REFRACTION))
-            frosted -> glassStyle.copy(edge = true)
+            frosted -> glassStyle.copy(mode = GlassMode.Frosted, edge = true)
             else -> glassStyle
         },
     ) {
     Spacer(
         modifier
-            .size(body ?: androidx.compose.ui.unit.DpSize(size, size))
+            .size(size)
             .semantics {
                 contentDescription = label
                 role = Role.Image
@@ -128,13 +126,9 @@ fun AppIconImage(
             // The bitmap is read in the draw phase: loading it only redraws, never recomposes.
             .drawBehind {
                 val image = slot.bitmap ?: return@drawBehind
-                val side = minOf(this.size.width, this.size.height, size.toPx()).roundToInt()
                 drawImage(
                     image = image,
-                    dstOffset = androidx.compose.ui.unit.IntOffset(
-                        ((this.size.width - side) / 2f).roundToInt(), ((this.size.height - side) / 2f).roundToInt(),
-                    ),
-                    dstSize = IntSize(side, side),
+                    dstSize = IntSize(this.size.width.roundToInt(), this.size.height.roundToInt()),
                     // SrcAtop keeps the squircle's transparent corners untouched.
                     colorFilter = if (dimmed) PressedDim else null,
                 )

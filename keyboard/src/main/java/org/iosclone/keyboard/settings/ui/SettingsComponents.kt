@@ -497,8 +497,7 @@ fun IOSAlertDialog(spec: IOSAlertSpec, onDismiss: () -> Unit) = CompactDialogTex
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
             )
-            val message = spec.message
-            if (message != null) {
+            spec.message?.let { message ->
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = tr(message),
@@ -661,5 +660,44 @@ fun IOSSlider(
     dark: Boolean,
     modifier: Modifier = Modifier
 ) {
-    org.iosclone.keyboard.aurora.AuroraSlider(value, onValueChange, modifier, valueRange = valueRange)
+    val span = (valueRange.endInclusive - valueRange.start).takeIf { it > 0f } ?: 1f
+    val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    val fill = if (dark) Color(0xFFD1D1D6) else Color(0xFF3A3A3C)
+    val groove = if (dark) Color(0x52787880) else Color(0x29787880)
+    var widthPx by remember { mutableStateOf(1f) }
+    val thumb = 26.dp
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val thumbPx = with(density) { thumb.toPx() }
+    fun valueAt(x: Float): Float {
+        val f = ((x - thumbPx / 2f) / (widthPx - thumbPx).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        return valueRange.start + f * span
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(34.dp)
+            .onSizeChanged { widthPx = it.width.toFloat() }
+            .pointerInput(valueRange) {
+                detectTapGestures { onValueChange(valueAt(it.x)) }
+            }
+            .pointerInput(valueRange) {
+                detectHorizontalDragGestures { change, _ -> change.consume(); onValueChange(valueAt(change.position.x)) }
+            },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(thumb)) {
+            val h = 4.dp.toPx(); val cy = size.height / 2f
+            val start = thumbPx / 2f; val end = size.width - thumbPx / 2f
+            val x = start + (end - start) * fraction
+            drawRoundRect(groove, topLeft = androidx.compose.ui.geometry.Offset(start, cy - h / 2), size = androidx.compose.ui.geometry.Size(end - start, h),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2))
+            drawRoundRect(fill, topLeft = androidx.compose.ui.geometry.Offset(start, cy - h / 2), size = androidx.compose.ui.geometry.Size(x - start, h),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2))
+            // Thumb: soft shadow, white disc, hairline edge.
+            drawCircle(Color(0x22000000), radius = thumbPx / 2f, center = androidx.compose.ui.geometry.Offset(x, cy + 1.5.dp.toPx()))
+            drawCircle(Color.White, radius = thumbPx / 2f - 0.5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(x, cy))
+            drawCircle(Color(0x14000000), radius = thumbPx / 2f - 0.5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(x, cy),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(0.6.dp.toPx()))
+        }
+    }
 }

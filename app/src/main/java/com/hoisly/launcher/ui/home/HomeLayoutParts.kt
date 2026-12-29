@@ -131,7 +131,7 @@ fun IconGrid(
             // icons away from the widgets, so that part is taken back: only "Bottom" decides this gap.
             val widgetRows = spans.indices.maxOfOrNull { i ->
                 val c = placed[i]
-                if (c != null && spans[i] != Span.One && entries[i] !is com.hoisly.launcher.data.AppEntry) grid.rowOf(c) + spans[i].rows else 0
+                if (c != null && spans[i] != Span.One) grid.rowOf(c) + spans[i].rows else 0
             } ?: 0
             val rowGap = margins.rowGap
             // Widgets have their own grid settings: side margin, distance from the status bar, gap between widgets and row height.
@@ -169,7 +169,7 @@ fun IconGrid(
                 entries.forEachIndexed { index, entry ->
                     val cell = placed[index] ?: return@forEachIndexed
                     val span = spans[index]
-                    val isWidget = span != Span.One && entries[index] !is com.hoisly.launcher.data.AppEntry
+                    val isWidget = span != Span.One
                     key(entry.id) {
                         AnimatedSlot(
                             target = if (!isWidget) slotOffset(cell) else IntOffset(

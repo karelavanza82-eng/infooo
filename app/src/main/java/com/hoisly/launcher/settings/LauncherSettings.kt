@@ -340,7 +340,7 @@ class LauncherSettings private constructor(context: Context) {
         glassEdge = prefs.getBoolean(KEY_GLASS_EDGE, Defaults.glassEdge),
         glassMode = GlassMode.fromStored(prefs.getString(KEY_GLASS_MODE, null), Defaults.glassMode),
         performanceMode = prefs.getBoolean(KEY_PERFORMANCE_MODE, false).also { com.hoisly.launcher.ui.theme.Motion.applyPerformance(it) },
-        glassRefraction = Defaults.glassRefraction, // lensa paten, tidak ikut slider
+        glassRefraction = prefs.getFloat(KEY_GLASS_REFRACTION, Defaults.glassRefraction),
         glassBlurStrength = prefs.getFloat(KEY_GLASS_BLUR_STRENGTH, Defaults.glassBlurStrength),
         glassTiltLight = prefs.getBoolean(KEY_GLASS_TILT, Defaults.glassTiltLight),
         glassEdgeStrength = prefs.getFloat(KEY_EDGE_STRENGTH, Defaults.glassEdgeStrength),

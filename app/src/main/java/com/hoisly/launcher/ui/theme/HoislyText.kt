@@ -30,7 +30,7 @@ private fun hoislyTextColor(color: Color, style: TextStyle): Color {
         style.color != Color.Unspecified -> style.color
         else -> LocalContentColor.current
     }
-    if (LabelColor.mode != LabelColor.AUTO && !overLight) return LabelColor.apply(original)
+    if (LabelColor.mode != LabelColor.AUTO) return LabelColor.apply(original)
     // Automatic over a light backdrop: only white / near-white text turns black; coloured and dark text stays.
     val whitish = original.red > 0.85f && original.green > 0.85f && original.blue > 0.85f
     return if (whitish) Color.Black.copy(alpha = original.alpha) else color
