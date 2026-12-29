@@ -32,13 +32,59 @@ object CcOneShot {
 
     private var startedAt = 0L
 
-    private const val MAX_WAIT_MS = 150L
+    private class Ready(
+        val image: ImageBitmap, val glass: GlassSource?, val strength: Float,
+        val seq: Long, val width: Int, val at: Long,
+    )
+
+    @Volatile private var cache: Ready? = null
+    @Volatile private var generation = 0
+    @Volatile var busy = false
+        private set
+    private val resume = Runnable { if (!active) CcProjection.resume() }
+
+    fun clearCache() {
+        generation++
+        cache = null
+    }
+
+    /** Lanjutkan aliran setelah animasi tutup selesai, supaya CC tidak ikut terekam. */
+    fun resumeSoon() {
+        main.removeCallbacks(resume)
+        main.postDelayed(resume, 350L)
+    }
+
+    /** Buramkan frame di belakang layar selagi CC masih tertutup. */
+    fun prepare(context: Context, frame: Bitmap, seq: Long) {
+        val strength = ControlCenterPreferences.state.value.blurIntensity
+        val at = android.os.SystemClock.uptimeMillis()
+        val gen = generation
+        busy = true
+        worker.execute {
+            try {
+                if (active) return@execute
+                val blurred = runCatching { blur(frame, strength) }.getOrNull() ?: return@execute
+                val source = glassOf(frame)
+                if (!active && gen == generation) cache = Ready(blurred, source, strength, seq, frame.width, at)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    private fun glassOf(frame: Bitmap): GlassSource? = runCatching {
+        WallpaperBlur.fromScreenshot(frame, WallpaperBlur.CC_BODY_RADIUS).also { g ->
+            prepareLiquid(g, android.content.res.Resources.getSystem().displayMetrics.density)
+        }
+    }.getOrNull()
+
+    private const val MAX_WAIT_MS = 500L
     private const val FRAME_MS = 16L
 
     private val main = Handler(Looper.getMainLooper())
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var session = 0
-    private var active = false
+    @Volatile private var active = false
     private var timeout: Runnable? = null
 
     /** Dipanggil saat tarikan / ketukan dimulai. */
@@ -49,12 +95,27 @@ object CcOneShot {
         timeout?.let { main.removeCallbacks(it) }
         val my = ++session
         active = true
+        main.removeCallbacks(resume)
+        val ready = cache
+        if (ready != null && CcProjection.streaming && ready.strength == strength &&
+            ready.width == service.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds.width() &&
+            (ready.seq == CcProjection.frameSeq || startedAt - ready.at < 1000L)
+        ) {
+            // Tanpa jeda: blur sudah jadi sebelum diusap.
+            image = ready.image
+            glass = ready.glass
+            pending = false
+            CcProjection.pause()
+            return
+        }
         image = null
         glass = null
         pending = true
         val stop = Runnable { if (my == session) { pending = false; CcProjection.cancel() } }
         timeout = stop
         main.postDelayed(stop, MAX_WAIT_MS)
+        // Frame yang sudah ditahan bisa dipakai langsung.
+        if (CcProjection.grab(service) { deliver(it, my, strength) }) return
         // Tunggu satu dua frame supaya panel benar-benar sudah tidak tergambar.
         main.postDelayed({ shoot(service, my, strength) }, FRAME_MS)
     }
@@ -72,6 +133,7 @@ object CcOneShot {
         CcProjection.cancel()
         timeout?.let { main.removeCallbacks(it) }
         timeout = null
+        resumeSoon()
     }
 
     // Satu frame dari sesi MediaProjection; tanpa sesi itu latar memakai wallpaper.
@@ -83,22 +145,19 @@ object CcOneShot {
         pending = false
     }
 
-    /** Dipanggil di thread kerja. Latar buram dan kaca tombol tampil bersamaan, jadi warnanya tidak berganti. */
+    /** Dipanggil di thread kerja. Latar buram tampil dulu, kaca tombol menyusul. */
     private fun deliver(soft: Bitmap?, my: Int, strength: Float) {
+        // Frame sudah didapat: batas waktu hanya untuk menunggu frame, bukan proses blur.
+        main.post { if (my == session && pending) timeout?.let { main.removeCallbacks(it) } }
         val blurred = soft?.let { runCatching { blur(it, strength) }.getOrNull() }
-        val source = soft?.let {
-            runCatching {
-                WallpaperBlur.fromScreenshot(it, WallpaperBlur.CC_BODY_RADIUS).also { g ->
-                    prepareLiquid(g, android.content.res.Resources.getSystem().displayMetrics.density)
-                }
-            }.getOrNull()
-        }
         main.post {
             if (my != session || !pending) return@post
             image = blurred
-            glass = source
             pending = false
         }
+        val source = soft?.let { glassOf(it) }
+        // image == null berarti sesi ini sudah jatuh ke wallpaper.
+        main.post { if (my == session && image != null) glass = source }
     }
 
     private fun blur(soft: Bitmap, strength: Float): ImageBitmap {

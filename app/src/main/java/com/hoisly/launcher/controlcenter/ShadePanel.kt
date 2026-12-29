@@ -605,9 +605,12 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 val o = controller.openProgress(controller.expansion.value.coerceIn(0f, 1f))
                                 val eased = 1f - (1f - o) * (1f - o) * (1f - o)
                                 alpha = frac(o, 0f, 0.2f)
-                                translationY = -(1f - eased) * 56f * pxPerU + ccPrefs.offsetY * pxPerU
+                                // Geser sama dengan panel tombol.
+                                translationY = -(1f - eased) * 36f * pxPerU - 7f * pxPerU * (1f - eased) + ccPrefs.offsetY * pxPerU
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
-                            },
+                            }
+                            // Mantul yang sama dengan tombol-tombol.
+                            .ccStagger({ if (controller.wantsOpenState.value) controller.entrance.value else 1f }, 27f),
                     )
                     // Location pill: above the status row, under the island; main page only, hidden while editing.
                     if (page == 0 && !CcCustom.editing) {
@@ -618,7 +621,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     val o = controller.openProgress(controller.expansion.value.coerceIn(0f, 1f))
                                     alpha = frac(o, 0.5f, 1f)
                                     translationY = ccPrefs.offsetY * pxPerU
-                                },
+                                }
+                                .ccStagger({ if (controller.wantsOpenState.value) controller.entrance.value else 1f }, 0f),
                         )
                     }
                 }

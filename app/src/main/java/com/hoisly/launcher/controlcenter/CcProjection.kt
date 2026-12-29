@@ -21,7 +21,6 @@ import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
-import android.os.IBinder
 import android.os.Looper
 import android.os.Process
 import android.view.WindowManager
@@ -34,7 +33,81 @@ import rikka.shizuku.Shizuku
 object CcProjection {
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
-    private var reader: ImageReader? = null
+    @Volatile private var reader: ImageReader? = null
+
+    // Mode tanpa jeda: frame terakhir ditahan selama CC tertutup. Hanya disentuh di thread capture.
+    private var held: android.media.Image? = null
+    private var scheduled = false
+    private var appContext: Context? = null
+    @Volatile var frameSeq = 0L
+        private set
+    @Volatile private var hasFrame = false
+    val streaming: Boolean get() = reader != null && hasFrame
+    private const val PREWARM_MS = 500L
+
+    fun zeroDelay(context: Context): Boolean =
+        context.getSharedPreferences("cc_capture", Context.MODE_PRIVATE).getBoolean("zero_delay", true)
+
+    fun setZeroDelay(context: Context, value: Boolean) {
+        context.getSharedPreferences("cc_capture", Context.MODE_PRIVATE).edit().putBoolean("zero_delay", value).apply()
+        appContext = context.applicationContext
+        if (value) resume() else { detach(); CcOneShot.clearCache() }
+    }
+
+    private fun screen(context: Context) = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+
+    private fun copy(image: android.media.Image): Bitmap {
+        val plane = image.planes[0]
+        plane.buffer.rewind()
+        val padded = Bitmap.createBitmap(plane.rowStride / plane.pixelStride, image.height, Bitmap.Config.ARGB_8888)
+        padded.copyPixelsFromBuffer(plane.buffer)
+        return Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
+    }
+
+    private val prewarm = object : Runnable {
+        override fun run() {
+            if (CcOneShot.busy) { worker.postDelayed(this, PREWARM_MS); return }
+            scheduled = false
+            val image = held ?: return
+            val bitmap = runCatching { copy(image) }.getOrNull() ?: return
+            appContext?.let { CcOneShot.prepare(it, bitmap, frameSeq) }
+        }
+    }
+
+    /** Alirkan layar selama CC tertutup. Dipanggil di main thread. */
+    fun resume() {
+        val context = appContext ?: return
+        val d = display ?: return
+        if (reader != null || !zeroDelay(context)) return
+        runCatching {
+            val bounds = screen(context)
+            val r = ImageReader.newInstance(bounds.width(), bounds.height(), PixelFormat.RGBA_8888, 3)
+            reader = r
+            r.setOnImageAvailableListener({ source ->
+                if (reader !== r) return@setOnImageAvailableListener
+                val next = runCatching { source.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
+                held?.close()
+                held = next
+                frameSeq++
+                hasFrame = true
+                if (!scheduled) { scheduled = true; worker.postDelayed(prewarm, PREWARM_MS) }
+            }, worker)
+            d.resize(bounds.width(), bounds.height(), context.resources.displayMetrics.densityDpi)
+            d.setSurface(r.surface)
+        }.onFailure { detach() }
+    }
+
+    fun pause() = detach()
+
+    /** Ambil frame yang sudah ditahan tanpa menunggu capture baru, lalu jeda aliran. */
+    fun grab(context: Context, done: (Bitmap?) -> Unit): Boolean {
+        val r = reader ?: return false
+        val bounds = screen(context)
+        if (!hasFrame || r.width != bounds.width() || r.height != bounds.height()) return false
+        worker.post { done(held?.let { runCatching { copy(it) }.getOrNull() }) }
+        detach() // penutupan diantre setelah penyalinan di atas
+        return true
+    }
     private val main = Handler(Looper.getMainLooper())
     private val thread by lazy { HandlerThread("hoisly-cc-capture").apply { start() } }
     private val worker by lazy { Handler(thread.looper) }
@@ -42,6 +115,21 @@ object CcProjection {
     private var asked = false
 
     val ready: Boolean get() = display != null
+
+    private var watching = false
+
+    /** Siapkan sesi begitu Shizuku tersambung atau diizinkan, tanpa menunggu jeda tetap. */
+    fun watch(context: Context) {
+        if (watching) return
+        watching = true
+        val app = context.applicationContext
+        runCatching {
+            Shizuku.addBinderReceivedListenerSticky({ main.post { ensure(app) } }, main)
+            Shizuku.addRequestPermissionResultListener({ _, result ->
+                if (result == PackageManager.PERMISSION_GRANTED) main.post { starting = false; ensure(app) }
+            }, main)
+        }
+    }
 
     /** Sesi diambil alih aplikasi lain (mis. perekam layar): jangan direbut lagi sampai HP dikunci dan dibuka. */
     @Volatile var yielded = false
@@ -69,7 +157,7 @@ object CcProjection {
         if (ready || starting || yielded) return
         if (context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
         starting = true
-        main.postDelayed({ starting = false }, 8000L)
+        main.postDelayed({ starting = false }, 2500L)
         val app = context.applicationContext
         worker.post {
             if (!allowed(app)) grant(app)
@@ -93,7 +181,7 @@ object CcProjection {
                 if (projection !== p) return
                 yielded = !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
                 release()
-                context.stopService(Intent(context, CcProjectionService::class.java))
+                ShadeService.running?.stopForeground(Service.STOP_FOREGROUND_REMOVE)
             }
         }, main)
         val bounds = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
@@ -103,9 +191,12 @@ object CcProjection {
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, null, null, null,
         )
         starting = false
+        appContext = context.applicationContext
+        CcOneShot.resumeSoon()
     }
 
     internal fun release() {
+        CcOneShot.clearCache()
         detach()
         runCatching { display?.release() }
         display = null
@@ -117,8 +208,17 @@ object CcProjection {
 
     private fun detach() {
         runCatching { display?.setSurface(null) }
-        runCatching { reader?.close() }
+        val old = reader ?: return
         reader = null
+        hasFrame = false
+        // Ditutup di thread capture: menutup dari main saat frame sedang disalin bisa crash native.
+        worker.post {
+            worker.removeCallbacks(prewarm)
+            scheduled = false
+            runCatching { held?.close() }
+            held = null
+            runCatching { old.close() }
+        }
     }
 
     /** Satu frame layar, dipanggil di main thread. [done] jalan di thread capture. */
@@ -170,38 +270,28 @@ class CcProjectionActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) return
-        startActivityForResult(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent(), 1)
+        val manager = getSystemService(MediaProjectionManager::class.java)
+        // Android 14+: paksa seluruh layar, bukan "satu aplikasi".
+        val intent = if (android.os.Build.VERSION.SDK_INT >= 34) {
+            manager.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
+        } else manager.createScreenCaptureIntent()
+        startActivityForResult(intent, 1)
     }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (resultCode == RESULT_OK && data != null) {
-            startForegroundService(Intent(this, CcProjectionService::class.java).putExtra("code", resultCode).putExtra("data", data))
+            ShadeService.running?.let { service ->
+                runCatching {
+                    CcProjection.foreground(service)
+                    CcProjection.release()
+                    CcProjection.attach(service, resultCode, data)
+                }.onFailure {
+                    com.hoisly.launcher.CrashLog.note(it)
+                    service.stopForeground(Service.STOP_FOREGROUND_REMOVE)
+                }
+            }
         }
         finish()
-    }
-}
-
-class CcProjectionService : Service() {
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        @Suppress("DEPRECATION")
-        val data = intent?.getParcelableExtra<Intent>("data")
-        if (data == null) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        runCatching {
-            CcProjection.foreground(this)
-            CcProjection.release()
-            CcProjection.attach(this, intent.getIntExtra("code", 0), data)
-        }.onFailure { stopSelf() }
-        return START_NOT_STICKY
-    }
-
-    override fun onDestroy() {
-        CcProjection.release()
-        super.onDestroy()
     }
 }

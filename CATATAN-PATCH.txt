@@ -1,3 +1,10 @@
+PATCH v217: baris status dan pil privasi ikut mantul bersama tombol CC. Belum di-build/dites.
+PATCH v216: tarikan pendek / diputus sistem di tepi atas tetap membuka CC. Belum di-build/dites.
+PATCH v215: usapan dari tepi bezel tidak langsung diabaikan; perintah blokir panel dicoba ulang bila gagal. Belum di-build/dites.
+PATCH v214: Mode tanpa jeda (rekam saat CC tertutup, blur disiapkan duluan) + saklar di setelan. Belum di-build/dites.
+PATCH v213: ImageReader ditutup di thread capture (dugaan crash), MediaProjection dipegang IslandService. Belum di-build/dites.
+PATCH v212: sesi capture disiapkan begitu Shizuku tersambung/diizinkan; jeda setelah buka kunci 250 ms. Belum di-build/dites.
+PATCH v211: frame MediaProjection tidak lagi dibuang karena blur lambat (batas tunggu frame 500 ms), capture seluruh layar di Android 14+. Belum di-build/dites.
 PATCH v210: ikon pesawat Hiosly 2 + nama SIM di status bar CC, halaman musik diturunkan. Belum di-build/dites.
 PATCH v209: kapsul gendut di tengah (bentuk + garis kaca). Belum di-build/dites.
 PATCH v208: bentuk kapsul = pil bundar biasa, sama dengan garis kaca. Belum di-build/dites.

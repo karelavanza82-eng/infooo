@@ -138,7 +138,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                     statusBarRevealed = false
                     runCatching { com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false) }
                 }
-                if (i.action == Intent.ACTION_USER_PRESENT) mainHandler.postDelayed({ CcProjection.yielded = false; CcProjection.ensure(this@ShadeService) }, 1200L)
+                if (i.action == Intent.ACTION_USER_PRESENT) mainHandler.postDelayed({ CcProjection.yielded = false; CcProjection.ensure(this@ShadeService) }, 250L)
                 if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) {
                     // Waking up: wallpaper reads can fail for a moment on some ROMs, which left the shade's blur / liquid glass reset
                     // or missing until the process restarted. Prepare it again (cheap when it is already there), a few tries, growing wait.
@@ -168,7 +168,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         A11yKeeper.ensure(this)
         running = this
         // Tunggu Shizuku tersambung. Tidak perlu bila blur live sistem aktif.
-        mainHandler.postDelayed({ CcProjection.ensure(this@ShadeService) }, 3000L)
+        CcProjection.watch(this)
+        mainHandler.postDelayed({ CcProjection.ensure(this@ShadeService) }, 1500L) // cadangan tanpa Shizuku
         scope.launch { PowerAssist.apply(this@ShadeService) }
         assistive = AssistiveTouch(this).also { it.start() }
         com.hoisly.launcher.ui.icon.LabelColor.load(this)
@@ -405,6 +406,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         try { wm.removeCrossWindowBlurEnabledListener(blurListener) } catch (_: Throwable) {}
         try { wm.removeView(ccSwipe) } catch (_: Exception) {}
         runCatching { getSystemService(android.hardware.display.DisplayManager::class.java)?.unregisterDisplayListener(rotationListener) }
+        CcProjection.release()
         running = null
         com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false)
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
@@ -1692,8 +1694,13 @@ open class ShadeService : AccessibilityService(), TileHost {
             if (claimed) {
                 var v = 0f
                 if (t != null) { t.computeCurrentVelocity(1000); v = t.yVelocity }
-                controller.settle(if (canceled) 0f else v * CC_PULL_GAIN, maxStage())
-            } else if (!canceled) {
+                // Usapan dari tepi bezel pendek atau diputus sistem: kalau sudah ditarik ke bawah, tetap buka.
+                val pulled = lastY - downY
+                if (pulled > 16f * resources.displayMetrics.density && (canceled || v > -600f)) controller.open(maxStage())
+                else controller.settle(if (canceled) 0f else v * CC_PULL_GAIN, maxStage())
+            } else if (canceled) {
+                CcOneShot.end()
+            } else {
                 CcOneShot.end() // bukan tarikan: buang gambarnya
                 val moved = kotlin.math.hypot(e.rawX - downX, e.rawY - downY)
                 if (!ignored && moved <= slop && pointInsideHandle(downX, downY)) onHandleTap()
@@ -1729,7 +1736,10 @@ open class ShadeService : AccessibilityService(), TileHost {
                                 claimed = true
                                 ccGestureActive = true
                                 lastY = downY
-                            } else if (dy < 0f || kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2f) ignored = true
+                            } else if (dy < -slop * 4f || (kotlin.math.abs(dx) > slop * 4f && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2f)) {
+                                // Di tepi bezel titik sentuh sering goyang dulu: jangan langsung menyerah.
+                                ignored = true
+                            }
                         }
                         if (claimed) {
                             controller.dragBy((e.rawY - lastY) * CC_PULL_GAIN, maxStage())

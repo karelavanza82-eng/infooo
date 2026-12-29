@@ -51,9 +51,12 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
         item {
             SectionHeader("Latar belakang")
             SettingsCard {
-                Text(
-                    "Blur real-time: AKTIF \u2713 (dari Hoisly)",
-                    modifier = Modifier.padding(16.dp),
+                var zeroDelay by remember { androidx.compose.runtime.mutableStateOf(CcProjection.zeroDelay(context)) }
+                SwitchRow(
+                    title = "Mode tanpa jeda",
+                    description = "Layar direkam selama Control Center tertutup supaya blur siap saat diusap. Lebih boros baterai.",
+                    checked = zeroDelay,
+                    onCheckedChange = { v -> zeroDelay = v; CcProjection.setZeroDelay(context, v) },
                 )
             }
             SectionFooter("Blur digambar langsung oleh Hoisly dari layar di belakang Control Center, jadi tidak perlu mengubah Opsi Pengembang atau Hemat Baterai. Atur kekuatannya di \"Kekuatan blur\" (0\u2013100%).")

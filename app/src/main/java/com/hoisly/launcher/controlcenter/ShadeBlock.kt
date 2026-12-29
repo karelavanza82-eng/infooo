@@ -21,7 +21,7 @@ object ShadeBlock {
     }
 
     fun set(value: Boolean, cleanBarActive: Boolean) {
-        if (value == block && cleanBarActive == cleanBar && sent != null) return
+        if (value == block && cleanBarActive == cleanBar && sent == command()) return
         block = value
         cleanBar = cleanBarActive
         worker.execute {

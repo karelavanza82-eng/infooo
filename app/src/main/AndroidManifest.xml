@@ -93,7 +93,7 @@
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
-        <service android:name="com.akira.island.service.IslandService" android:exported="true" android:label="@string/a11y_label" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+        <service android:name="com.akira.island.service.IslandService" android:foregroundServiceType="mediaProjection" android:exported="true" android:label="@string/a11y_label" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
@@ -142,7 +142,6 @@
         <activity android:name="com.hoisly.launcher.controlcenter.ScreenRecordActivity" android:excludeFromRecents="true" android:exported="false" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service android:name="com.hoisly.launcher.controlcenter.ScreenRecordService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />
             <activity android:name="com.hoisly.launcher.controlcenter.CcProjectionActivity" android:excludeFromRecents="true" android:exported="false" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-        <service android:name="com.hoisly.launcher.controlcenter.CcProjectionService" android:exported="false" android:foregroundServiceType="mediaProjection" />
     </application>
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
