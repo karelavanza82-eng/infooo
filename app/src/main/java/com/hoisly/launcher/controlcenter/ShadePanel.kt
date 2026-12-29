@@ -286,10 +286,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val wallpaper by androidx.compose.runtime.produceState(CcWallpaperCache.entry, wallpaperVersion) {
         value = CcWallpaperCache.load(ctx, wallpaperVersion)
     }
-    val staticSource = wallpaper?.source
     val windowBlur by ShadeBackdrop.windowBlur.collectAsState()
     // Latar dibiarkan tajam; hanya isi kaca yang diburamkan.
-    val blurredBackdrop = if (windowBlur || CcOneShot.pending || CcOneShot.processing) null else CcOneShot.image ?: wallpaper?.full
+    val blurredBackdrop = if (windowBlur || CcOneShot.pending) null else CcOneShot.image ?: wallpaper?.full
     // Kaca timbul Vitro: khusus CC, tidak mengikuti/mengubah mode kaca Hoisly. Butuh Android 13+.
     // Vitro hanya bisa membiaskan gambar milik Hoisly sendiri; dengan blur bawaan latarnya kosong (tile jadi hitam).
     val vitroOn = false // Control Center memakai Liquid Glass Hoisly
@@ -313,7 +312,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val frostedWallpaper: GlassSource? = null
     // Tile glass (frosted inside + reflection) comes from the ONE picture of the real screen taken before opening, never from the
     // wallpaper, and it is not swapped while the panel is open. No picture yet = plain see-through tiles.
-    val glassSource: GlassSource? = if (windowBlur) null else CcOneShot.glass ?: staticSource
+    val glassSource: GlassSource? = if (windowBlur || CcOneShot.pending) null else CcOneShot.glass
 
     // Selama screenshot diambil, panel tidak digambar supaya tidak ikut terfoto.
     // Screenshot butuh waktu: setelah jadi, CC menyusul posisi jari secara halus (tidak meloncat).
@@ -608,7 +607,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     if (page == 0 && !CcCustom.editing) {
                         LocationPillChip(
                             shown = { controller.expansion.value > 0.01f },
-                            modifier = Modifier.align(Alignment.TopCenter).offset(y = 37.u)
+                            modifier = Modifier.align(Alignment.TopCenter).offset(y = 27.u + (statusBarDp / 2f).dp - 42.u)
                                 .graphicsLayer {
                                     val o = controller.openProgress(controller.expansion.value.coerceIn(0f, 1f))
                                     alpha = frac(o, 0.5f, 1f)

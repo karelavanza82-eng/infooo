@@ -34,9 +34,6 @@ object CcOneShot {
     var pending by mutableStateOf(false)
         private set
 
-    /** Frame sudah didapat, gambar buramnya masih diolah. */
-    var processing by mutableStateOf(false)
-        private set
     private var startedAt = 0L
 
     private const val MAX_WAIT_MS = 1500L
@@ -53,7 +50,6 @@ object CcOneShot {
         // Frame yang baru diambil saat jari menyentuh dipakai lagi saat usapan mulai.
         if (pending || (active && android.os.SystemClock.uptimeMillis() - startedAt < 400L)) return
         startedAt = android.os.SystemClock.uptimeMillis()
-        processing = false
         timeout?.let { main.removeCallbacks(it) }
         val my = ++session
         active = true
@@ -75,10 +71,9 @@ object CcOneShot {
         session++
         active = false
         pending = false
-        processing = false
         image = null
-        CcProjection.cancel()
         glass = null
+        CcProjection.cancel()
         timeout?.let { main.removeCallbacks(it) }
         timeout = null
     }
@@ -86,31 +81,27 @@ object CcOneShot {
     // Screenshot lewat Shizuku (screencap mentah): tanpa aksesibilitas dan tanpa sesi rekam layar.
     private fun shoot(service: AccessibilityService, my: Int, strength: Float) {
         if (my != session || !pending) return
-        // Cara utama (seperti Mega Glass): satu frame dari sesi MediaProjection yang sudah siap.
+        // Sesi siap (izin diam-diam lewat Shizuku): satu frame hampir seketika. screencap hanya cadangan.
         if (CcProjection.ready && CcProjection.capture(service) { deliver(it, my, strength) }) return
         worker.execute { deliver(runCatching { screencap() }.getOrNull(), my, strength) }
     }
 
-    /** Dipanggil di thread kerja. Tombol langsung tampil, blur latar menyusul, kaca tombol paling akhir. */
+    /** Dipanggil di thread kerja. Latar buram dan kaca tombol tampil bersamaan, jadi warnanya tidak berganti. */
     private fun deliver(soft: Bitmap?, my: Int, strength: Float) {
+        val blurred = soft?.let { runCatching { blur(it, strength) }.getOrNull() }
+        val source = soft?.let {
+            runCatching {
+                WallpaperBlur.fromScreenshot(it, WallpaperBlur.CC_BODY_RADIUS).also { g ->
+                    prepareLiquid(g, android.content.res.Resources.getSystem().displayMetrics.density)
+                }
+            }.getOrNull()
+        }
         main.post {
             if (my != session || !pending) return@post
-            processing = soft != null
+            image = blurred
+            glass = source
             pending = false
         }
-        if (soft == null) return
-        val blurred = runCatching { blur(soft, strength) }.getOrNull()
-        main.post {
-            if (my != session) return@post
-            image = blurred
-            processing = false
-        }
-        val source = runCatching {
-            WallpaperBlur.fromScreenshot(soft, WallpaperBlur.CC_BODY_RADIUS).also {
-                prepareLiquid(it, android.content.res.Resources.getSystem().displayMetrics.density)
-            }
-        }.getOrNull()
-        main.post { if (my == session) glass = source }
     }
 
     private fun screencap(): Bitmap? {
@@ -138,7 +129,7 @@ object CcOneShot {
     private fun blur(soft: Bitmap, strength: Float): ImageBitmap {
         val small = Bitmap.createScaledBitmap(soft, (soft.width / 6).coerceAtLeast(1), (soft.height / 6).coerceAtLeast(1), true)
         val density = android.content.res.Resources.getSystem().displayMetrics.density
-        val radius = (72f * strength.coerceIn(0f, 1f) * density / 6).toInt().coerceIn(1, 60)
+        val radius = (36f * strength.coerceIn(0f, 1f) * density / 6).toInt().coerceIn(1, 60)
         val blurred = WallpaperBlur.blurCopy(small, radius)
         val out = Bitmap.createBitmap(blurred.width, blurred.height, Bitmap.Config.ARGB_8888)
         val paint = Paint().apply {

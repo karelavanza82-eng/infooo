@@ -37,7 +37,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** --lg-blur tema gelap. */
-private const val LG_BLUR_DP = 22f
+private const val LG_BLUR_DP = 24f
 
 /** --lg-fill dan --lg-fill-pressed tema gelap; putih pekat untuk tile aktif. */
 internal val LgFill = Color(red = 44, green = 44, blue = 48, alpha = 128)
@@ -114,20 +114,13 @@ half4 main(float2 p) {
     col = mix(float3(gray), col, 1.35);
     col = mix(col, fill.rgb, fill.a * 0.75);
 
-    // Warna di luar tepi ikut dipantulkan ke garis kaca.
-    float3 around = float3(backdrop.eval(p + n * 10.0 * dp).rgb);
-    float3 shine = mix(float3(1.0), around, 0.35);
 
-    float lit = smoothstep(0.25, 0.95, abs(dot(n, float2(0.35, 0.94))));
-    float side = smoothstep(0.55, 0.95, abs(n.x));
-    float line = 1.0 - smoothstep(0.5 * dp, 1.2 * dp, inside);
-    float glow = 1.0 - clamp(inside / (6.0 * dp), 0.0, 1.0);
-
-    col = mix(col, shine, glow * glow * lit * 0.10);
-    // Garis hitam tipis di sisi kiri dan kanan.
-    col = mix(col, float3(0.04), line * side * 0.22);
-    col = mix(col, shine, line * lit * 0.55);
-    col = mix(col, shine, line * (1.0 - lit) * (1.0 - side) * 0.22);
+    // Garis tepi tajam tanpa pendar: putih di atas dan bawah, hitam di sisi kiri dan kanan.
+    float lit = smoothstep(0.35, 0.9, abs(n.y));
+    float side = smoothstep(0.7, 0.98, abs(n.x));
+    float line = 1.0 - smoothstep(0.5 * dp, 0.9 * dp, inside);
+    col = mix(col, float3(1.0), line * lit * 0.85);
+    col = mix(col, float3(0.0), line * side * 0.38);
 
     return half4(half3(clamp(col, 0.0, 1.0)), 1.0);
 }

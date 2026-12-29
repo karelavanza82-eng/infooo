@@ -183,7 +183,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         val unit = dm.density * (dm.widthPixels / dm.density / 360f)
         controller = ShadeController(
             scope,
-            openDistance = 150f * unit,
+            openDistance = 260f * unit,
             expandDistance = 220f * unit,
             flingVelocity = 250f * dm.density,
             onShownChange = ::setShadeShown,
@@ -1689,6 +1689,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                 if (t != null) { t.computeCurrentVelocity(1000); v = t.yVelocity }
                 controller.settle(if (canceled) 0f else v * CC_PULL_GAIN, maxStage())
             } else if (!canceled) {
+                CcOneShot.end() // bukan tarikan: buang gambarnya
                 val moved = kotlin.math.hypot(e.rawX - downX, e.rawY - downY)
                 if (!ignored && moved <= slop && pointInsideHandle(downX, downY)) onHandleTap()
                 else replayIntoApp(downX, downY, e.rawX, e.rawY, e.eventTime - e.downTime)
@@ -1709,6 +1710,8 @@ open class ShadeService : AccessibilityService(), TileHost {
                     claimed = false; ignored = false
                     tracker?.recycle()
                     tracker = VelocityTracker.obtain().also { it.addMovement(e) }
+                    // Ambil gambar begitu jari menyentuh, jadi sudah siap saat usapan mulai.
+                    startOneShot()
                 }
                 MotionEvent.ACTION_MOVE -> {
                     tracker?.addMovement(e)
