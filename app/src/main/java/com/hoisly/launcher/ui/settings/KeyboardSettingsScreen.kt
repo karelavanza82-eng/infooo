@@ -104,7 +104,7 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                     if (source == EmojiFontStore.SOURCE_CUSTOM) choose(EmojiFontStore.SOURCE_BUILTIN) else EmojiTextView.reset()
                     message = "Font saya dihapus."
                 }
-                message?.let { Text(it, color = Color.White.copy(alpha = 0.82f), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp)) }
+                message?.let { Text(it, color = Color(0xFF1C1C1E).copy(alpha = 0.82f), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp)) }
             }
         }
     }
@@ -125,8 +125,8 @@ private fun EmojiSourceRow(selected: Boolean, title: String, subtitle: String, o
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = Color.White.copy(alpha = 0.68f), fontSize = 12.sp)
+            Text(title, color = Color(0xFF1C1C1E), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = Color(0xFF1C1C1E).copy(alpha = 0.68f), fontSize = 12.sp)
         }
     }
 }
@@ -140,6 +140,6 @@ internal fun GlassPillButton(text: String, enabled: Boolean = true, strong: Bool
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = Color.White.copy(alpha = if (enabled) 1f else 0.5f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = Color(0xFF1C1C1E).copy(alpha = if (enabled) 1f else 0.5f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
 }

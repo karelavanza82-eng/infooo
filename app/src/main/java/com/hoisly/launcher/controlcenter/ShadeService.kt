@@ -180,9 +180,9 @@ open class ShadeService : AccessibilityService(), TileHost {
         val unit = dm.density * (dm.widthPixels / dm.density / 360f)
         controller = ShadeController(
             scope,
-            openDistance = 150f * unit,
+            openDistance = 300f * unit,
             expandDistance = 220f * unit,
-            flingVelocity = 250f * dm.density,
+            flingVelocity = 700f * dm.density,
             onShownChange = ::setShadeShown,
         )
 
@@ -342,13 +342,12 @@ open class ShadeService : AccessibilityService(), TileHost {
     private var openedAt = 0L
     /** Covers the dismiss loop in takeOverFromSystemShade, which runs for about 1.5 s. */
     private val REFOCUS_GRACE_MS = 1600L
-    private val BLUR_STEPS = 24
     /** Strongest system window blur (slider at 100%) used for the real-time backdrop. */
     private val WINDOW_BLUR_MAX_DP = 60f
     /** The strips are usable again once a closing panel is below this expansion (no waiting for the spring to end). */
     private val STRIP_BACK_AT = 0.3f
     /** How far the Control Center follows a finger on its swipe strip (1 = pixel for pixel). */
-    private val CC_PULL_GAIN = 1.25f
+    private val CC_PULL_GAIN = 1f
 
     override fun onInterrupt() {}
 
@@ -573,8 +572,10 @@ open class ShadeService : AccessibilityService(), TileHost {
         val gap = blurEnabled && prefs.backgroundMode != 0 && prefs.blurIntensity > 0f
         if (ShadeBackdrop.windowBlur.value != gap) ShadeBackdrop.windowBlur.value = gap
         val target = if (gap) {
-            val steps = (expansion / 0.4f).coerceIn(0f, 1f) * BLUR_STEPS
-            (WINDOW_BLUR_MAX_DP * prefs.blurIntensity * resources.displayMetrics.density * (steps.roundToInt().toFloat() / BLUR_STEPS)).roundToInt()
+            // Ikut tarikan jari, tapi hanya 6 tahap supaya window tidak terlalu sering di-layout ulang.
+            val on = expansion > 0.01f && (controller.wantsOpen || expansion > STRIP_BACK_AT)
+            val step = kotlin.math.ceil((expansion / 0.6f).coerceIn(0f, 1f) * 6f) / 6f
+            if (on) (WINDOW_BLUR_MAX_DP * prefs.blurIntensity * resources.displayMetrics.density * step).roundToInt() else 0
         } else 0
         // Also re-sync when the real panel window is out of step (it only follows the shade while the shade is visible).
         val panelOut = ::panelParams.isInitialized && ::shadeRoot.isInitialized && shadeRoot.visibility == View.VISIBLE && panelParams.blurBehindRadius != target

@@ -9,13 +9,13 @@ import io.github.neoruaa.glasmio.core.LocalGlassAppearance
 import io.github.neoruaa.glasmio.core.glasmioColorScheme
 import io.github.neoruaa.glasmio.core.glasmioTypography
 
-/** Glasmio's dark iOS theme, tinted with the launcher's accent. Every settings screen sits inside it. */
+/** Glasmio's light iOS theme, tinted with the launcher's accent. Every settings screen sits inside it. */
 @Composable
 fun GlasmioSettingsTheme(content: @Composable () -> Unit) {
     val accent = LocalAccent.current.primary
-    val scheme = remember(accent) { glasmioColorScheme(isDark = true, accent = accent) }
+    val scheme = remember(accent) { glasmioColorScheme(isDark = false, accent = accent) }
     GlasmioTheme(
-        isDark = true,
+        isDark = false,
         colorScheme = scheme,
         // v139: Settings text uses the Hoisly font (SF UI Text Bold), not the phone's system font.
         typography = glasmioTypography(com.hoisly.launcher.ui.theme.HoislyFonts.Body),

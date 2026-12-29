@@ -1,0 +1,10 @@
+Hoisly v12
+- Patch v3 (ukuran widget) sudah digabung.
+- Tahan ikon > Edit ukuran ikon > tarik sudut (1x1, 1x2, 2x1, 2x2). Ikon dock tidak bisa.
+- Tema > Bobot Liquid Glass: Ringan / Sedang / Berat.
+- Sedang = 60% slider, Berat = pembiasan+blur penuh, Ringan = tanpa shader.
+- BELUM dikompilasi.
+- Pengaturan: 4 tab dihapus, satu daftar vertikal, pencarian selalu di bawah.
+- Pengaturan pakai tema terang.
+- Halaman Kaca: preview bunga, 1 slider + Frosted; sakelar hijau; slider kaca.
+- Slider & sakelar diganti model Aurora (LiquidSlider/LiquidToggle, Kyant0 backdrop, Apache 2.0). compose-bom keyboard dinaikkan. BELUM dikompilasi.

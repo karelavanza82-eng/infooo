@@ -343,24 +343,9 @@ object ShadeBackdrop {
     @Volatile var liveActive = false
         private set
     private var liveService: AccessibilityService? = null
-    private val liveTick = object : Runnable {
-        override fun run() {
-            val svc = liveService ?: return
-            if (!liveActive) return
-            // Saat panel masih bergerak (swipe/animasi) jangan ambil gambar baru: itu sumber patah-patah.
-            val e = shadeExpansion()
-            val resting = e > 0.5f && kotlin.math.abs(e - Math.round(e)) < 0.02f
-            if (resting) capture(svc, retriesLeft = 0)
-            main.postDelayed(this, LIVE_INTERVAL_MS)
-        }
-    }
-
     /**
-     * Real-time backdrop. While the shade is on screen the app behind it is captured again and again
-     * (Android 14+ can capture ONE window, so the shade itself never ends up in the picture), and the
-     * panel cross-fades to every new picture. Opening TikTok, switching apps, scrolling: the backdrop follows.
-     * Older Androids cannot exclude the shade from a screenshot, so there the picture taken just before
-     * opening is used (with retries, see [sample]).
+     * Backdrop while the shade is on screen: ONE picture per opening, taken again only when another app comes to the
+     * front ([refreshNow]). No periodic re-capture: swapping pictures every 1.5 s was seen as delay and blinking.
      */
     fun startLive(service: AccessibilityService) {
         // Live capture needs Android 14+ (one WINDOW can be captured, so the shade never ends up in the picture).
@@ -374,15 +359,12 @@ object ShadeBackdrop {
         openStamp = SystemClock.uptimeMillis()
         prefetchTask?.let { main.removeCallbacks(it) }; prefetchTask = null
         showProvisional()
-        main.removeCallbacks(liveTick)
         capture(service, retriesLeft = PRE_OPEN_RETRIES)
-        main.postDelayed(liveTick, LIVE_INTERVAL_MS)
     }
 
     fun stopLive() {
         liveActive = false
         liveService = null
-        main.removeCallbacks(liveTick)
         pendingRetry?.let { main.removeCallbacks(it) }
         pendingRetry = null
     }
@@ -677,7 +659,7 @@ object ShadeBackdrop {
      * panel: no wallpaper, and no live picture swapping (that was what made the blur blink).
      */
     const val SCREENSHOTS_ENABLED = true
-    /** Continuous re-capture while the shade is open (Android 14+). Safe now: the panel layers new pictures over the old one, so nothing blinks. */
+    /** Capture while the shade is open (Android 14+). */
     const val LIVE_ENABLED = true
     const val LIGHT_ABOVE = 0.60f
     private const val STEP = 24
@@ -692,7 +674,6 @@ object ShadeBackdrop {
     /** An app change needs this long to settle (its open / close motion) before a picture of it can be trusted. */
     private const val FG_SETTLE_MS = 450L
     private const val REFRESH_DELAY_MS = 320L
-    private const val LIVE_INTERVAL_MS = 1500L
     /** A request that never answered is treated as dead after this long, so it can never block the next one. */
     private const val BUSY_TIMEOUT_MS = 450L
     /** Retries are 30 ms apart now, so the count must cover Android's ~333 ms screenshot gap. */

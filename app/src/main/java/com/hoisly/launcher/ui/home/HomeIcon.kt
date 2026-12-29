@@ -92,7 +92,8 @@ fun HomeIcon(
     // True begitu tahan-lama terpicu: angkat jari setelahnya tidak boleh membuka aplikasi.
     val held = remember { booleanArrayOf(false) }
     val launchSource = LocalLaunchSourceBounds.current
-    val tapAndLaunch = { e: HomeEntry, b: Rect ->
+    val tapAndLaunch = tap@{ e: HomeEntry, b: Rect ->
+        if (IconResize.key != null) { IconResize.key = null; return@tap }
         if (e is AppEntry) tappedBounds = b
         currentCallbacks.onTap(e, b)
     }
@@ -162,7 +163,7 @@ fun HomeIcon(
 
     Column(
         modifier
-            .width(slot.width)
+            .width(slot.width * ((entry as? AppEntry)?.iconSpan?.columns ?: 1))
             .trackWindowBounds(originHolder)
             .graphicsLayer {
                 val source = launchSource.value
@@ -197,6 +198,14 @@ fun HomeIcon(
             androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 700f),
             label = "ikon-tekan",
         )
+        var preview by remember { mutableStateOf<com.hoisly.launcher.data.Span?>(null) }
+        androidx.compose.foundation.layout.BoxWithConstraints(contentAlignment = Alignment.TopCenter) {
+        val own = (entry as? AppEntry)?.iconSpan ?: com.hoisly.launcher.data.Span.One
+        val shown = preview ?: own
+        val body = if (shown == com.hoisly.launcher.data.Span.One) null else widgetBodySize(
+            androidx.compose.ui.unit.DpSize(maxWidth / own.columns * shown.columns, maxHeight / own.rows * shown.rows),
+            shown, false, slot.iconSize, slot.showLabel,
+        )
         Box(
             Modifier.graphicsLayer { scaleX = pressScale.value; scaleY = pressScale.value },
             contentAlignment = Alignment.Center,
@@ -206,7 +215,8 @@ fun HomeIcon(
             // Edit mode hides badges, as on iOS: nothing sits next to the "−" button.
             val badge = if (editMode) IconBadge.Hidden else IconBadge.Shown
             when (entry) {
-                is AppEntry -> AppIconImage(entry.app, iconModifier, size = slot.iconSize, dimmed = pressed, badge = badge)
+                is AppEntry -> if (body == null) AppIconImage(entry.app, iconModifier, size = slot.iconSize, dimmed = pressed, badge = badge)
+                    else LargeAppTile(entry, body, slot, iconModifier, pressed, badge)
                 is FolderEntry -> FolderIcon(entry, iconModifier, size = slot.iconSize, highlighted = mergeTarget, badge = badge)
                 is PlaceholderEntry, is PageWidgetEntry -> Unit
             }
@@ -218,6 +228,11 @@ fun HomeIcon(
                         .offset(x = (-8).dp, y = (-8).dp),
                 )
             }
+            if (entry is AppEntry && IconResize.key == entry.id && !editMode) {
+                androidx.activity.compose.BackHandler { IconResize.key = null }
+                CornerHandles(entry.iconSpan, { boundsHolder.rect.size }, { preview = it }) { IconResize.apply(entry.id, it) }
+            }
+        }
         }
         if (slot.showLabel) {
             LabelSpacer(slot.labelGap)

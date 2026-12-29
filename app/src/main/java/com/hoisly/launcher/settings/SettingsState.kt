@@ -93,6 +93,7 @@ data class SettingsState(
     val glassEdge: Boolean = true,
     /** Frosted or Liquid glass; Liquid needs Android 13+ and falls back to Frosted elsewhere. */
     val glassMode: GlassMode = DEFAULT_GLASS_MODE,
+    val glassWeight: com.hoisly.launcher.ui.glass.GlassWeight = com.hoisly.launcher.ui.glass.GlassWeight.Sedang,
     /**
      * Performance mode: every feature stays on, but the costly effects (Liquid glass, tilt light,
      * bouncy springs, endless decorative loops) are switched off and glass is always Frosted.

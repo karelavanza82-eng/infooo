@@ -44,6 +44,8 @@ data class GlassStyle(
     val fallback: Color = Tokens.GlassFallback,
     /** 0 = sharp/clear body, 1 = maximum blurred body. Independent from tint opacity. */
     val blurStrength: Float = SettingsState.DEFAULT_GLASS_BLUR_STRENGTH,
+    /** Ringan: glass shine and rim painted over the frosted body, no shader. */
+    val gloss: Boolean = false,
     /** Multiplier of the edge highlight, 0..2. */
     val edgeStrength: Float = 1f,
     /** Kaca tebal premium: kilap hanya di dua sudut, bias warna tipis (ikon mode Clear). */
@@ -58,14 +60,18 @@ fun SettingsState.glassStyle(tintAlpha: Float = glassTint, refraction: Float = g
         tintAlpha = tintAlpha,
         edge = glassEdge,
         mode = effectiveGlassMode,
-        refraction = refraction,
-        blurStrength = glassBlurStrength,
-        edgeStrength = glassEdgeStrength,
+        gloss = !performanceMode && glassWeight == GlassWeight.Ringan,
+        refraction = weighted(refraction),
+        blurStrength = weighted(glassBlurStrength),
+        edgeStrength = if (glassWeight == GlassWeight.Berat) glassEdgeStrength * 1.4f else glassEdgeStrength,
     )
+
+/** The single glass slider stores lens and blur directly. */
+fun SettingsState.weighted(value: Float): Float = value
 
 /** Glass is always Frosted in Performance mode, whatever [SettingsState.glassMode] holds. */
 val SettingsState.effectiveGlassMode: GlassMode
-    get() = if (performanceMode) GlassMode.Frosted else glassMode
+    get() = if (performanceMode || glassWeight == GlassWeight.Ringan) GlassMode.Frosted else glassMode
 
 /** Direction of the light on Liquid glass; the default one never moves (light from the top). */
 val LocalGlassLight = staticCompositionLocalOf { GlassLight() }

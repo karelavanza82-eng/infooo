@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.menu
 
+import com.hoisly.launcher.ui.home.IconResize
 import com.hoisly.launcher.ui.shape.iosCorner
 import android.content.pm.ShortcutInfo
 import androidx.compose.animation.core.animateFloatAsState
@@ -78,7 +79,6 @@ import com.hoisly.launcher.data.WidgetStackEntry
 import androidx.compose.material.icons.outlined.Layers
 import com.hoisly.launcher.data.WidgetKind
 import com.hoisly.launcher.data.WidgetSize
-import com.hoisly.launcher.ui.widgets.WidgetSizeGlyph
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.foundation.layout.Arrangement
 import com.hoisly.launcher.ui.widgets.WidgetBody
@@ -165,7 +165,7 @@ fun ContextMenuOverlay(
         // Decide the side before measuring, because the item order depends on it.
         val estimatedHeightPx = with(density) {
             entries.size * Tokens.MenuItemHeight.roundToPx() + 2 * Tokens.MenuVerticalPadding.roundToPx() +
-                if (widget != null) SizeRowHeight.roundToPx() else 0
+                if (widget != null) Tokens.MenuItemHeight.roundToPx() else 0
         }
         val gapPx = with(density) { 12.dp.roundToPx() }
         val above = bounds.bottom + gapPx + estimatedHeightPx > screenHeightPx - bottomInsetPx
@@ -192,11 +192,12 @@ fun ContextMenuOverlay(
                 MenuCard(
                     entries = if (above) entries.asReversed() else entries,
                     repository = repository,
-                    header = widget?.takeIf { !settings.layoutLocked }?.let { w -> widgetActions.sizes(w).takeIf { it.size > 1 } }?.let { sizes ->
+                    header = if (current.entry is AppEntry && !current.inDock && !settings.layoutLocked) ({
+                        val key = current.entry.id
+                        MenuRow(MenuItem("Edit ukuran ikon", MenuIcon.Vector(Icons.Filled.Edit), onClick = { onDismiss(); IconResize.key = key }), repository)
+                    }) else widget?.takeIf { !settings.layoutLocked && widgetActions.sizes(it).size > 1 }?.let {
                         {
-                            WidgetSizeRow(widget, sizes, available = { widgetActions.isSizeAvailable(widget, it) }) { span ->
-                                widgetActions.resize(widget.id, span)
-                            }
+                            MenuRow(MenuItem("Ubah Ukuran", MenuIcon.Vector(Icons.Filled.Edit), onClick = onEditHome), repository)
                         }
                     },
                     modifier = Modifier.graphicsLayer {
@@ -250,9 +251,6 @@ internal fun MenuCard(
     }
 }
 
-/** Height of the widget size buttons row, with its padding. */
-private val SizeRowHeight = 50.dp
-
 /** What the widget menu can do. */
 interface WidgetMenuActions {
     fun resize(id: String, span: Span)
@@ -268,32 +266,6 @@ interface WidgetMenuActions {
     fun cycleTextColor(id: String)
     fun editColors(id: String)
     fun chooseCity(id: String)
-}
-
-/** One button per size; the current one is highlighted, unavailable ones are dimmed. */
-@Composable
-private fun WidgetSizeRow(widget: PageWidgetEntry, sizes: List<Span>, available: (Span) -> Boolean, onResize: (Span) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = if (sizes.size > 4) 4.dp else 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        // Up to seven sizes (short, long, wide, tall...): the buttons share the menu width instead of overflowing it.
-        sizes.forEach { size ->
-            val current = size == widget.span
-            val enabled = !current && available(size)
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(38.dp)
-                    .clip(iosCorner(12.dp))
-                    .background(if (current) Color.White.copy(alpha = 0.16f) else Color.Transparent)
-                    .clickable(enabled = enabled) { onResize(size) },
-                contentAlignment = Alignment.Center,
-            ) { WidgetSizeGlyph(size, if (current || enabled) Tokens.TextPrimary else Tokens.TextSecondary.copy(alpha = 0.3f)) }
-        }
-    }
 }
 
 @Composable

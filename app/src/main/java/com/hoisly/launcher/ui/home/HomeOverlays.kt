@@ -64,6 +64,7 @@ internal fun HomeOverlays(
     onAddAppWidget: (AppWidgetProviderInfo) -> Unit,
     onAddStack: (WidgetSize) -> Unit,
 ) {
+    IconResize.apply = vm::resizeApp
     val menu by vm.menu.collectAsStateWithLifecycle()
     val editMode by vm.editMode.collectAsStateWithLifecycle()
     val openFolder by vm.openFolder.collectAsStateWithLifecycle()

@@ -9,7 +9,7 @@ import io.github.neoruaa.glasmio.core.LocalGlassColors
 import io.github.neoruaa.glasmio.core.defaultGlassColors
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.emptyBackdrop
-import io.github.neoruaa.glasmio.ui.GlasmioSwitch
+import org.iosclone.keyboard.aurora.AuroraSwitch as GlasmioSwitch
 
 /**
  * The one on/off switch of the whole launcher: Glasmio's iOS 27 liquid-glass switch.
@@ -25,19 +25,5 @@ fun GlassSwitch(
     enabled: Boolean = true,
     onTintColor: Color = Color.Unspecified,
 ) {
-    val toggle = withToggleHaptic(onCheckedChange)
-    val colors = remember { defaultGlassColors(isDark = true) }
-    val backdrop = remember { emptyBackdrop() }
-    CompositionLocalProvider(
-        LocalGlassColors provides colors,
-        LocalGlassBackdrop provides backdrop,
-    ) {
-        GlasmioSwitch(
-            checked = checked,
-            onCheckedChange = toggle,
-            modifier = modifier,
-            enabled = enabled,
-            onTintColor = onTintColor,
-        )
-    }
+    org.iosclone.keyboard.aurora.AuroraSwitch(checked, withToggleHaptic(onCheckedChange), modifier, enabled)
 }

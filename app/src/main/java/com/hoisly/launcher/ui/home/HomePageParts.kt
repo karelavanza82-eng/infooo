@@ -144,7 +144,7 @@ internal fun PageContent(
                     onLongPress = {
                         if (!editMode && !isOnIcon(it) && onEnterEdit()) haptic.performHapticFeedback(Haptics.Lift)
                     },
-                    onTap = { if (editMode && !isOnIcon(it)) onExitEdit() },
+                    onTap = { if (!isOnIcon(it)) { IconResize.key = null; if (editMode) onExitEdit() } },
                 )
             }
             .homeSwipe(

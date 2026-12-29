@@ -33,7 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
+import org.iosclone.keyboard.aurora.AuroraSlider as Slider
 import com.hoisly.launcher.ui.settings.GlassSwitch
 import com.hoisly.launcher.ui.theme.Text
 import androidx.compose.runtime.Composable

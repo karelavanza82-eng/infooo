@@ -1,5 +1,8 @@
 package com.hoisly.launcher.ui.settings
 
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import com.hoisly.launcher.ui.shape.iosCorner
 import io.github.neoruaa.glasmio.icons.SfIcon
 import androidx.compose.ui.graphics.Color
@@ -118,13 +121,11 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
     val unfinished = finishSetupItems(actions.setupState()).size
     val entries = settingsSearchEntries(indo, context, navigate, SettingsStyle.Tile)
 
-    var tab by rememberSaveable { mutableIntStateOf(0) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by remember { mutableStateOf(TextFieldValue("")) }
-    val listStates = listOf(rememberLazyListState(), rememberLazyListState(), rememberLazyListState(), rememberLazyListState())
-    val navState = rememberGlasmioNavigationScrollState(listStates[tab])
+    val listState = rememberLazyListState()
     val backdrop = rememberLayerBackdrop()
-    val barInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + NavigationBarSurfaceHeight + 8.dp
+    val barInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + SearchPillHeight + 24.dp
 
     val activity = { cls: String -> context.startActivity(Intent().setClassName(context, cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     val go = { route: SettingsRoute -> navigate(route) }
@@ -140,13 +141,6 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
     val behaviorList = behaviorDests(indo, locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }, settings.hiddenApps.size, go)
     val infoList = infoDests(indo, go)
 
-    val tabs = listOf(
-        GlasmioTabItem(0, pick(indo, "Utama", "Main"), SfSymbol.Gearshape),
-        GlasmioTabItem(1, pick(indo, "Beranda", "Home"), if (tab == 1) SfSymbol.HouseFilled else SfSymbol.House),
-        GlasmioTabItem(2, pick(indo, "Tampilan", "Appearance"), SfSymbol.Sparkles),
-        GlasmioTabItem(3, pick(indo, "Lainnya", "More"), SfSymbol.Ellipsis),
-    )
-
     GlasmioFloatingSearch(
         active = searching,
         query = query,
@@ -160,60 +154,57 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
         results = { padding -> SearchResults(filterSettingsEntries(entries, query.text), query.text, indo, padding) { searching = false; query = TextFieldValue("") } },
     ) {
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().layerBackdrop(backdrop).nestedScroll(navState.nestedScrollConnection)) {
-                when (tab) {
-                    0 -> SettingsPage(stringResource(R.string.settings_title), null, listState = listStates[0], bottomPadding = barInset) {
-                        item {
-                            GlasmioGroupedList {
-                                GlasmioListRow(
-                                    title = stringResource(R.string.app_name),
-                                    subtitle = stringResource(if (actions.isDefaultHome) R.string.default_home_active else R.string.default_home_select),
-                                    leading = { AppLogo(size = 48.dp) },
-                                    onClick = actions::requestDefaultHome,
-                                    showTopSeparator = false,
-                                )
-                            }
-                            Spacer(Modifier.height(20.dp))
+            Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+                SettingsPage(stringResource(R.string.settings_title), null, listState = listState, bottomPadding = barInset) {
+                    item {
+                        GlasmioGroupedList {
+                            GlasmioListRow(
+                                title = stringResource(R.string.app_name),
+                                subtitle = stringResource(if (actions.isDefaultHome) R.string.default_home_active else R.string.default_home_select),
+                                leading = { AppLogo(size = 48.dp) },
+                                onClick = actions::requestDefaultHome,
+                                showTopSeparator = false,
+                            )
                         }
-                        if (finishList.isNotEmpty()) destGroup(null, finishList)
-                        destGroup(null, mainList)
-                        item { KeyboardThemeCard(indo); Spacer(Modifier.height(20.dp)) }
+                        Spacer(Modifier.height(20.dp))
                     }
-                    1 -> SettingsPage(pick(indo, "Layar Utama", "Home Screen"), null, listState = listStates[1], bottomPadding = barInset) {
-                        destGroup(null, homeList)
-                    }
-                    2 -> SettingsPage(pick(indo, "Tampilan", "Appearance"), null, listState = listStates[2], bottomPadding = barInset) {
-                        destGroup(null, appearanceList)
-                    }
-                    else -> SettingsPage(pick(indo, "Lainnya", "More"), null, listState = listStates[3], bottomPadding = barInset) {
-                        destGroup(null, behaviorList)
-                        item { CheckUpdateTile(Modifier.fillMaxWidth(), index = 26); Spacer(Modifier.height(20.dp)) }
-                        destGroup(null, infoList)
-                        item { CoffeeCard(indo); Spacer(Modifier.height(20.dp)) }
-                    }
+                    if (finishList.isNotEmpty()) destGroup(null, finishList)
+                    destGroup(pick(indo, "Utama", "Main"), mainList)
+                    item { KeyboardThemeCard(indo); Spacer(Modifier.height(20.dp)) }
+                    destGroup(pick(indo, "Beranda", "Home"), homeList)
+                    destGroup(pick(indo, "Tampilan", "Appearance"), appearanceList)
+                    destGroup(pick(indo, "Lainnya", "More"), behaviorList)
+                    item { CheckUpdateTile(Modifier.fillMaxWidth(), index = 26); Spacer(Modifier.height(20.dp)) }
+                    destGroup(null, infoList)
+                    item { CoffeeCard(indo); Spacer(Modifier.height(20.dp)) }
                 }
             }
+            // Always on screen: it sits outside the scrolling list.
             if (!searching) {
-                GlasmioNavigationBarWithTrailingItem(
-                    items = tabs,
-                    trailingItem = GlasmioTabItem(SEARCH_KEY, pick(indo, "Cari", "Search"), SfSymbol.Search),
-                    selectedKey = tab,
-                    onSelected = { key -> if (key == SEARCH_KEY) searching = true else tab = key },
-                    onExpand = navState::expand,
-                    compactProgress = navState.compactProgress,
-                    backdrop = backdrop,
-                    modifier = Modifier
+                val muted = androidx.compose.ui.graphics.Color(0xFF8E8E93)
+                androidx.compose.foundation.layout.Row(
+                    Modifier
                         .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = 8.dp)
-                        .glasmioNavigationScrollHint(navState.scrollHintProgress)
-                        .navigationBarsPadding(),
-                )
+                        .height(SearchPillHeight)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(androidx.compose.ui.graphics.Color(0xF5E9E9EE))
+                        .clickable { searching = true }
+                        .padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Search, null, tint = muted)
+                    Spacer(Modifier.padding(start = 10.dp))
+                    androidx.compose.material3.Text(pick(indo, "Cari pengaturan", "Search settings"), color = muted)
+                }
             }
         }
     }
 }
+
+private val SearchPillHeight = 52.dp
 
 @Composable
 private fun SearchResults(

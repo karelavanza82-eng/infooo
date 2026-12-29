@@ -1,5 +1,7 @@
 package com.hoisly.launcher.ui.home
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -52,6 +54,10 @@ import com.hoisly.launcher.ui.theme.Haptics
 
 /** What a [HomeWidget] reports back. Bounds and pointers are in window coordinates. */
 interface WidgetCallbacks {
+    /** Sizes this widget can be dragged to; fewer than two means no resize grip. */
+    fun resizeSizes(entry: PageWidgetEntry): List<com.hoisly.launcher.data.Span> = emptyList()
+    fun onResize(entry: PageWidgetEntry, span: com.hoisly.launcher.data.Span) {}
+
     /** A tap in normal mode; [position] is relative to the widget card (0..1 on both axes). */
     fun onTap(entry: PageWidgetEntry, position: Offset, bounds: Rect)
     fun onLongPress(entry: PageWidgetEntry, bounds: Rect, pointer: Offset)
@@ -182,7 +188,20 @@ fun HomeWidget(
                 .jiggle(editMode, jiggleSeed),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.stackMergeHighlight(mergeTarget)) {
+            var preview by remember { mutableStateOf<androidx.compose.ui.geometry.Size?>(null) }
+            Box(
+                Modifier.stackMergeHighlight(mergeTarget).drawWithContent {
+                    drawContent()
+                    preview?.let {
+                        drawRoundRect(
+                            Color.White.copy(alpha = 0.9f),
+                            size = it,
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx()),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()),
+                        )
+                    }
+                },
+            ) {
                 val bodyModifier = Modifier
                     .size(body)
                     .trackWindowBounds(boundsHolder)
@@ -211,6 +230,17 @@ fun HomeWidget(
                             .align(Alignment.TopStart)
                             .offset(x = (-8).dp, y = (-8).dp),
                     )
+                    val sizes = callbacks.resizeSizes(entry)
+                    if (sizes.size > 1) {
+                        WidgetResizeHandle(
+                            span = entry.span,
+                            sizes = sizes,
+                            bodySize = { boundsHolder.rect.size },
+                            onPreview = { preview = it },
+                            onResize = { currentCallbacks.onResize(currentEntry, it) },
+                            modifier = Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp),
+                        )
+                    }
                 }
             }
             if (showLabel) {

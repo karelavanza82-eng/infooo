@@ -109,6 +109,7 @@ class LauncherSettings private constructor(context: Context) {
             putFloat(KEY_GLASS_TINT, next.glassTint)
             putBoolean(KEY_GLASS_EDGE, next.glassEdge)
             putString(KEY_GLASS_MODE, next.glassMode.name)
+            putString("glass_weight", next.glassWeight.name)
             putBoolean(KEY_PERFORMANCE_MODE, next.performanceMode)
             com.hoisly.launcher.ui.theme.Motion.applyPerformance(next.performanceMode)
             putFloat(KEY_GLASS_REFRACTION, next.glassRefraction)
@@ -338,6 +339,7 @@ class LauncherSettings private constructor(context: Context) {
         notificationSpringPercent = prefs.getInt(KEY_NOTIFICATION_SPRING, SettingsState.DEFAULT_SPRING_PERCENT).coerceIn(0, 100),
         glassTint = prefs.getFloat(KEY_GLASS_TINT, Defaults.glassTint),
         glassEdge = prefs.getBoolean(KEY_GLASS_EDGE, Defaults.glassEdge),
+        glassWeight = com.hoisly.launcher.ui.glass.GlassWeight.entries.firstOrNull { it.name == prefs.getString("glass_weight", null) } ?: Defaults.glassWeight,
         glassMode = GlassMode.fromStored(prefs.getString(KEY_GLASS_MODE, null), Defaults.glassMode),
         performanceMode = prefs.getBoolean(KEY_PERFORMANCE_MODE, false).also { com.hoisly.launcher.ui.theme.Motion.applyPerformance(it) },
         glassRefraction = prefs.getFloat(KEY_GLASS_REFRACTION, Defaults.glassRefraction),

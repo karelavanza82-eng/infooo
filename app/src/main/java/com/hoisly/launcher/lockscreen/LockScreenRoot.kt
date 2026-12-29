@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.glass.weighted
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -531,9 +532,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         tintAlpha = launcherSettings.glassTint,
         edge = launcherSettings.glassEdge,
         mode = activeGlassMode,
-        refraction = launcherSettings.glassRefraction,
+        gloss = !launcherSettings.performanceMode && launcherSettings.glassWeight == com.hoisly.launcher.ui.glass.GlassWeight.Ringan,
+        refraction = launcherSettings.weighted(launcherSettings.glassRefraction),
         fallback = Color.White.copy(alpha = 0.14f),
-        blurStrength = launcherSettings.glassBlurStrength, // ikut slider blur global (0 = bening)
+        blurStrength = launcherSettings.weighted(launcherSettings.glassBlurStrength), // ikut slider blur global (0 = bening)
     )
     // Saat lembar digeser, yang ada di belakangnya adalah Home, bukan wallpaper layar kunci: kaca tidak boleh
     // lagi mengambil gambar wallpaper layar kunci, supaya bening dan warnanya tidak tabrakan.

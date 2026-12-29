@@ -8,7 +8,7 @@ sealed interface HomeItem {
     val id: String
 }
 
-data class AppItem(val appKey: String) : HomeItem {
+data class AppItem(val appKey: String, val span: Span = Span.One) : HomeItem {
     override val id: String get() = appKey
 }
 

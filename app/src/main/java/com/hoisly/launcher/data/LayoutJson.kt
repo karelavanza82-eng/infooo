@@ -62,7 +62,9 @@ private fun JSONObject.savedGrid(): GridSpec? {
 private const val MAX_SAVED_GRID = 16
 
 private fun itemToJson(item: HomeItem): JSONObject = when (item) {
-    is AppItem -> JSONObject().put("app", item.appKey)
+    is AppItem -> JSONObject().put("app", item.appKey).apply {
+        if (item.span != Span.One) put("cols", item.span.columns).put("rows", item.span.rows)
+    }
     is FolderItem -> JSONObject()
         .put("folder", item.id)
         .put("name", item.name)
@@ -127,7 +129,7 @@ private fun JSONArray.toItems(): List<HomeItem> = List(length()) { i ->
             obj.getString("provider"),
             Span(obj.optInt("cols", 4).coerceIn(1, MAX_WIDGET_SPAN), obj.optInt("rows", 2).coerceIn(1, MAX_WIDGET_SPAN)),
         )
-        obj.has("app") -> AppItem(obj.getString("app"))
+        obj.has("app") -> AppItem(obj.getString("app"), Span(obj.optInt("cols", 1).coerceIn(1, 2), obj.optInt("rows", 1).coerceIn(1, 2)))
         else -> null
     }
 }.filterNotNull()

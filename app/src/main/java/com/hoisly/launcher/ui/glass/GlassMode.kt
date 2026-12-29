@@ -17,6 +17,9 @@ enum class GlassMode {
     }
 }
 
+/** How heavy Liquid glass is: Ringan needs no shader, so it runs on every Android version. */
+enum class GlassWeight(val label: String) { Ringan("Ringan"), Sedang("Sedang"), Berat("Berat") }
+
 /** RuntimeShader (and so AGSL) exists since Android 13. */
 const val LIQUID_GLASS_MIN_SDK: Int = 33
 

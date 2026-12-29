@@ -1,5 +1,7 @@
 package com.hoisly.launcher.ui.settings
 
+import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -122,94 +124,39 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
             }
         },
     ) {
+        item { FlowerGlassPreview(settings.glassStyle()) }
         item {
-            GlassPreview(sampleApps(vm, 4), settings.glassStyle(tint, refraction), settings.blurEffect, wallpaper)
-        }
-        item { SectionHeader(stringResource(R.string.glass_section_panels)) }
-        item {
-            SettingsCard {
-                if (liquidSupported && settings.performanceMode) {
-                    // Performance mode keeps glass Frosted; Liquid is back once the mode is off.
-                    SettingsRow(onClick = null) {
-                        RowTitle(stringResource(R.string.glass_style), Modifier.weight(1f))
-                        RowValue("Frosted · dikunci Mode Performa")
-                    }
-                } else if (liquidSupported) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        RowTitle(stringResource(R.string.glass_style))
-                        Spacer(Modifier.height(10.dp))
-                        SegmentedControl(
-                            options = GlassMode.entries.map { stringResource(it.labelRes) },
-                            selectedIndex = GlassMode.entries.indexOf(settings.glassMode),
-                            onSelect = { index -> vm.settings.update { it.copy(glassMode = GlassMode.entries[index]) } },
-                        )
-                    }
-                }
-                SwitchRow(stringResource(R.string.general_blur), settings.blurEffect, vm.settings::setBlurEffect)
-                SliderRow(
-                    title = stringResource(R.string.glass_tint),
-                    value = tint,
-                    valueText = percent(tint),
-                    onValueChange = { tint = it },
-                    onValueChangeFinished = { vm.settings.update { it.copy(glassTint = tint) } },
-                    valueRange = 0f..SettingsState.MAX_GLASS_TINT,
-                )
-                SwitchRow(stringResource(R.string.glass_edge), settings.glassEdge, onCheckedChange = { value ->
-                    vm.settings.update { it.copy(glassEdge = value) }
-                })
-                if (settings.glassEdge) {
-                run {
-                    var vGlassEdgeStrength by remember(settings.glassEdgeStrength) { mutableFloatStateOf(settings.glassEdgeStrength) }
-                    SliderRow(
-                        title = "Kilau tepi kaca Hoisly",
-                        value = vGlassEdgeStrength,
-                        valueText = percent(vGlassEdgeStrength),
-                        onValueChange = { vGlassEdgeStrength = it },
-                        onValueChangeFinished = { vm.settings.update { it.copy(glassEdgeStrength = vGlassEdgeStrength) } },
-                        valueRange = 0.0f..2.0f,
+            var level by remember(settings.glassRefraction) { mutableFloatStateOf(settings.glassRefraction) }
+            // Live while dragging: low = blurry and light (no shader), full = strongest lens.
+            fun apply(v: Float) {
+                level = v
+                vm.settings.update {
+                    it.copy(
+                        blurEffect = true,
+                        glassRefraction = v,
+                        glassBlurStrength = 1f - v * 0.8f,
+                        glassEdge = true,
+                        glassEdgeStrength = 0.6f + v,
+                        glassWeight = if (v < 0.25f) com.hoisly.launcher.ui.glass.GlassWeight.Ringan else com.hoisly.launcher.ui.glass.GlassWeight.Sedang,
                     )
-                }
-                }
-                if (liquid) {
-                    SliderRow(
-                        title = "Kekuatan Blur kaca Cair",
-                        value = glassBlur,
-                        valueText = percent(glassBlur),
-                        onValueChange = { glassBlur = it },
-                        onValueChangeFinished = { vm.settings.update { it.copy(glassBlurStrength = glassBlur) } },
-                        valueRange = 0f..1f,
-                        enabled = settings.blurEffect,
-                    )
-                    SliderRow(
-                        title = stringResource(R.string.glass_refraction),
-                        value = refraction,
-                        valueText = percent(refraction),
-                        onValueChange = { refraction = it },
-                        onValueChangeFinished = { vm.settings.update { it.copy(glassRefraction = refraction) } },
-                        valueRange = 0f..1f,
-                        enabled = settings.blurEffect,
-                    )
-                    SwitchRow(stringResource(R.string.glass_tilt_light), settings.glassTiltLight, onCheckedChange = { value ->
-                        vm.settings.update { it.copy(glassTiltLight = value) }
-                    })
                 }
             }
-        }
-        item { SectionHeader(stringResource(R.string.glass_section_background)) }
-        item {
             SettingsCard {
-                SwitchRow(stringResource(R.string.glass_home_blur), settings.homeBlur, onCheckedChange = { value ->
-                    vm.settings.update { it.copy(homeBlur = value) }
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.WaterDrop, null, tint = Color.Gray)
+                    org.iosclone.keyboard.aurora.AuroraSlider(
+                        value = level.coerceIn(0f, 1f),
+                        onValueChange = { apply(it) },
+                        modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                    )
+                    Icon(Icons.Rounded.AcUnit, null, tint = Color.Gray)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            SettingsCard {
+                SwitchRow("Frosted", settings.glassMode == GlassMode.Frosted, onCheckedChange = { on ->
+                    vm.settings.update { it.copy(glassMode = if (on) GlassMode.Frosted else GlassMode.Liquid) }
                 })
-                SliderRow(
-                    title = stringResource(R.string.glass_home_blur_radius),
-                    value = radius,
-                    valueText = "${radius.roundToInt()} dp",
-                    onValueChange = { radius = it },
-                    onValueChangeFinished = { vm.settings.update { it.copy(homeBlurRadius = radius) } },
-                    valueRange = SettingsState.MIN_HOME_BLUR..SettingsState.MAX_HOME_BLUR,
-                    enabled = settings.homeBlur,
-                )
             }
         }
         if (settings.blurEffect) {
