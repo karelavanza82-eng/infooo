@@ -166,6 +166,8 @@ class StatusBarOverlay(
         monitor?.refreshTelephony()
     }
 
+    private var lastHide: Boolean? = null
+    private var lastHideAt = 0L
     private var screenOnState = true
     private var shadeOpenState = false
     private var keyguardState = false
@@ -247,7 +249,14 @@ class StatusBarOverlay(
         v.lockMode = (keyguardState || LockUiBus.showing.value) && screenOnState && !aod
         val target = if (show && !aod && !LockUiBus.editing.value) View.VISIBLE else View.INVISIBLE
         if (v.visibility != target) v.visibility = target
-        SystemIconHider.apply(service, hide = aod || prefs.hideSystemIcons || (landscape && prefs.hideInLandscape))
+        // Runs on every accessibility event: touch system settings only on a change, or once a second.
+        val hide = aod || prefs.hideSystemIcons || (landscape && prefs.hideInLandscape)
+        val now = android.os.SystemClock.uptimeMillis()
+        if (hide != lastHide || now - lastHideAt >= POLL_MS) {
+            lastHide = hide
+            lastHideAt = now
+            SystemIconHider.apply(service, hide)
+        }
     }
 
     /**

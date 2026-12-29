@@ -186,7 +186,7 @@ fun TileZoomOverlay(state: TileZoomState) {
                         .clip(IosShape(34.dp))
                         // Kaca bening di atas latar blur, tanpa membiaskan potret lama.
                         .background(Color(0x2EFFFFFF))
-                        .border(0.7.dp, Brush.linearGradient(0f to Color(0xF2FFFFFF), 0.3f to Color.Transparent, 0.7f to Color.Transparent, 1f to Color(0xCCFFFFFF)), IosShape(34.dp)),
+                        .ccRim(IosShape(34.dp)),
                 )
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
@@ -651,6 +651,7 @@ private fun RadioMenu(state: TileZoomState, origin: Rect, spec: TileZoomSpec, ti
                     alpha = if (p > 0.001f) 1f else 0f
                 }
                 .background(Color(0x59808088))
+                .ccRim(IosShape(28.dp))
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
             Column(

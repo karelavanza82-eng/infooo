@@ -128,6 +128,8 @@ open class ShadeService : AccessibilityService(), TileHost {
             // HOISLY-WAKE-FIX: this runs on the main thread during screen off / on. Nothing here may throw: an exception here
             // kills the whole process (home, status bar and lock screen with it) and made the lock screen crash after waking.
             runCatching {
+                // Status kunci berubah: panel bawaan dibuka lagi di layar kunci.
+                mainHandler.postDelayed({ updateCcSwipe() }, 400L)
                 if (i.action == Intent.ACTION_SCREEN_OFF) {
                     wakePrepJob?.cancel(); wakePrepJob = null
                     runCatching { hideSwitcher() }
@@ -395,6 +397,8 @@ open class ShadeService : AccessibilityService(), TileHost {
     override fun onDestroy() {
         // A normal switch-off lands here; a force-stop ("clear all") does not, so the flag then stays on and Home restores it.
         A11yKeeper.markStopped(this)
+        // Kembalikan panel bawaan: tanpa Hoisly, pengguna harus tetap bisa membukanya.
+        ShadeBlock.set(false, com.hoisly.launcher.statusbar.CleanBarController.isActive(this))
         runCatching { volumeHud.remove() }
         runCatching { assistive?.stop() }
         com.hoisly.launcher.statusbar.StatusBarStore.setControlCenterShown(false)
@@ -1632,6 +1636,7 @@ open class ShadeService : AccessibilityService(), TileHost {
 
     private fun updateNcStrip() {
         if (!::ncStrip.isInitialized || !::ncState.isInitialized || !::controller.isInitialized) return
+        updateShadeBlock()
         val allowed = ncStripAllowed()
         val vis = if (allowed || ncGestureActive) View.VISIBLE else View.GONE
         if (ncStrip.visibility != vis) ncStrip.visibility = vis
@@ -1781,8 +1786,20 @@ open class ShadeService : AccessibilityService(), TileHost {
         return true
     }
 
+    /** Panel bawaan hanya dimatikan bila Hoisly menyediakan kedua sisinya (CC kanan, Notification Center kiri). */
+    private fun updateShadeBlock() {
+        val cc = ControlCenterPreferences.state.value
+        val nc = NotificationCenterPreferences.state.value
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val block = cc.controlCenterEnabled && cc.swipeEnabled && !stripsDisabledInLandscape() &&
+            LockScreenPreferences.state.value.ncEnabled && nc.globalEnabled && (!landscape || nc.globalLandscape) &&
+            !keyguard.isKeyguardLocked
+        ShadeBlock.set(block, com.hoisly.launcher.statusbar.CleanBarController.isActive(this))
+    }
+
     private fun updateCcSwipe() {
         if (!::ccSwipe.isInitialized || !::controller.isInitialized) return
+        updateShadeBlock()
         val allowed = ccSwipeAllowed()
         val vis = if (allowed || ccGestureActive) View.VISIBLE else View.GONE
         if (ccSwipe.visibility != vis) ccSwipe.visibility = vis

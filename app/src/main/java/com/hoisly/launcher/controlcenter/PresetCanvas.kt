@@ -299,9 +299,30 @@ internal fun ConnectivityCluster(states: Map<String, TileUi>, actions: PresetAct
 }
 
 /**
- * Entrance of one control, as in the reference video: it starts small and blurred and sharpens while it grows to full
- * size, the top rows a few frames before the lower ones (sliders last). Driven by [entrance] (time), not by the finger.
+ * Entrance of the controls: the whole group drops in from slightly above, stretches (the gaps grow too), swings a little
+ * past its place and comes back up. Same top / bottom spring idea as the page bounce in AnimasiMantul.
+ * Driven by [entrance] (0..1 over ShadeController.ENTRANCE_MS).
  */
-internal fun Modifier.ccStagger(entrance: (() -> Float)?, y: Float): Modifier = this
+internal fun Modifier.ccStagger(entrance: (() -> Float)?, y: Float): Modifier =
+    if (entrance == null) this else graphicsLayer {
+        val e = entrance()
+        // Settled: exactly at rest, no leftover offset from the springs.
+        if (e >= 0.999f) return@graphicsLayer
+        val time = e * ShadeController.ENTRANCE_MS / 1000f
+        val drop = 60.dp.toPx()
+        val top = -drop * (1f - entranceSpring(time, 10f, 0.34f))
+        val bottom = -drop * (1f - entranceSpring(time, 12.5f, 0.40f))
+        val stretch = 0.17f * kotlin.math.tanh((bottom - top) / (0.17f * 505.dp.toPx()))
+        val fromMiddle = y.dp.toPx() + size.height / 2f - 320.dp.toPx()
+        alpha = (time / 0.14f).coerceIn(0f, 1f)
+        translationY = (top + bottom) / 2f + fromMiddle * stretch
+        scaleX = 1f - stretch * 0.55f
+        scaleY = 1f + stretch
+    }
 
-private const val STAGGER_SPREAD = 0.3f
+/** Under-damped spring from 0 to 1. */
+private fun entranceSpring(time: Float, natural: Float, ratio: Float): Float {
+    val damped = natural * kotlin.math.sqrt(1f - ratio * ratio)
+    return 1f - kotlin.math.exp(-ratio * natural * time) *
+        (kotlin.math.cos(damped * time) + ratio * natural / damped * kotlin.math.sin(damped * time))
+}

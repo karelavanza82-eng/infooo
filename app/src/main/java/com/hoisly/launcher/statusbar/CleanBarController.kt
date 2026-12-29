@@ -44,7 +44,7 @@ object CleanBarController {
             // CleanBar sequence: clear demo/disable state, then disable system slots and apply global immersive policy.
             runShell("am broadcast -a com.android.systemui.demo -e command exit", allowFailure = true)
             runShell("cmd statusbar send-disable-flag none", allowFailure = true)
-            runShell("cmd statusbar send-disable-flag system-icons clock notification-icons", allowFailure = true)
+            runShell(com.hoisly.launcher.controlcenter.ShadeBlock.cleanBarCommand(true), allowFailure = true)
             runShell("settings put global policy_control 'immersive.status=*'")
             val policy = runShell("settings get global policy_control")
             check(policy.contains("immersive.status")) { "System Android tidak menerapkan immersive.status" }
@@ -58,7 +58,7 @@ object CleanBarController {
             prefs.edit().putBoolean("active", true).commit()
         } else {
             restoreOriginalSettings(prefs)
-            runShell("cmd statusbar send-disable-flag none", allowFailure = true)
+            runShell(com.hoisly.launcher.controlcenter.ShadeBlock.cleanBarCommand(false), allowFailure = true)
             runShell("cmd statusbar send-disable-flag-2 none", allowFailure = true)
             runShell("am broadcast -a com.android.systemui.demo -e command exit", allowFailure = true)
             prefs.edit().putBoolean("active", false).commit()

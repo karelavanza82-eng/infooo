@@ -10,6 +10,8 @@ import androidx.compose.animation.core.CubicBezierEasing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -63,9 +65,14 @@ class ShadeController(
     private fun startEntrance() {
         entranceJob?.cancel()
         closingDrag = false
-        // Tanpa jam animasi sendiri: tombol murni mengikuti usapan (expansion).
-        entranceRunning = false
-        entranceJob = scope.launch { entrance.snapTo(0f) }
+        entranceRunning = true
+        entranceJob = scope.launch {
+            entrance.snapTo(0f)
+            // Jam baru jalan setelah panel benar-benar tergambar.
+            snapshotFlow { CcOneShot.pending }.first { !it }
+            entrance.animateTo(1f, tween(ENTRANCE_MS.toInt(), easing = androidx.compose.animation.core.LinearEasing))
+            entranceRunning = false
+        }
     }
 
     private fun resetEntrance() {
@@ -195,8 +202,8 @@ class ShadeController(
 
     fun isSettled(): Boolean = !expansion.isRunning && abs(expansion.value - expansion.value.roundToInt()) < 0.001f
 
-    private companion object {
-        const val ENTRANCE_MS = 600f
+    companion object {
+        const val ENTRANCE_MS = 1400f
         const val CLOSE_STIFFNESS = 900f
         const val CLOSE_THRESHOLD = 0.02f
     }

@@ -160,7 +160,7 @@ private fun Modifier.ccEffects(shape: Shape): Modifier = this.composed {
                 drawOutline(outline, cool, style = line(2.5f))
             }
         }
-    }.edgeShine(shape, if (lensDraws) 0f else p.lgShine, p.lgEdge)
+    }
 }
 
 /** Pantulan putih tegas dan tipis di tepi kiri-atas dan kanan-bawah, di semua mode kaca. */
@@ -216,7 +216,7 @@ private fun Modifier.glassBody(
     }
     // Liquid Glass: bias optik dari potret layar. Tanpa potret (atau < Android 13) jatuh ke isian bening di bawah.
     if (LocalCcVitro.current == null && LocalCcLiquid.current && LocalCcLiquidBackdrop.current != null) {
-        if (active) return@composed Modifier.clip(shape).background(LgFillActive).border(0.7.dp, nativeRim(), shape)
+        if (active) return@composed Modifier.clip(shape).background(LgFillActive).ccRim(shape)
         val veil = 0.08f + (LocalCcLook.current.opacity - 0.45f).coerceIn(0f, 0.55f) * 0.3f
         val body = when (fill) {
             G.fill -> Color.White.copy(alpha = veil)
@@ -237,7 +237,7 @@ private fun Modifier.glassBody(
             fill == G.fillDeep -> Color.White.copy(alpha = 0.18f)
             else -> fill
         }
-        return@composed Modifier.clip(shape).background(body).border(0.7.dp, nativeRim(), shape)
+        return@composed Modifier.clip(shape).background(body).ccRim(shape)
     }
     val vitro = LocalCcVitro.current
     if (LocalCcNative.current && vitro == null) {
@@ -248,7 +248,7 @@ private fun Modifier.glassBody(
             else -> fill
         }
         return@composed Modifier.clip(shape).background(body)
-            .border(1.dp, nativeRim(), shape)
+            .ccRim(shape)
     }
     if (vitro != null && shape is androidx.compose.foundation.shape.CornerBasedShape) {
         // Tile aktif: putih pekat seperti iOS, bukan kaca.

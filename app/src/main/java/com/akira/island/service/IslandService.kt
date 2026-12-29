@@ -95,11 +95,32 @@ class IslandService : ShadeService() {
         }
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate +
+        kotlinx.coroutines.CoroutineExceptionHandler { _, t -> com.hoisly.launcher.CrashLog.note(t) })
     private val handler = Handler(Looper.getMainLooper())
     private var wm: WindowManager? = null
     private var display: FrameLayout? = null
     private var touch: TouchRoot? = null
+    private var islandView: FrameLayout? = null
+    private var islandTouchView: TouchRoot? = null
+
+    /** Puts the island windows back if adding them failed or the system dropped them. */
+    private val keepWindows = object : Runnable {
+        override fun run() {
+            islandView?.let { if (reattach(it, displayParams)) display = it }
+            islandTouchView?.let { if (reattach(it, touchParams)) touch = it }
+            IslandBus.serviceRunning.value = display != null && touch != null
+            handler.postDelayed(this, 3_000L)
+        }
+    }
+
+    private fun reattach(view: View, params: WindowManager.LayoutParams): Boolean {
+        if (view.isAttachedToWindow || view.windowToken != null) return false
+        val manager = wm ?: return false
+        runCatching { manager.removeViewImmediate(view) }
+        return runCatching { manager.addView(view, params) }
+            .onFailure { com.hoisly.launcher.CrashLog.note(it) }.isSuccess
+    }
     private var networkRateMonitor: NetworkRateMonitor? = null
     private var backdrop: IslandBackdropBlur? = null
     private var bubbleBackdrop: IslandBackdropBlur? = null
@@ -432,10 +453,14 @@ class IslandService : ShadeService() {
         owner.create()
         owner.attach(drawRoot)
         placeDisplayWindow(SettingsRepo.current, IslandBus.contentRotation.value)
+        islandView = drawRoot
         runCatching { wm?.addView(drawRoot, displayParams) }.onSuccess { display = drawRoot }
 
         val touchRoot = TouchRoot(this, { display }, ::onOutsideTouch)
+        islandTouchView = touchRoot
         runCatching { wm?.addView(touchRoot, touchParams) }.onSuccess { touch = touchRoot }
+        handler.removeCallbacks(keepWindows)
+        handler.postDelayed(keepWindows, 3_000L)
         scope.launch {
             combine(SettingsRepo.state, IslandBus.expanded, IslandBus.screenOn, IslandBus.powerSave, IslandBus.locked) {
                     _, _, _, _, _ -> Unit
@@ -1007,6 +1032,9 @@ class IslandService : ShadeService() {
         ClockControl.reader = null
         alarmMonitor?.stop()
         statusBar?.stop(); statusBar = null
+        handler.removeCallbacks(keepWindows)
+        islandView = null
+        islandTouchView = null
         scope.cancel()
         touch?.let { runCatching { wm?.removeView(it) } }
         display?.let { runCatching { wm?.removeView(it) } }

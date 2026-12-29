@@ -555,7 +555,10 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                             if (pg == 0) {
                                                 // HOISLY-CC-GLITCH-FIX: the "grow out of a blur" entrance is ONE blur on the whole page (it used to be
                                                 // one RenderEffect per tile, dozens of offscreen layers in the first frames = dropped frames / flicker).
-                                                                                                return@graphicsLayer
+                                                if (controller.wantsOpenState.value) {
+                                                    ccEntranceBlur(minOf(controller.expansion.value.coerceIn(0f, 1f), controller.entrance.value), density)
+                                                }
+                                                return@graphicsLayer
                                             }
                                             // Halaman lain mantul sebagai satu blok.
                                             val ad = kotlin.math.abs(pg - pagePos)
@@ -565,7 +568,10 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                         }.clipToBounds(),
                                     ) {
                                         when (pg) {
-                                            0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout, entrance = { controller.entrance.value }) { frac(controller.expansion.value, 1f, 2f) }
+                                            0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout, entrance = {
+                                                // Jam animasi sendiri; saat menutup tombol diam supaya tidak ikut goyang.
+                                                if (controller.wantsOpenState.value) controller.entrance.value else 1f
+                                            }) { frac(controller.expansion.value, 1f, 2f) }
                                             1 -> MusicPageLarge(media, host)
                                             else -> ConnectivityPageList(states, tiles, host)
                                         }

@@ -2,7 +2,6 @@ package com.hoisly.launcher.controlcenter
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
@@ -17,9 +16,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.hoisly.launcher.ui.glass.GlassSource
 import com.hoisly.launcher.ui.glass.WallpaperBlur
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import rikka.shizuku.Shizuku
 
 /**
  * HOISLY-CC-ONE-SHOT: satu screenshot per buka Control Center, diblur sendiri, lalu dikunci sampai ditutup.
@@ -36,7 +32,7 @@ object CcOneShot {
 
     private var startedAt = 0L
 
-    private const val MAX_WAIT_MS = 1500L
+    private const val MAX_WAIT_MS = 150L
     private const val FRAME_MS = 16L
 
     private val main = Handler(Looper.getMainLooper())
@@ -78,12 +74,13 @@ object CcOneShot {
         timeout = null
     }
 
-    // Screenshot lewat Shizuku (screencap mentah): tanpa aksesibilitas dan tanpa sesi rekam layar.
+    // Satu frame dari sesi MediaProjection; tanpa sesi itu latar memakai wallpaper.
     private fun shoot(service: AccessibilityService, my: Int, strength: Float) {
         if (my != session || !pending) return
         // Sesi siap (izin diam-diam lewat Shizuku): satu frame hampir seketika. screencap hanya cadangan.
         if (CcProjection.ready && CcProjection.capture(service) { deliver(it, my, strength) }) return
-        worker.execute { deliver(runCatching { screencap() }.getOrNull(), my, strength) }
+        // screencap lewat Shizuku butuh ratusan ms dan CC tersembunyi selama itu: langsung pakai wallpaper.
+        pending = false
     }
 
     /** Dipanggil di thread kerja. Latar buram dan kaca tombol tampil bersamaan, jadi warnanya tidak berganti. */
@@ -101,28 +98,6 @@ object CcOneShot {
             image = blurred
             glass = source
             pending = false
-        }
-    }
-
-    private fun screencap(): Bitmap? {
-        if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return null
-        val method = Shizuku::class.java.getDeclaredMethod(
-            "newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java,
-        )
-        method.isAccessible = true
-        val process = method.invoke(null, arrayOf("screencap"), null, null) as java.lang.Process
-        val data = try { process.inputStream.readBytes() } finally { process.destroy() }
-        if (data.size < 16) return null
-        val head = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
-        val width = head.getInt(0)
-        val height = head.getInt(4)
-        // Hanya RGBA_8888 (1) / RGBX_8888 (2).
-        if (width <= 0 || height <= 0 || head.getInt(8) !in 1..2) return null
-        val size = width.toLong() * height * 4
-        val offset = data.size - size // header 12 atau 16 byte, tergantung versi Android
-        if (offset != 12L && offset != 16L) return null
-        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
-            copyPixelsFromBuffer(ByteBuffer.wrap(data, offset.toInt(), size.toInt()))
         }
     }
 

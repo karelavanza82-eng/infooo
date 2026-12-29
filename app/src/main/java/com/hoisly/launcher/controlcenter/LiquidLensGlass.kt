@@ -186,3 +186,41 @@ fun Modifier.liquidLensGlass(shape: Shape, fill: Color): Modifier = composed {
             }
         }
 }
+
+private const val CC_RIM_AGSL = """
+uniform float2 size;
+uniform float radius;
+uniform float dp;
+
+half4 main(float2 p) {
+    float2 halfSize = size * 0.5;
+    float2 c = p - halfSize;
+    float2 q = abs(c) - halfSize + radius;
+    float2 outer = max(q, float2(0.0));
+    float inside = radius - length(outer) - min(max(q.x, q.y), 0.0);
+    float2 n = (q.x > 0.0 && q.y > 0.0) ? normalize(outer + 0.001) : (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
+    float line = (1.0 - smoothstep(0.5 * dp, 0.9 * dp, inside)) * clamp(inside + 0.5, 0.0, 1.0);
+    float white = line * smoothstep(0.35, 0.9, abs(n.y)) * 0.85;
+    float black = line * smoothstep(0.7, 0.98, abs(n.x)) * 0.38;
+    return half4(half3(white), white + black);
+}
+"""
+
+/** Garis tepi yang sama dengan tombol utama, untuk permukaan tanpa potret layar (popup, daftar preset). */
+fun Modifier.ccRim(shape: Shape): Modifier = drawWithCache {
+    val corner = if (shape is com.hoisly.launcher.ui.shape.ContinuousRoundedShape) shape.toCornerBased() else shape
+    val radius = if (corner is androidx.compose.foundation.shape.CornerBasedShape) {
+        corner.topStart.toPx(size, this).coerceAtMost(size.minDimension / 2f)
+    } else 22f * density
+    val brush = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val shader = RuntimeShader(CC_RIM_AGSL)
+        shader.setFloatUniform("size", size.width, size.height)
+        shader.setFloatUniform("radius", radius)
+        shader.setFloatUniform("dp", density)
+        ShaderBrush(shader)
+    } else null
+    onDrawWithContent {
+        drawContent()
+        if (brush != null) drawRect(brush)
+    }
+}

@@ -20,7 +20,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Всё живёт в одном процессе, поэтому хватает обычного синглтона.
  */
 object IslandBus {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate +
+        kotlinx.coroutines.CoroutineExceptionHandler { _, t -> com.hoisly.launcher.CrashLog.note(t) })
 
     val serviceRunning = MutableStateFlow(false)
     val expanded = MutableStateFlow(false)

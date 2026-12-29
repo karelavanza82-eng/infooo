@@ -50,9 +50,9 @@ private val entranceBlurCache = arrayOfNulls<androidx.compose.ui.graphics.Render
 
 /** Single blur of the whole main page while the Control Center opens (radius in 0.5 dp steps, effects cached: no allocation per frame). */
 internal fun androidx.compose.ui.graphics.GraphicsLayerScope.ccEntranceBlur(entrance: Float, density: Float) {
-    if (android.os.Build.VERSION.SDK_INT < 31 || entrance >= 0.55f) return
-    val local = (entrance / 0.55f).coerceIn(0f, 1f)
-    val step = ((1f - local) * (1f - local) * 16f).toInt().coerceIn(0, 32)   // 0..16 dp in 0.5 dp steps
+    if (android.os.Build.VERSION.SDK_INT < 31 || entrance >= 0.2f) return
+    val local = (entrance / 0.2f).coerceIn(0f, 1f)
+    val step = ((1f - local) * (1f - local) * 18f).toInt().coerceIn(0, 32)   // 0..9 dp in 0.5 dp steps
     if (step <= 0) return
     val cached = entranceBlurCache[step] ?: androidx.compose.ui.graphics.BlurEffect(
         step * 0.5f * density, step * 0.5f * density, androidx.compose.ui.graphics.TileMode.Decal,
