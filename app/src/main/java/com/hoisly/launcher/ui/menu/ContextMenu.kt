@@ -194,10 +194,10 @@ fun ContextMenuOverlay(
                     repository = repository,
                     header = if (current.entry is AppEntry && !current.inDock && !settings.layoutLocked) ({
                         val key = current.entry.id
-                        MenuRow(MenuItem("Edit ukuran ikon", MenuIcon.Vector(Icons.Filled.Edit), onClick = { onDismiss(); IconResize.key = key }), repository)
+                        MenuRow(MenuItem("Edit ukuran ikon", MenuIcon.Vector(Icons.Outlined.Edit), onClick = { onDismiss(); IconResize.key = key }), repository)
                     }) else widget?.takeIf { !settings.layoutLocked && widgetActions.sizes(it).size > 1 }?.let {
                         {
-                            MenuRow(MenuItem("Ubah Ukuran", MenuIcon.Vector(Icons.Filled.Edit), onClick = onEditHome), repository)
+                            MenuRow(MenuItem("Ubah Ukuran", MenuIcon.Vector(Icons.Outlined.Edit), onClick = onEditHome), repository)
                         }
                     },
                     modifier = Modifier.graphicsLayer {
