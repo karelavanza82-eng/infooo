@@ -36,7 +36,7 @@ fun Text(
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     style: TextStyle = LocalTextStyle.current
-) = androidx.compose.material3.Text(
+): Unit = androidx.compose.material3.Text(
     tr(text), modifier, color, fontSize, fontStyle, fontWeight, fontFamily, letterSpacing, textDecoration,
     textAlign, lineHeight, overflow, softWrap, maxLines, minLines, style = style
 )

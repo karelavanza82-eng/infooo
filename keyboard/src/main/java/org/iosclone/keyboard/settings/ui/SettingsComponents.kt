@@ -497,7 +497,8 @@ fun IOSAlertDialog(spec: IOSAlertSpec, onDismiss: () -> Unit) = CompactDialogTex
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
             )
-            spec.message?.let { message ->
+            val message = spec.message
+            if (message != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = tr(message),
