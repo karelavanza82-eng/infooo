@@ -154,8 +154,6 @@ open class ShadeService : AccessibilityService(), TileHost {
                 }
                 // The Hoisly lock screen is driven by ScreenStateController (its own single receiver).
                 updateHandle()
-        // Tunggu Shizuku tersambung. Tidak perlu bila blur live sistem aktif.
-        mainHandler.postDelayed({ CcProjection.ensure(this) }, 3000L)
             }.onFailure { android.util.Log.w("OpShade", "screen receiver failed", it) }
         }
     }
@@ -167,6 +165,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         A11yKeeper.markRunning(this)
         A11yKeeper.ensure(this)
         running = this
+        // Tunggu Shizuku tersambung. Tidak perlu bila blur live sistem aktif.
+        mainHandler.postDelayed({ CcProjection.ensure(this@ShadeService) }, 3000L)
         scope.launch { PowerAssist.apply(this@ShadeService) }
         assistive = AssistiveTouch(this).also { it.start() }
         com.hoisly.launcher.ui.icon.LabelColor.load(this)
