@@ -112,17 +112,20 @@ internal class LiquidGlassPainter {
         shader.setFloatUniform("exponent", outline.exponent)
         shader.setFloatUniform("stretch", outline.stretchX, outline.stretchY)
         shader.setFloatUniform("bulge", outline.bulge)
-        shader.setFloatUniform("lens", frame.rim, frame.refraction)
+        // Lensa bawaan Aurora: tinggi 0,60 x 48dp, tarikan 0,69 x 48dp. Elemen kecil dibatasi setengah sisinya.
+        val lensHeight = min(28.8f * density, min(outline.width, outline.height) / 2f)
+        if (frame.refraction > 0f) shader.setFloatUniform("lens", lensHeight, lensHeight * 0.69f / 0.60f)
+        else shader.setFloatUniform("lens", frame.rim, frame.refraction)
         // Ikon Clear: lensa lebih lebar dan pembiasan jauh lebih kuat.
         if (frame.jewel) shader.setFloatUniform("lens", frame.rim * 1.35f, frame.refraction * 1.4f)
         shader.setFloatUniform("blurStrength", frame.blurStrength.coerceIn(0f, 1f))
         shader.setFloatUniform("tint", tone.red, tone.green, tone.blue, tone.alpha)
         // The stroke color of the call site colors the rim; its alpha is relative to the default stroke.
         val hl = frame.highlight
-        val strength = if (frame.edge && frame.refraction > 0f) LiquidGlassTokens.HighlightStrength * tone.highlight * hl.alpha / Tokens.GlassStroke.alpha else 0f
+        val strength = if (frame.edge && frame.refraction > 0f) 0.35f * hl.alpha / Tokens.GlassStroke.alpha else 0f
         shader.setFloatUniform("rimColor", hl.red, hl.green, hl.blue, strength)
         // Angle 0 = light from the top of the screen (y grows downwards), negative = from the left.
-        val angle = LIGHT_BASE + frame.lightAngle
+        val angle = -(Math.PI / 4).toFloat() + frame.lightAngle
         shader.setFloatUniform("lightDir", sin(angle), -cos(angle))
         shader.setFloatUniform("shadowOpacity", if (frame.shadow) LiquidGlassTokens.ShadowOpacity * tone.shadow else 0f)
         shader.setFloatUniform(

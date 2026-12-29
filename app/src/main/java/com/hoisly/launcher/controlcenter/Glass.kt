@@ -127,7 +127,7 @@ fun Modifier.glass(
     shape: Shape,
     fill: Color = G.fill,
     profile: com.hoisly.launcher.ui.glass.GlassProfile = com.hoisly.launcher.ui.glass.GlassProfile.Panel,
-): Modifier = this.glassBody(shape, fill, profile).ccEffects(shape)
+): Modifier = this.glassBody(shape, fill, profile) // sorot tepi dari shader Aurora saja
 
 /** Efek tambahan pilihan pengguna: kabut, timbul, bias warna, dan kilau tepi. */
 private fun Modifier.ccEffects(shape: Shape): Modifier = this.composed {
@@ -308,8 +308,7 @@ fun GlassButton(
 ) {
     val zoomHost = LocalTileZoom.current
     val outerStyle = com.hoisly.launcher.ui.glass.LocalGlassStyle.current
-    val style = if (forceFrosted && outerStyle.mode != com.hoisly.launcher.ui.glass.GlassMode.Frosted)
-        outerStyle.copy(mode = com.hoisly.launcher.ui.glass.GlassMode.Frosted) else outerStyle
+    val style = outerStyle // semua tombol ikut kaca global, tanpa paksaan Frosted
     CompositionLocalProvider(com.hoisly.launcher.ui.glass.LocalGlassStyle provides style) {
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val source = remember { MutableInteractionSource() }

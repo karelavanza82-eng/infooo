@@ -93,6 +93,12 @@ float3 touchLight(float2 fragCoord) {
     return float3(touch.z * (touchGlow.x + touchGlow.y * spot));
 }
 
+// Vibrancy bawaan Aurora (2.0 = saturasi 2x). bodyImage sudah disaturasi sebesar optics.z.
+float3 vibrant(float3 c, float s) {
+    float l = dot(c, float3(0.2126, 0.7152, 0.0722));
+    return clamp(mix(float3(l), c, mix(2.0, 2.0 / max(optics.z, 1.0), s)), 0.0, 1.0);
+}
+
 // fragCoord is local to the glass; the drawn rectangle reaches past it for the shadow.
 half4 main(float2 fragCoord) {
     // Buram mengikuti slider apa adanya.
@@ -108,7 +114,7 @@ half4 main(float2 fragCoord) {
     if (depth >= lens.x && depth >= specular.x) {
         float3 clearMiddle = sharpImage.eval(w * imageScale).rgb;
         float3 blurredMiddle = bodyImage.eval(w * imageScale).rgb;
-        float3 middle = mix(clearMiddle, blurredMiddle, s);
+        float3 middle = vibrant(mix(clearMiddle, blurredMiddle, s), s);
         middle = mix(middle, tint.rgb, veil) + touchLight(fragCoord);
         return half4(half3(clamp(middle, 0.0, 1.0)), 1.0);
     }
@@ -133,22 +139,15 @@ half4 main(float2 fragCoord) {
     float bend = 1.0 - sqrt(max(1.0 - inv * inv, 0.0));
     w -= n * (bend * lens.y);
     float2 c = w * imageScale;
-    float3 col = mix(sharpImage.eval(c).rgb, bodyImage.eval(c).rgb, s);
-    if (bend > 0.0) {
-        float2 spread = n * (bend * lens.y * optics.x * imageScale);
-        float3 sharp = float3(sharpImage.eval(c - spread).r, sharpImage.eval(c).g, sharpImage.eval(c + spread).b);
-        float l = dot(sharp, float3(0.2126, 0.7152, 0.0722));
-        sharp = clamp(mix(float3(l), sharp, optics.z), 0.0, 1.0);
-        // The sharp refracted edge fades out as blur grows, so the blur reaches the very border of the glass.
-        col = mix(col, sharp, optics.y * (1.0 - s) * smoothstep(0.0, 1.0, inv));
-    }
+    float3 col = vibrant(mix(sharpImage.eval(c).rgb, bodyImage.eval(c).rgb, s), s);
     col = mix(col, tint.rgb, veil);
 
-    // Specular rim: bright where the edge faces the light, weaker on the opposite side.
-    float facing = dot(n, lightDir);
-    float lit = pow(max(facing, 0.0), specular.w) + specular.y * pow(max(-facing, 0.0), specular.w);
-    float edge = 1.0 - clamp(depth / specular.x, 0.0, 1.0);
-    float rim = edge * edge * (specular.z + lit) + optics.w * bend * lit;
+    // Sorot tepi ala Aurora: garis tipis di dua sisi diagonal, plus garis gelap halus di arah sebaliknya.
+    float thin = 1.0 - smoothstep(specular.x * 0.5 - 0.5, specular.x * 0.5 + 0.5, depth);
+    float rim = thin * abs(dot(n, lightDir));
+    float dark = 1.0 - smoothstep(specular.x - 0.5, specular.x + 0.5, depth);
+    float across = abs(dot(n, float2(-lightDir.y, lightDir.x)));
+    col *= 1.0 - 0.32 * dark * across * step(0.001, rimColor.a);
     col += rimColor.rgb * (rimColor.a * rim) + touchLight(fragCoord);
     col = clamp(col, 0.0, 1.0);
     // Premultiplied glass over its own shadow at the anti-aliased edge.
@@ -229,7 +228,7 @@ internal object LiquidGlassShader {
             )
             shader.setFloatUniform(
                 "specular",
-                LiquidGlassTokens.HighlightWidth.toPx(),
+                1.6f * density.density, // lebar garis Aurora: gelap 1,6dp, terang setengahnya
                 LiquidGlassTokens.ReflexRatio,
                 LiquidGlassTokens.HighlightAmbient,
                 LiquidGlassTokens.SpecularFalloff,

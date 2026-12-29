@@ -176,7 +176,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val ctx = LocalContext.current
     val launcherSettings by LauncherSettings.get(ctx).state.collectAsState()
     // Control Center follows the global Hoisly glass mode (Liquid when the device can draw it, otherwise Frosted) and the global blur.
-    val activeGlassMode = resolveGlassMode(com.hoisly.launcher.ui.glass.GlassMode.Liquid, android.os.Build.VERSION.SDK_INT, runCatching { com.hoisly.launcher.ui.glass.isLiquidGlassReady() }.getOrDefault(false))
+    val activeGlassMode = resolveGlassMode(launcherSettings.effectiveGlassMode, android.os.Build.VERSION.SDK_INT, runCatching { com.hoisly.launcher.ui.glass.isLiquidGlassReady() }.getOrDefault(false))
     val config = LocalConfiguration.current
     val palette = remember(config.uiMode, config.hashCode()) { ShadePalette.from(ctx) }
     val states by tiles.state.collectAsState()
@@ -322,20 +322,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         pageLag.travelPx = pageHeightPx * 0.9f
         // Yang direkam hanya latar (gambar blur + redup), bukan tile.
         val liquidBackdrop = rememberLiquidBackdrop(glassSource, android.os.Build.VERSION.SDK_INT >= 33)
-        // Isi kaca di-blur sendiri dari gambar tajam, mengikuti slider "Blur Liquid Glass".
-        val blurDensity = LocalDensity.current.density
-        val liquidGlass by androidx.compose.runtime.produceState<GlassSource?>(null, glassSource, ccPrefs.liquidBlur, ccPrefs.lgSaturation) {
-            val src = glassSource
-            val sharp = src?.sharp
-            value = if (src == null || sharp == null) src else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                val radius = (ccPrefs.liquidBlur * 40f * blurDensity / src.sharpDownscale).toInt()
-                val body = if (radius < 1) sharp else com.hoisly.launcher.ui.glass.WallpaperBlur
-                    .blurCopy(sharp.asAndroidBitmap(), radius).asImageBitmap()
-                val sat = ccPrefs.lgSaturation
-                GlassSource(saturated(src.image, sat), src.downscale, saturated(sharp, sat), src.sharpDownscale, src.luminance, saturated(body, sat))
-            }
-        }
-        val ccGlassSource = liquidGlass ?: glassSource
+        // Sumber kaca apa adanya: buram dan warna diatur shader global, bukan setelan khusus CC.
+        val ccGlassSource = glassSource
         CompositionLocalProvider(
             LocalCcLiquid provides false,
             LocalCcLiquidBackdrop provides liquidBackdrop,
@@ -355,10 +343,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             LocalGlassStyle provides launcherSettings.glassStyle().copy(
                 // Control Center mengikuti pilihan global: Frosted atau Cair.
                 mode = activeGlassMode,
-                refraction = launcherSettings.weighted(ccPrefs.lgRefraction),
-                edge = false, // tanpa pendar lembut; tepi digambar tajam oleh edgeShine
-                // Tiles never mix in the sharp picture, so icons and labels behind them cannot show through.
-                blurStrength = 1f,
+                // Lensa, sorot tepi dan buram sama persis dengan bagian Hoisly lain (ikut slider).
                 fallback = Color(0x59FFFFFF),
             ),
             LocalTileSizes provides tileSizes,
