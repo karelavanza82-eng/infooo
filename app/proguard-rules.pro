@@ -31,3 +31,6 @@
 -keep class * implements com.google.android.gms.common.api.OptionalModuleApi { *; }
 -dontwarn com.google.mlkit.**
 -dontwarn com.google.android.gms.**
+
+# Izin tangkap layar lewat Shizuku (dipanggil lewat refleksi)
+-keep class rikka.shizuku.Shizuku { *; }

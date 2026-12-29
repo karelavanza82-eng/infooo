@@ -290,7 +290,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val staticSource = wallpaper?.source
     val windowBlur = false
     // Latar dibiarkan tajam; hanya isi kaca yang diburamkan.
-    val blurredBackdrop = wallpaper?.full
+    val blurredBackdrop = if (CcOneShot.pending) null else CcOneShot.image ?: wallpaper?.full
     // Kaca timbul Vitro: khusus CC, tidak mengikuti/mengubah mode kaca Hoisly. Butuh Android 13+.
     // Vitro hanya bisa membiaskan gambar milik Hoisly sendiri; dengan blur bawaan latarnya kosong (tile jadi hitam).
     val vitroOn = false // Control Center memakai Liquid Glass Hoisly
@@ -314,9 +314,10 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val frostedWallpaper: GlassSource? = null
     // Tile glass (frosted inside + reflection) comes from the ONE picture of the real screen taken before opening, never from the
     // wallpaper, and it is not swapped while the panel is open. No picture yet = plain see-through tiles.
-    val glassSource: GlassSource? = staticSource
+    val glassSource: GlassSource? = CcOneShot.glass ?: staticSource
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Selama screenshot diambil, panel tidak digambar supaya tidak ikut terfoto.
+    BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = if (CcOneShot.pending) 0f else 1f }) {
         val landscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         // The original 360dp reference is based on portrait width. In landscape, using maxWidth
         // makes every fixed control several times too large; scale from the short screen edge.
@@ -393,9 +394,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 LaunchedEffect(backdropImage == null) {
                     // A picture that is already there (kept from the last time / prefetched) is in place from the first
                     // frame; only one that lands late fades in. Its alpha follows the opening clock either way.
-                    if (backdropImage == null) reveal.snapTo(0f)
-                    else if (controller.entrance.value < 0.25f) reveal.snapTo(1f)
-                    else reveal.animateTo(1f, tween(140))
+                    reveal.snapTo(if (backdropImage == null) 0f else 1f)
                 }
                 // The backdrop is a picture of the screen from BEFORE the shade opened (the app keeps moving underneath).
                 // Fading it with the close spring left that old picture ghosting over the live app, "colliding" with it.
@@ -426,30 +425,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 }
                 // Mode 0 ("Jernih") stays clear; Glass and Solid both blur everything around the tiles.
                 if (backdropImage != null) {
-                    // New pictures arrive several times a second. The old picture stays fully opaque underneath and the new
-                    // one fades in on top, so the blur never lets go (a plain cross-fade would flash the sharp screen).
-                    var base by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-                    var incoming by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-                    val incomingAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
-                    LaunchedEffect(backdropImage) {
-                        if (base == null) {
-                            base = backdropImage
-                            return@LaunchedEffect
-                        }
-                        if (backdropImage == base) return@LaunchedEffect
-                        if (controller.wantsOpenState.value && controller.entrance.value < 0.999f) {
-                            // Still opening: the late picture melts into the one already there (both are blurred), no jump.
-                            incoming = backdropImage
-                            incomingAlpha.snapTo(0f)
-                            incomingAlpha.animateTo(1f, tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                            base = backdropImage
-                            incoming = null
-                        } else {
-                            // Swap at once: fading the new picture over the old one showed the PREVIOUS app through the new one.
-                            incoming = null
-                            base = backdropImage
-                        }
-                    }
+                    // Satu gambar per buka: tidak ada gambar lama di bawahnya dan tidak ada pergantian.
                     Box(
                         Modifier.fillMaxSize().graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
@@ -458,16 +434,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                             compositingStrategy = CompositingStrategy.Offscreen
                         },
                     ) {
-                        (base ?: backdropImage)?.let { img ->
-                            Image(img, null, contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium, modifier = Modifier.fillMaxSize())
-                        }
-                        incoming?.let { img ->
-                            Image(
-                                img, null, contentScale = ContentScale.Crop,
-                                filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
-                                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = incomingAlpha.value },
-                            )
-                        }
+                        Image(backdropImage, null, contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium, modifier = Modifier.fillMaxSize())
                     }
                 }
                 Box(

@@ -16,7 +16,7 @@ object CcWallpaperCache {
 
     suspend fun load(context: Context, version: Any?): Entry {
         val key = "${WallpaperBlur.wallpaperId(context)}/$version"
-        entry?.let { if (it.key == key) return it }
+        entry?.let { if (it.key == key && it.source?.sharp != null) return it }
         val source = WallpaperBlur.load(context, WallpaperBlur.loadPreview(context))
         val fresh = Entry(key, source, WallpaperBlur.loadFull(context))
         if (source != null && fresh.full != null) entry = fresh

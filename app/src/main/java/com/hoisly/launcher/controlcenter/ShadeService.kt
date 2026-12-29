@@ -136,6 +136,8 @@ open class ShadeService : AccessibilityService(), TileHost {
                     statusBarRevealed = false
                     runCatching { com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false) }
                 }
+                // Android 15+ menghentikan sesi tangkap layar saat HP dikunci: siapkan lagi setelah dibuka.
+                if (i.action == Intent.ACTION_USER_PRESENT) mainHandler.postDelayed({ CcProjection.ensure(this@ShadeService) }, 1200L)
                 if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) {
                     // Waking up: wallpaper reads can fail for a moment on some ROMs, which left the shade's blur / liquid glass reset
                     // or missing until the process restarted. Prepare it again (cheap when it is already there), a few tries, growing wait.
@@ -199,6 +201,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         scope.launch { blurredWallpaper() } // warm the cache so the first open is instant
         scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService); ShadeBackdrop.prepareProvisional(this@ShadeService) }
         ShadeBackdrop.provisionalAllowed = { topPkg == null || topPkg == packageName }
+        // Tunggu sebentar supaya Shizuku sempat tersambung.
+        mainHandler.postDelayed({ CcProjection.ensure(this) }, 3000L)
         // Have the blurred backdrop of the current screen ready before the first pull.
         ShadeBackdrop.schedulePrefetch(this, 1500)
         ShadeBackdrop.shadeExpansion = { if (::controller.isInitialized) controller.expansion.value else 0f }
@@ -520,8 +524,10 @@ open class ShadeService : AccessibilityService(), TileHost {
         val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         shadeParams.flags = if (shown) shadeParams.flags and f.inv() else shadeParams.flags or f
         shadeTouchable = shown
-        if (!shown) { shadeParams.blurBehindRadius = 0; ShadeBackdrop.stopLive(); ShadeBackdrop.clear() }
+        if (!shown) { shadeParams.blurBehindRadius = 0; ShadeBackdrop.stopLive(); ShadeBackdrop.clear(); CcOneShot.end(); CcProjection.ensure(this) }
         else {
+            // Kalau panel bawaan HP sedang ditutupi, jangan difoto: pakai wallpaper.
+            if (!controller.systemCover.value) CcOneShot.beginIfIdle(this, ControlCenterPreferences.state.value.blurIntensity)
             scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService); ShadeBackdrop.prepareProvisional(this@ShadeService) }
             // Dengan blur bawaan, screenshot berulang tidak dipakai (hemat baterai, tanpa delay).
             if (!blurEnabled) ShadeBackdrop.startLive(this)
@@ -807,7 +813,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (!prefs.controlCenterEnabled || !prefs.handleEnabled || stripsDisabledInLandscape()) return
         val gated = landscapeGated()
         if (gated && !statusBarRevealed) return
-        ShadeBackdrop.sample(this)
+        startOneShot()
         tiles.refresh()
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         // Landscape has two stages (1 = status bar only, 2 = the Control Center itself): go straight to 2.
@@ -817,6 +823,10 @@ open class ShadeService : AccessibilityService(), TileHost {
             statusBarRevealed = false
             com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(true)
         }
+    }
+
+    private fun startOneShot() {
+        if (controller.expansion.value < 0.02f) CcOneShot.begin(this, ControlCenterPreferences.state.value.blurIntensity)
     }
 
     /** The touch box straddles the bottom edge of the status bar, so the line sits right under the icons. */
@@ -1853,7 +1863,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     fun assistiveControlCenter() {
         ControlCenterPreferences.init(this)
         tiles.refresh()
-        if (controller.expansion.value < 0.01f) ShadeBackdrop.sample(this)
+        if (controller.expansion.value < 0.01f) startOneShot()
         controller.open(1f)
     }
 
@@ -1878,7 +1888,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     fun openShade() {
         if (!ControlCenterPreferences.state.value.controlCenterEnabled) return
         tiles.refresh()
-        if (controller.expansion.value < 0.01f) ShadeBackdrop.sample(this)
+        if (controller.expansion.value < 0.01f) startOneShot()
         controller.open(1f)
     }
 

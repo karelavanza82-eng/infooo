@@ -141,6 +141,8 @@
     <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="subject_segment" />
         <activity android:name="com.hoisly.launcher.controlcenter.ScreenRecordActivity" android:excludeFromRecents="true" android:exported="false" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service android:name="com.hoisly.launcher.controlcenter.ScreenRecordService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />
+        <activity android:name="com.hoisly.launcher.controlcenter.CcProjectionActivity" android:excludeFromRecents="true" android:exported="false" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service android:name="com.hoisly.launcher.controlcenter.CcProjectionService" android:exported="false" android:foregroundServiceType="mediaProjection" />
     </application>
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>

@@ -127,11 +127,13 @@ fun Modifier.glass(
     shape: Shape,
     fill: Color = G.fill,
     profile: com.hoisly.launcher.ui.glass.GlassProfile = com.hoisly.launcher.ui.glass.GlassProfile.Panel,
-): Modifier = this.glassBody(shape, fill, profile).ccEffects(shape)
+): Modifier = this.liquidPress().glassBody(shape, fill, profile).ccEffects(shape)
 
 /** Efek tambahan pilihan pengguna: kabut, timbul, bias warna, dan kilau tepi. */
 private fun Modifier.ccEffects(shape: Shape): Modifier = this.composed {
     val p by ControlCenterPreferences.state.collectAsState()
+    // Kaca lensa sudah menggambar tepinya sendiri: jangan ditumpuk garis putih kedua.
+    val lensDraws = LocalCcLiquidBackdrop.current != null && android.os.Build.VERSION.SDK_INT >= 33
     Modifier.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         fun line(w: Float) = androidx.compose.ui.graphics.drawscope.Stroke(width = w.dp.toPx())
@@ -158,7 +160,7 @@ private fun Modifier.ccEffects(shape: Shape): Modifier = this.composed {
                 drawOutline(outline, cool, style = line(2.5f))
             }
         }
-    }.edgeShine(shape, p.lgShine, p.lgEdge)
+    }.edgeShine(shape, if (lensDraws) 0f else p.lgShine, p.lgEdge)
 }
 
 /** Pantulan putih tegas dan tipis di tepi kiri-atas dan kanan-bawah, di semua mode kaca. */
@@ -193,7 +195,7 @@ private fun Modifier.glassBody(
     // Kaca bias di tepi: dipakai bila gambar latar sudah ada (Android 13+).
     if (LocalCcLiquidBackdrop.current != null) {
         if (active || (fill != Color.Unspecified && fill.alpha > 0.99f)) {
-            return@composed Modifier.liquidPress().clip(shape).background(if (active) LgFillActive else fill)
+            return@composed Modifier.clip(shape).background(if (active) LgFillActive else fill)
         }
         val body = if (fill == G.fill || fill == G.fillDeep) Color(0xFF17161C).copy(alpha = 0.30f) else fill
         return@composed Modifier.liquidLensGlass(shape, body)

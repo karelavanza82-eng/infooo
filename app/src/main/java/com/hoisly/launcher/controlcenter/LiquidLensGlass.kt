@@ -37,7 +37,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** --lg-blur tema gelap. */
-private const val LG_BLUR_DP = 14f
+private const val LG_BLUR_DP = 22f
 
 /** --lg-fill dan --lg-fill-pressed tema gelap; putih pekat untuk tile aktif. */
 internal val LgFill = Color(red = 44, green = 44, blue = 48, alpha = 128)
@@ -52,6 +52,14 @@ val LocalCcLiquid = staticCompositionLocalOf { false }
 
 /** Null sampai gambar layar tersedia. */
 val LocalCcLiquidBackdrop = compositionLocalOf<LiquidBackdrop?> { null }
+
+/** Siapkan latar kaca cair di thread kerja, sebelum panel ditampilkan. */
+internal fun prepareLiquid(source: GlassSource?, density: Float) {
+    val sharp = source?.sharp ?: return
+    val downscale = source.sharpDownscale.toFloat()
+    val radius = (LG_BLUR_DP * density / downscale).roundToInt().coerceAtLeast(1)
+    CcWallpaperCache.liquid = source to LiquidBackdrop(WallpaperBlur.blurCopy(sharp.asAndroidBitmap(), radius), downscale)
+}
 
 /** Dibuat sekali per gambar layar, lalu dipakai bersama semua tile. */
 @Composable
@@ -71,7 +79,8 @@ fun rememberLiquidBackdrop(source: GlassSource?, enabled: Boolean): LiquidBackdr
         val made = value
         if (source != null && made != null) CcWallpaperCache.liquid = source to made
     }
-    return result
+    // Pakai yang sudah disiapkan, supaya gambar lama tidak tampil satu frame pun.
+    return cached ?: result
 }
 
 private const val LIQUID_LENS_AGSL = """
@@ -90,25 +99,30 @@ half4 main(float2 p) {
     float2 n = (q.x > 0.0 && q.y > 0.0) ? normalize(outer + 0.001) : (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
     n *= sign(c);
 
-    float band = min(14.0 * dp, min(halfSize.x, halfSize.y) * 0.45);
+    // Seperti referensi: isi buram rata, hanya pinggir sempit yang sedikit membias.
+    float band = min(8.0 * dp, min(halfSize.x, halfSize.y) * 0.3);
     float t = 1.0 - clamp(inside / band, 0.0, 1.0);
     float bend = t * t * t;
-    float2 at = p - n * bend * band * 0.9;
-    float3 col = float3(backdrop.eval(at).rgb);
-    if (bend > 0.02) {
-        float2 split = n * bend * 1.5 * dp;
-        col.r = backdrop.eval(at - split).r;
-        col.b = backdrop.eval(at + split).b;
-    }
+    float3 col = float3(backdrop.eval(p - n * bend * band * 0.6).rgb);
 
     float gray = dot(col, float3(0.213, 0.715, 0.072));
     col = mix(float3(gray), col, 1.35);
     col = mix(col, fill.rgb, fill.a);
 
-    float line = 1.0 - smoothstep(0.4 * dp, 1.4 * dp, inside);
-    float diagonal = abs(dot(n, float2(0.6, 0.8)));
-    col += line * (0.08 + 0.22 * diagonal * diagonal * diagonal);
-    col += bend * 0.05;
+    // Warna di luar tepi ikut dipantulkan ke garis kaca.
+    float3 around = float3(backdrop.eval(p + n * 10.0 * dp).rgb);
+    float3 shine = mix(float3(1.0), around, 0.35);
+
+    float lit = smoothstep(0.25, 0.95, abs(dot(n, float2(0.35, 0.94))));
+    float side = smoothstep(0.55, 0.95, abs(n.x));
+    float line = 1.0 - smoothstep(0.7 * dp, 1.5 * dp, inside);
+    float glow = 1.0 - clamp(inside / (6.0 * dp), 0.0, 1.0);
+
+    col = mix(col, shine, glow * glow * lit * 0.16);
+    // Garis hitam tipis di sisi kiri dan kanan.
+    col = mix(col, float3(0.04), line * side * 0.65);
+    col = mix(col, shine, line * lit * 0.72);
+    col = mix(col, shine, line * (1.0 - lit) * (1.0 - side) * 0.22);
 
     return half4(half3(clamp(col, 0.0, 1.0)), 1.0);
 }
@@ -151,7 +165,6 @@ fun Modifier.liquidLensGlass(shape: Shape, fill: Color): Modifier = composed {
     val painter = remember { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) LensPainter() else null }
     Modifier
         .onGloballyPositioned { position = it.positionInWindow() }
-        .liquidPress()
         .clip(shape)
         .drawWithCache {
             val corner = when (shape) {
