@@ -129,7 +129,6 @@ import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.GlassStyle
 import com.hoisly.launcher.ui.glass.GlassSource
 import com.hoisly.launcher.ui.glass.effectiveGlassMode
-import io.github.itshedimisawi.vitro.glassBackdrop
 import com.hoisly.launcher.ui.glass.glassStyle
 import com.hoisly.launcher.ui.glass.resolveGlassMode
 import com.hoisly.launcher.ui.glass.isLiquidGlassReady
@@ -286,13 +285,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     if (trustedBackdrop != null) heldBackdrop = trustedBackdrop else if (shadeClosed) heldBackdrop = null
     val windowBlur by ShadeBackdrop.windowBlur.collectAsState()
     val blurredBackdrop = if (windowBlur) null else trustedBackdrop ?: heldBackdrop
-    // Kaca timbul Vitro: khusus CC, tidak mengikuti/mengubah mode kaca Hoisly. Butuh Android 13+.
-    // Vitro hanya bisa membiaskan gambar milik Hoisly sendiri; dengan blur bawaan latarnya kosong (tile jadi hitam).
-    val vitroOn = false // Control Center memakai Liquid Glass Hoisly
-    remember { VitroTune.load(ctx) }
     androidx.compose.runtime.SideEffect { com.hoisly.launcher.ui.shape.CapsuleBulge.floatValue = ccPrefs.capsuleBulge }
-    LaunchedEffect(ccPrefs.blurIntensity, VitroTune.blur.value) {
-        ShadeBackdrop.setBlurStrength(if (vitroOn) VitroTune.backdropStrength(ccPrefs.blurIntensity) else ccPrefs.blurIntensity)
+    LaunchedEffect(ccPrefs.blurIntensity) {
+        ShadeBackdrop.setBlurStrength(ccPrefs.blurIntensity)
     }
     // Real status-bar height: the shade draws its own status row at the top of its panel (see below).
     val statusBarDp = remember(ctx) {
@@ -326,7 +321,6 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         pageHeightHolder[0] = pageHeightPx
         pageLag.travelPx = pageHeightPx * 0.9f
         // Yang direkam hanya latar (gambar blur + redup), bukan tile.
-        val vitroBackdrop = io.github.itshedimisawi.vitro.rememberGlassBackdrop()
         val liquidBackdrop = rememberLiquidBackdrop(glassSource, android.os.Build.VERSION.SDK_INT >= 33)
         // Isi kaca di-blur sendiri dari gambar tajam, mengikuti slider "Blur Liquid Glass".
         val blurDensity = LocalDensity.current.density
@@ -345,7 +339,6 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         CompositionLocalProvider(
             LocalCcLiquid provides false,
             LocalCcLiquidBackdrop provides liquidBackdrop,
-            LocalCcVitro provides vitroBackdrop.takeIf { vitroOn && liquidBackdrop == null },
             LocalCcNative provides true,
             LocalCcLook provides CcLook(shift = ccPrefs.glassBrightness - 0.5f, opacity = ccPrefs.panelOpacity),
             LocalUnit provides unit,
@@ -379,7 +372,6 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // stays see-through at every value: only the dim behind it changes.
             val scrimAlpha = when {
                 ccPrefs.backgroundMode == 0 -> 0f
-                vitroOn -> maxOf(ccPrefs.backgroundDim, VitroTune.MIN_SCRIM)
                 else -> ccPrefs.backgroundDim
             }
 
@@ -387,7 +379,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             // the live blur of what is behind, plus (without window blur) the blurred wallpaper and a light dim.
             Box(Modifier.fillMaxSize()) {
                 val standInImage by ShadeBackdrop.standIn.collectAsState()
-                Box(Modifier.fillMaxSize().glassBackdrop(vitroBackdrop)) {
+                Box(Modifier.fillMaxSize()) {
                 // The blur is drawn by Hoisly itself: a live picture of whatever app is behind the shade, blurred with a
                 // CPU blur (ShadeBackdrop.backdrop). It never depends on RenderEffect, Android's window blur, the "disable window blur" developer option,
                 // battery saver or a vendor ROM. 0% = fully clear (the real app shows through); 100% = very strong frost.
@@ -648,15 +640,12 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 CompositionLocalProvider(
                     LocalCcNative provides true,
                     // Tombol di dalam popup juga tidak memakai potret latar (penyebab tampak tembus & meleyot).
-                    LocalCcVitro provides null,
                     LocalCcLiquidBackdrop provides null,
                 ) { TileZoomOverlay(tileZoom) }
                 LaunchedEffect(closed) { if (closed) { tileZoom.close(); CcCustom.editing = false } }
-                if (!closed) CcLightSensor()
                 // The <> of the Focus pill: the list of saved presets (looks), above the pages.
                 CompositionLocalProvider(
                     LocalCcNative provides true,
-                    LocalCcVitro provides null,
                     LocalCcLiquidBackdrop provides null,
                 ) {
                     FocusPresetOverlay(
@@ -668,11 +657,11 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 LaunchedEffect(closed) { if (closed) focusPresets.close() }
                 // Long-press on the connectivity block: the big Airplane / Wi-Fi / Quick Share / Mobile Data / Bluetooth view.
                 // Popup tidak membiaskan potret layar: potret lama berisi tile CC (tampak tembus dan meleyot).
-                CompositionLocalProvider(LocalCcNative provides true, LocalCcVitro provides null, LocalCcLiquidBackdrop provides null) {
+                CompositionLocalProvider(LocalCcNative provides true, LocalCcLiquidBackdrop provides null) {
                     ConnectivityExpandedOverlay(connExpand, states, tiles, host)
                 }
                 LaunchedEffect(closed) { if (closed) connExpand.close() }
-                CompositionLocalProvider(LocalCcNative provides true, LocalCcVitro provides null, LocalCcLiquidBackdrop provides null) {
+                CompositionLocalProvider(LocalCcNative provides true, LocalCcLiquidBackdrop provides null) {
                     LocationPrivacyOverlay(host)
                 }
                 LaunchedEffect(closed) { if (closed) LocationPill.open = false }
