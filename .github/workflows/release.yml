@@ -7,6 +7,8 @@ on:
       - 'app/build.gradle.kts'
       - '.github/workflows/release.yml'
       - 'app/src/**'
+      - 'keyboard/**'
+      - 'glasmio-*/**'
       - 'gradle/**'
       - 'gradlew'
       - 'settings.gradle.kts'
