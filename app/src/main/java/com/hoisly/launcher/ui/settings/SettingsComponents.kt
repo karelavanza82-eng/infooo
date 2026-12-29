@@ -72,13 +72,13 @@ object SettingsStyle {
     /** Tint of the glass cards, dark like the launcher's sheets so white text stays legible. */
     val CardTint = Color.Black.copy(alpha = 0.16f)
     /** Flat translucent fill for small capsules drawn over the page. */
-    val GlassCard = Color.White.copy(alpha = 0.08f)
-    val CardStroke = Color.White.copy(alpha = 0.10f)
-    val Separator = Color.White.copy(alpha = 0.13f)
-    val SectionLabel = Color.White.copy(alpha = 0.72f)
-    val SecondaryText = Color.White.copy(alpha = 0.62f)
-    val Chevron = Color.White.copy(alpha = 0.35f)
-    val Pressed = Color.White.copy(alpha = 0.10f)
+    val GlassCard = Color.White
+    val CardStroke = Color.Black.copy(alpha = 0.10f)
+    val Separator = Color.Black.copy(alpha = 0.13f)
+    val SectionLabel = Color.Black.copy(alpha = 0.72f)
+    val SecondaryText = Color.Black.copy(alpha = 0.62f)
+    val Chevron = Color.Black.copy(alpha = 0.35f)
+    val Pressed = Color.Black.copy(alpha = 0.10f)
     val Destructive = Tokens.Destructive
 
     val CardShape = ContinuousRoundedShape(26.dp)
@@ -261,7 +261,7 @@ fun NavRow(
     onClick: (() -> Unit)?,
     value: String? = null,
     tileColor: Color = SettingsStyle.Tile.Gray,
-    titleColor: Color = Color.White,
+    titleColor: Color = Color.Black,
     showChevron: Boolean = onClick != null,
 ) {
     TileRow(
@@ -299,7 +299,7 @@ fun IconSwitchRow(icon: ImageVector, title: String, checked: Boolean, onCheckedC
 }
 
 @Composable
-fun RowTitle(text: String, modifier: Modifier = Modifier, color: Color = Color.White) {
+fun RowTitle(text: String, modifier: Modifier = Modifier, color: Color = Color.Black) {
     Text(
         text = text,
         color = color,

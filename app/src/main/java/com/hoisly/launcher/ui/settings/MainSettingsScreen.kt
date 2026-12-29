@@ -1,5 +1,10 @@
 package com.hoisly.launcher.ui.settings
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import com.hoisly.launcher.ui.shape.iosCorner
 import io.github.neoruaa.glasmio.icons.SfIcon
 import androidx.compose.ui.graphics.Color
@@ -161,8 +166,7 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
     ) {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().layerBackdrop(backdrop).nestedScroll(navState.nestedScrollConnection)) {
-                when (tab) {
-                    0 -> SettingsPage(stringResource(R.string.settings_title), null, listState = listStates[0], bottomPadding = barInset) {
+                SettingsPage(stringResource(R.string.settings_title), null, listState = listStates[0], bottomPadding = barInset) {
                         item {
                             GlasmioGroupedList {
                                 GlasmioListRow(
@@ -178,37 +182,26 @@ fun MainSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, navigate
                         if (finishList.isNotEmpty()) destGroup(null, finishList)
                         destGroup(null, mainList)
                         item { KeyboardThemeCard(indo); Spacer(Modifier.height(20.dp)) }
-                    }
-                    1 -> SettingsPage(pick(indo, "Layar Utama", "Home Screen"), null, listState = listStates[1], bottomPadding = barInset) {
                         destGroup(null, homeList)
-                    }
-                    2 -> SettingsPage(pick(indo, "Tampilan", "Appearance"), null, listState = listStates[2], bottomPadding = barInset) {
                         destGroup(null, appearanceList)
-                    }
-                    else -> SettingsPage(pick(indo, "Lainnya", "More"), null, listState = listStates[3], bottomPadding = barInset) {
                         destGroup(null, behaviorList)
                         item { CheckUpdateTile(Modifier.fillMaxWidth(), index = 26); Spacer(Modifier.height(20.dp)) }
                         destGroup(null, infoList)
                         item { CoffeeCard(indo); Spacer(Modifier.height(20.dp)) }
-                    }
                 }
             }
-            if (!searching) {
-                GlasmioNavigationBarWithTrailingItem(
-                    items = tabs,
-                    trailingItem = GlasmioTabItem(SEARCH_KEY, pick(indo, "Cari", "Search"), SfSymbol.Search),
-                    selectedKey = tab,
-                    onSelected = { key -> if (key == SEARCH_KEY) searching = true else tab = key },
-                    onExpand = navState::expand,
-                    compactProgress = navState.compactProgress,
-                    backdrop = backdrop,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = 8.dp)
-                        .glasmioNavigationScrollHint(navState.scrollHintProgress)
-                        .navigationBarsPadding(),
+            // Satu kapsul pencarian, selalu di paling bawah.
+            Box(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().height(56.dp)
+                    .shadow(8.dp, CircleShape).clip(CircleShape)
+                    .background(androidx.compose.ui.graphics.Color.White)
+                    .clickable { searching = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.foundation.text.BasicText(
+                    pick(indo, "Cari pengaturan", "Search settings"),
+                    style = androidx.compose.ui.text.TextStyle(color = androidx.compose.ui.graphics.Color.Black, fontSize = 17.sp),
                 )
             }
         }

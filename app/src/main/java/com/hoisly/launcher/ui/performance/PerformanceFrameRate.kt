@@ -14,14 +14,16 @@ import android.view.View
 internal object PerformanceFrameRate {
     fun request(view: View, on: Boolean) {
         runCatching {
+            val max = view.context.getSystemService(android.hardware.display.DisplayManager::class.java)
+                .getDisplay(android.view.Display.DEFAULT_DISPLAY)?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 0f
             if (Build.VERSION.SDK_INT >= 35) {
                 view.requestedFrameRate =
-                    if (on) 60f else View.REQUESTED_FRAME_RATE_CATEGORY_NO_PREFERENCE
+                    if (on) max else View.REQUESTED_FRAME_RATE_CATEGORY_NO_PREFERENCE
             }
             val window = view.context.findActivity()?.window ?: return@runCatching
             // Home always asks for the highest rate; other windows only while the effect runs.
             val hold = on || view.context.findActivity() is com.hoisly.launcher.MainActivity
-            val best = if (hold) 60f else 0f
+            val best = if (hold) max else 0f
             val attrs = window.attributes
             if (attrs.preferredRefreshRate != best) {
                 attrs.preferredRefreshRate = best

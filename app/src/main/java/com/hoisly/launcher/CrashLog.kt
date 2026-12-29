@@ -2,10 +2,8 @@ package com.hoisly.launcher
 
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
-import android.content.ContentValues
 import android.content.Context
 import android.os.Build
-import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
 import java.io.File
@@ -26,7 +24,7 @@ object CrashLog {
             runCatching { pending(c).writeText("Thread: ${thread.name}\n${Log.getStackTraceString(error)}") }
             previous?.uncaughtException(thread, error)
         }
-        Thread { runCatching { reportLastExit(c) } }.start()
+        Thread { runCatching { cleanOldLogs(c) }; runCatching { reportLastExit(c) } }.start()
     }
 
     /** A failure that was caught, so the process stays alive. Written once per error type. */
@@ -59,14 +57,17 @@ object CrashLog {
         crash.delete()
     }
 
+    /** Laporan hanya ke logcat: tidak ada lagi file di penyimpanan HP. */
     private fun save(c: Context, text: String) {
+        Log.w("HoislyCrash", text)
+    }
+
+    /** Hapus file hoisly-log-*.txt lama yang dibuat aplikasi ini. */
+    private fun cleanOldLogs(c: Context) {
         if (Build.VERSION.SDK_INT < 29) return
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, "hoisly-log-${System.currentTimeMillis()}.txt")
-            put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
-            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-        }
-        val uri = c.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
-        c.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
+        c.contentResolver.delete(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?", arrayOf("hoisly-log-%"),
+        )
     }
 }

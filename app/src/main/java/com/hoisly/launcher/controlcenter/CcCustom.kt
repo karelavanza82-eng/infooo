@@ -265,7 +265,7 @@ private fun PlainButton(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 private fun Chip(label: String, x: Float, onClick: () -> Unit) {
     Box(
         Modifier.offset(x.u, 22.u).size((if (label.length > 1) 81f else 34f).u, 34.u)
-            .clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).clickable(onClick = onClick),
+            .glass(CircleShape, Color.White.copy(alpha = 0.14f)).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(label, color = Color.White, fontSize = 13.us) }
 }

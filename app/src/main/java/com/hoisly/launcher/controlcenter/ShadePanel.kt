@@ -175,7 +175,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val ctx = LocalContext.current
     val launcherSettings by LauncherSettings.get(ctx).state.collectAsState()
     // Control Center follows the global Hoisly glass mode (Liquid when the device can draw it, otherwise Frosted) and the global blur.
-    val activeGlassMode = resolveGlassMode(com.hoisly.launcher.ui.glass.GlassMode.Liquid, android.os.Build.VERSION.SDK_INT, runCatching { com.hoisly.launcher.ui.glass.isLiquidGlassReady() }.getOrDefault(false))
+    val activeGlassMode = resolveGlassMode(launcherSettings.glassStyle().mode, android.os.Build.VERSION.SDK_INT, runCatching { com.hoisly.launcher.ui.glass.isLiquidGlassReady() }.getOrDefault(false))
     val config = LocalConfiguration.current
     val palette = remember(config.uiMode, config.hashCode()) { ShadePalette.from(ctx) }
     val states by tiles.state.collectAsState()
@@ -360,7 +360,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
             LocalGlassStyle provides launcherSettings.glassStyle().copy(
                 // Control Center mengikuti pilihan global: Frosted atau Cair.
                 mode = activeGlassMode,
-                refraction = ccPrefs.lgRefraction,
+                refraction = 1f,
                 edge = false, // tanpa pendar lembut; tepi digambar tajam oleh edgeShine
                 // Tiles never mix in the sharp picture, so icons and labels behind them cannot show through.
                 blurStrength = 1f,
@@ -570,7 +570,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                         when (pg) {
                                             0 -> MainPage(states, placed, media, tiles, host, ccPrefs.layout, entrance = {
                                                 // Jam animasi sendiri; saat menutup tombol diam supaya tidak ikut goyang.
-                                                if (controller.wantsOpenState.value) controller.entrance.value else 1f
+                                                controller.tileClock()
                                             }) { frac(controller.expansion.value, 1f, 2f) }
                                             1 -> MusicPageLarge(media, host)
                                             else -> ConnectivityPageList(states, tiles, host)
@@ -604,13 +604,13 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                             .graphicsLayer {
                                 val o = controller.openProgress(controller.expansion.value.coerceIn(0f, 1f))
                                 val eased = 1f - (1f - o) * (1f - o) * (1f - o)
-                                alpha = frac(o, 0f, 0.2f)
+                                alpha = if (CcCustom.editing) 0f else frac(o, 0f, 0.2f)
                                 // Geser sama dengan panel tombol.
                                 translationY = -(1f - eased) * 36f * pxPerU - 7f * pxPerU * (1f - eased) + ccPrefs.offsetY * pxPerU
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
                             }
                             // Mantul yang sama dengan tombol-tombol.
-                            .ccStagger({ if (controller.wantsOpenState.value) controller.entrance.value else 1f }, 27f),
+                            .ccStagger({ controller.tileClock() }, 27f),
                     )
                     // Location pill: above the status row, under the island; main page only, hidden while editing.
                     if (page == 0 && !CcCustom.editing) {
@@ -622,7 +622,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     alpha = frac(o, 0.5f, 1f)
                                     translationY = ccPrefs.offsetY * pxPerU
                                 }
-                                .ccStagger({ if (controller.wantsOpenState.value) controller.entrance.value else 1f }, 0f),
+                                .ccStagger({ controller.tileClock() }, 0f),
                         )
                     }
                 }

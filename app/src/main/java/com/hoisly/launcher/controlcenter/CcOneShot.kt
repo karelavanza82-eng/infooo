@@ -142,6 +142,24 @@ object CcOneShot {
         // Sesi siap (izin diam-diam lewat Shizuku): satu frame hampir seketika. screencap hanya cadangan.
         if (CcProjection.ready && CcProjection.capture(service) { deliver(it, my, strength) }) return
         // screencap lewat Shizuku butuh ratusan ms dan CC tersembunyi selama itu: langsung pakai wallpaper.
+        // Sesi diambil perekam layar: foto layar lewat aksesibilitas, rekaman tidak terganggu.
+        if (android.os.Build.VERSION.SDK_INT >= 30 && runCatching {
+                service.takeScreenshot(android.view.Display.DEFAULT_DISPLAY, worker,
+                    object : AccessibilityService.TakeScreenshotCallback {
+                        override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                            val buffer = result.hardwareBuffer
+                            val soft = runCatching {
+                                Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
+                            }.getOrNull()
+                            buffer.close()
+                            if (soft != null) deliver(soft, my, strength)
+                            else main.post { if (my == session) pending = false }
+                        }
+                        override fun onFailure(errorCode: Int) {
+                            main.post { if (my == session) pending = false }
+                        }
+                    })
+            }.isSuccess) return
         pending = false
     }
 

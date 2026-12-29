@@ -33,6 +33,8 @@ class ShadeController(
     /** Velocity, in px/s, above which a release counts as a fling. */
     private val flingVelocity: Float,
     private val onShownChange: (Boolean) -> Unit,
+    /** Nilai [expansion] saat Control Center terbuka penuh: 1 di portrait, 2 di landscape. */
+    private val fullStage: () -> Float = { 1f },
 ) {
     val expansion = Animatable(0f)
 
@@ -47,6 +49,15 @@ class ShadeController(
 
     /** True while the opening clock is still running (see [openProgress]). */
     @Volatile private var entranceRunning = false
+
+    /** True sejak mantul dimulai (panel terbuka penuh atau jari sudah dilepas untuk membuka). */
+    private var bounceStarted = false
+
+    /** Posisi tombol yang dipertahankan saat menutup, supaya tidak meloncat kalau dilepas di tengah. */
+    private var restClock = 1f
+
+    /** Jam untuk animasi tombol (dipakai ccStagger). */
+    fun tileClock(): Float = if (wantsOpenState.value) entrance.value else restClock
 
     /** Jari sedang mendorong panel ke atas: panel ikut jari, tombol tetap terlihat. */
     @Volatile private var closingDrag = false
@@ -66,11 +77,14 @@ class ShadeController(
         entranceJob?.cancel()
         closingDrag = false
         entranceRunning = true
+        bounceStarted = true
         entranceJob = scope.launch {
-            entrance.snapTo(0f)
+            // Lanjut dari posisi saat ditahan; mulai dari nol hanya kalau sisa dari bukaan sebelumnya.
+            if (entrance.value >= 0.999f) entrance.snapTo(0f)
             // Jam baru jalan setelah panel benar-benar tergambar.
             snapshotFlow { CcOneShot.pending }.first { !it }
-            entrance.animateTo(1f, tween(ENTRANCE_MS.toInt(), easing = androidx.compose.animation.core.LinearEasing))
+            val left = ((1f - entrance.value) * ENTRANCE_MS).toInt()
+            entrance.animateTo(1f, tween(left, easing = androidx.compose.animation.core.LinearEasing))
             entranceRunning = false
         }
     }
@@ -78,8 +92,25 @@ class ShadeController(
     private fun resetEntrance() {
         entranceJob?.cancel()
         entranceRunning = false
+        bounceStarted = false
         closingDrag = false
         entranceJob = scope.launch { entrance.snapTo(0f) }
+    }
+
+    /** Selama ditahan dan belum penuh: tombol hanya mengikuti jari, belum mantul. */
+    private fun followFinger(expanded: Float) {
+        val progress = (expanded - (fullStage() - 1f)).coerceIn(0f, 1f)
+        if (progress >= FULL_AT) {
+            startEntrance()
+        } else {
+            entranceJob?.cancel()
+            entranceRunning = false
+            entranceJob = scope.launch { entrance.snapTo(progress * HOLD_CLOCK) }
+        }
+    }
+
+    private fun keepTilesInPlace() {
+        if (wantsOpen) restClock = if (bounceStarted) 1f else entrance.value
     }
     private var job: Job? = null
     private var shown = false
@@ -129,13 +160,9 @@ class ShadeController(
         if (cur < 1f && next > 1f) next = 1f + (next - 1f) * openDistance / expandDistance
         if (cur > 1f && next < 1f) next = 1f - (1f - next) * expandDistance / openDistance
         next = next.coerceIn(0f, maxStage)
-        if (cur <= 0f && next > 0f) startEntrance()
-        else if (next < cur - 0.01f && entrance.value >= 0.999f) closingDrag = true
-        else if (next > cur) {
-            closingDrag = false
-            // Panel ditarik lagi saat sedang menutup: jam animasi sudah nol, harus dijalankan ulang.
-            if (!entranceRunning && entrance.value < 0.999f) startEntrance()
-        }
+        if (next < cur - 0.01f && entrance.value >= 0.999f) closingDrag = true
+        else if (next > cur) closingDrag = false
+        if (!bounceStarted) followFinger(next)
         dragValue = next
         if (next > 0f) { wantsOpen = true; show(true) }
         job = scope.launch { expansion.snapTo(next) }
@@ -159,6 +186,7 @@ class ShadeController(
     fun close() = animateTo(0f, 0f, smooth = true)
 
     fun closeNow() {
+        keepTilesInPlace()
         wantsOpen = false
         job?.cancel()
         resetEntrance()
@@ -172,10 +200,11 @@ class ShadeController(
     private fun animateTo(target: Float, velocity: Float, from: Float = -1f, smooth: Boolean = false) {
         job?.cancel()
         dragValue = -1f
+        if (target == 0f) keepTilesInPlace()
         wantsOpen = target > 0f
         if (target > 0f) show(true)
         if (target == 0f) resetEntrance()
-        else {
+        else if (target >= fullStage()) {
             closingDrag = false
             // Panel akan terbuka: jam animasi wajib sampai 1, kalau tidak semua tombol tetap tak terlihat.
             val stalled = !entranceRunning && entrance.value < 0.999f
@@ -206,5 +235,8 @@ class ShadeController(
         const val ENTRANCE_MS = 1400f
         const val CLOSE_STIFFNESS = 900f
         const val CLOSE_THRESHOLD = 0.02f
+        /** Bagian jam animasi yang dipakai saat ditahan (0,14 dtk): tombol muncul, sebelum pantulan pertama. */
+        const val HOLD_CLOCK = 0.1f
+        const val FULL_AT = 0.995f
     }
 }

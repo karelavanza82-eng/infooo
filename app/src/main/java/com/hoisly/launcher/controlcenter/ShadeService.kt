@@ -190,6 +190,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             expandDistance = 220f * unit,
             flingVelocity = 250f * dm.density,
             onShownChange = ::setShadeShown,
+            fullStage = { if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 2f else 1f },
         )
 
         ControlCenterPreferences.init(this)

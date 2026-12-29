@@ -309,15 +309,13 @@ internal fun Modifier.ccStagger(entrance: (() -> Float)?, y: Float): Modifier =
         // Settled: exactly at rest, no leftover offset from the springs.
         if (e >= 0.999f) return@graphicsLayer
         val time = e * ShadeController.ENTRANCE_MS / 1000f
-        val drop = 60.dp.toPx()
-        val top = -drop * (1f - entranceSpring(time, 10f, 0.34f))
-        val bottom = -drop * (1f - entranceSpring(time, 12.5f, 0.40f))
-        val stretch = 0.17f * kotlin.math.tanh((bottom - top) / (0.17f * 505.dp.toPx()))
-        val fromMiddle = y.dp.toPx() + size.height / 2f - 320.dp.toPx()
-        alpha = (time / 0.14f).coerceIn(0f, 1f)
-        translationY = (top + bottom) / 2f + fromMiddle * stretch
-        scaleX = 1f - stretch * 0.55f
-        scaleY = 1f + stretch
+        // Kalem, tanpa pantulan: muncul pelan lalu mengecil sedikit ke ukuran asli.
+        val p = (time / 0.36f).coerceIn(0f, 1f)
+        val rest = (1f - p) * (1f - p) * (1f - p)
+        alpha = (time / 0.22f).coerceIn(0f, 1f)
+        translationY = -8.dp.toPx() * rest
+        scaleX = 1f + 0.06f * rest
+        scaleY = 1f + 0.06f * rest
     }
 
 /** Under-damped spring from 0 to 1. */
