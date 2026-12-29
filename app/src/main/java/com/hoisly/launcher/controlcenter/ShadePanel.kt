@@ -284,15 +284,13 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val shadeClosed by remember(controller) { derivedStateOf { controller.expansion.value < 0.01f } }
     if (trustedBackdrop != null) heldBackdrop = trustedBackdrop else if (shadeClosed) heldBackdrop = null
     // Satu latar tetap dari wallpaper: tidak ada screenshot, tidak ada blur live, jadi tidak berkedip.
-    val staticSource by androidx.compose.runtime.produceState<GlassSource?>(null, wallpaperVersion) {
-        value = com.hoisly.launcher.ui.glass.WallpaperBlur.load(ctx, com.hoisly.launcher.ui.glass.WallpaperBlur.loadPreview(ctx))
+    val wallpaper by androidx.compose.runtime.produceState(CcWallpaperCache.entry, wallpaperVersion) {
+        value = CcWallpaperCache.load(ctx, wallpaperVersion)
     }
+    val staticSource = wallpaper?.source
     val windowBlur = false
     // Latar dibiarkan tajam; hanya isi kaca yang diburamkan.
-    val sharpWallpaper by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, wallpaperVersion) {
-        value = com.hoisly.launcher.ui.glass.WallpaperBlur.loadFull(ctx)
-    }
-    val blurredBackdrop = sharpWallpaper
+    val blurredBackdrop = wallpaper?.full
     // Kaca timbul Vitro: khusus CC, tidak mengikuti/mengubah mode kaca Hoisly. Butuh Android 13+.
     // Vitro hanya bisa membiaskan gambar milik Hoisly sendiri; dengan blur bawaan latarnya kosong (tile jadi hitam).
     val vitroOn = false // Control Center memakai Liquid Glass Hoisly
@@ -337,18 +335,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         val liquidBackdrop = rememberLiquidBackdrop(glassSource, android.os.Build.VERSION.SDK_INT >= 33)
         // Isi kaca di-blur sendiri dari gambar tajam, mengikuti slider "Blur Liquid Glass".
         val blurDensity = LocalDensity.current.density
-        val liquidGlass by androidx.compose.runtime.produceState<GlassSource?>(null, glassSource, ccPrefs.liquidBlur, ccPrefs.lgSaturation) {
-            val src = glassSource
-            val sharp = src?.sharp
-            value = if (src == null || sharp == null) src else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                val radius = (ccPrefs.liquidBlur * 40f * blurDensity / src.sharpDownscale).toInt()
-                val body = if (radius < 1) sharp else com.hoisly.launcher.ui.glass.WallpaperBlur
-                    .blurCopy(sharp.asAndroidBitmap(), radius).asImageBitmap()
-                val sat = ccPrefs.lgSaturation
-                GlassSource(saturated(src.image, sat), src.downscale, saturated(sharp, sat), src.sharpDownscale, src.luminance, saturated(body, sat))
-            }
-        }
-        val ccGlassSource = liquidGlass ?: glassSource
+        val ccGlassSource = glassSource
         CompositionLocalProvider(
             LocalCcLiquid provides false,
             LocalCcLiquidBackdrop provides liquidBackdrop,
@@ -537,7 +524,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     alpha = (if (landscapeStage) progress else frac(progress, 0f, 0.5f)) * ccPrefs.panelOpacity
                                     // Reference video: no vertical slide, the controls themselves grow (see ccStagger);
                                     // the panel only breathes a little (94% -> 100%).
-                                    translationY = (if (landscapeStage) -(1f - eased) * 56f * pxPerU else -(1f - eased) * 36f * pxPerU) + ccPrefs.offsetY * pxPerU
+                                    translationY = (if (landscapeStage) -(1f - eased) * 56f * pxPerU else -(1f - eased) * 36f * pxPerU - 7f * pxPerU) + ccPrefs.offsetY * pxPerU
                                     translationX = ccPrefs.offsetX * pxPerU
                                     val base = if (landscapeStage) 0.90f + 0.10f * eased else 0.94f + 0.06f * eased
                                     scaleX = base * ccPrefs.scale
@@ -626,8 +613,18 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 // the panel while it is pulled, and sits at the top of the Control Center once open. The fixed bar
                 // at the screen top steps aside (StatusBarStore.controlCenterShown) instead of staying over it.
                 if (!landscape) {
+                    if (!CcCustom.editing) {
+                        CcTopButton(Icons.Rounded.Add, "Atur Control Center",
+                            Modifier.align(Alignment.TopStart).offset(x = 25.u, y = 19.u), controller) {
+                            host.launch(Intent(ctx, TileEditActivity::class.java))
+                        }
+                        CcTopButton(Icons.Rounded.PowerSettingsNew, "Power",
+                            Modifier.align(Alignment.TopEnd).offset(x = (-25).u, y = 19.u), controller) {
+                            host.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
+                        }
+                    }
                     IosStatusRow(
-                        Modifier.align(Alignment.TopCenter).width((360f - 56f).u).height(statusBarDp.dp)
+                        Modifier.align(Alignment.TopCenter).offset(y = 27.u).width((360f - 56f).u).height(statusBarDp.dp)
                             .graphicsLayer {
                                 val o = controller.openProgress(controller.expansion.value.coerceIn(0f, 1f))
                                 val eased = 1f - (1f - o) * (1f - o) * (1f - o)
@@ -995,4 +992,20 @@ private fun saturated(image: androidx.compose.ui.graphics.ImageBitmap, amount: F
     }
     android.graphics.Canvas(out).drawBitmap(source, 0f, 0f, paint)
     return out.asImageBitmap()
+}
+
+/** Tombol bulat kaca di pojok atas (+ dan power). */
+@Composable
+private fun CcTopButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier,
+    controller: ShadeController, onClick: () -> Unit,
+) {
+    Box(
+        modifier.size(31.u)
+            .graphicsLayer { alpha = controller.openProgress(controller.expansion.value.coerceIn(0f, 1f)) }
+            .liquidPress().clip(androidx.compose.foundation.shape.CircleShape)
+            .background(Color.White.copy(alpha = 0.14f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { androidx.compose.material3.Icon(icon, label, tint = Color.White, modifier = Modifier.size(20.u)) }
 }

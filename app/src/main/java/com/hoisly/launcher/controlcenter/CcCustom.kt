@@ -248,8 +248,6 @@ internal fun CcCustomCanvas(
                 )
             }
         } else {
-            PlainButton(Icons.Rounded.Add, "Tambah", CC_LEFT, actions.onAdd)
-            PlainButton(Icons.Rounded.PowerSettingsNew, "Power", CC_LEFT + CC_CONTENT_W - 30f, actions.onPower)
         }
     }
 }

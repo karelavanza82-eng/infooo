@@ -193,9 +193,9 @@ private fun Modifier.glassBody(
     // Kaca bias di tepi: dipakai bila gambar latar sudah ada (Android 13+).
     if (LocalCcLiquidBackdrop.current != null) {
         if (active || (fill != Color.Unspecified && fill.alpha > 0.99f)) {
-            return@composed Modifier.clip(shape).background(if (active) LgFillActive else fill)
+            return@composed Modifier.liquidPress().clip(shape).background(if (active) LgFillActive else fill)
         }
-        val body = if (fill == G.fill || fill == G.fillDeep) Color(0xFF1E100C).copy(alpha = 0.28f) else fill
+        val body = if (fill == G.fill || fill == G.fillDeep) Color(0xFF17161C).copy(alpha = 0.30f) else fill
         return@composed Modifier.liquidLensGlass(shape, body)
     }
     if (com.hoisly.launcher.ui.glass.LocalGlassStyle.current.mode == com.hoisly.launcher.ui.glass.GlassMode.Liquid &&
@@ -494,7 +494,7 @@ fun IosStatusRow(modifier: Modifier) {
     Row(modifier.padding(horizontal = 6.u), verticalAlignment = Alignment.CenterVertically) {
         // Pesawat meluncur masuk dari kiri; operator memudar. Saat mati, pesawat terbang keluar ke kanan.
         androidx.compose.animation.AnimatedVisibility(
-            visible = airplane,
+            visible = false,
             enter = androidx.compose.animation.slideInHorizontally(spring(0.7f, 260f)) { -it * 2 } +
                 androidx.compose.animation.fadeIn(tween(220)) + androidx.compose.animation.expandHorizontally(spring(1f, 300f), clip = false),
             exit = androidx.compose.animation.slideOutHorizontally(tween(320)) { it * 2 } +
@@ -511,11 +511,28 @@ fun IosStatusRow(modifier: Modifier) {
             }
         }
         androidx.compose.animation.AnimatedVisibility(
-            visible = !airplane,
+            visible = true,
             enter = androidx.compose.animation.fadeIn(tween(350, delayMillis = 200)) + androidx.compose.animation.expandHorizontally(tween(350), clip = false),
             exit = androidx.compose.animation.fadeOut(tween(180)) + androidx.compose.animation.shrinkHorizontally(tween(260), clip = false),
         ) {
-            Text(carrier, color = Color.White, fontSize = 15.us, fontFamily = Op.Body, fontWeight = FontWeight.Medium, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val bars = st.mobileLevel ?: 0
+                Canvas(Modifier.padding(end = 5.u).size(17.u, 11.u)) {
+                    val w = size.width / 5.5f
+                    for (i in 0..3) {
+                        val h = size.height * (0.4f + 0.2f * i)
+                        drawRoundRect(
+                            Color.White.copy(alpha = if (i < bars) 1f else 0.38f),
+                            topLeft = Offset(i * w * 1.5f, size.height - h), size = Size(w, h),
+                            cornerRadius = CornerRadius(w * 0.25f),
+                        )
+                    }
+                }
+                Text(
+                    if (st.mobileLevel == null && carrier.isBlank()) "Tidak ada SIM" else carrier,
+                    color = Color.White, fontSize = 15.us, fontFamily = Op.Body, fontWeight = FontWeight.Medium, maxLines = 1,
+                )
+            }
         }
         androidx.compose.animation.AnimatedVisibility(visible = st.wifiLevel != null) {
             Icon(Icons.Rounded.Wifi, null, tint = Color.White, modifier = Modifier.padding(start = 5.u).size(17.u))

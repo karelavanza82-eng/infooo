@@ -39,7 +39,7 @@ internal fun tileAccent(id: String): Color = when (id) {
 }
 
 /** Warna bulatan ikon di halaman konektivitas; ikon putih, jadi tidak boleh pakai warna gelap. */
-internal fun connAccent(id: String): Color = tileAccent(id).let { if (it == Color.White) G.blue else it }
+internal fun connAccent(id: String): Color = if (id == "airplane") G.blue else tileAccent(id).let { if (it == Color.White) G.blue else it }
 
 /** Fixed demo tiles for the layout picker: same icons as the shade, a few switched on like the reference. */
 internal object PreviewTiles {

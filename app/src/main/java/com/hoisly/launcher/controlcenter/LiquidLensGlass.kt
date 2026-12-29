@@ -37,7 +37,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** --lg-blur tema gelap. */
-private const val LG_BLUR_DP = 16f
+private const val LG_BLUR_DP = 14f
 
 /** --lg-fill dan --lg-fill-pressed tema gelap; putih pekat untuk tile aktif. */
 internal val LgFill = Color(red = 44, green = 44, blue = 48, alpha = 128)
@@ -57,7 +57,9 @@ val LocalCcLiquidBackdrop = compositionLocalOf<LiquidBackdrop?> { null }
 @Composable
 fun rememberLiquidBackdrop(source: GlassSource?, enabled: Boolean): LiquidBackdrop? {
     val density = LocalDensity.current.density
-    val result by produceState<LiquidBackdrop?>(null, source, enabled, density) {
+    val cached = CcWallpaperCache.liquid?.takeIf { enabled && it.first === source }?.second
+    val result by produceState<LiquidBackdrop?>(cached, source, enabled, density) {
+        if (cached != null) { value = cached; return@produceState }
         val sharp = source?.sharp
         value = if (!enabled || source == null || sharp == null) null else withContext(Dispatchers.Default) {
             runCatching {
@@ -66,6 +68,8 @@ fun rememberLiquidBackdrop(source: GlassSource?, enabled: Boolean): LiquidBackdr
                 LiquidBackdrop(WallpaperBlur.blurCopy(sharp.asAndroidBitmap(), radius), downscale)
             }.getOrNull()
         }
+        val made = value
+        if (source != null && made != null) CcWallpaperCache.liquid = source to made
     }
     return result
 }
@@ -103,7 +107,7 @@ half4 main(float2 p) {
 
     float line = 1.0 - smoothstep(0.4 * dp, 1.4 * dp, inside);
     float diagonal = abs(dot(n, float2(0.6, 0.8)));
-    col += line * (0.06 + 0.28 * diagonal * diagonal * diagonal);
+    col += line * (0.08 + 0.22 * diagonal * diagonal * diagonal);
     col += bend * 0.05;
 
     return half4(half3(clamp(col, 0.0, 1.0)), 1.0);
@@ -147,6 +151,7 @@ fun Modifier.liquidLensGlass(shape: Shape, fill: Color): Modifier = composed {
     val painter = remember { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) LensPainter() else null }
     Modifier
         .onGloballyPositioned { position = it.positionInWindow() }
+        .liquidPress()
         .clip(shape)
         .drawWithCache {
             val corner = when (shape) {

@@ -137,8 +137,6 @@ internal fun PresetCanvas(
             )
         }
         // Drawn last so nothing in any layout can ever cover them: + opens the editor, power opens the power menu.
-        TopButton(Icons.Rounded.Add, "Atur Control Center", CC_LEFT, actions.onAdd)
-        if (page == 0) TopButton(Icons.Rounded.PowerSettingsNew, "Power", CC_LEFT + CC_CONTENT_W - 30f, actions.onPower)
     }
 }
 
@@ -226,12 +224,12 @@ internal fun IosPill(
 @Composable
 internal fun IosCircle(ui: TileUi, size: Dp, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier) {
     val on = ui.active && !ui.stateless
-    GlassButton(modifier.size(size), CircleShape, if (on) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
+    GlassButton(modifier.size(size), CircleShape, if (on && ui.id == "rotlock") G.blue else if (on) G.white else G.fill, onClick, onLongClick, zoom = TileZoomSpec(ui, onClick, onLongClick)) {
         val bmp = ui.bitmap
         if (bmp != null) {
             Image(bmp, null, modifier = Modifier.size(size * 0.55f).clip(CircleShape))
         } else {
-            Icon(tileIcon(ui), null, tint = if (on) connAccent(ui.id) else Color.White, modifier = Modifier.size(size * 0.46f))
+            Icon(tileIcon(ui), null, tint = if (on && ui.id != "rotlock") connAccent(ui.id) else Color.White, modifier = Modifier.size(size * 0.46f))
         }
     }
 }
