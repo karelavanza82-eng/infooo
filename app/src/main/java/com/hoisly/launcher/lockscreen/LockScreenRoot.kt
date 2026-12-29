@@ -530,9 +530,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     }
     val lockGlassStyle = GlassStyle(
         tintAlpha = launcherSettings.glassTint,
-        edge = launcherSettings.glassEdge,
+        edge = true,
         mode = activeGlassMode,
-        gloss = !launcherSettings.performanceMode && launcherSettings.glassWeight == com.hoisly.launcher.ui.glass.GlassWeight.Ringan,
         refraction = launcherSettings.weighted(launcherSettings.glassRefraction),
         fallback = Color.White.copy(alpha = 0.14f),
         blurStrength = launcherSettings.weighted(launcherSettings.glassBlurStrength), // ikut slider blur global (0 = bening)

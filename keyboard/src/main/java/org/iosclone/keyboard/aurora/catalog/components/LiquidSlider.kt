@@ -198,8 +198,8 @@ fun LiquidSlider(
                     },
                     shadow = {
                         Shadow(
-                            radius = 4f.dp,
-                            color = Color.Black.copy(alpha = 0.05f)
+                            radius = 8f.dp,
+                            color = Color.Black.copy(alpha = 0.22f)
                         )
                     },
                     innerShadow = {

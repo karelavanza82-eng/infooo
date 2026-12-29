@@ -129,7 +129,7 @@ private fun JSONArray.toItems(): List<HomeItem> = List(length()) { i ->
             obj.getString("provider"),
             Span(obj.optInt("cols", 4).coerceIn(1, MAX_WIDGET_SPAN), obj.optInt("rows", 2).coerceIn(1, MAX_WIDGET_SPAN)),
         )
-        obj.has("app") -> AppItem(obj.getString("app"), Span(obj.optInt("cols", 1).coerceIn(1, 2), obj.optInt("rows", 1).coerceIn(1, 2)))
+        obj.has("app") -> AppItem(obj.getString("app")) // ukuran ikon lama diabaikan: semua ikon app 1x1
         else -> null
     }
 }.filterNotNull()

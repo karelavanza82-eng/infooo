@@ -1,6 +1,5 @@
 package com.hoisly.launcher.ui.menu
 
-import com.hoisly.launcher.ui.home.IconResize
 import com.hoisly.launcher.ui.shape.iosCorner
 import android.content.pm.ShortcutInfo
 import androidx.compose.animation.core.animateFloatAsState
@@ -192,10 +191,7 @@ fun ContextMenuOverlay(
                 MenuCard(
                     entries = if (above) entries.asReversed() else entries,
                     repository = repository,
-                    header = if (current.entry is AppEntry && !current.inDock && !settings.layoutLocked) ({
-                        val key = current.entry.id
-                        MenuRow(MenuItem("Edit ukuran ikon", MenuIcon.Vector(Icons.Outlined.Edit), onClick = { onDismiss(); IconResize.key = key }), repository)
-                    }) else widget?.takeIf { !settings.layoutLocked && widgetActions.sizes(it).size > 1 }?.let {
+                    header = widget?.takeIf { !settings.layoutLocked && widgetActions.sizes(it).size > 1 }?.let {
                         {
                             MenuRow(MenuItem("Ubah Ukuran", MenuIcon.Vector(Icons.Outlined.Edit), onClick = onEditHome), repository)
                         }

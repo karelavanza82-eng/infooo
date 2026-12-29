@@ -18,7 +18,6 @@ import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.effectiveGlassMode
 import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.WallpaperBlur
-import com.hoisly.launcher.ui.glass.glassDiagnosticsText
 import com.hoisly.launcher.ui.glass.glassStyle
 import com.hoisly.launcher.ui.glass.isLiquidGlassSupported
 import androidx.compose.foundation.layout.Arrangement
@@ -126,18 +125,15 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
     ) {
         item { FlowerGlassPreview(settings.glassStyle()) }
         item {
-            var level by remember(settings.glassRefraction) { mutableFloatStateOf(settings.glassRefraction) }
-            // Live while dragging: low = blurry and light (no shader), full = strongest lens.
+            var level by remember(settings.glassBlurStrength) { mutableFloatStateOf(settings.glassBlurStrength) }
+            // Slider hanya mengatur buram: 0 = bening, 1 = buram penuh. Lensa dan sorot tepi tetap.
             fun apply(v: Float) {
                 level = v
                 vm.settings.update {
                     it.copy(
                         blurEffect = true,
-                        glassRefraction = v,
-                        glassBlurStrength = 1f - v * 0.8f,
+                        glassBlurStrength = v,
                         glassEdge = true,
-                        glassEdgeStrength = 0.6f + v,
-                        glassWeight = if (v < 0.25f) com.hoisly.launcher.ui.glass.GlassWeight.Ringan else com.hoisly.launcher.ui.glass.GlassWeight.Sedang,
                     )
                 }
             }
@@ -159,19 +155,6 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                 })
             }
         }
-        if (settings.blurEffect) {
-            item {
-                val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-                    if (uri != null) vm.setWallpaper(uri)
-                }
-                Spacer(Modifier.height(12.dp))
-                SettingsCard {
-                    NavRow(Icons.Rounded.Wallpaper, stringResource(R.string.wallpaper_pick), onClick = {
-                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    })
-                }
-            }
-        }
         if (settings.blurEffect && !actions.hasWallpaperAccess) {
             item { SectionFooter(stringResource(R.string.general_wallpaper_access_body)) }
             item {
@@ -179,12 +162,6 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                 SettingsCard {
                     NavRow(Icons.Rounded.Wallpaper, stringResource(R.string.general_wallpaper_access), onClick = actions::requestWallpaperAccess)
                 }
-            }
-        }
-        if (settings.blurEffect) {
-            item {
-                val diag = glassDiagnosticsText(LocalGlassSource.current)
-                SectionFooter("Glass diagnostics\n$diag")
             }
         }
     }

@@ -95,9 +95,10 @@ float3 touchLight(float2 fragCoord) {
 
 // fragCoord is local to the glass; the drawn rectangle reaches past it for the shadow.
 half4 main(float2 fragCoord) {
-    // Slider 0..1 -> effective blur share. The curve makes the middle of the slider already clearly
-    // frosted (0.65 -> ~0.88) while 0 stays fully clear and 1 is fully blurred.
-    float s = 1.0 - (1.0 - clamp(blurStrength, 0.0, 1.0)) * (1.0 - clamp(blurStrength, 0.0, 1.0));
+    // Buram mengikuti slider apa adanya.
+    float s = clamp(blurStrength, 0.0, 1.0);
+    // Selimut putih ikut memudar saat buram 0, supaya kaca benar-benar bening. Tint berwarna tidak diubah.
+    float veil = tint.a * mix(1.0, mix(0.15, 1.0, s), step(2.9, tint.r + tint.g + tint.b));
     float2 n;
     float d = sdf(fragCoord - size * 0.5, n);
     float depth = -d;
@@ -108,7 +109,7 @@ half4 main(float2 fragCoord) {
         float3 clearMiddle = sharpImage.eval(w * imageScale).rgb;
         float3 blurredMiddle = bodyImage.eval(w * imageScale).rgb;
         float3 middle = mix(clearMiddle, blurredMiddle, s);
-        middle = mix(middle, tint.rgb, tint.a) + touchLight(fragCoord);
+        middle = mix(middle, tint.rgb, veil) + touchLight(fragCoord);
         return half4(half3(clamp(middle, 0.0, 1.0)), 1.0);
     }
 
@@ -141,14 +142,13 @@ half4 main(float2 fragCoord) {
         // The sharp refracted edge fades out as blur grows, so the blur reaches the very border of the glass.
         col = mix(col, sharp, optics.y * (1.0 - s) * smoothstep(0.0, 1.0, inv));
     }
-    col = mix(col, tint.rgb, tint.a);
+    col = mix(col, tint.rgb, veil);
 
     // Specular rim: bright where the edge faces the light, weaker on the opposite side.
     float facing = dot(n, lightDir);
     float lit = pow(max(facing, 0.0), specular.w) + specular.y * pow(max(-facing, 0.0), specular.w);
-    // Garis tegas: terang penuh lalu putus di ujungnya, bukan memudar lebar.
-    float edge = 1.0 - smoothstep(specular.x * 0.7, specular.x, depth);
-    float rim = edge * (specular.z * 2.0 + lit * 1.3) + optics.w * 0.25 * bend * lit;
+    float edge = 1.0 - clamp(depth / specular.x, 0.0, 1.0);
+    float rim = edge * edge * (specular.z + lit) + optics.w * bend * lit;
     col += rimColor.rgb * (rimColor.a * rim) + touchLight(fragCoord);
     col = clamp(col, 0.0, 1.0);
     // Premultiplied glass over its own shadow at the anti-aliased edge.

@@ -1,6 +1,5 @@
 package com.hoisly.launcher
 
-import com.hoisly.launcher.data.resizeApp
 import com.hoisly.launcher.data.WidgetTextColor
 import com.hoisly.launcher.ui.home.AppTransition
 import com.hoisly.launcher.ui.home.AppTransitionPhase
@@ -506,10 +505,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             } ?: return@arrange current
             current.updateWidget(resized, dockCapacity)
         }
-    }
-
-    fun resizeApp(key: String, span: Span) {
-        writer.arrange { it.resizeApp(key, span, dockCapacity) }
     }
 
     /** Whether [widget] can take [size] (a built-in size, or one the hosted widget allows). */

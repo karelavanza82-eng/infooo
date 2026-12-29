@@ -161,15 +161,6 @@ internal class GlassNode(
         } else Color.White.copy(alpha = style.tintAlpha)
         with(frosted) {
             drawBody(path, source, color, windowPos, style.fallback)
-            if (style.gloss) {
-                // Light falling from the top left, then a bright rim fading toward the middle.
-                drawPath(path, androidx.compose.ui.graphics.Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = 0.22f), 0.45f to Color.Transparent, 1f to Color.White.copy(alpha = 0.08f)))
-                drawPath(path, androidx.compose.ui.graphics.Brush.linearGradient(
-                    0f to Color.White.copy(alpha = 0.75f), 0.4f to Color.White.copy(alpha = 0.08f),
-                    0.7f to Color.White.copy(alpha = 0.08f), 1f to Color.White.copy(alpha = 0.45f)),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
-            }
             if (style.edge) drawEdge(path, stroke.copy(alpha = (stroke.alpha * style.edgeStrength).coerceIn(0f, 1f)))
         }
         drawContent()

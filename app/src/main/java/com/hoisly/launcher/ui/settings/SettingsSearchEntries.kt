@@ -82,7 +82,7 @@ internal fun settingsSearchEntries(
             "app library perpustakaan aplikasi kategori") { navigate(SettingsRoute.AppLibrary) },
         entry("cloud.sun", stringResource(R.string.widget_weather), pick(indo, "Sumber dan tampilan cuaca", "Weather source and appearance"), T.Cyan,
             "cuaca weather suhu lokasi") { navigate(SettingsRoute.Weather) },
-        entry("sparkles", stringResource(R.string.row_glass), pick(indo, "Liquid Glass, Frosted Glass, dan blur", "Liquid Glass, Frosted Glass and blur"), T.Teal,
+        entry("sparkles", stringResource(R.string.row_glass), pick(indo, "Liquid Glass dan blur", "Liquid Glass and blur"), T.Teal,
             "glass kaca blur liquid frosted transparan") { navigate(SettingsRoute.Glass) },
         entry("antenna.radiowaves.left.and.right", stringResource(R.string.statusbar_title), pick(indo, "Ikon dan tampilan status bar", "Status bar icons and appearance"), T.Blue,
             "status bar baterai sinyal wifi jam ikon sembunyikan") { navigate(SettingsRoute.StatusBar) },
