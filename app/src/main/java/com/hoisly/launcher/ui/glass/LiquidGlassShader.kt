@@ -146,8 +146,9 @@ half4 main(float2 fragCoord) {
     // Specular rim: bright where the edge faces the light, weaker on the opposite side.
     float facing = dot(n, lightDir);
     float lit = pow(max(facing, 0.0), specular.w) + specular.y * pow(max(-facing, 0.0), specular.w);
-    float edge = 1.0 - clamp(depth / specular.x, 0.0, 1.0);
-    float rim = edge * edge * (specular.z + lit) + optics.w * bend * lit;
+    // Garis tegas: terang penuh lalu putus di ujungnya, bukan memudar lebar.
+    float edge = 1.0 - smoothstep(specular.x * 0.7, specular.x, depth);
+    float rim = edge * (specular.z * 2.0 + lit * 1.3) + optics.w * 0.25 * bend * lit;
     col += rimColor.rgb * (rimColor.a * rim) + touchLight(fragCoord);
     col = clamp(col, 0.0, 1.0);
     // Premultiplied glass over its own shadow at the anti-aliased edge.

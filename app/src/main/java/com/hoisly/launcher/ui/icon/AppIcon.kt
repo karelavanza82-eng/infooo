@@ -63,6 +63,8 @@ fun AppIconImage(
     dimmed: Boolean = false,
     renderSize: Dp = size,
     badge: IconBadge = IconBadge.None,
+    /** Tall / wide / big glass icon: one glass tile of this size, the glyph centred in it. */
+    body: androidx.compose.ui.unit.DpSize? = null,
 ) {
     val loader = LocalIconLoader.current
     val sizePx = with(LocalDensity.current) { renderSize.roundToPx() }.coerceAtLeast(1)
@@ -109,7 +111,7 @@ fun AppIconImage(
     ) {
     Spacer(
         modifier
-            .size(size)
+            .size(body ?: androidx.compose.ui.unit.DpSize(size, size))
             .semantics {
                 contentDescription = label
                 role = Role.Image
@@ -126,9 +128,13 @@ fun AppIconImage(
             // The bitmap is read in the draw phase: loading it only redraws, never recomposes.
             .drawBehind {
                 val image = slot.bitmap ?: return@drawBehind
+                val side = minOf(this.size.width, this.size.height, size.toPx()).roundToInt()
                 drawImage(
                     image = image,
-                    dstSize = IntSize(this.size.width.roundToInt(), this.size.height.roundToInt()),
+                    dstOffset = androidx.compose.ui.unit.IntOffset(
+                        ((this.size.width - side) / 2f).roundToInt(), ((this.size.height - side) / 2f).roundToInt(),
+                    ),
+                    dstSize = IntSize(side, side),
                     // SrcAtop keeps the squircle's transparent corners untouched.
                     colorFilter = if (dimmed) PressedDim else null,
                 )

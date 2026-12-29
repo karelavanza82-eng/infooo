@@ -80,7 +80,7 @@ fun SettingsApp(vm: SettingsViewModel, actions: SettingsActions, initialRoute: S
     ) { current ->
         // Every page paints its own opaque black, so the page sliding out/in never shows the wallpaper.
         androidx.compose.foundation.layout.Box(
-            androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black),
+            androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFFF2F2F7)),
         ) {
         when (current.last()) {
             SettingsRoute.Main -> MainSettingsScreen(vm, actions, navigate)
@@ -89,7 +89,7 @@ fun SettingsApp(vm: SettingsViewModel, actions: SettingsActions, initialRoute: S
             SettingsRoute.Language -> androidx.compose.foundation.layout.Box(
                 androidx.compose.ui.Modifier
                     .fillMaxSize()
-                    .background(androidx.compose.ui.graphics.Color.Black),
+                    .background(androidx.compose.ui.graphics.Color(0xFFF2F2F7)),
             ) {
                 LanguageStep(
                     onSelect = actions::setAppLanguage,

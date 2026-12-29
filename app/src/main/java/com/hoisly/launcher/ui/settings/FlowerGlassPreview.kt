@@ -39,7 +39,9 @@ internal fun FlowerGlassPreview(style: GlassStyle) {
         val source = remember(w, h) {
             val sharp = Bitmap.createScaledBitmap(photo, (w / k).coerceAtLeast(1), (h / k).coerceAtLeast(1), true)
             val small = Bitmap.createScaledBitmap(sharp, (w / 24).coerceAtLeast(1), (h / 24).coerceAtLeast(1), true)
-            GlassSource(small.asImageBitmap(), 24, sharp.asImageBitmap(), k)
+            // Tanpa "body" (gambar blur) shader Liquid tidak bisa menggambar, jadi pratinjau diam.
+            val body = WallpaperBlur.blurCopy(sharp, 7)
+            GlassSource(small.asImageBitmap(), 24, sharp.asImageBitmap(), k, body = body.asImageBitmap())
         }
         var origin by remember { mutableStateOf(Offset.Zero) }
         CompositionLocalProvider(

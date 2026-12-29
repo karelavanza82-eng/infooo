@@ -206,6 +206,11 @@ fun HomeIcon(
             androidx.compose.ui.unit.DpSize(maxWidth / own.columns * shown.columns, maxHeight / own.rows * shown.rows),
             shown, false, slot.iconSize, slot.showLabel,
         )
+        // Ukuran ikon berubah dengan animasi pegas, bukan loncat.
+        val bounce = androidx.compose.animation.core.spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.7f, stiffness = 380f)
+        val width by androidx.compose.animation.core.animateDpAsState(body?.width ?: slot.iconSize, bounce, label = "lebar-ikon")
+        val height by androidx.compose.animation.core.animateDpAsState(body?.height ?: slot.iconSize, bounce, label = "tinggi-ikon")
+        val large = body != null || kotlin.math.abs((width - slot.iconSize).value) > 0.5f || kotlin.math.abs((height - slot.iconSize).value) > 0.5f
         Box(
             Modifier.graphicsLayer { scaleX = pressScale.value; scaleY = pressScale.value },
             contentAlignment = Alignment.Center,
@@ -215,8 +220,8 @@ fun HomeIcon(
             // Edit mode hides badges, as on iOS: nothing sits next to the "−" button.
             val badge = if (editMode) IconBadge.Hidden else IconBadge.Shown
             when (entry) {
-                is AppEntry -> if (body == null) AppIconImage(entry.app, iconModifier, size = slot.iconSize, dimmed = pressed, badge = badge)
-                    else LargeAppTile(entry, body, slot, iconModifier, pressed, badge)
+                is AppEntry -> if (!large) AppIconImage(entry.app, iconModifier, size = slot.iconSize, dimmed = pressed, badge = badge)
+                    else LargeAppTile(entry, androidx.compose.ui.unit.DpSize(width, height), slot, iconModifier, pressed, badge)
                 is FolderEntry -> FolderIcon(entry, iconModifier, size = slot.iconSize, highlighted = mergeTarget, badge = badge)
                 is PlaceholderEntry, is PageWidgetEntry -> Unit
             }

@@ -23,6 +23,10 @@ fun GlasmioSettingsTheme(content: @Composable () -> Unit) {
         // Light scrolling + reduceTransparency: every pane, card and the back button is solid, nothing shows the wallpaper or the text behind it.
         val appearance = LocalGlassAppearance.current
         val light = remember(appearance) { appearance.copy(lightScroll = true, reduceTransparency = true) }
-        CompositionLocalProvider(LocalGlassAppearance provides light, content = content)
+        CompositionLocalProvider(
+            LocalGlassAppearance provides light,
+            com.hoisly.launcher.ui.theme.LocalLightBackdrop provides true,
+            content = content,
+        )
     }
 }
