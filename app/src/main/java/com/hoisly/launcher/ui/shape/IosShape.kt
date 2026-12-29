@@ -47,9 +47,9 @@ class IosShape(
         val half = minOf(w, h) / 2f
         val r = maxOf(topStart, topEnd, bottomEnd, bottomStart)
         if (r <= 0f) return Outline.Rectangle(Rect(0f, 0f, w, h))
-        if (r < half * 0.98f) return Outline.Generic(continuousRect(w, h, r))
-        if (abs(w - h) < 1f) return Outline.Generic(Path().apply { addOval(Rect(0f, 0f, w, h)) })
-        return Outline.Generic(capsule(w, h))
+        if (r >= half * 0.98f && abs(w - h) >= 1f) return Outline.Generic(bulgedPill(w, h))
+        // Sudut bundar biasa: sama persis dengan garis yang digambar shader kaca (kapsul = pil penuh).
+        return Outline.Rounded(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, h, androidx.compose.ui.geometry.CornerRadius(minOf(r, half))))
     }
 
     override fun equals(other: Any?) = other is IosShape && other.topStart == topStart &&
@@ -57,6 +57,34 @@ class IosShape(
 
     override fun hashCode() = listOf(topStart, topEnd, bottomEnd, bottomStart).hashCode()
 }
+
+/** Pil gendut: paling lebar di tengah, menyempit halus ke ujung. Rumusnya sama dengan shader kaca. */
+private fun bulgedPill(w: Float, h: Float): Path {
+    val tall = h > w
+    val long = maxOf(w, h) / 2f
+    val cross = minOf(w, h) / 2f
+    val path = Path()
+    // Setengah keliling per sisi: busur ujung, sisi panjang (dipecah), busur ujung.
+    val points = ArrayList<Pair<Float, Float>>()
+    for (end in intArrayOf(1, -1)) {
+        for (i in 0..32) {
+            val a = Math.toRadians(-90.0 + i * 180.0 / 32)
+            points += end * (long - cross + cross * cos(a).toFloat()) to end * cross * sin(a).toFloat()
+        }
+        for (i in 1 until 24) points += end * (long - cross) * (1f - i / 12f) to end * cross
+    }
+    points.forEachIndexed { i, (along, across) ->
+        val t = along / long
+        val side = across * (1f - CAPSULE_FAT * t * t)
+        val x = w / 2f + if (tall) side else along
+        val y = h / 2f + if (tall) along else side
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    path.close()
+    return path
+}
+
+private const val CAPSULE_FAT = 0.08f
 
 private fun capsule(w: Float, h: Float): Path {
     val o = GlassOutline.capsule(w, h, CapsuleBulge.floatValue)

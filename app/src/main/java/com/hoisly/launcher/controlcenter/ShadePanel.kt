@@ -152,8 +152,7 @@ private fun frac(v: Float, start: Float, end: Float) = ((v - start) / (end - sta
  * tile. Now backdrop and dim ramp on one smooth curve driven by the same finger / entrance clock as the tiles.
  */
 private fun backdropRamp(expansion: Float, @Suppress("UNUSED_PARAMETER") entrance: Float): Float {
-    val m = frac(expansion, 0f, 0.6f)
-    return m * m * (3f - 2f * m)
+    return frac(expansion, 0f, 1f)
 }
 
 /** Pages, top to bottom: 0 main, 1 connectivity, 2 music, 3 settings. */
@@ -288,9 +287,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
         value = CcWallpaperCache.load(ctx, wallpaperVersion)
     }
     val staticSource = wallpaper?.source
-    val windowBlur = false
+    val windowBlur by ShadeBackdrop.windowBlur.collectAsState()
     // Latar dibiarkan tajam; hanya isi kaca yang diburamkan.
-    val blurredBackdrop = if (CcOneShot.pending) null else CcOneShot.image ?: wallpaper?.full
+    val blurredBackdrop = if (windowBlur || CcOneShot.pending || CcOneShot.processing) null else CcOneShot.image ?: wallpaper?.full
     // Kaca timbul Vitro: khusus CC, tidak mengikuti/mengubah mode kaca Hoisly. Butuh Android 13+.
     // Vitro hanya bisa membiaskan gambar milik Hoisly sendiri; dengan blur bawaan latarnya kosong (tile jadi hitam).
     val vitroOn = false // Control Center memakai Liquid Glass Hoisly
@@ -314,10 +313,15 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val frostedWallpaper: GlassSource? = null
     // Tile glass (frosted inside + reflection) comes from the ONE picture of the real screen taken before opening, never from the
     // wallpaper, and it is not swapped while the panel is open. No picture yet = plain see-through tiles.
-    val glassSource: GlassSource? = CcOneShot.glass ?: staticSource
+    val glassSource: GlassSource? = if (windowBlur) null else CcOneShot.glass ?: staticSource
 
     // Selama screenshot diambil, panel tidak digambar supaya tidak ikut terfoto.
-    BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = if (CcOneShot.pending) 0f else 1f }) {
+    // Screenshot butuh waktu: setelah jadi, CC menyusul posisi jari secara halus (tidak meloncat).
+    val catchUp = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(CcOneShot.pending) {
+        if (CcOneShot.pending) catchUp.snapTo(0f) else catchUp.animateTo(1f, tween(90))
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = if (CcOneShot.pending) 0f else catchUp.value }) {
         val landscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         // The original 360dp reference is based on portrait width. In landscape, using maxWidth
         // makes every fixed control several times too large; scale from the short screen edge.
@@ -488,7 +492,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                         // HyperOS-like smooth ease-in-out.
                                         progress * progress * (3f - 2f * progress)
                                     }
-                                    alpha = (if (landscapeStage) progress else frac(progress, 0f, 0.5f)) * ccPrefs.panelOpacity
+                                    alpha = (if (landscapeStage) progress else frac(progress, 0f, 0.8f)) * ccPrefs.panelOpacity
                                     // Reference video: no vertical slide, the controls themselves grow (see ccStagger);
                                     // the panel only breathes a little (94% -> 100%).
                                     translationY = (if (landscapeStage) -(1f - eased) * 56f * pxPerU else -(1f - eased) * 36f * pxPerU - 7f * pxPerU) + ccPrefs.offsetY * pxPerU

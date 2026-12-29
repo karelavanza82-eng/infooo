@@ -62,21 +62,10 @@ class ShadeController(
      */
     private fun startEntrance() {
         entranceJob?.cancel()
-        entranceRunning = true
         closingDrag = false
-        entranceJob = scope.launch {
-            entrance.snapTo(0f)
-            val ease = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
-            var t = 0f
-            var last = -1L
-            while (t < 1f) {
-                val now = withFrameNanos { it }
-                if (last >= 0L) t += ((now - last) / 1_000_000f).coerceAtMost(18f) / ENTRANCE_MS
-                last = now
-                entrance.snapTo(ease.transform(t.coerceAtMost(1f)))
-            }
-            entranceRunning = false
-        }
+        // Tanpa jam animasi sendiri: tombol murni mengikuti usapan (expansion).
+        entranceRunning = false
+        entranceJob = scope.launch { entrance.snapTo(0f) }
     }
 
     private fun resetEntrance() {

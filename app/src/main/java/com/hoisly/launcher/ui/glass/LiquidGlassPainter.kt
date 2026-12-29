@@ -35,11 +35,7 @@ internal fun glassOutlineOf(shape: Shape, size: Size, layoutDirection: LayoutDir
         is com.hoisly.launcher.ui.shape.IosShape -> {
             val half = min(w, h) / 2f
             val r = shape.topStart.toPx(size, density).coerceAtMost(half)
-            when {
-                r < half * 0.98f -> GlassOutline.continuous(w, h, r)
-                kotlin.math.abs(w - h) < 1f -> GlassOutline.rounded(w, h, r, r, r, r)
-                else -> GlassOutline.capsule(w, h, com.hoisly.launcher.ui.shape.CapsuleBulge.floatValue)
-            }
+            GlassOutline.rounded(w, h, r, r, r, r)
         }
         is IconShape -> {
             val side = min(w, h)

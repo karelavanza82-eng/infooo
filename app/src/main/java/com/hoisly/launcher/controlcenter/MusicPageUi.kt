@@ -71,7 +71,7 @@ import java.util.Locale
 internal fun MusicPageLarge(media: List<MediaItem>, host: ShadeService) {
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     if (!landscape) {
-        Column(Modifier.offset(LEFT_PAD.u, 47.u).width(CONTENT_WIDTH.u)) {
+        Column(Modifier.offset(LEFT_PAD.u, 68.u).width(CONTENT_WIDTH.u)) {
             TallMediaCard(media.firstOrNull(), host, Modifier.fillMaxWidth().height(520.u))
         }
         return

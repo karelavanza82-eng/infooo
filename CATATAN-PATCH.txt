@@ -1,3 +1,15 @@
+PATCH v210: ikon pesawat Hiosly 2 + nama SIM di status bar CC, halaman musik diturunkan. Belum di-build/dites.
+PATCH v209: kapsul gendut di tengah (bentuk + garis kaca). Belum di-build/dites.
+PATCH v208: bentuk kapsul = pil bundar biasa, sama dengan garis kaca. Belum di-build/dites.
+PATCH v207: potret dimulai saat jari menyentuh, tombol tidak menunggu blur selesai. Belum di-build/dites.
+PATCH v206: CC selalu memburamkan sendiri (tanpa blur sistem). Belum di-build/dites.
+PATCH v205: batas 60 Hz dibuka, minta mode layar tertinggi. Belum di-build/dites.
+PATCH v204: cadangan tanpa blur live = MediaProjection + izin Shizuku (cara Mega Glass), mengalah ke perekam layar. Belum di-build/dites.
+PATCH v203: pakai blur live sistem (mengikuti jari) bila HP mendukung; screenshot Shizuku hanya cadangan. Belum di-build/dites.
+PATCH v202: screenshot CC lewat Shizuku screencap (bukan aksesibilitas / MediaProjection). Belum di-build/dites.
+PATCH v201: screenshot CC pakai aksesibilitas (bukan MediaProjection) supaya perekam layar tidak terputus. Belum di-build/dites.
+PATCH v200: gabungan v15 + liquid-melar. CC ikut usapan, garis kapsul lebih tipis, setelan Liquid Glass & Transparansi panel dihapus. Belum di-build/dites.
+
 PATCH v199 (gabungan semua patch sejak v196). Belum di-build/dites. Versi aplikasi tidak diubah.
 Ini SOURCE LENGKAP: tidak perlu patch, langsung build.
 

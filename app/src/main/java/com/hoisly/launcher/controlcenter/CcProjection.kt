@@ -43,6 +43,9 @@ object CcProjection {
 
     val ready: Boolean get() = display != null
 
+    /** Sesi diambil alih aplikasi lain (mis. perekam layar): jangan direbut lagi sampai HP dikunci dan dibuka. */
+    @Volatile var yielded = false
+
     private fun allowed(context: Context): Boolean = runCatching {
         context.getSystemService(AppOpsManager::class.java)
             .unsafeCheckOpNoThrow("android:project_media", Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
@@ -63,7 +66,7 @@ object CcProjection {
 
     /** Siapkan sesi saat CC tertutup. Tanpa Shizuku, dialog izin muncul paling banyak sekali per proses. */
     fun ensure(context: Context) {
-        if (ready || starting) return
+        if (ready || starting || yielded) return
         if (context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
         starting = true
         main.postDelayed({ starting = false }, 8000L)
@@ -88,6 +91,7 @@ object CcProjection {
             override fun onStop() {
                 // Sesi lama yang digantikan tidak boleh mematikan sesi baru.
                 if (projection !== p) return
+                yielded = !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
                 release()
                 context.stopService(Intent(context, CcProjectionService::class.java))
             }

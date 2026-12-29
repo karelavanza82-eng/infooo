@@ -93,6 +93,11 @@ uniform float4 fill;
 half4 main(float2 p) {
     float2 halfSize = size * 0.5;
     float2 c = p - halfSize;
+    // Kapsul gendut di tengah (sama dengan bulgedPill di IosShape).
+    if (radius >= min(halfSize.x, halfSize.y) * 0.98 && abs(halfSize.x - halfSize.y) > 1.0) {
+        if (halfSize.y > halfSize.x) { float t = c.y / halfSize.y; c.x /= 1.0 - 0.08 * t * t; }
+        else { float t = c.x / halfSize.x; c.y /= 1.0 - 0.08 * t * t; }
+    }
     float2 q = abs(c) - halfSize + radius;
     float2 outer = max(q, float2(0.0));
     float inside = radius - length(outer) - min(max(q.x, q.y), 0.0);
@@ -107,7 +112,7 @@ half4 main(float2 p) {
 
     float gray = dot(col, float3(0.213, 0.715, 0.072));
     col = mix(float3(gray), col, 1.35);
-    col = mix(col, fill.rgb, fill.a);
+    col = mix(col, fill.rgb, fill.a * 0.75);
 
     // Warna di luar tepi ikut dipantulkan ke garis kaca.
     float3 around = float3(backdrop.eval(p + n * 10.0 * dp).rgb);
@@ -115,13 +120,13 @@ half4 main(float2 p) {
 
     float lit = smoothstep(0.25, 0.95, abs(dot(n, float2(0.35, 0.94))));
     float side = smoothstep(0.55, 0.95, abs(n.x));
-    float line = 1.0 - smoothstep(0.7 * dp, 1.5 * dp, inside);
+    float line = 1.0 - smoothstep(0.5 * dp, 1.2 * dp, inside);
     float glow = 1.0 - clamp(inside / (6.0 * dp), 0.0, 1.0);
 
-    col = mix(col, shine, glow * glow * lit * 0.16);
+    col = mix(col, shine, glow * glow * lit * 0.10);
     // Garis hitam tipis di sisi kiri dan kanan.
-    col = mix(col, float3(0.04), line * side * 0.65);
-    col = mix(col, shine, line * lit * 0.72);
+    col = mix(col, float3(0.04), line * side * 0.22);
+    col = mix(col, shine, line * lit * 0.55);
     col = mix(col, shine, line * (1.0 - lit) * (1.0 - side) * 0.22);
 
     return half4(half3(clamp(col, 0.0, 1.0)), 1.0);

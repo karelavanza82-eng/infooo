@@ -136,8 +136,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                     statusBarRevealed = false
                     runCatching { com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false) }
                 }
-                // Android 15+ menghentikan sesi tangkap layar saat HP dikunci: siapkan lagi setelah dibuka.
-                if (i.action == Intent.ACTION_USER_PRESENT) mainHandler.postDelayed({ CcProjection.ensure(this@ShadeService) }, 1200L)
+                if (i.action == Intent.ACTION_USER_PRESENT) mainHandler.postDelayed({ CcProjection.yielded = false; CcProjection.ensure(this@ShadeService) }, 1200L)
                 if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) {
                     // Waking up: wallpaper reads can fail for a moment on some ROMs, which left the shade's blur / liquid glass reset
                     // or missing until the process restarted. Prepare it again (cheap when it is already there), a few tries, growing wait.
@@ -155,6 +154,8 @@ open class ShadeService : AccessibilityService(), TileHost {
                 }
                 // The Hoisly lock screen is driven by ScreenStateController (its own single receiver).
                 updateHandle()
+        // Tunggu Shizuku tersambung. Tidak perlu bila blur live sistem aktif.
+        mainHandler.postDelayed({ CcProjection.ensure(this) }, 3000L)
             }.onFailure { android.util.Log.w("OpShade", "screen receiver failed", it) }
         }
     }
@@ -201,8 +202,6 @@ open class ShadeService : AccessibilityService(), TileHost {
         scope.launch { blurredWallpaper() } // warm the cache so the first open is instant
         scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService); ShadeBackdrop.prepareProvisional(this@ShadeService) }
         ShadeBackdrop.provisionalAllowed = { topPkg == null || topPkg == packageName }
-        // Tunggu sebentar supaya Shizuku sempat tersambung.
-        mainHandler.postDelayed({ CcProjection.ensure(this) }, 3000L)
         // Have the blurred backdrop of the current screen ready before the first pull.
         ShadeBackdrop.schedulePrefetch(this, 1500)
         ShadeBackdrop.shadeExpansion = { if (::controller.isInitialized) controller.expansion.value else 0f }
@@ -292,7 +291,6 @@ open class ShadeService : AccessibilityService(), TileHost {
                 ShadeBackdrop.onForegroundChanged(this)
             }
             // Another app came to the front while the shade is up (or being pulled): the backdrop follows it at once.
-            if (::controller.isInitialized && (controller.isOpen || controller.expansion.value > 0.01f)) ShadeBackdrop.refreshNow(this)
             // The user went to another app / Home while the switcher was up: get out of the way.
             if (::switcherRoot.isInitialized && switcherState.shown && pkg != packageName) hideSwitcher(launched = true)
         }
@@ -479,6 +477,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         panelParams.flags = flags
         panelParams.blurBehindRadius = active.maxOfOrNull { it.second.blurBehindRadius } ?: 0
         panelParams.preferredRefreshRate = active.maxOfOrNull { it.second.preferredRefreshRate } ?: 0f
+        panelParams.preferredDisplayModeId = if (panelParams.preferredRefreshRate > 0f) bestMode.modeId else 0
         panelRoot.visibility = if (active.isEmpty()) View.GONE else View.VISIBLE
         try { wm.updateViewLayout(panelRoot, panelParams) } catch (_: Exception) {}
     }
@@ -530,7 +529,6 @@ open class ShadeService : AccessibilityService(), TileHost {
             if (!controller.systemCover.value) CcOneShot.beginIfIdle(this, ControlCenterPreferences.state.value.blurIntensity)
             scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService); ShadeBackdrop.prepareProvisional(this@ShadeService) }
             // Dengan blur bawaan, screenshot berulang tidak dipakai (hemat baterai, tanpa delay).
-            if (!blurEnabled) ShadeBackdrop.startLive(this)
             // Instant stand-in picture (the app's last stored one) until the first live capture lands.
             // (no stored-picture stand-in any more: it was often the PREVIOUS app, which flashed before the real picture)
             // If no fresh screenshot has arrived after a moment, show the app's last stored picture instead of the wallpaper.
@@ -562,9 +560,19 @@ open class ShadeService : AccessibilityService(), TileHost {
         }
     }
 
+    // Mode layar tercepat pada resolusi yang sedang dipakai (90/120 Hz bila ada).
+    private val bestMode: android.view.Display.Mode by lazy {
+        @Suppress("DEPRECATION")
+        val display = wm.defaultDisplay
+        val now = display.mode
+        display.supportedModes
+            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: now
+    }
+
     private val maxRefreshRate: Float by lazy {
         @Suppress("DEPRECATION")
-        minOf(60f, wm.defaultDisplay.supportedModes.maxOf { it.refreshRate })
+        bestMode.refreshRate
     }
 
     private fun setFrameRateVote(v: View, rate: Float) {
@@ -576,11 +584,11 @@ open class ShadeService : AccessibilityService(), TileHost {
         // HOISLY-CC-NATIVE-BLUR: blur bawaan Android (live, tiap frame) dipakai selama HP mengizinkan. Tidak menunggu
         // screenshot, jadi tidak ada delay. Kalau dimatikan HP, ShadePanel jatuh ke gambar blur CPU yang lama.
         val prefs = ControlCenterPreferences.state.value
-        val gap = false // latar CC selalu gambar wallpaper tetap
+        val gap = false // CC selalu memburamkan sendiri, tidak bergantung blur sistem
         if (ShadeBackdrop.windowBlur.value != gap) ShadeBackdrop.windowBlur.value = gap
         val target = if (gap) {
-            val steps = (expansion / 0.4f).coerceIn(0f, 1f) * BLUR_STEPS
-            (WINDOW_BLUR_MAX_DP * prefs.blurIntensity * resources.displayMetrics.density * (steps.roundToInt().toFloat() / BLUR_STEPS)).roundToInt()
+            val steps = expansion.coerceIn(0f, 1f) * 48
+            (WINDOW_BLUR_MAX_DP * prefs.blurIntensity * resources.displayMetrics.density * (steps.roundToInt() / 48f)).roundToInt()
         } else 0
         // Also re-sync when the real panel window is out of step (it only follows the shade while the shade is visible).
         val panelOut = ::panelParams.isInitialized && ::shadeRoot.isInitialized && shadeRoot.visibility == View.VISIBLE && panelParams.blurBehindRadius != target
@@ -728,7 +736,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         )
         handle.setOnTouchListener { v, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; handleDrag.down(e) }
+                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; handleDrag.down(e); startOneShot() }
                 MotionEvent.ACTION_MOVE -> handleDrag.move(e)
                 MotionEvent.ACTION_CANCEL -> handleDrag.up(e, canceled = true)
                 MotionEvent.ACTION_UP -> if (!handleDrag.up(e)) {

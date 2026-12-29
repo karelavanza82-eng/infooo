@@ -126,35 +126,9 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
             }
         }
         item {
-            var open by rememberSaveable { mutableStateOf(false) }
-            SectionHeader("Liquid Glass")
-            SettingsCard {
-                Row(
-                    Modifier.fillMaxWidth().clickable { open = !open }.padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text("Setelan Liquid Glass")
-                    Text(if (open) "\u25B2" else "\u25BC")
-                }
-                if (open) {
-                    PrefSlider("Saturasi warna", value.lgSaturation, 0f..2f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(lgSaturation = v) } }
-                    PrefSlider("Efek kedalaman", value.lgDepth, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(lgDepth = v) } }
-                    PrefSlider("Gendut kapsul", value.capsuleBulge, 0f..0.08f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(capsuleBulge = v) } }
-                    PrefSlider("Timbul", value.lgEmboss, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(lgEmboss = v) } }
-                    PrefSlider("Refraksi (lengkungan kaca)", value.lgRefraction, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(lgRefraction = v) } }
-                    PrefSlider("Bias warna (pelangi tepi)", value.lgDispersion, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(lgDispersion = v) } }
-                    PrefSlider("Kilau tepi", value.lgShine, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(lgShine = v) } }
-                    PrefSlider("Kabut putih", value.lgMilk, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(lgMilk = v) } }
-                    PrefSlider("Blur kaca", value.liquidBlur, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(liquidBlur = v) } }
-                    PrefSlider("Tebal garis tepi", value.lgEdge, 0f..4f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(lgEdge = v) } }
-                }
-            }
-        }
-        item {
             SectionHeader("Tampilan Control Center")
             SettingsCard {
                 PrefSlider("Kekuatan blur", value.blurIntensity, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(blurIntensity = v) } }
-                PrefSlider("Transparansi panel", value.panelOpacity, 0.45f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(panelOpacity = v) } }
                 PrefSlider("Gelapkan latar", value.backgroundDim, 0f..ControlCenterPreferences.MAX_DIM, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(backgroundDim = v) } }
             }
             val diagStatus by ShadeBackdrop.status.collectAsState()

@@ -489,24 +489,28 @@ fun IosStatusRow(modifier: Modifier) {
             dnd = ctx.getSystemService(NotificationManager::class.java).currentInterruptionFilter >
                 NotificationManager.INTERRUPTION_FILTER_ALL
             carrier = if (Demo.enabled(ctx)) Demo.CARRIER
-            else ctx.getSystemService(TelephonyManager::class.java)?.networkOperatorName.orEmpty()
+            else ctx.getSystemService(TelephonyManager::class.java)?.let { t ->
+                // Mode pesawat mengosongkan nama jaringan: pakai nama dari kartu SIM.
+                if (t.simState == TelephonyManager.SIM_STATE_ABSENT) ""
+                else t.networkOperatorName.orEmpty().ifBlank { t.simOperatorName.orEmpty() }.ifBlank { "SIM" }
+            }.orEmpty()
             delay(1500)
         }
     }
     Row(modifier.padding(horizontal = 6.u), verticalAlignment = Alignment.CenterVertically) {
         // Pesawat meluncur masuk dari kiri; operator memudar. Saat mati, pesawat terbang keluar ke kanan.
         androidx.compose.animation.AnimatedVisibility(
-            visible = false,
+            visible = airplane,
             enter = androidx.compose.animation.slideInHorizontally(spring(0.7f, 260f)) { -it * 2 } +
                 androidx.compose.animation.fadeIn(tween(220)) + androidx.compose.animation.expandHorizontally(spring(1f, 300f), clip = false),
             exit = androidx.compose.animation.slideOutHorizontally(tween(320)) { it * 2 } +
                 androidx.compose.animation.fadeOut(tween(300)) + androidx.compose.animation.shrinkHorizontally(tween(320, delayMillis = 80), clip = false),
         ) {
-            Canvas(Modifier.padding(end = 2.u).size(17.u)) {
+            Canvas(Modifier.padding(end = 5.u).size(17.u)) {
                 val k = size.width / 24f
-                // Pesawat "Hiosly 3": sama dengan yang di status bar.
+                // Pesawat "Hiosly 2": sama dengan yang di status bar.
                 val plane = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
-                    "M23.4,12C23.4,10.9 21.9,9.7 20,9.6L15.8,9.6L10.8,3.2C10.5,2.8 10.1,2.6 9.6,2.6L7.6,2.6C7.2,2.6 7,3 7.1,3.3L9.8,9.6L5.4,9.6L3.8,7.2C3.6,6.9 3.3,6.8 3,6.8L1.7,6.8C1.3,6.8 1.1,7.1 1.2,7.5L2.6,12L1.2,16.5C1.1,16.9 1.3,17.2 1.7,17.2L3,17.2C3.3,17.2 3.6,17.1 3.8,16.8L5.4,14.4L9.8,14.4L7.1,20.7C7,21 7.2,21.4 7.6,21.4L9.6,21.4C10.1,21.4 10.5,21.2 10.8,20.8L15.8,14.4L20,14.4C21.9,14.3 23.4,13.1 23.4,12Z",
+                    "M23.2,12C23.2,11.2 21.8,10.4 20.2,10.3L15.6,10.3L10.4,3.6C10.2,3.3 9.9,3.2 9.6,3.2L8.2,3.2C7.9,3.2 7.8,3.5 7.9,3.7L10.7,10.3L5.6,10.3L3.9,7.6C3.8,7.4 3.6,7.3 3.4,7.3L2.3,7.3C2,7.3 1.9,7.5 2,7.8L3.3,12L2,16.2C1.9,16.5 2,16.7 2.3,16.7L3.4,16.7C3.6,16.7 3.8,16.6 3.9,16.4L5.6,13.7L10.7,13.7L7.9,20.3C7.8,20.5 7.9,20.8 8.2,20.8L9.6,20.8C9.9,20.8 10.2,20.7 10.4,20.4L15.6,13.7L20.2,13.7C21.8,13.6 23.2,12.8 23.2,12Z",
                 ).toPath()
                 drawContext.transform.scale(k, k, Offset.Zero)
                 drawPath(plane, Color.White)
@@ -519,7 +523,7 @@ fun IosStatusRow(modifier: Modifier) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val bars = st.mobileLevel ?: 0
-                Canvas(Modifier.padding(end = 5.u).size(17.u, 11.u)) {
+                if (!airplane) Canvas(Modifier.padding(end = 5.u).size(17.u, 11.u)) {
                     val w = size.width / 5.5f
                     for (i in 0..3) {
                         val h = size.height * (0.4f + 0.2f * i)
@@ -531,7 +535,7 @@ fun IosStatusRow(modifier: Modifier) {
                     }
                 }
                 Text(
-                    if (st.mobileLevel == null && carrier.isBlank()) "Tidak ada SIM" else carrier,
+                    carrier.ifBlank { "Tidak ada SIM" },
                     color = Color.White, fontSize = 15.us, fontFamily = Op.Body, fontWeight = FontWeight.Medium, maxLines = 1,
                 )
             }
