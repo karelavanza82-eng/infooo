@@ -558,7 +558,9 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                                 if (controller.wantsOpenState.value) {
                                                     ccEntranceBlur(minOf(controller.expansion.value.coerceIn(0f, 1f), controller.entrance.value), density)
                                                 }
-                                                return@graphicsLayer
+                                                // Landscape tiles have no per-tile page motion, so there the whole
+                                                // main page slides and fades like the other pages.
+                                                if (!landscape) return@graphicsLayer
                                             }
                                             // Halaman lain mantul sebagai satu blok.
                                             val ad = kotlin.math.abs(pg - pagePos)

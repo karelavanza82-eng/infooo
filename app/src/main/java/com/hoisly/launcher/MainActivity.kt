@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     private val requestWallpaperMedia = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) vm.refreshWallpaper(force = true) else openAllFilesAccess()
+        if (granted && (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R || WallpaperBlur.canReadWallpaperFile(this))) vm.refreshWallpaper(force = true) else openAllFilesAccess()
     }
     private val requestCalendar = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         vm.refreshWidgets()
@@ -690,7 +690,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     override fun requestGlassAccess() {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU && !WallpaperBlur.hasMediaPermission(this)) {
+        // Every Android version: ask Photos first, All files access only if that is not enough.
+        if (!WallpaperBlur.hasMediaPermission(this)) {
             requestWallpaperMedia.launch(WallpaperBlur.mediaPermission())
         } else {
             openAllFilesAccess()

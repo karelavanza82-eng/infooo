@@ -102,9 +102,19 @@ object WallpaperBlur {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || loadedOnce) return true
         val context = appContext ?: return false
         if (Environment.isExternalStorageManager()) return true
+        // Some ROMs open the wallpaper with the Photos permission only: trust it when a real read works.
+        if (hasMediaPermission(context) && canReadWallpaperFile(context)) return true
         // Android 13+: the Photos permission does not open the wallpaper.
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && hasMediaPermission(context)
     }
+
+    /**
+     * Real probe through the file route. The drawable route is not used here because Android 13 can
+     * answer it with the default wallpaper instead of the user's.
+     */
+    fun canReadWallpaperFile(context: Context): Boolean = runCatching {
+        WallpaperManager.getInstance(context).getWallpaperFile(WallpaperManager.FLAG_SYSTEM)?.use { true } ?: false
+    }.getOrDefault(false)
 
     /** Changes whenever the user sets a new wallpaper; -1 if unknown. */
     fun wallpaperId(context: Context): Int = runCatching {
