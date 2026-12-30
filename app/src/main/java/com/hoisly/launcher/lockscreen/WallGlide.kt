@@ -22,10 +22,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 object WallGlide {
     private const val DURATION_NS = 800_000_000f
 
-    var enabled by mutableStateOf(true)
+    var enabled by mutableStateOf(false)
         private set
     private fun prefs(c: Context) = c.getSharedPreferences("wall_glide", Context.MODE_PRIVATE)
-    fun load(c: Context) { enabled = prefs(c).getBoolean("slide", true) }
+    fun load(c: Context) { enabled = prefs(c).getBoolean("slide", false) }
     fun choose(c: Context, on: Boolean) { enabled = on; prefs(c).edit().putBoolean("slide", on).apply() }
 
     private val committedState = mutableStateOf(false)

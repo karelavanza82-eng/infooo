@@ -146,7 +146,7 @@ data class NotificationCenterPreferences(
         const val DEFAULT_STIFFNESS = 380f
         const val MIN_STIFFNESS = 120f
         const val MAX_STIFFNESS = 900f
-        const val DEFAULT_STRIP_HEIGHT_DP = 24f
+        const val DEFAULT_STRIP_HEIGHT_DP = 12f
         const val MIN_STRIP_HEIGHT_DP = 12f
         const val MAX_STRIP_HEIGHT_DP = 60f
 

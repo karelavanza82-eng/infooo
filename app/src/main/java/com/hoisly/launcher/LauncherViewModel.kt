@@ -124,7 +124,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Visible (not hidden) apps with custom labels applied, alphabetically. Used by search. */
     val visibleApps: StateFlow<List<AppInfo>> =
         combine(repository.apps, settings.state.map { it.hiddenApps to it.customLabels }.distinctUntilChanged()) { apps, _ ->
-            visibleApps(apps, settings.state.value)
+            visibleApps(apps, settings.state.value).filter { it.slot == null }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val search: MutableStateFlow<SearchMode?> = MutableStateFlow(null)

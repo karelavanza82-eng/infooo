@@ -20,6 +20,7 @@ class IslandApp : Application() {
         org.iosclone.keyboard.view.HoislyKbFonts.init(this)
         com.hoisly.launcher.controlcenter.A11yKeeper.ensure(this)
         SettingsRepo.init(this)
+        com.hoisly.launcher.statusbar.ShizukuAutoSetup.start(this)
         com.akira.island.data.ExtrasRepo.init(this)
         com.akira.island.service.StepRepo.start(this, IslandBus.scope)
         Lang.init(this)

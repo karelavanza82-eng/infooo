@@ -28,11 +28,11 @@ data class HomeBehavior(
     val returnPolicy: HomeReturn = HomeReturn.Stay,
     /** Home ordinal, independent of Today. Missing pages fall back to the nearest ordinal. */
     val mainPage: Int = 0,
-    val showToday: Boolean = true,
+    val showToday: Boolean = false,
     val haptics: Boolean = true,
     /** Entrance of the icons after the phone was unlocked (display was off). */
     /** The wallpaper moves with the tilt of the phone and with the entrance after unlock. */
-    val wallpaperParallax: Boolean = true,
+    val wallpaperParallax: Boolean = false,
 ) {
     operator fun get(binding: HomeBinding): HomeAction = when (binding) {
         HomeBinding.SwipeUp -> swipeUp

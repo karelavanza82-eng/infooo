@@ -1,11 +1,7 @@
 package com.hoisly.launcher.data
 
 import android.content.Context
-import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.provider.MediaStore
-import androidx.core.content.edit
-import androidx.core.net.toUri
 import com.hoisly.launcher.R
 import com.hoisly.launcher.settings.LauncherSettings
 import com.hoisly.launcher.ui.icon.IosIconPack
@@ -31,50 +27,23 @@ class LayoutStore(private val context: Context) {
         LauncherSettings.legacyGridRows(context)?.let { GridSpec.home(GridSpec.LEGACY_COLUMNS, it) } ?: GridSpec.Default
 
     /**
-     * First-launch layout, like an iPhone: digital clock and agenda widgets on top, a fixed
-     * first page, the other apps after it, and a dock of phone, browser, messages and Pinterest.
-     * Respects a dock saved by older versions.
+     * First-launch layout: the digital clock and sun widgets, the fixed [HomeSlot] icons and dock. The phone's other
+     * apps start on page 2; the ones a slot already opens stay out so they don't show twice.
      */
     fun initialLayout(apps: List<AppInfo>): LayoutData {
-        val dockKeys = legacyDockKeys() ?: defaultDock(apps)
-        val dock = dockKeys.filter { key -> apps.any { it.key == key } }.take(DEFAULT_DOCK_CAPACITY)
-        // Page 1 is fixed (4 x 4 under the widgets); every other app starts on page 2.
-        val free = apps.filter { it.key !in dock }.toMutableList()
-        val first = HOME_SLOTS.mapNotNull { candidates ->
-            candidates.firstNotNullOfOrNull { pkg -> free.firstOrNull { it.packageName == pkg } }?.also { free.remove(it) }
-        }
-        val rest = free.sortedBy { IosIconPack.homeRank(it.packageName) }
-        val page1: List<HomeItem> = DEFAULT_HOME_WIDGETS + first.map { AppItem(it.key) }
-        val page2: List<HomeItem> = rest.map { AppItem(it.key) }
+        val bySlot = apps.filter { it.slot != null }.associateBy { it.slot }
+        fun items(slots: List<HomeSlot>) = slots.mapNotNull { bySlot[it]?.key }.map(::AppItem)
+        val claimed = HomeSlot.entries.mapNotNullTo(HashSet()) { it.installedPackage(context) }
+        val (covered, others) = apps.filter { it.slot == null }.partition { it.packageName in claimed }
+        val page1: List<HomeItem> = DEFAULT_HOME_WIDGETS + items(HomeSlot.HOME)
+        val page2: List<HomeItem> = others.sortedBy { IosIconPack.homeRank(it.packageName) }.map { AppItem(it.key) }
         val pages = if (page2.isEmpty()) listOf(page1) else listOf(page1, page2)
-        return LayoutData(pages = pages, dock = dock.map(::AppItem), grid = legacyGrid()).normalized()
-    }
-
-    /** Dock saved by v0.1 in SharedPreferences, migrated once into the layout file. */
-    private fun legacyDockKeys(): List<String>? {
-        val prefs = context.getSharedPreferences("layout", Context.MODE_PRIVATE)
-        val keys = prefs.getString("dock", null)?.split('\n')?.filter { it.isNotEmpty() }
-        if (keys != null) prefs.edit { remove("dock") }
-        return keys
-    }
-
-    private fun defaultDock(apps: List<AppInfo>): List<String> {
-        val pm = context.packageManager
-        fun keyFor(intent: Intent): String? {
-            val pkg = pm.resolveActivity(intent, 0)?.activityInfo?.packageName
-                ?: pm.queryIntentActivities(intent, 0).firstOrNull()?.activityInfo?.packageName
-            return apps.firstOrNull { it.packageName == pkg }?.key
-        }
-        // Phone, browser (Safari's place), Messages, then Pinterest.
-        // Maps, browser (Safari's place), Music, Camera.
-        fun installed(vararg packages: String): String? =
-            packages.firstNotNullOfOrNull { pkg -> apps.firstOrNull { it.packageName == pkg }?.key }
-        return listOfNotNull(
-            installed("com.google.android.apps.maps"),
-            keyFor(Intent(Intent.ACTION_VIEW, "https://example.com".toUri())),
-            installed(*DOCK_MUSIC_PACKAGES.toTypedArray(), "com.google.android.apps.youtube.music"),
-            keyFor(Intent(MediaStore.ACTION_IMAGE_CAPTURE)),
-        ).distinct()
+        return LayoutData(
+            pages = pages,
+            dock = items(HomeSlot.DOCK),
+            removed = covered.mapTo(mutableSetOf()) { it.key },
+            grid = legacyGrid(),
+        ).normalized()
     }
 
     /**
@@ -89,26 +58,6 @@ class LayoutStore(private val context: Context) {
 
     companion object {
         private const val FILE_NAME = "layout.json"
-
-        private val DOCK_MUSIC_PACKAGES = listOf("com.apple.android.music", "com.sec.android.app.music", "com.miui.player", "com.android.music")
-
-        /** First page in reading order; each slot takes the first installed candidate. */
-        private val HOME_SLOTS: List<List<String>> = listOf(
-            listOf("com.google.android.apps.tachyon", "com.whatsapp"),
-            listOf("com.google.android.calendar", "com.samsung.android.calendar", "com.android.calendar"),
-            listOf("com.google.android.apps.photos", "com.sec.android.gallery3d", "com.miui.gallery", "com.android.gallery3d"),
-            listOf("com.arlosoft.macrodroid"),
-            listOf("com.sec.android.app.shealth", "com.google.android.apps.fitness", "com.mi.health"),
-            listOf("com.google.android.apps.walletnfcrel", "com.samsung.android.spay"),
-            listOf("com.google.android.apps.tasks", "com.samsung.android.app.reminder"),
-            listOf("com.google.android.gm", "com.samsung.android.email.provider", "com.android.email"),
-            listOf("com.google.android.apps.podcasts", "com.spotify.music"),
-            listOf("com.google.android.apps.magazines"),
-            listOf("com.sec.android.daemonapp", "com.miui.weather2", "com.google.android.apps.weather", "com.coloros.weather2"),
-            listOf("com.google.android.keep", "com.samsung.android.app.notes", "com.miui.notes", "com.coloros.note"),
-            listOf("com.google.android.apps.translate"),
-            listOf("com.android.vending"),
-        )
 
         /** Whether a Home Screen layout was ever saved on this install. */
         fun hasSavedLayout(context: Context): Boolean = File(context.filesDir, FILE_NAME).exists()

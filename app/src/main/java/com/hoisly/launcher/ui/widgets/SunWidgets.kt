@@ -77,6 +77,21 @@ internal fun rememberSolar(now: Long): SolarInfo? {
     }
 }
 
+/** Jakarta, until the user picks a place, so the default Home Screen widget is never empty. */
+@Composable
+private fun rememberDefaultSolar(now: Long): SolarInfo? {
+    val zone = ZoneId.systemDefault()
+    val date = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    return remember(date, zone) {
+        SolarInfo(
+            placeName = "Jakarta",
+            today = SolarCalc.day(date, -6.2, 106.8, zone),
+            tomorrow = SolarCalc.day(date.plusDays(1), -6.2, 106.8, zone),
+            dayStart = date.atStartOfDay(zone).toInstant().toEpochMilli(),
+        )
+    }
+}
+
 /** 24-hour or 12-hour clock like the phone's own setting. */
 @Composable
 internal fun rememberClockFormatter(): DateTimeFormatter {
@@ -187,7 +202,7 @@ private fun daylight(millis: Long): String {
 @Composable
 internal fun SunProgressWidget(size: WidgetSize) {
     val now by rememberNow(1_000)
-    val solar = rememberSolar(now)
+    val solar = rememberSolar(now) ?: rememberDefaultSolar(now)
     if (solar == null) {
         SolarPlaceholder()
         return

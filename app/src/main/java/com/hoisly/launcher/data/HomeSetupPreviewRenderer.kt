@@ -48,7 +48,7 @@ object HomeSetupPreviewRenderer {
             val top = gridTop + row * (cellH + gap)
             when (item) {
                 is AppItem -> byKey[item.appKey]?.let { app ->
-                    drawApp(canvas, paint, app.info.getIcon(0), app.label, left, top, cellW, cellH)
+                    drawApp(canvas, paint, app.ownDrawable(0), app.label, left, top, cellW, cellH)
                 }
                 is FolderItem -> drawFolder(canvas, paint, item, byKey, left, top, cellW, cellH)
                 is PageWidget -> {
@@ -86,10 +86,10 @@ object HomeSetupPreviewRenderer {
             layout.dock.take(dockCount).forEachIndexed { index, item ->
                 val x = 50f + index * slot + (slot - 104f) / 2f
                 when (item) {
-                    is AppItem -> byKey[item.appKey]?.let { drawDockIcon(canvas, paint, it.info.getIcon(0), x, dockTop + 28f) }
+                    is AppItem -> byKey[item.appKey]?.let { drawDockIcon(canvas, paint, it.ownDrawable(0), x, dockTop + 28f) }
                     is FolderItem -> {
                         val app = item.apps.firstNotNullOfOrNull(byKey::get)
-                        if (app != null) drawDockIcon(canvas, paint, app.info.getIcon(0), x, dockTop + 28f)
+                        if (app != null) drawDockIcon(canvas, paint, app.ownDrawable(0), x, dockTop + 28f)
                     }
                     is PageWidget -> Unit
                 }
@@ -131,7 +131,7 @@ object HomeSetupPreviewRenderer {
         canvas.drawRoundRect(RectF(left, top, left + size, top + size), 24f, 24f, paint)
         val mini = size * 0.34f
         folder.apps.take(4).forEachIndexed { index, key ->
-            apps[key]?.let { app -> drawIcon(canvas, paint, app.info.getIcon(0), left + 8f + (index % 2) * (mini + 8f), top + 8f + (index / 2) * (mini + 8f), mini) }
+            apps[key]?.let { app -> drawIcon(canvas, paint, app.ownDrawable(0), left + 8f + (index % 2) * (mini + 8f), top + 8f + (index / 2) * (mini + 8f), mini) }
         }
         paint.color = Color.WHITE
         paint.textSize = 22f

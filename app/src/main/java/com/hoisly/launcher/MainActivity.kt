@@ -652,7 +652,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
     private suspend fun ownIcon(app: AppInfo): androidx.compose.ui.graphics.ImageBitmap? = runCatching {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val size = iconSizePx.coerceAtLeast(1)
-            val drawable = app.info.getIcon(resources.displayMetrics.densityDpi)
+            val drawable = app.ownDrawable(resources.displayMetrics.densityDpi)
             val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
             drawable.setBounds(0, 0, size, size)
             drawable.draw(android.graphics.Canvas(bmp))
@@ -668,6 +668,9 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     private fun startApp(app: AppInfo, source: android.graphics.Rect, options: Bundle?): Boolean = runCatching {
+        app.slot?.let { slot ->
+            return@runCatching slot.open(this).also { if (it) homeIntents.appLaunched() }
+        }
         if (!launcherApps.isActivityEnabled(app.component, app.user)) return@runCatching false
         launcherApps.startMainActivity(app.component, app.user, source, options)
         if (app.packageName != packageName) homeIntents.appLaunched()
@@ -682,10 +685,12 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     override fun openAppInfo(app: AppInfo) {
+        if (app.slot != null) return
         launcherApps.startAppDetailsActivity(app.component, app.user, null, null)
     }
 
     override fun uninstall(app: AppInfo) {
+        if (app.slot != null) return
         startActivity(Intent(Intent.ACTION_DELETE, "package:${app.packageName}".toUri()))
     }
 

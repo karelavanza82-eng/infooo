@@ -448,10 +448,10 @@ val CLOCK_TINTS = setOf("white", "black", "ice", "mint", "blue", "violet", "ambe
 /** Notification Center swipe zone on Home (dp from the top edge). The default sits just under the status bar. */
 const val MIN_NC_ZONE_TOP_DP = 24f
 const val MAX_NC_ZONE_TOP_DP = 320f
-const val DEFAULT_NC_ZONE_TOP_DP = 36f
+const val DEFAULT_NC_ZONE_TOP_DP = 24f
 const val MIN_NC_ZONE_HEIGHT_DP = 40f
 const val MAX_NC_ZONE_HEIGHT_DP = 260f
-const val DEFAULT_NC_ZONE_HEIGHT_DP = 76f
+const val DEFAULT_NC_ZONE_HEIGHT_DP = 70f
 
 /** Font ids the clock editor can save. Anything else falls back to "original". */
 internal val CLOCK_FONT_IDS = setOf("original", "custom")

@@ -140,7 +140,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun resetToIosLook() {
         settings.update {
             it.copy(
-                iconScale = 1f,
+                iconScale = com.hoisly.launcher.settings.SettingsState().iconScale,
                 customTextSize = false,
                 textScale = 1f,
                 labelSpacing = 6f,

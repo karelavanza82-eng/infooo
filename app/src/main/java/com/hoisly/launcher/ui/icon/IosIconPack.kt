@@ -25,6 +25,26 @@ import com.hoisly.launcher.R
 object IosIconPack {
     /** Android package name to the pack's drawable. Only exact, known matches are listed. */
     private val byPackage: Map<String, Int> = mapOf(
+        // Fixed Home Screen icons (HomeSlot).
+        "hoisly.slot.facetime" to R.drawable.ios26_com_apple_facetime,
+        "hoisly.slot.email" to R.drawable.ios26_com_apple_mobilemail,
+        "hoisly.slot.photo" to R.drawable.ios26_com_apple_mobileslideshow,
+        "hoisly.slot.clock" to R.drawable.ios26_com_apple_mobiletimer,
+        "hoisly.slot.camera" to R.drawable.ios26_com_apple_camera,
+        "hoisly.slot.calculator" to R.drawable.ios26_com_apple_calculator,
+        "hoisly.slot.notes" to R.drawable.ios26_com_apple_mobilenotes,
+        "hoisly.slot.maps" to R.drawable.ios26_com_apple_maps,
+        "hoisly.slot.tv" to R.drawable.hoisly_tv,
+        "hoisly.slot.calendar" to R.drawable.hoisly_calendar,
+        "hoisly.slot.reminder" to R.drawable.hoisly_reminders,
+        "hoisly.slot.store" to R.drawable.ios26_com_apple_appstore,
+        "hoisly.slot.health" to R.drawable.ios26_com_apple_health,
+        "hoisly.slot.wallet" to R.drawable.hoisly_wallet,
+        "hoisly.slot.podcast" to R.drawable.ios26_com_apple_podcasts,
+        "hoisly.slot.phone" to R.drawable.ios26_com_apple_mobilephone,
+        "hoisly.slot.safari" to R.drawable.ios26_com_apple_mobilesafari,
+        "hoisly.slot.messages" to R.drawable.ios26_com_apple_mobilesms,
+        "hoisly.slot.pinterest" to R.drawable.hoisly_pinterest,
         "com.google.android.dialer" to R.drawable.ios26_com_apple_mobilephone,
         "com.android.dialer" to R.drawable.ios26_com_apple_mobilephone,
         "com.samsung.android.dialer" to R.drawable.ios26_com_apple_mobilephone,

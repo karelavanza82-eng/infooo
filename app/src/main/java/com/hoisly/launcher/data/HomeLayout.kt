@@ -96,8 +96,9 @@ data class HomeState(
  */
 fun LayoutData.syncedWith(apps: AppSnapshot, prefs: SettingsState): LayoutData {
     val (hidden, visible) = apps.apps.partition { it.key in prefs.hiddenApps }
+    val saved = allAppKeys()
     return reconcile(
-        installed = visible.map { it.key },
+        installed = visible.filter { it.slot == null || it.key in saved }.map { it.key },
         dockCapacity = prefs.dockSlots,
         hidden = hidden.mapTo(HashSet()) { it.key },
         unavailableUsers = apps.unavailableUsers,

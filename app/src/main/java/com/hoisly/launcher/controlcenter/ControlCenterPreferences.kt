@@ -9,9 +9,9 @@ import kotlinx.coroutines.flow.StateFlow
  * and independently controlled edge strips. All values are persisted across process/device restarts.
  */
 data class ControlCenterPreferences(
-    val scale: Float = 1f,
+    val scale: Float = 1.05f,
     val offsetX: Float = 0f,
-    val offsetY: Float = 0f,
+    val offsetY: Float = 48f,
     /** Opacity of the strip under the status bar: 0 = invisible (still tappable), 1 = solid. */
     val handleAlpha: Float = DEFAULT_HANDLE_ALPHA,
     /** Length of the strip in dp. */
@@ -77,18 +77,18 @@ data class ControlCenterPreferences(
     /** Hoisly's own iOS-style volume HUD (portrait: left edge, landscape: top centre). */
     val volumeHudEnabled: Boolean = true,
     /** Swipe area of Recent Apps in the bottom-left corner. */
-    val recentsZoneWidth: Float = 72f,
-    val recentsZoneHeight: Float = 24f,
+    val recentsZoneWidth: Float = 48f,
+    val recentsZoneHeight: Float = 53f,
     val recentsShowZone: Boolean = false,
     /** Gap between the swipe area and the bottom of the screen, in dp. */
-    val recentsZoneBottom: Float = 0f,
+    val recentsZoneBottom: Float = 9f,
 ) {
     companion object {
         const val DEFAULT_DIM = 0.10f
-        const val DEFAULT_SWIPE_HEIGHT = 44f
+        const val DEFAULT_SWIPE_HEIGHT = 94f
         const val MIN_SWIPE_HEIGHT = 20f
         const val MAX_SWIPE_HEIGHT = 140f
-        const val DEFAULT_SWIPE_WIDTH = 0.5f
+        const val DEFAULT_SWIPE_WIDTH = 0.41f
         const val MAX_DIM = 0.85f
         const val DEFAULT_HANDLE_ALPHA = 0.45f
         const val DEFAULT_HANDLE_LENGTH = 92f
@@ -114,9 +114,9 @@ data class ControlCenterPreferences(
             if (initialized) return
             val p = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             mutable.value = ControlCenterPreferences(
-                scale = p.getFloat("scale", 1f).coerceIn(0.75f, 1.2f),
+                scale = p.getFloat("scale", 1.05f).coerceIn(0.75f, 1.2f),
                 offsetX = p.getFloat("offset_x", 0f).coerceIn(-48f, 48f),
-                offsetY = p.getFloat("offset_y", 0f).coerceIn(-48f, 48f),
+                offsetY = p.getFloat("offset_y", 48f).coerceIn(-48f, 48f),
                 handleAlpha = p.getFloat("handle_alpha", DEFAULT_HANDLE_ALPHA).coerceIn(0f, 1f),
                 handleLength = p.getFloat("handle_length", DEFAULT_HANDLE_LENGTH).coerceIn(MIN_HANDLE_LENGTH, MAX_HANDLE_LENGTH),
                 layout = CcLayout.fromStored(p.getString("layout", null)),
@@ -127,9 +127,9 @@ data class ControlCenterPreferences(
                 recentsSwitcher = p.getBoolean("recents_switcher", true),
                 controlCenterEnabled = p.getBoolean("cc_enabled", true),
                 handleEnabled = false, // the Control Center strip was removed: swipe only
-                recentsZoneWidth = p.getFloat("recents_zone_w", 72f).coerceIn(48f, 400f),
-                recentsZoneBottom = p.getFloat("recents_bottom_v2", 0f).coerceIn(0f, 200f),
-                recentsZoneHeight = p.getFloat("recents_h_v2", 24f).coerceIn(12f, 240f),
+                recentsZoneWidth = p.getFloat("recents_zone_w", 48f).coerceIn(48f, 400f),
+                recentsZoneBottom = p.getFloat("recents_bottom_v2", 9f).coerceIn(0f, 200f),
+                recentsZoneHeight = p.getFloat("recents_h_v2", 53f).coerceIn(12f, 240f),
                 recentsShowZone = p.getBoolean("recents_zone_show", false),
                 disableStripsInLandscape = p.getBoolean("strips_disable_landscape", true),
                 handleFree = p.getBoolean("handle_free", false),

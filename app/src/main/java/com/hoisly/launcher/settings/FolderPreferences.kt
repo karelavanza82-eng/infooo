@@ -5,10 +5,10 @@ import com.hoisly.launcher.ui.theme.Tokens
 
 /** Appearance shared by all folders; app order and folder names belong to the saved layout. */
 data class FolderPreferences(
-    val width: Float = Tokens.FolderPanelWidth.value,
-    val height: Float = Tokens.FolderPanelHeight.value,
-    val radius: Float = Tokens.FolderPanelRadius.value,
-    val dim: Float = Tokens.FolderScrimAlpha,
+    val width: Float = 279f,
+    val height: Float = 281f,
+    val radius: Float = 54f,
+    val dim: Float = 0f,
     val showTitle: Boolean = true,
     val titleScale: Float = 1f,
     val showPages: Boolean = true,

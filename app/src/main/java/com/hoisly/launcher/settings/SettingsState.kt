@@ -36,7 +36,7 @@ enum class BadgeStyle {
     Off, Number, Dot, Custom;
 
     companion object {
-        fun fromStored(name: String?): BadgeStyle = entries.firstOrNull { it.name == name } ?: Number
+        fun fromStored(name: String?): BadgeStyle = entries.firstOrNull { it.name == name } ?: Off
     }
 }
 
@@ -58,7 +58,7 @@ data class SettingsState(
     /** Icon label size multiplier, see [MIN_TEXT_SCALE]..[MAX_TEXT_SCALE]. */
     val textScale: Float = 1f,
     /** Vertical distance between an app icon and its label, in dp. */
-    val labelSpacing: Float = 6f,
+    val labelSpacing: Float = 3f,
     /** Space around the home grid; the grid size itself is saved with the layout (see LayoutData.grid). */
     val gridMargins: GridMargins = GridMargins.Default,
     val gridAlignment: GridAlignment = GridAlignment.Top,
@@ -76,9 +76,9 @@ data class SettingsState(
     /** Icons zoom into place when returning to the home screen from an app. */
     val resumeAnimation: Boolean = true,
     /** Global animation speed preference, 0 = slowest and 100 = fastest. */
-    val animationSpeedPercent: Int = 50,
+    val animationSpeedPercent: Int = 89,
     /** "Melar" of the Flagship Glide card, 0..30. */
-    val animationStretchPercent: Int = 30,
+    val animationStretchPercent: Int = 33,
     /**
      * Speed of the icon spring after the PIN / unlock. Separate from [animationSpeedPercent] and from
      * [notificationSpringPercent]. 20 % (default) plays like 0 % of the app animation speed; lower is slower.
@@ -88,7 +88,7 @@ data class SettingsState(
     val notificationSpringPercent: Int = DEFAULT_SPRING_PERCENT,
 
     /** Opacity of the white tint laid over glass surfaces, see [MAX_GLASS_TINT]. */
-    val glassTint: Float = DEFAULT_GLASS_TINT,
+    val glassTint: Float = 0f,
     /** Thin highlight along the edge of glass surfaces. */
     val glassEdge: Boolean = true,
     /** Frosted or Liquid glass; Liquid needs Android 13+ and falls back to Frosted elsewhere. */
@@ -99,21 +99,21 @@ data class SettingsState(
      */
     val performanceMode: Boolean = false,
     /** How strongly the rim of Liquid glass bends the wallpaper, 0..1. */
-    val glassRefraction: Float = DEFAULT_GLASS_REFRACTION,
+    val glassRefraction: Float = 1f,
     /** Blur strength inside Liquid Glass surfaces, independent from tint/opacity (0..1). */
-    val glassBlurStrength: Float = DEFAULT_GLASS_BLUR_STRENGTH,
+    val glassBlurStrength: Float = 1f,
     /** The highlight of Liquid glass follows the tilt of the phone. */
     val glassTiltLight: Boolean = true,
-    val glassEdgeStrength: Float = 1.0f,
+    val glassEdgeStrength: Float = 1.56f,
     /** Blur the home screen behind folders, menus and search. */
     val homeBlur: Boolean = true,
     /** Radius of [homeBlur] in dp, see [MIN_HOME_BLUR]..[MAX_HOME_BLUR]. */
-    val homeBlurRadius: Float = DEFAULT_HOME_BLUR,
+    val homeBlurRadius: Float = MAX_HOME_BLUR,
     /** How much the screen is darkened behind the long-press menu (0..[MAX_MENU_DIM]). */
     val menuDim: Float = DEFAULT_MENU_DIM,
 
     /** App icon size multiplier, see [MIN_ICON_SCALE]..[MAX_ICON_SCALE]. */
-    val iconScale: Float = 1f,
+    val iconScale: Float = 0.86f,
     /** Icon corner radius relative to the icon size: 0 is a square, 0.5 a circle. */
     val iconCorner: Float = DEFAULT_ICON_CORNER,
     /** Labels under home screen and folder icons. */
@@ -291,7 +291,7 @@ data class SettingsState(
     companion object {
         const val OPEN_STYLE_MAX = 1
         /** Default of both spring sliders; it plays like 0 % of the app animation speed (see UnlockMotion.springFactor). */
-        const val DEFAULT_SPRING_PERCENT = 20
+        const val DEFAULT_SPRING_PERCENT = 31
         const val CLOSE_STYLE_MAX = 2
         const val MIN_TEXT_SCALE = 0.7f
         const val MAX_TEXT_SCALE = 1.3f

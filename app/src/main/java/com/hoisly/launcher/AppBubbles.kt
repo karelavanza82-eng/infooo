@@ -110,7 +110,7 @@ object AppBubbles {
         val size = (108 * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val drawable = app.info.getIcon(context.resources.displayMetrics.densityDpi)
+        val drawable = app.ownDrawable(context.resources.displayMetrics.densityDpi)
         if (drawable is AdaptiveIconDrawable) {
             drawable.background?.let { it.setBounds(0, 0, size, size); it.draw(canvas) }
             drawable.foreground?.let { it.setBounds(0, 0, size, size); it.draw(canvas) }

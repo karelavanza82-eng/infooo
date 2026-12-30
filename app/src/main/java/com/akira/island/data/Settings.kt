@@ -250,10 +250,10 @@ data class IslandSettings(
 
     // Размер и положение, dp. Камера Android меньше, чем у iPhone (там капсула 126×37), поэтому и остров
     // по умолчанию меньше; ширина и высота настраиваются в «Положении и размере»
-    val width: Int = 104,
-    val height: Int = 31,
+    val width: Int = 107,
+    val height: Int = 30,
     val offsetX: Int = 0,
-    val offsetY: Int = 11,
+    val offsetY: Int = 6,
     /** Independent edge trim for waterdrop cutouts; old notch placements retain their zero offset. */
     val notchOffsetY: Int = 0,
     /**
@@ -264,9 +264,9 @@ data class IslandSettings(
     /** Свободное место над камерой посередине капсулы, куда не заходит содержимое */
     val cameraGap: Int = 34,
     /** Насколько капсула с активностью (музыка, таймер, зарядка) толще пустой */
-    val activeExtra: Int = 6,
+    val activeExtra: Int = 0,
     /** На сколько свёрнутая капсула с активностью (навигатор, фонарик, музыка) шире спокойной; 0 — такая же */
-    val activeWidth: Int = 40,
+    val activeWidth: Int = 0,
     // Нет в старых настройках → 1, тогда размеры переносятся на новые
     val layoutVersion: Int = 1,
 
@@ -409,7 +409,7 @@ data class IslandSettings(
     /** Остров в альбомной ориентации; заменяет «Скрывать в альбомной ориентации» */
     val landscape: LandscapeMode = LandscapeMode.FOLLOW_NOTCH,
     /** Зарядка — только плашка при подключении, без капсулы с процентами всё время зарядки */
-    val chargingBrief: Boolean = false,
+    val chargingBrief: Boolean = true,
 
     // Optional presentation controls. Defaults preserve the existing 1.7 layout.
     val idleClockBattery: Boolean = false,
@@ -456,7 +456,7 @@ data class IslandSettings(
     val messageIconRight: Boolean = false,
     /** Null inherits the saved left/right choice without changing existing notification layouts. */
     val messageIconPosition: MessageIconPosition? = null,
-    val batteryPercentOnly: Boolean = false,
+    val batteryPercentOnly: Boolean = true,
     val liveBanner: Boolean = true,
     val actionColorEnabled: Boolean = false,
     val actionColor: Long = 0xFFC6C3F7,

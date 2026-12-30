@@ -57,4 +57,4 @@ fun libraryStates(
     settings.map { it.library }.distinctUntilChanged(),
     scores,
     titles.filterNotNull(),
-) { apps, config, usage, names -> buildLibrary(apps, usage, config, names) }.flowOn(Dispatchers.Default)
+) { apps, config, usage, names -> buildLibrary(apps.filter { it.slot == null }, usage, config, names) }.flowOn(Dispatchers.Default)

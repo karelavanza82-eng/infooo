@@ -1,0 +1,58 @@
+package com.hoisly.launcher.data
+
+import android.app.SearchManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.AlarmClock
+import android.provider.MediaStore
+
+/**
+ * Fixed icons of the fresh-install Home Screen. They are always shown, with the same art and name, whether or not the
+ * phone has a matching app: a tap opens the first installed candidate, else the system handler, else the Play Store.
+ */
+enum class HomeSlot(val title: String, private val packages: List<String>, private val fallback: (() -> Intent)? = null) {
+    Facetime("Facetime", listOf("com.google.android.apps.tachyon", "com.whatsapp")),
+    Email("Email", listOf("com.google.android.gm", "com.samsung.android.email.provider", "com.android.email"), app(Intent.CATEGORY_APP_EMAIL)),
+    Photo("Photo", listOf("com.google.android.apps.photos", "com.sec.android.gallery3d", "com.miui.gallery", "com.coloros.gallery3d", "com.android.gallery3d"), app(Intent.CATEGORY_APP_GALLERY)),
+    Clock("Jam", listOf("com.google.android.deskclock", "com.sec.android.app.clockpackage", "com.android.deskclock", "com.coloros.alarmclock", "com.android.BBKClock", "com.transsion.deskclock"), { Intent(AlarmClock.ACTION_SHOW_ALARMS) }),
+    Camera("Kamera", listOf("com.sec.android.app.camera", "com.google.android.GoogleCamera", "com.android.camera", "com.oplus.camera", "com.oppo.camera", "com.transsion.camera", "com.mediatek.camera"), { Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA) }),
+    Calculator("Kalkulator", listOf("com.google.android.calculator", "com.sec.android.app.popupcalculator", "com.miui.calculator", "com.coloros.calculator", "com.android.bbkcalculator", "com.transsion.calculator", "com.android.calculator2"), app(Intent.CATEGORY_APP_CALCULATOR)),
+    Notes("Catatan", listOf("com.google.android.keep", "com.samsung.android.app.notes", "com.miui.notes", "com.coloros.note", "com.android.notes")),
+    Maps("Maps", listOf("com.google.android.apps.maps"), app(Intent.CATEGORY_APP_MAPS)),
+    Tv("TV", listOf("com.google.android.videos", "com.google.android.youtube")),
+    Calendar("Calendar", listOf("com.google.android.calendar", "com.samsung.android.calendar", "com.android.calendar"), app(Intent.CATEGORY_APP_CALENDAR)),
+    Reminder("Reminder", listOf("com.google.android.apps.tasks", "com.samsung.android.app.reminder")),
+    Store("App Store", listOf("com.android.vending"), app(Intent.CATEGORY_APP_MARKET)),
+    Health("Health", listOf("com.sec.android.app.shealth", "com.google.android.apps.fitness", "com.mi.health")),
+    Wallet("Wallet", listOf("com.google.android.apps.walletnfcrel", "com.samsung.android.spay")),
+    Podcast("Podcast", listOf("com.google.android.apps.podcasts", "com.spotify.music")),
+    Phone("Telepon", listOf("com.google.android.dialer", "com.samsung.android.dialer", "com.android.dialer"), { Intent(Intent.ACTION_DIAL) }),
+    Safari("Safari", listOf("com.android.chrome", "com.sec.android.app.sbrowser", "com.mi.globalbrowser", "org.mozilla.firefox"), app(Intent.CATEGORY_APP_BROWSER)),
+    Messages("Pesan", listOf("com.google.android.apps.messaging", "com.samsung.android.messaging", "com.android.mms"), app(Intent.CATEGORY_APP_MESSAGING)),
+    Pinterest("Pinterest", listOf("com.pinterest"));
+
+    /** Pseudo package of the slot; [com.hoisly.launcher.ui.icon.IosIconPack] maps it to the slot's art. */
+    val packageName: String get() = "hoisly.slot.${name.lowercase(java.util.Locale.ROOT)}"
+
+    /** The first candidate that is installed, or null. */
+    fun installedPackage(context: Context): String? =
+        packages.firstOrNull { context.packageManager.getLaunchIntentForPackage(it) != null }
+
+    /** Opens the best match; false when nothing on the phone could be started. */
+    fun open(context: Context): Boolean {
+        fun start(intent: Intent) = runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        installedPackage(context)?.let { context.packageManager.getLaunchIntentForPackage(it) }?.let { if (start(it)) return true }
+        fallback?.invoke()?.let { if (start(it)) return true }
+        val query = Uri.encode(if (this == Safari) "browser" else title)
+        return start(Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=$query"))) ||
+            start(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, title))
+    }
+
+    companion object {
+        val HOME: List<HomeSlot> = listOf(Facetime, Email, Photo, Clock, Camera, Calculator, Notes, Maps, Tv, Calendar, Reminder, Store, Health, Wallet, Podcast)
+        val DOCK: List<HomeSlot> = listOf(Phone, Safari, Messages, Pinterest)
+    }
+}
+
+private fun app(category: String): () -> Intent = { Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, category) }

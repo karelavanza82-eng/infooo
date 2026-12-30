@@ -205,7 +205,7 @@ class IconLoader(
         return withContext(Dispatchers.IO) {
             val density = resources.displayMetrics.densityDpi
             val variant = IosIconPack.Variant.fromId(pack)?.takeUnless { IosIconPack.staysColored(app.packageName) }
-            val external = pack != null && IosIconPack.Variant.fromId(pack) == null
+            val external = app.slot == null && pack != null && IosIconPack.Variant.fromId(pack) == null
             // Parsed once per pack; a failure is not cached so the next draw tries again.
             val mapping = if (external) packMapping(pack!!) else null
             val mappingFailed = external && mapping == null
@@ -215,12 +215,12 @@ class IconLoader(
             val icon = stamp?.let { loadCustom(app, draw, sizePx) }
                 ?: when {
                     external -> mapping?.let { loadThirdPartyIcon(it, pack!!, app, draw, sizePx) }
-                        ?: own(app.info.getIcon(density), draw)
+                        ?: own(app.ownDrawable(density), draw)
                     // Every app changes: those without pack art are redrawn from their own icon as the same single-colour
                     // glyph. No edge highlight here, or it would count as part of the glyph and spoil its size.
                     variant != null -> IosIconPack.load(resources, app.packageName, sizePx, variant)
-                        ?: IosIconPack.whiten(own(app.info.getIcon(density), draw.copy(style = IconStyle.Plain, tileColor = null, edge = false)), variant)
-                    else -> IosIconPack.load(resources, app.packageName, sizePx) ?: own(app.info.getIcon(density), draw)
+                        ?: IosIconPack.whiten(own(app.ownDrawable(density), draw.copy(style = IconStyle.Plain, tileColor = null, edge = false)), variant)
+                    else -> IosIconPack.load(resources, app.packageName, sizePx) ?: own(app.ownDrawable(density), draw)
                 }
             // The colour adjustment covers EVERY icon while a third-party pack is selected: pack art, apps the pack
             // does not have (their own icon), and icons the user replaced one by one.

@@ -8,49 +8,58 @@ import android.content.IntentFilter
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
+import android.os.Process
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
 import android.os.UserManager
 import androidx.core.content.ContextCompat
+import com.hoisly.launcher.ui.icon.IosIconPack
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.text.Collator
 
 /** A launchable activity of an installed app, for a specific user profile (personal / work). */
 class AppInfo(
-    val info: LauncherActivityInfo,
+    /** Null only for a fixed [slot] icon. */
+    val info: LauncherActivityInfo?,
     override val label: String,
     /**
      * Changes whenever the system reports the package as added or changed (an update, a new
      * icon), so icon caches don't keep showing the old icon. Only meaningful within one process.
      */
     val iconVersion: Int = 0,
+    val slot: HomeSlot? = null,
+    private val art: Drawable? = null,
 ) : LibraryApp {
-    val component: ComponentName get() = info.componentName
-    val user: UserHandle get() = info.user
+    val component: ComponentName get() = info?.componentName ?: ComponentName(slot!!.packageName, "${slot.packageName}.Main")
+    val user: UserHandle get() = info?.user ?: Process.myUserHandle()
     val packageName: String get() = component.packageName
 
     /** When the app was installed (for "Recently Added" in the App Library). */
-    override val installTime: Long get() = info.firstInstallTime
+    override val installTime: Long get() = info?.firstInstallTime ?: 0L
 
     /** System app category ([android.content.pm.ApplicationInfo.category]) for App Library grouping. */
-    val category: Int get() = info.applicationInfo.category
+    val category: Int get() = info?.applicationInfo?.category ?: -1
 
     override val systemCategory: Int get() = category
 
     /** Stable id used to persist the home screen layout; ends with the profile ([userOf]). */
-    override val key: String = "${component.flattenToString()}#${profileId(info.user)}"
+    override val key: String = "${component.flattenToString()}#${profileId(user)}"
 
     /**
      * Notification badge key ([badgeKey]): notifications belong to the package, so every
      * launcher activity of one app in one profile shares it.
      */
-    val badgeKey: String = badgeKey(component.packageName, profileId(info.user))
+    val badgeKey: String = badgeKey(component.packageName, profileId(user))
 
     /** The same app shown under another (custom) label. */
-    fun withLabel(label: String): AppInfo = AppInfo(info, label, iconVersion)
+    fun withLabel(label: String): AppInfo = AppInfo(info, label, iconVersion, slot, art)
+
+    /** The app's own icon; for a slot, its bundled art. */
+    fun ownDrawable(densityDpi: Int): Drawable = info?.getIcon(densityDpi) ?: art ?: ColorDrawable(0)
 }
 
 /** Profile id used in [AppInfo.key] (the user id: 0 personal, 10 work...). */
@@ -128,6 +137,7 @@ class AppRepository(context: Context) {
         val apps = profiles
             .flatMap { launcherApps.getActivityList(null, it) }
             .map { AppInfo(it, it.label.toString(), iconVersions[versionKey(it.componentName.packageName, it.user)] ?: 0) }
+            .plus(HomeSlot.entries.map { AppInfo(null, it.title, slot = it, art = IosIconPack.drawableFor(it.packageName)?.let { id -> ContextCompat.getDrawable(appContext, id) }) })
             .sortedWith { a, b -> collator.compare(a.label, b.label) }
         val unavailable = profiles
             .filter { userManager.isQuietModeEnabled(it) || !userManager.isUserUnlocked(it) }

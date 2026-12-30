@@ -34,9 +34,9 @@ internal fun SharedPreferences.readHomeBehavior(): HomeBehavior {
     return result.copy(
         mainPage = getInt("home_main_page", 0),
         returnPolicy = HomeReturn.entries.firstOrNull { it.name == getString("home_return", null) } ?: HomeReturn.Stay,
-        showToday = getBoolean("home_today", true),
+        showToday = getBoolean("home_today", false),
         haptics = getBoolean("home_haptics", true),
-        wallpaperParallax = getBoolean("home_wallpaper_parallax", true),
+        wallpaperParallax = getBoolean("home_wallpaper_parallax", false),
     ).sanitized()
 }
 

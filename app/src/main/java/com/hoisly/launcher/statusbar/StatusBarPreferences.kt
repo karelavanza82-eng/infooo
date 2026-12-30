@@ -13,11 +13,11 @@ enum class StatusBarColorMode { Auto, Black, White }
  * persisted; whether the overlay can actually be shown depends on live grants.
  */
 data class StatusBarPreferences(
-    val enabled: Boolean = false,
+    val enabled: Boolean = true,
     val colorMode: StatusBarColorMode = StatusBarColorMode.Auto,
     val showSilent: Boolean = true,
     val showSignal: Boolean = true,
-    val showNetworkLabel: Boolean = true,
+    val showNetworkLabel: Boolean = false,
     val showWifi: Boolean = true,
     val showBattery: Boolean = true,
     val showBluetooth: Boolean = true,
@@ -38,7 +38,7 @@ data class StatusBarPreferences(
     val moonStyle: Int = 0,
     val hideInLandscape: Boolean = true,
     /** Experimental: asks SystemUI to hide its own clock/signal/battery slots (needs WRITE_SECURE_SETTINGS). */
-    val hideSystemIcons: Boolean = false,
+    val hideSystemIcons: Boolean = true,
     /**
      * Three fully independent layout sets. Nothing is shared between them:
      *  - clock*  : the clock (+ silent bell / DND moon) on the left
@@ -46,12 +46,12 @@ data class StatusBarPreferences(
      *    single-set keys, so existing users keep what they had for the normal mode)
      *  - duo*    : right-hand icons while "Mode iOS Duo" is on
      */
-    val clockScale: Float = DEFAULT_SCALE,
-    val clockPadding: Float = DEFAULT_SIDE_PADDING,
-    val clockVerticalOffset: Float = 0f,
+    val clockScale: Float = 0.9f,
+    val clockPadding: Float = 32f,
+    val clockVerticalOffset: Float = 4f,
     val scale: Float = DEFAULT_SCALE,
-    val sidePadding: Float = DEFAULT_SIDE_PADDING,
-    val verticalOffset: Float = 0f,
+    val sidePadding: Float = 25f,
+    val verticalOffset: Float = 4f,
     val duoScale: Float = DEFAULT_SCALE,
     val duoPadding: Float = DEFAULT_SIDE_PADDING,
     val duoVerticalOffset: Float = 0f,
@@ -73,11 +73,11 @@ data class StatusBarPreferences(
     val clockTheme: Int = 2,
     val airplaneTheme: Int = 2,
     /** Icon design per element. 0 keeps the original glyph; 1 is the iOS reference glyph (see [ICON_STYLES]). */
-    val signalStyle: Int = 0,
+    val signalStyle: Int = 1,
     /** Airplane design: 0 = Hiosly 1 (original), 1 = Hiosly 2 (iOS plane, slim), 2 = Hiosly 3 (iOS plane, thick). */
     val airplaneStyle: Int = 0,
-    val wifiStyle: Int = 0,
-    val batteryStyle: Int = 0,
+    val wifiStyle: Int = 2,
+    val batteryStyle: Int = 5,
     /** iOS "Duo" mode: Wi-Fi in the middle, ringed by the battery arc, signal as dots beneath. Morphs with an animation. */
     val duoMode: Boolean = false,
     /** Classic no-notch iOS bar. */
@@ -193,7 +193,7 @@ data class StatusBarPreferences(
         val ICON_STYLES: List<Int> = listOf(0, 1)
         val ICON_THEMES: List<Int> = (0..4).toList()
 
-        /** Missing, legacy or wrongly typed values fall back to defaults; the overlay is never on by accident. */
+        /** Missing, legacy or wrongly typed values fall back to defaults; the overlay still needs the accessibility grant. */
         fun fromStored(values: Map<String, *>): StatusBarPreferences {
             val d = StatusBarPreferences()
             fun flag(key: String, default: Boolean): Boolean = values[key] as? Boolean ?: default
@@ -204,8 +204,8 @@ data class StatusBarPreferences(
             val scale = number(SCALE, d.scale, SCALE_RANGE)
             val sidePadding = number(SIDE_PADDING, d.sidePadding, SIDE_PADDING_RANGE)
             val verticalOffset = number(VERTICAL_OFFSET, d.verticalOffset, VERTICAL_OFFSET_RANGE)
-            val clockScale = number(CLOCK_SCALE, scale, SCALE_RANGE)
-            val clockVertical = number(CLOCK_VERTICAL, verticalOffset, VERTICAL_OFFSET_RANGE)
+            val clockScale = number(CLOCK_SCALE, if (SCALE in values) scale else d.clockScale, SCALE_RANGE)
+            val clockVertical = number(CLOCK_VERTICAL, if (VERTICAL_OFFSET in values) verticalOffset else d.clockVerticalOffset, VERTICAL_OFFSET_RANGE)
             val clockWeight = (values[CLOCK_WEIGHT] as? Int)?.takeIf { it in CLOCK_WEIGHTS } ?: d.clockWeight
             val scales = HashMap<String, Float>()
             for (e in ELEMENT_KEYS) for (duo in listOf(true, false)) {
@@ -230,7 +230,7 @@ data class StatusBarPreferences(
                 alarmStyle = (values[ALARM_STYLE] as? Int)?.takeIf { it in ICON_STYLES } ?: d.alarmStyle,
                 headphoneStyle = (values[HEADPHONE_STYLE] as? Int)?.takeIf { it in ICON_STYLES } ?: d.headphoneStyle,
                 moonStyle = (values[MOON_STYLE] as? Int)?.takeIf { it in ICON_STYLES } ?: d.moonStyle,
-                enabled = flag(ENABLED, false),
+                enabled = flag(ENABLED, d.enabled),
                 colorMode = (values[COLOR_MODE] as? String)
                     ?.let { name -> StatusBarColorMode.entries.firstOrNull { it.name == name } } ?: d.colorMode,
                 showSilent = flag(SHOW_SILENT, d.showSilent),
@@ -243,21 +243,21 @@ data class StatusBarPreferences(
                 showHeadphones = flag(SHOW_HEADPHONES, d.showHeadphones),
                 showVpn = flag(SHOW_VPN, d.showVpn),
                 hideInLandscape = flag(HIDE_LANDSCAPE, d.hideInLandscape),
-                hideSystemIcons = flag(HIDE_SYSTEM, false),
+                hideSystemIcons = flag(HIDE_SYSTEM, d.hideSystemIcons),
                 clockScale = clockScale,
-                clockPadding = number(CLOCK_PADDING, sidePadding, SIDE_PADDING_RANGE),
+                clockPadding = number(CLOCK_PADDING, if (SIDE_PADDING in values) sidePadding else d.clockPadding, SIDE_PADDING_RANGE),
                 clockVerticalOffset = clockVertical,
                 scale = scale,
                 sidePadding = sidePadding,
                 verticalOffset = verticalOffset,
                 duoScale = number(DUO_SCALE, scale, SCALE_RANGE),
-                duoPadding = number(DUO_PADDING, sidePadding, SIDE_PADDING_RANGE),
-                duoVerticalOffset = number(DUO_VERTICAL, verticalOffset, VERTICAL_OFFSET_RANGE),
+                duoPadding = number(DUO_PADDING, if (SIDE_PADDING in values) sidePadding else d.duoPadding, SIDE_PADDING_RANGE),
+                duoVerticalOffset = number(DUO_VERTICAL, if (VERTICAL_OFFSET in values) verticalOffset else d.duoVerticalOffset, VERTICAL_OFFSET_RANGE),
                 clockWeight = clockWeight,
                 // Upgrade: the Duo clock starts from what the clock already looked like, so nothing changes visually.
-                clockDuoScale = number(CLOCK_DUO_SCALE, clockScale, SCALE_RANGE),
+                clockDuoScale = number(CLOCK_DUO_SCALE, if (CLOCK_SCALE in values || SCALE in values) clockScale else d.clockDuoScale, SCALE_RANGE),
                 clockDuoPadding = number(CLOCK_DUO_PADDING, d.clockDuoPadding, SIDE_PADDING_RANGE),
-                clockDuoVerticalOffset = number(CLOCK_DUO_VERTICAL, clockVertical, VERTICAL_OFFSET_RANGE),
+                clockDuoVerticalOffset = number(CLOCK_DUO_VERTICAL, if (CLOCK_VERTICAL in values || VERTICAL_OFFSET in values) clockVertical else d.clockDuoVerticalOffset, VERTICAL_OFFSET_RANGE),
                 clockDuoWeight = (values[CLOCK_DUO_WEIGHT] as? Int)?.takeIf { it in CLOCK_WEIGHTS } ?: clockWeight,
                 batteryTheme = (values[BATTERY_THEME] as? Int)?.takeIf { it in ICON_THEMES } ?: d.batteryTheme,
                 wifiTheme = (values[WIFI_THEME] as? Int)?.takeIf { it in ICON_THEMES } ?: d.wifiTheme,

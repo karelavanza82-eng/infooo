@@ -198,8 +198,25 @@ object CcProjection {
         }
     }
 
+    // HOISLY-NO-CAST-INDICATOR: sesi MediaProjection yang disimpan hidup (fun ensure() lama) membuat Android
+    // menganggap Hoisly SEDANG berbagi/merekam layar terus-menerus selama service hidup, sehingga ikon "cast"
+    // di status bar dan dialog "Hentikan berbagi layar?" bisa muncul kapan saja, walau tidak ada frame yang
+    // benar-benar diambil saat itu. Ini bukan bug di sisi Android, dan tidak bisa disembunyikan selama objek
+    // MediaProjection masih hidup (makin ketat sejak Android 14, demi privasi). Satu-satunya cara agar indikator
+    // itu tidak pernah muncul adalah TIDAK pernah membuka sesi MediaProjection untuk alur blur instan ini: ensure()
+    // dibuat tidak aktif, sehingga CcOneShot.shoot() di bawah otomatis selalu jatuh ke AccessibilityService
+    // .takeScreenshot() (API 30+) — screenshot sekali-ambil yang TIDAK pernah membuat sesi berbagi layar.
+    // Ini juga yang dipakai APK referensi (Mega Glass Control Center): accessibility_service.xml mereka punya
+    // android:canTakeScreenshot="true" dan tidak ada sesi MediaProjection yang dibuka untuk blur Control Center-nya;
+    // izin FOREGROUND_SERVICE_MEDIA_PROJECTION di manifest mereka untuk fitur lain (perekam layar sungguhan),
+    // yang memang wajar menampilkan dialog itu. Konsekuensinya: frame blur Hoisly tidak lagi "instan nol-delay",
+    // tapi menunggu takeScreenshot() (biasanya puluhan-ratusan ms, masih di bawah MAX_WAIT_MS) — ini yang dipilih
+    // Mega Glass CC juga, dan harga yang wajar untuk menghilangkan popup sepenuhnya.
+    private const val LIVE_SESSION_DISABLED = true
+
     /** Siapkan sesi saat CC tertutup. Tanpa Shizuku, dialog izin muncul paling banyak sekali per proses. */
     fun ensure(context: Context) {
+        if (LIVE_SESSION_DISABLED) return
         if (ready || starting || yielded) return
         if (context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
         starting = true

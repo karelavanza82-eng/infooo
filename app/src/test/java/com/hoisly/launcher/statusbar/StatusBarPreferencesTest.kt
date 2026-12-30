@@ -8,7 +8,7 @@ class StatusBarPreferencesTest {
     @Test
     fun emptyStoreIsOffWithDefaults() {
         assertEquals(StatusBarPreferences(), StatusBarPreferences.fromStored(emptyMap<String, Any>()))
-        assertFalse(StatusBarPreferences.fromStored(emptyMap<String, Any>()).enabled)
+        org.junit.Assert.assertTrue(StatusBarPreferences.fromStored(emptyMap<String, Any>()).enabled)
     }
 
     @Test

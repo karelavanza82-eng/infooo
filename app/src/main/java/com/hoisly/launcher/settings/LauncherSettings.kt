@@ -315,7 +315,7 @@ class LauncherSettings private constructor(context: Context) {
             side = prefs.getFloat(KEY_GRID_SIDE, Defaults.gridMargins.side.value).dp,
             top = prefs.getFloat(KEY_GRID_TOP, Defaults.gridMargins.top.value).dp,
             bottom = prefs.getFloat(KEY_GRID_BOTTOM, Defaults.gridMargins.bottom.value).dp,
-            rowGap = prefs.getFloat(KEY_GRID_ROW_GAP, Tokens.GridRowGapDefault.value).dp,
+            rowGap = prefs.getFloat(KEY_GRID_ROW_GAP, (Defaults.gridMargins.rowGap ?: Tokens.GridRowGapDefault).value).dp,
         ),
         gridAlignment = prefs.getString(KEY_GRID_ALIGNMENT, null)
             ?.let { name -> GridAlignment.entries.firstOrNull { it.name == name } }
@@ -331,8 +331,8 @@ class LauncherSettings private constructor(context: Context) {
         openAnimationStyle = prefs.getInt(KEY_OPEN_ANIM_STYLE, 1).let { if (it in 0..SettingsState.OPEN_STYLE_MAX) it else 0 },
         closeAnimationStyle = prefs.getInt(KEY_CLOSE_ANIM_STYLE, 2).let { if (it in 0..SettingsState.CLOSE_STYLE_MAX) it else 0 },
         resumeAnimation = prefs.getBoolean(KEY_RESUME_ANIM, true),
-        animationSpeedPercent = prefs.getInt(KEY_ANIMATION_SPEED, 50).coerceIn(0, 100).also { com.hoisly.launcher.ui.theme.Motion.setSpeedPercent(legacyMotionPercent(it)) },
-        animationStretchPercent = prefs.getInt(KEY_ANIMATION_STRETCH, 30).coerceIn(0, 70)
+        animationSpeedPercent = prefs.getInt(KEY_ANIMATION_SPEED, Defaults.animationSpeedPercent).coerceIn(0, 100).also { com.hoisly.launcher.ui.theme.Motion.setSpeedPercent(legacyMotionPercent(it)) },
+        animationStretchPercent = prefs.getInt(KEY_ANIMATION_STRETCH, Defaults.animationStretchPercent).coerceIn(0, 70)
             .also { com.hoisly.launcher.ui.home.AppMotion.stretch = it / 100f },
         unlockSpringPercent = prefs.getInt(KEY_UNLOCK_SPRING, SettingsState.DEFAULT_SPRING_PERCENT).coerceIn(0, 100),
         notificationSpringPercent = prefs.getInt(KEY_NOTIFICATION_SPRING, SettingsState.DEFAULT_SPRING_PERCENT).coerceIn(0, 100),
@@ -368,7 +368,7 @@ class LauncherSettings private constructor(context: Context) {
         packAuto = prefs.getBoolean(KEY_PACK_AUTO, Defaults.packAuto),
         tintCustomIcons = prefs.getBoolean(KEY_TINT_CUSTOM_ICONS, Defaults.tintCustomIcons),
         iconEdge = prefs.getBoolean(KEY_ICON_EDGE, Defaults.iconEdge),
-        badges = BadgeStyle.fromStored(prefs.getString(KEY_BADGES, null)),
+        badges = BadgeStyle.fromStored(prefs.getString(KEY_BADGES, Defaults.badges.name)),
         badgeColor = BadgeColor.fromStored(prefs.getString(KEY_BADGE_COLOR, null)),
         showDock = prefs.getBoolean(KEY_SHOW_DOCK, Defaults.showDock),
         dockSlots = prefs.getInt(KEY_DOCK_SLOTS, Defaults.dockSlots),
