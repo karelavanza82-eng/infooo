@@ -669,10 +669,4 @@
     <string name="lock_picker_customize">Personalizar</string>
     <string name="wallpaper_pick">Choose wallpaper</string>
     <string name="wallpaper_pick_failed">Couldn’t set the wallpaper</string>
-    <string name="volume_media">Multimídia</string>
-    <string name="volume_call">Chamada</string>
-    <string name="volume_ring">Toque</string>
-    <string name="volume_notification">Notificação</string>
-    <string name="volume_alarm">Alarme</string>
-    <string name="volume_system">Sistema</string>
 </resources>

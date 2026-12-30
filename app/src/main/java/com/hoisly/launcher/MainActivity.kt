@@ -435,7 +435,11 @@ class MainActivity : ComponentActivity(), LauncherActions {
             val closing = running.phase == AppTransitionPhase.Closing || running.phase == AppTransitionPhase.Cancelled
             if (!openingRunning && !closing) return
         }
-        vm.launchStats.recordLaunch(app.key)
+        // Recording reorders the suggestion widgets (Home recomposes), so it waits until the animation is over.
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            delay(RECORD_LAUNCH_DELAY_MS)
+            vm.launchStats.recordLaunch(app.key)
+        }
         val source = bounds.toAndroidRect()
         val animate = vm.settings.state.value.openCloseAnimation
         if (animate && !bounds.isEmpty && animatorScale() > 0f) {
@@ -521,6 +525,10 @@ class MainActivity : ComponentActivity(), LauncherActions {
             // Recents, so every later open animates with the same picture and never waits for the app to load again.
             // An app seen for the first time has no picture yet: it opens with the icon-coloured Hoisly card.
             // Never wait for the system's picture here (it cost up to 0.3 s between the tap and the first moving frame).
+            // Work out the card colour off the UI thread; beginAppTransition then finds it cached.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                com.hoisly.launcher.ui.home.iconSurfaceColor(icon)
+            }
             val livePicture = com.hoisly.launcher.ui.home.AppSnapshotStore.peekFor(app.packageName)
                 ?.takeIf { it.height > it.width }
             if (replace) vm.switchAppTransition(bounds, icon, livePicture, app.label) else vm.beginAppTransition(bounds, icon, livePicture, app.label)
@@ -837,6 +845,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
     companion object {
         const val REQUEST_CONFIGURE_WIDGET = 41
         const val KEY_PENDING_PHOTO = "pending_photo_widget"
+        private const val RECORD_LAUNCH_DELAY_MS = 1200L
         /** An opened app that left Home in front for this long is treated as not started, so a new tap animates at once. */
         private const val STALE_OPEN_MS = 1500L
         private const val SNAPSHOT_PREFETCH_DELAY_MS = 800L

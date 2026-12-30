@@ -72,6 +72,14 @@ data class AppTransition(
 
 /** The icon's main (most frequent) colour, normally its background: TikTok = black, not the cyan of the note. */
 fun iconSurfaceColor(icon: ImageBitmap?): Color {
+    if (icon == null) return Color.Black
+    synchronized(surfaceColors) { surfaceColors[icon] }?.let { return it }
+    return computeSurfaceColor(icon).also { synchronized(surfaceColors) { surfaceColors[icon] = it } }
+}
+
+private val surfaceColors = java.util.WeakHashMap<ImageBitmap, Color>()
+
+private fun computeSurfaceColor(icon: ImageBitmap?): Color {
     val source = icon?.asAndroidBitmap() ?: return Color.Black
     return runCatching {
         val readable = if (source.config == android.graphics.Bitmap.Config.HARDWARE) {
@@ -197,10 +205,7 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                 if (style == 1) {
                     progress.runLikeHtml(1f, duration) { openVelocity[0] = it }
                 } else {
-                    progress.animateTo(
-                        1f,
-                        tween(duration, easing = AppMotion.openEase(style)),
-                    ) { openVelocity[0] = velocity }
+                    progress.runEased(1f, duration, AppMotion.openEase(style)) { openVelocity[0] = it }
                 }
                 openVelocity[0] = 0f
                 // The card now covers the screen completely: only now may the app window appear.
@@ -221,7 +226,7 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
                 // The first frames after returning Home are heavy; start only once they are drawn.
                 repeat(2) { withFrameNanos { } }
                 when {
-                    cStyle == 0 -> progress.animateTo(0f, tween(ms, easing = SignatureMotion.closeEasing))
+                    cStyle == 0 -> progress.runEased(0f, ms, SignatureMotion.closeEasing)
                     AppMotion.isIslandClose(cStyle) -> {
                         val pulseAt = ms - SignatureMotion.ISLAND_PULSE_LEAD_MS.toLong()
                         coroutineScope {
@@ -283,6 +288,30 @@ private suspend fun Animatable<Float, AnimationVector1D>.runLikeHtml(
         onVelocity(direction * 1000f / durationMs.coerceAtLeast(1))
     }
 }
+
+/** Like a tween, but one slow frame advances at most [MAX_FRAME_MS], so a hitch never makes the card jump. */
+private suspend fun Animatable<Float, AnimationVector1D>.runEased(
+    target: Float,
+    durationMs: Int,
+    easing: Easing,
+    onVelocity: (Float) -> Unit = {},
+) {
+    val start = value
+    val total = durationMs.coerceAtLeast(1).toFloat()
+    var elapsed = 0f
+    var last = withFrameNanos { it }
+    while (elapsed < total) {
+        val now = withFrameNanos { it }
+        val dt = ((now - last) / 1_000_000f).coerceIn(0f, MAX_FRAME_MS)
+        last = now
+        elapsed = minOf(elapsed + dt, total)
+        val next = start + (target - start) * easing.transform(elapsed / total)
+        if (dt > 0f) onVelocity((next - value) * 1000f / dt)
+        snapTo(next)
+    }
+}
+
+private const val MAX_FRAME_MS = 33f
 
 private fun smooth(x: Float): Float {
     val t = x.coerceIn(0f, 1f)

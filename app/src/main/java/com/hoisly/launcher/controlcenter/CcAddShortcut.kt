@@ -39,11 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
-import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.GlassProfile
-import com.hoisly.launcher.ui.glass.LocalGlassSource
-import com.hoisly.launcher.ui.glass.LocalGlassStyle
-import com.hoisly.launcher.ui.glass.glass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -81,24 +77,12 @@ private fun keyAt(ms: Float, column: Int): Float {
 
 private val SheetEasing = CubicBezierEasing(.2f, .9f, .25f, 1f)
 
-/** Tepi hitam di luar + garis terang tipis di dalam, di atas Liquid Glass. */
-private fun Modifier.liquidTile(shape: RoundedCornerShape, tint: Color): Modifier =
-    this.clip(shape)
-        .glass(shape, tint = tint, stroke = Color.White.copy(alpha = .55f), profile = GlassProfile.Panel)
-        .border(1.6.dp, Color.Black.copy(alpha = .55f), shape)
-
 @Composable
 internal fun CcAddShortcutOverlay(tiles: TileRepository) {
-    val style = LocalGlassStyle.current
-    val source = LocalGlassSource.current?.takeIf { it.sharp != null } ?: CcWallpaperCache.entry?.source
-    CompositionLocalProvider(
-        LocalGlassSource provides source,
-        LocalGlassStyle provides style.copy(mode = GlassMode.Liquid, edge = true, blurStrength = .35f, refraction = 1f),
-    ) {
-        Box(Modifier.fillMaxSize()) {
-            Bubble()
-            Sheet(tiles)
-        }
+    // No glass overrides here: the bubble inherits exactly the Control Center blur and glass mode.
+    Box(Modifier.fillMaxSize()) {
+        Bubble()
+        Sheet(tiles)
     }
 }
 
@@ -136,7 +120,8 @@ private fun Bubble() {
     val text = if (closing) ((ms - 340f) / 80f).coerceIn(0f, 1f) else ((ms - 200f) / 130f).coerceIn(0f, 1f)
     Box(
         Modifier.offset((25f - 2f * grow).u, 19.u).size(width.u, height.u)
-            .liquidTile(shape, Color.Black.copy(alpha = .18f))
+            // Same surface as the Control Center tiles: same blur in Liquid, silver in Frosted.
+            .glass(shape, G.fill, GlassProfile.Button)
             .clickable(enabled = open && ms > 250f) { CcAddMenu.openSheet() },
         contentAlignment = Alignment.Center,
     ) {
@@ -218,7 +203,7 @@ private fun Sheet(tiles: TileRepository) {
                 .graphicsLayer { translationY = (1f - slide.value) * size.height }
                 .clip(top)
                 .background(Color(0xF21C1C1E))
-                .border(1.6.dp, Color.Black, top)
+                .border(1.dp, Color.White.copy(alpha = .14f), top)
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
             // Pegangan: tarik ke bawah untuk menutup.
@@ -236,12 +221,13 @@ private fun Sheet(tiles: TileRepository) {
 
             Row(
                 Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(40.dp)
-                    .liquidTile(RoundedCornerShape(20.dp), Color.Black.copy(alpha = .35f)).padding(3.dp),
+                    .clip(CircleShape).background(Color.White.copy(alpha = .10f)).padding(3.dp),
             ) {
                 listOf("Sistem", "Aplikasi").forEachIndexed { i, name ->
                     Box(
                         Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
-                            .background(if (tab == i) Color.White.copy(alpha = .28f) else Color.Transparent)
+                            .background(if (tab == i) Color.White.copy(alpha = .20f) else Color.Transparent)
+                            .border(1.dp, Color.White.copy(alpha = if (tab == i) .35f else 0f), CircleShape)
                             .clickable { tab = i },
                         contentAlignment = Alignment.Center,
                     ) { Text(name, color = Color.White, fontSize = 14.us, fontWeight = FontWeight.SemiBold) }
@@ -271,7 +257,8 @@ private fun Sheet(tiles: TileRepository) {
                     ) {
                         Box {
                             Box(
-                                Modifier.size(60.dp).liquidTile(RoundedCornerShape(30.dp), Color.White.copy(alpha = .10f)),
+                                Modifier.size(60.dp).clip(CircleShape).background(Color.White.copy(alpha = .10f))
+                                    .border(1.dp, Color.White.copy(alpha = .08f), CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 val bitmap = choice.app ?: choice.ui?.bitmap

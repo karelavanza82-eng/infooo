@@ -611,10 +611,4 @@
     <string name="lock_preset_hoisly_3" translatable="false">Hoisly 3</string>
     <string name="wallpaper_pick">Choose wallpaper</string>
     <string name="wallpaper_pick_failed">Couldn’t set the wallpaper</string>
-    <string name="volume_media">Media</string>
-    <string name="volume_call">Call</string>
-    <string name="volume_ring">Ring</string>
-    <string name="volume_notification">Notification</string>
-    <string name="volume_alarm">Alarm</string>
-    <string name="volume_system">System</string>
 </resources>

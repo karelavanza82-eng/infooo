@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -12,8 +13,9 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
-import com.hoisly.launcher.R
+import android.view.animation.LinearInterpolator
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -41,8 +43,7 @@ internal class VolumePanel(private val context: Context, private val wm: WindowM
         }
         if (runCatching { wm.addView(v, params) }.isFailure) return
         view = v
-        v.alpha = 0f
-        v.animate().alpha(1f).setDuration(220).start()
+        v.enter()
         v.restartTimer()
     }
 
@@ -56,26 +57,27 @@ internal class VolumePanel(private val context: Context, private val wm: WindowM
         view = null
     }
 
-    private class Item(val stream: Int, val label: Int) {
+    private class Item(val stream: Int) {
         val rect = RectF()
     }
 
     private class PanelView(context: Context, private val onClose: () -> Unit) : View(context) {
         private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         private val items = listOf(
-            Item(AudioManager.STREAM_MUSIC, R.string.volume_media),
-            Item(AudioManager.STREAM_VOICE_CALL, R.string.volume_call),
-            Item(AudioManager.STREAM_RING, R.string.volume_ring),
-            Item(AudioManager.STREAM_NOTIFICATION, R.string.volume_notification),
-            Item(AudioManager.STREAM_ALARM, R.string.volume_alarm),
-            Item(AudioManager.STREAM_SYSTEM, R.string.volume_system),
+            Item(AudioManager.STREAM_MUSIC),
+            Item(AudioManager.STREAM_VOICE_CALL),
+            Item(AudioManager.STREAM_RING),
+            Item(AudioManager.STREAM_NOTIFICATION),
+            Item(AudioManager.STREAM_ALARM),
+            Item(AudioManager.STREAM_SYSTEM),
         )
-        private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x73787880 }
-        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFAFFFFFF.toInt() }
-        private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFFFFFFF.toInt()
-            textAlign = Paint.Align.CENTER
+        private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF55555C.toInt() }
+        private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF1B1B1D.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = context.resources.displayMetrics.density
         }
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFAFFFFFF.toInt() }
         private val clip = Path()
         private val slop = ViewConfiguration.get(context).scaledTouchSlop
         private val autoClose = Runnable { onClose() }
@@ -89,6 +91,16 @@ internal class VolumePanel(private val context: Context, private val wm: WindowM
         private var dragging = false
         private var moved = false
 
+        private var elapsed = 0f
+        private val entrance = ValueAnimator.ofFloat(0f, ENTER_TOTAL_MS).apply {
+            duration = ENTER_TOTAL_MS.toLong()
+            interpolator = LinearInterpolator()
+            addUpdateListener { elapsed = it.animatedValue as Float; invalidate() }
+        }
+
+        /** Capsules start stacked on the first slot, then slide out to the right; no fading. */
+        fun enter() = entrance.start()
+
         fun restartTimer() {
             removeCallbacks(autoClose)
             postDelayed(autoClose, IDLE_MS)
@@ -96,14 +108,16 @@ internal class VolumePanel(private val context: Context, private val wm: WindowM
 
         override fun onDetachedFromWindow() {
             removeCallbacks(autoClose)
+            entrance.cancel()
             super.onDetachedFromWindow()
         }
 
         override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
             val short = min(w, h).toFloat()
-            val width = short * 0.125f
-            val gap = short * 0.028f
-            val height = if (w > h) h * 0.56f else h * 0.26f
+            // Same size as the single volume pill (HoislyVolumeHud.geometry).
+            val width = short * 0.11f
+            val gap = short * 0.04f
+            val height = max(w, h) * 0.165f
             var x = (w - width * items.size - gap * (items.size - 1)) / 2f
             val y = (h - height) / 2f
             items.forEach {
@@ -124,8 +138,14 @@ internal class VolumePanel(private val context: Context, private val wm: WindowM
 
         override fun onDraw(c: Canvas) {
             c.drawColor(0xB3000000.toInt())
-            items.forEach { item ->
+            // Drawn last to first, so the first capsule (media) sits on top of the stack.
+            for (index in items.indices.reversed()) {
+                val item = items[index]
                 val r = item.rect
+                val t = ((elapsed - HOLD_MS - index * STAGGER_MS) / SPREAD_MS).coerceIn(0f, 1f)
+                val spread = 1f - (1f - t) * (1f - t) * (1f - t)
+                val frame = c.save()
+                c.translate((items[0].rect.left - r.left) * (1f - spread), 0f)
                 val real = level(item.stream)
                 val shown = if (dragging && item === active) dragLevel else real
                 clip.reset()
@@ -135,20 +155,14 @@ internal class VolumePanel(private val context: Context, private val wm: WindowM
                 c.drawRect(r, track)
                 c.drawRect(r.left, r.bottom - r.height() * shown, r.right, r.bottom, fill)
                 c.restoreToCount(save)
+                c.drawPath(clip, edge)
                 val cy = r.bottom - r.width() * 0.62f
                 val covered = r.height() * shown > r.width() * 0.9f
                 drawVolumeIcon(
                     c, item.stream, shown, r.centerX(), cy, r.width() / 44f, 1f,
                     if (covered) 0xFF2B2B2E.toInt() else 0xFFFFFFFF.toInt(),
                 )
-                val slot = r.width() * 1.2f
-                val label = context.getString(item.label)
-                text.textSize = r.width() * 0.25f
-                val measured = text.measureText(label)
-                if (measured > slot) text.textSize *= slot / measured
-                c.drawText(label, r.centerX(), r.bottom + r.width() * 0.45f, text)
-                text.textSize = r.width() * 0.23f
-                c.drawText("${(shown * 100).roundToInt()}%", r.centerX(), r.top - r.width() * 0.22f, text)
+                c.restoreToCount(frame)
             }
         }
 
@@ -192,5 +206,9 @@ internal class VolumePanel(private val context: Context, private val wm: WindowM
 
     private companion object {
         const val IDLE_MS = 5000L
+        const val HOLD_MS = 110f
+        const val STAGGER_MS = 15f
+        const val SPREAD_MS = 280f
+        const val ENTER_TOTAL_MS = HOLD_MS + STAGGER_MS * 5 + SPREAD_MS
     }
 }

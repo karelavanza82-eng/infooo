@@ -621,10 +621,4 @@
     <string name="lock_picker_customize">Баптау</string>
     <string name="wallpaper_pick">Choose wallpaper</string>
     <string name="wallpaper_pick_failed">Couldn’t set the wallpaper</string>
-    <string name="volume_media">Медиа</string>
-    <string name="volume_call">Қоңырау</string>
-    <string name="volume_ring">Рингтон</string>
-    <string name="volume_notification">Хабарландыру</string>
-    <string name="volume_alarm">Оятқыш</string>
-    <string name="volume_system">Жүйе</string>
 </resources>

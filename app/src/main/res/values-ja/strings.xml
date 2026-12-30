@@ -663,10 +663,4 @@
     <string name="lock_picker_customize">カスタマイズ</string>
     <string name="wallpaper_pick">Choose wallpaper</string>
     <string name="wallpaper_pick_failed">Couldn’t set the wallpaper</string>
-    <string name="volume_media">メディア</string>
-    <string name="volume_call">通話</string>
-    <string name="volume_ring">着信音</string>
-    <string name="volume_notification">通知</string>
-    <string name="volume_alarm">アラーム</string>
-    <string name="volume_system">システム</string>
 </resources>

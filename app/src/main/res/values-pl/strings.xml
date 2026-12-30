@@ -675,10 +675,4 @@
     <string name="lock_picker_customize">Dostosuj</string>
     <string name="wallpaper_pick">Choose wallpaper</string>
     <string name="wallpaper_pick_failed">Couldn’t set the wallpaper</string>
-    <string name="volume_media">Multimedia</string>
-    <string name="volume_call">Rozmowa</string>
-    <string name="volume_ring">Dzwonek</string>
-    <string name="volume_notification">Powiadomienia</string>
-    <string name="volume_alarm">Alarm</string>
-    <string name="volume_system">System</string>
 </resources>

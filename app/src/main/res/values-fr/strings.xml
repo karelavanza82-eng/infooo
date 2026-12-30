@@ -624,10 +624,4 @@
     <string name="lock_picker_customize">Personnaliser</string>
     <string name="wallpaper_pick">Choose wallpaper</string>
     <string name="wallpaper_pick_failed">Couldn’t set the wallpaper</string>
-    <string name="volume_media">Multimédia</string>
-    <string name="volume_call">Appel</string>
-    <string name="volume_ring">Sonnerie</string>
-    <string name="volume_notification">Notification</string>
-    <string name="volume_alarm">Alarme</string>
-    <string name="volume_system">Système</string>
 </resources>
