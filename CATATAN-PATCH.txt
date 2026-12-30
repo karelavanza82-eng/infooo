@@ -1,3 +1,4 @@
+PATCH v78 (dari v75): offset CC diabaikan di landscape; kaca lockscreen/NC memakai potongan wallpaper sesuai orientasi; jendela island landscape selebar layar. Belum di-build/dites.
 PATCH v217: baris status dan pil privasi ikut mantul bersama tombol CC. Belum di-build/dites.
 PATCH v216: tarikan pendek / diputus sistem di tepi atas tetap membuka CC. Belum di-build/dites.
 PATCH v215: usapan dari tepi bezel tidak langsung diabaikan; perintah blokir panel dicoba ulang bila gagal. Belum di-build/dites.

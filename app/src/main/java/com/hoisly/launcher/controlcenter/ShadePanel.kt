@@ -494,7 +494,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                     alpha = (if (landscapeStage) progress else frac(progress, 0f, 0.8f)) * ccPrefs.panelOpacity
                                     // Reference video: no vertical slide, the controls themselves grow (see ccStagger);
                                     // the panel only breathes a little (94% -> 100%).
-                                    translationY = (if (landscapeStage) -(1f - eased) * 56f * pxPerU else -(1f - eased) * 36f * pxPerU - 7f * pxPerU) + ccPrefs.offsetY * pxPerU
+                                    translationY = (if (landscapeStage) -(1f - eased) * 56f * pxPerU else -(1f - eased) * 36f * pxPerU - 7f * pxPerU) + (if (config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) 0f else ccPrefs.offsetY) * pxPerU
                                     translationX = ccPrefs.offsetX * pxPerU
                                     val base = if (landscapeStage) 0.90f + 0.10f * eased else 0.94f + 0.06f * eased
                                     scaleX = base * ccPrefs.scale
@@ -606,7 +606,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 val eased = 1f - (1f - o) * (1f - o) * (1f - o)
                                 alpha = if (CcCustom.editing) 0f else frac(o, 0f, 0.2f)
                                 // Geser sama dengan panel tombol.
-                                translationY = -(1f - eased) * 36f * pxPerU - 7f * pxPerU * (1f - eased) + ccPrefs.offsetY * pxPerU
+                                translationY = -(1f - eased) * 36f * pxPerU - 7f * pxPerU * (1f - eased) + (if (config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) 0f else ccPrefs.offsetY) * pxPerU
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
                             }
                             // Mantul yang sama dengan tombol-tombol.
@@ -620,7 +620,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                                 .graphicsLayer {
                                     val o = controller.openProgress(controller.expansion.value.coerceIn(0f, 1f))
                                     alpha = frac(o, 0.5f, 1f)
-                                    translationY = ccPrefs.offsetY * pxPerU
+                                    translationY = (if (config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) 0f else ccPrefs.offsetY) * pxPerU
                                 }
                                 .ccStagger({ controller.tileClock() }, 0f),
                         )

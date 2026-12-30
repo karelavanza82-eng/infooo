@@ -630,7 +630,9 @@ class IslandService : ShadeService() {
             p.x = 0
             p.y = offset
         } else {
-            p.width = band
+            // Jendela selebar layar: isi yang diputar selalu menempel di tepi yang benar,
+            // tidak nyangkut di tengah kalau sistem salah menaruh jendela sempit.
+            p.width = WindowManager.LayoutParams.MATCH_PARENT
             p.height = WindowManager.LayoutParams.MATCH_PARENT
             p.gravity = (if (rotation < 0) Gravity.LEFT else Gravity.RIGHT) or Gravity.TOP
             p.x = offset

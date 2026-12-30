@@ -626,10 +626,18 @@ fun NotificationCenterHost(
             NotificationCenterSubject.busy.set(false)
         }
     }
-    val glassSource = remember(wallpaper, backdrop.blurred, activeGlassMode, launcherSettings.blurEffect) {
-        val sharp = wallpaper
-        if (sharp == null) null else {
-            val sampled = if (launcherSettings.blurEffect) backdrop.blurred ?: sharp else sharp
+    val screenPx = rememberRealScreenPx()
+    val glassSource = remember(wallpaper, backdrop.blurred, activeGlassMode, launcherSettings.blurEffect, screenPx) {
+        val full = wallpaper
+        if (full == null) null else {
+            val screenW = screenPx.first.toInt()
+            val screenH = screenPx.second.toInt()
+            val landscape = screenW > screenH
+            val sharp = if (landscape) cropToScreen(full, screenW / LOCK_WALLPAPER_DOWNSCALE, screenH / LOCK_WALLPAPER_DOWNSCALE) else full
+            val soft = if (launcherSettings.blurEffect) backdrop.blurred ?: full else full
+            // Versi blur dipotong sama, dengan skala bulat supaya tidak bergeser.
+            val k = (screenW / soft.width).coerceAtLeast(1)
+            val sampled = if (!landscape) soft else if (soft === full) sharp else cropToScreen(soft, screenW / k, screenH / k)
             val body = runCatching {
                 if (sampled.width == sharp.width && sampled.height == sharp.height) sampled
                 else Bitmap.createScaledBitmap(sampled.asAndroidBitmap(), sharp.width, sharp.height, true).asImageBitmap()

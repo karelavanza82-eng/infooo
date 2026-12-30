@@ -504,13 +504,21 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val revealThresholdPx = with(LocalDensity.current) { 38.dp.toPx() }
     // iOS: the clock steps back (smaller) while the notification list is spread open.
 
-    val lockGlassSource = remember(wallpaper, backdrop.blurred, activeGlassMode, launcherSettings.blurEffect) {
-        val sharp = wallpaper
-        if (sharp == null) null else {
+    val screenPx = rememberRealScreenPx()
+    val lockGlassSource = remember(wallpaper, backdrop.blurred, activeGlassMode, launcherSettings.blurEffect, screenPx) {
+        val full = wallpaper
+        if (full == null) null else {
+            val screenW = screenPx.first.toInt()
+            val screenH = screenPx.second.toInt()
+            val landscape = screenW > screenH
+            val sharp = if (landscape) cropToScreen(full, screenW / LOCK_WALLPAPER_DOWNSCALE, screenH / LOCK_WALLPAPER_DOWNSCALE) else full
             // Liquid Glass must remain active even when the user turns wallpaper blur off.
             // In that case the same sharp wallpaper feeds both shader inputs: the lens and
             // rim still refract it, while the flat body stays clear instead of falling back.
-            val sampled = if (launcherSettings.blurEffect) backdrop.blurred ?: sharp else sharp
+            val soft = if (launcherSettings.blurEffect) backdrop.blurred ?: full else full
+            // Versi blur dipotong sama, dengan skala bulat supaya tidak bergeser.
+            val k = (screenW / soft.width).coerceAtLeast(1)
+            val sampled = if (!landscape) soft else if (soft === full) sharp else cropToScreen(soft, screenW / k, screenH / k)
             val body = runCatching {
                 if (sampled.width == sharp.width && sampled.height == sharp.height) sampled
                 else Bitmap.createScaledBitmap(

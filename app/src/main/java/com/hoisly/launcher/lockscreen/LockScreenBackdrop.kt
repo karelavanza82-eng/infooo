@@ -115,3 +115,19 @@ private fun boxPass(input: IntArray, output: IntArray, w: Int, h: Int, r: Int, h
         }
     }
 }
+
+/**
+ * Kaca memetakan piksel gambar 1:1 ke posisi layar, jadi gambarnya harus seukuran dan seorientasi layar.
+ * Potong tengah seperti ContentScale.Crop (wallpaper yang terlihat), lalu skala ke [w] x [h].
+ */
+fun cropToScreen(source: ImageBitmap, w: Int, h: Int): ImageBitmap {
+    if (w <= 0 || h <= 0) return source
+    val src = source.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
+    val scale = max(w / src.width.toFloat(), h / src.height.toFloat())
+    val cw = (w / scale).roundToInt().coerceIn(1, src.width)
+    val ch = (h / scale).roundToInt().coerceIn(1, src.height)
+    // Rasio sudah sama (portrait biasa): pakai gambar asli.
+    if (src.width - cw <= src.width / 50 && src.height - ch <= src.height / 50) return source
+    val cut = Bitmap.createBitmap(src, (src.width - cw) / 2, (src.height - ch) / 2, cw, ch)
+    return Bitmap.createScaledBitmap(cut, w, h, true).asImageBitmap()
+}
