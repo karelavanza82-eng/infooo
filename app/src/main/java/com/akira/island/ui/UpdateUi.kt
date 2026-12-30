@@ -47,7 +47,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hoisly.launcher.ui.glass.GlassProfile
-import com.hoisly.launcher.ui.glass.glass
 import com.akira.island.core.IslandBus
 import com.akira.island.core.Lang
 import com.akira.island.core.tr

@@ -800,8 +800,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     private fun stripsDisabledInLandscape(): Boolean =
-        resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
-            ControlCenterPreferences.state.value.disableStripsInLandscape
+        resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
 
     private fun barHiddenAtRestInLandscape(): Boolean {
@@ -1429,9 +1428,9 @@ open class ShadeService : AccessibilityService(), TileHost {
     private fun addNotificationCenterWindows() {
         ncState = NotificationCenterState(
             scope,
-            // Closing over Home: its icons spring back in (Home plays it). Over other apps there is nothing of ours to animate.
-            // Always signal: if Home is not the app in front its spring is simply not seen, but it never gets skipped by a wrong guess.
-            onCloseStart = { NotificationCenterBridge.homeSpring.tryEmit(Unit) },
+            // Closing over Home: its icons spring back in (Home plays it). Over other apps: no signal, otherwise Home
+            // keeps the spring pending (no frames while it is hidden) and plays it when the user later leaves that app.
+            onCloseStart = { if (NotificationCenterBridge.homeResumed) NotificationCenterBridge.homeSpring.tryEmit(Unit) },
         )
         NotificationCenterBridge.overlayState.value = ncState
         ncRoot = object : FrameLayout(this) {
@@ -1504,12 +1503,18 @@ open class ShadeService : AccessibilityService(), TileHost {
 
         fun finish(e: MotionEvent, canceled: Boolean) {
             val t = tracker
-            if (claimed) {
+            val isTap = !canceled && kotlin.math.hypot(e.rawX - downX, e.rawY - downY) <= slopBase
+            if (claimed && !isTap) {
                 val tune = ncState.tuning
                 val screenH = realScreen().y.toFloat().coerceAtLeast(1f)
                 var v = 0f
                 if (t != null) { t.computeCurrentVelocity(1000); v = t.yVelocity }
-                if (canceled) {
+                // Sama seperti CC: usapan bezel yang pendek atau diputus sistem tetap membuka.
+                val short = e.rawY - downY > 16f * resources.displayMetrics.density && (canceled || v > -600f)
+                if (short) {
+                    if (!ncState.visible) ncState.dragTo((e.rawY - downY) * tune.pullGain / screenH)
+                    ncState.settle(open = true)
+                } else if (canceled) {
                     ncState.settle(open = ncState.fraction > 0.5f)
                 } else {
                     val pulled = (e.rawY - downY) * tune.pullGain / screenH
@@ -1523,6 +1528,10 @@ open class ShadeService : AccessibilityService(), TileHost {
                         )
                     }
                 }
+            }
+            else if (canceled && !ignored && cutAtBezel(downY, e.rawY)) {
+                ncFrontPkg = topPkg
+                ncState.settle(open = true)
             }
             else if (!canceled) {
                 // Not a pull-down: hand the tap / swipe to the app underneath so the strip never steals it.
@@ -1564,15 +1573,15 @@ open class ShadeService : AccessibilityService(), TileHost {
                         val dx = e.rawX - downX
                         val dy = e.rawY - downY
                         val tune = ncState.tuning
-                        val slop = slopBase * tune.startSlopFactor
+                        val slop = slopBase * 0.4f
                         if (!claimed && (abs(dx) > slop || abs(dy) > slop)) {
                             // Forgiving: a slightly diagonal pull still counts; only upward / clearly sideways gives up.
-                            if (dy > slop * 0.5f && dy > abs(dx) * 0.6f) {
+                            if (dy > slop * 0.35f && dy > abs(dx) * 0.6f) {
                                 claimed = true
                                 ncGestureActive = true
                                 ncFrontPkg = topPkg
                                 ncState.backdropEnabled = topPkg == packageName && NotificationCenterPreferences.state.value.closeBackdrop
-                            } else if (dy < 0f || abs(dx) > abs(dy) * 2f) ignored = true
+                            } else if (dy < -slop * 4f || (abs(dx) > slop * 4f && abs(dx) > abs(dy) * 2f)) ignored = true
                         }
                         // Jangan tahan jari menunggu screenshot: setelah tarikan jelas, panel langsung ikut.
                         if (claimed && dy > slop * 1.2f) shotJob?.cancel()
@@ -1615,7 +1624,9 @@ open class ShadeService : AccessibilityService(), TileHost {
         val nc = NotificationCenterPreferences.state.value
         // Di aplikasi lain area swipe ditambah 36dp supaya gampang kena.
         val extra = if (NotificationCenterBridge.homeResumed) 0 else 36
-        val h = ((nc.globalStripHeightDp + extra) * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+        // Minimal setinggi area usap CC, supaya kiri dan kanan sama.
+        val ccHeight = ControlCenterPreferences.state.value.swipeHeight.toFloat()
+        val h = (maxOf((nc.globalStripHeightDp + extra).toFloat(), ccHeight) * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
         val w = (realScreen().x / 2).coerceAtLeast(1)
         ncStrip.setBackgroundColor(if (nc.globalShowStrip) 0x40FF3B30 else 0)
         if (ncStripParams.height != h || ncStripParams.width != w) {
@@ -1630,7 +1641,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         val nc = NotificationCenterPreferences.state.value
         if (!LockScreenPreferences.state.value.ncEnabled || !nc.globalEnabled) return false
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        if (landscape && !nc.globalLandscape) return false
+        if (landscape) return false // landscape: hanya lewat tombol bulat
         if (keyguard.isKeyguardLocked) return false
         if (controller.isOpen || controller.expansion.value >= 0.01f) return false
         if (switcherState.shown) return false
@@ -1655,6 +1666,12 @@ open class ShadeService : AccessibilityService(), TileHost {
     }
 
     // endregion
+
+    /** Sentuhan yang mulai di tepi paling atas, sudah bergerak turun, lalu diputus sistem. */
+    private fun cutAtBezel(downY: Float, endY: Float): Boolean {
+        val d = resources.displayMetrics.density
+        return downY <= 24f * d && endY - downY >= 2f * d
+    }
 
     // region Control Center swipe strip (right half of the top edge) + touch pass-through
 
@@ -1699,6 +1716,8 @@ open class ShadeService : AccessibilityService(), TileHost {
                 val pulled = lastY - downY
                 if (pulled > 16f * resources.displayMetrics.density && (canceled || v > -600f)) controller.open(maxStage())
                 else controller.settle(if (canceled) 0f else v * CC_PULL_GAIN, maxStage())
+            } else if (canceled && !ignored && cutAtBezel(downY, e.rawY)) {
+                controller.open(maxStage())
             } else if (canceled) {
                 CcOneShot.end()
             } else {
@@ -1802,8 +1821,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         val cc = ControlCenterPreferences.state.value
         val nc = NotificationCenterPreferences.state.value
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val block = cc.controlCenterEnabled && cc.swipeEnabled && !stripsDisabledInLandscape() &&
-            LockScreenPreferences.state.value.ncEnabled && nc.globalEnabled && (!landscape || nc.globalLandscape) &&
+        val block = cc.controlCenterEnabled && (landscape || cc.swipeEnabled) &&
+            LockScreenPreferences.state.value.ncEnabled && nc.globalEnabled &&
             !keyguard.isKeyguardLocked
         ShadeBlock.set(block, com.hoisly.launcher.statusbar.CleanBarController.isActive(this))
     }
@@ -1903,7 +1922,9 @@ open class ShadeService : AccessibilityService(), TileHost {
         ControlCenterPreferences.init(this)
         tiles.refresh()
         if (controller.expansion.value < 0.01f) startOneShot()
-        controller.open(1f)
+        // Sama seperti ketukan strip: landscape langsung ke tahap penuh.
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        controller.open(if (landscape) 2f else 1f)
     }
 
     /** false kalau Notification Center Hoisly sedang dimatikan di pengaturan. */

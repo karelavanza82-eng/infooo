@@ -397,7 +397,10 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         // but Home stays on the page it was on.
         launch {
             // collectLatest: a new close while the previous spring still plays RESTARTS it (it used to be dropped = "sometimes no spring").
-            NotificationCenterBridge.homeSpring.collectLatest { playUnlock(jumpToMainPage = false, springPercent = notificationSpringPercent) }
+            NotificationCenterBridge.homeSpring.collectLatest {
+                // Only while Home is really in front: a sheet closed over another app must never spring Home later.
+                if (NotificationCenterBridge.homeResumed) playUnlock(jumpToMainPage = false, springPercent = notificationSpringPercent)
+            }
         }
         vm.unlockedHome.collect {
             vm.pendingUnlock = false
@@ -472,6 +475,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
         ParallaxWallpaper(
             parallaxWallpaper,
             enabled = !settings.performanceMode,
+            move = settings.homeBehavior.wallpaperParallax,
             modifier = Modifier.graphicsLayer {
                 var zoom = 1f + 0.14f * appProgress.value.coerceIn(0f, 1f)
                 if (ncWallMotion.value) {

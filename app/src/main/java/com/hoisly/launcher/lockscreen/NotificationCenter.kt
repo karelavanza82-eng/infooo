@@ -1195,7 +1195,7 @@ private fun NotificationCenterContent(
                     media = null,
                     notifications = if (prefs.showNotifications) notifications else emptyList(),
                     // Plain until the user swipes up: the stack only appears once the finger starts spreading it.
-                    plainUntilSpread = true,
+                    plainUntilSpread = !landscape,
                     sectionLabelOf = {
                         when (ncSectionOf(it)) {
                             NcSection.TIME -> "Time Sensitive"
@@ -1223,11 +1223,11 @@ private fun NotificationCenterContent(
                             ) { ncSectionOf(it) == sec }
                         }
                     },
-                    expanded = expanded,
+                    expanded = expanded || landscape,
                     notificationStyle = prefs.notificationStyle,
                     onExpandedChange = { expanded = it },
                     modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp)
-                        .graphicsLayer { alpha = (1f - feedValue() * 1.6f).coerceIn(0f, 1f) * (spreadValue() / 0.08f).coerceIn(0f, 1f) }
+                        .graphicsLayer { alpha = (1f - feedValue() * 1.6f).coerceIn(0f, 1f) * (if (landscape) 1f else (spreadValue() / 0.08f).coerceIn(0f, 1f)) }
                         .onGloballyPositioned { c ->
                             feedGuard.feed = c
                             if (state.fraction >= 0.995f && spreadValue() < 0.001f) {

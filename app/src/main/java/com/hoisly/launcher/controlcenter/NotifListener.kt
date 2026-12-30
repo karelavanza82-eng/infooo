@@ -193,7 +193,9 @@ class NotifListener : NotificationListenerService() {
         if (history.isNotEmpty()) text = history.last().second
         val bigText = ex.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: ex.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString("\n")
-        if (title.isNullOrBlank() && text.isNullOrBlank()) return null
+        // Notifikasi bertampilan khusus (unduhan, game) sering tanpa judul/teks: tetap tampilkan.
+        val blank = title.isNullOrBlank() && text.isNullOrBlank()
+        if (blank && n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
 
         val appLabel = try {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
@@ -205,8 +207,8 @@ class NotifListener : NotificationListenerService() {
             key = sbn.key,
             pkg = sbn.packageName,
             header = sub?.takeIf { it.isNotBlank() } ?: appLabel,
-            title = title?.toString().orEmpty(),
-            text = text?.toString().orEmpty(),
+            title = if (blank) appLabel else title?.toString().orEmpty(),
+            text = if (blank) (n.tickerText ?: bigText)?.toString().orEmpty() else text?.toString().orEmpty(),
             bigText = bigText?.toString()?.takeIf { it != text?.toString() },
             time = if (n.`when` > 0) n.`when` else sbn.postTime,
             clearable = sbn.isClearable,

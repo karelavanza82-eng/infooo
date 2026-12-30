@@ -62,7 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.hoisly.launcher.R
 import com.hoisly.launcher.ui.glass.GlassProfile
-import com.hoisly.launcher.ui.glass.glass
+import com.akira.island.ui.glass
 import com.akira.island.core.AlarmInfo
 import com.akira.island.core.AppMessage
 import com.akira.island.core.Controls

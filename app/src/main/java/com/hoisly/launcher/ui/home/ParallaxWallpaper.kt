@@ -109,14 +109,33 @@ private const val SHIFT_Y = 0.04f
  * false; the system wallpaper behind the window then stays as it is.
  */
 @Composable
-internal fun ParallaxWallpaper(wallpaper: ImageBitmap?, enabled: Boolean, modifier: Modifier = Modifier) {
+internal fun ParallaxWallpaper(wallpaper: ImageBitmap?, enabled: Boolean, move: Boolean, modifier: Modifier = Modifier) {
     val active = enabled && wallpaper != null
 
     if (!active || wallpaper == null) return
+    // Sensor hanya hidup selama Home terlihat.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val tilt = androidx.compose.runtime.remember { ParallaxState() }
+    androidx.compose.runtime.LaunchedEffect(move, owner) {
+        if (!move) return@LaunchedEffect
+        val sensor = ParallaxSensor(context.applicationContext, tilt)
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            sensor.start()
+            try { awaitCancellation() } finally { sensor.stop() }
+        }
+    }
     Spacer(
         modifier
             .fillMaxSize()
             .glideShift { _, _ -> WallGlide.offset() }
+            .graphicsLayer {
+                if (move) {
+                    scaleX = BASE_SCALE; scaleY = BASE_SCALE
+                    translationX = -tilt.x * SHIFT_X * size.width
+                    translationY = tilt.y * SHIFT_Y * size.height
+                }
+            }
             .drawWithContent {
                 drawImage(wallpaper, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
             },

@@ -88,24 +88,20 @@ import com.akira.island.ui.Ui
 fun CapsuleScreen(open: (Screen) -> Unit) {
     val s by SettingsRepo.state.collectAsState()
     Page(tr("Оформление", "Appearance"), action = { SettingsSearchAction(open) }) {
-        IslandPreview()
 
         SectionHeader(tr("Положение и размер", "Position and size"))
         Group {
             GroupItem(Pos.First, Icons.Rounded.OpenWith, tr("Положение и размер", "Position and size"),
-                trf("Капсула {0}×{1} dp — подогнать под камеру", "Capsule {0}×{1} dp — fit it to the camera", s.width, s.height),
+                null,
                 color = Tile.Indigo, onClick = { open(Screen.SIZE) }) { Arrow() }
             GroupItem(Pos.Last, Icons.Rounded.SwapHoriz, tr("Размер и форма", "Size and shape"),
-                trf(
-                    "С активностью, раскрытый остров и уведомления: ширина {0}%, текст {1}%",
-                    "With activity, expanded island and notifications: width {0}%, text {1}%", s.expandedWidthPercent, s.contentScale,
-                ),
+                null,
                 color = Tile.Purple, onClick = { open(Screen.LOOK) }) { Arrow() }
         }
 
         SectionHeader(tr("Цвет и материал", "Color and material"))
         GroupItem(Pos.Single, Icons.Rounded.FormatColorFill, tr("Цвет и рамка", "Color and border"),
-            tr("Капсула и карточки: заливка, рамка, стекло и кнопки", "Capsule and cards: fill, border, glass and controls"),
+            null,
             color = Tile.Orange, onClick = { open(Screen.COLORS) }) { Arrow() }
 
         SectionHeader(tr("Шрифт", "Font"))
@@ -214,7 +210,7 @@ fun AnimScreen(onBack: () -> Unit) {
                 v -> SettingsRepo.update { copy(liquidExpand = v) }
             }
             GroupToggle(Pos.Last, Icons.Rounded.BlurOn, tr("Уменьшить эффекты", "Reduce effects"),
-                tr("Может быть полезно для не самых производительных устройств", "Can help on less powerful devices"),
+                null,
                 s.reduceEffects, color = Tile.Gray) { v -> SettingsRepo.update { copy(reduceEffects = v) } }
         }
     }
@@ -257,12 +253,10 @@ fun EffectsScreen(onBack: () -> Unit) {
         SectionHeader(tr("Движение", "Motion"))
         Group {
             GroupToggle(Pos.First, Icons.Rounded.BlurCircular, tr("Размытие при смене", "Blur on change"),
-                tr("Содержимое острова перетекает с размытием, как на iPhone (Android 12+)",
-                    "The island's content flows with a blur, like on iPhone (Android 12+)"),
+                null,
                 s.fxBlur, color = Tile.Blue) { v -> SettingsRepo.update { copy(fxBlur = v) } }
             GroupToggle(Pos.Middle, Icons.Rounded.GraphicEq, tr("Живой эквалайзер", "Live equalizer"),
-                tr("Полоски у музыки и звонка пляшут. Выключено — стоят ровно, так экономнее",
-                    "The music and call bars dance. Off — they stand still, which saves power"),
+                null,
                 s.fxEqualizer, color = Tile.Pink) { v -> SettingsRepo.update { copy(fxEqualizer = v) } }
             // Раскрытие и смена содержимого всегда идут с частотой экрана — это только для того, что движется постоянно
             GroupItem(Pos.Middle, Icons.Rounded.Speed, tr("Частота эквалайзера", "Equalizer frame rate"),
@@ -272,26 +266,23 @@ fun EffectsScreen(onBack: () -> Unit) {
                 ),
                 color = Tile.Indigo, onClick = { rateDialog = true })
             GroupToggle(Pos.Last, Icons.Rounded.NotificationsActive, tr("Вздрагивание", "Shake"),
-                tr("Капсула вздрагивает при смене режима звука, колокольчик звонящего таймера качается",
-                    "The capsule shakes when the ring mode changes, and a ringing timer's bell swings"),
+                null,
                 s.fxShake, color = Tile.Orange) { v -> SettingsRepo.update { copy(fxShake = v) } }
         }
 
         SectionHeader(tr("Свечение", "Glow"))
         Group {
             GroupToggle(Pos.First, Icons.Rounded.Flare, tr("Свечение обложки", "Artwork glow"),
-                tr("Мягкий ореол цвета обложки вокруг острова, пока играет музыка", "A soft halo in the artwork's color around the island while music plays"),
+                null,
                 s.fxGlow, color = Tile.Purple) { v -> SettingsRepo.update { copy(fxGlow = v) } }
             GroupToggle(Pos.Last, Icons.Rounded.Contactless, tr("Волны оплаты", "Payment waves"),
-                tr("Волны NFC вокруг острова, пока ждём терминал, и вспышка с искрами на «Оплачено»",
-                    "NFC waves around the island while waiting for the reader, and a burst of sparks on Paid"),
+                null,
                 s.fxPay, color = Tile.Teal) { v -> SettingsRepo.update { copy(fxPay = v) } }
         }
 
         SectionHeader(tr("Батарея", "Battery"))
         GroupToggle(Pos.Single, Icons.Rounded.BatterySaver, tr("Экономия заряда", "Battery saving"),
-            tr("В режиме энергосбережения Android остров сам обходится без живых эффектов",
-                "In Android's battery saver mode the island skips live effects by itself"),
+            null,
             s.batterySaver, color = Tile.Green) { v -> SettingsRepo.update { copy(batterySaver = v) } }
     }
 

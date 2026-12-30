@@ -823,7 +823,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     val morph: (Float) -> Float = { height ->
                         val x = (liftNow() / (height * 0.5f)).coerceIn(0f, 1f)
                         val byFinger = x * x * (3f - 2f * x)
-                        maxOf(byFinger, exitFx.value?.let { 1f - it.contentAlpha } ?: 0f)
+                        if (WallGlide.enabled) maxOf(byFinger, exitFx.value?.let { 1f - it.contentAlpha } ?: 0f) else 0f
                     }
                     Image(home, null, Modifier.fillMaxSize().graphicsLayer {
                         // Ukuran 1x, hanya bergeser (glideShift), sama persis dengan yang dilanjutkan Home.

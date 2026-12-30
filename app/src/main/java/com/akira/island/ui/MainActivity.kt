@@ -116,7 +116,6 @@ import com.hoisly.launcher.ui.glass.GlassStyle
 import com.hoisly.launcher.ui.glass.LocalGlassSource
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.glass.WallpaperBlur
-import com.hoisly.launcher.ui.glass.glass
 import com.hoisly.launcher.ui.glass.GlassSource
 
 enum class Screen {
@@ -132,10 +131,10 @@ class MainActivity : ComponentActivity() {
         SettingsRepo.init(this)
         openSettingsFrom(intent)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
-        setContent { com.hoisly.launcher.ui.theme.HoislyFontScope { IslandTheme { AppRoot(launcherSettingsRequest) }  }}
+        setContent { com.hoisly.launcher.ui.theme.HoislyFontScope { IslandTheme(light = true) { AppRoot(launcherSettingsRequest) }  }}
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -202,19 +201,9 @@ private fun AppRoot(launcherSettingsRequest: Int) {
                 fallback = ComposeColor.White.copy(alpha = 0.12f),
             ),
         ) {
-            Box(Modifier.fillMaxSize()) {
-                glassSource?.image?.let { wallpaper ->
-                    Image(
-                        bitmap = wallpaper,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } ?: Box(Modifier.fillMaxSize().background(ComposeColor(0xFF77745A)))
-
-                Row(Modifier.fillMaxSize()) {
-                    SideRail(tab = tab, onSelect = { tab = it }, visible = stack.isEmpty())
-                    Box(Modifier.weight(1f).fillMaxHeight()) {
+            Box(Modifier.fillMaxSize().background(Ui.Bg)) {
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
                         val key = stack.lastOrNull()?.name ?: "tab$tab"
                         AnimatedContent(
                             targetState = key,
@@ -263,56 +252,25 @@ private fun AppRoot(launcherSettingsRequest: Int) {
                             }
                         }
                     }
+                    BottomTabs(tab = tab, onSelect = { tab = it }, visible = stack.isEmpty())
                 }
             }
         }
     }
 }
 
-/** Three primary destinations live in a slim vertical glass rail; About is no longer a tab. */
+/** Tiga menu utama di bawah, latar solid. */
 @Composable
-private fun SideRail(tab: Int, onSelect: (Int) -> Unit, visible: Boolean) {
+private fun BottomTabs(tab: Int, onSelect: (Int) -> Unit, visible: Boolean) {
     if (!visible) return
     val titles = listOf(tr("Beranda", "Home"), tr("Fitur", "Features"), tr("Tampilan", "Appearance"))
-    val icons = listOf(
-        ImageVector.vectorResource(R.drawable.ic_tab_island),
-        Icons.Rounded.Widgets,
-        Icons.Rounded.Palette,
-    )
-    Column(
-        Modifier
-            .width(82.dp)
-            .fillMaxHeight()
-            .padding(start = 7.dp, top = 58.dp, end = 5.dp, bottom = 18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-    ) {
-        Column(
-            Modifier
-                .fillMaxHeight(0.82f)
-                .fillMaxWidth()
-                .glass(RoundedCornerShape(32.dp), profile = GlassProfile.Panel)
-                .padding(vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
-        ) {
-            titles.forEachIndexed { index, title ->
-                val selected = tab == index
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .then(if (selected) Modifier.glass(RoundedCornerShape(22.dp), profile = GlassProfile.SmallButton) else Modifier)
-                        .clickable { onSelect(index) }
-                        .padding(vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(icons[index], title, tint = ComposeColor.White, modifier = Modifier.size(27.dp))
-                    Spacer(Modifier.height(7.dp))
-                    Text(title, color = ComposeColor.White.copy(alpha = if (selected) 1f else 0.78f), fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
-                }
+    val icons = listOf(ImageVector.vectorResource(R.drawable.ic_tab_island), Icons.Rounded.Widgets, Icons.Rounded.Palette)
+    Row(Modifier.fillMaxWidth().background(Ui.Nav).navigationBarsPadding().padding(vertical = 8.dp)) {
+        titles.forEachIndexed { index, title ->
+            val color = if (tab == index) Ui.Primary else Ui.Sub
+            Column(Modifier.weight(1f).clickable { onSelect(index) }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(icons[index], title, tint = color, modifier = Modifier.size(26.dp))
+                Text(title, color = color, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
     }

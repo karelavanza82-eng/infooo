@@ -65,7 +65,15 @@ internal fun IconColorCustomizePanel(
             iconTintColor = color, iconTintSaturation = saturation,
             packTintColor = color, packTintAmount = 1f, packAuto = false, tintCustomIcons = true) }
     }
-    com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    // Menggambar ulang semua ikon itu berat: tunggu geseran berhenti sebentar.
+    var pending by remember { mutableStateOf<Int?>(null) }
+    androidx.compose.runtime.LaunchedEffect(pending) {
+        val color = pending ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(140)
+        setTint(color)
+        pending = null
+    }
+    com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = { pending?.let(::setTint); onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(0f); window?.setGravity(android.view.Gravity.BOTTOM) }
         Column(
@@ -108,13 +116,13 @@ internal fun IconColorCustomizePanel(
             if (settings.iconAppearance == IconAppearance.Tinted) {
                 HueSlider(hue, Color(selectedColor()), List(25) { Color.hsv(it * 15f, 1f, 1f) }) { nextHue ->
                     hue = nextHue
-                    setTint(selectedColor())
+                    pending = selectedColor()
                 }
                 HueSlider((shade - 0.08f) / 0.92f, Color(selectedColor()), listOf(
                     Color.Black, Color(android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, 1f, 0.55f))), Color.White
                 )) { nextValue ->
                     shade = 0.08f + nextValue * 0.92f
-                    setTint(selectedColor())
+                    pending = selectedColor()
                 }
             }
         }

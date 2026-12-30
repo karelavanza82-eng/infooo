@@ -102,8 +102,7 @@ fun SizeScreen(onBack: () -> Unit) {
                 }
                 GroupToggle(
                     Pos.Last, Icons.Rounded.WaterDrop, tr("Как вырез", "Like a notch"),
-                    tr("Для камеры-капли: остров прилегает к верху экрана и закрывает вырез",
-                        "For a waterdrop camera: the island sits against the top of the screen and covers the notch"),
+                    null,
                     s.notch, color = Tile.Teal,
                 ) { v -> set { copy(notch = v) } }
             }

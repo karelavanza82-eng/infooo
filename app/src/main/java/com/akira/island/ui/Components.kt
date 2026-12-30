@@ -58,7 +58,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akira.island.core.tr
 import com.hoisly.launcher.ui.glass.GlassProfile
-import com.hoisly.launcher.ui.glass.glass
 import com.hoisly.launcher.ui.settings.GlassSwitch
 
 @Composable
@@ -98,7 +97,7 @@ fun Page(
             }
             Text(
                 title,
-                color = Color.Black,
+                color = com.akira.island.ui.Ui.Text,
                 fontSize = if (onBack != null) 24.sp else 26.sp,
                 lineHeight = 29.sp,
                 fontWeight = FontWeight.Bold,
@@ -112,7 +111,7 @@ fun Page(
         if (subtitle != null) {
             Text(
                 subtitle,
-                color = Color.Black,
+                color = com.akira.island.ui.Ui.Text,
                 fontSize = 13.sp,
                 modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -150,7 +149,7 @@ fun PillAction(text: String, onClick: () -> Unit) {
 @Composable
 fun SectionHeader(text: String, trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, color = Ui.Primary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(text, color = Ui.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         trailing?.invoke()
     }
 }
@@ -244,11 +243,11 @@ fun GroupItem(
             .fillMaxWidth()
             .glass(pos.shape(), profile = GlassProfile.Panel)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ItemIcon(icon, color)
-        Spacer(Modifier.width(if (color != null) 16.dp else 22.dp))
+        Spacer(Modifier.width(if (color != null) 14.dp else 18.dp))
         Column(Modifier.weight(1f)) {
             // Метка переносится на следующую строку целиком, а название не разрывается
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -475,3 +474,7 @@ fun <T> ChoiceDialog(
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Закрыть", "Close"), color = Ui.Primary) } },
     )
 }
+
+/** Menu pulau sengaja tanpa kaca/blur: kartu solid supaya ringan. */
+internal fun Modifier.glass(shape: androidx.compose.ui.graphics.Shape, profile: GlassProfile = GlassProfile.Panel): Modifier =
+    this.clip(shape).background(Ui.Card)

@@ -41,6 +41,24 @@ fun SettingsPreview(
     twoActivities: Boolean = false,
     respectVisibility: Boolean = false,
 ) {
+    // Pratinjau kapsul tetap memakai tema gelap.
+    com.akira.island.ui.IslandTheme {
+        SettingsPreviewContent(card = card, scene = scene, onScene = onScene, event = event, onExpand = onExpand, eventShown = eventShown, notificationStyle = notificationStyle, twoActivities = twoActivities, respectVisibility = respectVisibility)
+    }
+}
+
+@Composable
+private fun SettingsPreviewContent(
+    card: Boolean = false,
+    scene: PreviewScene = PreviewScene.MUSIC,
+    onScene: ((PreviewScene) -> Unit)? = null,
+    event: Notice? = null,
+    onExpand: (() -> Unit)? = null,
+    eventShown: Boolean = true,
+    notificationStyle: Boolean = false,
+    twoActivities: Boolean = false,
+    respectVisibility: Boolean = false,
+) {
     val s by SettingsRepo.state.collectAsState()
     val context = LocalContext.current
     var light by remember { mutableStateOf(GlassTilt.Zero) }

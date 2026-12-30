@@ -189,7 +189,7 @@ internal fun LockThemeGallery(
     }
 
     Column(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.9f))
+        Modifier.fillMaxSize().background(Color.Black)
             .pointerInput(Unit) { detectTapGestures { onDismiss() } }
             .padding(vertical = 56.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

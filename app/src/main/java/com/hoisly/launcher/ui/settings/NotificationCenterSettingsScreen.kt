@@ -183,12 +183,6 @@ fun NotificationCenterSettingsScreen(onBack: () -> Unit) {
                     onCheckedChange = { v -> edit { it.copy(globalEnabled = v) } },
                 )
                 if (nc.globalEnabled) {
-                    SwitchRow(
-                        title = "Aktif saat landscape",
-                        description = "Mati = tidak ada strip sama sekali saat layar miring (aman untuk game). Hidup = strip tetap ada di landscape dan panel tampil dua kolom.",
-                        checked = nc.globalLandscape,
-                        onCheckedChange = { v -> edit { it.copy(globalLandscape = v) } },
-                    )
                     SliderRow(
                         title = "Tinggi strip",
                         value = nc.globalStripHeightDp,

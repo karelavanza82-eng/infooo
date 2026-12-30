@@ -50,8 +50,11 @@ internal class AssistiveTouch(private val s: A) {
     private fun bounds() = wm.currentWindowMetrics.bounds
     private fun place(p: WindowManager.LayoutParams) {
         val b = bounds()
-        p.x = if (prefs.getBoolean("right", true)) b.width() - p.width - dp(4) else dp(4)
-        p.y = (prefs.getFloat("y", .4f) * (b.height() - p.height)).roundToInt()
+        // "x" belum ada pada setelan lama: pakai sisi kiri/kanan yang tersimpan.
+        val fx = prefs.getFloat("x", if (prefs.getBoolean("right", true)) 1f else 0f)
+        p.x = dp(4) + (fx * (b.width() - p.width - dp(8))).roundToInt()
+        val fy = prefs.getFloat("y", .4f)
+        p.y = (fy * (b.height() - p.height)).roundToInt()
     }
 
     private fun circle(c: Int) = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c) }
@@ -94,8 +97,18 @@ internal class AssistiveTouch(private val s: A) {
 
     private fun snap(v: View, p: WindowManager.LayoutParams) {
         val b = bounds()
-        prefs.edit().putBoolean("right", p.x + p.width / 2 > b.width() / 2)
-            .putFloat("y", (p.y.toFloat() / (b.height() - p.height)).coerceIn(0f, 1f)).apply()
+        var fx = ((p.x - dp(4)).toFloat() / (b.width() - p.width - dp(8))).coerceIn(0f, 1f)
+        var fy = (p.y.toFloat() / (b.height() - p.height)).coerceIn(0f, 1f)
+        // Tempel ke pinggir terdekat: kiri, kanan, atas, atau bawah.
+        val left = p.x; val right = b.width() - p.width - p.x
+        val top = p.y; val bottom = b.height() - p.height - p.y
+        when (minOf(left, right, top, bottom)) {
+            left -> fx = 0f
+            right -> fx = 1f
+            top -> fy = 0f
+            else -> fy = 1f
+        }
+        prefs.edit().putFloat("x", fx).putFloat("y", fy).apply()
         val x = p.x; val y = p.y
         place(p)
         val tx = p.x; val ty = p.y

@@ -120,12 +120,6 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                         onCheckedChange = { v -> save { it.copy(recentsShowZone = v) } },
                     )
                 }
-                SwitchRow(
-                    title = "Matikan swipe saat layar mendatar",
-                    description = "Mencegah area swipe mengganggu saat bermain game.",
-                    checked = value.disableStripsInLandscape,
-                    onCheckedChange = { v -> save { it.copy(disableStripsInLandscape = v) } },
-                )
             }
         }
         item {

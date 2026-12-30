@@ -100,31 +100,31 @@ fun FeaturesScreen(open: (Screen) -> Unit) {
         SectionHeader(tr("Что показывает остров", "What the island shows"))
         Group {
             GroupItem(Pos.First, Icons.Rounded.Dashboard, tr("Динамические карточки", "Dynamic cards"),
-                tr("Музыка, звонки, таймеры, фонарик, навигация", "Music, calls, timers, flashlight, navigation"),
+                null,
                 color = Tile.Purple, onClick = { open(Screen.CARDS) }) { Arrow() }
             GroupItem(Pos.Middle, Icons.Rounded.ChatBubble, tr("Уведомления", "Notifications"),
-                tr("Сообщения приложений с ответом прямо в острове", "App messages with replies right in the island"),
+                null,
                 color = Tile.Blue, onClick = { open(Screen.NOTIFICATIONS) }) { Arrow() }
             GroupItem(Pos.Middle, Icons.Rounded.NotificationsActive, tr("События", "Events"),
-                tr("Зарядка, Wi-Fi, наушники, оплата, будильник", "Charging, Wi-Fi, headphones, payments, alarm"),
+                null,
                 color = Tile.Orange, onClick = { open(Screen.EVENTS) }) { Arrow() }
             GroupItem(Pos.Last, Icons.Rounded.LibraryMusic, tr("Текст песен", "Lyrics"),
-                tr("Синхронный текст в раскрытом плеере", "Synced lyrics in the expanded player"),
+                null,
                 color = Tile.Pink, onClick = { open(Screen.LYRICS) }) { Arrow() }
         }
 
         SectionHeader(tr("Управление", "Controls"))
         Group {
-            GroupItem(Pos.First, Icons.Rounded.Gesture, tr("Жесты", "Gestures"), tr("Нажатия и свайпы по капсуле", "Taps and swipes on the capsule"),
+            GroupItem(Pos.First, Icons.Rounded.Gesture, tr("Жесты", "Gestures"), null,
                 color = Tile.Teal, onClick = { open(Screen.GESTURES) }) { Arrow() }
             GroupItem(Pos.Middle, Icons.Rounded.Tune, tr("Поведение", "Behavior"),
-                tr("Когда показывать и сворачивать остров, виброотклик", "When to show and collapse the island, haptics"),
+                null,
                 color = Tile.Indigo, onClick = { open(Screen.BEHAVIOR) }) { Arrow() }
             GroupItem(Pos.Middle, Icons.Rounded.NotificationsOff, tr("Системные плашки", "System banners"),
-                tr("Чтобы звонок, таймер и батарею показывал только остров", "So only the island shows calls, timers and battery"),
+                null,
                 color = Tile.Red, onClick = { open(Screen.BANNERS) }) { Arrow() }
             GroupItem(Pos.Last, Icons.Rounded.Dashboard, tr("Дополнительная панель", "Extra controls"),
-                tr("Ярлыки, громкость, яркость и погода", "Shortcuts, volume, brightness and weather"),
+                null,
                 color = Tile.Teal, onClick = { open(Screen.EXTRAS) }) { Arrow() }
         }
 
@@ -134,7 +134,7 @@ fun FeaturesScreen(open: (Screen) -> Unit) {
             GroupItem(Pos.First, Icons.Rounded.Language, languageTitle(), s.language.title,
                 color = Tile.Blue, onClick = { languageDialog = true }) { Arrow() }
             GroupItem(Pos.Last, Icons.Rounded.Restore, tr("Сбросить все настройки", "Reset all settings"),
-                tr("Вернуть всё как было после установки", "Back to how it was after installing"),
+                null,
                 onClick = { confirmReset = true }, color = Tile.Gray)
         }
     }
@@ -203,36 +203,36 @@ fun BehaviorScreen(onBack: () -> Unit) {
         SectionHeader(tr("Дополнительные возможности", "Additional features"))
         Group {
             GroupToggle(Pos.First, Icons.Rounded.AlarmAdd, tr("Создание будильника", "Create alarms"),
-                tr("Кнопка в раскрытом пустом острове; подтверждение в системных «Часах»", "A shortcut in the expanded idle island; confirm in Clock"),
+                null,
                 s.showAlarmCreator, color = Tile.Orange) { value -> SettingsRepo.update { copy(showAlarmCreator = value) } }
             GroupToggle(Pos.Middle, Icons.Rounded.TouchApp, tr("Не закрывать касанием снаружи", "Keep open on outside touch"),
-                tr("Сохранять раскрытую карточку; жесты и автосворачивание по времени сохраняются", "Keep the card expanded; gestures and timed collapse still apply"),
+                null,
                 s.keepExpandedOnOutsideTouch, color = Tile.Indigo) { value -> SettingsRepo.update { copy(keepExpandedOnOutsideTouch = value) } }
             GroupToggle(Pos.Last, Icons.Rounded.BatteryChargingFull, tr("Оценивать время зарядки", "Estimate charging time"),
-                tr("Если Android не дал оценку — приблизительно, после двух измеренных изменений заряда", "When Android provides no estimate, approximate after two measured increases"),
+                null,
                 s.adaptiveChargeEta, color = Tile.Green) { value -> SettingsRepo.update { copy(adaptiveChargeEta = value) } }
         }
 
         SectionHeader(tr("Карточки и экран", "Cards and screen"))
         Group {
             GroupToggle(Pos.First, Icons.Rounded.LibraryMusic, tr("Приоритет музыки", "Prefer music"),
-                tr("Играющая музыка выше фоновых таймеров и событий; звонки и сигналы важнее", "Playing music takes priority over background timers and events; calls and alarms still come first"),
+                null,
                 s.preferMusic, color = Tile.Pink) { v -> previewScene = PreviewScene.MUSIC; SettingsRepo.update { copy(preferMusic = v) } }
             GroupToggle(Pos.Middle, Icons.Rounded.BatteryFull, tr("Заряд в плеере", "Battery in the player"),
-                tr("Процент заряда рядом с эквалайзером раскрытого плеера", "Battery percentage beside the expanded player's equalizer"),
+                null,
                 s.showPlayerBattery, color = Tile.Green) { value ->
                 previewScene = PreviewScene.MUSIC
                 playerBatteryPreview = true
                 SettingsRepo.update { copy(showPlayerBattery = value) }
             }
             GroupToggle(Pos.Middle, Icons.Rounded.VisibilityOff, tr("Скрывать на AOD", "Hide on AOD"),
-                tr("Не показывать остров, пока экран в режиме ожидания", "Hide the island while the display is in ambient mode"),
+                null,
                 s.hideOnAod, color = Tile.Gray) { v -> SettingsRepo.update { copy(hideOnAod = v) } }
             GroupToggle(Pos.Middle, Icons.Rounded.NotificationsOff, tr("Сворачивать под шторкой", "Collapse under the notification shade"),
-                tr("Оставлять пустую капсулу при открытой шторке уведомлений или быстрых настройках", "Keep the capsule empty while the notification shade or quick settings are open"),
+                null,
                 s.collapseOnShade, color = Tile.Indigo) { v -> SettingsRepo.update { copy(collapseOnShade = v) } }
             GroupToggle(Pos.Last, Icons.Rounded.VideocamOff, tr("Скрывать при записи экрана", "Hide while recording the screen"),
-                tr("Скрывать остров целиком, пока Android сообщает об активной записи", "Hide the entire island while Android reports an active screen recording"),
+                null,
                 s.hideWhileRecording, color = Tile.Red) { value -> SettingsRepo.update { copy(hideWhileRecording = value) } }
 
         }
@@ -259,8 +259,7 @@ fun BehaviorScreen(onBack: () -> Unit) {
             GroupItem(Pos.First, Icons.Rounded.UnfoldLess, tr("Сворачивать раскрытый остров", "Collapse the expanded island"), collapseLabel(s.autoCollapseSec),
                 color = Tile.Indigo, onClick = { collapseDialog = true })
             GroupToggle(if (s.bubble) Pos.Middle else Pos.Last, Icons.Rounded.Circle, tr("Вторая активность рядом", "Second activity alongside"),
-                tr("Когда активностей две, вторая — кружком рядом с капсулой, как на iPhone",
-                    "With two activities, the second one is a small circle next to the capsule, like on iPhone"),
+                null,
                 s.bubble, color = Tile.Purple) { v ->
                 previewScene = PreviewScene.MUSIC
                 SettingsRepo.update { copy(bubble = v) }
@@ -275,8 +274,7 @@ fun BehaviorScreen(onBack: () -> Unit) {
         SectionHeader(tr("Пустой остров по нажатию", "Tapping the empty island"))
         Group {
             GroupToggle(if (s.idleExpand) Pos.First else Pos.Single, Icons.Rounded.UnfoldMore, tr("Раскрывать", "Expand"),
-                tr("Часы, заряд и кнопки ниже. Выключено — нажатие ничего не делает",
-                    "Clock, battery and the buttons below. Off — tapping does nothing"),
+                null,
                 s.idleExpand, color = Tile.Blue) { v -> SettingsRepo.update { copy(idleExpand = v) } }
             if (s.idleExpand) {
                 QuickAction.entries.forEachIndexed { i, a ->
@@ -292,11 +290,10 @@ fun BehaviorScreen(onBack: () -> Unit) {
         SectionHeader(tr("Отклик", "Feedback"))
         Group {
             GroupToggle(Pos.First, Icons.Rounded.Vibration, tr("Виброотклик", "Haptics"),
-                tr("При открытии, закрытии и нажатиях на капсулу", "When opening, closing and tapping the capsule"),
+                null,
                 s.haptics, color = Tile.Pink) { v -> SettingsRepo.update { copy(haptics = v) } }
             GroupToggle(Pos.Last, Icons.Rounded.LightMode, tr("Включать экран", "Turn on the screen"),
-                tr("Когда звонит таймер, будильник или входящий вызов — экран включается и не гаснет, пока звонит",
-                    "When a timer, alarm or incoming call rings, the screen turns on and stays on while it rings"),
+                null,
                 s.wakeForAlerts, color = Tile.Yellow) { v -> SettingsRepo.update { copy(wakeForAlerts = v) } }
         }
     }
@@ -364,14 +361,13 @@ fun NotificationsScreen(onBack: () -> Unit, open: (Screen) -> Unit) {
     }) {
         Group {
             GroupToggle(Pos.First, Icons.Rounded.ChatBubble, tr("Уведомления приложений", "App notifications"),
-                tr("Сообщения из Telegram, WhatsApp, почты и других приложений — карточкой в острове, как на iPhone",
-                    "Messages from Telegram, WhatsApp, email and other apps as a card in the island, like on iPhone"),
+                null,
                 s.cardMessages, color = Tile.Blue) { v -> SettingsRepo.update { copy(cardMessages = v) } }
             GroupToggle(Pos.Middle, Icons.AutoMirrored.Rounded.Reply, tr("Кнопки в уведомлениях", "Notification buttons"),
-                tr("«Ответить» с вводом текста прямо в острове и «Пометить прочитанным»", "Reply with typing right in the island, and Mark as read"),
+                null,
                 s.msgActions, color = Tile.Indigo) { v -> SettingsRepo.update { copy(msgActions = v) } }
             GroupToggle(Pos.Middle, Icons.Rounded.Smartphone, tr("Из открытого приложения", "From the open app"),
-                tr("Показывать и уведомления приложения, которое сейчас на экране", "Also show notifications from the app that's on screen"),
+                null,
                 s.msgInApp, color = Tile.Teal) { v ->
                 SettingsRepo.update { copy(msgInApp = v) }
             }
@@ -390,8 +386,7 @@ fun NotificationsScreen(onBack: () -> Unit, open: (Screen) -> Unit) {
             GroupItem(Pos.Middle, Icons.Rounded.History, tr("История уведомлений", "Notification history"),
                 historyLabel(s.historyMinutes), color = Tile.Indigo, onClick = { historyDialog = true })
             GroupToggle(Pos.Last, Icons.Rounded.Repeat, tr("Убирать повторы", "Skip repeats"),
-                tr("То же сообщение ещё раз — от второго аккаунта, пересланное, из двух приложений — не показывается",
-                    "The same message again — from a second account, forwarded, or from two apps — isn't shown"),
+                null,
                 s.msgDedupe, color = Tile.Teal) { v -> SettingsRepo.update { copy(msgDedupe = v) } }
         }
 
@@ -407,14 +402,13 @@ fun NotificationsScreen(onBack: () -> Unit, open: (Screen) -> Unit) {
         SectionHeader(tr("Какие приложения", "Which apps"))
         Group {
             GroupToggle(Pos.First, Icons.Rounded.NotificationImportant, tr("Тихие уведомления", "Silent notifications"),
-                tr("Показывать и те, что Android не показывает всплывающими, — так бывает у Snapchat, Instagram и многих приложений",
-                    "Also show ones Android doesn't pop up — this happens with Snapchat, Instagram and many apps"),
+                null,
                 s.msgQuiet, color = Tile.Purple) { v -> SettingsRepo.update { copy(msgQuiet = v) } }
             GroupItem(Pos.Middle, Icons.Rounded.Apps, tr("Приложения", "Apps"),
-                tr("Всегда или никогда — для каждого приложения", "Always or never — for each app"),
+                null,
                 color = Tile.Blue, onClick = { open(Screen.NOTIF_APPS) }) { Arrow() }
             GroupItem(Pos.Last, Icons.Rounded.ManageSearch, tr("Почему не показано", "Why it didn't show"),
-                tr("Что остров решил о последних уведомлениях", "What the island decided about recent notifications"),
+                null,
                 color = Tile.Gray, onClick = { open(Screen.NOTIF_DIAG) }) { Arrow() }
         }
 
