@@ -1,3 +1,4 @@
+PATCH v79: layout landscape CC dinaikkan (tidak kepotong), halaman musik, tahan kotak musik dan konektivitas versi landscape. Belum di-build/dites.
 PATCH v78 (dari v75): offset CC diabaikan di landscape; kaca lockscreen/NC memakai potongan wallpaper sesuai orientasi; jendela island landscape selebar layar. Belum di-build/dites.
 PATCH v217: baris status dan pil privasi ikut mantul bersama tombol CC. Belum di-build/dites.
 PATCH v216: tarikan pendek / diputus sistem di tepi atas tetap membuka CC. Belum di-build/dites.

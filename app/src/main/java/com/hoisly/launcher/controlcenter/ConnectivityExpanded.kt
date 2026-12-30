@@ -99,12 +99,21 @@ fun ConnectivityExpandedOverlay(state: ConnectivityExpandState, states: Map<Stri
         }
     }
 
+    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
     Box(
         Modifier.fillMaxSize()
-            .drawBehind { drawRect(Color.Black.copy(alpha = 0.55f * scrim.value)) }
+            .drawBehind { drawRect(Color.Black.copy(alpha = (if (landscape) 0.82f else 0.55f) * scrim.value)) }
             .pointerInput(Unit) { detectTapGestures { dismiss() } },
     ) {
-        ConnectivityBigColumn(
+        if (landscape) {
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                val p = items[0].value
+                alpha = p.coerceIn(0f, 1f)
+                scaleX = 0.88f + 0.12f * p
+                scaleY = scaleX
+            }) { ConnectivityGridLandscape(states, tiles, host) }
+        } else ConnectivityBigColumn(
             states, tiles, host,
             Modifier.align(Alignment.TopCenter).padding(top = 92.u).width(CC_CONTENT_W.u),
             appear = { i ->

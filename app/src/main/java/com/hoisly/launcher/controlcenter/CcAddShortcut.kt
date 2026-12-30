@@ -201,7 +201,7 @@ private fun Sheet(tiles: TileRepository) {
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(full * .91f)
                 .graphicsLayer { translationY = (1f - slide.value) * size.height }
-                .glass(top, G.fill, GlassProfile.Button)
+                .glass(top, G.fill, GlassProfile.Button, press = false) // panel diam saat daftar discroll
                 .glassShine(top, 1f)
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {

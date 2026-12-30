@@ -127,7 +127,8 @@ fun Modifier.glass(
     shape: Shape,
     fill: Color = G.fill,
     profile: com.hoisly.launcher.ui.glass.GlassProfile = com.hoisly.launcher.ui.glass.GlassProfile.Panel,
-): Modifier = this.liquidPress().glassBody(shape, fill, profile).ccEffects(shape)
+    press: Boolean = true,
+): Modifier = (if (press) this.liquidPress() else this).glassBody(shape, fill, profile).ccEffects(shape)
 
 /** Efek tambahan pilihan pengguna: kabut, timbul, bias warna, dan kilau tepi. */
 private fun Modifier.ccEffects(shape: Shape): Modifier = this.composed {

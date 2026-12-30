@@ -76,19 +76,32 @@ internal fun MusicPageLarge(media: List<MediaItem>, host: ShadeService) {
         }
         return
     }
-    val item = media.firstOrNull()
+    val safe = landscapeSafeArea(LocalConfiguration.current.screenHeightDp.toFloat())
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val h = minOf(maxHeight.value, safe.third)
+        WideMediaContent(
+            media.firstOrNull(), host, true,
+            Modifier.fillMaxWidth().height(h.dp).padding(start = 30.dp, end = 34.dp, top = 14.dp, bottom = (h * 0.11f).dp),
+        )
+    }
+}
+
+/** Pemutar dua kolom untuk landscape: gambar di kiri, kontrol di kanan. */
+@Composable
+internal fun WideMediaContent(item: MediaItem?, host: ShadeService?, framed: Boolean, modifier: Modifier) {
     val ctx = LocalContext.current
     val enabled = item != null
-    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 22.u, vertical = 18.u)) {
+    BoxWithConstraints(modifier) {
         val artSize = minOf(maxHeight - 4.u, maxWidth * 0.43f).coerceAtLeast(120.u)
         val zoomHost = LocalTileZoom.current
         var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
         Row(
             Modifier.fillMaxSize().onGloballyPositioned { bounds = it.boundsInRoot() }
-                .glass(IosShape(30.u), G.fill)
-                .combinedClickable(
-                    enabled = enabled, indication = null, interactionSource = remember { MutableInteractionSource() },
-                    onClick = {}, onLongClick = { item?.let { zoomHost?.openMedia(it, host, bounds) } },
+                .then(
+                    if (!framed) Modifier else Modifier.glass(IosShape(30.u), G.fill).combinedClickable(
+                        enabled = enabled, indication = null, interactionSource = remember { MutableInteractionSource() },
+                        onClick = {}, onLongClick = { item?.let { zoomHost?.openMedia(it, host, bounds) } },
+                    ),
                 )
                 .padding(16.u),
             verticalAlignment = Alignment.CenterVertically,
@@ -355,21 +368,20 @@ private fun ConnectivityRow(id: String, s: TileUi, tiles: TileRepository, host: 
  * on the right. Filled row by row, centred in the free area.
  */
 @Composable
-private fun ConnectivityGridLandscape(states: Map<String, TileUi>, tiles: TileRepository, host: ShadeService) {
+internal fun ConnectivityGridLandscape(states: Map<String, TileUi>, tiles: TileRepository, host: ShadeService) {
     val ids = CONNECTIVITY_IDS.filter { states.containsKey(it) }
     if (ids.isEmpty()) return
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sideL = 44f
         val sideR = 56f
-        val top = 50f
-        val bottom = 18f
+        val (top, bottom, visibleH) = landscapeSafeArea(maxHeight.value)
         val gap = 10f
         val availW = maxWidth.value - sideL - sideR
-        val availH = maxHeight.value - top - bottom
+        val availH = visibleH - top - bottom
         var cols = 4
         for (c in 2..4) {
             val r = (ids.size + c - 1) / c
-            if ((availH - (r - 1) * gap) / r >= 52f) { cols = c; break }
+            if ((availH - (r - 1) * gap) / r >= 44f) { cols = c; break }
         }
         val rows = (ids.size + cols - 1) / cols
         val h = ((availH - (rows - 1) * gap) / rows).coerceAtMost(68f)

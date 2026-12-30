@@ -165,13 +165,14 @@ fun TileZoomOverlay(state: TileZoomState) {
         val torch = req.kind == ZoomKind.Tile && tile?.id == "flashlight"
         val narrow = req.kind == ZoomKind.Brightness || req.kind == ZoomKind.Volume || torch
         val menu = req.kind == ZoomKind.Tile && !torch
-        val cardW = minOf(screenW * if (narrow) 0.72f else if (menu) 0.72f else 0.88f, with(density) { (if (narrow) 320.dp else if (menu) 280.dp else 360.dp).toPx() })
+        val wide = req.kind == ZoomKind.Media && screenW > screenH
+        val cardW = if (wide) minOf(screenW * 0.8f, with(density) { 620.dp.toPx() }) else minOf(screenW * if (narrow) 0.72f else if (menu) 0.72f else 0.88f, with(density) { (if (narrow) 320.dp else if (menu) 280.dp else 360.dp).toPx() })
         val wantedH = when (req.kind) {
             ZoomKind.Brightness, ZoomKind.Volume -> 430.dp
             ZoomKind.Media -> 580.dp   // the big (tall) music tile: artwork, title, seek bar, transport, volume
             ZoomKind.Tile -> if (torch) 430.dp else if (tile?.stateless == true) 176.dp else 140.dp
         }
-        val cardH = with(density) { wantedH.toPx() }.coerceAtMost(screenH * 0.85f)
+        val cardH = with(density) { wantedH.toPx() }.coerceAtMost(screenH * if (wide) 0.78f else 0.85f)
         val left = (screenW - cardW) / 2f
         val top = (screenH - cardH) / 2f
         val o = req.origin
@@ -234,7 +235,8 @@ fun TileZoomOverlay(state: TileZoomState) {
                             ?: liveItems.firstOrNull()
                             ?: opened
                         androidx.compose.runtime.CompositionLocalProvider(LocalTileZoom provides null) {
-                            TallMediaContent(live, Modifier.fillMaxSize())
+                            if (wide) WideMediaContent(live, req.host, false, Modifier.fillMaxSize())
+                            else TallMediaContent(live, Modifier.fillMaxSize())
                         }
                     }
                     ZoomKind.Tile -> if (spec != null && tile != null) {

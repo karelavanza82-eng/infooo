@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 
 /**
@@ -51,14 +52,13 @@ internal fun LandscapeMain(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sideL = 44f
         val sideR = 56f // page rail on the right edge
-        val top = 50f
-        val bottom = 18f
+        val (top, bottom, visibleH) = landscapeSafeArea(maxHeight.value)
         val gap = 12f
         val availW = maxWidth.value - sideL - sideR
-        val availH = maxHeight.value - top - bottom
+        val availH = visibleH - top - bottom
 
         val blocks = CcLandscape.blocks(preset, slotTiles) { states.containsKey(it) }
-        val grid = CcLandscape.best(blocks, availW, availH, gap)
+        val grid = CcLandscape.best(blocks, availW, availH, gap, minCell = 40f)
         val cols = grid.cols.coerceAtLeast(1)
         val cellH = (availH - (grid.rows - 1) * gap) / grid.rows
         val cellW = minOf((availW - (cols - 1) * gap) / cols, cellH * 1.5f)
@@ -147,4 +147,13 @@ private fun CornerButton(icon: androidx.compose.ui.graphics.vector.ImageVector, 
     Box(modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, description, tint = Color.White, modifier = Modifier.size(24.dp))
     }
+}
+
+/** (jarak atas, jarak bawah, tinggi yang benar-benar terlihat) dalam dp. Panel bisa lebih tinggi dari layar. */
+@Composable
+internal fun landscapeSafeArea(maxH: Float): Triple<Float, Float, Float> {
+    val m = LocalContext.current.resources.displayMetrics
+    LocalConfiguration.current // hitung ulang saat diputar
+    val h = minOf(maxH, m.heightPixels / m.density)
+    return Triple(42f, maxOf(38f, h * 0.12f), h)
 }
