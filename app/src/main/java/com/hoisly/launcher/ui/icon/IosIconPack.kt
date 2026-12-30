@@ -268,7 +268,8 @@ object IosIconPack {
         source.recycle()
         if (variant != null) {
             val calendar = id == R.drawable.ios26_com_apple_mobilecal
-            val fullArt = toWhite(out, flat = variant == Variant.Frosted)
+            val flower = id == R.drawable.ios26_com_apple_mobileslideshow || id == R.drawable.ios26_com_google_photos
+            val fullArt = toWhite(out, flat = variant == Variant.Frosted, solid = !flower)
             if (!calendar) normalizeGlyph(out, if (fullArt) FULL_ART_FRACTION else GLYPH_FRACTION)
             if (calendar) drawCalendarDate(out)
         }
@@ -337,7 +338,7 @@ object IosIconPack {
      * envelope flap, calculator keys) so it reads as carved glass instead of a flat blob.
      * Full-art icons (almost every pixel differs from a plain plate, e.g. Maps) use luminance.
      */
-    private fun toWhite(bitmap: Bitmap, flat: Boolean = false): Boolean {
+    private fun toWhite(bitmap: Bitmap, flat: Boolean = false, solid: Boolean = true): Boolean {
         val w = bitmap.width; val h = bitmap.height
         if (w < 8 || h < 8) return false
         val n = w * h
@@ -431,7 +432,7 @@ object IosIconPack {
         for (i in 0 until n) {
             val g = glyph[i]
             val out = if (g <= 0f) 0f else {
-                if (flat) {
+                if (flat || (GLYPH_SOLID && solid)) {
                     // One colour only: no light/dark detail left in the glyph, just a clean white shape.
                     ((g - 0.12f) / 0.55f).coerceIn(0f, 1f)
                 } else {
@@ -447,6 +448,8 @@ object IosIconPack {
     }
 
     private const val SURFACE_TERMS = 6
+    /** Glyph putih solid tanpa bayangan gradasi, seperti iOS. */
+    private const val GLYPH_SOLID = true
 
     private fun surfaceTerms(x: Float, y: Float, out: DoubleArray) {
         out[0] = 1.0; out[1] = x.toDouble(); out[2] = y.toDouble()

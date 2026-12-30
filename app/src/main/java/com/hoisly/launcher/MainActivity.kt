@@ -749,14 +749,14 @@ class MainActivity : ComponentActivity(), LauncherActions {
         // Try the system "gallery" category first (every gallery app declares it), then the
         // well-known gallery apps, then the media viewer: the first one that opens wins.
         val attempts = listOf<() -> Intent?>(
-            { Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY) },
-            { packageManager.getLaunchIntentForPackage("com.google.android.apps.photos") },
             { packageManager.getLaunchIntentForPackage("com.google.android.gallery3d") },
             { packageManager.getLaunchIntentForPackage("com.sec.android.gallery3d") },
             { packageManager.getLaunchIntentForPackage("com.miui.gallery") },
             { packageManager.getLaunchIntentForPackage("com.coloros.gallery3d") },
             { packageManager.getLaunchIntentForPackage("com.oplus.gallery") },
             { packageManager.getLaunchIntentForPackage("com.android.gallery3d") },
+            { Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY) },
+            { packageManager.getLaunchIntentForPackage("com.google.android.apps.photos") },
             { Intent(Intent.ACTION_VIEW).setType("image/*") },
         )
         for (attempt in attempts) {

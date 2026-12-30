@@ -5,6 +5,8 @@ import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.foundation.Canvas
 import com.hoisly.launcher.ui.glass.glassSurface
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -58,7 +60,9 @@ internal fun IconColorCustomizePanel(
     val hsv = remember(settings.iconTintColor) { FloatArray(3).also { android.graphics.Color.colorToHSV(settings.iconTintColor, it) } }
     var hue by remember(settings.iconTintColor) { mutableFloatStateOf(hsv[0] / 360f) }
     var shade by remember(settings.iconTintColor) { mutableFloatStateOf(hsv[2].coerceIn(0.08f, 1f)) }
-    fun selectedColor(): Int = android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, 1f, shade.coerceIn(0.08f, 1f)))
+    // Tanpa key: geser ke abu-abu tidak menghilangkan hue yang sedang dipilih.
+    var sat by remember { mutableFloatStateOf(hsv[1]) }
+    fun selectedColor(): Int = android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, sat, shade.coerceIn(0.08f, 1f)))
     fun setTint(color: Int) {
         val saturation = FloatArray(3).also { android.graphics.Color.colorToHSV(color, it) }[1]
         onUpdate { it.copy(iconAppearance = IconAppearance.Tinted, iconTintFromWallpaper = false,
@@ -118,8 +122,16 @@ internal fun IconColorCustomizePanel(
                     hue = nextHue
                     pending = selectedColor()
                 }
+                // Kepekatan: kiri = abu-abu/putih, kanan = warna penuh.
+                HueSlider(sat, Color(selectedColor()), listOf(
+                    Color(android.graphics.Color.HSVToColor(floatArrayOf(0f, 0f, shade))),
+                    Color(android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, 1f, shade)))
+                )) { nextSat ->
+                    sat = nextSat
+                    pending = selectedColor()
+                }
                 HueSlider((shade - 0.08f) / 0.92f, Color(selectedColor()), listOf(
-                    Color.Black, Color(android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, 1f, 0.55f))), Color.White
+                    Color.Black, Color(android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, sat, 1f)))
                 )) { nextValue ->
                     shade = 0.08f + nextValue * 0.92f
                     pending = selectedColor()
@@ -129,13 +141,20 @@ internal fun IconColorCustomizePanel(
     }
     if (showPalette) {
         com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = { showPalette = false }) {
-            Column(Modifier.fillMaxWidth().glassSurface(RoundedCornerShape(24.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().glassSurface(RoundedCornerShape(24.dp)).padding(18.dp)
+                .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Pilih warna ikon", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                val colors = listOf(0xFF071B49, 0xFF102B63, 0xFF111827, 0xFF202020, 0xFF4A1020, 0xFF5A2415, 0xFF24451F, 0xFF07534E, 0xFF163B62, 0xFF3B1768, 0xFF8A2630, 0xFFB3B3B8, 0xFFFFB3CF, 0xFFA8D4FF, 0xFFCDB8FF, 0xFFB8EBD0, 0xFFFFE3A3, 0xFFFFC9A8, 0xFFFFFFFF, 0xFF8E8E93).map { it.toInt() }
-                colors.chunked(4).forEach { line ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        line.forEach { color -> Box(Modifier.weight(1f).height(46.dp).clip(iosCorner(12.dp)).background(Color(color)).clickable {
-                            val selected = FloatArray(3); android.graphics.Color.colorToHSV(color, selected); hue = selected[0] / 360f; shade = selected[2].coerceAtLeast(0.08f); setTint(color); showPalette = false
+                // Baris abu-abu, lalu 12 warna dalam 5 tingkat: muda sampai tua.
+                val grays = listOf(0xFFFFFFFF, 0xFFD1D1D6, 0xFFAEAEB2, 0xFF8E8E93, 0xFF636366, 0xFF3A3A3C).map { it.toInt() }
+                val tones = listOf(0.30f to 1f, 0.65f to 1f, 1f to 1f, 1f to 0.65f, 1f to 0.38f)
+                val colors = grays + tones.flatMap { (s, v) ->
+                    listOf(0f, 25f, 45f, 60f, 100f, 140f, 175f, 200f, 220f, 265f, 295f, 335f)
+                        .map { h -> android.graphics.Color.HSVToColor(floatArrayOf(h, s, v)) }
+                }
+                colors.chunked(6).forEach { line ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        line.forEach { color -> Box(Modifier.weight(1f).height(34.dp).clip(iosCorner(12.dp)).background(Color(color)).clickable {
+                            val selected = FloatArray(3); android.graphics.Color.colorToHSV(color, selected); hue = selected[0] / 360f; sat = selected[1]; shade = selected[2].coerceAtLeast(0.08f); setTint(color); showPalette = false
                         }) }
                     }
                 }

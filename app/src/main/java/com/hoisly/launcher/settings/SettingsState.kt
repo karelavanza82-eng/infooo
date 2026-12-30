@@ -104,7 +104,7 @@ data class SettingsState(
     val glassBlurStrength: Float = 1f,
     /** The highlight of Liquid glass follows the tilt of the phone. */
     val glassTiltLight: Boolean = true,
-    val glassEdgeStrength: Float = 1.56f,
+    val glassEdgeStrength: Float = 0.5f,
     /** Blur the home screen behind folders, menus and search. */
     val homeBlur: Boolean = true,
     /** Radius of [homeBlur] in dp, see [MIN_HOME_BLUR]..[MAX_HOME_BLUR]. */
@@ -267,7 +267,7 @@ data class SettingsState(
         folderStyle = folderStyle.sanitized(),
         folders = folders.sanitized(),
         glassTint = glassTint.coerceIn(0f, MAX_GLASS_TINT),
-        glassEdgeStrength = if (glassEdgeStrength.isNaN()) 1.0f else glassEdgeStrength.coerceIn(0.0f, 2.0f),
+        glassEdgeStrength = if (glassEdgeStrength.isNaN()) 0.5f else glassEdgeStrength.coerceIn(0.0f, 2.0f),
         glassRefraction = if (glassRefraction.isNaN()) DEFAULT_GLASS_REFRACTION else glassRefraction.coerceIn(0f, 1f),
         glassBlurStrength = if (glassBlurStrength.isNaN()) DEFAULT_GLASS_BLUR_STRENGTH else glassBlurStrength.coerceIn(0f, 1f),
         homeBlurRadius = homeBlurRadius.coerceIn(MIN_HOME_BLUR, MAX_HOME_BLUR),

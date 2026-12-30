@@ -205,7 +205,7 @@ class IconLoader(
         return withContext(Dispatchers.IO) {
             val density = resources.displayMetrics.densityDpi
             val variant = IosIconPack.Variant.fromId(pack)?.takeUnless { IosIconPack.staysColored(app.packageName) }
-            val external = app.slot == null && pack != null && IosIconPack.Variant.fromId(pack) == null
+            val external = pack != null && IosIconPack.Variant.fromId(pack) == null
             // Parsed once per pack; a failure is not cached so the next draw tries again.
             val mapping = if (external) packMapping(pack!!) else null
             val mappingFailed = external && mapping == null
@@ -215,6 +215,7 @@ class IconLoader(
             val icon = stamp?.let { loadCustom(app, draw, sizePx) }
                 ?: when {
                     external -> mapping?.let { loadThirdPartyIcon(it, pack!!, app, draw, sizePx) }
+                        ?: app.slot?.let { IosIconPack.load(resources, app.packageName, sizePx) }
                         ?: own(app.ownDrawable(density), draw)
                     // Every app changes: those without pack art are redrawn from their own icon as the same single-colour
                     // glyph. No edge highlight here, or it would count as part of the glyph and spoil its size.
@@ -358,7 +359,10 @@ class IconLoader(
         runCatching {
             val component = app.component.flattenToString()
             val shortClass = app.component.className.removePrefix(app.packageName)
-            val drawableName = mapping.byComponent[component]
+            // Ikon tetap Home (slot): cari gambar pack lewat aplikasi aslinya.
+            val slotName = app.slot?.candidates?.firstNotNullOfOrNull { mapping.byPackage[it] }
+            val drawableName = slotName
+                ?: mapping.byComponent[component]
                 ?: mapping.byComponent["${app.packageName}/${app.component.className}"]
                 ?: mapping.byComponent["${app.packageName}/$shortClass"]
                 ?: mapping.byPackage[app.packageName]
@@ -446,6 +450,9 @@ class IconLoader(
             maskToSquircle(shape, spec.corner)
             val pixels = IntArray(shape.width * shape.height).also { shape.getPixels(it, 0, shape.width, 0, 0, shape.width, shape.height) }
             shape.recycle()
+            // Bunga galeri dibiarkan: kalau diputihkan, kelopaknya menyatu jadi gumpalan.
+            val flower = listOf("gallery", "photo", "weather").any { pkg.lowercase().contains(it) }
+            if (!custom && !flower && src.isMutable) solidWhite(src)
             val out = if (color == DARK_TILE_COLOR || color == CLEAR_TILE_COLOR) iosTile(src, color == CLEAR_TILE_COLOR, !custom && hasLayeredLogo(pkg),
                     petals = !custom && listOf("gallery", "photo").any { pkg.lowercase().contains(it) })
                 else colorTile(src, color, layered, glyphOnly, pixels.count { (it ushr 24) >= 90 })
