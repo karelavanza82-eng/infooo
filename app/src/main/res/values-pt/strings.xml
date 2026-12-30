@@ -528,7 +528,7 @@
         <string name="about_project_location">Project created in</string>
         <string name="about_project_location_value">Sragen, Central Java, Indonesia</string>
         <string name="about_description">A personal Android launcher project.</string>
-        <string name="about_version">Version 2.2.1</string>
+        <string name="about_version">Version 2.4.1</string>
     <string name="widget_quote">Quote</string>
     <string name="widget_quote_description">A short quote that changes every day.</string>
     <string name="widget_variant_quote">Daily Quote</string>

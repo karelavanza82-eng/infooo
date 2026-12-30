@@ -1,6 +1,6 @@
 name: CI
 
-# Hoisly is built as a RELEASE only (version 2.2.1). No debug APK is ever built or uploaded.
+# Hoisly is built as a RELEASE only (version 2.4.1). No debug APK is ever built or uploaded.
 # This workflow is a manual compile check: it never produces an APK.
 on:
   workflow_dispatch:

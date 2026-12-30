@@ -121,9 +121,9 @@ jobs:
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
 
-          # Release only, version 2.2.1: never publish a debug build or another version name.
-          if [ "${{ steps.version.outputs.name }}" != "2.2.1" ]; then
-            echo "::error::versionName must stay 2.2.1 (found ${{ steps.version.outputs.name }})"
+          # Release only, version 2.4.1: never publish a debug build or another version name.
+          if [ "${{ steps.version.outputs.name }}" != "2.4.1" ]; then
+            echo "::error::versionName must stay 2.4.1 (found ${{ steps.version.outputs.name }})"
             exit 1
           fi
           if [ ! -f "$APK" ]; then
