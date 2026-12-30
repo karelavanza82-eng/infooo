@@ -201,9 +201,8 @@ private fun Sheet(tiles: TileRepository) {
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(full * .91f)
                 .graphicsLayer { translationY = (1f - slide.value) * size.height }
-                .clip(top)
-                .background(Color(0xF21C1C1E))
-                .border(1.dp, Color.White.copy(alpha = .14f), top)
+                .glass(top, G.fill, GlassProfile.Button)
+                .glassShine(top, 1f)
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
             // Pegangan: tarik ke bawah untuk menutup.

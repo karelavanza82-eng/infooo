@@ -21,8 +21,20 @@ import com.hoisly.launcher.ui.icon.LabelColor
 /** True where the text sits on a light backdrop, so automatic mode writes in black. */
 val LocalLightBackdrop = androidx.compose.runtime.compositionLocalOf { false }
 
+/** True di semua layar pengaturan: teks putih/terang selalu ditulis hitam. */
+val LocalBlackText = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
 private fun hoislyTextColor(color: Color, style: TextStyle): Color {
+    if (LocalBlackText.current) {
+        val c = when {
+            color != Color.Unspecified -> color
+            style.color != Color.Unspecified -> style.color
+            else -> LocalContentColor.current
+        }
+        val light = c.red > 0.75f && c.green > 0.75f && c.blue > 0.75f
+        return if (light) Color.Black.copy(alpha = c.alpha) else c
+    }
     val overLight = LocalLightBackdrop.current
     if (LabelColor.mode == LabelColor.AUTO && !overLight) return color
     val original = when {

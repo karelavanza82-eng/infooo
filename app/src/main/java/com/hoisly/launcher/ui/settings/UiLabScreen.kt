@@ -208,8 +208,8 @@ fun UiLabScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         com.hoisly.launcher.ui.glass.GlassAlertDialog(
             onDismissRequest = { confirmReset = false },
             containerColor = Color(0xFF1C1C1E).copy(alpha = 0.94f),
-            titleContentColor = Color.White,
-            textContentColor = Color.White.copy(alpha = 0.78f),
+            titleContentColor = Color.Black,
+            textContentColor = Color.Black,
             title = { Text(t("Reset semua tampilan?", "Reset the whole look?"), fontSize = 22.sp) },
             text = {
                 Text(

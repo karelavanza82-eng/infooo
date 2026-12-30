@@ -1,5 +1,7 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.aurora.AuroraSlider
+import com.hoisly.launcher.ui.aurora.AuroraSwitch
 import androidx.compose.foundation.shape.CornerSize
 import com.hoisly.launcher.ui.shape.IosShape
 import androidx.compose.ui.graphics.Brush
@@ -144,15 +146,30 @@ fun TileZoomOverlay(state: TileZoomState) {
         return
     }
 
+    val scope = rememberCoroutineScope()
+    var closing by remember(req) { mutableStateOf(false) }
+    // Menetes balik ke tombol asalnya dulu, baru ditutup.
+    fun dismiss(then: () -> Unit = {}) {
+        if (closing) return
+        closing = true
+        scope.launch {
+            progress.animateTo(0f, spring(dampingRatio = 1f, stiffness = 500f))
+            then()
+            state.close()
+        }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val screenW = with(density) { maxWidth.toPx() }
         val screenH = with(density) { maxHeight.toPx() }
-        val narrow = req.kind == ZoomKind.Brightness || req.kind == ZoomKind.Volume
-        val cardW = minOf(screenW * if (narrow) 0.72f else 0.88f, with(density) { (if (narrow) 320.dp else 360.dp).toPx() })
+        val torch = req.kind == ZoomKind.Tile && tile?.id == "flashlight"
+        val narrow = req.kind == ZoomKind.Brightness || req.kind == ZoomKind.Volume || torch
+        val menu = req.kind == ZoomKind.Tile && !torch
+        val cardW = minOf(screenW * if (narrow) 0.72f else if (menu) 0.72f else 0.88f, with(density) { (if (narrow) 320.dp else if (menu) 280.dp else 360.dp).toPx() })
         val wantedH = when (req.kind) {
             ZoomKind.Brightness, ZoomKind.Volume -> 430.dp
             ZoomKind.Media -> 580.dp   // the big (tall) music tile: artwork, title, seek bar, transport, volume
-            ZoomKind.Tile -> when (tile?.id) { "bt", "wifi" -> 420.dp; "flashlight" -> 380.dp; else -> 300.dp }
+            ZoomKind.Tile -> if (torch) 430.dp else if (tile?.stateless == true) 176.dp else 140.dp
         }
         val cardH = with(density) { wantedH.toPx() }.coerceAtMost(screenH * 0.85f)
         val left = (screenW - cardW) / 2f
@@ -162,37 +179,44 @@ fun TileZoomOverlay(state: TileZoomState) {
             Modifier.fillMaxSize()
                 .graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }
                 .background(Color.Black.copy(alpha = 0.42f))
-                .pointerInput(req) { detectTapGestures { state.close() } },
+                .pointerInput(req) { detectTapGestures { dismiss() } },
         )
-        // The card: starts as the control's rectangle and scales/moves into place (the "zoom").
+        // Tetesan air: mulai sebesar tombol, melar jadi panel dan sedikit membal. Kacanya sama dengan tombol CC.
+        val cardShape = IosShape(34.dp)
         Box(
             Modifier
-                .graphicsLayer {
+                .layout { measurable, constraints ->
                     val p = progress.value
-                    val sx = lerpF(o.width.coerceAtLeast(1f) / cardW, 1f, p)
-                    val sy = lerpF(o.height.coerceAtLeast(1f) / cardH, 1f, p)
-                    transformOrigin = TransformOrigin(0f, 0f)
-                    scaleX = sx
-                    scaleY = sy
-                    translationX = lerpF(o.left, left, p)
-                    translationY = lerpF(o.top, top, p)
-                    alpha = (p * 4f).coerceIn(0f, 1f)
+                    val w = lerpF(o.width, cardW, p).roundToInt().coerceAtLeast(1)
+                    val h = lerpF(o.height, cardH, p).roundToInt().coerceAtLeast(1)
+                    val child = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        child.place(lerpF(o.left, left, p).roundToInt(), lerpF(o.top, top, p).roundToInt())
+                    }
                 }
-                .size(with(density) { cardW.toDp() }, with(density) { cardH.toDp() })
-                // Normal controls get a glass card; the big brightness / volume sliders float with NO box, like the video.
                 .then(
                     if (narrow) Modifier
                     else Modifier
-                        .clip(IosShape(34.dp))
-                        // Kaca bening di atas latar blur, tanpa membiaskan potret lama.
-                        .background(Color(0x2EFFFFFF))
-                        .ccRim(IosShape(34.dp)),
+                        .graphicsLayer {
+                            val p = progress.value.coerceIn(0f, 1f)
+                            shape = IosShape(CornerSize(lerpF(minOf(size.width, size.height) / 2f, 34.dp.toPx(), p)))
+                            clip = true
+                        }
+                        .glass(cardShape, G.fill, GlassProfile.Button)
+                        .glassShine(cardShape, 1f),
                 )
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
             Column(
-                Modifier.fillMaxSize().padding(if (narrow) 0.dp else 22.dp).alpha(((progress.value - 0.35f) / 0.65f).coerceIn(0f, 1f)),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                Modifier.fillMaxSize().padding(if (narrow) 0.dp else if (menu) 16.dp else 22.dp).graphicsLayer {
+                    val p = progress.value.coerceIn(0f, 1f)
+                    alpha = ((p - 0.25f) / 0.75f).coerceIn(0f, 1f)
+                    scaleY = 1f + (1f - p) * 0.22f
+                    scaleX = 1f - (1f - p) * 0.08f
+                    val blur = (1f - p) * 14.dp.toPx()
+                    renderEffect = if (blur > 0.5f) androidx.compose.ui.graphics.BlurEffect(blur, blur) else null
+                },
+                verticalArrangement = Arrangement.spacedBy(if (menu) 4.dp else 14.dp),
             ) {
                 when (req.kind) {
                     ZoomKind.Brightness -> BrightnessBody(ctx)
@@ -214,40 +238,32 @@ fun TileZoomOverlay(state: TileZoomState) {
                         }
                     }
                     ZoomKind.Tile -> if (spec != null && tile != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                Modifier.size(48.dp).glass(CircleShape, G.fillDeep, GlassProfile.Button),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(tileIcon(tile), null, tint = if (active && !tile.stateless) connAccent(tile.id) else Color.White, modifier = Modifier.size(26.dp))
+                        if (torch) {
+                            TorchBody(ctx, active)
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.size(44.dp).glass(CircleShape, G.fillDeep, GlassProfile.Button),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(tileIcon(tile), null, tint = if (active && !tile.stateless) connAccent(tile.id) else Color.White, modifier = Modifier.size(24.dp))
+                                }
+                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                    Text(tile.label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Text(
+                                        if (tile.stateless) "Pintasan" else if (active) "Aktif" else "Nonaktif",
+                                        color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp,
+                                    )
+                                }
+                                if (!tile.stateless) {
+                                    AuroraSwitch(checked = active, onCheckedChange = { if (it != active) { spec.onToggle(); activeOverride = it } })
+                                }
                             }
-                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                Text(tile.label, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                Text(
-                                    if (tile.stateless) "Pintasan" else if (active) "Aktif" else "Nonaktif",
-                                    color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp,
-                                )
+                            if (tile.stateless) {
+                                ListRow(tileActionLabel(tile, active)) { dismiss(spec.onToggle) }
                             }
-                            if (!tile.stateless) {
-                                GlassSwitch(checked = active, onCheckedChange = { spec.onToggle(); activeOverride = !active })
-                            }
+                            ListRow("Pengaturan") { dismiss(spec.onSystem) }
                         }
-                        when (tile.id) {
-                            "bt" -> BluetoothBody(ctx)
-                            "wifi" -> WifiBody(ctx, tile.detail)
-                            "flashlight" -> TorchBody(ctx, active) { spec.onToggle(); activeOverride = !active }
-                            else -> GenericBody(tile, active) { spec.onToggle(); if (!tile.stateless) activeOverride = !active else state.close() }
-                        }
-                        Box(Modifier.weight(1f))
-                        Text(
-                            if (tile.id == "bt") "Pengaturan lainnya" else "Pengaturan lanjutan",
-                            color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                            modifier = Modifier.fillMaxWidth()
-                                .glass(IosShape(20.dp), G.fillDeep, GlassProfile.Button)
-                                .clickable(remember { MutableInteractionSource() }, null) { spec.onSystem(); state.close() }
-                                .padding(vertical = 13.dp),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        )
                     }
                 }
             }
@@ -519,27 +535,38 @@ private suspend fun shellScanWifi(): List<Pair<String, String>> {
         .filter { it.first.isNotBlank() }.distinctBy { it.first }.toList()
 }
 
+/** Senter ala iOS: ikon dan satu kapsul tegak. Digeser sampai bawah berarti mati. */
 @Composable
-private fun TorchBody(ctx: Context, on: Boolean, onToggle: () -> Unit) {
+private fun ColumnScope.TorchBody(ctx: Context, on: Boolean) {
     val maxLevel = remember { torchMaxLevel(ctx) }
-    var level by remember { mutableFloatStateOf(1f) }
-    Box(
-        Modifier.fillMaxWidth()
-            .glass(IosShape(22.dp), if (on) Color.White.copy(alpha = 0.24f) else G.fillDeep, GlassProfile.Button)
-            .clickable(remember { MutableInteractionSource() }, null, onClick = onToggle)
-            .padding(vertical = 18.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(if (on) "Senter: nyala" else "Senter: mati", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    var level by remember { mutableFloatStateOf(if (on) 1f else 0f) }
+    val set = { v: Float ->
+        // HP tanpa pengatur terang: kapsul hanya penuh (nyala) atau kosong (mati).
+        level = if (maxLevel > 1) v else if (v > 0.5f) 1f else 0f
+        setTorch(ctx, level, maxLevel)
     }
-    if (maxLevel > 1) {
-        Text("Terang senter", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
-        Slider(
-            value = level,
-            onValueChange = { level = it; setTorchLevel(ctx, (it * maxLevel).toInt().coerceIn(1, maxLevel)) },
-            valueRange = 0.05f..1f,
-        )
-    }
+    Icon(IosIcons.Flashlight, null, tint = Color.White, modifier = Modifier.align(Alignment.CenterHorizontally).size(36.dp))
+    VerticalSlider(
+        value = level,
+        onValueChange = set,
+        icon = IosIcons.Flashlight,
+        iconTint = Color.Transparent,
+        onIconClick = { set(if (level > 0f) 0f else 1f) },
+        steps = if (maxLevel > 1) maxLevel else 1,
+        modifier = Modifier.align(Alignment.CenterHorizontally).width(120.dp).weight(1f)
+            .glass(IosShape(50), G.fill, GlassProfile.Button).glassShine(IosShape(50), 1f),
+        fillColor = Color.White.copy(alpha = 0.9f), idleTint = Color.Transparent,
+        heightU = 230f,
+    )
+}
+
+private fun setTorch(ctx: Context, value: Float, maxLevel: Int) {
+    try {
+        val (cm, id) = torchCamera(ctx) ?: return
+        if (value <= 0f) cm.setTorchMode(id, false)
+        else if (Build.VERSION.SDK_INT >= 33 && maxLevel > 1) cm.turnOnTorchWithStrengthLevel(id, (value * maxLevel).roundToInt().coerceIn(1, maxLevel))
+        else cm.setTorchMode(id, true)
+    } catch (_: Throwable) { }
 }
 
 internal fun tileDescription(tile: TileUi): String = when (tile.id) {
@@ -583,12 +610,6 @@ private fun torchMaxLevel(ctx: Context): Int = try {
     if (Build.VERSION.SDK_INT < 33) 1
     else torchCamera(ctx)?.let { (cm, id) -> cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1 } ?: 1
 } catch (_: Throwable) { 1 }
-
-private fun setTorchLevel(ctx: Context, level: Int) {
-    try {
-        if (Build.VERSION.SDK_INT >= 33) torchCamera(ctx)?.let { (cm, id) -> cm.turnOnTorchWithStrengthLevel(id, level) }
-    } catch (_: Throwable) { }
-}
 
 @Composable
 private fun RadioMenu(state: TileZoomState, origin: Rect, spec: TileZoomSpec, tile: TileUi) {
@@ -650,8 +671,8 @@ private fun RadioMenu(state: TileZoomState, origin: Rect, spec: TileZoomSpec, ti
                     clip = true
                     alpha = if (p > 0.001f) 1f else 0f
                 }
-                .background(Color(0x59808088))
-                .ccRim(IosShape(28.dp))
+                .glass(IosShape(28.dp), G.fill, GlassProfile.Button)
+                .glassShine(IosShape(28.dp), 1f)
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
             Column(

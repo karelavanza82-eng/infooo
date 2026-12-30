@@ -45,6 +45,11 @@ import com.hoisly.launcher.ui.theme.Tokens
 /** Real app images and the real folder grid, scaled down without changing icon raster sizes. */
 @Composable
 internal fun FolderPreview(apps: List<AppInfo>, settings: SettingsState): Unit {
+    // Pratinjau mengikuti pilihan warna teks (otomatis/putih/hitam), bukan paksaan hitam layar setelan.
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.hoisly.launcher.ui.theme.LocalBlackText provides false,
+        androidx.compose.material3.LocalContentColor provides androidx.compose.ui.graphics.Color.White,
+    ) {
     val appearance = settings.folders
     val metrics = rememberAreaMetrics(settings, IconArea.Folder)
     val title = stringResource(R.string.folder_default_name)
@@ -99,5 +104,6 @@ internal fun FolderPreview(apps: List<AppInfo>, settings: SettingsState): Unit {
                 }
             }
         }
+    }
     }
 }

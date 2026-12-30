@@ -47,7 +47,7 @@ object SharedSetupStart { @Volatile var pendingCode: String? = null }
  */
 @Composable
 fun ShareSetupSheet(summary: ShareSetup.Summary, onCopy: () -> Unit, onShare: () -> Unit, onDone: () -> Unit) = CompactDialogText {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val text = if (dark) IOSDarkText else IOSLightText
     val sub = if (dark) IOSDarkTextSecondary else IOSLightTextSecondary
     var shown by remember { mutableStateOf(false) }

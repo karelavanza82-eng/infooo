@@ -87,7 +87,7 @@ object IosEmojiStart { @Volatile var pending = false }
 @Composable
 private fun IOSSettingsScreenContent(prefs: KeyboardPreferences, onAutoUpdateChanged: (Boolean) -> Unit, onLanguage: (String) -> Unit) {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val scrollState = rememberScrollState()
 
     // State bindings
@@ -1797,7 +1797,7 @@ private fun keyboardState(context: Context): Pair<Boolean, Boolean> {
 @Composable
 private fun KeyboardStatusCard() {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
+    val dark = false
     var state by remember { mutableStateOf(keyboardState(context)) }
     // Only while the screen is showing (no polling in the background).
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle

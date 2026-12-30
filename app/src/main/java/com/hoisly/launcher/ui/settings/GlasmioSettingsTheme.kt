@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.settings
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -23,6 +24,19 @@ fun GlasmioSettingsTheme(content: @Composable () -> Unit) {
         // Light scrolling + reduceTransparency: every pane, card and the back button is solid, nothing shows the wallpaper or the text behind it.
         val appearance = LocalGlassAppearance.current
         val light = remember(appearance) { appearance.copy(lightScroll = true, reduceTransparency = true) }
-        CompositionLocalProvider(LocalGlassAppearance provides light, content = content)
+        androidx.compose.material3.MaterialTheme(
+            colorScheme = androidx.compose.material3.lightColorScheme(
+                primary = accent, onSurface = Color.Black, onSurfaceVariant = Color.Black, onBackground = Color.Black,
+                surface = Color.White, surfaceContainerHigh = Color.White, background = Color(0xFFF2F2F7),
+            ),
+            typography = androidx.compose.material3.MaterialTheme.typography,
+        ) {
+            CompositionLocalProvider(
+                LocalGlassAppearance provides light,
+                androidx.compose.material3.LocalContentColor provides Color.Black,
+                com.hoisly.launcher.ui.theme.LocalBlackText provides true,
+                content = content,
+            )
+        }
     }
 }

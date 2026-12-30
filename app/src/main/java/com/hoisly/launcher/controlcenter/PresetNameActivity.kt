@@ -96,18 +96,18 @@ class PresetNameActivity : ComponentActivity() {
             ) {
                 Text(
                     if (renameId == null) "Simpan tampilan sekarang sebagai preset" else "Ganti nama preset",
-                    color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                 )
                 if (renameId == null) {
                     Text(
                         "Isi: layout ikon, widget, foto widget, icon pack, pengaturan, dan wallpaper.",
-                        color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp),
+                        color = Color.Black, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp),
                     )
                 }
                 BasicTextField(
                     field, { field = it },
-                    textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.White, fontSize = 17.sp),
-                    cursorBrush = SolidColor(Color.White),
+                    textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.Black, fontSize = 17.sp),
+                    cursorBrush = SolidColor(Color.Black),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submit(renameId, field.text) }),
@@ -117,7 +117,7 @@ class PresetNameActivity : ComponentActivity() {
                 )
                 Box(
                     Modifier.padding(top = 12.dp).fillMaxWidth().height(46.dp)
-                        .clip(iosCorner(23.dp)).background(Color.White)
+                        .clip(iosCorner(23.dp)).background(Color(0xFFE5E5EA))
                         .clickable { submit(renameId, field.text) },
                     contentAlignment = Alignment.Center,
                 ) {

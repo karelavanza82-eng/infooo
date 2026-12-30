@@ -1,5 +1,6 @@
 package com.akira.island.ui
 
+import com.hoisly.launcher.ui.aurora.AuroraSlider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -30,15 +31,15 @@ internal fun HsvColorPickerDialog(initial: Long, onDismiss: () -> Unit, onConfir
             Text(tr("Оттенок", "Hue"))
             Box(Modifier.background(Brush.horizontalGradient(listOf(Color.Red, Color.Yellow, Color.Green,
                 Color.Cyan, Color.Blue, Color.Magenta, Color.Red)), RoundedCornerShape(16.dp))) {
-                Slider(selection.hue, { selection = selection.copy(hue = it) }, valueRange = 0f..360f,
-                    modifier = Modifier.testTag("hsv-hue").semantics { contentDescription = tr("Оттенок", "Hue") }, colors = SliderDefaults.colors(activeTrackColor = Color.Transparent,
-                        inactiveTrackColor = Color.Transparent, thumbColor = Color.White))
+                AuroraSlider(selection.hue, { selection = selection.copy(hue = it) }, valueRange = 0f..360f,
+                    trackBrush = Brush.horizontalGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)),
+                    modifier = Modifier.testTag("hsv-hue").semantics { contentDescription = tr("Оттенок", "Hue") })
             }
             Text(tr("Насыщенность", "Saturation"))
-            Slider(selection.saturation, { selection = selection.copy(saturation = it) },
+            AuroraSlider(selection.saturation, { selection = selection.copy(saturation = it) },
                 modifier = Modifier.testTag("hsv-saturation").semantics { contentDescription = tr("Насыщенность", "Saturation") })
             Text(tr("Яркость", "Brightness"))
-            Slider(selection.value, { selection = selection.copy(value = it) }, modifier = Modifier.testTag("hsv-value")
+            AuroraSlider(selection.value, { selection = selection.copy(value = it) }, modifier = Modifier.testTag("hsv-value")
                 .semantics { contentDescription = tr("Яркость", "Brightness") })
         }
     }, confirmButton = {

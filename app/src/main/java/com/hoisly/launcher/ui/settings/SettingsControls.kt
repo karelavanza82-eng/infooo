@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.settings
 
+import com.hoisly.launcher.ui.aurora.AuroraSlider
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -102,79 +103,14 @@ fun IosSlider(
     /** Colour of the unfilled part of the track; Unspecified = the standard Hoisly track. */
     trackColor: Color = Color.Unspecified,
 ) {
-    val onChange by rememberUpdatedState(onValueChange)
-    val onFinished by rememberUpdatedState(onValueChangeFinished)
-    val onCancelled by rememberUpdatedState(onValueChangeCancelled)
-    var dragging by remember { mutableStateOf(false) }
-    val knobScale by animateFloatAsState(
-        if (dragging) ControlStyle.SLIDER_PRESSED_SCALE else 1f,
-        androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 420f),
-        label = "sliderKnob",
+    AuroraSlider(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        valueRange = valueRange,
+        onValueChangeFinished = onValueChangeFinished,
     )
-    val knob = thumbSize
-    val knobHeight = ControlStyle.SliderKnobHeight
-    val accent = if (color.isSpecified) color else LocalAccent.current.primary
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    BoxWithConstraints(
-        modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
-            .progressSemantics(value, valueRange)
-            .semantics {
-                if (enabled) setProgress { next ->
-                    onChange(next.coerceIn(valueRange))
-                    onFinished()
-                    true
-                } else disabled()
-            }
-            .pointerInput(enabled, valueRange, rtl, knob) {
-                if (!enabled) return@pointerInput
-                val knobPx = knob.toPx()
-                fun update(x: Float) {
-                    val logicalX = if (rtl) size.width - x else x
-                    val fraction = ((logicalX - knobPx / 2) / (size.width - knobPx)).coerceIn(0f, 1f)
-                    onChange(valueRange.start + fraction * (valueRange.endInclusive - valueRange.start))
-                }
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    dragging = true
-                    update(down.position.x)
-                    val completed = horizontalDrag(down.id) { change ->
-                        update(change.position.x)
-                        change.consume()
-                    }
-                    dragging = false
-                    if (completed) onFinished() else onCancelled()
-                }
-            },
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        val fraction = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
-        val travel = maxWidth - knob
-        Box(
-            Modifier
-                .padding(horizontal = knob / 2)
-                .fillMaxWidth()
-                .height(ControlStyle.SliderTrackHeight)
-                .background(if (trackColor.isSpecified) trackColor else ControlStyle.Track, CircleShape),
-        )
-        Box(
-            Modifier
-                .padding(start = knob / 2)
-                .width(travel * fraction)
-                .height(ControlStyle.SliderTrackHeight)
-                .background(accent, CircleShape),
-        )
-        Box(
-            Modifier
-                .offset(x = travel * fraction)
-                .size(width = knob, height = knobHeight)
-                .graphicsLayer { scaleX = knobScale; scaleY = knobScale }
-                .shadow(3.dp, RoundedCornerShape(50))
-                .background(Color.White, RoundedCornerShape(50)),
-        )
-    }
 }
 
 /**

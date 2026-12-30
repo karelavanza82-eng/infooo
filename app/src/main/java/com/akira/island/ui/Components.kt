@@ -1,5 +1,6 @@
 package com.akira.island.ui
 
+import com.hoisly.launcher.ui.aurora.AuroraSlider
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.blur
@@ -97,7 +98,7 @@ fun Page(
             }
             Text(
                 title,
-                color = Color.White,
+                color = Color.Black,
                 fontSize = if (onBack != null) 24.sp else 26.sp,
                 lineHeight = 29.sp,
                 fontWeight = FontWeight.Bold,
@@ -111,7 +112,7 @@ fun Page(
         if (subtitle != null) {
             Text(
                 subtitle,
-                color = Color.White.copy(alpha = 0.72f),
+                color = Color.Black,
                 fontSize = 13.sp,
                 modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -353,16 +354,12 @@ fun GroupSlider(
             Text(title, color = Ui.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text(label, color = Ui.Sub, fontSize = 15.sp)
         }
-        Slider(
+        AuroraSlider(
             value = value,
             onValueChange = onChange,
             valueRange = range,
             steps = steps,
-            colors = SliderDefaults.colors(
-                thumbColor = Ui.Primary,
-                activeTrackColor = Ui.Primary,
-                inactiveTrackColor = Ui.IconBg,
-            ),
+
         )
     }
 }
@@ -408,18 +405,14 @@ fun GroupStepSlider(
                 tick()
                 onChange((value - 1).coerceAtLeast(range.first))
             }
-            Slider(
+            AuroraSlider(
                 value = value.toFloat().coerceIn(range.first.toFloat(), range.last.toFloat()),
                 onValueChange = { v ->
                     val next = Math.round(v)
                     if (next != value) onChange(next)
                 },
                 valueRange = range.first.toFloat()..range.last.toFloat(),
-                colors = SliderDefaults.colors(
-                    thumbColor = Ui.Primary,
-                    activeTrackColor = Ui.Primary,
-                    inactiveTrackColor = Ui.IconBg,
-                ),
+
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
             )
             StepButton(Icons.Rounded.Add) {

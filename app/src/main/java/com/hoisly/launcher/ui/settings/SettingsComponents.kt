@@ -75,8 +75,8 @@ object SettingsStyle {
     val GlassCard = Color.White
     val CardStroke = Color.Black.copy(alpha = 0.10f)
     val Separator = Color.Black.copy(alpha = 0.13f)
-    val SectionLabel = Color.Black.copy(alpha = 0.72f)
-    val SecondaryText = Color.Black.copy(alpha = 0.62f)
+    val SectionLabel = Color.Black
+    val SecondaryText = Color.Black
     val Chevron = Color.Black.copy(alpha = 0.35f)
     val Pressed = Color.Black.copy(alpha = 0.10f)
     val Destructive = Tokens.Destructive

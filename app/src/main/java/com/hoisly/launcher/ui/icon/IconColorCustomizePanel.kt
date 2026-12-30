@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.icon
 
+import com.hoisly.launcher.ui.aurora.AuroraSlider
 import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.foundation.Canvas
 import com.hoisly.launcher.ui.glass.glassSurface
@@ -155,22 +156,5 @@ private fun AppearanceTile(label: String, sample: com.hoisly.launcher.data.AppIn
 
 @Composable
 private fun HueSlider(fraction: Float, thumb: Color, colors: List<Color> = List(13) { Color.hsv(it * 30f, 1f, 1f) }, onChange: (Float) -> Unit) {
-    val update by rememberUpdatedState(onChange)
-    Canvas(Modifier.fillMaxWidth().height(38.dp).pointerInput(Unit) {
-        awaitEachGesture {
-            fun move(x: Float) { val r = size.height / 2f; update(((x-r)/(size.width-r*2)).coerceIn(0f, 1f)) }
-            val down = awaitFirstDown(); down.consume(); move(down.position.x)
-            while (true) {
-                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                if (!change.pressed) break
-                change.consume(); move(change.position.x)
-            }
-        }
-    }) {
-        val r = size.height / 2f
-        drawRoundRect(Brush.horizontalGradient(colors), cornerRadius = CornerRadius(r))
-        val center = Offset(r + (size.width-r*2)*fraction.coerceIn(0f,1f), r)
-        drawCircle(thumb, r-3.dp.toPx(), center)
-        drawCircle(Color.White, r-3.dp.toPx(), center, style = Stroke(4.dp.toPx()))
-    }
+    AuroraSlider(fraction, onChange, trackBrush = Brush.horizontalGradient(colors))
 }

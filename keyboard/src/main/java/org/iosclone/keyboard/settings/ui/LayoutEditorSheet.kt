@@ -60,7 +60,7 @@ import org.iosclone.keyboard.view.IOSKeyboardView
  */
 @Composable
 fun LayoutEditorSheet(prefs: KeyboardPreferences, config: AppearanceConfig, onDone: () -> Unit) = CompactDialogText {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val context = LocalContext.current
     val text = if (dark) IOSDarkText else IOSLightText
     val sub = if (dark) IOSDarkTextSecondary else IOSLightTextSecondary
@@ -150,7 +150,7 @@ fun LayoutEditorSheet(prefs: KeyboardPreferences, config: AppearanceConfig, onDo
 /** A row of glass capsules; [selected] is filled. */
 @Composable
 private fun ChipRow(labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)

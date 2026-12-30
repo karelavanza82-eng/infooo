@@ -1,5 +1,6 @@
 package com.akira.island.island
 
+import com.hoisly.launcher.ui.aurora.AuroraSlider
 import android.content.Intent
 import android.media.AudioManager
 import android.net.Uri
@@ -50,14 +51,14 @@ fun IdleExtras(s: IslandSettings) {
                 }
             }
             Text(tr("Громкость мультимедиа", "Media volume"), color = Color.White, fontSize = 13.sp)
-            Slider(volume.coerceIn(0f, maximum.toFloat()), onValueChange = { v ->
+            AuroraSlider(volume.coerceIn(0f, maximum.toFloat()), onValueChange = { v ->
                 changingVolume = true
                 if (runCatching { audio?.setStreamVolume(AudioManager.STREAM_MUSIC, v.toInt(), 0) }.isSuccess) volume = v
             }, onValueChangeFinished = { changingVolume = false }, valueRange = 0f..maximum.toFloat())
             var brightness by remember { mutableFloatStateOf(runCatching { Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS) }.getOrDefault(128).toFloat()) }
             if (Settings.System.canWrite(context)) {
                 Text(tr("Яркость экрана", "Screen brightness"), color = Color.White, fontSize = 13.sp)
-                Slider(brightness.coerceIn(1f, 255f), onValueChange = { v ->
+                AuroraSlider(brightness.coerceIn(1f, 255f), onValueChange = { v ->
                     val ok = runCatching {
                         Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
                         Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, v.toInt())

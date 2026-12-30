@@ -1,5 +1,6 @@
 package org.iosclone.keyboard.settings.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -56,36 +57,17 @@ import org.iosclone.keyboard.i18n.tr
  */
 @Composable
 fun IOSGlassSwitch(checked: Boolean, enabled: Boolean = true, pressed: Boolean = false, modifier: Modifier = Modifier) {
-    val dark = isSystemInDarkTheme()
-    val trackOn = if (dark) Color(0xFF8E8E93) else Color(0xFF3A3A3C)
-    val trackOff = if (dark) Color(0x52787880) else Color(0x29787880)
-    val track by animateColorAsState(if (checked) trackOn else trackOff, tween(220), label = "track")
-    val thumbW by animateDpAsState(if (pressed) 36.dp else 27.dp, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "thumbW")
-    val travel by animateFloatAsState(if (checked) 1f else 0f, spring(dampingRatio = 0.62f, stiffness = 520f), label = "thumbX")
-    val glass by animateFloatAsState(if (pressed) 1f else 0f, tween(140), label = "glass")
-    val trackW = 51.dp; val trackH = 31.dp; val inset = 2.dp
-    val x = inset + (trackW - inset * 2 - thumbW) * travel
-    Box(
-        modifier.size(trackW, trackH).clip(RoundedCornerShape(50)).background(track)
-            .then(if (enabled) Modifier else Modifier.background(Color.Transparent))
-    ) {
+    // Model saklar Aurora: jalur 64x28, tombol kapsul 40x24 yang membesar saat ditekan.
+    val track by animateColorAsState(if (checked) Color(0xFF34C759) else Color(0x548E8E93), tween(300), label = "track")
+    val travel by animateFloatAsState(if (checked) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 520f), label = "thumbX")
+    val press by animateFloatAsState(if (pressed) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 700f), label = "press")
+    Box(modifier.size(64.dp, 28.dp)) {
+        Box(Modifier.size(64.dp, 28.dp).clip(RoundedCornerShape(50)).background(track))
         Box(
-            Modifier.offset(x = x, y = inset).size(thumbW, trackH - inset * 2)
-                .shadow((2.5f * (1 - glass)).dp + 1.dp, RoundedCornerShape(50), ambientColor = Color(0x33000000), spotColor = Color(0x40000000))
-                .clip(RoundedCornerShape(50))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 1f - 0.55f * glass),
-                            Color.White.copy(alpha = 1f - 0.75f * glass)
-                        )
-                    )
-                )
-                .border(
-                    (0.6f + 0.6f * glass).dp,
-                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.9f), Color.White.copy(alpha = 0.25f + 0.2f * glass))),
-                    RoundedCornerShape(50)
-                )
+            Modifier.offset(x = 2.dp + 20.dp * travel, y = 2.dp).size(40.dp, 24.dp)
+                .graphicsLayer { scaleX = 1f + 0.5f * press; scaleY = 1f + 0.5f * press }
+                .shadow(2.dp, RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 1f - 0.7f * press), RoundedCornerShape(50))
         )
     }
 }
@@ -93,7 +75,7 @@ fun IOSGlassSwitch(checked: Boolean, enabled: Boolean = true, pressed: Boolean =
 /** iOS row press: the row greys a little while held (no Material ripple). */
 @Composable
 fun Modifier.iosPressHighlight(source: MutableInteractionSource): Modifier {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val pressed by source.collectIsPressedAsState()
     val c by animateColorAsState(
         if (pressed) (if (dark) Color(0x1FFFFFFF) else Color(0x14000000)) else Color.Transparent,
@@ -115,7 +97,7 @@ data class SectionChip(val label: String, val header: String)
  */
 @Composable
 fun SectionJumpBar(chips: List<SectionChip>, jumps: SectionJumps, scroll: androidx.compose.foundation.ScrollState, modifier: Modifier = Modifier) {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val slack = with(density) { 48.dp.roundToPx() }

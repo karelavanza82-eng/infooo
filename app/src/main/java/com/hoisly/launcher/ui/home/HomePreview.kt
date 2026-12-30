@@ -76,6 +76,11 @@ fun HomePreview(
     prefs: SettingsState = LocalSettingsState.current,
     showWallpaper: Boolean = true,
 ) {
+    // Pratinjau mengikuti pilihan warna teks (otomatis/putih/hitam), bukan paksaan hitam layar setelan.
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.hoisly.launcher.ui.theme.LocalBlackText provides false,
+        androidx.compose.material3.LocalContentColor provides androidx.compose.ui.graphics.Color.White,
+    ) {
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize
     val screenWidth = with(density) { window.width.toDp() }
@@ -146,6 +151,7 @@ fun HomePreview(
                 }
             }
         }
+    }
     }
 }
 

@@ -128,5 +128,5 @@ fun WeatherSettingsScreen(onBack: () -> Unit) {
 
 @Composable
 private fun CheckMark() {
-    Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(22.dp))
+    Icon(Icons.Rounded.Check, null, tint = Color.Black, modifier = Modifier.size(22.dp))
 }

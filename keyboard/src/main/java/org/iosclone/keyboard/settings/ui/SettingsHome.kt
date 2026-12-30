@@ -95,7 +95,7 @@ fun tabOfSection(section: String): SettingsTab = when {
 
 @Composable
 fun SettingsLargeTitle(text: String) {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     Text(
         tr(text),
         fontSize = 34.sp,
@@ -108,7 +108,7 @@ fun SettingsLargeTitle(text: String) {
 /** Floating glass capsule with every category; the current one sits on a lighter pill. */
 @Composable
 fun SettingsTabBar(selected: SettingsTab, onSelect: (SettingsTab) -> Unit, modifier: Modifier = Modifier) {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val shape = RoundedCornerShape(36.dp)
     Row(
         modifier
@@ -175,7 +175,7 @@ object BannerAutoplay {
 @Composable
 fun BannerCarousel(banners: List<SettingsBanner>) {
     if (banners.isEmpty()) return
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val loops = 1000
     val start = (loops / 2) * banners.size
     val pager = rememberPagerState(initialPage = start) { banners.size * loops }

@@ -310,7 +310,7 @@ private fun ExpandHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            title, color = Color.White,
+            title, color = Color.Black,
             fontSize = if (big) 19.sp else 16.sp,
             fontWeight = if (big) FontWeight.Bold else FontWeight.SemiBold,
             modifier = Modifier.weight(1f),
@@ -318,7 +318,7 @@ private fun ExpandHeader(
         if (trailing != null) { trailing(); Spacer(Modifier.width(10.dp)) }
         Icon(
             Icons.Rounded.KeyboardArrowDown, contentDescription = null,
-            tint = Color.White.copy(alpha = .75f),
+            tint = Color.Black,
             modifier = Modifier.size(if (big) 28.dp else 24.dp).rotate(rotation),
         )
     }

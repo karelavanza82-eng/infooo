@@ -188,7 +188,7 @@ private fun FoldCard(title: String, content: @Composable ColumnScope.() -> Unit)
             Text(title, color = Color(0xFF111111), fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Icon(
                 Icons.Rounded.KeyboardArrowDown, contentDescription = null,
-                tint = Color.White.copy(alpha = .75f),
+                tint = Color.Black,
                 modifier = Modifier.size(28.dp).rotate(rotation),
             )
         }

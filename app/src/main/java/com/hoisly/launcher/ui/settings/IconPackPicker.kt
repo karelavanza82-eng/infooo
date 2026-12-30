@@ -180,7 +180,7 @@ internal fun IconPackPicker(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         CompositionLocalProvider(LocalGlassStyle provides style.copy(mode = GlassMode.Liquid)) {
             // Only a light dim: the wallpaper and the glass cards carry the look.
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.78f))) {
+            Box(Modifier.fillMaxSize().background(Color(0xFFF2F2F7))) {
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 88.dp, bottom = 48.dp),
@@ -193,7 +193,7 @@ internal fun IconPackPicker(
                             Text(
                                 if (scanning) "Mencari icon pack…"
                                 else "Belum ada icon pack yang cocok. Pasang icon pack yang punya appfilter.xml (format ADW/Nova).",
-                                color = Color.White,
+                                color = Color.Black,
                                 fontSize = 14.sp,
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                             )
@@ -219,7 +219,7 @@ internal fun IconPackPicker(
                         item {
                             Text(
                                 "Pakai ikon bawaan Hoisly",
-                                color = Color.White,
+                                color = Color.Black,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier
@@ -241,7 +241,7 @@ internal fun IconPackPicker(
                         .clickable(onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Tutup", tint = Color.White, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Rounded.Close, contentDescription = "Tutup", tint = Color.Black, modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -251,11 +251,11 @@ internal fun IconPackPicker(
 @Composable
 private fun PickerHeader() {
     Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
-        Text("Icon Pack", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold)
+        Text("Icon Pack", color = Color.Black, fontSize = 38.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(
             "Pilih tampilan ikon. Pratinjau memakai aplikasi di HP kamu.",
-            color = Color.White,
+            color = Color.Black,
             fontSize = 15.sp,
         )
     }
@@ -265,7 +265,7 @@ private fun PickerHeader() {
 private fun SectionLabel(text: String) {
     Text(
         text,
-        color = Color.White,
+        color = Color.Black,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 1.2.sp,
@@ -308,13 +308,13 @@ private fun PackCard(
                 if (badge != null) {
                     Image(badge, contentDescription = null, modifier = Modifier.size(44.dp))
                 } else {
-                    Icon(Icons.Rounded.Wallpaper, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Rounded.Wallpaper, contentDescription = null, tint = Color.Black, modifier = Modifier.size(24.dp))
                 }
             }
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(subtitle, color = Color.White, fontSize = 12.sp, maxLines = 2)
+                Text(title, color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(subtitle, color = Color.Black, fontSize = 12.sp, maxLines = 2)
             }
             if (selected) {
                 Box(
@@ -323,7 +323,7 @@ private fun PackCard(
                         .glass(CircleShape, profile = GlassProfile.SmallButton),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Check, contentDescription = "Dipilih", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Check, contentDescription = "Dipilih", tint = Color.Black, modifier = Modifier.size(18.dp))
                 }
             }
         }

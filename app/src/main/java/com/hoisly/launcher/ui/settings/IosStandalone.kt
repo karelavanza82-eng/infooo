@@ -28,7 +28,7 @@ fun IosStandalone(content: @Composable () -> Unit) {
         LocalDensity provides Density(density.density, density.fontScale * settings.settingsTextScale),
     ) {
         GlasmioSettingsTheme {
-            Box(Modifier.fillMaxSize().background(Color.Black)) { content() }
+            Box(Modifier.fillMaxSize().background(Color(0xFFF2F2F7))) { content() }
         }
     }
 }

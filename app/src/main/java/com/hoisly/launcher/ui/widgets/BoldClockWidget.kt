@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.widgets
 
+import com.hoisly.launcher.ui.aurora.AuroraSlider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -103,7 +104,7 @@ internal fun BoldClockWidget(entry: WidgetEntry) {
                     Text("Kecerahan jam", style = MaterialTheme.typography.labelMedium)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Transparan", style = MaterialTheme.typography.labelSmall)
-                        Slider(
+                        AuroraSlider(
                             value = draft,
                             onValueChange = { draft = it },
                             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),

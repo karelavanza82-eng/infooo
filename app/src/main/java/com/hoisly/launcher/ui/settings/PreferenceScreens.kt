@@ -293,13 +293,13 @@ fun AnimationSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             Text(
                 text = "Contoh animasi",
                 fontSize = 16.sp,
-                color = Color.White,
+                color = Color.Black,
                 modifier = Modifier.padding(top = 18.dp, bottom = 8.dp),
             )
             Text(
                 text = "Pratinjau bergerak memakai wallpaper dan susunan ikon Home Hoisly kamu.",
                 fontSize = 12.sp,
-                color = Color.White.copy(alpha = 0.65f),
+                color = Color.Black,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
             Text(

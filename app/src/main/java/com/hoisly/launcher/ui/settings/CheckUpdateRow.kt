@@ -101,10 +101,10 @@ fun CheckUpdateTile(modifier: Modifier = Modifier, index: Int = 0) {
         val running = d as? DownloadState.Running
         com.hoisly.launcher.ui.glass.GlassAlertDialog(
             onDismissRequest = { showDialog = false },
-            containerColor = Color(0xFF1C1C1E).copy(alpha = 0.94f),
+            containerColor = Color.White,
             shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
-            titleContentColor = Color.White,
-            textContentColor = Color.White.copy(alpha = 0.75f),
+            titleContentColor = Color.Black,
+            textContentColor = Color.Black,
             title = { Text(t("Versi ${release.version} tersedia", "Version ${release.version} is available"), fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
             text = {
                 Column(Modifier.fillMaxWidth()) {

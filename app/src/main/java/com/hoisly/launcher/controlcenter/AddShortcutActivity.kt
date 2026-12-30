@@ -119,31 +119,31 @@ private fun Content(pickRecorder: Boolean, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (pickRecorder) "Aplikasi Screen Recording" else "Tambah shortcut", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(if (pickRecorder) "Aplikasi Screen Recording" else "Tambah shortcut", color = Color.Black, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
                     if (pickRecorder) "Ikon tile selalu ikon bawaan Hiosly" else "${layout.grid.size} / ${TileLayoutStore.MAX_GRID} tile terpakai",
-                    color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp),
+                    color = Color.Black, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp),
                 )
             }
             Box(
                 Modifier.size(44.dp).glass(CircleShape, G.fill, com.hoisly.launcher.ui.glass.GlassProfile.Button).clickable(onClick = onClose),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.Close, "Tutup", tint = Color.White, modifier = Modifier.size(22.dp)) }
+            ) { Icon(Icons.Rounded.Close, "Tutup", tint = Color.Black, modifier = Modifier.size(22.dp)) }
         }
         Spacer(Modifier.height(14.dp))
         Row(
             Modifier.fillMaxWidth().glassPill().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Rounded.Search, null, tint = Color.White, modifier = Modifier.size(20.dp))
+            Icon(Icons.Rounded.Search, null, tint = Color.Black, modifier = Modifier.size(20.dp))
             Spacer(Modifier.size(10.dp))
             BasicTextField(
                 query, { query = it }, singleLine = true,
-                textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.White, fontSize = 16.sp),
-                cursorBrush = SolidColor(Color.White),
+                textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.Black, fontSize = 16.sp),
+                cursorBrush = SolidColor(Color.Black),
                 modifier = Modifier.weight(1f),
                 decorationBox = { inner ->
-                    if (query.isEmpty()) Text("Cari aplikasi", color = Color.White, fontSize = 16.sp)
+                    if (query.isEmpty()) Text("Cari aplikasi", color = Color.Black, fontSize = 16.sp)
                     inner()
                 },
             )
@@ -151,7 +151,7 @@ private fun Content(pickRecorder: Boolean, onClose: () -> Unit) {
         if (full) {
             Text(
                 "Penuh. Ketuk aplikasi yang sudah ada untuk menghapusnya dulu.",
-                color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, start = 4.dp),
+                color = Color.Black, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, start = 4.dp),
             )
         }
         if (pickRecorder) {
@@ -162,14 +162,14 @@ private fun Content(pickRecorder: Boolean, onClose: () -> Unit) {
                     .padding(horizontal = 18.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Bawaan Hoisly", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (chosen.value == null) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Text("Bawaan Hoisly", color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (chosen.value == null) Icon(Icons.Rounded.Check, null, tint = Color.Black, modifier = Modifier.size(20.dp))
             }
         }
         Spacer(Modifier.height(10.dp))
         val list = apps
         if (list == null) {
-            Text("Memuat…", color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(16.dp))
+            Text("Memuat…", color = Color.Black, fontSize = 15.sp, modifier = Modifier.padding(16.dp))
         } else {
             val shown = list.filter { query.isBlank() || it.label.contains(query, ignoreCase = true) }
             LazyColumn(
@@ -230,7 +230,7 @@ private fun AppRowItem(
             icon?.let { Image(it, null, modifier = Modifier.size(44.dp)) }
         }
         Text(
-            app.label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+            app.label, color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
         )
@@ -240,8 +240,8 @@ private fun AppRowItem(
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Pintasan", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Text("Pintasan", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = Color.Black, modifier = Modifier.size(18.dp))
             }
         }
         Box(
@@ -250,7 +250,7 @@ private fun AppRowItem(
         ) {
             Icon(
                 if (added) Icons.Rounded.Check else Icons.Rounded.Add, null,
-                tint = if (added) G.ink else Color.White, modifier = Modifier.size(20.dp),
+                tint = if (added) Color.Black else Color.Black, modifier = Modifier.size(20.dp),
             )
         }
     }
@@ -266,11 +266,11 @@ private fun ShortcutPicker(pkg: String, layout: TileLayout, full: Boolean, pickR
     val list = shortcuts
     Column(Modifier.fillMaxWidth().padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         when {
-            list == null -> Text("Memuat pintasan…", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(8.dp))
+            list == null -> Text("Memuat pintasan…", color = Color.Black, fontSize = 14.sp, modifier = Modifier.padding(8.dp))
             list.isEmpty() -> Text(
                 if (AppShortcutTile.canRead(ctx)) "Aplikasi ini tidak punya pintasan."
                 else "Pintasan aplikasi hanya bisa dibaca kalau Hoisly jadi launcher utama. Ketuk aplikasinya langsung untuk membukanya.",
-                color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(8.dp),
+                color = Color.Black, fontSize = 14.sp, modifier = Modifier.padding(8.dp),
             )
             else -> list.forEach { sc ->
                 val id = AppShortcutTile.idOf(pkg, sc.id)
@@ -299,11 +299,11 @@ private fun ShortcutPicker(pkg: String, layout: TileLayout, full: Boolean, pickR
                         icon?.let { Image(it, null, modifier = Modifier.size(36.dp)) }
                     }
                     Text(
-                        label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium,
+                        label, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Medium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                     )
-                    Icon(if (added) Icons.Rounded.Check else Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                    Icon(if (added) Icons.Rounded.Check else Icons.Rounded.Add, null, tint = Color.Black, modifier = Modifier.size(20.dp))
                 }
             }
         }

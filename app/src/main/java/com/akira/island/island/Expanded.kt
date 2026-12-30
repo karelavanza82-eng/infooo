@@ -2,6 +2,7 @@
 
 package com.akira.island.island
 
+import com.hoisly.launcher.ui.aurora.AuroraSlider
 import androidx.compose.ui.platform.testTag
 
 import android.content.Context
@@ -451,41 +452,14 @@ private fun SeekBar(
     modifier: Modifier = Modifier,
 ) {
     var drag by remember { mutableStateOf<Float?>(null) }
-    val seek by rememberUpdatedState(onSeek)
-    val dragging by remember { derivedStateOf { drag != null } }
-    val thick by animateDpAsState(if (dragging) 9.dp else 5.dp, label = "thick")
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(22.dp)
-            .pointerInput(enabled) {
-                if (!enabled) return@pointerInput
-                detectHorizontalDragGestures(
-                    onDragStart = { o -> drag = (o.x / size.width).coerceIn(0f, 1f) },
-                    onDragEnd = {
-                        drag?.let(seek)
-                        drag = null
-                    },
-                    onDragCancel = { drag = null },
-                ) { change, _ ->
-                    change.consume()
-                    drag = (change.position.x / size.width).coerceIn(0f, 1f)
-                }
-            }
-            .pointerInput(enabled) {
-                if (!enabled) return@pointerInput
-                detectTapGestures { o -> seek((o.x / size.width).coerceIn(0f, 1f)) }
-            },
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Box(Modifier.fillMaxWidth().height(thick).drawBehind {
-            val radius = CornerRadius(size.height / 2)
-            drawRoundRect(Color.White.copy(alpha = 0.2f), cornerRadius = radius)
-            val shown = (drag ?: fraction()).coerceIn(0f, 1f)
-            if (shown > 0f) drawRoundRect(if (enabled) color else color.copy(alpha = 0.6f),
-                size = Size(size.width * shown, size.height), cornerRadius = radius)
-        })
-    }
+    AuroraSlider(
+        value = (drag ?: fraction()).coerceIn(0f, 1f),
+        onValueChange = { drag = it },
+        modifier = modifier,
+        enabled = enabled,
+        onValueChangeFinished = { drag?.let(onSeek); drag = null },
+        activeColor = color,
+    )
 }
 
 /** Таймер как на iPhone: слева оранжевая «пауза» и серый крестик, справа «Таймер» и крупное время. */

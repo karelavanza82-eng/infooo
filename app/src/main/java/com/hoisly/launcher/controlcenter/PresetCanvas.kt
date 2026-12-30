@@ -280,20 +280,26 @@ internal fun ConnectivityCluster(states: Map<String, TileUi>, actions: PresetAct
     Box(
         modifier.glass(IosShape(36.u), G.fill, GlassProfile.Panel)
             // Tapping the block itself (not on a button inside it) opens the big connectivity view of the video.
-            .pointerInput(expand) { if (expand != null) detectTapGestures(onTap = { expand.show() }) },
+            .pointerInput(expand) { if (expand != null) detectTapGestures(onTap = { expand.show() }, onLongPress = { expand.show() }) },
     ) {
-        ClusterButton(states, actions, "airplane", 12f, 12f, 50f, 26f)
-        ClusterButton(states, actions, "hotspot", 75f, 12f, 50f, 26f)
-        ClusterButton(states, actions, "wifi", 12f, 75f, 50f, 29f)
-        ClusterButton(states, actions, "cell", 75f, 75f, 23f, 14f)
-        ClusterButton(states, actions, "bt", 103f, 75f, 23f, 13f)
-        ClusterButton(states, actions, "datasaver", 75f, 103f, 23f, 13f)
-        // The globe opens Android's internet panel.
-        GlassButton(
-            Modifier.offset(103.u, 103.u).size(23.u), CircleShape, G.fillDeep,
-            onClick = actions.onInternet,
-        ) {
-            Icon(Icons.Rounded.Public, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(14.u))
+        // Di dalam blok, tahan di mana saja membuka popup koneksi (menu Wi-Fi / Bluetooth ada di dalam popup itu).
+        val held = if (expand == null) actions else PresetActions(
+            onTile = actions.onTile, onLongTile = { expand.show() }, onAdd = actions.onAdd, onPower = actions.onPower, onInternet = actions.onInternet,
+        )
+        androidx.compose.runtime.CompositionLocalProvider(LocalTileZoom provides null) {
+            ClusterButton(states, held, "airplane", 12f, 12f, 50f, 26f)
+            ClusterButton(states, held, "hotspot", 75f, 12f, 50f, 26f)
+            ClusterButton(states, held, "wifi", 12f, 75f, 50f, 29f)
+            ClusterButton(states, held, "cell", 75f, 75f, 23f, 14f)
+            ClusterButton(states, held, "bt", 103f, 75f, 23f, 13f)
+            ClusterButton(states, held, "datasaver", 75f, 103f, 23f, 13f)
+            // The globe opens Android's internet panel.
+            GlassButton(
+                Modifier.offset(103.u, 103.u).size(23.u), CircleShape, G.fillDeep,
+                onClick = actions.onInternet, onLongClick = { expand?.show() },
+            ) {
+                Icon(Icons.Rounded.Public, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(14.u))
+            }
         }
     }
 }

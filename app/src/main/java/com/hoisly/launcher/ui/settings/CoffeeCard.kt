@@ -89,7 +89,7 @@ fun CoffeeCard(indo: Boolean, modifier: Modifier = Modifier) {
                 )
                 Icon(
                     Icons.Rounded.KeyboardArrowDown, contentDescription = null,
-                    tint = Color.White.copy(alpha = .75f), modifier = Modifier.size(28.dp).rotate(arrowRotation),
+                    tint = Color.Black, modifier = Modifier.size(28.dp).rotate(arrowRotation),
                 )
             }
             AnimatedVisibility(

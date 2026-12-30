@@ -38,6 +38,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -71,24 +78,44 @@ private fun vpnConnected(ctx: Context): Boolean = runCatching {
 fun ConnectivityExpandedOverlay(state: ConnectivityExpandState, states: Map<String, TileUi>, tiles: TileRepository, host: ShadeService) {
     if (!state.open) return
     val ctx = LocalContext.current
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { progress.animateTo(1f, spring(dampingRatio = 0.84f, stiffness = 400f)) }
-    val click: (String) -> Unit = { id -> tiles.byId(id)?.let { tiles.click(it, host) } }
-    val long: (String) -> Unit = { id -> tiles.byId(id)?.longClick(host) }
+    val scrim = remember { Animatable(0f) }
+    val items = remember { List(8) { Animatable(0f) } }
+    val scope = rememberCoroutineScope()
+    var closing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        launch { scrim.animateTo(1f, tween(220)) }
+        items.forEachIndexed { i, a -> launch { delay(i * 40L); a.animateTo(1f, spring(dampingRatio = 0.74f, stiffness = 320f)) } }
+    }
+    // Menutup: keluar satu per satu dari bawah, baru popup dilepas.
+    fun dismiss() {
+        if (closing) return
+        closing = true
+        scope.launch {
+            coroutineScope {
+                items.asReversed().forEachIndexed { i, a -> launch { delay(i * 22L); a.animateTo(0f, tween(160)) } }
+                launch { delay(120); scrim.animateTo(0f, tween(220)) }
+            }
+            state.close()
+        }
+    }
 
     Box(
         Modifier.fillMaxSize()
-            .graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }
-            .background(Color.Black.copy(alpha = 0.32f))
-            .pointerInput(Unit) { detectTapGestures { state.close() } },
+            .drawBehind { drawRect(Color.Black.copy(alpha = 0.55f * scrim.value)) }
+            .pointerInput(Unit) { detectTapGestures { dismiss() } },
     ) {
         ConnectivityBigColumn(
             states, tiles, host,
-            Modifier.align(Alignment.TopCenter).padding(top = 92.u).width(CC_CONTENT_W.u)
-                .graphicsLayer {
-                    val s = 0.95f + 0.05f * progress.value
-                    scaleX = s; scaleY = s
-                },
+            Modifier.align(Alignment.TopCenter).padding(top = 92.u).width(CC_CONTENT_W.u),
+            appear = { i ->
+                Modifier.graphicsLayer {
+                    val p = items[i].value
+                    alpha = (p * 1.5f).coerceIn(0f, 1f)
+                    scaleX = 0.72f + 0.28f * p
+                    scaleY = 0.72f + 0.28f * p
+                    translationY = -(1f - p) * 26.dp.toPx()
+                }
+            },
         )
     }
 }
@@ -98,7 +125,7 @@ fun ConnectivityExpandedOverlay(state: ConnectivityExpandState, states: Map<Stri
  * Bluetooth squares, then Personal Hotspot, VPN and NFC pills. Used by the connectivity PAGE and by the long-press view.
  */
 @Composable
-internal fun ConnectivityBigColumn(states: Map<String, TileUi>, tiles: TileRepository, host: ShadeService, modifier: Modifier) {
+internal fun ConnectivityBigColumn(states: Map<String, TileUi>, tiles: TileRepository, host: ShadeService, modifier: Modifier, appear: (Int) -> Modifier = { Modifier }) {
     val ctx = LocalContext.current
     val click: (String) -> Unit = { id -> tiles.byId(id)?.let { tiles.click(it, host) } }
     val long: (String) -> Unit = { id -> tiles.byId(id)?.longClick(host) }
@@ -107,21 +134,21 @@ internal fun ConnectivityBigColumn(states: Map<String, TileUi>, tiles: TileRepos
             modifier,
             verticalArrangement = Arrangement.spacedBy(12.u),
         ) {
-            states["airplane"]?.let { IosPill(it, { click("airplane") }, { long("airplane") }, Modifier.width(CC_CONTENT_W.u).height(56.u), keepBox = true) }
+            states["airplane"]?.let { IosPill(it, { click("airplane") }, { long("airplane") }, appear(0).width(CC_CONTENT_W.u).height(56.u), keepBox = true) }
             Row(horizontalArrangement = Arrangement.spacedBy(15.u)) {
-                BigConnTile(states["wifi"], "Wi-Fi", Icons.Rounded.Wifi, { click("wifi") }, { long("wifi") })
-                BigConnTile(states["quickshare"], "Quick Share", Icons.Rounded.Share, { click("quickshare") }, { long("quickshare") })
+                BigConnTile(states["wifi"], "Wi-Fi", Icons.Rounded.Wifi, { click("wifi") }, { long("wifi") }, appear(1))
+                BigConnTile(states["quickshare"], "Quick Share", Icons.Rounded.Share, { click("quickshare") }, { long("quickshare") }, appear(2))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(15.u)) {
-                BigConnTile(states["cell"], "Mobile Data", Icons.Rounded.SignalCellularAlt, { click("cell") }, { long("cell") })
-                BigConnTile(states["bt"], "Bluetooth", Icons.Rounded.Bluetooth, { click("bt") }, { long("bt") })
+                BigConnTile(states["cell"], "Mobile Data", Icons.Rounded.SignalCellularAlt, { click("cell") }, { long("cell") }, appear(3))
+                BigConnTile(states["bt"], "Bluetooth", Icons.Rounded.Bluetooth, { click("bt") }, { long("bt") }, appear(4))
             }
-            states["hotspot"]?.let { IosPill(it, { click("hotspot") }, { long("hotspot") }, Modifier.width(CC_CONTENT_W.u).height(56.u), keepBox = true) }
+            states["hotspot"]?.let { IosPill(it, { click("hotspot") }, { long("hotspot") }, appear(5).width(CC_CONTENT_W.u).height(56.u), keepBox = true) }
             val vpn = vpnConnected(ctx)
             val openVpn = { host.launch(settingsIntent(Settings.ACTION_VPN_SETTINGS)) }
-            IosPill(TileUi("vpn", "VPN", Icons.Rounded.VpnKey, vpn, detail = if (vpn) "Connected" else "Not Connected"), openVpn, openVpn, Modifier.width(CC_CONTENT_W.u).height(56.u), keepBox = true)
+            IosPill(TileUi("vpn", "VPN", Icons.Rounded.VpnKey, vpn, detail = if (vpn) "Connected" else "Not Connected"), openVpn, openVpn, appear(6).width(CC_CONTENT_W.u).height(56.u), keepBox = true)
             val nfc = states["nfc"]
-            Box(Modifier.graphicsLayer { alpha = if (nfc == null) 0.5f else 1f }) {
+            Box(appear(7).graphicsLayer { alpha = if (nfc == null) 0.5f else 1f }) {
                 IosPill(
                     nfc ?: TileUi("nfc", "NFC", Icons.Rounded.Nfc, false, detail = "Unavailable"),
                     { if (nfc != null) click("nfc") }, { if (nfc != null) long("nfc") }, Modifier.width(CC_CONTENT_W.u).height(56.u), keepBox = true,
@@ -133,11 +160,11 @@ internal fun ConnectivityBigColumn(states: Map<String, TileUi>, tiles: TileRepos
 
 /** 138 x 120 square of the expanded view: round badge top-left, name and state bottom-left. Only the badge is coloured when on. */
 @Composable
-private fun BigConnTile(ui: TileUi?, fallbackLabel: String, fallbackIcon: ImageVector, onClick: () -> Unit, onLong: () -> Unit) {
+private fun BigConnTile(ui: TileUi?, fallbackLabel: String, fallbackIcon: ImageVector, onClick: () -> Unit, onLong: () -> Unit, modifier: Modifier = Modifier) {
     val on = ui != null && ui.active && !ui.stateless
     val ink = Color.White
     GlassButton(
-        Modifier.width(138.u).height(120.u), IosShape(30.u), G.fill, onClick, onLong,
+        modifier.width(138.u).height(120.u), IosShape(30.u), G.fill, onClick, onLong,
         zoom = ui?.let { TileZoomSpec(it, onClick, onLong) },
     ) {
         Box(Modifier.fillMaxSize().padding(14.u)) {

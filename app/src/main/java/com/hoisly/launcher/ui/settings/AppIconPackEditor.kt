@@ -94,7 +94,7 @@ fun AppIconPackEditor(app: AppInfo, onReset: (() -> Unit)?, onDismiss: () -> Uni
 
     Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         CompositionLocalProvider(LocalGlassStyle provides style.copy(mode = GlassMode.Liquid)) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.78f))) {
+            Box(Modifier.fillMaxSize().background(Color(0xFFF2F2F7))) {
                 val pack = chosen
                 if (pack == null) {
                     LazyColumn(
@@ -104,11 +104,11 @@ fun AppIconPackEditor(app: AppInfo, onReset: (() -> Unit)?, onDismiss: () -> Uni
                     ) {
                         item {
                             Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
-                                Text("Edit icon pack", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                                Text("Edit icon pack", color = Color.Black, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(6.dp))
                                 Text(
                                     "Pilih icon pack yang terpasang di HP, lalu pilih ikon untuk ${app.label}.",
-                                    color = Color.White, fontSize = 15.sp,
+                                    color = Color.Black, fontSize = 15.sp,
                                 )
                             }
                         }
@@ -116,7 +116,7 @@ fun AppIconPackEditor(app: AppInfo, onReset: (() -> Unit)?, onDismiss: () -> Uni
                             item {
                                 Text(
                                     if (scanning) "Mencari icon pack…" else "Belum ada icon pack yang terpasang di HP ini.",
-                                    color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(4.dp),
+                                    color = Color.Black, fontSize = 14.sp, modifier = Modifier.padding(4.dp),
                                 )
                             }
                         }
@@ -137,14 +137,14 @@ fun AppIconPackEditor(app: AppInfo, onReset: (() -> Unit)?, onDismiss: () -> Uni
                                 item.icon?.let { Image(it, null, Modifier.size(48.dp)) } ?: Spacer(Modifier.size(48.dp))
                                 Spacer(Modifier.size(14.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(item.label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Text(item.label, color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                     Text(
                                         when (count) {
                                             null -> "Membaca ikon…"
                                             0 -> "Tidak terbaca"
                                             else -> "$count ikon"
                                         },
-                                        color = Color.White, fontSize = 12.sp,
+                                        color = Color.Black, fontSize = 12.sp,
                                     )
                                 }
                             }
@@ -153,7 +153,7 @@ fun AppIconPackEditor(app: AppInfo, onReset: (() -> Unit)?, onDismiss: () -> Uni
                             item {
                                 Text(
                                     "Kembalikan ikon asli",
-                                    color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                    color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier
                                         .padding(top = 8.dp)
                                         .glass(RoundedCornerShape(50), profile = GlassProfile.Button)
@@ -182,19 +182,19 @@ fun AppIconPackEditor(app: AppInfo, onReset: (() -> Unit)?, onDismiss: () -> Uni
                     ) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
-                                Text(pack.label, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(pack.label, color = Color.Black, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                 Spacer(Modifier.height(4.dp))
-                                Text("Ketuk ikon untuk dipakai di ${app.label}", color = Color.White, fontSize = 14.sp)
+                                Text("Ketuk ikon untuk dipakai di ${app.label}", color = Color.Black, fontSize = 14.sp)
                                 Spacer(Modifier.height(12.dp))
                                 Box(
                                     Modifier.fillMaxWidth().glass(RoundedCornerShape(50), profile = GlassProfile.Button)
                                         .padding(horizontal = 18.dp, vertical = 12.dp),
                                 ) {
-                                    if (query.isEmpty()) Text("Cari ikon…", color = Color.White.copy(alpha = 0.6f), fontSize = 15.sp)
+                                    if (query.isEmpty()) Text("Cari ikon…", color = Color.Black, fontSize = 15.sp)
                                     BasicTextField(
                                         value = query, onValueChange = { query = it }, singleLine = true,
-                                        textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.White, fontSize = 15.sp),
-                                        cursorBrush = SolidColor(Color.White),
+                                        textStyle = TextStyle(fontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.SfUi, color = Color.Black, fontSize = 15.sp),
+                                        cursorBrush = SolidColor(Color.Black),
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
@@ -202,7 +202,7 @@ fun AppIconPackEditor(app: AppInfo, onReset: (() -> Unit)?, onDismiss: () -> Uni
                         }
                         if (names == null) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
-                                Text("Membaca ikon…", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(4.dp))
+                                Text("Membaca ikon…", color = Color.Black, fontSize = 14.sp, modifier = Modifier.padding(4.dp))
                             }
                         }
                         items(shown, key = { it }) { name ->
@@ -242,7 +242,7 @@ private fun PackIconCell(pack: String, name: String, isSuggested: Boolean, onCli
         }
         Text(
             if (isSuggested) "★ $name" else name,
-            color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = Color.Black, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
         )
     }

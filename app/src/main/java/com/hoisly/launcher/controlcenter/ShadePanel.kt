@@ -626,40 +626,22 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         )
                     }
                 }
-                // Long-press on any tile: it zooms into its own glass panel (above the pages, below nothing).
-                // Popup tidak boleh membiaskan gambar apa pun: screenshot lama bisa berisi tombol CC (tampak tembus).
-                CompositionLocalProvider(
-                    LocalCcNative provides true,
-                    // Tombol di dalam popup juga tidak memakai potret latar (penyebab tampak tembus & meleyot).
-                    LocalCcVitro provides null,
-                    LocalCcLiquidBackdrop provides null,
-                ) { TileZoomOverlay(tileZoom) }
-                LaunchedEffect(closed) { if (closed) { tileZoom.close(); CcCustom.editing = false } }
                 if (!closed) CcLightSensor()
-                // The <> of the Focus pill: the list of saved presets (looks), above the pages.
-                CompositionLocalProvider(
-                    LocalCcNative provides true,
-                    LocalCcVitro provides null,
-                    LocalCcLiquidBackdrop provides null,
-                ) {
-                    FocusPresetOverlay(
-                        focusPresets, states["dnd"],
-                        onDnd = { tiles.byId("dnd")?.let { tiles.click(it, host) } },
-                        host = host,
-                    )
-                }
+                // Semua popup mewarisi material tombol CC (kaca atau frosted), tanpa override.
+                FocusPresetOverlay(
+                    focusPresets, states["dnd"],
+                    onDnd = { tiles.byId("dnd")?.let { tiles.click(it, host) } },
+                    host = host,
+                )
                 LaunchedEffect(closed) { if (closed) focusPresets.close() }
-                // Long-press on the connectivity block: the big Airplane / Wi-Fi / Quick Share / Mobile Data / Bluetooth view.
-                // Popup tidak membiaskan potret layar: potret lama berisi tile CC (tampak tembus dan meleyot).
-                CompositionLocalProvider(LocalCcNative provides true, LocalCcVitro provides null, LocalCcLiquidBackdrop provides null) {
-                    ConnectivityExpandedOverlay(connExpand, states, tiles, host)
-                }
+                ConnectivityExpandedOverlay(connExpand, states, tiles, host)
                 LaunchedEffect(closed) { if (closed) connExpand.close() }
                 CcAddShortcutOverlay(tiles)
                 LaunchedEffect(closed) { if (closed) CcAddMenu.close() }
-                CompositionLocalProvider(LocalCcNative provides true, LocalCcVitro provides null, LocalCcLiquidBackdrop provides null) {
-                    LocationPrivacyOverlay(host)
-                }
+                LocationPrivacyOverlay(host)
+                // Zoom tahan-lama paling atas, supaya juga muncul di atas popup koneksi.
+                TileZoomOverlay(tileZoom)
+                LaunchedEffect(closed) { if (closed) { tileZoom.close(); CcCustom.editing = false } }
                 LaunchedEffect(closed) { if (closed) LocationPill.open = false }
             }
         }

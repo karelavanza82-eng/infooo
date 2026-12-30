@@ -225,7 +225,7 @@ fun SizeExtrasSection(prefs: KeyboardPreferences) {
 @Composable
 fun ColorEditorSheet(prefs: KeyboardPreferences, config: AppearanceConfig, onChange: (AppearanceConfig) -> Unit, onDone: () -> Unit) = CompactDialogText {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
+    val dark = false
     var editDark by remember { mutableStateOf(dark) }
     var cfg by remember { mutableStateOf(config) }
     var editing by remember { mutableStateOf<ThemeElements.Element?>(null) }
@@ -329,7 +329,7 @@ fun parseHexColor(s: String): Int? {
 /** Hue, saturation, brightness and transparency sliders plus a hex field. */
 @Composable
 fun ColorPickerDialog(title: String, initial: Int, onCancel: () -> Unit, onPick: (Int) -> Unit) = CompactDialogText {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(initial, it) } }
     var h by remember { mutableFloatStateOf(hsv[0]) }
     var s by remember { mutableFloatStateOf(hsv[1]) }
@@ -446,7 +446,7 @@ fun ToolbarSection(prefs: KeyboardPreferences, dialogs: SettingsDialogs) {
 /** Every tool with a check mark; the picked ones can be moved up and down. */
 @Composable
 fun ToolbarToolsSheet(current: List<String>, onDone: (List<String>) -> Unit) = CompactDialogText {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     var picked by remember { mutableStateOf(current.filter { ToolCatalog.byId(it) != null }) }
     val text = if (dark) IOSDarkText else IOSLightText
     val sub = if (dark) IOSDarkTextSecondary else IOSLightTextSecondary
@@ -605,7 +605,7 @@ private fun customPages(prefs: KeyboardPreferences): List<String> =
 @Composable
 fun CustomLayoutsSheet(prefs: KeyboardPreferences, dialogs: SettingsDialogs, onDone: () -> Unit) = CompactDialogText {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val lang = prefs.activeLanguage
     var tick by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<String?>(null) }
@@ -684,7 +684,7 @@ fun CustomLayoutsSheet(prefs: KeyboardPreferences, dialogs: SettingsDialogs, onD
 /** A text box for a layout, checked as you type. */
 @Composable
 fun LayoutTextEditor(title: String, initial: String, onCancel: () -> Unit, onSave: (String) -> Unit) = CompactDialogText {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     var value by remember { mutableStateOf(initial) }
     val problem = CustomLayouts.problem(value)
     val text = if (dark) IOSDarkText else IOSLightText

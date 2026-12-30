@@ -62,7 +62,7 @@ fun updateHighlights(notes: String, max: Int = 4): List<String> {
  */
 @Composable
 fun UpdateSheet(state: UpdateState, onUpdate: () -> Unit, onLater: () -> Unit, onOpenPermission: () -> Unit) = CompactDialogText {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val context = LocalContext.current
     val text = if (dark) IOSDarkText else IOSLightText
     val sub = if (dark) IOSDarkTextSecondary else IOSLightTextSecondary

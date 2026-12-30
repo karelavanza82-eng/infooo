@@ -62,7 +62,7 @@ internal fun UnlockAnimationSection(
     Text(
         text = stringResource(R.string.unlock_animation_title),
         fontSize = 16.sp,
-        color = Color.White,
+        color = Color.Black,
         modifier = Modifier.padding(top = 18.dp, bottom = 10.dp),
     )
     UnlockAnimationPreview(state = previewState, wallpaper = wallpaper, prefs = settings)

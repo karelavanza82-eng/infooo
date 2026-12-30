@@ -53,7 +53,7 @@ fun SetupSheet(
     onContinue: (List<Boolean>) -> Unit,
     onSkip: () -> Unit
 ) = CompactDialogText {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val text = if (dark) IOSDarkText else IOSLightText
     val sub = if (dark) IOSDarkTextSecondary else IOSLightTextSecondary
     val values = remember { choices.map { mutableStateOf(it.initial) } }

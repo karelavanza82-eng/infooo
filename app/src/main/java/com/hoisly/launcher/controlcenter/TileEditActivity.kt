@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.aurora.AuroraSlider
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import android.content.Context
 import android.content.Intent
@@ -121,11 +122,11 @@ class TileEditActivity : ComponentActivity() {
                     Box(
                         Modifier.size(44.dp).glass(CircleShape, G.fill, GlassProfile.Button).clickable { finish() },
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(22.dp)) }
-                    Text("Edit tiles", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                    ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.Black, modifier = Modifier.size(22.dp)) }
+                    Text("Edit tiles", color = Color.Black, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f).padding(start = 14.dp))
                     Text(
-                        "Reset", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        "Reset", color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.glassPill().clickable { TileLayoutStore.reset(ctx) }
                             .padding(horizontal = 16.dp, vertical = 9.dp),
                     )
@@ -134,7 +135,7 @@ class TileEditActivity : ComponentActivity() {
                         Modifier.size(44.dp).glass(CircleShape, G.fill, GlassProfile.Button)
                             .clickable { startActivity(Intent(ctx, ControlCenterSetupActivity::class.java)) },
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Rounded.Tune, "Setup", tint = Color.White, modifier = Modifier.size(22.dp)) }
+                    ) { Icon(Icons.Rounded.Tune, "Setup", tint = Color.Black, modifier = Modifier.size(22.dp)) }
                 }
 
                 val activeLayout by ControlCenterPreferences.state.collectAsState()
@@ -154,7 +155,7 @@ class TileEditActivity : ComponentActivity() {
                                 Box(
                                     mod.glassPill(Color(0x1FFFFFFF)).clickable { pickHighlight = i },
                                     contentAlignment = Alignment.Center,
-                                ) { Text("+ Pilih tile", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+                                ) { Text("+ Pilih tile", color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
                             }
                         }
                         if (slots.size == 1) Spacer(Modifier.weight(1f))
@@ -177,15 +178,13 @@ class TileEditActivity : ComponentActivity() {
                 layout.grid.forEach { id ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(ui(id)?.label ?: id, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                            Text("${((tileSizes[id] ?: 1f) * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
+                            Text(ui(id)?.label ?: id, color = Color.Black, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            Text("${((tileSizes[id] ?: 1f) * 100).toInt()}%", color = Color.Black, fontSize = 12.sp)
                         }
                         val factor = tileSizes[id] ?: 1f
-                        Slider(
+                        AuroraSlider(
                             value = factor, onValueChange = { TileLayoutStore.saveSize(ctx, id, it) }, valueRange = 0.75f..1.35f,
-                            colors = SliderDefaults.colors(
-                                thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color(0x44FFFFFF),
-                            ),
+
                         )
                     }
                 }
@@ -381,16 +380,16 @@ private fun ChoiceSheet(
                 .verticalScroll(rememberScrollState(), flingBehavior = rememberIosFling())
                 .padding(vertical = 14.dp),
         ) {
-            Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            Text(title, color = Color.Black, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             options.forEach { id ->
                 Text(
-                    label(id), color = Color.White, fontSize = 16.sp,
+                    label(id), color = Color.Black, fontSize = 16.sp,
                     modifier = Modifier.fillMaxWidth().clickable { onPick(id) }.padding(horizontal = 24.dp, vertical = 14.dp),
                 )
             }
             if (removable) {
                 Text(
-                    "Kosongkan slot", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                    "Kosongkan slot", color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.fillMaxWidth().clickable(onClick = onRemove).padding(horizontal = 24.dp, vertical = 14.dp),
                 )
             }

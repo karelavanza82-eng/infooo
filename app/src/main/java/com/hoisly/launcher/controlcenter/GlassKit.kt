@@ -91,17 +91,12 @@ fun GlassScreen(content: @Composable () -> Unit) {
         LocalGlassSource provides source,
         LocalGlassStyle provides settings.glassStyle(),
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            val bmp = source?.image
-            if (bmp != null) {
-                androidx.compose.foundation.Image(
-                    bitmap = bmp, contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                )
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)))
-            }
-            content()
+        Box(Modifier.fillMaxSize().background(Color(0xFFF2F2F7))) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.material3.LocalContentColor provides Color.Black,
+                com.hoisly.launcher.ui.theme.LocalBlackText provides true,
+                content = content,
+            )
         }
     }
 }
@@ -124,7 +119,7 @@ fun GlassCircle(tile: TileUi, size: Dp, modifier: Modifier = Modifier) {
         if (bmp != null) {
             Image(bmp, null, modifier = Modifier.size(size * 0.55f).clip(CircleShape))
         } else {
-            Icon(tileIcon(tile), null, tint = if (on) connAccent(tile.id) else Color.White, modifier = Modifier.size(size * 0.46f))
+            Icon(tileIcon(tile), null, tint = if (on) connAccent(tile.id) else Color.Black, modifier = Modifier.size(size * 0.46f))
         }
     }
 }

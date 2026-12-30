@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.ui.aurora.AuroraSlider
 import com.hoisly.launcher.ui.shape.IosShape
 import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.ui.layout.boundsInRoot
@@ -266,49 +267,14 @@ internal fun SeekBar(item: MediaItem, color: Color, modifier: Modifier, onSeek: 
     var drag by remember { mutableFloatStateOf(-1f) }
     val currentItem by rememberUpdatedState(item)
     val fraction = if (drag >= 0f) drag else if (item.duration > 0) item.positionAt(now).toFloat() / item.duration else 0f
-    val amplitude by animateFloatAsState(if (item.playing && drag < 0f) 1f else 0f, tween(300), label = "wave")
-    val phase by rememberInfiniteTransition(label = "phase").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "phase",
+    AuroraSlider(
+        value = fraction.coerceIn(0f, 1f),
+        onValueChange = { drag = it },
+        modifier = modifier,
+        enabled = canSeek,
+        onValueChangeFinished = { if (drag >= 0f) onSeek((drag * currentItem.duration).toLong()); drag = -1f },
+        activeColor = color,
     )
-
-    Canvas(
-        modifier
-            .height(28.u)
-            .then(
-                if (!canSeek) Modifier else Modifier
-                    .pointerInput(Unit) {
-                        detectTapGestures { o -> onSeek((o.x / size.width * currentItem.duration).toLong()) }
-                    }
-                    .pointerInput(Unit) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { o -> drag = (o.x / size.width).coerceIn(0f, 1f) },
-                            onDragEnd = { onSeek((drag * currentItem.duration).toLong()); drag = -1f },
-                            onDragCancel = { drag = -1f },
-                        ) { ch, _ -> ch.consume(); drag = (ch.position.x / size.width).coerceIn(0f, 1f) }
-                    },
-            ),
-    ) {
-        val w = size.width
-        val cy = size.height / 2f
-        val x = (fraction.coerceIn(0f, 1f) * w)
-        val stroke = 3.dp2px(this)
-        val wave = 3.dp2px(this) * amplitude
-        val wl = 20.dp2px(this)
-        // Remaining part: faint straight line.
-        drawLine(color.copy(alpha = 0.3f), Offset(x, cy), Offset(w, cy), strokeWidth = stroke, cap = StrokeCap.Round)
-        // Played part: a wave that travels while playing.
-        val path = Path()
-        var px = 0f
-        path.moveTo(0f, cy)
-        while (px <= x) {
-            val y = cy + wave * sin(((px / wl) - phase) * 2f * PI.toFloat())
-            path.lineTo(px, y)
-            px += 2f
-        }
-        drawPath(path, color, style = Stroke(width = stroke, cap = StrokeCap.Round))
-        // Position marker.
-        drawLine(color, Offset(x, cy - 8.dp2px(this)), Offset(x, cy + 8.dp2px(this)), strokeWidth = 4.dp2px(this), cap = StrokeCap.Round)
-    }
 }
 
 private fun Int.dp2px(d: androidx.compose.ui.unit.Density) = with(d) { this@dp2px.toFloat() * density }

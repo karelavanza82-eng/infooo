@@ -174,7 +174,7 @@ fun FocusPresetOverlay(state: FocusPresetState, dnd: TileUi?, onDnd: () -> Unit,
         menuFor?.let { target ->
             Column(
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 100.u).width(279.u)
-                    .glass(IosShape(28.u), G.fill, GlassProfile.Panel)
+                    .glass(IosShape(28.u), G.fill, GlassProfile.Button)
                     .pointerInput(Unit) { detectTapGestures { } }
                     .padding(vertical = 8.u),
             ) {

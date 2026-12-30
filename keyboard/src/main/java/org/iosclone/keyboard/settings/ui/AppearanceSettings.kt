@@ -164,7 +164,7 @@ object PreviewTick {
 
 @Composable
 fun ColorSwatches(selected: Int?, allowNone: Boolean = false, onPick: (Int?) -> Unit) {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -179,7 +179,7 @@ fun ColorSwatches(selected: Int?, allowNone: Boolean = false, onPick: (Int?) -> 
                     .size(34.dp)
                     .clip(CircleShape)
                     .background(if (dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7))
-                    .border(if (sel) 2.5.dp else 1.dp, if (sel) glassAccent(isSystemInDarkTheme()) else Color(0x33000000), CircleShape)
+                    .border(if (sel) 2.5.dp else 1.dp, if (sel) glassAccent(false) else Color(0x33000000), CircleShape)
                     .clickable { onPick(null) },
                 contentAlignment = Alignment.Center
             ) { Text("∅", fontSize = 15.sp, color = if (dark) IOSDarkTextSecondary else IOSLightTextSecondary) }
@@ -191,7 +191,7 @@ fun ColorSwatches(selected: Int?, allowNone: Boolean = false, onPick: (Int?) -> 
                     .size(34.dp)
                     .clip(CircleShape)
                     .background(Color(c))
-                    .border(if (sel) 3.dp else 1.dp, if (sel) glassAccent(isSystemInDarkTheme()) else Color(0x22000000), CircleShape)
+                    .border(if (sel) 3.dp else 1.dp, if (sel) glassAccent(false) else Color(0x22000000), CircleShape)
                     .clickable { onPick(c) }
             )
         }
@@ -200,7 +200,7 @@ fun ColorSwatches(selected: Int?, allowNone: Boolean = false, onPick: (Int?) -> 
 
 @Composable
 fun PresetPicker(selected: ThemePreset, dynamic: Pair<Int, Int> = 0 to 0, onPick: (ThemePreset) -> Unit) {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -223,11 +223,11 @@ fun PresetPicker(selected: ThemePreset, dynamic: Pair<Int, Int> = 0 to 0, onPick
                         .size(48.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(brush)
-                        .border(if (sel) 3.dp else 1.dp, if (sel) glassAccent(isSystemInDarkTheme()) else Color(0x22000000), RoundedCornerShape(14.dp))
+                        .border(if (sel) 3.dp else 1.dp, if (sel) glassAccent(false) else Color(0x22000000), RoundedCornerShape(14.dp))
                 )
                 Text(
                     p.title, fontSize = 12.sp,
-                    color = if (sel) glassAccent(isSystemInDarkTheme()) else if (dark) IOSDarkTextSecondary else IOSLightTextSecondary,
+                    color = if (sel) glassAccent(false) else if (dark) IOSDarkTextSecondary else IOSLightTextSecondary,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -288,7 +288,7 @@ fun KeyboardStyleSection(prefs: KeyboardPreferences, config: AppearanceConfig, o
 /** iOS-style list with checkmarks (several can be on) and a Done button. */
 @Composable
 fun IOSMultiSelectSheet(title: String, options: List<String>, selected: Set<Int>, onDone: (Set<Int>) -> Unit) = CompactDialogText {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     var picked by remember { mutableStateOf(selected) }
     Box(
         modifier = Modifier

@@ -61,7 +61,7 @@ fun KeyFontSheet(
     onImport: () -> Unit,
     onDone: () -> Unit
 ) = CompactDialogText {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val text = if (dark) IOSDarkText else IOSLightText
     val sub = if (dark) IOSDarkTextSecondary else IOSLightTextSecondary
     val red = if (dark) Color(0xFFFF453A) else Color(0xFFFF3B30)

@@ -68,7 +68,7 @@ import androidx.compose.ui.layout.positionInParent
 
 @Composable
 fun IOSSectionHeader(title: String) {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val textColor = if (dark) IOSDarkTextSecondary else IOSLightTextSecondary
 
     Text(
@@ -112,7 +112,7 @@ private fun dividerInset() = if (LocalRowIcons.current) 16.dp + RowIconInset els
 
 @Composable
 fun IOSGroupedCard(content: @Composable ColumnScope.() -> Unit) {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     // Liquid Glass card: frosted fill over the soft backdrop, a bright hairline edge and
     // a soft shadow, with iOS 26's rounder corners.
     val shape = RoundedCornerShape(22.dp)
@@ -137,7 +137,7 @@ fun IOSSettingsToggleRow(
     showDivider: Boolean = true,
     enabled: Boolean = true
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val primaryText = (if (dark) IOSDarkText else IOSLightText).let { if (enabled) it else it.copy(alpha = 0.38f) }
     val secondaryText = if (dark) IOSDarkTextSecondary else IOSLightTextSecondary
     val separatorColor = if (dark) IOSDarkSeparator else IOSLightSeparator
@@ -188,7 +188,7 @@ fun IOSSettingsSliderRow(
     valueDisplay: String = "${value.toInt()}%",
     showDivider: Boolean = true
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val primaryText = if (dark) IOSDarkText else IOSLightText
     val secondaryText = if (dark) IOSDarkTextSecondary else IOSLightTextSecondary
     val separatorColor = if (dark) IOSDarkSeparator else IOSLightSeparator
@@ -231,7 +231,7 @@ fun IOSSettingsActionRow(
     showChevron: Boolean = true,
     showDivider: Boolean = true
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val primaryText = if (dark) IOSDarkText else IOSLightText
     val secondaryText = if (dark) IOSDarkTextSecondary else IOSLightTextSecondary
     val separatorColor = if (dark) IOSDarkSeparator else IOSLightSeparator
@@ -350,7 +350,7 @@ private fun Modifier.noRippleClickable(onClick: () -> Unit): Modifier = this.cli
  */
 @Composable
 fun IOSActionSheet(spec: IOSActionSheetSpec, onDismiss: () -> Unit) = CompactDialogText {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val bg = if (dark) IOSSheetBackgroundDark else IOSSheetBackgroundLight
     val textColor = if (dark) IOSDarkText else IOSLightText
     val accent = glassAccent(dark)
@@ -453,7 +453,7 @@ fun IOSActionSheet(spec: IOSActionSheetSpec, onDismiss: () -> Unit) = CompactDia
 @Composable
 fun IOSAlertDialog(spec: IOSAlertSpec, onDismiss: () -> Unit) = CompactDialogText {
     var input by remember(spec) { mutableStateOf(spec.inputInitial ?: "") }
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val cardBg = if (dark) Color(0xFC2C2C2E) else Color(0xFCF2F2F2)
     val textColor = if (dark) IOSDarkText else IOSLightText
     val accent = glassAccent(dark)
@@ -609,7 +609,7 @@ internal fun Modifier.fillMaxHeight(fraction: Float, keepShort: Boolean): Modifi
  */
 @Composable
 fun GlassCapsuleButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, prominent: Boolean = false) {
-    val dark = isSystemInDarkTheme()
+    val dark = false
     val shape = RoundedCornerShape(50)
     val fill = if (prominent) (if (dark) Color(0xFFF2F2F7) else Color(0xFF1C1C1E)) else glassCapsule(dark)
     val label = if (prominent) (if (dark) Color(0xFF1C1C1E) else Color.White) else glassAccent(dark)
@@ -662,10 +662,10 @@ fun IOSSlider(
 ) {
     val span = (valueRange.endInclusive - valueRange.start).takeIf { it > 0f } ?: 1f
     val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
-    val fill = if (dark) Color(0xFFD1D1D6) else Color(0xFF3A3A3C)
+    val fill = Color(0xFF007AFF)
     val groove = if (dark) Color(0x52787880) else Color(0x29787880)
     var widthPx by remember { mutableStateOf(1f) }
-    val thumb = 26.dp
+    val thumb = 38.dp
     val density = androidx.compose.ui.platform.LocalDensity.current
     val thumbPx = with(density) { thumb.toPx() }
     fun valueAt(x: Float): Float {
@@ -686,18 +686,19 @@ fun IOSSlider(
         contentAlignment = Alignment.CenterStart
     ) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(thumb)) {
-            val h = 4.dp.toPx(); val cy = size.height / 2f
+            val h = 6.dp.toPx(); val cy = size.height / 2f
             val start = thumbPx / 2f; val end = size.width - thumbPx / 2f
             val x = start + (end - start) * fraction
             drawRoundRect(groove, topLeft = androidx.compose.ui.geometry.Offset(start, cy - h / 2), size = androidx.compose.ui.geometry.Size(end - start, h),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2))
             drawRoundRect(fill, topLeft = androidx.compose.ui.geometry.Offset(start, cy - h / 2), size = androidx.compose.ui.geometry.Size(x - start, h),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2))
-            // Thumb: soft shadow, white disc, hairline edge.
-            drawCircle(Color(0x22000000), radius = thumbPx / 2f, center = androidx.compose.ui.geometry.Offset(x, cy + 1.5.dp.toPx()))
-            drawCircle(Color.White, radius = thumbPx / 2f - 0.5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(x, cy))
-            drawCircle(Color(0x14000000), radius = thumbPx / 2f - 0.5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(x, cy),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(0.6.dp.toPx()))
+            // Tombol kapsul model Aurora (38 x 24) dengan bayangan halus.
+            val th = 24.dp.toPx()
+            val r = androidx.compose.ui.geometry.CornerRadius(th / 2)
+            val s = androidx.compose.ui.geometry.Size(thumbPx, th)
+            drawRoundRect(Color(0x26000000), androidx.compose.ui.geometry.Offset(x - thumbPx / 2f, cy - th / 2f + 2.dp.toPx()), s, r)
+            drawRoundRect(Color.White, androidx.compose.ui.geometry.Offset(x - thumbPx / 2f, cy - th / 2f), s, r)
         }
     }
 }
