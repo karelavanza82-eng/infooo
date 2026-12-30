@@ -671,4 +671,10 @@
     <string name="lock_picker_customize">Прилагоди</string>
     <string name="wallpaper_pick">Choose wallpaper</string>
     <string name="wallpaper_pick_failed">Couldn’t set the wallpaper</string>
+    <string name="volume_media">Медији</string>
+    <string name="volume_call">Позив</string>
+    <string name="volume_ring">Звоно</string>
+    <string name="volume_notification">Обавештења</string>
+    <string name="volume_alarm">Аларм</string>
+    <string name="volume_system">Систем</string>
 </resources>

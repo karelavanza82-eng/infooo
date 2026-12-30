@@ -675,4 +675,10 @@
     <string name="lock_picker_customize">Налаштувати</string>
     <string name="wallpaper_pick">Choose wallpaper</string>
     <string name="wallpaper_pick_failed">Couldn’t set the wallpaper</string>
+    <string name="volume_media">Медіа</string>
+    <string name="volume_call">Виклик</string>
+    <string name="volume_ring">Дзвінок</string>
+    <string name="volume_notification">Сповіщення</string>
+    <string name="volume_alarm">Будильник</string>
+    <string name="volume_system">Система</string>
 </resources>

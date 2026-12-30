@@ -14,12 +14,15 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.PathInterpolator
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -28,7 +31,8 @@ import kotlin.math.roundToInt
  *
  *  - A volume key press pops up a big pill; after a moment it shrinks by itself to a thin flat bar that STAYS.
  *  - Holding the key keeps changing the volume (no repeated tapping needed).
- *  - The pill (big or thin) can be dragged with a finger once it is on screen.
+ *  - The pill (big or thin) can be dragged with a finger once it is on screen. Touching alone changes nothing.
+ *  - Holding the pill still opens every volume as its own capsule ([VolumePanel]).
  *  - Portrait: vertical, left edge, exactly centred on the real screen height. Landscape: horizontal, top centre.
  *  - Every size is a share of the real screen, so it fits every phone.
  */
@@ -41,6 +45,7 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
     private var stream = AudioManager.STREAM_MUSIC
     private var heldDir = 0
     private var heldSince = 0L
+    private val panel = VolumePanel(context, wm)
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {}
@@ -55,11 +60,7 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
         val dir = if (code == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
         when (event.action) {
             KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
-                stream = when (audio.mode) {
-                    AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION -> AudioManager.STREAM_VOICE_CALL
-                    AudioManager.MODE_RINGTONE -> AudioManager.STREAM_RING
-                    else -> AudioManager.STREAM_MUSIC
-                }
+                stream = audio.contextStream()
                 step(dir, true)
                 // Holding the key keeps going: our own repeat, so it works the same on every ROM.
                 heldDir = dir
@@ -72,9 +73,9 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
         return true
     }
 
-    /** Dipakai AssistiveTouch: naik / turun volume media dengan HUD Hoisly (bukan panel bawaan). */
+    /** Dipakai AssistiveTouch: naik / turun volume sesuai situasi dengan HUD Hoisly (bukan panel bawaan). */
     fun press(dir: Int) {
-        stream = AudioManager.STREAM_MUSIC
+        stream = audio.contextStream()
         step(dir, view == null)
     }
 
@@ -93,7 +94,8 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
 
     private fun step(dir: Int, newPress: Boolean) {
         runCatching { audio.adjustStreamVolume(stream, dir, 0) }
-        show(newPress)
+        // While every capsule is open the keys just move the matching one; no second HUD on top.
+        if (panel.isOpen) panel.refresh() else show(newPress)
     }
 
     private fun currentLevel(): Float =
@@ -103,7 +105,7 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
     private fun setFromTouch(frac: Float) {
         val f = frac.coerceIn(0f, 1f)
         val max = audio.getStreamMaxVolume(stream).coerceAtLeast(1)
-        val step = (f * max).roundToInt()
+        val step = (f * max).roundToInt().coerceAtLeast(audio.getStreamMinVolume(stream))
         if (step != audio.getStreamVolume(stream)) runCatching { audio.setStreamVolume(stream, step, 0) }
         // The bar follows the finger continuously (not the 15 audio steps) so dragging is smooth, never jumpy.
         view?.setLevelDirect(f)
@@ -168,9 +170,16 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
                 else scheduleHide()
             }
             override fun onCollapsed() { expandWindow(false) }
+            override fun onLongPress() {
+                stopRepeat()
+                ui.removeCallbacksAndMessages(null)
+                dismissWindow()
+                panel.show()
+            }
             override fun onGone() { dismissWindow() }
         })
         hud.configure(g.landscape, g.thick, g.thin)
+        hud.stream = stream
         expandedWindow = true
         runCatching { wm.addView(hud, params(g, true)) }
         runCatching { displays.registerDisplayListener(displayListener, ui) }
@@ -206,6 +215,7 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
         val existing = view
         val v = ensureView()
         expandWindow(true)
+        v.stream = stream
         if (existing == null || !v.isShowing()) {
             v.setLevelDirect(currentLevel())
             v.appear()                      // first press: big pill
@@ -226,6 +236,7 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
 
     fun remove() {
         stopRepeat()
+        panel.close()
         ui.removeCallbacksAndMessages(null)
         runCatching { displays.unregisterDisplayListener(displayListener) }
         view?.let { runCatching { wm.removeView(it) } }
@@ -237,17 +248,15 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
             fun onTouchLevel(frac: Float)
             fun onTouchState(down: Boolean)
             fun onCollapsed()
+            fun onLongPress()
             fun onGone()
         }
 
         private val d = context.resources.displayMetrics.density
         private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x73787880 }
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFAFFFFFF.toInt() }
-        private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val inkStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
         private val clip = Path()
         private val rect = RectF()
-        private val speaker = Path()
         private var landscape = false
         private var thick = 0f
         private var thin = 0f
@@ -269,6 +278,28 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
         init { alpha = 0f }   // starts invisible so there is no flash before the slide-in
 
         fun isShowing() = visibleState
+
+        var stream = AudioManager.STREAM_MUSIC
+            set(value) { field = value; invalidate() }
+
+        private val slop = ViewConfiguration.get(context).scaledTouchSlop
+        private var downX = 0f
+        private var downY = 0f
+        private var anchor = 0f
+        private var startLevel = 0f
+        private var dragging = false
+        private var held = false
+        private val longPress = Runnable {
+            held = true
+            touching = false
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            host.onLongPress()
+        }
+
+        override fun onDetachedFromWindow() {
+            removeCallbacks(longPress)
+            super.onDetachedFromWindow()
+        }
 
         /** Slide in from the screen edge (left in portrait, top in landscape) + fade + a tiny scale. */
         private fun applyEnter(p: Float) {
@@ -322,7 +353,6 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
 
         fun configure(landscape: Boolean, thick: Float, thin: Float) {
             this.landscape = landscape; this.thick = thick; this.thin = thin
-            inkStroke.strokeWidth = thick * 0.045f
             if (landscape) { pivotX = width / 2f; pivotY = 0f } else { pivotX = 0f; pivotY = height / 2f }
             applyEnter(enter)
             invalidate()
@@ -354,18 +384,36 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
             }
         }
 
+        /**
+         * Touching never changes the volume by itself. A real drag moves the level relative to where it was;
+         * a finger held still opens all capsules. Raw coordinates, because the window resizes under the finger.
+         */
         override fun onTouchEvent(e: MotionEvent): Boolean {
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { touching = true; host.onTouchState(true); push(e) }
-                MotionEvent.ACTION_MOVE -> push(e)
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { touching = false; host.onTouchState(false) }
+                MotionEvent.ACTION_DOWN -> {
+                    touching = true; dragging = false; held = false
+                    downX = e.rawX; downY = e.rawY
+                    host.onTouchState(true)
+                    postDelayed(longPress, HOLD_MS)
+                }
+                MotionEvent.ACTION_MOVE -> if (!held) {
+                    val pos = if (landscape) e.rawX else -e.rawY
+                    if (!dragging && hypot(e.rawX - downX, e.rawY - downY) > slop) {
+                        dragging = true
+                        removeCallbacks(longPress)
+                        anchor = pos; startLevel = shown
+                    }
+                    if (dragging) {
+                        val length = (if (landscape) width else height).coerceAtLeast(1)
+                        host.onTouchLevel(startLevel + (pos - anchor) / length)
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    removeCallbacks(longPress)
+                    if (!held) { touching = false; host.onTouchState(false) }
+                }
             }
             return true
-        }
-
-        private fun push(e: MotionEvent) {
-            val frac = if (landscape) e.x / width.coerceAtLeast(1) else 1f - e.y / height.coerceAtLeast(1)
-            host.onTouchLevel(frac)
         }
 
         override fun onDraw(c: Canvas) {
@@ -384,31 +432,14 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
                 val cx = if (landscape) thick * 0.62f else t / 2f
                 val cy = if (landscape) t / 2f else h - thick * 0.62f
                 val covered = if (landscape) w * shown > cx + thick * 0.3f else h * shown > thick * 0.62f + thick * 0.3f
-                drawSpeaker(c, cx, cy, thick / 44f, a, if (covered) 0xFF2B2B2E.toInt() else 0xFFFFFFFF.toInt())
-            }
-        }
-
-        private fun drawSpeaker(c: Canvas, cx: Float, cy: Float, s: Float, a: Float, color: Int) {
-            val u = thick / 44f
-            ink.color = color; ink.alpha = (255 * a).toInt()
-            inkStroke.color = color; inkStroke.alpha = (255 * a).toInt()
-            speaker.reset()
-            speaker.moveTo(cx - 8 * u, cy - 3 * u); speaker.lineTo(cx - 4 * u, cy - 3 * u)
-            speaker.lineTo(cx + 1 * u, cy - 8 * u); speaker.lineTo(cx + 1 * u, cy + 8 * u)
-            speaker.lineTo(cx - 4 * u, cy + 3 * u); speaker.lineTo(cx - 8 * u, cy + 3 * u); speaker.close()
-            c.drawPath(speaker, ink)
-            if (level <= 0.001f) {
-                c.drawLine(cx + 4 * u, cy - 3 * u, cx + 9 * u, cy + 3 * u, inkStroke)
-                c.drawLine(cx + 9 * u, cy - 3 * u, cx + 4 * u, cy + 3 * u, inkStroke)
-            } else {
-                c.drawArc(RectF(cx - 3 * u, cy - 5 * u, cx + 7 * u, cy + 5 * u), -50f, 100f, false, inkStroke)
-                if (level > 0.5f) c.drawArc(RectF(cx - 6 * u, cy - 9 * u, cx + 10 * u, cy + 9 * u), -50f, 100f, false, inkStroke)
+                drawVolumeIcon(c, stream, level, cx, cy, thick / 44f, a, if (covered) 0xFF2B2B2E.toInt() else 0xFFFFFFFF.toInt())
             }
         }
     }
 
     private companion object {
         const val IDLE_MS = 2500L
+        const val HOLD_MS = 350L
         const val FIRST_REPEAT_MS = 380L
         const val REPEAT_MS = 70L
         const val MAX_HOLD_MS = 12000L

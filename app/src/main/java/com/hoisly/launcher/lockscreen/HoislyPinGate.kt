@@ -59,6 +59,8 @@ fun HoislyPinGate(
     onLeaving: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    // Liquid: isi tombol dibuat bening supaya lensanya terlihat; Frosted tetap seperti semula.
+    val keyTint = if (com.hoisly.launcher.ui.glass.LocalGlassStyle.current.mode == com.hoisly.launcher.ui.glass.GlassMode.Liquid) .08f else .20f
     val configured = remember { HoislyPinSecurity.isConfigured(context) }
     // In setup mode an existing PIN is asked first (change / reset); creating a new one starts at "Create".
     val needsOld = setup != null && configured
@@ -272,7 +274,7 @@ fun HoislyPinGate(
                                 scaleY = scaleX
                             }
                             .scale(keyScale)
-                            .wallpaperGlass(CircleShape, tint = Color.White.copy(alpha = if (pressed) .45f else .20f), border = Color.White.copy(alpha = .45f))
+                            .wallpaperGlass(CircleShape, tint = Color.White.copy(alpha = if (pressed) .45f else keyTint), border = Color.White.copy(alpha = .45f))
                             .clickable(interactionSource = interaction, indication = null, enabled = !authenticationStarted) { press(key) },
                         contentAlignment = Alignment.Center,
                     ) {

@@ -1405,6 +1405,14 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             }
             }
             if (showPinGate) {
+                // Saat PIN terbuka, lembar lockscreen masih "terangkat" sehingga sumber kaca di atas dimatikan
+                // (tombol jadi kaca datar). Keypad diberi sumber dan gayanya sendiri supaya tetap Liquid Glass.
+                val pinStyle = if (activeGlassMode == GlassMode.Liquid) lockGlassStyle.copy(
+                    edge = true,
+                    blurStrength = minOf(lockGlassStyle.blurStrength, 0.15f),
+                    refraction = maxOf(lockGlassStyle.refraction, 0.8f),
+                ) else lockGlassStyle
+                CompositionLocalProvider(LocalGlassSource provides lockGlassSource, LocalGlassStyle provides pinStyle) {
                 HoislyPinGate(
                     // Keep the PIN canvas crisp; glass controls may sample their own backdrop,
                     // but the full-screen wallpaper must not inherit the notification blur.
@@ -1415,6 +1423,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     setup = pinSetup,
                     onLeaving = { if (pinSetup == null) { pinReturning = true; pinLeaving = true; scope.launch { settle.snapTo(0f) } } },
                 )
+                }
             }
 
         }

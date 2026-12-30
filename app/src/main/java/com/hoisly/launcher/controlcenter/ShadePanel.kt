@@ -288,7 +288,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     }
     val windowBlur by ShadeBackdrop.windowBlur.collectAsState()
     // Latar dibiarkan tajam; hanya isi kaca yang diburamkan.
-    val blurredBackdrop = if (windowBlur || CcOneShot.pending) null else CcOneShot.image ?: wallpaper?.full
+    val blurredBackdrop = if (windowBlur || CcOneShot.pending) null else CcOneShot.image ?: wallpaper?.blurred
     // Kaca timbul Vitro: khusus CC, tidak mengikuti/mengubah mode kaca Hoisly. Butuh Android 13+.
     // Vitro hanya bisa membiaskan gambar milik Hoisly sendiri; dengan blur bawaan latarnya kosong (tile jadi hitam).
     val vitroOn = false // Control Center memakai Liquid Glass Hoisly
@@ -592,7 +592,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     if (!CcCustom.editing) {
                         CcTopButton(Icons.Rounded.Add, "Atur Control Center",
                             Modifier.align(Alignment.TopStart).offset(x = 25.u, y = 19.u), controller) {
-                            host.launch(Intent(ctx, TileEditActivity::class.java))
+                            CcAddMenu.open()
                         }
                         CcTopButton(Icons.Rounded.PowerSettingsNew, "Power",
                             Modifier.align(Alignment.TopEnd).offset(x = (-25).u, y = 19.u), controller) {
@@ -655,6 +655,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     ConnectivityExpandedOverlay(connExpand, states, tiles, host)
                 }
                 LaunchedEffect(closed) { if (closed) connExpand.close() }
+                CcAddShortcutOverlay(tiles)
+                LaunchedEffect(closed) { if (closed) CcAddMenu.close() }
                 CompositionLocalProvider(LocalCcNative provides true, LocalCcVitro provides null, LocalCcLiquidBackdrop provides null) {
                     LocationPrivacyOverlay(host)
                 }
@@ -932,7 +934,7 @@ private fun Modifier.panelDrag(controller: ShadeController, maxStage: Float) = p
 internal fun shadeActions(tiles: TileRepository, host: ShadeService, ctx: android.content.Context) = PresetActions(
     onTile = { id -> tiles.byId(id)?.let { tiles.click(it, host) } },
     onLongTile = { id -> tiles.byId(id)?.longClick(host) },
-    onAdd = { host.launch(Intent(ctx, TileEditActivity::class.java)) },
+    onAdd = { CcAddMenu.open() },
     onPower = { host.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_POWER_DIALOG) },
     onInternet = { host.launch(settingsIntent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)) },
 )
@@ -982,7 +984,11 @@ private fun CcTopButton(
 ) {
     Box(
         modifier.size(31.u)
-            .graphicsLayer { alpha = controller.openProgress(controller.expansion.value.coerceIn(0f, 1f)) }
+            .graphicsLayer {
+                // Tombol + "berubah" jadi gelembung: aslinya disembunyikan selama gelembung tampil.
+                val hidden = icon == Icons.Rounded.Add && CcAddMenu.bubbleVisible
+                alpha = if (hidden) 0f else controller.openProgress(controller.expansion.value.coerceIn(0f, 1f))
+            }
             .liquidPress().clip(androidx.compose.foundation.shape.CircleShape)
             .background(Color.White.copy(alpha = 0.14f))
             .clickable(onClick = onClick),

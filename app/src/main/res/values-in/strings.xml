@@ -591,4 +591,10 @@
     <string name="lock_picker_customize">Sesuaikan</string>
     <string name="wallpaper_pick">Pilih wallpaper</string>
     <string name="wallpaper_pick_failed">Gagal memasang wallpaper</string>
+    <string name="volume_media">Media</string>
+    <string name="volume_call">Telepon</string>
+    <string name="volume_ring">Dering</string>
+    <string name="volume_notification">Notifikasi</string>
+    <string name="volume_alarm">Alarm</string>
+    <string name="volume_system">Sistem</string>
 </resources>

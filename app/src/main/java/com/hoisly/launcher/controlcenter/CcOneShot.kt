@@ -178,7 +178,7 @@ object CcOneShot {
         main.post { if (my == session && image != null) glass = source }
     }
 
-    private fun blur(soft: Bitmap, strength: Float): ImageBitmap {
+    internal fun blur(soft: Bitmap, strength: Float): ImageBitmap {
         val small = Bitmap.createScaledBitmap(soft, (soft.width / 6).coerceAtLeast(1), (soft.height / 6).coerceAtLeast(1), true)
         val density = android.content.res.Resources.getSystem().displayMetrics.density
         val radius = (36f * strength.coerceIn(0f, 1f) * density / 6).toInt().coerceIn(1, 60)
