@@ -23,7 +23,7 @@ import androidx.core.content.edit
 object A11yKeeper {
     private const val PREFS = "a11y_keeper"
     private const val KEY_WANT = "want_on"
-    private const val KEY_FORCE = "force_keep"
+    private const val KEY_FORCE = "force_keep_opt_in"
     private val SERVICE = "com.akira.island.service.IslandService"
 
     fun markRunning(ctx: Context) {
@@ -31,12 +31,12 @@ object A11yKeeper {
     }
 
     /**
-     * "Paksa tetap aktif" (default ON): Hoisly puts its service back whenever the phone switches it off (clear all,
+     * "Paksa tetap aktif" (default OFF, hanya kalau pengguna menyalakannya): Hoisly puts its service back whenever the phone switches it off (clear all,
      * RAM cleaners, HiOS/ColorOS/MIUI battery managers), no matter whether onDestroy ran or not. Some phones DO run
      * onDestroy before they kill the process, so the old "onDestroy = the person turned it off" rule lost the flag.
      */
     fun forceKeep(ctx: Context): Boolean =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_FORCE, true)
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_FORCE, false)
 
     fun setForceKeep(ctx: Context, on: Boolean) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
@@ -64,7 +64,8 @@ object A11yKeeper {
      */
     fun ensure(ctx: Context) {
         val app = ctx.applicationContext
-        if (!forceKeep(app)) return
+        // Mati: hentikan juga penjaga lama yang mungkin masih berjalan lewat Shizuku.
+        if (!forceKeep(app)) { A11yWatchdog.stop(); return }
         // A person who never switched the service on has want_on=false: nothing is forced on them.
         if (!app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_WANT, false)) return
         if (!canRestore(app)) A11yWatchdog.restoreWithShizuku(app, SERVICE)

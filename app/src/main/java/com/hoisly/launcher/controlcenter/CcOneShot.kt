@@ -91,6 +91,15 @@ object CcOneShot {
     fun begin(service: AccessibilityService, strength: Float) {
         // Frame yang baru diambil saat jari menyentuh dipakai lagi saat usapan mulai.
         if (pending || (active && android.os.SystemClock.uptimeMillis() - startedAt < 400L)) return
+        // Saklar mati: layar tidak difoto sama sekali, latar selalu wallpaper.
+        if (!CcProjection.zeroDelay(service)) {
+            session++
+            active = false
+            pending = false
+            image = null
+            glass = null
+            return
+        }
         startedAt = android.os.SystemClock.uptimeMillis()
         timeout?.let { main.removeCallbacks(it) }
         val my = ++session
@@ -137,7 +146,7 @@ object CcOneShot {
     }
 
     // Satu frame dari sesi MediaProjection; tanpa sesi itu latar memakai wallpaper.
-    private fun shoot(service: AccessibilityService, my: Int, strength: Float) {
+    private fun shoot(service: AccessibilityService, my: Int, strength: Float, retry: Boolean = true) {
         if (my != session || !pending) return
         // Sesi siap (izin diam-diam lewat Shizuku): satu frame hampir seketika. screencap hanya cadangan.
         if (CcProjection.ready && CcProjection.capture(service) { deliver(it, my, strength) }) return
@@ -156,7 +165,10 @@ object CcOneShot {
                             else main.post { if (my == session) pending = false }
                         }
                         override fun onFailure(errorCode: Int) {
-                            main.post { if (my == session) pending = false }
+                            // Android membatasi jarak antar foto layar: coba sekali lagi sebelum jatuh ke wallpaper.
+                            if (retry && errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) {
+                                main.postDelayed({ shoot(service, my, strength, retry = false) }, 340L)
+                            } else main.post { if (my == session) pending = false }
                         }
                     })
             }.isSuccess) return

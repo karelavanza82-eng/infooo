@@ -27,6 +27,17 @@ object ShadeBlock {
         worker.execute {
             val cmd = command()
             if (cmd != sent && runBlocking { Shell.run(cmd) }) sent = cmd
+            if (block) startUninstallGuard()
+        }
+    }
+
+    /** Skrip milik shell: kalau Hoisly dihapus, tarikan panel bawaan diaktifkan lagi (selama Shizuku masih hidup). */
+    private fun startUninstallGuard() {
+        val pid = "/data/local/tmp/hoisly_shade.pid"
+        val loop = "echo \$\$ > $pid; while pm path com.hoisly.launcher >/dev/null 2>&1; do sleep 3; done; " +
+            "cmd statusbar send-disable-flag none; rm -f $pid"
+        runBlocking {
+            Shell.run("[ -f $pid ] && kill -0 \$(cat $pid) 2>/dev/null || (setsid sh -c '$loop' >/dev/null 2>&1 </dev/null &)")
         }
     }
 

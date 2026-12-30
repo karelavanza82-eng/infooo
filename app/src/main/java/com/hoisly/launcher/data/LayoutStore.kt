@@ -15,9 +15,20 @@ class LayoutStore(private val context: Context) {
     private val file = LayoutFile(File(context.filesDir, FILE_NAME))
 
     /** The saved layout, or null on first launch. */
-    fun load(): LayoutData? = file.read(legacyGrid())
+    fun load(): LayoutData? = file.read(legacyGrid())?.let(::restoreSplitApps)
 
-    fun save(layout: LayoutData): Unit = file.write(layout)
+    fun save(layout: LayoutData) {
+        file.write(layout)
+        migrations().edit().putBoolean(SPLIT_APPS_DONE, true).apply()
+    }
+
+    private fun migrations() = context.getSharedPreferences("layout_migrations", Context.MODE_PRIVATE)
+
+    /** Sekali saja: WhatsApp dan YouTube yang dulu disembunyikan oleh ikon FaceTime/TV dimunculkan lagi. */
+    private fun restoreSplitApps(data: LayoutData): LayoutData {
+        if (migrations().getBoolean(SPLIT_APPS_DONE, false)) return data
+        return data.copy(removed = data.removed.filterNotTo(mutableSetOf()) { key -> SPLIT_APPS.any { key.startsWith("$it/") } })
+    }
 
     /**
      * Grid of layouts saved before the grid was part of the layout file: four columns and the
@@ -33,7 +44,8 @@ class LayoutStore(private val context: Context) {
     fun initialLayout(apps: List<AppInfo>): LayoutData {
         val bySlot = apps.filter { it.slot != null }.associateBy { it.slot }
         fun items(slots: List<HomeSlot>) = slots.mapNotNull { bySlot[it]?.key }.map(::AppItem)
-        val claimed = HomeSlot.entries.mapNotNullTo(HashSet()) { it.installedPackage(context) }
+        // FaceTime dan TV tidak mengklaim aplikasinya: WhatsApp dan YouTube tetap punya ikon sendiri.
+        val claimed = HomeSlot.entries.filterNot { it == HomeSlot.Facetime || it == HomeSlot.Tv }.mapNotNullTo(HashSet()) { it.installedPackage(context) }
         val (covered, others) = apps.filter { it.slot == null }.partition { it.packageName in claimed }
         val page1: List<HomeItem> = DEFAULT_HOME_WIDGETS + items(HomeSlot.HOME)
         val page2: List<HomeItem> = others.sortedBy { IosIconPack.homeRank(it.packageName) }.map { AppItem(it.key) }
@@ -58,6 +70,8 @@ class LayoutStore(private val context: Context) {
 
     companion object {
         private const val FILE_NAME = "layout.json"
+        private const val SPLIT_APPS_DONE = "split_wa_youtube"
+        private val SPLIT_APPS = listOf("com.whatsapp", "com.whatsapp.w4b", "com.google.android.youtube")
 
         /** Whether a Home Screen layout was ever saved on this install. */
         fun hasSavedLayout(context: Context): Boolean = File(context.filesDir, FILE_NAME).exists()

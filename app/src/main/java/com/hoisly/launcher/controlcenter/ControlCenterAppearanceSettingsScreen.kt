@@ -54,12 +54,12 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                 var zeroDelay by remember { androidx.compose.runtime.mutableStateOf(CcProjection.zeroDelay(context)) }
                 SwitchRow(
                     title = "Mode tanpa jeda",
-                    description = "Layar direkam selama Control Center tertutup supaya blur siap saat diusap. Lebih boros baterai.",
+                    description = "Nyala: latar blur dari layar di belakang, tanpa popup rekam layar. Mati: latar selalu wallpaper.",
                     checked = zeroDelay,
                     onCheckedChange = { v -> zeroDelay = v; CcProjection.setZeroDelay(context, v) },
                 )
             }
-            SectionFooter("Blur digambar langsung oleh Hoisly dari layar di belakang Control Center, jadi tidak perlu mengubah Opsi Pengembang atau Hemat Baterai. Atur kekuatannya di \"Kekuatan blur\" (0\u2013100%).")
+            SectionFooter("Dengan saklar menyala, blur digambar Hoisly dari layar di belakang Control Center, jadi tidak perlu mengubah Opsi Pengembang atau Hemat Baterai. Atur kekuatannya di \"Kekuatan blur\" (0\u2013100%).")
         }
         item {
             SectionHeader("Strip Control Center")

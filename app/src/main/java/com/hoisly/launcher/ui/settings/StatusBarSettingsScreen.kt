@@ -114,7 +114,7 @@ fun StatusBarSettingsScreen(onBack: () -> Unit, onOpenHideStatusBar: () -> Unit)
                 })
             }
             SectionFooter(stringResource(status))
-            SectionFooter("Paksa tetap aktif: kalau Clear all di Recent mematikan layanan Hoisly, status bar, Control Center, dan island dipulihkan otomatis dalam ±3 detik. Butuh Shizuku aktif (atau izin WRITE_SECURE_SETTINGS).")
+            SectionFooter("Paksa tetap aktif: kalau Clear all di Recent mematikan layanan Hoisly, status bar, Control Center, dan island dipulihkan otomatis dalam ±3 detik. Butuh Shizuku aktif (atau izin WRITE_SECURE_SETTINGS). Selama menyala, mematikan aksesibilitas dari Setelan HP juga akan dibatalkan; matikan saklar ini dulu.")
         }
         // Every group below is a collapsed card: tap the arrow to open it, tap again to hide it (no long scrolling).
         item { CardGap() }

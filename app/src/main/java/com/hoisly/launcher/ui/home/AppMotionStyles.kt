@@ -232,6 +232,28 @@ internal fun DrawScope.drawBitmapRounded(img: ImageBitmap, left: Float, top: Flo
     k.paint.shader = null
 }
 
+/**
+ * Gambar [img] berukuran [w] x [h] tetapi hanya setinggi [visibleH], sudut membulat, dengan lapisan hitam [wash].
+ * Memakai shader, jadi tanpa clip dan tanpa Path baru tiap frame.
+ */
+internal fun DrawScope.drawBitmapCropped(
+    img: ImageBitmap, left: Float, top: Float, w: Float, h: Float, visibleH: Float, corner: Float, alpha: Float, wash: Float,
+) {
+    if (alpha <= 0f || w < 1f || visibleH < 1f || img.width <= 0 || img.height <= 0) return
+    val nc = drawContext.canvas.nativeCanvas
+    val k = FlagshipScratch
+    val shader = k.shader(img.asAndroidBitmap())
+    k.matrix.setScale(w / img.width, h / img.height)
+    k.matrix.postTranslate(left, top)
+    shader.setLocalMatrix(k.matrix)
+    k.paint.shader = shader
+    k.paint.alpha = (alpha.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+    k.rect.set(left, top, left + w, top + visibleH)
+    nc.drawRoundRect(k.rect, corner, corner, k.paint)
+    k.paint.shader = null
+    if (wash > 0f) drawRoundRect(Color.Black.copy(alpha = wash), Offset(left, top), Size(w, visibleH), CornerRadius(corner))
+}
+
 /** Mengisi [shape] langsung dengan gambar (pengganti clip, lebih ringan untuk GPU). */
 private fun DrawScope.fillShape(img: ImageBitmap, shape: Path, left: Float, top: Float, w: Float, h: Float, alpha: Float) {
     if (alpha <= 0f || img.width <= 0 || img.height <= 0) return

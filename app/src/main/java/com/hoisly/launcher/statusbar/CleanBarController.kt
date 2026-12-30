@@ -56,7 +56,9 @@ object CleanBarController {
             }
             // A successful settings write alone is not enough: require the global policy read-back.
             prefs.edit().putBoolean("active", true).commit()
+            startUninstallGuard(context.packageName, prefs)
         } else {
+            runShell("touch $GUARD_OFF; [ -f $GUARD_PID ] && kill \$(cat $GUARD_PID) 2>/dev/null; rm -f $GUARD_PID", allowFailure = true)
             restoreOriginalSettings(prefs)
             runShell(com.hoisly.launcher.controlcenter.ShadeBlock.cleanBarCommand(false), allowFailure = true)
             runShell("cmd statusbar send-disable-flag-2 none", allowFailure = true)
@@ -64,6 +66,52 @@ object CleanBarController {
             prefs.edit().putBoolean("active", false).commit()
         }
         Unit
+    }
+
+    /** Menyalakan ulang penjaga uninstall bila status bar sedang disembunyikan. */
+    fun ensureGuard(context: Context) {
+        if (!isActive(context) || !hasPermission()) return
+        runCatching { startUninstallGuard(context.packageName, context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)) }
+    }
+
+    /** Cadangan bisa berisi sisa Hoisly lama (hapus lalu pasang lagi); jangan dipulihkan sebagai "asli". */
+    private fun originalPolicy(value: String): String = if (value.contains("immersive.status=*")) "" else value
+    private fun originalIcons(value: String): String {
+        val slots = value.split(',').filter { it.isNotBlank() }
+        return if (slots.containsAll(cleanBarSlots)) (slots - cleanBarSlots.toSet()).joinToString(",") else value
+    }
+
+    private const val GUARD = "/data/local/tmp/hoisly_clean.sh"
+    private const val GUARD_PID = "/data/local/tmp/hoisly_clean.pid"
+    private const val GUARD_OFF = "/data/local/tmp/hoisly_clean.off"
+
+    /**
+     * Skrip kecil milik shell (bukan milik Hoisly): kalau Hoisly dihapus, pengaturan sistem yang diubah
+     * dikembalikan lalu skrip selesai. Hanya hidup selama Shizuku hidup (hilang setelah HP dimulai ulang).
+     */
+    private fun startUninstallGuard(pkg: String, prefs: android.content.SharedPreferences) {
+        fun restore(table: String, key: String, existed: Boolean, value: String) =
+            if (existed) "settings put $table $key ${quote(value)}" else "settings delete $table $key"
+        val restoreLines = buildList {
+            val oldPolicy = originalPolicy(prefs.getString(BACKUP_POLICY, "").orEmpty())
+            add(restore("global", "policy_control", oldPolicy.isNotBlank(), oldPolicy))
+            blacklistTables.forEach {
+                val icons = originalIcons(prefs.getString("backup_$it", "").orEmpty())
+                add(restore(it, blacklistKey, icons.isNotBlank(), icons))
+            }
+            add("settings put global heads_up_notifications_enabled 1")
+            add("cmd statusbar send-disable-flag none")
+            add("cmd statusbar send-disable-flag-2 none")
+        }.joinToString("\n")
+        val script = "echo \$\$ > $GUARD_PID\n" +
+            "while pm path $pkg >/dev/null 2>&1; do\n  [ -f $GUARD_OFF ] && exit 0\n  sleep 3\ndone\n" +
+            "$restoreLines\nrm -f $GUARD_PID $GUARD\n"
+        runShell(
+            "rm -f $GUARD_OFF; [ -f $GUARD_PID ] && kill \$(cat $GUARD_PID) 2>/dev/null; " +
+                "cat > $GUARD <<'HOISLY_EOF'\n$script\nHOISLY_EOF\n" +
+                "(setsid sh $GUARD >/dev/null 2>&1 </dev/null &)",
+            allowFailure = true,
+        )
     }
 
     fun isActive(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("active", false)
@@ -84,12 +132,14 @@ object CleanBarController {
 
     private fun restoreOriginalSettings(prefs: android.content.SharedPreferences) {
         if (prefs.getBoolean(BACKUP_DONE, false)) {
-            if (prefs.getBoolean(BACKUP_POLICY_EXISTS, false)) {
-                runShell("settings put global policy_control ${quote(prefs.getString(BACKUP_POLICY, "").orEmpty())}", allowFailure = true)
+            val policy = originalPolicy(prefs.getString(BACKUP_POLICY, "").orEmpty())
+            if (policy.isNotBlank()) {
+                runShell("settings put global policy_control ${quote(policy)}", allowFailure = true)
             } else runShell("settings delete global policy_control", allowFailure = true)
             blacklistTables.forEach { table ->
-                if (prefs.getBoolean("backup_${table}_exists", false)) {
-                    runShell("settings put $table $blacklistKey ${quote(prefs.getString("backup_$table", "").orEmpty())}", allowFailure = true)
+                val icons = originalIcons(prefs.getString("backup_$table", "").orEmpty())
+                if (icons.isNotBlank()) {
+                    runShell("settings put $table $blacklistKey ${quote(icons)}", allowFailure = true)
                 } else runShell("settings delete $table $blacklistKey", allowFailure = true)
             }
             prefs.edit().clear().putBoolean("active", false).commit()

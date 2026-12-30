@@ -21,7 +21,9 @@ object ShizukuAutoSetup {
 
     fun start(context: Context) {
         val app = context.applicationContext
-        if (app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(DONE, false)) return
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // Build v4/v5 sempat membatalkan pengaturan otomatis; jalankan lagi sekali.
+        if (prefs.getBoolean("reverted", false)) prefs.edit().clear().apply()
         runCatching {
             Shizuku.addBinderReceivedListenerSticky { attempt(app) }
             Shizuku.addRequestPermissionResultListener { _, _ -> attempt(app) }
@@ -30,7 +32,11 @@ object ShizukuAutoSetup {
 
     private fun attempt(app: Context) {
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.getBoolean(DONE, false)) return
+        if (prefs.getBoolean(DONE, false)) {
+            // Penjaga uninstall hilang setelah HP restart: hidupkan lagi begitu Shizuku aktif.
+            IslandBus.scope.launch(Dispatchers.IO) { CleanBarController.ensureGuard(app) }
+            return
+        }
         if (!CleanBarController.hasPermission()) {
             // Shizuku shows its own Allow dialog; ask only once per process.
             if (asked.compareAndSet(false, true)) CleanBarController.requestPermission()

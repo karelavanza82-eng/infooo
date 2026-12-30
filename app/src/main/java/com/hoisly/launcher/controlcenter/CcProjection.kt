@@ -45,12 +45,13 @@ object CcProjection {
     private const val PREWARM_MS = 500L
 
     fun zeroDelay(context: Context): Boolean =
-        context.getSharedPreferences("cc_capture", Context.MODE_PRIVATE).getBoolean("zero_delay", true)
+        context.getSharedPreferences("cc_capture", Context.MODE_PRIVATE).getBoolean("blur_screen", true)
 
     fun setZeroDelay(context: Context, value: Boolean) {
-        context.getSharedPreferences("cc_capture", Context.MODE_PRIVATE).edit().putBoolean("zero_delay", value).apply()
+        context.getSharedPreferences("cc_capture", Context.MODE_PRIVATE).edit().putBoolean("blur_screen", value).apply()
         appContext = context.applicationContext
-        if (value) resume() else { detach(); CcOneShot.clearCache() }
+        // Saklar ini tidak pernah membuka sesi MediaProjection, jadi tidak ada popup berbagi layar.
+        if (!value) CcOneShot.clearCache()
     }
 
     private fun screen(context: Context) = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds

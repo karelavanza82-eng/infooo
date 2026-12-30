@@ -312,7 +312,20 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val frostedWallpaper: GlassSource? = null
     // Tile glass (frosted inside + reflection) comes from the ONE picture of the real screen taken before opening, never from the
     // wallpaper, and it is not swapped while the panel is open. No picture yet = plain see-through tiles.
-    val glassSource: GlassSource? = if (windowBlur || CcOneShot.pending) null else CcOneShot.glass
+    // Saklar mati: kaca tombol juga mengambil warna dari wallpaper, bukan dari layar di belakang.
+    val blurScreen = remember(controller.wantsOpenState.value) { CcProjection.zeroDelay(ctx) }
+    val wallpaperGlass by androidx.compose.runtime.produceState<GlassSource?>(null, wallpaper?.source, blurScreen) {
+        val source = wallpaper?.source
+        value = if (blurScreen || source == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { prepareLiquid(source, ctx.resources.displayMetrics.density) }
+            source
+        }
+    }
+    val glassSource: GlassSource? = when {
+        windowBlur || CcOneShot.pending -> null
+        !blurScreen -> wallpaperGlass
+        else -> CcOneShot.glass
+    }
 
     // Selama screenshot diambil, panel tidak digambar supaya tidak ikut terfoto.
     // Screenshot butuh waktu: setelah jadi, CC menyusul posisi jari secara halus (tidak meloncat).

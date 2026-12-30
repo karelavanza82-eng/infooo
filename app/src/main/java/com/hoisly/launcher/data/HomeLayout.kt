@@ -139,7 +139,6 @@ private fun PageWidget.toEntry(): PageWidgetEntry = when (this) {
 
 /** Names shown until the user renames the app. */
 private val DEFAULT_LABELS: Map<String, String> = mapOf(
-        "com.google.android.apps.tachyon" to "FaceTime",
         "com.google.android.calendar" to "Calendar",
         "com.samsung.android.calendar" to "Calendar",
         "com.android.calendar" to "Calendar",
