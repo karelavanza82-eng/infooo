@@ -567,3 +567,24 @@ Permintaan: kerjakan yang belum, maksimalkan yang kurang.
 - Kompilasi, tes HP, dan APK: tidak bisa di lingkungan chat (tanpa Android SDK/internet). Build lewat GitHub Actions (release).
 - Cadangan: v80 / v79.
 - Kekuatan warna jam Glass dinaikkan (0.30 + 0.12 per tingkat); pilihan warna lain di mode Glass ikut lebih pekat.
+
+## Update v82 (Hoisly-gabungan-v82.zip), 31 Des 2026
+Permintaan: pensil jam lockscreen pakai wallpaper lockscreen; glyph Tinted solid/cerah seperti Clear (Android 12 juga); garis tepi putih/hitam tegas seperti CC + slider; pratinjau.
+
+### Sudah dipasang di kode
+- Pensil warna jam membaca wallpaper LOCKSCREEN (kalau belum pilih foto lockscreen sendiri, sama dengan Home).
+- Tinted memakai mesin glyph Clear (iosTile) di atas kotak warna solid (file baru ui/icon/TintedTile.kt). Gambar bitmap biasa, tanpa Liquid Glass, jalan di Android 12.
+- Icon pack luar di mode Tinted ikut jadi glyph putih (sebelumnya warna asli pack). Mode Dark/Clear/Default tidak diubah.
+- Tepi Tinted pola CC: putih atas-bawah, hitam kiri-kanan. Pensil > slider "Sorot tepi putih" (default 85) dan "Sorot tepi hitam" (default 38) = takaran CC; bisa sampai 100, 0 = mati.
+
+### Belum / perlu dicek
+- BELUM dikompilasi, BELUM dites di HP. Build lewat GitHub Actions (release).
+- preview-v82.png = simulasi dari screenshot, bukan hasil HP. Detail ikon (Wallet, Maps, Kamera) harus dicek di HP.
+- Cadangan: v81.
+
+## Update v83 (Hoisly-gabungan-v83.zip), 31 Des 2026
+Laporan: ada ikon bug; minta default tepi putih/hitam 50% dengan terang sama seperti CC.
+- Slider tepi default 50/50. 50 = persis takaran CC, 0 = mati, 100 = penuh.
+- Gumpalan putih di preview-v82 (mis. Wallet) berasal dari cara membuat simulasi; preview-v83 diperbaiki. Kode mesin glyph tidak diubah.
+- Kalau ikon bug terjadi di HP: perlu screenshot + nama ikonnya.
+- BELUM dikompilasi/dites. Cadangan: v82 / v81.

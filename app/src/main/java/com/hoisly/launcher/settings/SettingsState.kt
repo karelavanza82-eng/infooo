@@ -137,6 +137,8 @@ data class SettingsState(
     val iconTintSaturation: Float = DEFAULT_TINT_SATURATION,
     val tintTileShade: Float = 0.5f,
     val tintGlyphLight: Int = 40,
+    val tintEdgeWhite: Int = 50,
+    val tintEdgeBlack: Int = 50,
     /** Colour adjustment of icons from an installed icon pack (hue / saturation / brightness / tint). */
     val packHue: Float = 0f,
     val packSaturation: Float = 1f,
@@ -288,6 +290,8 @@ data class SettingsState(
         iconTintSaturation = if (iconTintSaturation.isNaN()) DEFAULT_TINT_SATURATION else iconTintSaturation.coerceIn(0f, 1f),
         tintTileShade = if (tintTileShade.isNaN()) 0.5f else tintTileShade.coerceIn(0f, 1f),
         tintGlyphLight = tintGlyphLight.coerceIn(0, 100),
+        tintEdgeWhite = tintEdgeWhite.coerceIn(0, 100),
+        tintEdgeBlack = tintEdgeBlack.coerceIn(0, 100),
         dockSlots = dockSlots.coerceIn(DOCK_CAPACITY_OPTIONS.first(), DOCK_CAPACITY_OPTIONS.last()),
         homeBehavior = homeBehavior.sanitized(),
         wallpaperDim = if (wallpaperDim.isNaN()) 0f else wallpaperDim.coerceIn(0f, MAX_WALLPAPER_DIM),

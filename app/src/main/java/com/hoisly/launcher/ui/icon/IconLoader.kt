@@ -228,7 +228,7 @@ class IconLoader(
             // does not have (their own icon), and icons the user replaced one by one.
             // Icon pack lain + warna: hanya kotaknya yang diganti, logo tetap warna asli pack.
             val solid = if (pack == null) null else
-                spec.tileColor?.takeIf { it != CLEAR_TILE_COLOR && (stamp == null || spec.styleCustomIcons) }
+                spec.tileColor?.takeIf { it == DARK_TILE_COLOR && (stamp == null || spec.styleCustomIcons) }
                     ?: spec.packColor.tint.takeIf { external && spec.packColor.tintAmount > 0f }
             val solidIcon = solid?.let { color ->
                 runCatching {
@@ -249,8 +249,15 @@ class IconLoader(
                 // Shizuku: kotak asli aplikasinya sulit dipisahkan dari logo, jadi ikonnya digambar sendiri.
                 if (stamp == null && app.packageName == "moe.shizuku.privileged.api") {
                     finish(shizukuSilver(sizePx, color).also { lightGlyph(it, color, spec.glyphLight) }, spec, sizePx)
+                        .also { tintedEdge(it.asAndroidBitmap(), spec) }
                 } else if (stamp == null && color == CLEAR_TILE_COLOR && isGalleryApp(app.packageName)) {
                     clearGalleryFlower(sizePx).asImageBitmap()
+                } else if (stamp == null && color != DARK_TILE_COLOR && isGalleryApp(app.packageName)) {
+                    tintedTile(clearGalleryFlower(sizePx), color).also {
+                        lightGlyph(it, color, spec.glyphLight)
+                        tintedEdge(it, spec)
+                        maskToSquircle(it, spec.corner)
+                    }.asImageBitmap()
                 } else applyTile(result, color, spec, layered = app.packageName.contains("maps"), glyphOnly = stamp == null && variant != null, pkg = app.packageName, custom = stamp != null)
             } ?: result
             if (!mappingFailed && liveSuffixes.any(key::contains)) cache.put(key, colored)
@@ -493,11 +500,21 @@ class IconLoader(
             if (!custom && !flower && src.isMutable) solidWhite(src)
             val out = if (color == DARK_TILE_COLOR || color == CLEAR_TILE_COLOR) iosTile(src, color == CLEAR_TILE_COLOR, !custom && hasLayeredLogo(pkg),
                     petals = !custom && listOf("gallery", "photo").any { pkg.lowercase().contains(it) })
-                else colorTile(src, color, layered, glyphOnly, pixels.count { (it ushr 24) >= 90 })
+                // Tinted: glyph dibuat mesin yang sama dengan Clear, lalu ditaruh di kotak berwarna.
+                else tintedTile(if (glyphOnly) src else iosTile(src, true, !custom && hasLayeredLogo(pkg),
+                    petals = !custom && listOf("gallery", "photo").any { pkg.lowercase().contains(it) }), color)
             lightGlyph(out, color, spec.glyphLight)
+            tintedEdge(out, spec)
             maskToSquircle(out, spec.corner)
             out.asImageBitmap()
         }.getOrDefault(icon)
+
+    private fun tintedEdge(bitmap: Bitmap, spec: IconSpec) {
+        if (spec.edgeWhite <= 0 && spec.edgeBlack <= 0) return
+        val scale = (bitmap.width.toFloat() / spec.sizePx).coerceAtMost(1f)
+        val outline = iconOutline(bitmap.width.toFloat(), bitmap.height.toFloat(), spec.corner).asAndroidPath()
+        drawTintedEdge(bitmap, outline, spec.edgeWhite, spec.edgeBlack, 1.8f * resources.displayMetrics.density * scale)
+    }
 
     private fun render(drawable: Drawable, spec: IconSpec, s: Int): ImageBitmap {
         val bitmap = createBitmap(s, s)

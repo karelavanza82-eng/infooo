@@ -143,6 +143,8 @@ class LauncherSettings private constructor(context: Context) {
             putFloat(KEY_ICON_TINT_SATURATION, next.iconTintSaturation)
             putFloat("tint_tile_shade", next.tintTileShade)
             putInt("tint_glyph_light", next.tintGlyphLight)
+            putInt("tint_edge_white_v2", next.tintEdgeWhite)
+            putInt("tint_edge_black_v2", next.tintEdgeBlack)
             putFloat(KEY_PACK_HUE, next.packHue)
             putFloat(KEY_PACK_SAT, next.packSaturation)
             putFloat(KEY_PACK_BRIGHT, next.packBrightness)
@@ -388,6 +390,8 @@ class LauncherSettings private constructor(context: Context) {
         iconTintSaturation = prefs.getFloat(KEY_ICON_TINT_SATURATION, Defaults.iconTintSaturation),
         tintTileShade = prefs.getFloat("tint_tile_shade", 0.5f),
         tintGlyphLight = prefs.getInt("tint_glyph_light", 40),
+        tintEdgeWhite = prefs.getInt("tint_edge_white_v2", 50),
+        tintEdgeBlack = prefs.getInt("tint_edge_black_v2", 50),
         packHue = prefs.getFloat(KEY_PACK_HUE, Defaults.packHue),
         packSaturation = prefs.getFloat(KEY_PACK_SAT, Defaults.packSaturation),
         packBrightness = prefs.getFloat(KEY_PACK_BRIGHT, Defaults.packBrightness),

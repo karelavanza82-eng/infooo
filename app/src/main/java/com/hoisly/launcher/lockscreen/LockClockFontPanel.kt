@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.Edit
@@ -131,6 +132,8 @@ internal fun LockClockFontColorPanel(
     val stored = WidgetColors.text(colorId)
     var drag by remember { mutableFloatStateOf(0f) }
     var editColor by remember { mutableStateOf(false) }
+    // Pensil jam membaca wallpaper LOCKSCREEN, bukan Home.
+    val lockWall by rememberLockScreenWallpaper()
     val memory = remember { context.getSharedPreferences("clock_wall", android.content.Context.MODE_PRIVATE) }
     var wallBase by remember { mutableStateOf<Int?>(null) }
     var level by remember(colorId) { mutableFloatStateOf(memory.getFloat(colorId, 0.5f)) }
@@ -224,7 +227,7 @@ internal fun LockClockFontColorPanel(
                     Modifier.size(40.dp).clip(CircleShape).background(white.copy(alpha = if (editColor) 0.35f else 0.15f)).clickable {
                         editColor = !editColor
                         if (editColor) scope.launch {
-                            val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(com.hoisly.launcher.ui.icon.dominantWallpaperColor(context), it) }
+                            val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(com.hoisly.launcher.ui.icon.dominantWallpaperColor(context, lockWall?.asAndroidBitmap()), it) }
                             // Angka jam harus tetap terbaca di wallpaper gelap.
                             hsv[2] = hsv[2].coerceAtLeast(0.75f)
                             wallBase = android.graphics.Color.HSVToColor(hsv)

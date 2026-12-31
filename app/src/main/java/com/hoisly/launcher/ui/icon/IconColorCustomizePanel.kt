@@ -58,6 +58,8 @@ internal fun IconColorCustomizePanel(
     var editTint by remember { mutableStateOf(false) }
     var shade by remember { mutableFloatStateOf(settings.tintTileShade) }
     var glyph by remember { mutableFloatStateOf(settings.tintGlyphLight.toFloat()) }
+    var edgeWhite by remember { mutableFloatStateOf(settings.tintEdgeWhite.toFloat()) }
+    var edgeBlack by remember { mutableFloatStateOf(settings.tintEdgeBlack.toFloat()) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val ink = Color.White   // HOISLY-GLASS-EVERYWHERE
@@ -125,6 +127,8 @@ internal fun IconColorCustomizePanel(
             if (settings.iconAppearance == IconAppearance.Tinted && editTint) {
                 TintSlider("Kotak: gelap - cerah  ${(shade * 100).roundToInt()}%", shade, 0f..1f, { shade = it }) { onUpdate { it.copy(tintTileShade = shade) } }
                 TintSlider("Terang logo  ${glyph.roundToInt()}%", glyph, 0f..100f, { glyph = it }) { onUpdate { it.copy(tintGlyphLight = glyph.roundToInt()) } }
+                TintSlider("Sorot tepi putih  ${edgeWhite.roundToInt()}%", edgeWhite, 0f..100f, { edgeWhite = it }) { onUpdate { it.copy(tintEdgeWhite = edgeWhite.roundToInt()) } }
+                TintSlider("Sorot tepi hitam  ${edgeBlack.roundToInt()}%", edgeBlack, 0f..100f, { edgeBlack = it }) { onUpdate { it.copy(tintEdgeBlack = edgeBlack.roundToInt()) } }
             }
             if (settings.iconAppearance == IconAppearance.Tinted && !editTint) {
                 Column(

@@ -66,6 +66,9 @@ data class IconSpec(
     val tileColor: Int? = null,
     /** Terang logo mode Tinted; 40 = asli. */
     val glyphLight: Int = 40,
+    /** Kekuatan garis tepi Tinted 0..100 (putih atas-bawah, hitam kiri-kanan). */
+    val edgeWhite: Int = 0,
+    val edgeBlack: Int = 0,
 ) {
     /** Style of one icon: custom icons may opt out of Dark and Tinted. */
     fun styleFor(custom: Boolean): IconStyle = if (custom && !styleCustomIcons) IconStyle.Plain else style
@@ -73,7 +76,7 @@ data class IconSpec(
     /** Cache keys made for this spec end with one of these. */
     fun keySuffixes(): Set<String> = setOf(suffix(style), suffix(IconStyle.Plain))
 
-    internal fun suffix(style: IconStyle): String = "#$sizePx#$corner#${if (edge) "e" else ""}${style.key}${packColor.key}${tileColor?.let { "k" + Integer.toHexString(it) }.orEmpty()}${if (glyphLight != 40) "g$glyphLight" else ""}"
+    internal fun suffix(style: IconStyle): String = "#$sizePx#$corner#${if (edge) "e" else ""}${style.key}${packColor.key}${tileColor?.let { "k" + Integer.toHexString(it) }.orEmpty()}${if (glyphLight != 40) "g$glyphLight" else ""}w${edgeWhite}b$edgeBlack"
 }
 
 /**
@@ -143,7 +146,9 @@ fun SettingsState.iconSpec(baseSizePx: Int, nightMode: Boolean, wallpaper: Wallp
         else -> null
     }
     return IconSpec((baseSizePx * iconScale).roundToInt(), iconCorner, bitmapStyle, tintCustomIcons, iconEdge && tileColor != CLEAR_TILE_COLOR, packColor, tileColor,
-        if (iconAppearance.effective(nightMode) == IconAppearance.Tinted) tintGlyphLight else 40)
+        if (iconAppearance.effective(nightMode) == IconAppearance.Tinted) tintGlyphLight else 40,
+        if (iconAppearance.effective(nightMode) == IconAppearance.Tinted) tintEdgeWhite else 0,
+        if (iconAppearance.effective(nightMode) == IconAppearance.Tinted) tintEdgeBlack else 0)
 }
 
 // region Tint color

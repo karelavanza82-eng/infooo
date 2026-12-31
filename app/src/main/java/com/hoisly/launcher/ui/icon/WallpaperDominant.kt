@@ -7,8 +7,12 @@ import com.hoisly.launcher.ui.widgets.readWallpaperTint
 import androidx.compose.ui.graphics.toArgb
 
 /** Warna yang paling banyak di gambar wallpaper; piksel berwarna diberi bobot lebih daripada abu-abu. */
-internal suspend fun dominantWallpaperColor(context: Context): Int {
-    val src = runCatching { WallpaperBlur.loadPreview(context)?.asAndroidBitmap() }.getOrNull()
+internal suspend fun dominantWallpaperColor(context: Context, picture: android.graphics.Bitmap? = null): Int {
+    // [picture] = wallpaper lockscreen; tanpa itu dipakai wallpaper Home. Bitmap hardware disalin dulu agar bisa dibaca.
+    val src = runCatching {
+        (picture ?: WallpaperBlur.loadPreview(context)?.asAndroidBitmap())
+            ?.let { if (it.config == android.graphics.Bitmap.Config.HARDWARE) it.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else it }
+    }.getOrNull()
         ?: run {
             android.widget.Toast.makeText(context, "Gambar wallpaper tidak terbaca, pakai warna sistem", android.widget.Toast.LENGTH_SHORT).show()
             return systemColor(context)
