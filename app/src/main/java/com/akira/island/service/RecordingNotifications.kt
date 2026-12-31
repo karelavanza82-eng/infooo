@@ -58,6 +58,8 @@ private val saveWords = listOf("save", "сохран", "готово", "done", "
 private val playbackWords = listOf("playing", "playback", "listening", "воспроизв", "прослуш", "reproduciendo", "reproduzindo", "pemutaran")
 private val finishedWords = listOf("recording saved", "saved recording", "recording complete", "recording finished", "recording stopped",
     "saving recording", "processing recording", "запись сохраняется", "сохранение записи", "запись сохран", "запись заверш", "запись останов", "записано", "rekaman disimpan", "enregistrement terminé")
+private val screenPhrases = listOf("screen recording", "recording screen", "recording your screen", "perekaman layar",
+    "merekam layar", "rekaman layar", "запись экрана")
 private val transferWords = listOf("download", "upload", "загруз", "скачив", "unduh", "mengunggah", "télécharg")
 
 private fun String.normalized() = lowercase(Locale.ROOT).replace('ё', 'е')
@@ -92,7 +94,10 @@ internal fun classifyRecording(
     val thirdParty = isThirdPartyScreenRecorder(pkg) || screenApp && stockPrefixes.none { pkg.startsWith(it) }
     // An idle toolbar is not a recording unless a running timer or a pause button says otherwise.
     if (thirdParty && idleWords.any { it in combined } && !hasChronometer && !hasPauseAction && !hasResumeAction) return RecordingMatch()
-    val knownScreen = thirdParty || pkg in screenRecorders && (pkg != "com.android.systemui" || recordWords)
+    // Perekam bawaan merek yang nama paketnya belum terdaftar: notifikasinya sendiri sudah menyebut rekam layar.
+    val liveScreen = (ongoing || foregroundService) && !mediaNotification && screenPhrases.any { it in combined } &&
+        idleWords.none { it in combined }
+    val knownScreen = liveScreen || thirdParty || pkg in screenRecorders && (pkg != "com.android.systemui" || recordWords)
     val knownVoice = pkg in voiceRecorders
     val knownCamera = pkg in cameras
     val known = knownScreen || knownVoice || knownCamera
@@ -112,7 +117,7 @@ internal fun classifyRecording(
     if (!tapStop && (transferWords.any { it in combined } ||
             hasProgress && (!known || !explicitActive && !hasChronometer && !hasPauseAction && !hasResumeAction))) return RecordingMatch()
     val activeControls = controls
-    val recording = tapStop || known && (explicitActive || hasChronometer || hasElapsedTime || activeControls) ||
+    val recording = liveScreen || tapStop || known && (explicitActive || hasChronometer || hasElapsedTime || activeControls) ||
         recordWords && activeControls || explicitActive && (hasChronometer || hasElapsedTime) ||
         // A known screen recorder whose own notification text names the action ("Merekam layar...", "Recording
         // screen...") is recording even when none of its action buttons could be read: some OEM notifications

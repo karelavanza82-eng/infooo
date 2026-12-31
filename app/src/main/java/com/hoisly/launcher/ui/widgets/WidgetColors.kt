@@ -1,5 +1,8 @@
 package com.hoisly.launcher.ui.widgets
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import com.hoisly.launcher.ui.aurora.AuroraSlider
 import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.glass.glass
@@ -203,6 +206,16 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
                             level == value,
                         ) { ClockWidgetGlass.set(context, id, value) }
                     }
+                }
+            }
+
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                com.hoisly.launcher.ui.icon.rememberWallpaperPalette().forEach { value ->
+                    Box(
+                        Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(Color(value))
+                            .border(if (current == Color(value)) 2.5.dp else 1.dp, Color.White.copy(alpha = if (current == Color(value)) 1f else 0.4f), RoundedCornerShape(50))
+                            .clickable { pick(Color(value)) },
+                    )
                 }
             }
 

@@ -84,12 +84,6 @@ private val FONT_CHOICES = listOf(
     "original" to R.font.lock_sf_ui,
 )
 
-/** Ready-made colours of the clock. Any other colour is mixed with the Warna / Kepekatan / Terang sliders. */
-private val PRESETS: List<Color> = listOf(Color.Black,
-    Color(0xFFFEFEFE), Color(0xFFB8F1FF), Color(0xFF5CE1E6), Color(0xFF7DFFB2), Color(0xFFE5FF7A), Color(0xFFFFE3A3),
-    Color(0xFFFFB38A), Color(0xFFFF6B81), Color(0xFFF58CFF), Color(0xFFB69CFF), Color(0xFF6F8CFF), Color(0xFF1B2340),
-)
-
 private fun hsvOf(c: Color?): FloatArray {
     val out = floatArrayOf(200f, 0.55f, 1f)
     if (c != null) android.graphics.Color.colorToHSV(c.toArgb(), out)
@@ -136,6 +130,7 @@ internal fun LockClockFontColorPanel(
     val lockWall by rememberLockScreenWallpaper()
     val memory = remember { context.getSharedPreferences("clock_wall", android.content.Context.MODE_PRIVATE) }
     var wallBase by remember { mutableStateOf<Int?>(null) }
+    val presets = com.hoisly.launcher.ui.icon.rememberWallpaperPalette(lockWall?.asAndroidBitmap()).map { Color(it) }
     var level by remember(colorId) { mutableFloatStateOf(memory.getFloat(colorId, 0.5f)) }
     val scope = rememberCoroutineScope()
     fun applyWall() {
@@ -237,7 +232,7 @@ internal fun LockClockFontColorPanel(
                     },
                     contentAlignment = Alignment.Center,
                 ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Edit, "Warna wallpaper", tint = white) }
-                (listOf<Color?>(null) + PRESETS).forEach { c ->
+                (listOf<Color?>(null) + presets).forEach { c ->
                     Box(
                         Modifier
                             .size(40.dp)

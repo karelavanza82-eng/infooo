@@ -244,7 +244,7 @@ fun Swatches(colors: List<Long>, selected: Long, onPick: (Long) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        colors.forEach { c ->
+        com.hoisly.launcher.ui.icon.rememberWallpaperPalette().map { it.toLong() and 0xFFFFFFFFL }.forEach { c ->
             val color = Color(c)
             Box(
                 Modifier

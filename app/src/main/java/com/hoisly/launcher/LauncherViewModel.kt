@@ -185,7 +185,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun beginAppTransition(bounds: Rect, icon: ImageBitmap?, snapshot: ImageBitmap? = null, label: String = "") {
         com.hoisly.launcher.ui.home.AppOrientationHint.reset()
         com.hoisly.launcher.ui.home.AppSnapshotStore.reset()
-        appTransition.value = AppTransition(++appTransitionIds, AppTransitionPhase.Opening, bounds, icon, iconSurfaceColor(icon), snapshot = snapshot, label = label)
+        appTransition.value = AppTransition(++appTransitionIds, AppTransitionPhase.Opening, bounds, icon, iconSurfaceColor(icon), snapshot = snapshot, label = label, returnTo = folderTargetFor(bounds))
     }
 
     /** The surface of an app that was cancelled by tapping another icon: it shrinks away quickly. */
@@ -199,7 +199,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun switchAppTransition(bounds: Rect, icon: ImageBitmap?, snapshot: ImageBitmap? = null, label: String = "") {
         val old = appTransition.value
         appTransitionOut.value = old?.copy(id = ++appTransitionIds, phase = AppTransitionPhase.Closing)
-        appTransition.value = AppTransition(++appTransitionIds, AppTransitionPhase.Opening, bounds, icon, iconSurfaceColor(icon), snapshot = snapshot, label = label)
+        appTransition.value = AppTransition(++appTransitionIds, AppTransitionPhase.Opening, bounds, icon, iconSurfaceColor(icon), snapshot = snapshot, label = label, returnTo = folderTargetFor(bounds))
     }
 
     /** Removes the cancelled surface once it finished shrinking; a newer one stays. */
@@ -210,13 +210,17 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Posisi ikon yang diketuk di dalam folder, dan tempat animasi tutupnya harus mendarat (ikon folder). */
     var folderReturn: Pair<Rect, Rect>? = null
 
+    /** Target folder untuk peluncuran dari [bounds]; toleran terhadap geseran kecil posisi ikon. */
+    private fun folderTargetFor(bounds: Rect): Rect? =
+        folderReturn?.takeIf { (it.first.center - bounds.center).getDistance() < bounds.width / 2f }?.second
+
     /** Turns an opening surface into a closing one. `false` if no app was opened through the surface. */
     fun beginAppClosing(): Boolean {
         val open = appTransition.value?.takeIf { it.phase == AppTransitionPhase.Opening } ?: return false
         appTransition.value = open.copy(
             id = ++appTransitionIds,
             phase = AppTransitionPhase.Closing,
-            bounds = folderReturn?.takeIf { it.first == open.bounds }?.second ?: open.bounds,
+            bounds = open.returnTo ?: open.bounds,
             turnDeg = com.hoisly.launcher.ui.home.AppOrientationHint.consume(),
             snapshot = com.hoisly.launcher.ui.home.AppSnapshotStore.consume(),
         )

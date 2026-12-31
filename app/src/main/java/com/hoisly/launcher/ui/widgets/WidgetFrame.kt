@@ -4,6 +4,8 @@ import androidx.compose.ui.unit.Density
 import com.hoisly.launcher.data.WidgetTextColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -34,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.hoisly.launcher.R
@@ -193,8 +196,20 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Every built-in widget is laid out on a fixed design size. The app theme's body text has a 24 sp line height and the
+ * system font size scales on top of it, which cuts off small rows and cells, so neither applies inside a widget.
+ */
 @Composable
 private fun WidgetContent(entry: WidgetEntry) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, 1f)) {
+        ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified)) { WidgetKindContent(entry) }
+    }
+}
+
+@Composable
+private fun WidgetKindContent(entry: WidgetEntry) {
     when (entry.kind) {
         WidgetKind.Clock -> if (entry.size == WidgetSize.Small) AnalogClockWidget() else WorldClockWidget()
         WidgetKind.DigitalClock -> DigitalClockWidget(entry)

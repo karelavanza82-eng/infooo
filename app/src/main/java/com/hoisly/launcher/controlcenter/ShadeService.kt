@@ -362,6 +362,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         ControlCenterPreferences.init(this)
         val on = ControlCenterPreferences.state.value.volumeHudEnabled
         if (!on) { volumeHud.remove(); return super.onKeyEvent(event) }
+        // WhatsApp butuh tombol volume sendiri untuk menyalakan suara status: jangan dimakan HUD Hoisly.
+        if (topPkg == "com.whatsapp" || topPkg == "com.whatsapp.w4b") { volumeHud.remove(); return super.onKeyEvent(event) }
         return volumeHud.onKey(event) || super.onKeyEvent(event)
     }
 

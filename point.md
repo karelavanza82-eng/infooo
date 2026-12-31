@@ -588,3 +588,33 @@ Laporan: ada ikon bug; minta default tepi putih/hitam 50% dengan terang sama sep
 - Gumpalan putih di preview-v82 (mis. Wallet) berasal dari cara membuat simulasi; preview-v83 diperbaiki. Kode mesin glyph tidak diubah.
 - Kalau ikon bug terjadi di HP: perlu screenshot + nama ikonnya.
 - BELUM dikompilasi/dites. Cadangan: v82 / v81.
+
+## Update v84 (Hoisly-gabungan-v84.zip), 1 Jan 2027
+Laporan: widget kepotong; volume tidak ada saat buka status WA; indikator rekam di Dynamic Island tidak muncul; semua palet warna diambil dari wallpaper (hitam & putih selalu ada). Versi tetap 2.2.1.
+
+### Sudah dipasang di kode
+- Palet wallpaper (file baru ui/icon/WallpaperPalette.kt): Customize > Tinted, Pengaturan ikon, warna jam lock screen & Notification Center, panel warna widget (Home + lock screen), Smith widget, warna Dynamic Island.
+- Kotak ikon yang terang (putih/pink muda): logo otomatis jadi gelap supaya terlihat.
+- Volume: di WhatsApp / WA Business tombol volume diteruskan ke sistem (panel volume bawaan HP, bukan HUD Hoisly).
+- Indikator rekam: notifikasi yang menyebut "perekaman layar / screen recording" dikenali walau aplikasinya belum terdaftar.
+
+### Belum / perlu info
+- Widget kepotong: BELUM diperbaiki. Perlu screenshot (widget mana, di Home atau lock screen).
+- Indikator rekam: penyebab di HP belum pasti. Kalau masih gagal: merek/tipe HP + screenshot notifikasi perekam.
+- Belum ikut palet wallpaper: keyboard, palet kartu widget Countdown.
+- BELUM dikompilasi, BELUM dites di HP. Build lewat GitHub Actions (release). Cadangan: v83.
+
+## Update v87 (Hoisly-gabungan-v87.zip), 1 Jan 2027
+Permintaan: "perbaiki ini" + rekaman layar (1001357890.mp4, 17 dtk).
+Temuan di video: aplikasi yang dibuka dari folder, saat ditutup ikonnya mendarat di posisi dalam folder (mengambang dekat WhatsApp/TikTok), bukan masuk ke ikon folder.
+Catatan: kode v86 sudah punya target folder (folderReturn). Belum diketahui apakah APK di video dibuat dari v86.
+### Diubah
+- Target folder disimpan langsung di data transisi saat aplikasi dibuka (returnTo), tidak dicocokkan ulang saat ditutup.
+- Ketukan susulan setelah folder tertutup tidak lagi menghapus target.
+- Pencocokan posisi ikon dibuat toleran (tidak harus persis).
+- File: AppTransition.kt, LauncherViewModel.kt, HomeCallbacks.kt.
+### Belum / perlu dicek
+- BELUM dikompilasi, BELUM dites di HP. Build lewat GitHub Actions (release.yml). Cadangan: v86.
+- Tes: buka aplikasi dari folder Alat / Produktivitas lalu kembali ke Home.
+- Perlu konfirmasi: apakah masalah yang dimaksud memang ini, dan APK di video dari versi berapa.
+- Catatan v85 dan v86 tidak ada di file ini.

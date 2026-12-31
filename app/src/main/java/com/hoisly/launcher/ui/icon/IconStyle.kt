@@ -124,7 +124,9 @@ fun SettingsState.iconSpec(baseSizePx: Int, nightMode: Boolean, wallpaper: Wallp
             } else {
                 iconTintColor
             }
-            IconStyle.Tinted(tintColor(base, iconTintSaturation))
+            val own = FloatArray(3).also { android.graphics.Color.colorToHSV(base, it) }[1]
+            val exact = !iconTintFromWallpaper && kotlin.math.abs(own - iconTintSaturation) < 0.01f
+            IconStyle.Tinted(if (exact) base or (0xFF shl 24) else tintColor(base, iconTintSaturation))
         }
         else -> IconStyle.Plain
     }

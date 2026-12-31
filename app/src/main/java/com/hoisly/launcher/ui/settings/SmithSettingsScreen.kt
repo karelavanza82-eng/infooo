@@ -86,11 +86,6 @@ import kotlin.math.roundToInt
  * Written by hand, not compiled here.
  */
 
-private val SmithPalette = listOf(
-    0xFFFFFFFFL, 0xFFFF453AL, 0xFFFF9F0AL, 0xFFFFD60AL, 0xFF30D158L, 0xFF64D2FFL,
-    0xFF0A84FFL, 0xFFBF5AF2L, 0xFFFF375FL, 0xFF8E8E93L, 0xFF000000L,
-)
-
 private val SmithEmoji = listOf("😀", "😍", "🔥", "✨", "❤️", "🌙", "☀️", "⭐", "🎧", "🌸", "⚡", "🔋", "📅", "☁️", "🎮", "🍀")
 
 private const val PAGE_HOME = "home"
@@ -525,7 +520,7 @@ private fun SmithColorPicker(title: String, color: Long, allowDefault: Boolean, 
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (allowDefault) SmithChip("Bawaan", selected = color == 0L) { onChange(0L) }
-            SmithPalette.forEach { c ->
+            com.hoisly.launcher.ui.icon.rememberWallpaperPalette().map { it.toLong() and 0xFFFFFFFFL }.forEach { c ->
                 Box(
                     Modifier.size(30.dp).clip(CircleShape).background(smithColor(c))
                         .border(if (c == color) 2.5.dp else 1.dp, if (c == color) Color(0xFF0A84FF) else Color.White.copy(alpha = 0.4f), CircleShape)

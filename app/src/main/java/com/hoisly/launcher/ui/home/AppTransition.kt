@@ -68,6 +68,8 @@ data class AppTransition(
     val snapshot: ImageBitmap? = null,
     /** Nama aplikasi, ditulis di layar animasi Flagship. */
     val label: String = "",
+    /** Tempat animasi tutup mendarat bila beda dari asal (ikon folder); `null` = kembali ke [bounds]. */
+    val returnTo: Rect? = null,
 )
 
 /** The icon's main (most frequent) colour, normally its background: TikTok = black, not the cyan of the note. */

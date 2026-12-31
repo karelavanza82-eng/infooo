@@ -63,11 +63,8 @@ internal fun IconColorCustomizePanel(
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val ink = Color.White   // HOISLY-GLASS-EVERYWHERE
-    // Warna tersimpan yang terlalu terang (dari slider lama) diganti burgundy, supaya ikon tidak rusak.
-    fun selectedColor(): Int {
-        val value = FloatArray(3).also { android.graphics.Color.colorToHSV(settings.iconTintColor, it) }[2]
-        return if (value > MAX_DARK_VALUE) DARK_ICON_COLORS.first() else settings.iconTintColor
-    }
+    val palette = rememberWallpaperPalette()
+    fun selectedColor(): Int = settings.iconTintColor
     fun setTint(color: Int) {
         val saturation = FloatArray(3).also { android.graphics.Color.colorToHSV(color, it) }[1]
         onUpdate { it.copy(iconAppearance = IconAppearance.Tinted, iconTintFromWallpaper = false,
@@ -95,7 +92,7 @@ internal fun IconColorCustomizePanel(
                         editTint = !editTint
                         if (editTint) scope.launch {
                             val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(dominantWallpaperColor(context), it) }
-                            hsv[2] = hsv[2].coerceIn(0.2f, MAX_DARK_VALUE - 0.01f)
+                            hsv[2] = hsv[2].coerceAtLeast(0.2f)
                             setTint(android.graphics.Color.HSVToColor(hsv))
                         }
                     })
@@ -135,7 +132,7 @@ internal fun IconColorCustomizePanel(
                     Modifier.fillMaxWidth().heightIn(max = 250.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    DARK_ICON_COLORS.chunked(COLORS_PER_ROW).forEach { line ->
+                    palette.chunked(COLORS_PER_ROW).forEach { line ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             line.forEach { color -> ColorTile(color, settings.iconTintColor == color) { setTint(color) } }
                             // Baris terakhir tetap sejajar dengan kolom di atasnya.
@@ -158,36 +155,6 @@ private fun TintSlider(label: String, value: Float, range: ClosedFloatingPointRa
 }
 
 private const val COLORS_PER_ROW = 5
-private const val MAX_DARK_VALUE = 0.66f
-
-/** 125 warna gelap tapi tidak pekat: tiap baris satu warna dasar dalam 5 tingkat, baris terakhir abu-abu. */
-private val DARK_ICON_COLORS: List<Int> = listOf(
-    0x5C1123, 0x801933, 0xA12A47, 0x753545, 0x995969,
-    0x5C1111, 0x801919, 0xA12A2A, 0x753535, 0x995959,
-    0x5C2311, 0x803319, 0xA1472A, 0x754535, 0x996959,
-    0x5C3611, 0x804C19, 0xA1652A, 0x755535, 0x997959,
-    0x5C4911, 0x806619, 0xA1832A, 0x756535, 0x998959,
-    0x5C5C11, 0x808019, 0xA1A12A, 0x757535, 0x999959,
-    0x495C11, 0x668019, 0x83A12A, 0x657535, 0x899959,
-    0x365C11, 0x4C8019, 0x65A12A, 0x557535, 0x799959,
-    0x235C11, 0x338019, 0x47A12A, 0x457535, 0x699959,
-    0x115C11, 0x198019, 0x2AA12A, 0x357535, 0x599959,
-    0x115C23, 0x198033, 0x2AA147, 0x357545, 0x599969,
-    0x115C36, 0x19804C, 0x2AA165, 0x357555, 0x599979,
-    0x115C49, 0x198066, 0x2AA183, 0x357565, 0x599989,
-    0x115C5C, 0x198080, 0x2AA1A1, 0x357575, 0x599999,
-    0x11495C, 0x196680, 0x2A83A1, 0x356575, 0x598999,
-    0x11365C, 0x194C80, 0x2A65A1, 0x355575, 0x597999,
-    0x11235C, 0x193380, 0x2A47A1, 0x354575, 0x596999,
-    0x11115C, 0x191980, 0x2A2AA1, 0x353575, 0x595999,
-    0x23115C, 0x331980, 0x472AA1, 0x453575, 0x695999,
-    0x36115C, 0x4C1980, 0x652AA1, 0x553575, 0x795999,
-    0x49115C, 0x661980, 0x832AA1, 0x653575, 0x895999,
-    0x5C115C, 0x801980, 0xA12AA1, 0x753575, 0x995999,
-    0x5C1149, 0x801966, 0xA12A83, 0x753565, 0x995989,
-    0x5C1136, 0x80194C, 0xA12A65, 0x753555, 0x995979,
-    0x323438, 0x45474C, 0x575A61, 0x6C7078, 0x81858F,
-).map { it or 0xFF000000.toInt() }
 
 /** Versi kecil dari tombol contoh cuaca, diisi satu warna. */
 @Composable

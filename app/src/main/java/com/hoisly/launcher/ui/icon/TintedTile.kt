@@ -14,9 +14,11 @@ internal fun tintedTile(glyph: Bitmap, color: Int): Bitmap {
     val h = glyph.height
     // Glyph dipadatkan sedikit supaya putihnya solid (mesin Clear berhenti di 94%).
     val px = IntArray(w * h).also { glyph.getPixels(it, 0, w, 0, 0, w, h) }
+    val light = 0.299f * Color.red(color) + 0.587f * Color.green(color) + 0.114f * Color.blue(color) > 170f
+    val ink = if (light) Color.rgb((Color.red(color) * 0.38f).toInt(), (Color.green(color) * 0.3f).toInt(), (Color.blue(color) * 0.34f).toInt()) and 0xFFFFFF else null
     for (i in px.indices) {
         val a = ((px[i] ushr 24) * 1.07f).toInt().coerceAtMost(255)
-        px[i] = (a shl 24) or (px[i] and 0xFFFFFF)
+        px[i] = (a shl 24) or (ink ?: (px[i] and 0xFFFFFF))
     }
     fun scaled(k: Float) = Color.rgb(
         (Color.red(color) * k).toInt().coerceAtMost(255),

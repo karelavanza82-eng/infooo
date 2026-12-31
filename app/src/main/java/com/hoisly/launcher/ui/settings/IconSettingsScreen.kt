@@ -1,5 +1,7 @@
 package com.hoisly.launcher.ui.settings
 
+import androidx.compose.foundation.horizontalScroll
+import com.hoisly.launcher.ui.icon.rememberWallpaperPalette
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,7 +55,6 @@ import com.hoisly.launcher.island.IslandAccess
 import com.hoisly.launcher.island.CustomBadgeStore
 import com.hoisly.launcher.settings.IconArea
 import com.hoisly.launcher.settings.SettingsState
-import com.hoisly.launcher.ui.icon.ICON_TINT_PALETTE
 import com.hoisly.launcher.ui.icon.IconAppearance
 import com.hoisly.launcher.ui.icon.IosIconPack
 import com.hoisly.launcher.ui.icon.LocalIconLoader
@@ -231,7 +232,11 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
                         fromWallpaper = settings.iconTintFromWallpaper,
                         color = settings.iconTintColor,
                         onWallpaper = { vm.settings.update { it.copy(iconTintFromWallpaper = true) } },
-                        onColor = { color -> vm.settings.update { it.copy(iconTintFromWallpaper = false, iconTintColor = color) } },
+                        onColor = { color ->
+                            val own = FloatArray(3).also { android.graphics.Color.colorToHSV(color, it) }[1]
+                            saturation = own
+                            vm.settings.update { it.copy(iconTintFromWallpaper = false, iconTintColor = color, iconTintSaturation = own) }
+                        },
                     )
                     SliderRow(
                         title = stringResource(R.string.icons_tint_saturation),
@@ -304,15 +309,16 @@ private fun TintSwatches(fromWallpaper: Boolean, color: Int, onWallpaper: () -> 
     Row(
         Modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val wallpaperLabel = stringResource(R.string.icons_tint_wallpaper)
         Swatch(wallpaperHue?.let(::Color) ?: SettingsStyle.SecondaryText, fromWallpaper, wallpaperLabel, onWallpaper) {
             Icon(Icons.Rounded.Wallpaper, contentDescription = null, tint = Color.Black.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
         }
-        ICON_TINT_PALETTE.forEach { swatch ->
+        rememberWallpaperPalette().forEach { swatch ->
             Swatch(Color(swatch), !fromWallpaper && color == swatch, null, onClick = { onColor(swatch) })
         }
     }
@@ -324,14 +330,15 @@ private fun PackTintSwatches(color: Int, active: Boolean, onNone: () -> Unit, on
     Row(
         Modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Swatch(Color.DarkGray, !active, "Tanpa warna", onNone) {
             Text("✕", color = Color(0xFF111111))
         }
-        ICON_TINT_PALETTE.forEach { swatch ->
+        rememberWallpaperPalette().forEach { swatch ->
             Swatch(Color(swatch), active && color == swatch, null, onClick = { onColor(swatch) })
         }
     }

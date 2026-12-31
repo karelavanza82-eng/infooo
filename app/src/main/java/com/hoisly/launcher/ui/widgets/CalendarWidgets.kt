@@ -17,16 +17,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -59,9 +62,19 @@ private fun rememberToday(): LocalDate {
 @Composable
 internal fun MonthWidget() {
     val today = rememberToday()
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 14.dp)) {
-        MonthGrid(today, cellHeight = 18.dp, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+    FixedFontScale {
+        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 14.dp)) {
+            // 17 dp: a six-week month still fits the card.
+            MonthGrid(today, cellHeight = 17.dp, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+        }
     }
+}
+
+/** The card is a fixed design size, so the system font size must not push text out of it. */
+@Composable
+private fun FixedFontScale(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, 1f), content = content)
 }
 
 /** Medium "Up Next": weekday and date with the next events on the left, the month on the right. */
@@ -70,24 +83,28 @@ internal fun UpNextWidget() {
     val today = rememberToday()
     val environment = LocalWidgetEnvironment.current
     val locale = currentLocale()
-    Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp)) {
-        Column(Modifier.weight(1f).fillMaxHeight()) {
-            Text(
-                today.dayOfWeek.getDisplayName(JavaTextStyle.FULL, locale).uppercase(locale),
-                color = LocalWidgetForeground.current,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(today.dayOfMonth.toString(), color = LocalWidgetForeground.current, fontSize = 30.sp, fontWeight = FontWeight.Light)
-            Spacer(Modifier.height(6.dp))
-            when {
-                !environment.calendarAllowed -> Text(stringResource(R.string.calendar_no_permission), color = LocalWidgetForeground.current, fontSize = 13.sp, lineHeight = 16.sp)
-                environment.events.isEmpty() -> Text(stringResource(R.string.calendar_no_events), color = LocalWidgetForeground.current.copy(alpha = 0.6f), fontSize = 13.sp)
-                else -> environment.events.take(2).forEach { EventRow(it) }
+    FixedFontScale {
+        Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                Text(
+                    today.dayOfWeek.getDisplayName(JavaTextStyle.FULL, locale).uppercase(locale),
+                    color = LocalWidgetForeground.current,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 14.sp,
+                    maxLines = 1,
+                )
+                Text(today.dayOfMonth.toString(), color = LocalWidgetForeground.current, fontSize = 30.sp, lineHeight = 32.sp, fontWeight = FontWeight.Light, maxLines = 1)
+                Spacer(Modifier.height(6.dp))
+                when {
+                    !environment.calendarAllowed -> Text(stringResource(R.string.calendar_no_permission), color = LocalWidgetForeground.current, fontSize = 13.sp, lineHeight = 16.sp)
+                    environment.events.isEmpty() -> Text(stringResource(R.string.calendar_no_events), color = LocalWidgetForeground.current.copy(alpha = 0.6f), fontSize = 13.sp, lineHeight = 16.sp)
+                    else -> environment.events.take(2).forEach { EventRow(it) }
+                }
             }
+            Spacer(Modifier.width(12.dp))
+            MonthGrid(today, cellHeight = 17.dp, fontSize = 10.sp, modifier = Modifier.width(170.dp))
         }
-        Spacer(Modifier.width(12.dp))
-        MonthGrid(today, cellHeight = 17.dp, fontSize = 10.sp, modifier = Modifier.width(170.dp))
     }
 }
 
@@ -110,8 +127,8 @@ private fun EventRow(event: CalendarEvent) {
         )
         Spacer(Modifier.width(6.dp))
         Column {
-            Text(event.title, color = LocalWidgetForeground.current, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(dayLabel + time, color = LocalWidgetForeground.current.copy(alpha = 0.6f), fontSize = 11.sp, maxLines = 1)
+            Text(event.title, color = LocalWidgetForeground.current, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(dayLabel + time, color = LocalWidgetForeground.current.copy(alpha = 0.6f), fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1)
         }
     }
 }
@@ -128,6 +145,8 @@ private fun MonthGrid(today: LocalDate, cellHeight: Dp, fontSize: TextUnit, modi
             month.month.getDisplayName(JavaTextStyle.FULL_STANDALONE, locale).uppercase(locale),
             color = LocalWidgetForeground.current,
             fontSize = fontSize * 1.05f,
+            lineHeight = fontSize * 1.3f,
+            maxLines = 1,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(start = 2.dp, bottom = 4.dp),
         )
@@ -153,6 +172,7 @@ private fun DayCell(text: String, height: Dp, fontSize: TextUnit, bold: Boolean 
             text,
             color = LocalWidgetForeground.current,
             fontSize = fontSize,
+            lineHeight = fontSize * 1.2f,
             fontWeight = if (bold || today) FontWeight.Bold else FontWeight.Medium,
             textAlign = TextAlign.Center,
             maxLines = 1,

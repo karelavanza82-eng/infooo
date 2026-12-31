@@ -37,11 +37,14 @@ internal fun iconCallbacks(
         when (entry) {
             is AppEntry -> if (!vm.editMode.value) {
                 val folder = vm.openFolder.value?.iconBounds
-                vm.folderReturn = if (source == DragSource.Folder && folder != null) {
-                    // Mengecil masuk ke tengah ikon folder.
+                if (source != DragSource.Folder) {
+                    vm.folderReturn = null
+                } else if (folder != null) {
+                    // Mengecil masuk ke tengah ikon folder. Ketukan susulan saat folder sudah
+                    // tertutup tidak menghapus target ini.
                     val half = folder.width * 0.17f
-                    iconBounds to Rect(folder.center.x - half, folder.center.y - half, folder.center.x + half, folder.center.y + half)
-                } else null
+                    vm.folderReturn = iconBounds to Rect(folder.center.x - half, folder.center.y - half, folder.center.x + half, folder.center.y + half)
+                }
                 if (source == DragSource.Folder) vm.closeFolder()
                 actions.launch(entry.app, iconBounds)
             }
