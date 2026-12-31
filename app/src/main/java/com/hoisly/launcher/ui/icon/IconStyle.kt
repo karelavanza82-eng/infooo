@@ -64,8 +64,8 @@ data class IconSpec(
     val packColor: PackColor = PackColor.None,
     /** Warna kotak ikon (logo tetap); null = warna asli. */
     val tileColor: Int? = null,
-    /** Terang logo putih 0..1 (hanya kalau kotaknya diwarnai). */
-    val glyphLevel: Float = 0.4f,
+    /** Terang logo mode Tinted; 40 = asli. */
+    val glyphLight: Int = 40,
 ) {
     /** Style of one icon: custom icons may opt out of Dark and Tinted. */
     fun styleFor(custom: Boolean): IconStyle = if (custom && !styleCustomIcons) IconStyle.Plain else style
@@ -73,7 +73,7 @@ data class IconSpec(
     /** Cache keys made for this spec end with one of these. */
     fun keySuffixes(): Set<String> = setOf(suffix(style), suffix(IconStyle.Plain))
 
-    internal fun suffix(style: IconStyle): String = "#$sizePx#$corner#${if (edge) "e" else ""}${style.key}${packColor.key}${tileColor?.let { "k" + Integer.toHexString(it) }.orEmpty()}g${(glyphLevel * 100).toInt()}"
+    internal fun suffix(style: IconStyle): String = "#$sizePx#$corner#${if (edge) "e" else ""}${style.key}${packColor.key}${tileColor?.let { "k" + Integer.toHexString(it) }.orEmpty()}${if (glyphLight != 40) "g$glyphLight" else ""}"
 }
 
 /**
@@ -138,11 +138,12 @@ fun SettingsState.iconSpec(baseSizePx: Int, nightMode: Boolean, wallpaper: Wallp
     val tileColor = when (iconAppearance.effective(nightMode)) {
         IconAppearance.Light -> LIGHT_TILE_COLOR
         IconAppearance.Dark -> DARK_TILE_COLOR
-        IconAppearance.Tinted -> (style as? IconStyle.Tinted)?.color
+        IconAppearance.Tinted -> (style as? IconStyle.Tinted)?.color?.let { shadeColor(it, tintTileShade) }
         IconAppearance.Clear -> CLEAR_TILE_COLOR
         else -> null
     }
-    return IconSpec((baseSizePx * iconScale).roundToInt(), iconCorner, bitmapStyle, tintCustomIcons, iconEdge && tileColor != CLEAR_TILE_COLOR, packColor, tileColor, iconGlyphLevel)
+    return IconSpec((baseSizePx * iconScale).roundToInt(), iconCorner, bitmapStyle, tintCustomIcons, iconEdge && tileColor != CLEAR_TILE_COLOR, packColor, tileColor,
+        if (iconAppearance.effective(nightMode) == IconAppearance.Tinted) tintGlyphLight else 40)
 }
 
 // region Tint color

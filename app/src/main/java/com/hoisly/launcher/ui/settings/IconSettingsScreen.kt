@@ -97,6 +97,8 @@ fun IconSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onOpenAr
                         iconTintFromWallpaper = Defaults.iconTintFromWallpaper,
                         iconTintColor = Defaults.iconTintColor,
                         iconTintSaturation = Defaults.iconTintSaturation,
+                        tintTileShade = Defaults.tintTileShade,
+                        tintGlyphLight = Defaults.tintGlyphLight,
                         packHue = Defaults.packHue,
                         packSaturation = Defaults.packSaturation,
                         packBrightness = Defaults.packBrightness,

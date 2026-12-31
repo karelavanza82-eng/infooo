@@ -141,6 +141,8 @@ class LauncherSettings private constructor(context: Context) {
             putBoolean(KEY_ICON_TINT_WALLPAPER, next.iconTintFromWallpaper)
             putInt(KEY_ICON_TINT_COLOR, next.iconTintColor)
             putFloat(KEY_ICON_TINT_SATURATION, next.iconTintSaturation)
+            putFloat("tint_tile_shade", next.tintTileShade)
+            putInt("tint_glyph_light", next.tintGlyphLight)
             putFloat(KEY_PACK_HUE, next.packHue)
             putFloat(KEY_PACK_SAT, next.packSaturation)
             putFloat(KEY_PACK_BRIGHT, next.packBrightness)
@@ -149,7 +151,6 @@ class LauncherSettings private constructor(context: Context) {
             putBoolean(KEY_PACK_AUTO, next.packAuto)
             putBoolean(KEY_TINT_CUSTOM_ICONS, next.tintCustomIcons)
             putBoolean(KEY_ICON_EDGE, next.iconEdge)
-            putFloat(KEY_ICON_GLYPH_LEVEL, next.iconGlyphLevel)
             putString(KEY_BADGES, next.badges.name)
             putString(KEY_BADGE_COLOR, next.badgeColor.name)
             putBoolean(KEY_SHOW_DOCK, next.showDock)
@@ -385,6 +386,8 @@ class LauncherSettings private constructor(context: Context) {
         iconTintFromWallpaper = prefs.getBoolean(KEY_ICON_TINT_WALLPAPER, Defaults.iconTintFromWallpaper),
         iconTintColor = prefs.getInt(KEY_ICON_TINT_COLOR, Defaults.iconTintColor),
         iconTintSaturation = prefs.getFloat(KEY_ICON_TINT_SATURATION, Defaults.iconTintSaturation),
+        tintTileShade = prefs.getFloat("tint_tile_shade", 0.5f),
+        tintGlyphLight = prefs.getInt("tint_glyph_light", 40),
         packHue = prefs.getFloat(KEY_PACK_HUE, Defaults.packHue),
         packSaturation = prefs.getFloat(KEY_PACK_SAT, Defaults.packSaturation),
         packBrightness = prefs.getFloat(KEY_PACK_BRIGHT, Defaults.packBrightness),
@@ -393,7 +396,6 @@ class LauncherSettings private constructor(context: Context) {
         packAuto = prefs.getBoolean(KEY_PACK_AUTO, Defaults.packAuto),
         tintCustomIcons = prefs.getBoolean(KEY_TINT_CUSTOM_ICONS, Defaults.tintCustomIcons),
         iconEdge = prefs.getBoolean(KEY_ICON_EDGE, Defaults.iconEdge),
-        iconGlyphLevel = prefs.getFloat(KEY_ICON_GLYPH_LEVEL, Defaults.iconGlyphLevel),
         badges = BadgeStyle.fromStored(prefs.getString(KEY_BADGES, Defaults.badges.name)),
         badgeColor = BadgeColor.fromStored(prefs.getString(KEY_BADGE_COLOR, null)),
         showDock = prefs.getBoolean(KEY_SHOW_DOCK, Defaults.showDock),
@@ -565,7 +567,6 @@ class LauncherSettings private constructor(context: Context) {
         private const val KEY_ICON_TINT_WALLPAPER = "icon_tint_wallpaper"
         private const val KEY_ICON_TINT_COLOR = "icon_tint_color"
         private const val KEY_ICON_TINT_SATURATION = "icon_tint_saturation"
-        private const val KEY_ICON_GLYPH_LEVEL = "icon_glyph_level"
         private const val KEY_PACK_HUE = "pack_color_hue"
         private const val KEY_PACK_SAT = "pack_color_saturation"
         private const val KEY_PACK_BRIGHT = "pack_color_brightness"
@@ -604,7 +605,7 @@ class LauncherSettings private constructor(context: Context) {
             KEY_GLASS_TINT, KEY_GLASS_EDGE, KEY_EDGE_STRENGTH, KEY_DARK_EDGE, KEY_GLASS_MODE, KEY_PERFORMANCE_MODE, KEY_GLASS_REFRACTION, KEY_GLASS_BLUR_STRENGTH, KEY_GLASS_TILT,
             KEY_HOME_BLUR, KEY_HOME_BLUR_RADIUS, KEY_MENU_DIM,
             KEY_ICON_SCALE, KEY_ICON_CORNER, KEY_SHOW_LABELS, KEY_ICON_APPEARANCE,
-            KEY_ICON_TINT_WALLPAPER, KEY_ICON_TINT_COLOR, KEY_ICON_TINT_SATURATION, KEY_TINT_CUSTOM_ICONS, KEY_ICON_EDGE, KEY_ICON_GLYPH_LEVEL,
+            KEY_ICON_TINT_WALLPAPER, KEY_ICON_TINT_COLOR, KEY_ICON_TINT_SATURATION, "tint_tile_shade", "tint_glyph_light", KEY_TINT_CUSTOM_ICONS, KEY_ICON_EDGE,
             KEY_PACK_HUE, KEY_PACK_SAT, KEY_PACK_BRIGHT, KEY_PACK_TINT, KEY_PACK_TINT_AMOUNT, KEY_PACK_AUTO,
             KEY_BADGES, KEY_BADGE_COLOR, KEY_SHOW_DOCK, KEY_DOCK_SLOTS, KEY_DOCK_BACKGROUND, KEY_SHOW_PILL, KEY_DYNAMIC_COLOR,
             KEY_WALLPAPER_DIM, KEY_SETTINGS_TEXT_SCALE, KEY_SETTINGS_DIM,

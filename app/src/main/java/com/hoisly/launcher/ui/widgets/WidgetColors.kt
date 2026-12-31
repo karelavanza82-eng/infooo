@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.gestures.detectTapGestures
 import android.content.Context
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -114,7 +113,7 @@ internal object WidgetColors {
 internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, extra: (@Composable (Color) -> Unit)? = null, inline: Boolean = false, glassStyle: Boolean = false) {
     val id = forId ?: WidgetColors.editing ?: return
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val wallpaper = rememberWallpaperTint()
     // The lock-screen clock has no card, only its digits take a colour: open straight on the text tab.
     var textTarget by remember(id) { mutableStateOf(isLockColorId(id) || id in WidgetColors.textOnly) }
     var darkPanel by remember(id) { mutableStateOf(false) }
@@ -128,12 +127,16 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
     val panel: @Composable () -> Unit = {
         val current = if (textTarget) WidgetColors.text(id) else WidgetColors.card(id)
         // Slider positions live here, so the hue is kept when the shade reaches black or white.
-        val start = remember(id, textTarget) { current?.let(::sliderPosition) ?: (45f to 0.5f) }
-        var hue by remember(id, textTarget) { mutableFloatStateOf(start.first) }
-        var shade by remember(id, textTarget) { mutableFloatStateOf(start.second) }
+        val start = remember(id, textTarget) {
+            val hsv = floatArrayOf(45f, 1f, 1f)
+            current?.let { android.graphics.Color.colorToHSV(it.toArgb(), hsv) }
+            hsv
+        }
+        var hue by remember(id, textTarget) { mutableFloatStateOf(start[0]) }
+        var shade by remember(id, textTarget) {
+            mutableFloatStateOf(if (start[2] < 1f) start[2] / 2f else 1f - start[1] / 2f)
+        }
         fun pick(color: Color?) {
-            // Titik slider ikut pindah ke warna yang dipilih (pipet / tombol).
-            color?.let { val p = sliderPosition(it); hue = p.first; shade = p.second }
             WidgetColors.set(id, textTarget, color)
             WidgetColors.save(context, id)
         }
@@ -174,7 +177,7 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
                 }
                 // Takes the main colour of the wallpaper.
                 Icon(Icons.Rounded.Colorize, "Ambil warna wallpaper", tint = ink,
-                    modifier = Modifier.size(26.dp).clickable { scope.launch { pick(dominantWallpaperColor(context)) } })
+                    modifier = Modifier.size(26.dp).clickable { pick(wallpaper) })
             }
 
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
@@ -232,14 +235,6 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
             panel()
         }
     }
-}
-
-/** Posisi slider (hue 0..360, gelap-terang 0..1) untuk sebuah warna. */
-private fun sliderPosition(color: Color): Pair<Float, Float> {
-    val hsv = FloatArray(3)
-    android.graphics.Color.colorToHSV(color.toArgb(), hsv)
-    val lightness = hsv[2] * (1f - hsv[1] / 2f)
-    return hsv[0] to lightness.coerceIn(0f, 1f)
 }
 
 /** One of the four preview icons with its name under it, like the iOS icon style row. */

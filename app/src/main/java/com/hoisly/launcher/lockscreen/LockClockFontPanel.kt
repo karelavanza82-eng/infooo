@@ -1,5 +1,8 @@
 package com.hoisly.launcher.lockscreen
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -69,7 +72,6 @@ import com.hoisly.launcher.ui.settings.IosSlider
 import com.hoisly.launcher.ui.settings.IosSwitch
 import com.hoisly.launcher.ui.widgets.LOCK_CLOCK_COLOR_ID
 import com.hoisly.launcher.ui.widgets.WidgetColors
-import com.hoisly.launcher.ui.aurora.AuroraSlider
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -128,6 +130,15 @@ internal fun LockClockFontColorPanel(
     val white = Color.White
     val stored = WidgetColors.text(colorId)
     var drag by remember { mutableFloatStateOf(0f) }
+    var editColor by remember { mutableStateOf(false) }
+    val memory = remember { context.getSharedPreferences("clock_wall", android.content.Context.MODE_PRIVATE) }
+    var wallBase by remember { mutableStateOf<Int?>(null) }
+    var level by remember(colorId) { mutableFloatStateOf(memory.getFloat(colorId, 0.5f)) }
+    val scope = rememberCoroutineScope()
+    fun applyWall() {
+        val base = wallBase ?: return
+        WidgetColors.set(colorId, true, Color(com.hoisly.launcher.ui.icon.shadeColor(base, level)))
+    }
     LaunchedEffect(Unit) { ClockGlassParams.load(context) }
     fun close() { WidgetColors.save(context, colorId); onClose() }
     // Liquid glass Hoisly; kadar blur tetap mengikuti setelan Hoisly.
@@ -208,7 +219,48 @@ internal fun LockClockFontColorPanel(
                 )
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(white.copy(alpha = 0.15f)))
-            ClockColorPicker(stored, colorId)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(white.copy(alpha = if (editColor) 0.35f else 0.15f)).clickable {
+                        editColor = !editColor
+                        if (editColor) scope.launch {
+                            val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(com.hoisly.launcher.ui.icon.dominantWallpaperColor(context), it) }
+                            // Angka jam harus tetap terbaca di wallpaper gelap.
+                            hsv[2] = hsv[2].coerceAtLeast(0.75f)
+                            wallBase = android.graphics.Color.HSVToColor(hsv)
+                            applyWall()
+                            WidgetColors.save(context, colorId)
+                        }
+                    },
+                    contentAlignment = Alignment.Center,
+                ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Edit, "Warna wallpaper", tint = white) }
+                (listOf<Color?>(null) + PRESETS).forEach { c ->
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                // Putih persis berarti "belum memilih warna" bagi jam.
+                                WidgetColors.set(colorId, true, c)
+                                WidgetColors.save(context, colorId)
+                            }
+                            .then(if (stored == c) Modifier.border(2.dp, white, CircleShape) else Modifier)
+                            .padding(4.dp)
+                            .clip(CircleShape)
+                            .background(if (c != null) SolidColor(c) else Brush.linearGradient(listOf(Color(0xFF8E7A9E), Color(0xFFD19A80)))),
+                    )
+                }
+            }
+            if (editColor) {
+                Text("Warna wallpaper: gelap - cerah  ${(level * 100).toInt()}%", color = white, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                IosSlider(
+                    value = level, valueRange = 0f..1f,
+                    onValueChange = { level = it; applyWall() },
+                    onValueChangeFinished = { WidgetColors.save(context, colorId); memory.edit().putFloat(colorId, level).apply() },
+                    onValueChangeCancelled = { WidgetColors.save(context, colorId); memory.edit().putFloat(colorId, level).apply() },
+                    color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
+                )
+            }
             // Seperti iOS: kiri = kaca jernih, kanan = buram.
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
                 listOf(true to "Glass", false to "Solid").forEach { (value, name) ->
@@ -242,70 +294,6 @@ internal fun LockClockFontColorPanel(
         }
     }
     }
-}
-
-/** 8 warna bawaan + 144 warna, 3 baris geser ke samping; di bawahnya slider warna dan gelap-terang. */
-private val CLOCK_GRID: List<Color?> = buildList {
-    add(null)
-    addAll(PRESETS)
-    while (size % 3 != 0) add(Color.White)
-    for (h in 0 until 36) {
-        add(Color.hsv(h * 10f, 0.35f, 1f))
-        add(Color.hsv(h * 10f, 0.70f, 1f))
-        add(Color.hsv(h * 10f, 0.90f, 0.65f))
-    }
-    for (v in listOf(0.85f, 0.65f, 0.45f)) add(Color.hsv(0f, 0f, v))
-}
-
-@Composable
-private fun ClockColorPicker(stored: Color?, colorId: String) {
-    val context = LocalContext.current
-    val hsl = remember(stored) {
-        val hsv = floatArrayOf(200f, 0f, 1f)
-        stored?.let { android.graphics.Color.colorToHSV(it.toArgb(), hsv) }
-        hsv[0] to (hsv[2] * (1f - hsv[1] / 2f)).coerceIn(0f, 1f)
-    }
-    // Hue disimpan sendiri supaya tidak hilang saat digeser ke hitam atau putih.
-    var hue by remember { mutableFloatStateOf(hsl.first) }
-    var shade by remember { mutableFloatStateOf(hsl.second) }
-    fun mixed() = if (shade < 0.5f) Color.hsv(hue, 1f, shade * 2f) else Color.hsv(hue, 2f - shade * 2f, 1f)
-    fun save() = WidgetColors.save(context, colorId)
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        CLOCK_GRID.chunked(3).forEach { column ->
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                column.forEach { c ->
-                    Box(
-                        Modifier.size(36.dp).clip(CircleShape)
-                            .clickable {
-                                c?.let {
-                                    val hsv = FloatArray(3)
-                                    android.graphics.Color.colorToHSV(it.toArgb(), hsv)
-                                    hue = hsv[0]
-                                    shade = (hsv[2] * (1f - hsv[1] / 2f)).coerceIn(0f, 1f)
-                                }
-                                WidgetColors.set(colorId, true, c)
-                                save()
-                            }
-                            .then(if (stored == c) Modifier.border(2.dp, Color.White, CircleShape) else Modifier)
-                            .padding(4.dp).clip(CircleShape)
-                            .background(if (c != null) SolidColor(c) else Brush.linearGradient(listOf(Color(0xFF8E7A9E), Color(0xFFD19A80)))),
-                    )
-                }
-            }
-        }
-    }
-    AuroraSlider(
-        value = hue / 360f,
-        onValueChange = { hue = it * 359.9f; if (shade > 0.9f || shade < 0.1f) shade = 0.6f; WidgetColors.set(colorId, true, mixed()) },
-        onValueChangeFinished = { save() },
-        trackBrush = Brush.horizontalGradient(List(13) { Color.hsv(it * 30f % 360f, 1f, 1f) }),
-    )
-    AuroraSlider(
-        value = shade,
-        onValueChange = { shade = it; WidgetColors.set(colorId, true, mixed()) },
-        onValueChangeFinished = { save() },
-        trackBrush = Brush.horizontalGradient(listOf(Color.Black, Color.hsv(hue, 1f, 1f), Color.White)),
-    )
 }
 
 @Composable

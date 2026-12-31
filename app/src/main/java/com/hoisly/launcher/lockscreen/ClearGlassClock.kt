@@ -113,11 +113,11 @@ internal fun ClearGlassClock(
                     val tint = custom ?: Color.White
                     params.tintR = tint.red; params.tintG = tint.green; params.tintB = tint.blue
                     // Putih / abu / hitam tidak dicampur; hanya warna yang jelas berwarna.
-                    val colored = maxOf(tint.red, tint.green, tint.blue) - minOf(tint.red, tint.green, tint.blue) > 0.35f
+                    val colored = maxOf(tint.red, tint.green, tint.blue) - minOf(tint.red, tint.green, tint.blue) > 0.12f
                     params.tintA = when {
                         custom == null -> 0f
                         tintStrength != null -> tintStrength
-                        colored -> 0.14f + 0.08f * level.ordinal
+                        colored -> 0.30f + 0.12f * level.ordinal
                         else -> 0f
                     }
                     params.rimStrength = 1f

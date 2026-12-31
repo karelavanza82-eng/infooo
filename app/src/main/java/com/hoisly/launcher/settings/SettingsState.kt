@@ -135,6 +135,8 @@ data class SettingsState(
     val iconTintColor: Int = DEFAULT_ICON_TINT,
     /** Saturation of the tint, 0 (white) to 1 (vivid). */
     val iconTintSaturation: Float = DEFAULT_TINT_SATURATION,
+    val tintTileShade: Float = 0.5f,
+    val tintGlyphLight: Int = 40,
     /** Colour adjustment of icons from an installed icon pack (hue / saturation / brightness / tint). */
     val packHue: Float = 0f,
     val packSaturation: Float = 1f,
@@ -147,8 +149,6 @@ data class SettingsState(
     val tintCustomIcons: Boolean = true,
     /** The glass edge highlight (as on the dock and menus) along every app icon, in every appearance. */
     val iconEdge: Boolean = true,
-    /** Terang logo ikon (putih) saat kotak ikon diwarnai, 0..1. */
-    val iconGlyphLevel: Float = 0.4f,
     /** Off until the user picks a style; counts need notification access, checked at runtime. */
     val badges: BadgeStyle = BadgeStyle.Number,
     /** Red (default) or the wallpaper's system colour. */
@@ -280,13 +280,14 @@ data class SettingsState(
         iconScale = iconScale.coerceIn(MIN_ICON_SCALE, MAX_ICON_SCALE),
         iconCorner = iconCorner.coerceIn(0f, MAX_ICON_CORNER),
         iconTintColor = iconTintColor or OPAQUE,
-        iconGlyphLevel = if (iconGlyphLevel.isNaN()) 0.4f else iconGlyphLevel.coerceIn(0f, 1f),
         packHue = if (packHue.isNaN()) 0f else packHue.coerceIn(-180f, 180f),
         packSaturation = if (packSaturation.isNaN()) 1f else packSaturation.coerceIn(0f, 2f),
         packBrightness = if (packBrightness.isNaN()) 0f else packBrightness.coerceIn(-0.5f, 0.5f),
         packTintColor = packTintColor or OPAQUE,
         packTintAmount = if (packTintAmount.isNaN()) 0f else packTintAmount.coerceIn(0f, 1f),
         iconTintSaturation = if (iconTintSaturation.isNaN()) DEFAULT_TINT_SATURATION else iconTintSaturation.coerceIn(0f, 1f),
+        tintTileShade = if (tintTileShade.isNaN()) 0.5f else tintTileShade.coerceIn(0f, 1f),
+        tintGlyphLight = tintGlyphLight.coerceIn(0, 100),
         dockSlots = dockSlots.coerceIn(DOCK_CAPACITY_OPTIONS.first(), DOCK_CAPACITY_OPTIONS.last()),
         homeBehavior = homeBehavior.sanitized(),
         wallpaperDim = if (wallpaperDim.isNaN()) 0f else wallpaperDim.coerceIn(0f, MAX_WALLPAPER_DIM),

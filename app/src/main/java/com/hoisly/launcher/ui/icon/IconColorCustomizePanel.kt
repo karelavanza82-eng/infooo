@@ -28,9 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.material.icons.rounded.Colorize
-import kotlinx.coroutines.launch
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -44,6 +41,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.hoisly.launcher.settings.SettingsState
+import kotlinx.coroutines.launch
+import com.hoisly.launcher.ui.settings.IosSlider
 import kotlin.math.roundToInt
 
 /** Home-screen-only iOS-style app icon colour sheet. */
@@ -56,7 +55,9 @@ internal fun IconColorCustomizePanel(
     sample: com.hoisly.launcher.data.AppInfo? = null,
 ) {
     var darkPanel by remember { mutableStateOf(false) }
-    var textTab by remember { mutableStateOf(false) }
+    var editTint by remember { mutableStateOf(false) }
+    var shade by remember { mutableFloatStateOf(settings.tintTileShade) }
+    var glyph by remember { mutableFloatStateOf(settings.tintGlyphLight.toFloat()) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val ink = Color.White   // HOISLY-GLASS-EVERYWHERE
@@ -87,16 +88,16 @@ internal fun IconColorCustomizePanel(
                 Icon(Icons.Rounded.LightMode, "Terang atau gelap", tint = ink, modifier = Modifier.align(Alignment.CenterStart).size(26.dp).clickable {
                     onUpdate { it.copy(iconAppearance = if (it.iconAppearance == IconAppearance.Dark) IconAppearance.Default else IconAppearance.Dark, packAuto = false, packTintAmount = 0f) }
                 })
-                // Pensil: kotak ikon mengikuti warna paling dominan di wallpaper.
-                Icon(Icons.Rounded.Colorize, "Ambil warna wallpaper", tint = ink, modifier = Modifier.align(Alignment.CenterStart).padding(start = 42.dp).size(26.dp).clickable {
-                    scope.launch {
-                        val hsv = FloatArray(3)
-                        android.graphics.Color.colorToHSV(com.hoisly.launcher.ui.widgets.dominantWallpaperColor(context).toArgb(), hsv)
-                        // Dibatasi supaya logo putih tetap terbaca.
-                        hsv[2] = hsv[2].coerceAtMost(MAX_DARK_VALUE - 0.01f)
-                        setTint(android.graphics.Color.HSVToColor(hsv))
-                    }
-                })
+                if (settings.iconAppearance == IconAppearance.Tinted) {
+                    Icon(Icons.Rounded.Edit, "Atur warna Tinted", tint = ink, modifier = Modifier.align(Alignment.CenterStart).padding(start = 42.dp).size(26.dp).clickable {
+                        editTint = !editTint
+                        if (editTint) scope.launch {
+                            val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(dominantWallpaperColor(context), it) }
+                            hsv[2] = hsv[2].coerceIn(0.2f, MAX_DARK_VALUE - 0.01f)
+                            setTint(android.graphics.Color.HSVToColor(hsv))
+                        }
+                    })
+                }
                 Text("Customize", color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 // Kotak kecil = nama tampil, kotak besar = nama disembunyikan (seperti iOS).
                 Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -121,20 +122,11 @@ internal fun IconColorCustomizePanel(
                     setTint(selectedColor())
                 }
             }
-            // Terang logonya saja (putih), bukan warna kotak.
-            if (settings.iconAppearance != IconAppearance.Default) {
-                var level by remember(settings.iconGlyphLevel) { mutableStateOf(settings.iconGlyphLevel) }
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Terang logo  ${(level * 100).roundToInt()}%", color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    com.hoisly.launcher.ui.aurora.AuroraSlider(
-                        value = level,
-                        onValueChange = { level = it },
-                        onValueChangeFinished = { onUpdate { it.copy(iconGlyphLevel = level) } },
-                        trackBrush = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF55555A), Color.White)),
-                    )
-                }
+            if (settings.iconAppearance == IconAppearance.Tinted && editTint) {
+                TintSlider("Kotak: gelap - cerah  ${(shade * 100).roundToInt()}%", shade, 0f..1f, { shade = it }) { onUpdate { it.copy(tintTileShade = shade) } }
+                TintSlider("Terang logo  ${glyph.roundToInt()}%", glyph, 0f..100f, { glyph = it }) { onUpdate { it.copy(tintGlyphLight = glyph.roundToInt()) } }
             }
-            if (settings.iconAppearance == IconAppearance.Tinted) {
+            if (settings.iconAppearance == IconAppearance.Tinted && !editTint) {
                 Column(
                     Modifier.fillMaxWidth().heightIn(max = 250.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(9.dp),
@@ -149,6 +141,15 @@ internal fun IconColorCustomizePanel(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TintSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, onDone: () -> Unit) {
+    Column {
+        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        IosSlider(value = value, valueRange = range, onValueChange = onChange, onValueChangeFinished = onDone, onValueChangeCancelled = onDone,
+            color = Color.White.copy(alpha = 0.9f), trackColor = Color.White.copy(alpha = 0.25f))
     }
 }
 
