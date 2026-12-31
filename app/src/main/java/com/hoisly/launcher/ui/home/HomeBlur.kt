@@ -1,5 +1,7 @@
 package com.hoisly.launcher.ui.home
 
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -52,14 +54,29 @@ fun BlurredHomeCopy(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
-    // One instance: an unchanged effect lets the GPU reuse the blurred result between frames.
+    // Blur dikerjakan pada salinan yang diperkecil: jauh lebih sedikit piksel per frame.
+    val shrink = if (radius.value * 0.7f >= 12f) 4 else if (radius.value * 0.7f >= 6f) 2 else 1
     val effect = remember(radius, density) {
         // 70% dari radius setelan: blur layar penuh jauh lebih ringan di GPU.
-        val px = with(density) { radius.toPx() } * 0.7f
+        val px = with(density) { radius.toPx() } * 0.7f / shrink
         BlurEffect(px, px, TileMode.Clamp)
     }
     Spacer(
         modifier
+            .layout { measurable, constraints ->
+                val w = constraints.maxWidth
+                val h = constraints.maxHeight
+                val small = measurable.measure(
+                    androidx.compose.ui.unit.Constraints.fixed((w + shrink - 1) / shrink, (h + shrink - 1) / shrink),
+                )
+                layout(w, h) {
+                    small.placeWithLayer(0, 0) {
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                        scaleX = shrink.toFloat()
+                        scaleY = shrink.toFloat()
+                    }
+                }
+            }
             .graphicsLayer {
                 val p = progress.value.coerceIn(0f, 1f)
                 alpha = p
@@ -70,16 +87,18 @@ fun BlurredHomeCopy(
             .drawBehind {
                 // The preview is center-cropped to the full display at 1/3 scale. Keep that
                 // mapping when the keyboard resizes the window: crop, never squash the image.
-                if (wallpaper != null) {
-                    drawImage(
-                        wallpaper,
-                        dstSize = IntSize(
-                            wallpaper.width * WallpaperBlur.PREVIEW_DOWNSCALE,
-                            wallpaper.height * WallpaperBlur.PREVIEW_DOWNSCALE,
-                        ),
-                    )
+                scale(1f / shrink, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+                    if (wallpaper != null) {
+                        drawImage(
+                            wallpaper,
+                            dstSize = IntSize(
+                                wallpaper.width * WallpaperBlur.PREVIEW_DOWNSCALE,
+                                wallpaper.height * WallpaperBlur.PREVIEW_DOWNSCALE,
+                            ),
+                        )
+                    }
+                    drawLayer(layer)
                 }
-                drawLayer(layer)
             },
     )
 }

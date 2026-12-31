@@ -545,10 +545,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     // Saat lembar digeser, yang ada di belakangnya adalah Home, bukan wallpaper layar kunci: kaca tidak boleh
     // lagi mengambil gambar wallpaper layar kunci, supaya bening dan warnanya tidak tabrakan.
     val sheetMoving by remember { derivedStateOf { dragDistance > 0f || settle.value > 0.5f } }
+    // Semua yang menggeser jam: usap ke atas, tarik ke bawah, notifikasi dan pemutar musik.
+    val clockMotion: () -> Float = { maxOf(dragDistance, settle.value) + pullRaw + pullBack.value + spreadValue() + musicT.value }
     CompositionLocalProvider(
         LocalGlassSource provides if (sheetMoving || exiting) null else lockGlassSource,
         // Jam tetap memakai wallpaper yang sama saat digeser, supaya warnanya tidak berubah jadi putih susu.
         LocalClockGlassSource provides lockGlassSource,
+        LocalClockGlassMotion provides clockMotion,
         // Saat digeser kaca tidak punya gambar sumber: pakai lapisan gelap tipis, bukan putih (terlalu cerah).
         LocalGlassStyle provides if (sheetMoving || exiting) lockGlassStyle.copy(fallback = Color.Black.copy(alpha = .28f)) else lockGlassStyle,
     ) {

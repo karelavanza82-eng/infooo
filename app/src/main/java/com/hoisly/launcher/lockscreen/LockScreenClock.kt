@@ -74,6 +74,9 @@ import java.nio.ByteBuffer
 val LockRoundedFont: FontFamily = com.hoisly.launcher.ui.theme.HoislyFonts.Tann
 
 /** Glass source reserved for the lock-screen clock digits; when set it wins over [com.hoisly.launcher.ui.glass.LocalGlassSource] (see HOISLY-CLOCK-STICKY-GLASS). */
+/** Nilai gerak lembar lockscreen; berubah = jam kaca menggambar ulang dari posisi barunya. */
+internal val LocalClockGlassMotion = androidx.compose.runtime.staticCompositionLocalOf<() -> Float> { { 0f } }
+
 internal val LocalClockGlassSource = androidx.compose.runtime.staticCompositionLocalOf<com.hoisly.launcher.ui.glass.GlassSource?> { null }
 
 /**
@@ -128,7 +131,7 @@ fun GlassClock(
         return
     }
     if (kaca) {
-        ClearGlassClock(text, tint.takeIf { it.isSpecified && it != Color.White }, modifier, fontRes, weight, stretch, squash)
+        ClearGlassClock(text, tint.takeIf { it.isSpecified && it != Color.White }, modifier, fontRes, weight, stretch, squash, lite)
         return
     }
     // v190: jam Hoisly digambar persis oleh kode jam versi "fixed" (folder fixedclock).
@@ -995,10 +998,10 @@ private fun edt1d(f: FloatArray, n: Int, d: FloatArray, v: IntArray, z: FloatArr
 }
 
 /** Builds the height map of [glyph] (box pixel coordinates, [w] x [h]). Bevel width = fixed 0.63 % of the clock width (flat face). */
-internal fun buildGlassHeight(glyph: Path, w: Int, h: Int, bevelFrac: Float = 0.0063f, smoothPasses: Int = 5): GlassHeight {
+internal fun buildGlassHeight(glyph: Path, w: Int, h: Int, bevelFrac: Float = 0.0063f, smoothPasses: Int = 5, maxScale: Float = 1f): GlassHeight {
     // HOISLY-CLOCK-CRISP-EDGE: the height map used to be 0.5x of the box, so the rim light followed 2-px stairs along curves and
     // diagonals (jagged edge). Full resolution (0.75x for a very large box) makes the steps sub-pixel; no outline is added.
-    val ds = if (w.toLong() * h <= 1_300_000L) 1.0f else 0.75f
+    val ds = minOf(if (w.toLong() * h <= 1_300_000L) 1.0f else 0.75f, maxScale)
     val pad = 3
     val bw = (w * ds).roundToInt().coerceAtLeast(2) + 2 * pad
     val bh = (h * ds).roundToInt().coerceAtLeast(2) + 2 * pad

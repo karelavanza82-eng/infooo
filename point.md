@@ -300,3 +300,58 @@ Permintaan: jam kaca dibuat bertingkat (transparan, ringan, sedang, blur kuat). 
 - Efek penuh Android 13+. Blur lebih kuat bisa sedikit lebih berat (belum diukur).
 - Preview: preview_jam_angsa.jpg, preview_jam_biru.jpg, preview_tepi_zoom.jpg (simulasi komputer, BUKAN dari HP).
 - Belum dikompilasi/dites. Menunggu penilaian. Cadangan: v54.
+
+## Update v56 (Hoisly-gabungan-v56.zip), 31 Des 2026
+Keluhan: lag parah saat Ringan/Sedang/Kuat, launcher terasa makin berat.
+- Sebab (kesalahan di v55): blur dihitung per piksel tiap frame (64 sampel).
+- Fix: wallpaper buram dihitung sekali per tingkat (gambar 1/4 layar), disimpan, lalu 1 sampel per piksel. HoislyGlyphGlass.kt.
+- Mungkin ada jeda sangat singkat saat pertama memilih tingkat / ganti wallpaper.
+- Tampilan bisa sedikit beda dari preview v55.
+- Belum dikompilasi/dites; kelancaran belum diukur. Darurat: pilih Transparan atau Solid.
+
+## Update v57 (Hoisly-gabungan-v57.zip), 31 Des 2026
+Permintaan: tepi putih jam dibuat tegas seperti tepi CC, lengkap dengan preview font jam. Keluhan: saat jam ditarik/digeser ke atas, isi jam tidak mengikuti wallpaper di belakangnya (normal lagi saat dilepas).
+- Sebab (dari baca kode, belum dites di HP): posisi jam untuk kaca tidak diperbarui saat lembar lockscreen digeser, jadi gambar lama "ikut terbawa".
+- Fix: posisi dibaca ulang tiap menggambar selama ada gerakan. ClearGlassClock.kt, LockScreenClock.kt, LockScreenRoot.kt.
+- Tepi: lebih lebar, hampir putih murni, garis samar di semua sisi, paling terang kiri-atas & kanan-bawah. HoislyGlyphGlass.kt, ClearGlassClock.kt.
+- Tampilan "susu"/rata di wallpaper gelap berasal dari tingkat blur Kuat (selubung putih 24%); tidak diubah. Pakai Ringan/Transparan kalau mau lebih tembus.
+- Preview: preview_tepi_v57.jpg (simulasi di atas screenshot, BUKAN dari HP).
+- Belum dikompilasi/dites. Cadangan: v56.
+
+## Update v58 (Hoisly-gabungan-v58.zip), 31 Des 2026
+Koreksi: v57 salah, tepinya jadi outline keliling. Yang diminta: pantulan putih yang SUDAH ADA di sudut-sudut angka dipertegas dan lebih putih, tanpa outline.
+- Sebaran pantulan dikembalikan seperti v56 (hanya kiri-atas & kanan-bawah); dibuat sedikit lebih tebal, lebih kuat, lebih putih. HoislyGlyphGlass.kt, ClearGlassClock.kt.
+- Perbaikan isi jam saat digeser (v57) tetap ada.
+- Preview: preview_pantulan_v58.jpg (simulasi dari screenshot, BUKAN dari HP). Belum dikompilasi/dites.
+
+## Update v59 (Hoisly-gabungan-v59.zip), 31 Des 2026
+Permintaan: pantulan/tepi dikembalikan seperti source v56; perbaikan saat jam ditarik/digeser tetap dipakai.
+- Tampilan tepi = v56 (perubahan v57 dan v58 pada pantulan dibatalkan).
+- Tetap ada: posisi kaca diperbarui saat jam bergerak (ClearGlassClock.kt, LockScreenClock.kt, LockScreenRoot.kt).
+- Belum dikompilasi/dites di HP. Cadangan: v56.
+
+## Update v60 (Hoisly-gabungan-v60.zip), 31 Des 2026
+Permintaan: warna jam putih (blur Kuat) hampir tidak kelihatan; putihkan lagi untuk Ringan sampai Kuat. Transparan tetap. Pantulan dll TIDAK boleh diubah. Minta preview sebelum/sesudah.
+- Selubung putih: Ringan 11->28%, Sedang 15->38%, Kuat 24->50%, warnanya juga lebih putih. HoislyGlyphGlass.kt, ClearGlassClock.kt (Android <13).
+- Pantulan, blur, bentuk, dan Transparan tidak diubah.
+- Preview: preview_putih_v60.jpg (simulasi dari screenshot, BUKAN dari HP). Belum dikompilasi/dites.
+
+## Update v61 (Hoisly-gabungan-v61.zip), 31 Des 2026
+Permintaan: matikan animasi wallpaper yang bergerak di Notification Center.
+- Zoom + geser dari samping saat NC dibuka dihapus; wallpaper diam. Animasi drift tak terpakai juga dihapus. NotificationCenter.kt.
+- Gerakan panel turun/naik, notif, dan animasi Home/buka kunci tidak diubah.
+- Berisi juga v60 (jam lebih putih). Belum dikompilasi/dites.
+
+## Update v62 (Hoisly-gabungan-v62.zip), 31 Des 2026
+Permintaan: wallpaper bawaan Hoisly (lingkaran ungu-pink) langsung terpasang di lock screen, home, NC untuk yang BARU pertama install; yang menimpa/update tidak. Launcher dioptimasi, sebutkan yang berat.
+- Wallpaper dipasang sekali saat pemasangan baru. FactoryWallpaper.kt, IslandApp.kt, drawable-nodpi/hoisly_default_wallpaper.jpg. Tes: uninstall dulu lalu install.
+- Optimasi: saat ukuran jam ditarik, hitungan bentuk kaca dibuat kasar (penuh lagi saat dilepas). ClearGlassClock.kt, LockScreenClock.kt.
+- Yang berat (dari baca kode, BELUM diukur): bentuk kaca jam dihitung di thread utama (tiap ganti menit & tarik ukuran); blur jam saat pertama pilih tingkat; wallpaper resolusi penuh + salinan blur di memori; kaca Liquid di banyak elemen; Island + status bar + CC berjalan sekaligus.
+- Release build sudah pakai R8 dan baseline profile. Langkah berikut: ukur dengan rekaman/FPS dari HP.
+- Belum dikompilasi/dites.
+
+## Update v63 (Hoisly-gabungan-v63.zip), 31 Des 2026
+Video FPS (15:18-15:19): normal 54-58 FPS; buka/tutup app sekitar 25-27; folder 21-31; Pustaka Aplikasi 25-43.
+- Fix: blur layar Home (dipakai saat folder/overlay terbuka dan sebagian animasi app) sekarang dihitung pada salinan 1/4 ukuran. HomeBlur.kt. Perkiraan lebih ringan, BELUM diukur.
+- Belum diubah: kaca Liquid di kartu Pustaka Aplikasi (8 kartu). Tes: nyalakan Mode Performa (kaca Frosted) lalu bandingkan FPS.
+- Belum dikompilasi/dites. Cadangan: v62.

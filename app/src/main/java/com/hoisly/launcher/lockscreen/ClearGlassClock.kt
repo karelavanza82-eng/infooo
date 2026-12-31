@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.dp
@@ -25,7 +26,7 @@ import com.hoisly.launcher.ui.glass.LocalGlassSource
 import com.hoisly.launcher.ui.glass.LocalGlassWindowOrigin
 
 private data class GlassKey(
-    val text: String, val font: Int, val weight: Float, val stretch: Boolean, val w: Int, val h: Int, val frac: Float,
+    val text: String, val font: Int, val weight: Float, val stretch: Boolean, val w: Int, val h: Int, val frac: Float, val lite: Boolean,
 )
 
 /** Height map terakhir dipakai bersama (lockscreen, panel notifikasi, widget), jadi tidak dihitung berulang. */
@@ -45,10 +46,16 @@ internal fun ClearGlassClock(
     weight: Float,
     stretch: Boolean,
     squash: () -> Float,
+    /** Saat ukuran jam ditarik: height map kasar supaya lancar; penuh lagi saat dilepas. */
+    lite: Boolean = false,
 ) {
+    val liteNow by rememberUpdatedState(lite)
     val source = LocalClockGlassSource.current ?: LocalGlassSource.current
     val windowOrigin = LocalGlassWindowOrigin.current
-    var position by remember { mutableStateOf(Offset.Zero) }
+    // Koordinat disimpan, posisinya dibaca ulang setiap menggambar: geseran graphicsLayer tidak memanggil onGloballyPositioned.
+    val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    var placed by remember { mutableStateOf(0) }
+    val motion = LocalClockGlassMotion.current
     val bitmapPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     val fill = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
     val mask = remember { Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) } }
@@ -64,19 +71,23 @@ internal fun ClearGlassClock(
     val edge = remember { Path() }
     val edgeFor = remember { arrayOfNulls<Path>(1) }
 
-    Box(modifier.onGloballyPositioned { position = it.positionInWindow() + windowOrigin }) {
+    Box(modifier.onGloballyPositioned { coords[0] = it; placed++ }) {
         HoislySolidClock(text, Color.White, Modifier.matchParentSize(), fontRes, weight, stretch, paintGlyph = paint@{ glyph ->
             val level = ClockGlassParams.level
+            // Dibaca di dalam draw: jam digambar ulang selama lembar lockscreen bergerak.
+            motion()
+            placed
+            val position = (coords[0]?.takeIf { it.isAttached }?.positionInWindow() ?: Offset.Zero) + windowOrigin
             val frost = level.ordinal / 3f
             val bevel = 7f * density
             if (liquidMode && Build.VERSION.SDK_INT >= 33 && source?.sharp != null && source.body != null) {
                 // Kunci dari isi, bukan objek Path: Path dibuat ulang tiap susun ulang, height map tidak boleh ikut.
                 val frac = 0.028f
-                val key = GlassKey(text, fontRes, weight, stretch, size.width.toInt(), size.height.toInt(), frac)
+                val key = GlassKey(text, fontRes, weight, stretch, size.width.toInt(), size.height.toInt(), frac, liteNow)
                 if (glassFor[0] != key) {
                     val entry = glassCache.get(key) ?: run {
                         val hm = buildGlassHeight(
-                            android.graphics.Path(glyph), key.w.coerceAtLeast(1), key.h.coerceAtLeast(1), frac, 9,
+                            android.graphics.Path(glyph), key.w.coerceAtLeast(1), key.h.coerceAtLeast(1), frac, if (key.lite) 2 else 9, if (key.lite) 0.33f else 1f,
                         )
                         (runCatching { HoislyGlyphGlass(hm) }.getOrNull() to hm.bevel).also { glassCache.put(key, it) }
                     }
@@ -138,7 +149,7 @@ internal fun ClearGlassClock(
                     if (frost > 0f) wallpaper(source.body?.asAndroidBitmap(), source.downscale, 1.03f, frost)
                 }
                 // Abu-abu susu mengikuti slider; tanpa slider hanya selubung sangat tipis.
-                fill.color = Color(0xFFB8B8BE).copy(alpha = 0.04f + 0.38f * frost).toArgb()
+                fill.color = Color(if (frost > 0f) 0xFFF2F4F7 else 0xFFB8B8BE).copy(alpha = 0.04f + 0.46f * frost).toArgb()
                 canvas.drawPaint(fill)
                 if (custom != null) {
                     fill.color = custom.copy(alpha = 0.35f).toArgb()

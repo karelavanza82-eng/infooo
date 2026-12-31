@@ -809,11 +809,6 @@ private fun NotificationCenterSheet(
     // the pull, following the glass settings of Hoisly (Frosted / Liquid, tint, edge, refraction). They used to fall back
     // to a flat translucent tint while the sheet was see-through, which looked like plain transparency.
     val feedGuard = remember { NcFeedGuard() }
-    // Wallpaper Notification Center muncul dari samping sambil mengecil, sama seperti setelah buka kunci.
-    val wallIn = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(wallpaperOn) {
-        if (wallpaperOn) wallIn.animateTo(1f, tween(700, easing = androidx.compose.animation.core.LinearEasing)) else wallIn.snapTo(0f)
-    }
     DisposableEffect(state) { onDispose { state.editing = false } }
     // The close swipe is attached OUTSIDE the translated layer on purpose. Inside it, pointer positions are measured in the
     // sheet's own (moving) space: the sheet moves -> the finger seems to move -> the sheet moves again... With the 1.8x close
@@ -849,22 +844,10 @@ private fun NotificationCenterSheet(
                     clip = true
                 },
             ) {
-                val drift = androidx.compose.animation.core.rememberInfiniteTransition(label = "ncMusicMotion")
-                val driftT by drift.animateFloat(
-                    initialValue = 0f, targetValue = 1f,
-                    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                        androidx.compose.animation.core.tween(14_000, easing = androidx.compose.animation.core.LinearEasing),
-                        androidx.compose.animation.core.RepeatMode.Reverse,
-                    ),
-                    label = "ncMusicDrift",
-                )
                 Image(
                     wallpaper, null,
-                    Modifier.fillMaxSize().graphicsLayer {
-                        val p = wallIn.value * 0.7f / com.hoisly.launcher.ui.home.UnlockMotion.HOME_TOTAL_S
-                        scaleX = com.hoisly.launcher.ui.home.UnlockMotion.wallpaperZoom(p); scaleY = scaleX
-                        translationX = size.width * com.hoisly.launcher.ui.home.UnlockMotion.wallpaperSlide(p)
-                    },
+                    // Wallpaper diam: tanpa zoom dan tanpa geser dari samping.
+                    Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                     filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                 )

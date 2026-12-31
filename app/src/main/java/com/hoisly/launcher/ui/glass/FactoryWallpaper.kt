@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
 
 /**
  * Keeps a copy of a wallpaper set from inside Hoisly, so Liquid glass can read it without a permission.
- * Hoisly ships no wallpaper of its own: the phone's wallpaper stays as it is.
+ * A fresh install also gets Hoisly's default wallpaper once (see [installDefaultOnce]).
  */
 object FactoryWallpaper {
     private const val PREFS = "factory_wallpaper"
@@ -55,6 +55,43 @@ object FactoryWallpaper {
             }
             prefs.edit { putBoolean(KEY_REMOVED, true) }
         }
+    }
+
+    private const val KEY_DEFAULT_DONE = "default_wallpaper_done"
+
+    /**
+     * Hanya untuk pemasangan BARU: pasang wallpaper bawaan Hoisly ke Home dan lock screen (Notification Center ikut
+     * wallpaper yang sama). Update di atas versi lama tidak menyentuh wallpaper. Panggil dari thread latar.
+     */
+    fun installDefaultOnce(context: Context) {
+        runCatching {
+            val app = context.applicationContext
+            val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (prefs.getBoolean(KEY_DEFAULT_DONE, false)) return
+            val info = app.packageManager.getPackageInfo(app.packageName, 0)
+            if (info.firstInstallTime != info.lastUpdateTime) {
+                prefs.edit { putBoolean(KEY_DEFAULT_DONE, true) }
+                return
+            }
+            val bounds = app.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
+            val sw = min(bounds.width(), bounds.height())
+            val sh = max(bounds.width(), bounds.height())
+            val src = BitmapFactory.decodeResource(
+                app.resources, com.hoisly.launcher.R.drawable.hoisly_default_wallpaper,
+                BitmapFactory.Options().apply { inScaled = false },
+            )
+            val aspect = sw.toFloat() / sh
+            val w = min(src.width, (src.height * aspect).roundToInt()).coerceAtLeast(1)
+            val h = min(src.height, (src.width / aspect).roundToInt()).coerceAtLeast(1)
+            val cut = Bitmap.createBitmap(src, (src.width - w) / 2, (src.height - h) / 2, w, h)
+            val bitmap = Bitmap.createScaledBitmap(cut, sw, sh, true)
+            val manager = WallpaperManager.getInstance(app)
+            check(manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_SYSTEM) > 0)
+            remember(app, bitmap)
+            // Terpisah: sebagian HP menolak FLAG_LOCK, Home tetap harus terpasang.
+            runCatching { manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK) }
+            prefs.edit { putBoolean(KEY_DEFAULT_DONE, true) }
+        }.onFailure { android.util.Log.w("Hoisly", "default wallpaper failed", it) }
     }
 
     /**

@@ -15,6 +15,8 @@ class IslandApp : Application() {
     override fun onCreate() {
         super.onCreate()
         com.hoisly.launcher.CrashLog.install(this)
+        // Pemasangan baru: wallpaper bawaan Hoisly (sekali, di latar).
+        Thread({ com.hoisly.launcher.ui.glass.FactoryWallpaper.installDefaultOnce(this) }, "default-wallpaper").start()
         com.hoisly.launcher.ui.icon.LabelColor.load(this)
         com.hoisly.launcher.ui.theme.HoislyTypefaces.init(this)
         org.iosclone.keyboard.view.HoislyKbFonts.init(this)
