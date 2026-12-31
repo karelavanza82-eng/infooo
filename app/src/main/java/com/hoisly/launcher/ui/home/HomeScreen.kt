@@ -154,18 +154,6 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
 
     // A tick when a dragged item is about to make (or join) a folder or a stack.
     val haptic = launcherHaptics()
-    // Whenever the home screen stops moving (page swiped, icon dropped, folder or edit mode closed, layout changed), the
-    // blurred picture kept for the Control Center is refreshed in the background, so pulling the Control Center
-    // right after never shows an older version of Home.
-    LaunchedEffect(pager) {
-        snapshotFlow { Triple(pager.isScrollInProgress, pager.currentPage, drag.isDragging) }
-            .collectLatest { (scrolling, _, dragging) ->
-                if (!scrolling && !dragging) com.hoisly.launcher.controlcenter.ShadeBackdrop.requestRefresh()
-            }
-    }
-    LaunchedEffect(state, editMode, openFolder == null) {
-        com.hoisly.launcher.controlcenter.ShadeBackdrop.requestRefresh()
-    }
     LaunchedEffect(drag) {
         snapshotFlow { drag.mergeArmed }.collect { armed -> if (armed) haptic.performHapticFeedback(Haptics.Tick) }
     }
@@ -409,8 +397,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     }
 
     // 0 = sharp, 1 = fully blurred. Read only in layer blocks: it never recomposes the screen.
-    // Tanpa blur Home saat aplikasi dibuka/ditutup: blur satu layar penuh per frame bikin frame drop.
-    val overlayOpen = menu != null || openFolder != null || search != null || openGroupId != null || chooserApp != null || gallery
+    val overlayOpen = (appTransition?.phase == AppTransitionPhase.Opening && AppMotion.openLookId(settings.openAnimationStyle) == 0) || menu != null || openFolder != null || search != null || openGroupId != null || chooserApp != null || gallery
     val blur = animateFloatAsState(
         if (overlayOpen && settings.homeBlur) 1f else 0f,
         Motion.fade(),

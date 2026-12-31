@@ -45,10 +45,10 @@ class LayoutStore(private val context: Context) {
         val bySlot = apps.filter { it.slot != null }.associateBy { it.slot }
         fun items(slots: List<HomeSlot>) = slots.mapNotNull { bySlot[it]?.key }.map(::AppItem)
         // FaceTime dan TV tidak mengklaim aplikasinya: WhatsApp dan YouTube tetap punya ikon sendiri.
-        val claimed = HomeSlot.entries.filterNot { it == HomeSlot.Facetime || it == HomeSlot.Tv }.mapNotNullTo(HashSet()) { it.installedPackage(context) }
+        val claimed = HomeSlot.entries.filterNot { it == HomeSlot.Facetime || it == HomeSlot.Tv }.flatMapTo(HashSet()) { it.claimedPackages(context) }
         val (covered, others) = apps.filter { it.slot == null }.partition { it.packageName in claimed }
         val page1: List<HomeItem> = DEFAULT_HOME_WIDGETS + items(HomeSlot.HOME)
-        val page2: List<HomeItem> = others.sortedBy { IosIconPack.homeRank(it.packageName) }.map { AppItem(it.key) }
+        val page2: List<HomeItem> = DefaultFolders.group(others.sortedBy { IosIconPack.homeRank(it.packageName) })
         val pages = if (page2.isEmpty()) listOf(page1) else listOf(page1, page2)
         return LayoutData(
             pages = pages,

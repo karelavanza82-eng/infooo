@@ -185,7 +185,8 @@ fun AppTransitionOverlay(vm: LauncherViewModel, progress: Animatable<Float, Anim
         val t = transition ?: return@LaunchedEffect
         val speed = vm.settings.state.value.animationSpeedPercent
         val style = vm.settings.state.value.openAnimationStyle
-        val cStyle = closeStyle
+        val cStyle = if (t.phase == AppTransitionPhase.Closing && isPlayingMedia(context, vm.launchedPackage)) 1
+            else vm.settings.state.value.closeAnimationStyle
         val duration = AppMotion.openMs(style, speed)
         when (t.phase) {
             AppTransitionPhase.Opening -> {
@@ -402,7 +403,17 @@ fun DrawScope.drawHoislySignature(
         val iconAlpha = if (instant) 1f - smooth(pc / 0.04f) else 1f
         if (icon != null && iconAlpha > 0f) {
             val iconSide = minOf(minOf(w, h), w0 * dip * lerp(1f, 1.5f, smooth(sizeT)))
-            drawBitmapRounded(icon, cx - iconSide / 2f, cy - iconSide / 2f, iconSide, iconSide, iconSide * 0.2237f, iconAlpha)
+            val il = cx - iconSide / 2f
+            val ti = cy - iconSide / 2f
+            val clip = Path().apply { addRoundRect(RoundRect(Rect(il, ti, il + iconSide, ti + iconSide), CornerRadius(iconSide * 0.2237f))) }
+            clipPath(clip) {
+                drawImage(
+                    icon,
+                    dstOffset = androidx.compose.ui.unit.IntOffset(il.roundToInt(), ti.roundToInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize(iconSide.roundToInt().coerceAtLeast(1), iconSide.roundToInt().coerceAtLeast(1)),
+                    alpha = iconAlpha,
+                )
+            }
         }
     }
 }
@@ -454,11 +465,21 @@ fun DrawScope.drawIslandSuck(
     val top = cy - h / 2f
 
     rotate(turn, Offset(cx, cy)) {
-        if (snapshot != null) {
-            drawBitmapCropped(snapshot, left, top, w, h, h * pull, corner, alpha, wash * alpha)
-        } else {
-            val body = androidx.compose.ui.graphics.lerp(color, Color.Black, smooth((t - 0.45f) / 0.45f))
-            drawRoundRect(body.copy(alpha = alpha), Offset(left, top), Size(w, h * pull), CornerRadius(corner))
+        val shape = Path().apply { addRoundRect(RoundRect(Rect(left, top, left + w, top + h * pull), CornerRadius(corner))) }
+        clipPath(shape) {
+            if (snapshot != null) {
+                drawImage(
+                    snapshot,
+                    dstOffset = androidx.compose.ui.unit.IntOffset(left.roundToInt(), top.roundToInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize(w.roundToInt().coerceAtLeast(1), h.roundToInt().coerceAtLeast(1)),
+                    alpha = alpha,
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
+                )
+                if (wash > 0f) drawRect(Color.Black.copy(alpha = wash * alpha), Offset(left, top), Size(w, h))
+            } else {
+                val body = androidx.compose.ui.graphics.lerp(color, Color.Black, smooth((t - 0.45f) / 0.45f))
+                drawRect(body.copy(alpha = alpha), Offset(left, top), Size(w, h))
+            }
         }
     }
     // No picture: the app icon shows for a moment in the middle, as before.

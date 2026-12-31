@@ -14,11 +14,11 @@ import android.provider.MediaStore
 enum class HomeSlot(val title: String, internal val candidates: List<String>, private val fallback: (() -> Intent)? = null) {
     Facetime("Facetime", listOf("com.google.android.apps.tachyon")),
     Email("Email", listOf("com.google.android.gm", "com.samsung.android.email.provider", "com.android.email"), app(Intent.CATEGORY_APP_EMAIL)),
-    Photo("Photo", listOf("com.sec.android.gallery3d", "com.miui.gallery", "com.coloros.gallery3d", "com.oplus.gallery", "com.oneplus.gallery", "com.vivo.gallery", "com.transsion.gallery", "com.google.android.gallery3d", "com.android.gallery3d"), app(Intent.CATEGORY_APP_GALLERY)),
+    Photo("Photo", listOf("com.gallery20", "com.sec.android.gallery3d", "com.miui.gallery", "com.coloros.gallery3d", "com.oplus.gallery", "com.oneplus.gallery", "com.vivo.gallery", "com.transsion.gallery", "com.google.android.gallery3d", "com.android.gallery3d", "com.google.android.apps.photos"), app(Intent.CATEGORY_APP_GALLERY)),
     Clock("Jam", listOf("com.google.android.deskclock", "com.sec.android.app.clockpackage", "com.android.deskclock", "com.coloros.alarmclock", "com.android.BBKClock", "com.transsion.deskclock"), { Intent(AlarmClock.ACTION_SHOW_ALARMS) }),
     Camera("Kamera", listOf("com.sec.android.app.camera", "com.google.android.GoogleCamera", "com.android.camera", "com.oplus.camera", "com.oppo.camera", "com.transsion.camera", "com.mediatek.camera"), { Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA) }),
     Calculator("Kalkulator", listOf("com.google.android.calculator", "com.sec.android.app.popupcalculator", "com.miui.calculator", "com.coloros.calculator", "com.android.bbkcalculator", "com.transsion.calculator", "com.android.calculator2"), app(Intent.CATEGORY_APP_CALCULATOR)),
-    Notes("Catatan", listOf("com.google.android.keep", "com.samsung.android.app.notes", "com.miui.notes", "com.coloros.note", "com.android.notes")),
+    Notes("Catatan", listOf("com.transsion.notebook", "com.samsung.android.app.notes", "com.miui.notes", "com.coloros.note", "com.android.notes", "com.google.android.keep")),
     Maps("Maps", listOf("com.google.android.apps.maps"), app(Intent.CATEGORY_APP_MAPS)),
     Tv("TV", listOf("com.google.android.videos", "com.samsung.android.video", "com.miui.videoplayer", "com.coloros.video", "com.transsion.videoplayer", "com.android.VideoPlayer")),
     Calendar("Calendar", listOf("com.google.android.calendar", "com.samsung.android.calendar", "com.android.calendar"), app(Intent.CATEGORY_APP_CALENDAR)),
@@ -38,6 +38,10 @@ enum class HomeSlot(val title: String, internal val candidates: List<String>, pr
     /** The first candidate that is installed, or null. */
     fun installedPackage(context: Context): String? =
         candidates.firstOrNull { context.packageManager.getLaunchIntentForPackage(it) != null }
+
+    /** Paket yang dianggap sudah diwakili ikon ini. Galeri dan Catatan: semua kandidat, supaya hanya ada satu. */
+    fun claimedPackages(context: Context): List<String> =
+        if (this == Photo || this == Notes) candidates else listOfNotNull(installedPackage(context))
 
     private val storeTarget: Pair<String, String>?
         get() = when (this) {

@@ -39,7 +39,7 @@ object AppSnapshotStore {
         val limit = SystemClock.uptimeMillis() - SETTLE_MS
         val pick = ring.lastOrNull { it.takenAt <= limit } ?: ring.firstOrNull()
         ring.clear()
-        return pick?.image?.also { it.asAndroidBitmap().prepareToDraw() }
+        return pick?.image
     }
 
     // ---- Per-app last picture, used when OPENING an app (the card shows the real app instead of a coloured card) ----
@@ -55,7 +55,6 @@ object AppSnapshotStore {
      * budget ([BUDGET_BYTES]) drops the least recently used apps, so a phone can never run out of memory.
      */
     @Synchronized fun putFor(pkg: String, image: ImageBitmap) {
-        image.asAndroidBitmap().prepareToDraw()
         val q = perApp.remove(pkg) ?: ArrayDeque()
         q.addLast(Entry(image, SystemClock.uptimeMillis()))
         while (q.size > PER_APP) q.removeFirst()
@@ -83,7 +82,7 @@ object AppSnapshotStore {
     }
 
     /** The newest picture of [pkg] for the opening card, or `null` if the app was never seen in front (cold start). */
-    @Synchronized fun peekFor(pkg: String): ImageBitmap? = perApp[pkg]?.lastOrNull()?.image?.also { it.asAndroidBitmap().prepareToDraw() }
+    @Synchronized fun peekFor(pkg: String): ImageBitmap? = perApp[pkg]?.lastOrNull()?.image
 
     /** Does [pkg] already have a picture? */
     @Synchronized fun hasFor(pkg: String): Boolean = perApp[pkg]?.isNotEmpty() == true

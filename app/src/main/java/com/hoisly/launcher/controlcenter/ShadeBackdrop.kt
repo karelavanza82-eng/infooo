@@ -275,12 +275,10 @@ object ShadeBackdrop {
             mutableSnapshot.value = null
             mutableGlass.value = null
             mutableBackdrop.value = null
-            lastService?.let { schedulePrefetch(it, PREFETCH_DELAY_MS) }
         }
     }
 
     @Volatile private var staleOnClose = false
-    @Volatile private var lastService: AccessibilityService? = null
 
     /** Another app / Home came to the front: the kept picture is of the old screen. Forget it. */
     fun invalidate() {
@@ -291,43 +289,15 @@ object ShadeBackdrop {
         mutableBackdrop.value = null
     }
 
-    private var prefetchTask: Runnable? = null
-
     /**
      * Foreground changed while the shade is closed: forget the old picture and prepare the new one in the background
      * (after the screen has settled), so it is ready before the person ever pulls the shade down.
      */
     fun onForegroundChanged(service: AccessibilityService) {
-        lastService = service
         fgChangedAt = SystemClock.uptimeMillis()
         keptTrusted.value = false
         if (liveActive) { staleOnClose = true; return }
         invalidate()
-        schedulePrefetch(service, PREFETCH_DELAY_MS)
-    }
-
-    /** Home changed (page, icons, folder): refresh the kept picture shortly after it stopped moving. */
-    fun requestRefresh() {
-        val svc = lastService ?: return
-        if (liveActive) return
-        schedulePrefetch(svc, REFRESH_DELAY_MS)
-    }
-
-    /** Takes one whole-display picture while the shade is closed and keeps it (blurred) for the next opening. */
-    fun schedulePrefetch(service: AccessibilityService, delayMs: Long) {
-        lastService = service
-        prefetchTask?.let { main.removeCallbacks(it) }
-        val r = Runnable {
-            prefetchTask = null
-            if (liveActive || shadeExpansion() > 0.01f) return@Runnable
-            val pm = service.getSystemService(android.os.PowerManager::class.java)
-            if (pm?.isInteractive != true) return@Runnable
-            // A small change (one icon moved) is below the "screen changed" threshold: force this picture through.
-            lastTiny = null
-            capture(service, retriesLeft = 6, preOpen = true)
-        }
-        prefetchTask = r
-        main.postDelayed(r, delayMs)
     }
 
     private val worker by lazy { Executors.newSingleThreadExecutor() }
@@ -366,13 +336,11 @@ object ShadeBackdrop {
         // Live capture needs Android 14+ (one WINDOW can be captured, so the shade never ends up in the picture).
         if (!LIVE_ENABLED || Build.VERSION.SDK_INT < 34) return
         liveService = service
-        lastService = service
         if (liveActive) return
         liveActive = true
         beginOpening()
         freshSinceOpen = false
         openStamp = SystemClock.uptimeMillis()
-        prefetchTask?.let { main.removeCallbacks(it) }; prefetchTask = null
         showProvisional()
         main.removeCallbacks(liveTick)
         capture(service, retriesLeft = PRE_OPEN_RETRIES)
@@ -689,10 +657,8 @@ object ShadeBackdrop {
     private const val RETRY_MS = 30L
     private const val GLASS_MIN_INTERVAL_MS = 250L
     private const val OPEN_GLASS_LOCK_MS = 700L
-    private const val PREFETCH_DELAY_MS = 500L
     /** An app change needs this long to settle (its open / close motion) before a picture of it can be trusted. */
     private const val FG_SETTLE_MS = 450L
-    private const val REFRESH_DELAY_MS = 320L
     private const val LIVE_INTERVAL_MS = 1500L
     /** A request that never answered is treated as dead after this long, so it can never block the next one. */
     private const val BUSY_TIMEOUT_MS = 450L

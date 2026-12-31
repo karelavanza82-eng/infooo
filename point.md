@@ -68,3 +68,82 @@ Source: hoisly-2_4_1-gabung.zip (launcher Android, Kotlin/Compose). Bahasa: Indo
 - Belum di-build/tes. Default berlaku untuk install baru / hapus data.
 - Risiko: kalau aksesibilitas Hoisly belum aktif saat status bar disembunyikan, tidak ada status bar sama sekali sampai diaktifkan.
 - File source terbaru: hoisly-2_4_1-default-setelan-v4.zip
+
+## Permintaan lanjutan 5 (31-12-2026, source: Hoisly-gabungan-v16.zip)
+11. Blur Control Center tanpa jeda, tanpa pop-up/notif berbagi layar (pembanding: Mega Control Center).
+12. Setiap balasan: perbarui point.md, bisa diunduh, kirim sebelum limit chat habis.
+
+## Analisa
+- Pop-up "Hentikan berbagi layar?" berasal dari chip sistem, ada selama sesi MediaProjection hidup. Aplikasi tidak bisa menyembunyikannya.
+- Cara Mega Control Center belum diverifikasi (APK-nya belum dicek).
+
+## Sudah dikerjakan
+- CcProjection.kt: KEEP_SESSION = false. Blur CC memakai takeScreenshot aksesibilitas (tanpa dialog, chip, notif).
+- Perekam layar (ScreenRecorder.kt) tidak diubah.
+
+## Status
+- BELUM di-build/tes. Perlu dicek di HP: jeda saat CC dibuka, pop-up hilang.
+- Balikkan ke cara lama: KEEP_SESSION = true.
+
+## Lanjutan 6 (31-12-2026)
+13. User: screenshot tidak live dan delay; mau real-time tanpa jeda.
+
+## Sudah dikerjakan (v18)
+- ShadeService.applyBlur: blur jendela Android (FLAG_BLUR_BEHIND) diaktifkan. Live, tanpa MediaProjection, tanpa pop-up.
+- CcOneShot.begin: tidak mengambil screenshot kalau blur sistem tersedia.
+- Fallback: HP tanpa blur jendela tetap pakai screenshot (tidak live).
+
+## Belum dites / cek di HP
+- Belum di-build. Opsi Developer "Izinkan blur tingkat jendela" harus aktif; hemat baterai mematikan blur.
+- Toggle mode tanpa jeda di Setelan CC harus ON.
+- Kemungkinan efek kaca cair pada tombol berkurang karena tidak ada gambar latar.
+- Alternatif jika HP tidak mendukung: KEEP_SESSION = true (MediaProjection; chip berbagi layar tampil).
+
+## Lanjutan 7 (31-12-2026)
+14. HP user tidak mendukung blur jendela; kirim decompile Mega Glass Control Center v1.2.6 sebagai pembanding.
+
+## Temuan dari bytecode Mega
+- Izin PROJECT_MEDIA diberikan via Shizuku (appops), jadi tanpa dialog.
+- Tiap dibuka: sesi MediaProjection -> ambil SATU frame -> langsung stop. Latar yang terlihat = gambar diam.
+
+## Sudah dikerjakan (v19)
+- CcProjection.oneShot/shootOnce: pola yang sama; CcOneShot.shoot memanggilnya lebih dulu.
+- Izin disiapkan diam-diam di ensure(). Tanpa Shizuku: fallback screenshot aksesibilitas.
+- Dilewati saat perekam layar Hoisly merekam.
+
+## Cek di HP (BELUM di-build/tes)
+- Shizuku aktif, "Mode tanpa jeda" ON.
+- CC tidak ikut tertutup / terfoto saat activity izin transparan muncul.
+- Ikon berbagi layar mungkin berkedip sebentar. Rekam/cast dari aplikasi lain bisa terhenti saat CC dibuka.
+
+## Lanjutan 8 (31-12-2026)
+15. Yang dibutuhkan: swipe CC di atas TikTok dll, latar = isi asli di belakang (boleh diam), tanpa screenshot aksesibilitas/kedip.
+
+## Sudah dikerjakan (v20)
+- CcOneShot.shoot: fallback takeScreenshot aksesibilitas dihapus. Sumber latar hanya MediaProjection sekali jepret (v19); gagal = wallpaper.
+- Wajib: Shizuku aktif & "Mode tanpa jeda" ON. Belum di-build/tes.
+- ShadeBackdrop.schedulePrefetch (foto aksesibilitas berkala) dimatikan.
+
+## Lanjutan 9 (31-12-2026)
+16. User: source katanya berantakan, minta dirapikan.
+
+## Sudah dikerjakan (v21)
+- CcProjection ditulis ulang hanya untuk sekali jepret; kode sesi permanen (KEEP_SESSION, pratinjau, pantau perekam) dibuang.
+- CcOneShot: cache/prewarm dibuang. ShadeService/ShadeBackdrop: prefetch aksesibilitas & sisa `if (true) return` dibuang.
+- Belum dirapikan: bagian lain proyek, termasuk mesin screenshot lama lain di ShadeBackdrop.
+- Belum di-build/tes. Catatan "KEEP_SESSION = true" di poin lama sudah tidak berlaku.
+
+## Lanjutan 10 (31-12-2026)
+17. Screenshot Bilah Status > Kunci rotasi (Mode normal) jadi default pengguna baru.
+
+## Sudah dikerjakan (v22)
+- StatusBarPreferences.kt: kunci rotasi aktif (sudah default), ukuran 105%, geser samping -7dp, vertikal 0dp.
+- Mode iOS Duo tidak diubah. Pengguna lama yang sudah menyimpan nilai tidak terpengaruh. Belum di-build/tes.
+
+## Lanjutan 11 (31-12-2026)
+18. Galeri & Catatan dobel: ikon slot di halaman 1 harus satu-satunya, jangan muncul lagi di halaman samping.
+
+## Sudah dikerjakan (v23)
+- HomeSlots.kt: tambah com.gallery20 (AI Gallery Tecno/Infinix), Google Photos, com.transsion.notebook (nama paket catatan belum diverifikasi).
+- Galeri & Catatan bawaan HP diutamakan; semua aplikasi galeri/catatan yang dikenal tidak ditaruh lagi di halaman 2 (tetap ada di Pustaka Aplikasi, perlu dicek).
+- Hanya untuk install baru / hapus data. Belum di-build/tes.

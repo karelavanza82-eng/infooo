@@ -12,9 +12,9 @@ import kotlinx.coroutines.flow.StateFlow
  * PIN, pattern and biometrics are never replaced here.
  */
 data class LockScreenPreferences(
-    val enabled: Boolean = false,
+    val enabled: Boolean = true,
     /** Show the clock-only always-on display after a double tap on the Hoisly lock screen. */
-    val aodEnabled: Boolean = false,
+    val aodEnabled: Boolean = true,
     /** Legacy field retained for migration only; Lock Screen always follows the Home/System wallpaper. */
     val wallpaperUri: String = "",
     /** 0 = almost fully transparent glass clock, 1 = bright solid white clock. */

@@ -138,7 +138,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                     statusBarRevealed = false
                     runCatching { com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false) }
                 }
-                if (i.action == Intent.ACTION_USER_PRESENT) mainHandler.postDelayed({ CcProjection.yielded = false; CcProjection.ensure(this@ShadeService) }, 250L)
+                if (i.action == Intent.ACTION_USER_PRESENT) mainHandler.postDelayed({ CcProjection.ensure(this@ShadeService) }, 250L)
                 if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) {
                     // Waking up: wallpaper reads can fail for a moment on some ROMs, which left the shade's blur / liquid glass reset
                     // or missing until the process restarted. Prepare it again (cheap when it is already there), a few tries, growing wait.
@@ -169,7 +169,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         running = this
         // Tunggu Shizuku tersambung. Tidak perlu bila blur live sistem aktif.
         CcProjection.watch(this)
-        mainHandler.postDelayed({ CcProjection.ensure(this@ShadeService) }, 1500L) // cadangan tanpa Shizuku
+        mainHandler.postDelayed({ CcProjection.ensure(this@ShadeService) }, 1500L)
         scope.launch { PowerAssist.apply(this@ShadeService) }
         assistive = AssistiveTouch(this).also { it.start() }
         com.hoisly.launcher.ui.icon.LabelColor.load(this)
@@ -207,7 +207,6 @@ open class ShadeService : AccessibilityService(), TileHost {
         scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService); ShadeBackdrop.prepareProvisional(this@ShadeService) }
         ShadeBackdrop.provisionalAllowed = { topPkg == null || topPkg == packageName }
         // Have the blurred backdrop of the current screen ready before the first pull.
-        ShadeBackdrop.schedulePrefetch(this, 1500)
         ShadeBackdrop.shadeExpansion = { if (::controller.isInitialized) controller.expansion.value else 0f }
         scope.launch { ControlCenterPreferences.state.collect { prefs ->
             if (!prefs.controlCenterEnabled && ::controller.isInitialized) controller.closeNow()
@@ -276,6 +275,8 @@ open class ShadeService : AccessibilityService(), TileHost {
             if (shown != keyboardShown) { keyboardShown = shown; updateRecents() }
         }
         val pkg = event?.packageName?.toString() ?: return
+        // Activity izin capture yang transparan bukan pergantian aplikasi.
+        if (event.className?.toString() == CcProjectionActivity::class.java.name) return
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != "com.android.systemui" && !isForeignImePackage(pkg)) {
             if (!(pkg == packageName && switcherState.shown)) {
                 if (topPkg != pkg) {
@@ -407,7 +408,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         try { wm.removeCrossWindowBlurEnabledListener(blurListener) } catch (_: Throwable) {}
         try { wm.removeView(ccSwipe) } catch (_: Exception) {}
         runCatching { getSystemService(android.hardware.display.DisplayManager::class.java)?.unregisterDisplayListener(rotationListener) }
-        CcProjection.release()
+        CcProjection.stopSession()
         running = null
         com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false)
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
@@ -535,15 +536,6 @@ open class ShadeService : AccessibilityService(), TileHost {
             // Kalau panel bawaan HP sedang ditutupi, jangan difoto: pakai wallpaper.
             if (!controller.systemCover.value) CcOneShot.beginIfIdle(this, ControlCenterPreferences.state.value.blurIntensity)
             scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService); ShadeBackdrop.prepareProvisional(this@ShadeService) }
-            // Dengan blur bawaan, screenshot berulang tidak dipakai (hemat baterai, tanpa delay).
-            // Instant stand-in picture (the app's last stored one) until the first live capture lands.
-            // (no stored-picture stand-in any more: it was often the PREVIOUS app, which flashed before the real picture)
-            // If no fresh screenshot has arrived after a moment, show the app's last stored picture instead of the wallpaper.
-            mainHandler.postDelayed({
-                if (controller.wantsOpen || controller.expansion.value > 0.01f) {
-                    // (no stored-picture stand-in any more: it was often the PREVIOUS app, which flashed before the real picture)
-                }
-            }, 180L)
         }
         shadeRoot.visibility = if (shown) View.VISIBLE else View.GONE
         if (shown) applyBlur(controller.expansion.value)
@@ -591,7 +583,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         // HOISLY-CC-NATIVE-BLUR: blur bawaan Android (live, tiap frame) dipakai selama HP mengizinkan. Tidak menunggu
         // screenshot, jadi tidak ada delay. Kalau dimatikan HP, ShadePanel jatuh ke gambar blur CPU yang lama.
         val prefs = ControlCenterPreferences.state.value
-        val gap = false // CC selalu memburamkan sendiri, tidak bergantung blur sistem
+        val gap = blurEnabled && prefs.backgroundMode != 0 && CcProjection.zeroDelay(this) // blur live sistem
         if (ShadeBackdrop.windowBlur.value != gap) ShadeBackdrop.windowBlur.value = gap
         val target = if (gap) {
             val steps = expansion.coerceIn(0f, 1f) * 48

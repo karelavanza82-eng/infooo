@@ -1,5 +1,8 @@
 package com.hoisly.launcher.ui.library
 
+import com.hoisly.launcher.ui.glass.GlassMode
+import com.hoisly.launcher.ui.glass.LocalGlassStyle
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -90,12 +93,16 @@ fun AppLibraryPage(
     val arranging = drag?.isDragging == true
     val view = library.view
     val header: @Composable () -> Unit = { LibraryHeader(view, onSearch, onViewChange) }
-    when (view) {
-        LibraryView.Categories -> CategoriesView(library, header, onOpenGroup, callbacks, cardsState, modifier, drag)
-        LibraryView.Grid -> if (arranging || library.manualGrid) {
-            LibraryPlacementGrid(library.gridApps, header, callbacks, gridState, drag, modifier)
-        } else AllAppsGrid(library, header, callbacks, gridState, modifier)
-        LibraryView.List -> AllAppsList(library, header, callbacks, listState, modifier)
+    // Kartu kaca Cair terlalu berat saat digulir (banyak shader sekaligus): Pustaka memakai kaca Buram.
+    val glassStyle = LocalGlassStyle.current
+    CompositionLocalProvider(LocalGlassStyle provides glassStyle.copy(mode = GlassMode.Frosted)) {
+        when (view) {
+            LibraryView.Categories -> CategoriesView(library, header, onOpenGroup, callbacks, cardsState, modifier, drag)
+            LibraryView.Grid -> if (arranging || library.manualGrid) {
+                LibraryPlacementGrid(library.gridApps, header, callbacks, gridState, drag, modifier)
+            } else AllAppsGrid(library, header, callbacks, gridState, modifier)
+            LibraryView.List -> AllAppsList(library, header, callbacks, listState, modifier)
+        }
     }
 }
 

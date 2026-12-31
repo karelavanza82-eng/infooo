@@ -86,9 +86,9 @@ data class StatusBarPreferences(
      * Independent size of every single element (1 = default). Key = "<set>_<element>" where set is "n" (normal row)
      * or "d" (Mode iOS Duo) and element is one of [ELEMENT_KEYS]. Missing = 1. Changing one never touches another.
      */
-    val elementScales: Map<String, Float> = emptyMap(),
+    val elementScales: Map<String, Float> = mapOf("n_rotation" to 1.05f),
     /** Horizontal (sideways) and vertical nudge in dp of every single element, same keys as [elementScales]. Missing = 0. */
-    val elementOffsetsX: Map<String, Float> = emptyMap(),
+    val elementOffsetsX: Map<String, Float> = mapOf("n_rotation" to -7f),
     val elementOffsetsY: Map<String, Float> = emptyMap(),
 ) {
     /** Size multiplier of one element in the normal row ([duo] = false) or in Mode iOS Duo. */
@@ -210,13 +210,13 @@ data class StatusBarPreferences(
             val scales = HashMap<String, Float>()
             for (e in ELEMENT_KEYS) for (duo in listOf(true, false)) {
                 val k = (if (duo) "d_" else "n_") + e
-                number(ES_PREFIX + k, 1f, ELEMENT_SCALE_RANGE).takeIf { it != 1f }?.let { scales[k] = it }
+                number(ES_PREFIX + k, d.elementScales[k] ?: 1f, ELEMENT_SCALE_RANGE).takeIf { it != 1f }?.let { scales[k] = it }
             }
             val offX = HashMap<String, Float>()
             val offY = HashMap<String, Float>()
             for (e in ELEMENT_KEYS) for (duo in listOf(true, false)) {
                 val k = (if (duo) "d_" else "n_") + e
-                number(EX_PREFIX + k, 0f, ELEMENT_OFFSET_X_RANGE).takeIf { it != 0f }?.let { offX[k] = it }
+                number(EX_PREFIX + k, d.elementOffsetsX[k] ?: 0f, ELEMENT_OFFSET_X_RANGE).takeIf { it != 0f }?.let { offX[k] = it }
                 number(EY_PREFIX + k, 0f, ELEMENT_OFFSET_Y_RANGE).takeIf { it != 0f }?.let { offY[k] = it }
             }
             return StatusBarPreferences(
