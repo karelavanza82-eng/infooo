@@ -37,7 +37,10 @@ private suspend fun wallpaperPalette(context: Context, picture: Bitmap?): List<I
     // Varian muda / tua dari warna yang paling berwarna, supaya pilihannya banyak.
     val hsv = FloatArray(3)
     val accent = found.maxByOrNull { Color.colorToHSV(it, hsv); hsv[1] * hsv[2] }
-    val shades = accent?.let { c -> listOf(mix(c, Color.WHITE, 0.6f), mix(c, Color.WHITE, 0.3f), mix(c, Color.BLACK, 0.2f), mix(c, Color.BLACK, 0.4f), mix(c, Color.BLACK, 0.6f)) }.orEmpty()
+    val shades: List<Int> = if (accent == null) emptyList() else listOf(
+        mix(accent, Color.WHITE, 0.6f), mix(accent, Color.WHITE, 0.3f),
+        mix(accent, Color.BLACK, 0.2f), mix(accent, Color.BLACK, 0.4f), mix(accent, Color.BLACK, 0.6f),
+    )
     val out = BASE.toMutableList()
     (found + shades).forEach { c -> if (out.all { distance(it, c) > 18 * 18 }) out.add(c) }
     out

@@ -618,3 +618,15 @@ Catatan: kode v86 sudah punya target folder (folderReturn). Belum diketahui apak
 - Tes: buka aplikasi dari folder Alat / Produktivitas lalu kembali ke Home.
 - Perlu konfirmasi: apakah masalah yang dimaksud memang ini, dan APK di video dari versi berapa.
 - Catatan v85 dan v86 tidak ada di file ini.
+
+## Update v88 (Hoisly-gabungan-v88.zip), 1 Jan 2027
+Laporan: build GitHub Actions gagal (screenshot 01:04) — `:app:compileReleaseKotlin`, "Cannot infer type for type parameter 'R'" di ui/icon/WallpaperPalette.kt:40.
+### Diubah
+- WallpaperPalette.kt: `accent?.let { ... }.orEmpty()` diganti `if/else` dengan tipe `List<Int>` eksplisit. Perilaku sama.
+### Belum / perlu dicek
+- BELUM dikompilasi ulang. Upload v88, jalankan release.yml. Kalau masih merah, kirim screenshot bagian "What went wrong" / baris "Location:".
+- Perubahan v87 (ikon kembali ke folder) juga belum dites di HP.
+- Masih terbuka: widget kepotong (perlu screenshot), indikator rekam, keyboard & widget Countdown belum ikut palet wallpaper.
+
+## Kebiasaan kerja
+- Setiap poin diskusi dicatat di point.md, supaya bisa diunduh dan dilanjutkan di akun lain.
