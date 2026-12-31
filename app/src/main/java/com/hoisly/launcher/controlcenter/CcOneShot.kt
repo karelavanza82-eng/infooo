@@ -29,6 +29,9 @@ object CcOneShot {
         private set
     var pending by mutableStateOf(false)
         private set
+    /** Gambar tajam aplikasi di belakang, untuk efek mengecil. Ada di mode tanpa jeda maupun tidak. */
+    var sharp by mutableStateOf<ImageBitmap?>(null)
+        private set
 
     private var startedAt = 0L
 
@@ -50,22 +53,13 @@ object CcOneShot {
     fun begin(service: AccessibilityService, strength: Float) {
         // Frame yang baru diambil saat jari menyentuh dipakai lagi saat usapan mulai.
         if (pending || (active && android.os.SystemClock.uptimeMillis() - startedAt < 400L)) return
-        // Tidak ada tangkapan layar kalau saklar mati, atau blur jendela sistem sudah menanganinya.
-        val systemBlur = service.getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled
-        if (systemBlur || !CcProjection.zeroDelay(service)) {
-            session++
-            active = false
-            pending = false
-            image = null
-            glass = null
-            return
-        }
         startedAt = android.os.SystemClock.uptimeMillis()
         timeout?.let { main.removeCallbacks(it) }
         val my = ++session
         active = true
         image = null
         glass = null
+        sharp = null
         pending = true
         val stop = Runnable { if (my == session) { pending = false; CcProjection.stopSession() } }
         timeout = stop
@@ -84,15 +78,39 @@ object CcOneShot {
         pending = false
         image = null
         glass = null
+        sharp = null
         CcProjection.stopSession()
         timeout?.let { main.removeCallbacks(it) }
         timeout = null
     }
 
-    /** Sumber latar hanya MediaProjection; tanpa itu panel memakai wallpaper. */
+    /** Mode tanpa jeda: MediaProjection. Selain itu / gagal: satu frame aksesibilitas, hanya untuk efek mengecil. */
     private fun shoot(service: AccessibilityService, my: Int, strength: Float) {
         if (my != session || !pending) return
-        if (!CcProjection.oneShot(service) { deliver(it, my, strength) }) pending = false
+        if (CcProjection.zeroDelay(service) && CcProjection.oneShot(service) { deliver(it, my, strength) }) return
+        shootSharp(service, my)
+    }
+
+    private fun shootSharp(service: AccessibilityService, my: Int) {
+        val callback = object : AccessibilityService.TakeScreenshotCallback {
+            override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                val frame = runCatching {
+                    Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
+                        ?.copy(Bitmap.Config.ARGB_8888, false)
+                }.getOrNull()
+                result.hardwareBuffer.close()
+                if (my != session || !pending) return
+                sharp = frame?.asImageBitmap()
+                pending = false
+            }
+
+            override fun onFailure(errorCode: Int) {
+                if (my == session) pending = false
+            }
+        }
+        runCatching {
+            service.takeScreenshot(android.view.Display.DEFAULT_DISPLAY, service.mainExecutor, callback)
+        }.onFailure { pending = false }
     }
 
     /** Dipanggil di thread kerja. Latar buram tampil dulu, kaca tombol menyusul. */
@@ -102,6 +120,7 @@ object CcOneShot {
         val blurred = soft?.let { runCatching { blur(it, strength) }.getOrNull() }
         main.post {
             if (my != session || !pending) return@post
+            sharp = soft?.asImageBitmap()
             image = blurred
             pending = false
         }

@@ -1,5 +1,8 @@
 package com.hoisly.launcher.island
 
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.VectorConverter
@@ -144,9 +147,7 @@ internal fun <K : Any> IslandMorph(
             }
             translate(left, top) { clipPath(path) { translate(-left, -top) { this@drawWithContent.drawContent() } } }
             if (glass > 0f) translate(left, top) {
-                drawPath(path, Brush.verticalGradient(
-                    0f to IslandTokens.EdgeTop, 0.45f to IslandTokens.EdgeMid, 1f to IslandTokens.EdgeBottom, endY = h,
-                ), alpha = glass, style = Stroke(IslandTokens.Edge.toPx()))
+                drawIntoCanvas { org.iosclone.keyboard.theme.CcEdge.draw(it.nativeCanvas, path.asAndroidPath(), density) }
             }
         },
     ) { measurables, constraints ->

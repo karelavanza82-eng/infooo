@@ -147,3 +147,103 @@ Source: hoisly-2_4_1-gabung.zip (launcher Android, Kotlin/Compose). Bahasa: Indo
 - HomeSlots.kt: tambah com.gallery20 (AI Gallery Tecno/Infinix), Google Photos, com.transsion.notebook (nama paket catatan belum diverifikasi).
 - Galeri & Catatan bawaan HP diutamakan; semua aplikasi galeri/catatan yang dikenal tidak ditaruh lagi di halaman 2 (tetap ada di Pustaka Aplikasi, perlu dicek).
 - Hanya untuk install baru / hapus data. Belum di-build/tes.
+
+## Lanjutan 12 (31-12-2026)
+19. Ikon halaman utama & dock tetap ikon iOS, jangan ikon bawaan HP.
+- Sesuai kode: ikon slot memakai gambar iOS bawaan Hoisly (IosIconPack). Perubahan v23 hanya mengubah aplikasi yang dibuka, bukan ikon/nama. Tidak ada perubahan kode (tetap v23).
+
+## Lanjutan 13 (31-12-2026)
+20. Ide: fitur Tema ala Xiaomi. Satu file/link berisi semua (ikon, widget, layout, wallpaper, setelan); user cukup unduh lalu Restore.
+
+## Analisa (belum dikerjakan)
+- Sudah ada: Backup (data/BackupCodec.kt) = setelan launcher + layout saja. Preset lokal (HomeSetupStore) sudah menyimpan layout, setelan, foto widget, ikon custom, wallpaper.
+- Rencana: ekspor/impor preset jadi satu file tema (.hiosly, isi zip) + setelan Status Bar, Control Center, Island, Lock Screen, Notification Center + ikon dari icon pack pihak ketiga yang dipakai.
+- Tidak bisa ikut: izin (aksesibilitas, Shizuku, notifikasi), widget aplikasi lain jika aplikasinya belum ada. Ikon pack orang lain perlu izin pembuatnya untuk dibagikan.
+- Saran: build & tes v23 dulu. Menunggu persetujuan user untuk mulai.
+- User menyatakan sudah mendapat izin pembuat icon pack: ikon boleh dibundel dalam file tema.
+- Syarat tema: bundel SELURUH ikon pack + daftar pemetaan (appfilter), bukan hanya ikon aplikasi di HP pembuat tema; user tidak perlu memasang APK icon pack. Fitur belum dikerjakan.
+
+## Lanjutan 14 (31-12-2026)
+21. Cakupan tema dipersempit: layout, widget, lockscreen, icon pack saja.
+
+## Sudah dikerjakan (v24)
+- data/ThemePackage.kt (baru): ekspor/terapkan file .hiosly (zip).
+- Pengaturan > Cadangan: tombol "Bagikan Tema"; tombol Restore otomatis mengenali .hiosly.
+- Seluruh ikon pack pihak ketiga dibundel; IconLoader bisa membacanya tanpa APK.
+- Tidak ikut: wallpaper Home, widget aplikasi lain, bilah status, Control Center, izin. Setelan launcher umum ikut (dibutuhkan untuk tampilan layout/ikon).
+- BELUM di-build/tes.
+
+## Lanjutan 15 (31-12-2026)
+22. Mode tanpa jeda ON: saat swipe, area atas berkedip hitam dan terasa tersendat. OFF aman.
+
+## Sudah dikerjakan (v25)
+- Penyebab (dari kode, belum diuji di HP): CcProjectionActivity memakai Theme.Translucent bawaan yang bilah statusnya hitam; muncul saat swipe dan ikut terfoto ke latar blur.
+- themes.xml: Theme.Hoisly.CcCapture (bilah transparan, tanpa animasi/preview, menutup area kamera). Manifest memakai tema ini.
+- CcProjection.kt: setDecorFitsSystemWindows(false).
+- Jeda singkat saat tangkap layar MASIH ADA (bawaan cara MediaProjection). Belum di-build/tes.
+
+## Lanjutan 16 (31-12-2026)
+23. Ikon default Photo, Jam, Kamera, Kalkulator harus persis seperti screenshot 10:37.
+
+## Sudah dikerjakan (v26)
+- ios26_com_apple_{mobileslideshow,mobiletimer,camera,calculator}.png diganti dengan potongan screenshot itu (bentuk sudut mengikuti ikon lama).
+- Jarum jam diam (gambar), bukan jam berjalan. Belum di-build/tes.
+
+## Lanjutan 17 (31-12-2026)
+24. Wallpaper CC sendiri (saat Mode tanpa jeda mati).
+25. Slider "Kaca hitam"; garis tepi semua Liquid Glass (selain CC) disamakan dengan CC: tipis, tajam, putih tegas + hitam.
+
+## Sudah dikerjakan (v27)
+- CcCustomBackground.kt (baru) + saklar "Wallpaper sendiri" di Setelan CC. Gambar tetap diburamkan seperti wallpaper biasa.
+- Kaca Hoisly (cair & buram): garis 0,9dp, putih 85% atas-bawah, hitam 38% kiri-kanan (angka dari kode CC).
+- "Kaca hitam" 0-200% (100% = CC); "Kilau tepi" default 100% = CC, kunci setelan baru.
+- Tidak diubah: CC, keyboard, Dynamic Island, komponen halaman setelan (Glasmio).
+- Belum di-build/tes.
+
+## Lanjutan 18 (31-12-2026)
+26. Semua kaca sampai hal kecil disamakan garis tepinya dengan CC.
+
+## Sudah dikerjakan (v28)
+- keyboard/theme/CcEdge.kt (baru): tombol keyboard, panel, gelembung, menu, kartu & sheet setelan keyboard.
+- Dynamic Island: kaca cair (GlassSurface) dan island launcher.
+- Komponen setelan (Glasmio HighlightModifier + GlassEdgeLevels) dan garis putih kecil di lock screen/setelan/home.
+- Slider "Kilau tepi" dan "Kaca hitam" mengatur semuanya (CC tetap tetap).
+- Sengaja tidak diubah: cincin penanda pilihan, pil Island hitam biasa + garis warna pilihan, jam kaca berbentuk angka di lock screen.
+- app/build.gradle.kts: tambah modul glasmio-glass. BELUM di-build/tes; risiko error kompilasi.
+
+## Lanjutan 19 (31-12-2026, source: v28 + video referensi)
+27. Aplikasi di belakang CC mengecil saat diswipe (mode tanpa jeda ON maupun OFF).
+28. Begitu CC tampil, tarik lagi langsung melar, tanpa swipe ke atas dulu.
+
+## Sudah dikerjakan (v29)
+- ShadePanel.kt: latar mengecil sampai 90% (BEHIND_SHRINK = 0.10); tarik bawah saat CC penuh = melar, lepas = mantul.
+- AnimasiMantul.kt: fungsi tarik().
+- CcOneShot.kt: mode OFF mengambil satu frame aksesibilitas saat dibuka (mengubah keputusan poin 15), lalu memudar ke wallpaper.
+- Asumsi: "swipe lagi" = tarik ke bawah; swipe ke atas tetap menutup.
+- v30: blur live sistem dimatikan (LIVE_SYSTEM_BLUR = false) supaya efek mengecil jalan di semua HP; melar juga di landscape.
+- Melar tetap hanya di halaman utama (di halaman lain tarik bawah = pindah halaman).
+- BELUM di-build/tes.
+
+## Lanjutan 20 (31-12-2026, source: v30 + Bunga.png + video kembang)
+29. Wallpaper bawaan bergaris dihapus, diganti bunga merah muda.
+30. Saat layar menyala di lock screen, bunga mengembang seperti video contoh.
+
+## Sudah dikerjakan (v31)
+- Aset baru drawable-nodpi: bloom_wallpaper, bloom_bg, bloom_flower (.webp). Dihapus: walp_hoisly_0..5, onboarding_wallpaper, ios26_lock_wallpaper.
+- lockscreen/LockBloom.kt (baru): layar gelap > muncul > kelopak membuka (±2 detik). Hanya untuk wallpaper bunga; mati di Mode Performa.
+- FactoryWallpaper.kt: pemasangan lama yang masih memakai wallpaper bawaan otomatis pindah ke bunga (sekali).
+- Geser wallpaper di mode edit sekarang hanya berisi bunga.
+- Pengguna yang dulu memilih garis-garis lewat geser: geser sekali lagi di mode edit untuk dapat bunga.
+- BELUM di-build/tes di HP; risiko error kompilasi. Preview video adalah simulasi rumus, bukan rekaman HP.
+
+## Berikutnya
+- Build v31, tes: layar mati > nyala, ganti wallpaper sendiri (animasi harus mati), update dari v30.
+
+## Lanjutan 21 (31-12-2026)
+31. Tanya: apakah wallpaper bunga bisa pakai depth effect. Bisa.
+
+## Sudah dikerjakan (v32)
+- LockBloom.kt: saat wallpaper bunga dan Depth Effect aktif, kelopak otomatis jadi lapisan depan jam (tanpa PNG manual / ML Kit).
+- Saat bunga mengembang, lapisan depan disembunyikan dulu, lalu muncul di akhir animasi.
+- Gaya jam "minimal" belum mendukung depth (bawaan kode lama).
+- BELUM di-build/tes.

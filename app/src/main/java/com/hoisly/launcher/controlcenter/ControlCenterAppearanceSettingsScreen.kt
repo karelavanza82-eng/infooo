@@ -58,6 +58,27 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                     checked = zeroDelay,
                     onCheckedChange = { v -> zeroDelay = v; CcProjection.setZeroDelay(context, v) },
                 )
+                if (!zeroDelay) {
+                    var hasOwn by remember { androidx.compose.runtime.mutableStateOf(CcCustomBackground.exists(context)) }
+                    val pick = androidx.activity.compose.rememberLauncherForActivityResult(
+                        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+                    ) { uri ->
+                        if (uri != null) scope.launch {
+                            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CcCustomBackground.save(context, uri) }
+                            if (ok) hasOwn = true
+                            else android.widget.Toast.makeText(context, "Gambar gagal disimpan", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    SwitchRow(
+                        title = "Wallpaper sendiri",
+                        description = "Nyalakan untuk memilih gambar latar. Matikan untuk kembali ke wallpaper HP.",
+                        checked = hasOwn,
+                        onCheckedChange = { v ->
+                            if (v) pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            else { CcCustomBackground.clear(context); hasOwn = false }
+                        },
+                    )
+                }
             }
             SectionFooter("Dengan saklar menyala, blur digambar Hoisly dari layar di belakang Control Center, jadi tidak perlu mengubah Opsi Pengembang atau Hemat Baterai. Atur kekuatannya di \"Kekuatan blur\" (0\u2013100%).")
         }

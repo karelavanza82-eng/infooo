@@ -105,6 +105,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -151,6 +152,9 @@ private fun frac(v: Float, start: Float, end: Float) = ((v - start) / (end - sta
  * 1 % of the pull, tiles only after the panel fade and the row stagger), which showed a few blank blurred frames before the first
  * tile. Now backdrop and dim ramp on one smooth curve driven by the same finger / entrance clock as the tiles.
  */
+/** Seberapa kecil aplikasi di belakang saat CC penuh (0.10 = jadi 90%). */
+private const val BEHIND_SHRINK = 0.10f
+
 private fun backdropRamp(expansion: Float, @Suppress("UNUSED_PARAMETER") entrance: Float): Float {
     return frac(expansion, 0f, 1f)
 }
@@ -283,7 +287,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val shadeClosed by remember(controller) { derivedStateOf { controller.expansion.value < 0.01f } }
     if (trustedBackdrop != null) heldBackdrop = trustedBackdrop else if (shadeClosed) heldBackdrop = null
     // Satu latar tetap dari wallpaper: tidak ada screenshot, tidak ada blur live, jadi tidak berkedip.
-    val wallpaper by androidx.compose.runtime.produceState(CcWallpaperCache.entry, wallpaperVersion) {
+    val wallpaper by androidx.compose.runtime.produceState(CcWallpaperCache.entry, wallpaperVersion, controller.wantsOpenState.value) {
         value = CcWallpaperCache.load(ctx, wallpaperVersion)
     }
     val windowBlur by ShadeBackdrop.windowBlur.collectAsState()
@@ -424,6 +428,26 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     }
                 }
                 val standIn by remember { derivedStateOf { reveal.value < 1f } }
+                // HOISLY-CC-SHRINK: aplikasi di belakang mengecil mengikuti tarikan, lalu membesar lagi saat ditutup.
+                val behind = if (CcOneShot.pending) null else CcOneShot.sharp
+                val shrink: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
+                    val e = controller.expansion.value.coerceIn(0f, 1f)
+                    val s = 1f - BEHIND_SHRINK * e * (2f - e)
+                    scaleX = s
+                    scaleY = s
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(36.dp * frac(e, 0f, 0.2f))
+                    clip = true
+                }
+                if (behind != null) {
+                    Box(
+                        Modifier.fillMaxSize().graphicsLayer {
+                            alpha = frac(controller.expansion.value, 0f, 0.05f) * backdropLife.value
+                        }.background(Color(0xFF0B0B0C)),
+                    ) {
+                        Image(behind, null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize().graphicsLayer(block = shrink))
+                    }
+                }
+
                 // Stand-in until the real picture lands: the blurred wallpaper (same colours as the final backdrop), so there is no
                 // dark / black flash before it changes. Without a wallpaper copy only a faint neutral veil is used.
                 if (SHOW_WALLPAPER_STAND_IN && wantsBlur && standIn && !windowBlur) {
@@ -446,7 +470,10 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         Modifier.fillMaxSize().graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
                             val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.2f) else backdropRamp(expansion, controller.entrance.value)
-                            alpha = backdropProgress * reveal.value * backdropLife.value
+                            // Latar wallpaper baru menutup di paruh akhir, supaya aplikasi yang mengecil sempat terlihat.
+                            val wallpaperOverApp = behind != null && CcOneShot.image == null
+                            alpha = (if (wallpaperOverApp) frac(backdropProgress, 0.5f, 1f) else backdropProgress) * reveal.value * backdropLife.value
+                            if (behind != null && CcOneShot.image != null) shrink()
                             compositingStrategy = CompositingStrategy.Offscreen
                         },
                     ) {
@@ -486,7 +513,16 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .panelDrag(controller, panelMaxStage)
+                                .panelDrag(
+                                    controller, panelMaxStage,
+                                    canPull = { controller.wantsOpen && controller.expansion.value >= panelMaxStage - 0.1f },
+                                    onPull = { px ->
+                                        settleJob?.cancel()
+                                        val max = pageHeightPx * 0.08f
+                                        pageLag.tarik(page, max * kotlin.math.tanh(px / (max * 2.5f)))
+                                    },
+                                    onPullEnd = { goToPage(page) },
+                                )
                                 .tapToClose(controller)
                                 .graphicsLayer {
                                     val rawExpansion = controller.expansion.value
@@ -897,28 +933,57 @@ private fun Modifier.tapToClose(controller: ShadeController) = pointerInput(cont
     }
 }
 
-/** Vertical drags on empty space: pull down opens, push up closes. Single stage. */
-private fun Modifier.panelDrag(controller: ShadeController, maxStage: Float) = pointerInput(controller, maxStage) {
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
-        val tracker = VelocityTracker()
-        tracker.addPosition(down.uptimeMillis, down.position)
-        // A pull that starts while closed is capped at stage one. Only a fresh gesture
-        // beginning from the status-bar-only stage can expand to the Control Center.
-        val allowedStage = if (maxStage > 1f && controller.expansion.value >= 0.99f) 2f else 1f
-        var started = false
-        val slopChange = awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
-            change.consume()
-            controller.dragBy(over, maxStage = allowedStage)
-            started = true
-        }
-        if (slopChange != null || started) {
-            verticalDrag(slopChange?.id ?: down.id) { change ->
-                tracker.addPosition(change.uptimeMillis, change.position)
-                controller.dragBy(change.position.y - change.previousPosition.y, maxStage = allowedStage)
-                change.consume()
+/** Vertical drags on empty space: pull down opens, push up closes, pull down while open stretches. */
+private fun Modifier.panelDrag(
+    controller: ShadeController,
+    maxStage: Float,
+    canPull: () -> Boolean,
+    onPull: (Float) -> Unit,
+    onPullEnd: () -> Unit,
+) = composed {
+    val pullAllowed = rememberUpdatedState(canPull)
+    val pull = rememberUpdatedState(onPull)
+    val pullEnd = rememberUpdatedState(onPullEnd)
+    pointerInput(controller, maxStage) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val tracker = VelocityTracker()
+            tracker.addPosition(down.uptimeMillis, down.position)
+            // A pull that starts while closed is capped at stage one. Only a fresh gesture
+            // beginning from the status-bar-only stage can expand to the Control Center.
+            val allowedStage = if (maxStage > 1f && controller.expansion.value >= 0.99f) 2f else 1f
+            var pulling = false
+            var total = 0f
+            var dragged = false
+            fun move(dy: Float) {
+                if (pulling) {
+                    total += dy
+                    if (total > 0f) pull.value(total) else {
+                        // Jari berbalik ke atas melewati titik awal: lanjut sebagai tarikan tutup.
+                        pulling = false
+                        pullEnd.value()
+                        dragged = true
+                        controller.dragBy(total, maxStage = allowedStage)
+                    }
+                } else {
+                    dragged = true
+                    controller.dragBy(dy, maxStage = allowedStage)
+                }
             }
-            controller.settle(tracker.calculateVelocity().y, maxStage = allowedStage)
+            val slopChange = awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
+                change.consume()
+                pulling = over > 0f && pullAllowed.value()
+                move(over)
+            }
+            if (slopChange != null) {
+                verticalDrag(slopChange.id) { change ->
+                    tracker.addPosition(change.uptimeMillis, change.position)
+                    move(change.position.y - change.previousPosition.y)
+                    change.consume()
+                }
+                if (pulling) pullEnd.value()
+                if (dragged) controller.settle(tracker.calculateVelocity().y, maxStage = allowedStage)
+            }
         }
     }
 }

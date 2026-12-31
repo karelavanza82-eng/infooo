@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.settings
 
+import org.iosclone.keyboard.theme.ccEdge
 import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.activity.compose.BackHandler
@@ -294,7 +295,7 @@ private fun SmithDesignPage(initial: SmithDesign, onBack: () -> Unit) {
                     Box(
                         Modifier
                             .size(((if (draft.wide) SMITH_WIDE_DP else SMITH_ROUND_DP) * unit).dp, (SMITH_HEIGHT_DP * unit).dp)
-                            .border(1.dp, Color.White.copy(alpha = 0.25f), iosCorner(6.dp))
+                            .ccEdge(iosCorner(6.dp))
                             .onSizeChanged { boxPx = it }
                             .pointerInput(Unit) {
                                 detectTapGestures { off ->

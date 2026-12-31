@@ -37,6 +37,7 @@ import androidx.core.util.Consumer
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import com.hoisly.launcher.data.ThemePackage
 import com.hoisly.launcher.data.AppInfo
 import com.hoisly.launcher.settings.LauncherSettings
 import com.hoisly.launcher.settings.SettingsState
@@ -312,6 +313,7 @@ class IconLoader(
         packMappings[pack]?.let { return it }
         synchronized(packParseLock) {
             packMappings[pack]?.let { return it }
+            if (pack.startsWith(ThemePackage.PACK_PREFIX)) return themeMapping(pack)?.also { packMappings[pack] = it }
             return try {
                 val byComponent = HashMap<String, String>()
                 val byPackage = HashMap<String, String>()
@@ -354,6 +356,29 @@ class IconLoader(
         }
     }
 
+    /** Pemetaan ikon pack yang ikut di dalam file tema. */
+    private fun themeMapping(pack: String): PackMapping? = runCatching {
+        val json = org.json.JSONObject(java.io.File(ThemePackage.packDir(appContext, pack), "map.json").readText())
+        fun map(key: String): Map<String, String> {
+            val obj = json.getJSONObject(key)
+            return obj.keys().asSequence().associateWith { obj.getString(it) }
+        }
+        PackMapping(map("c"), map("p"))
+    }.getOrNull()
+
+    private fun packDrawable(pack: String, name: String): Drawable? {
+        if (pack.startsWith(ThemePackage.PACK_PREFIX)) {
+            if (!name.matches(Regex("[A-Za-z0-9_]+"))) return null
+            val file = java.io.File(ThemePackage.packDir(appContext, pack), "$name.webp")
+            val bitmap = BitmapFactory.decodeFile(file.path) ?: return null
+            return android.graphics.drawable.BitmapDrawable(appContext.resources, bitmap)
+        }
+        val packContext = appContext.createPackageContext(pack, Context.CONTEXT_IGNORE_SECURITY)
+        val id = packContext.resources.getIdentifier(name, "drawable", pack)
+            .takeIf { it != 0 } ?: packContext.resources.getIdentifier(name, "mipmap", pack)
+        return if (id == 0) null else packContext.resources.getDrawable(id, packContext.theme)
+    }
+
     /** The icon [pack] draws for [app], or `null` when it has none (the app then keeps its own). */
     private fun loadThirdPartyIcon(mapping: PackMapping, pack: String, app: AppInfo, spec: IconSpec, sizePx: Int): ImageBitmap? =
         runCatching {
@@ -367,11 +392,7 @@ class IconLoader(
                 ?: mapping.byComponent["${app.packageName}/$shortClass"]
                 ?: mapping.byPackage[app.packageName]
                 ?: return@runCatching null
-            val packContext = appContext.createPackageContext(pack, Context.CONTEXT_IGNORE_SECURITY)
-            val drawableId = packContext.resources.getIdentifier(drawableName, "drawable", pack)
-                .takeIf { it != 0 } ?: packContext.resources.getIdentifier(drawableName, "mipmap", pack)
-            if (drawableId == 0) return@runCatching null
-            val drawable = packContext.resources.getDrawable(drawableId, packContext.theme)
+            val drawable = packDrawable(pack, drawableName) ?: return@runCatching null
             // Icon-pack artwork is already designed by its author. Draw it onto a transparent
             // canvas instead of passing it through drawLegacy(), which adds an opaque white
             // plate behind transparent PNG icons. Also do not recolor a Liquid Glass pack.

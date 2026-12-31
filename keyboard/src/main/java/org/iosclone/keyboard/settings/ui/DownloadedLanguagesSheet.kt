@@ -1,5 +1,6 @@
 package org.iosclone.keyboard.settings.ui
 
+import org.iosclone.keyboard.theme.ccEdge
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -74,7 +75,7 @@ fun DownloadedLanguagesSheet(
                 .alpha(appear)
                 .clip(RoundedCornerShape(28.dp))
                 .background(glassCard(dark).copy(alpha = if (dark) 0.98f else 0.985f))
-                .border(0.8.dp, glassEdge(dark), RoundedCornerShape(28.dp))
+                .ccEdge(RoundedCornerShape(28.dp))
                 .keepTapsInside()
                 .padding(20.dp)
                 .animateContentSize()

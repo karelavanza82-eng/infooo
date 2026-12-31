@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import org.iosclone.keyboard.theme.ccEdge
 import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
@@ -210,7 +211,7 @@ internal fun LockThemeGallery(
                     val now = remember { java.util.Date() }
                     Box(
                         Modifier.aspectRatio(w.toFloat() / h).clip(iosCorner(30.dp)).background(Color(0xFF161616))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), iosCorner(30.dp))
+                            .ccEdge(iosCorner(30.dp))
                             .clickable { addTheme() },
                     ) {
                         Column(Modifier.align(Alignment.TopCenter).padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -218,7 +219,7 @@ internal fun LockThemeGallery(
                             Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(now), color = Color.White.copy(alpha = 0.3f), fontSize = 56.sp, fontWeight = FontWeight.Bold)
                         }
                         Box(Modifier.align(Alignment.Center).size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f))
-                            .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape), contentAlignment = Alignment.Center) {
+                            .ccEdge(CircleShape), contentAlignment = Alignment.Center) {
                             Text("+", color = Color.White, fontSize = 30.sp)
                         }
                     }

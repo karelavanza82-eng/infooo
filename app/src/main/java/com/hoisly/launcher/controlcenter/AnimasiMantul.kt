@@ -44,6 +44,15 @@ internal class MantulState {
         frame++
     }
 
+    /** Jari menarik ke bawah saat CC sudah penuh: tepi bawah ikut lebih jauh dari tepi atas, jadi melar. */
+    fun tarik(page: Int, px: Float) {
+        val d = px / travelPx
+        target = page.toFloat()
+        top.x = page - d * .15f; bottom.x = page - d
+        top.v = 0f; bottom.v = 0f
+        frame++
+    }
+
     /** Menuju halaman [page]. [velocity] dalam halaman/detik dari lemparan jari. */
     fun goTo(page: Int, velocity: Float = 0f) {
         up = page > position

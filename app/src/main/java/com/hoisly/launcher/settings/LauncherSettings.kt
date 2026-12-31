@@ -35,6 +35,17 @@ class LauncherSettings private constructor(context: Context) {
         migrateAppAnimationStyle()
         migrateUnlockAnimationStyle()
         prefs.migrateHomeBehavior()
+        migrateRowGap()
+    }
+
+    /** Sekali saja: pemasangan lama yang masih memakai jarak baris bawaan (15 / 18 dp) pindah ke 22 dp. */
+    private fun migrateRowGap() {
+        if (prefs.getBoolean("row_gap_22_done", false)) return
+        val old = prefs.getFloat(KEY_GRID_ROW_GAP, -1f)
+        prefs.edit {
+            if (old == 15f || old == 18f) putFloat(KEY_GRID_ROW_GAP, 22f)
+            putBoolean("row_gap_22_done", true)
+        }
     }
 
     /** The app-animation picker is gone (single HOISLY SIGNATURE): drop the stale stored choice, never read it. */
@@ -63,7 +74,7 @@ class LauncherSettings private constructor(context: Context) {
         }
     }
 
-    private val _state: MutableStateFlow<SettingsState> = run { migrateCurvedMotion(); MutableStateFlow(read()) }
+    private val _state: MutableStateFlow<SettingsState> = run { migrateCurvedMotion(); MutableStateFlow(read().also(::publishEdge)) }
     val state: StateFlow<SettingsState> = _state
 
     /**
@@ -74,12 +85,13 @@ class LauncherSettings private constructor(context: Context) {
     private fun write(block: SharedPreferences.Editor.() -> Unit) {
         // apply() updates the in-memory values synchronously, so read() already sees them.
         prefs.edit(action = block)
-        _state.value = read()
+        _state.value = read().also(::publishEdge)
     }
 
     /** Applies [transform] to the current settings and saves the result (values are clamped to their ranges). */
     fun update(transform: (SettingsState) -> SettingsState) {
         val next = transform(_state.value).sanitized()
+        publishEdge(next)
         write {
             putBoolean(KEY_BLUR, next.blurEffect)
             putBoolean(KEY_CUSTOM_TEXT, next.customTextSize)
@@ -115,6 +127,7 @@ class LauncherSettings private constructor(context: Context) {
             putFloat(KEY_GLASS_BLUR_STRENGTH, next.glassBlurStrength)
             putBoolean(KEY_GLASS_TILT, next.glassTiltLight)
             putFloat(KEY_EDGE_STRENGTH, next.glassEdgeStrength)
+            putFloat(KEY_DARK_EDGE, next.glassDarkEdge)
             putBoolean(KEY_HOME_BLUR, next.homeBlur)
             putFloat(KEY_HOME_BLUR_RADIUS, next.homeBlurRadius)
             putFloat(KEY_MENU_DIM, next.menuDim)
@@ -270,6 +283,16 @@ class LauncherSettings private constructor(context: Context) {
      * write and one emission, nothing when it changes nothing. Assignments and pins of missing
      * apps beyond the limit are forgotten here ([withOrphansCapped]), never those of [keepUsers].
      */
+    /** Kirim takaran garis tepi ke keyboard, Dynamic Island, dan komponen setelan. */
+    private fun publishEdge(s: SettingsState) {
+        val white = if (s.glassEdge) (0.85f * s.glassEdgeStrength).coerceIn(0f, 1f) else 0f
+        val black = if (s.glassEdge) (0.38f * s.glassDarkEdge).coerceIn(0f, 1f) else 0f
+        org.iosclone.keyboard.theme.CcEdge.white = white
+        org.iosclone.keyboard.theme.CcEdge.black = black
+        io.github.neoruaa.glasmio.glass.render.highlight.GlassEdgeLevels.white = white
+        io.github.neoruaa.glasmio.glass.render.highlight.GlassEdgeLevels.black = black
+    }
+
     fun updateLibrary(present: Set<String>, keepUsers: Set<String>, transform: (LibraryConfig) -> LibraryConfig) {
         val current = _state.value.library
         val next = transform(current).withOrphansCapped(present, keepUsers)
@@ -344,6 +367,7 @@ class LauncherSettings private constructor(context: Context) {
         glassBlurStrength = prefs.getFloat(KEY_GLASS_BLUR_STRENGTH, Defaults.glassBlurStrength),
         glassTiltLight = prefs.getBoolean(KEY_GLASS_TILT, Defaults.glassTiltLight),
         glassEdgeStrength = prefs.getFloat(KEY_EDGE_STRENGTH, Defaults.glassEdgeStrength),
+        glassDarkEdge = prefs.getFloat(KEY_DARK_EDGE, Defaults.glassDarkEdge),
         homeBlur = prefs.getBoolean(KEY_HOME_BLUR, Defaults.homeBlur),
         homeBlurRadius = prefs.getFloat(KEY_HOME_BLUR_RADIUS, Defaults.homeBlurRadius),
         menuDim = prefs.getFloat(KEY_MENU_DIM, Defaults.menuDim),
@@ -465,7 +489,7 @@ class LauncherSettings private constructor(context: Context) {
             }
         }.commit()
         if (written) {
-            _state.value = read()
+            _state.value = read().also(::publishEdge)
             // Re-save through the normal path so side effects (animation speed, performance mode) are applied too.
             update { it }
         }
@@ -522,7 +546,8 @@ class LauncherSettings private constructor(context: Context) {
         private const val KEY_GLASS_REFRACTION = "glass_refraction"
         private const val KEY_GLASS_BLUR_STRENGTH = "glass_blur_strength_v1"
         private const val KEY_GLASS_TILT = "glass_tilt_light"
-        private const val KEY_EDGE_STRENGTH = "glass_edge_strength"
+        private const val KEY_EDGE_STRENGTH = "glass_edge_line"
+        private const val KEY_DARK_EDGE = "glass_edge_dark"
         private const val KEY_HOME_BLUR = "home_blur"
         private const val KEY_HOME_BLUR_RADIUS = "home_blur_radius"
         private const val KEY_MENU_DIM = "menu_dim"
@@ -569,7 +594,7 @@ class LauncherSettings private constructor(context: Context) {
             KEY_GRID_SIDE, KEY_GRID_TOP, KEY_GRID_BOTTOM, KEY_GRID_ROW_GAP, KEY_GRID_ALIGNMENT,
             KEY_WGRID_SIDE, KEY_WGRID_TOP, KEY_WGRID_GAP, KEY_WGRID_ROW_HEIGHT,
             KEY_TRANSITION, KEY_OPEN_ANIM, KEY_OPEN_ANIM_STYLE, KEY_CLOSE_ANIM_STYLE, KEY_RESUME_ANIM, KEY_ANIMATION_SPEED, KEY_ANIMATION_STRETCH, KEY_UNLOCK_SPRING, KEY_NOTIFICATION_SPRING,
-            KEY_GLASS_TINT, KEY_GLASS_EDGE, KEY_GLASS_MODE, KEY_PERFORMANCE_MODE, KEY_GLASS_REFRACTION, KEY_GLASS_BLUR_STRENGTH, KEY_GLASS_TILT,
+            KEY_GLASS_TINT, KEY_GLASS_EDGE, KEY_EDGE_STRENGTH, KEY_DARK_EDGE, KEY_GLASS_MODE, KEY_PERFORMANCE_MODE, KEY_GLASS_REFRACTION, KEY_GLASS_BLUR_STRENGTH, KEY_GLASS_TILT,
             KEY_HOME_BLUR, KEY_HOME_BLUR_RADIUS, KEY_MENU_DIM,
             KEY_ICON_SCALE, KEY_ICON_CORNER, KEY_SHOW_LABELS, KEY_ICON_APPEARANCE,
             KEY_ICON_TINT_WALLPAPER, KEY_ICON_TINT_COLOR, KEY_ICON_TINT_SATURATION, KEY_TINT_CUSTOM_ICONS, KEY_ICON_EDGE,

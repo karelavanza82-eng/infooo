@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import org.iosclone.keyboard.theme.ccEdge
 import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
@@ -146,7 +147,7 @@ fun LockMusicFull(
             Column(
                 Modifier.fillMaxWidth().clip(iosCorner(28.dp))
                     .background(Color.White.copy(alpha = 0.13f))
-                    .border(0.6.dp, Color.White.copy(alpha = 0.12f), iosCorner(28.dp))
+                    .ccEdge(iosCorner(28.dp))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
             ) {

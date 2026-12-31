@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.settings
 
+import org.iosclone.keyboard.theme.ccEdge
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -400,7 +401,7 @@ private fun AppAnimationStylePreview(
             Modifier
                 .width(196.dp)
                 .clip(ContinuousRoundedShape(30.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.22f), ContinuousRoundedShape(30.dp)),
+                .ccEdge(ContinuousRoundedShape(30.dp)),
         ) {
             HomePreview(
                 state = state,

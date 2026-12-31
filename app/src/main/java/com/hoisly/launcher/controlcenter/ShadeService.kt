@@ -350,6 +350,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     /** Covers the dismiss loop in takeOverFromSystemShade, which runs for about 1.5 s. */
     private val REFOCUS_GRACE_MS = 1600L
     private val BLUR_STEPS = 24
+    private val LIVE_SYSTEM_BLUR = false
     /** Strongest system window blur (slider at 100%) used for the real-time backdrop. */
     private val WINDOW_BLUR_MAX_DP = 60f
     /** The strips are usable again once a closing panel is below this expansion (no waiting for the spring to end). */
@@ -583,7 +584,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         // HOISLY-CC-NATIVE-BLUR: blur bawaan Android (live, tiap frame) dipakai selama HP mengizinkan. Tidak menunggu
         // screenshot, jadi tidak ada delay. Kalau dimatikan HP, ShadePanel jatuh ke gambar blur CPU yang lama.
         val prefs = ControlCenterPreferences.state.value
-        val gap = blurEnabled && prefs.backgroundMode != 0 && CcProjection.zeroDelay(this) // blur live sistem
+        // Blur live sistem dimatikan: aplikasi asli tidak bisa dikecilkan, jadi latar selalu berupa gambar.
+        val gap = LIVE_SYSTEM_BLUR && blurEnabled && prefs.backgroundMode != 0 && CcProjection.zeroDelay(this)
         if (ShadeBackdrop.windowBlur.value != gap) ShadeBackdrop.windowBlur.value = gap
         val target = if (gap) {
             val steps = expansion.coerceIn(0f, 1f) * 48

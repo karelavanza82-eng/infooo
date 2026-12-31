@@ -39,4 +39,17 @@
         <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
         <item name="android:windowAnimationStyle">@null</item>
     </style>
+    <!-- Activity izin tangkap layar Control Center: harus benar-benar tak terlihat. Theme.Translucent bawaan
+         menggambar bilah status HITAM, yang berkedip saat swipe dan ikut terfoto ke latar blur. -->
+    <style name="Theme.Hoisly.CcCapture" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
 </resources>

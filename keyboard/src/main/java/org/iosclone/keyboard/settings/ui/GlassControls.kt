@@ -1,5 +1,6 @@
 package org.iosclone.keyboard.settings.ui
 
+import org.iosclone.keyboard.theme.ccEdge
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -128,7 +129,7 @@ fun SectionJumpBar(chips: List<SectionChip>, jumps: SectionJumps, scroll: androi
                     .scale(scale)
                     .clip(RoundedCornerShape(50))
                     .background(bg)
-                    .border(0.6.dp, if (on) Color.Transparent else glassEdge(dark).copy(alpha = if (dark) 0.14f else 0.8f), RoundedCornerShape(50))
+                    .then(if (on) Modifier else Modifier.ccEdge(RoundedCornerShape(50)))
                     .testTag("jump_" + c.header)
                     .clickable(interactionSource = src, indication = null) {
                         // The first chip goes all the way up (App Language and Setup sit above it).

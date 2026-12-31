@@ -25,10 +25,63 @@ import kotlin.math.roundToInt
 object FactoryWallpaper {
     private const val PREFS = "factory_wallpaper"
     private const val KEY_ID = "wallpaper_id"
-    private const val RES = R.drawable.onboarding_wallpaper
+    private const val RES = R.drawable.bubble_merah_asli
 
     private const val KEY_USER_ID = "user_wallpaper_id"
     private const val USER_FILE = "user_wallpaper.png"
+
+    private const val KEY_BLOOM_ID = "bubble_id"
+    private const val KEY_BLOOM_OWN = "bubble_own_version"
+    private const val KEY_MIGRATED = "bubble_migrated"
+
+    /** Pemasangan lama: ganti wallpaper bunga bawaan dengan gelembung merah, sekali, hanya jika masih terpakai. */
+    fun migrateToBloom(context: Context) {
+        runCatching {
+            val app = context.applicationContext
+            val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (prefs.getBoolean(KEY_MIGRATED, false) || !prefs.contains(KEY_ID)) return
+            val manager = WallpaperManager.getInstance(app)
+            val current = manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM)
+            val flowerBySwipe = current == prefs.getInt("bloom_id", -1)
+            if (current == prefs.getInt(KEY_ID, -1) || flowerBySwipe) {
+                val bitmap = BitmapFactory.decodeResource(app.resources, RES, BitmapFactory.Options().apply { inScaled = false }) ?: return
+                setHomeAndLock(manager, bitmap)
+                val id = manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM)
+                prefs.edit { putInt(KEY_ID, id).putInt(KEY_BLOOM_ID, id) }
+                // Salinan bunga untuk lock screen (dipasang lewat geser) dibuang.
+                if (flowerBySwipe) com.hoisly.launcher.lockscreen.LockScreenOwnWallpaper.remove(app)
+                enableDepth(app)
+            }
+            prefs.edit { putBoolean(KEY_MIGRATED, true) }
+        }
+    }
+
+    /** Sebagian ROM menolak FLAG_LOCK; kalau begitu pasang Home saja. */
+    private fun setHomeAndLock(manager: WallpaperManager, bitmap: Bitmap) {
+        runCatching {
+            manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK)
+        }.onFailure { manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_SYSTEM) }
+    }
+
+    private fun enableDepth(app: Context) {
+        com.hoisly.launcher.lockscreen.LockScreenPreferences.update(app) { it.copy(clockDepth = true) }
+    }
+
+    /** Dipanggil setelah bunga dipasang lewat geser di mode edit. */
+    fun markBloom(context: Context, ownVersion: Long) {
+        val app = context.applicationContext
+        val id = WallpaperManager.getInstance(app).getWallpaperId(WallpaperManager.FLAG_SYSTEM)
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt(KEY_BLOOM_ID, id).putLong(KEY_BLOOM_OWN, ownVersion) }
+    }
+
+    /** True jika lock screen sedang menampilkan wallpaper bunga bawaan. */
+    fun isBloomOnLock(context: Context, ownVersion: Long): Boolean = runCatching {
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val id = WallpaperManager.getInstance(app).getWallpaperId(WallpaperManager.FLAG_SYSTEM)
+        prefs.contains(KEY_BLOOM_ID) && prefs.getInt(KEY_BLOOM_ID, 0) == id &&
+            (ownVersion == 0L || ownVersion == prefs.getLong(KEY_BLOOM_OWN, -1L))
+    }.getOrDefault(false)
 
     /** Sets the factory wallpaper once. Returns true when it was applied. */
     fun apply(context: Context): Boolean = runCatching {
@@ -36,10 +89,11 @@ object FactoryWallpaper {
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.contains(KEY_ID)) return@runCatching false          // already done: never overwrite a later choice
         val manager = WallpaperManager.getInstance(app)
-        val bitmap = BitmapFactory.decodeResource(app.resources, RES) ?: return@runCatching false
-        manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_SYSTEM)
+        val bitmap = BitmapFactory.decodeResource(app.resources, RES, BitmapFactory.Options().apply { inScaled = false }) ?: return@runCatching false
+        setHomeAndLock(manager, bitmap)
         val id = manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM)
-        prefs.edit { putInt(KEY_ID, id) }
+        prefs.edit { putInt(KEY_ID, id).putInt(KEY_BLOOM_ID, id).putBoolean(KEY_MIGRATED, true) }
+        enableDepth(app)
         true
     }.getOrDefault(false)
 
@@ -101,6 +155,6 @@ object FactoryWallpaper {
         if (saved == Int.MIN_VALUE) return@runCatching null
         val now = WallpaperManager.getInstance(app).getWallpaperId(WallpaperManager.FLAG_SYSTEM)
         if (now != saved) return@runCatching null
-        BitmapDrawable(app.resources, BitmapFactory.decodeResource(app.resources, RES) ?: return@runCatching null)
+        BitmapDrawable(app.resources, BitmapFactory.decodeResource(app.resources, RES, BitmapFactory.Options().apply { inScaled = false }) ?: return@runCatching null)
     }.getOrNull()
 }

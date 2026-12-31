@@ -93,7 +93,7 @@ object LockWallpaperCache {
         val dm = context.resources.displayMetrics
         val w = (dm.widthPixels / LOCK_WALLPAPER_DOWNSCALE).coerceAtLeast(1)
         val h = (dm.heightPixels / LOCK_WALLPAPER_DOWNSCALE).coerceAtLeast(1)
-        val src = BitmapFactory.decodeResource(context.resources, R.drawable.ios26_lock_wallpaper) ?: return@runCatching null
+        val src = BitmapFactory.decodeResource(context.resources, R.drawable.bubble_merah_asli) ?: return@runCatching null
         // Center-crop to the screen ratio, then scale.
         val srcRatio = src.width.toFloat() / src.height
         val dstRatio = w.toFloat() / h

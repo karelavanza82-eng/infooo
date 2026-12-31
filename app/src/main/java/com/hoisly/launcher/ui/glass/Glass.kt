@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
 import com.hoisly.launcher.settings.SettingsState
@@ -46,6 +47,8 @@ data class GlassStyle(
     val blurStrength: Float = SettingsState.DEFAULT_GLASS_BLUR_STRENGTH,
     /** Multiplier of the edge highlight, 0..2. */
     val edgeStrength: Float = 1f,
+    /** Garis hitam di sisi kiri-kanan, 0..2; 1 = sama dengan Control Center. */
+    val darkEdge: Float = 1f,
     /** Kaca tebal premium: kilap hanya di dua sudut, bias warna tipis (ikon mode Clear). */
     val jewel: Boolean = false,
 )
@@ -61,6 +64,7 @@ fun SettingsState.glassStyle(tintAlpha: Float = glassTint, refraction: Float = g
         refraction = refraction,
         blurStrength = glassBlurStrength,
         edgeStrength = glassEdgeStrength,
+        darkEdge = glassDarkEdge,
     )
 
 /** Glass is always Frosted in Performance mode, whatever [SettingsState.glassMode] holds. */
@@ -142,8 +146,6 @@ internal class FrostedGlass {
     private var filterColor: Color = Color.Unspecified
     private var tintFilter: ColorFilter? = null
     private val matrix = android.graphics.Matrix()
-    private var strokeBrush: Brush? = null
-    private var strokeColor: Color = Color.Unspecified
 
     /** Fills [path] with the wallpaper under [windowPos] tinted by [color], or a flat tint without [source]. */
     fun DrawScope.drawBody(path: Path, source: GlassSource?, color: Color, windowPos: Offset, fallback: Color) {
@@ -168,21 +170,24 @@ internal class FrostedGlass {
         drawPath(path, shaderBrush!!, colorFilter = tintFilter)
     }
 
-    /** The top-lit gradient edge in [stroke]. */
-    fun DrawScope.drawEdge(path: Path, stroke: Color) {
-        val brush = strokeBrush?.takeIf { stroke == strokeColor } ?: Brush.verticalGradient(
-            0f to stroke,
-            0.5f to stroke.copy(alpha = stroke.alpha * Tokens.GlassStrokeMidAlpha),
-            1f to stroke.copy(alpha = stroke.alpha * Tokens.GlassStrokeBottomAlpha),
-        ).also {
-            strokeBrush = it
-            strokeColor = stroke
+    /** Garis tepi seperti Control Center: putih di atas-bawah, hitam di kiri-kanan. */
+    fun DrawScope.drawEdge(path: Path, white: Float, dark: Float) {
+        val w = Color.White.copy(alpha = GlassEdge.white(white))
+        val b = Color.Black.copy(alpha = GlassEdge.black(dark))
+        // Setengah garis terpotong clip, jadi yang terlihat 0,9dp.
+        val line = Stroke(1.8f * density)
+        clipPath(path) {
+            drawPath(path, Brush.verticalGradient(0f to w, 0.2f to w, 0.4f to Color.Transparent, 0.6f to Color.Transparent, 0.8f to w, 1f to w), style = line)
+            drawPath(path, Brush.horizontalGradient(0f to b, 0.12f to Color.Transparent, 0.88f to Color.Transparent, 1f to b), style = line)
         }
-        drawPath(path, brush, style = Stroke(Tokens.GlassStrokeWidth.toPx()))
     }
 
-    /** The gradient spans the element's height, so it is rebuilt after a resize. */
-    fun onResize() {
-        strokeBrush = null
-    }
+    /** Tidak ada cache yang bergantung pada ukuran. */
+    fun onResize() = Unit
+}
+
+/** Takaran garis tepi Control Center (CC_RIM_AGSL). */
+internal object GlassEdge {
+    fun white(strength: Float): Float = (0.85f * strength).coerceIn(0f, 1f)
+    fun black(strength: Float): Float = (0.38f * strength).coerceIn(0f, 1f)
 }

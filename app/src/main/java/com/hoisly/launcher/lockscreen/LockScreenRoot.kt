@@ -243,7 +243,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val widgetStore = remember { context.getSharedPreferences("hoisly_widgets", 0) }
     var wantTop by remember { mutableStateOf(widgetStore.getBoolean("top", false)) }
     var lockSlotsH by remember { mutableIntStateOf(0) }
-    val subjectLayer by rememberSubjectLayer()
+    val userLayer by rememberSubjectLayer()
+    // Wallpaper bunga: kelopaknya langsung jadi lapisan depth, tanpa PNG manual / ML Kit.
+    val bloomDepth = rememberBloomDepth(ownWallVersion, prefs.clockDepth || Lock3d.on)
+    val subjectLayer = if (bloomDepth.on) bloomDepth.layer else userLayer
     val wakeZoom = rememberWakeZoom()
     Lock3d.Sensors()
     val battery = rememberBattery(context)
@@ -417,7 +420,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     LaunchedEffect(editMode) { if (!editMode) { colorPanelOpen = false; otherPanel = null; depthTileOpen = false; galleryIndex = -1 } }
     // Depth effect: when it is on and there is no cut-out for the current wallpaper (new wallpaper, first time),
     // the wallpaper's subject is cut out automatically.
-    LaunchedEffect(prefs.clockDepth, Lock3d.on, wallpaper, subjectLayer) {
+    LaunchedEffect(prefs.clockDepth, Lock3d.on, wallpaper, subjectLayer, bloomDepth.on) {
+        if (bloomDepth.on) return@LaunchedEffect
         val wp = wallpaper
         if ((prefs.clockDepth || Lock3d.on) && wp != null) {
             val soft = withContext(Dispatchers.Default) {
@@ -719,7 +723,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 animationSpec = tween(durationMillis = 120),
                 label = "hoisly-aod-transition",
                 modifier = Modifier.hoislyEditGestures(
-                    editMode && !colorPanelOpen && galleryIndex < 0, { slotRects }, { clockBounds },
+                    editMode && !colorPanelOpen && otherPanel == null && !depthTileOpen && galleryIndex < 0, { slotRects }, { clockBounds },
                     { step -> changeHoislyWallpaper(context, wallScope, step) },
                     { top -> wantTop = top; widgetStore.edit().putBoolean("top", top).apply() },
                 ),
@@ -892,6 +896,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     )
                     WallpaperCurtain()
                 }
+                LockBloom(ownWallVersion, enabled = !launcherSettings.performanceMode)
             }
             // Gradasi gelap diam di belakang lembar: tidak ikut bergeser, jadi tidak ada garis belang.
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - (liftNow() / (unlockThresholdPx * 0.45f)).coerceIn(0f, 1f) }.background(Brush.verticalGradient(
@@ -1024,7 +1029,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                     if (prefs.clockDepth || Lock3d.on) subjectLayer else null,
                                     liftPx = { maxOf(dragDistance, settle.value) },
                                     visible = { true },
-                                    alpha = { 1f - musicT.value },
+                                    alpha = { (1f - musicT.value) * BloomState.front.floatValue },
                                     zoom = { wakeZoom.value },
                                 ),
                             contentAlignment = Alignment.TopCenter,
@@ -1093,7 +1098,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                             // Same while the music player opens: the clock lifts up BEHIND the object and both fade out together,
                             // so the digits never jump out of the depth effect.
                             visible = { true },
-                            alpha = { 1f - musicT.value },
+                            alpha = { (1f - musicT.value) * BloomState.front.floatValue },
                             zoom = { wakeZoom.value },
                         )
                         .layout { measurable, constraints ->

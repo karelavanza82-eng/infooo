@@ -44,10 +44,9 @@ class IOSContextMenu(
         val panelColor = if (theme.isDark) 0xFC2C2C2E.toInt() else 0xFCFFFFFF.toInt()
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
+            background = org.iosclone.keyboard.theme.CcGradientDrawable().apply {
                 setColor(panelColor)
                 cornerRadius = 26f * d
-                setStroke(maxOf(1, (0.7f * d).toInt()), if (theme.isDark) 0x29FFFFFF else 0x14000000)
             }
             elevation = 18f * d
             val p = (8 * d).toInt()

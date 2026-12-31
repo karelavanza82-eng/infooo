@@ -166,6 +166,17 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                         valueText = percent(vGlassEdgeStrength),
                         onValueChange = { vGlassEdgeStrength = it },
                         onValueChangeFinished = { vm.settings.update { it.copy(glassEdgeStrength = vGlassEdgeStrength) } },
+                        valueRange = 0.0f..1.15f,
+                    )
+                }
+                run {
+                    var vDark by remember(settings.glassDarkEdge) { mutableFloatStateOf(settings.glassDarkEdge) }
+                    SliderRow(
+                        title = "Kaca hitam",
+                        value = vDark,
+                        valueText = percent(vDark),
+                        onValueChange = { vDark = it },
+                        onValueChangeFinished = { vm.settings.update { it.copy(glassDarkEdge = vDark) } },
                         valueRange = 0.0f..2.0f,
                     )
                 }

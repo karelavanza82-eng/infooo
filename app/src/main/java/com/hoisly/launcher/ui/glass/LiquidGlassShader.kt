@@ -49,6 +49,9 @@ uniform float4 rimColor;     // specular color, alpha = strength
 uniform float2 lightDir;     // unit vector towards the light, y down
 uniform float shadowOpacity;
 uniform float4 touch;        // x, y (local px), amount 0..1, spot radius px
+uniform float dp;            // px per dp
+uniform float darkLine;      // garis hitam kiri-kanan, alpha
+uniform float2 tilt;         // cos, sin kemiringan cahaya
 
 float cornerAt(float2 p) {
     float2 r = p.x > 0.0 ? corners.yz : corners.xw;
@@ -143,12 +146,12 @@ half4 main(float2 fragCoord) {
     }
     col = mix(col, tint.rgb, tint.a);
 
-    // Specular rim: bright where the edge faces the light, weaker on the opposite side.
-    float facing = dot(n, lightDir);
-    float lit = pow(max(facing, 0.0), specular.w) + specular.y * pow(max(-facing, 0.0), specular.w);
-    float edge = 1.0 - clamp(depth / specular.x, 0.0, 1.0);
-    float rim = edge * edge * (specular.z + lit) + optics.w * bend * lit;
-    col += rimColor.rgb * (rimColor.a * rim) + touchLight(fragCoord);
+    // Garis tepi sama dengan Control Center: tipis dan tajam, putih di atas-bawah, hitam di kiri-kanan.
+    float2 m = float2(tilt.x * n.x + tilt.y * n.y, tilt.x * n.y - tilt.y * n.x);
+    float line = 1.0 - smoothstep(0.5 * dp, 0.9 * dp, depth);
+    col = mix(col, rimColor.rgb, line * smoothstep(0.35, 0.9, abs(m.y)) * rimColor.a);
+    col = mix(col, float3(0.0), line * smoothstep(0.7, 0.98, abs(m.x)) * darkLine);
+    col += touchLight(fragCoord);
     col = clamp(col, 0.0, 1.0);
     // Premultiplied glass over its own shadow at the anti-aliased edge.
     return half4(half3(col * coverage), half(coverage + shadowAlpha));
@@ -218,6 +221,7 @@ internal object LiquidGlassShader {
     fun setConstants(shader: RuntimeShader, density: Density) {
         if (density.density == constantsDensity) return
         constantsDensity = density.density
+        shader.setFloatUniform("dp", density.density)
         with(density) {
             shader.setFloatUniform(
                 "optics",

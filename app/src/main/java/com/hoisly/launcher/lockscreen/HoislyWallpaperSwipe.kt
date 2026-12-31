@@ -26,16 +26,12 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import com.hoisly.launcher.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-private val walls = intArrayOf(
-    R.drawable.walp_hoisly_0, R.drawable.walp_hoisly_1, R.drawable.walp_hoisly_2,
-    R.drawable.walp_hoisly_3, R.drawable.walp_hoisly_4, R.drawable.walp_hoisly_5,
-)
+private val walls = BUBBLE_COLORS.map { it.wallpaper }.toIntArray()
 private class Curtain(val image: ImageBitmap, val step: Int, val id: Int)
 
 private var curtain by mutableStateOf<Curtain?>(null)
@@ -70,9 +66,10 @@ internal fun changeHoislyWallpaper(context: Context, scope: CoroutineScope, step
             saving.withLock {
                 if (id != latest) return@withLock
                 LockScreenOwnWallpaper.save(app, Uri.parse("android.resource://${app.packageName}/${walls[next]}"))
-                store.edit().putInt("i", next).apply()
+                store.edit().putInt("i", next).putBoolean("anim", true).apply()
                 WallpaperManager.getInstance(app).setBitmap(wallBitmap(app, next), null, true, WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK)
                 com.hoisly.launcher.ui.glass.FactoryWallpaper.remember(app, wallBitmap(app, next))
+                com.hoisly.launcher.ui.glass.FactoryWallpaper.markBloom(app, LockScreenOwnWallpaper.version.value)
             }
         } catch (e: Exception) {
             android.util.Log.w("Hoisly", "ganti wallpaper gagal", e)

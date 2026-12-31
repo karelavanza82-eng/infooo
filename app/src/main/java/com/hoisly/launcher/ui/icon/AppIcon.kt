@@ -148,8 +148,8 @@ private const val FROSTED_TILE_TINT = 0.42f
 /** Upper limit of the lens refraction on White Glass icon tiles (0..1). */
 private const val ICON_TILE_REFRACTION = 0.3f
 private const val CLEAR_REFRACTION = 1f
-/** Setelan "Sorot tepi" 25%. */
-private const val CLEAR_EDGE_STRENGTH = 0.25f
+/** Sama dengan Control Center. */
+private const val CLEAR_EDGE_STRENGTH = 1f
 
 private val PressedDim = ColorFilter.tint(Color.Black.copy(alpha = 0.3f), BlendMode.SrcAtop)
 

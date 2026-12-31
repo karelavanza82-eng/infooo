@@ -1,5 +1,6 @@
 package org.iosclone.keyboard.settings.ui
 
+import org.iosclone.keyboard.theme.ccEdge
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
@@ -123,7 +124,7 @@ fun IOSGroupedCard(content: @Composable ColumnScope.() -> Unit) {
             .shadow(if (dark) 0.dp else 10.dp, shape, ambientColor = Color(0x14000000), spotColor = Color(0x1A000000))
             .clip(shape)
             .background(glassCard(dark))
-            .border(0.8.dp, glassEdge(dark), shape),
+            .ccEdge(shape),
         content = content
     )
 }
@@ -617,7 +618,7 @@ fun GlassCapsuleButton(text: String, onClick: () -> Unit, modifier: Modifier = M
         modifier = modifier
             .clip(shape)
             .background(fill)
-            .border(0.6.dp, if (prominent) Color.Transparent else glassEdge(dark).copy(alpha = if (dark) 0.12f else 0.7f), shape)
+            .ccEdge(shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center

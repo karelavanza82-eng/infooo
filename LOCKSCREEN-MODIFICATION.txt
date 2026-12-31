@@ -16,3 +16,9 @@ Use the included GitHub Actions workflows or run ./gradlew :app:assembleDebug in
 
 Validation note:
 The source changes were inspected and the ZIP archive integrity was checked. A Gradle build was not run in this environment, so run GitHub Actions and verify compilation before installing the APK.
+
+v33 - Wallpaper gelembung (menggantikan animasi bunga)
+- 5 warna (merah, pink, nude, emas, tosca); geser di mode edit untuk ganti warna.
+- Animasi digambar langsung di HP (LockBloom.kt + BubbleMotion.kt), meminta 120 Hz.
+- Depth effect: hanya gelembung besar tengah yang menutupi jam.
+- Belum dikompilasi di sini; jalankan GitHub Actions.

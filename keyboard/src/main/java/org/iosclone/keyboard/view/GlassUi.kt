@@ -34,10 +34,9 @@ class GlassUi(private val context: Context, var theme: ThemeColors) {
 
     fun pressColor(): Int = theme.selectionFill
 
-    fun rounded(color: Int, radiusDp: Float, strokeColor: Int? = null): GradientDrawable = GradientDrawable().apply {
+    fun rounded(color: Int, radiusDp: Float, strokeColor: Int? = null): GradientDrawable = (if (strokeColor != null) org.iosclone.keyboard.theme.CcGradientDrawable() else GradientDrawable()).apply {
         setColor(color)
         cornerRadius = radiusDp * d
-        if (strokeColor != null) setStroke(maxOf(1, (0.7f * d).toInt()), strokeColor)
     }
 
     /** Card background with an iOS-style pressed highlight. */

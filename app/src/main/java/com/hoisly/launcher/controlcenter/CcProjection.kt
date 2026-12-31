@@ -175,6 +175,8 @@ object CcProjection {
 class CcProjectionActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Tanpa area kosong di bawah bilah status / kamera punch-hole.
+        window.setDecorFitsSystemWindows(false)
         if (savedInstanceState != null) return
         val manager = getSystemService(MediaProjectionManager::class.java)
         // Android 14+: paksa seluruh layar, bukan "satu aplikasi".

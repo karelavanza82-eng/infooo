@@ -160,7 +160,7 @@ internal class GlassNode(
         } else Color.White.copy(alpha = style.tintAlpha)
         with(frosted) {
             drawBody(path, source, color, windowPos, style.fallback)
-            if (style.edge) drawEdge(path, stroke.copy(alpha = (stroke.alpha * style.edgeStrength).coerceIn(0f, 1f)))
+            if (style.edge && stroke.alpha > 0f) drawEdge(path, style.edgeStrength, style.darkEdge)
         }
         drawContent()
     }
@@ -186,6 +186,8 @@ internal class GlassNode(
         frame.highlight = stroke.copy(alpha = (stroke.alpha * style.edgeStrength).coerceIn(0f, 1f))
         frame.edge = style.edge
         frame.jewel = style.jewel
+        frame.edgeStrength = style.edgeStrength
+        frame.darkEdge = style.darkEdge
         frame.shadow = style.shadow
         frame.lightAngle = currentValueOf(LocalGlassLight).angle
         val touch = press.touch

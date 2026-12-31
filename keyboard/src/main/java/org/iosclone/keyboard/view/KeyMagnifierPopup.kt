@@ -25,7 +25,6 @@ class KeyMagnifierPopup {
 
     private var activeKey: KeyDefinition? = null
     private var pressStartTime: Long = 0L
-    private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
     fun onKeyDown(key: KeyDefinition) {
         activeKey = key
@@ -102,10 +101,7 @@ class KeyMagnifierPopup {
         bubblePaint.alpha = (255 * alpha).toInt()
         canvas.drawPath(bubblePath, bubblePaint)
         // Hairline edge so the bubble separates from the keys (mostly visible in dark mode).
-        edgePaint.strokeWidth = maxOf(1f, 0.6f * d)
-        edgePaint.color = if (theme.isDark) android.graphics.Color.argb((40 * alpha).toInt(), 255, 255, 255)
-            else android.graphics.Color.argb((22 * alpha).toInt(), 0, 0, 0)
-        canvas.drawPath(bubblePath, edgePaint)
+        org.iosclone.keyboard.theme.CcEdge.draw(canvas, bubblePath, d)
 
         textPaint.color = theme.textPrimary
         textPaint.alpha = (255 * alpha).toInt()

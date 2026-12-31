@@ -74,10 +74,9 @@ class LanguageDownloadOverlay(context: Context) : FrameLayout(context) {
         // Opaque enough that the keys behind don't read as usable.
         setBackgroundColor(org.iosclone.keyboard.theme.ColorMath.withAlpha(androidx.core.graphics.ColorUtils.compositeColors(t.keyboardBackground, if (t.isDark) 0xFF1C1C1E.toInt() else 0xFFD1D3D9.toInt()), 0xF5))
         // Liquid Glass card: a lighter frosted panel with a thin bright rim.
-        card.background = GradientDrawable().apply {
+        card.background = org.iosclone.keyboard.theme.CcGradientDrawable().apply {
             setColor(androidx.core.graphics.ColorUtils.compositeColors(t.keyBackground, if (t.isDark) 0xFF2C2C2E.toInt() else 0xFFFFFFFF.toInt()))
             cornerRadius = 26 * d
-            setStroke((0.8f * d).toInt().coerceAtLeast(1), if (t.isDark) 0x2EFFFFFF else 0xB3FFFFFF.toInt())
         }
         card.elevation = 10 * d
         spinner.color = t.textSecondary

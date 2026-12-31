@@ -107,7 +107,7 @@ fun GridSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 onClick = {
                     // iPhone proportions: 4 columns x 6 rows, side margin 3% of the width, default top, square cells (row gap 15 = iOS mode).
                     val side = (screenWidthDp * 0.03f).roundToInt().coerceIn(8, 20).dp
-                    update(GridDraft(GridSpec.home(4, 6), GridMargins(side, Tokens.GridTopPadding, 0.dp, Tokens.GridRowGapDefault), WidgetGridPrefs()))
+                    update(GridDraft(GridSpec.home(4, 6), GridMargins(side, Tokens.GridTopPadding, 0.dp, GridMargins.Default.rowGap), WidgetGridPrefs()))
                     iosPending = true
                 },
             )

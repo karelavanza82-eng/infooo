@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.home
 
+import org.iosclone.keyboard.theme.ccEdge
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -266,7 +267,7 @@ fun RemoveBadge(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .size(24.dp)
             .clip(CircleShape)
             .background(Color(0xCC3A3A3C))
-            .border(0.5.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+            .ccEdge(CircleShape)
             .clickable(interactionSource = null, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

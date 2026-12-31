@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.hoisly.launcher.R
 import com.hoisly.launcher.data.BackupCodec
+import com.hoisly.launcher.data.ThemePackage
 import com.hoisly.launcher.settings.LauncherSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -43,6 +44,13 @@ fun BackupSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             toast(context, if (ok) R.string.backup_done else R.string.backup_failed)
         }
     }
+    val createTheme = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) scope.launch {
+            Toast.makeText(context, "Membuat tema, tunggu sebentar…", Toast.LENGTH_LONG).show()
+            val ok = withContext(Dispatchers.IO) { ThemePackage.export(context, uri) }
+            Toast.makeText(context, if (ok) "Tema tersimpan" else "Gagal membuat tema", Toast.LENGTH_LONG).show()
+        }
+    }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> pendingRestore = uri }
 
     SettingsPage(stringResource(R.string.backup_title), onBack) {
@@ -50,6 +58,9 @@ fun BackupSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             SettingsCard {
                 NavRow(Icons.Rounded.Backup, stringResource(R.string.backup_export), onClick = { create.launch("hoisly-backup.json") }, tileColor = SettingsStyle.Tile.Green)
                 NavRow(Icons.Rounded.Restore, stringResource(R.string.backup_restore), onClick = { open.launch(arrayOf("application/json", "*/*")) }, tileColor = SettingsStyle.Tile.Blue)
+            }
+            SettingsCard {
+                NavRow(Icons.Rounded.Backup, "Bagikan Tema (.hiosly)", onClick = { createTheme.launch("tema.hiosly") }, tileColor = SettingsStyle.Tile.Blue)
             }
             SectionFooter(stringResource(R.string.backup_footer))
         }
@@ -64,7 +75,10 @@ fun BackupSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 TextButton(onClick = {
                     pendingRestore = null
                     scope.launch {
-                        val result = withContext(Dispatchers.IO) { restoreBackup(context, vm.settings, uri) }
+                        val result = withContext(Dispatchers.IO) {
+                            if (!ThemePackage.isTheme(context, uri)) restoreBackup(context, vm.settings, uri)
+                            else if (ThemePackage.apply(context, uri)) RestoreResult.Done else RestoreResult.Invalid
+                        }
                         toast(context, if (result == RestoreResult.Done) R.string.backup_restored else R.string.backup_invalid)
                         if (result == RestoreResult.Done) {
                             delay(700)

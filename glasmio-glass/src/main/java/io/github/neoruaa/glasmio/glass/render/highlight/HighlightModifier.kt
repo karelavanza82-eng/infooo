@@ -1,5 +1,9 @@
 package io.github.neoruaa.glasmio.glass.render.highlight
 
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import android.os.Build
 import androidx.compose.ui.graphics.nativeCanvas
 
@@ -58,61 +62,20 @@ internal class HighlightNode(
         drawContent()
         val effect = highlight() ?: return
         if (size.minDimension <= 0f || effect.alpha <= 0f || effect.width.value <= 0f) return
-        val nextStyle = effect.style
-        val matrix = nextStyle.nativeVibrantMatrix()
-        // API 33–35 applies this transfer in the sampled post-tint material shader.
-        // A foreground white overlay cannot reproduce destination-driven vibrancy.
-        if (matrix != null && Build.VERSION.SDK_INT < 36) return
-        val shape = shapeProvider.innerShape
-        val nextGeometry = Geometry(shape, size, layoutDirection, density, fontScale)
-        if (geometry != nextGeometry) {
-            path.rewind()
-            when (val outline = shapeProvider.shape.createOutline(size, layoutDirection, this)) {
-                is Outline.Rectangle -> path.addRect(outline.rect)
-                is Outline.Rounded -> path.addRoundRect(outline.roundRect)
-                is Outline.Generic -> path.addPath(outline.path)
-            }
+        // Semua sorotan memakai garis tepi Control Center, apa pun gayanya.
+        path.rewind()
+        when (val outline = shapeProvider.shape.createOutline(size, layoutDirection, this)) {
+            is Outline.Rectangle -> path.addRect(outline.rect)
+            is Outline.Rounded -> path.addRoundRect(outline.roundRect)
+            is Outline.Generic -> path.addPath(outline.path)
         }
-        if (geometry != nextGeometry || style != nextStyle || shape is LiquidContactShape) {
-            shader = with(nextStyle) { createShader(shape, cache) }
-            paint.shader = if (isRuntimeShaderSupported()) shader?.asComposeShader() else null
-            geometry = nextGeometry
-            style = nextStyle
-            lastWidth = Float.NaN
-        }
-        val width = effect.width.toPx()
-        val nativeStyle = nextStyle is HighlightStyle.Default || nextStyle is HighlightStyle.Ambient
-        if (nativeStyle && shader != null && lastWidth != width) {
-            shader!!.setFloatUniform("height", width)
-            lastWidth = width
-        }
-        paint.asFrameworkPaint().xfermode = null
-        paint.blendMode = nextStyle.blendMode
-        if (matrix != null && Build.VERSION.SDK_INT >= 36) {
-            if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) return
-            val blender = nativeBlender ?: NativeVibrantColorMatrixBlender().also { nativeBlender = it }
-            blender.prepare(matrix)
-            paint.asFrameworkPaint().xfermode = blender.shader
-        }
-        val fallbackAlpha = if (shader == null && nativeStyle) 0.28f else nextStyle.color.alpha
-        paint.alpha = (effect.alpha * fallbackAlpha).coerceIn(0f, 1f)
-        val canvas = drawContext.canvas
-        canvas.save()
-        try {
-            // Keep continuous/custom shapes exact even when the shader uses primitive SDF geometry.
-            canvas.clipPath(path)
-            if (shader == null) {
-                paint.color = nextStyle.color.copy(alpha = 1f)
-                paint.alpha = (effect.alpha * fallbackAlpha).coerceIn(0f, 1f)
-                paint.style = PaintingStyle.Stroke
-                paint.strokeWidth = width * 2f
-                canvas.drawPath(path, paint)
-            } else {
-                paint.style = PaintingStyle.Fill
-                canvas.drawRect(0f, 0f, size.width, size.height, paint)
-            }
-        } finally {
-            canvas.restore()
+        val strength = effect.alpha.coerceIn(0f, 1f)
+        val w = Color.White.copy(alpha = GlassEdgeLevels.white * strength)
+        val k = Color.Black.copy(alpha = GlassEdgeLevels.black * strength)
+        val line = Stroke(1.8f * density)
+        clipPath(path) {
+            drawPath(path, Brush.verticalGradient(0f to w, 0.2f to w, 0.4f to Color.Transparent, 0.6f to Color.Transparent, 0.8f to w, 1f to w), style = line)
+            drawPath(path, Brush.horizontalGradient(0f to k, 0.12f to Color.Transparent, 0.88f to Color.Transparent, 1f to k), style = line)
         }
     }
 

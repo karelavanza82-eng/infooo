@@ -3,6 +3,7 @@ package com.hoisly.launcher.controlcenter
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.ImageBitmap
@@ -22,10 +23,14 @@ object CcWallpaperCache {
     @Volatile var liquid: Pair<GlassSource, LiquidBackdrop>? = null
 
     suspend fun load(context: Context, version: Any?): Entry {
-        val key = "${WallpaperBlur.wallpaperId(context)}/$version"
+        val custom = CcCustomBackground.version(context)
+        val key = "${WallpaperBlur.wallpaperId(context)}/$version/$custom"
         entry?.let { if (it.key == key && it.source?.sharp != null) return it }
-        val source = WallpaperBlur.load(context, WallpaperBlur.loadPreview(context))
-        val full = WallpaperBlur.loadFull(context)
+        val own = if (custom != 0L) withContext(Dispatchers.IO) { CcCustomBackground.load(context) } else null
+        val source = if (own != null) withContext(Dispatchers.Default) {
+            runCatching { WallpaperBlur.fromScreenshot(own, WallpaperBlur.CC_BODY_RADIUS) }.getOrNull()
+        } else WallpaperBlur.load(context, WallpaperBlur.loadPreview(context))
+        val full = own?.asImageBitmap() ?: WallpaperBlur.loadFull(context)
         val blurred = withContext(Dispatchers.Default) {
             full?.let { image ->
                 runCatching {

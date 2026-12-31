@@ -89,7 +89,7 @@ internal object OnboardingStyle {
 internal fun OnboardingBackground(dim: () -> Float, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().background(OnboardingStyle.Background)) {
         Image(
-            painterResource(R.drawable.onboarding_wallpaper),
+            painterResource(R.drawable.bubble_merah_asli),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),

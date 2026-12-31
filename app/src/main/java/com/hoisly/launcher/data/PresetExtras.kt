@@ -35,11 +35,11 @@ internal object PresetExtras {
         "lock_custom_font",
     )
 
-    fun save(context: Context, dir: File) {
+    fun save(context: Context, dir: File, prefNames: List<String> = PREFS, fileNames: List<String> = FILES) {
         dir.deleteRecursively()
         dir.mkdirs()
         val all = JSONObject()
-        for (name in PREFS) {
+        for (name in prefNames) {
             val entries = JSONObject()
             context.getSharedPreferences(name, Context.MODE_PRIVATE).all.forEach { (key, value) ->
                 val type = when (value) {
@@ -59,17 +59,20 @@ internal object PresetExtras {
         File(dir, "prefs.json").writeText(all.toString())
         // Which apps have a custom icon; without this list the shared icon files would be ignored.
         File(dir, "custom_icons.json").writeText(JSONArray(LauncherSettings.get(context).state.value.customIcons.keys.toList()).toString())
-        FILES.forEach { name ->
+        fileNames.forEach { name ->
             File(context.filesDir, name).takeIf { it.isFile }?.copyTo(File(dir, name), overwrite = true)
         }
     }
 
     /** Does nothing for presets saved before extras existed. */
-    fun restore(context: Context, dir: File, keepMissing: Boolean = false) {
+    fun restore(
+        context: Context, dir: File, keepMissing: Boolean = false,
+        prefNames: List<String> = PREFS, fileNames: List<String> = FILES,
+    ) {
         val json = File(dir, "prefs.json")
         if (!json.isFile) return
         val all = JSONObject(json.readText())
-        for (name in PREFS) {
+        for (name in prefNames) {
             val entries = all.optJSONObject(name) ?: continue
             val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
             entries.keys().forEach { key ->
@@ -85,7 +88,7 @@ internal object PresetExtras {
             }
             editor.commit()
         }
-        FILES.forEach { name ->
+        fileNames.forEach { name ->
             val from = File(dir, name)
             val to = File(context.filesDir, name)
             if (from.isFile) {

@@ -1,5 +1,6 @@
 package org.iosclone.keyboard.settings.ui
 
+import org.iosclone.keyboard.theme.ccEdge
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -121,7 +122,7 @@ fun SettingsTabBar(selected: SettingsTab, onSelect: (SettingsTab) -> Unit, modif
                     if (dark) listOf(Color(0xFF2A2A2E), Color(0xFF1A1A1C)) else listOf(Color(0xFFFFFFFF), Color(0xFFF4F4F8))
                 )
             )
-            .border(0.8.dp, if (dark) Color(0x2EFFFFFF) else Color(0x1A000000), shape)
+            .ccEdge(shape)
             .padding(5.dp)
             .testTag("tabBar"),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -208,7 +209,7 @@ fun BannerCarousel(banners: List<SettingsBanner>) {
                     .scale(scale)
                     .shadow(if (dark) 0.dp else 8.dp, shape, ambientColor = Color(0x22000000), spotColor = Color(0x33000000))
                     .clip(shape)
-                    .border(0.8.dp, if (dark) Color(0x2EFFFFFF) else Color(0x14000000), shape)
+                    .ccEdge(shape)
                     .semantics { contentDescription = tr(b.description) }
                     .testTag("banner_" + b.id)
                     .clickable(interactionSource = src, indication = null, role = Role.Button, onClick = b.onClick)

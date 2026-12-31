@@ -1,5 +1,6 @@
 package org.iosclone.keyboard.settings.ui
 
+import org.iosclone.keyboard.theme.ccEdge
 import android.widget.FrameLayout
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -88,7 +89,7 @@ fun LayoutEditorSheet(prefs: KeyboardPreferences, config: AppearanceConfig, onDo
                 .alpha(appear)
                 .clip(RoundedCornerShape(28.dp))
                 .background(glassCard(dark).copy(alpha = if (dark) 0.98f else 0.985f))
-                .border(0.8.dp, glassEdge(dark), RoundedCornerShape(28.dp))
+                .ccEdge(RoundedCornerShape(28.dp))
                 .keepTapsInside()
                 .padding(vertical = 20.dp)
         ) {
@@ -160,7 +161,7 @@ private fun ChipRow(labels: List<String>, selected: Int, onPick: (Int) -> Unit) 
             Box(
                 Modifier.clip(RoundedCornerShape(50))
                     .background(if (on) (if (dark) Color(0xFFF2F2F7) else Color(0xFF1C1C1E)) else glassCapsule(dark))
-                    .border(0.6.dp, if (on) Color.Transparent else glassEdge(dark).copy(alpha = if (dark) 0.14f else 0.8f), RoundedCornerShape(50))
+                    .then(if (on) Modifier else Modifier.ccEdge(RoundedCornerShape(50)))
                     .testTag("chip_$label")
                     .clickable { onPick(i) }
                     .padding(horizontal = 14.dp, vertical = 7.dp)

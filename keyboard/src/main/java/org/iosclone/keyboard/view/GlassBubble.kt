@@ -19,8 +19,6 @@ class GlassBubble(private val d: Float) {
     private val body = Paint(Paint.ANTI_ALIAS_FLAG)
     private val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
     private val spot = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val inner = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val r2 = RectF()
 
     fun draw(canvas: Canvas, b: RectF, theme: ThemeColors, floating: Boolean = true) {
@@ -46,19 +44,6 @@ class GlassBubble(private val d: Float) {
         spot.shader = RadialGradient(b.left + b.width() * 0.22f, b.top + b.height() * 0.18f, b.height() * 0.9f,
             intArrayOf(if (theme.isDark) 0x1FFFFFFF else 0x4DFFFFFF, 0x00FFFFFF), null, Shader.TileMode.CLAMP)
         canvas.drawRoundRect(b, r, r, spot)
-        // Refracted rim: bright on top, fading at the sides, a little light again at the bottom.
-        rim.strokeWidth = 1.2f * d
-        rim.shader = LinearGradient(0f, b.top, 0f, b.bottom,
-            if (theme.isDark) intArrayOf(0x8CFFFFFF.toInt(), 0x1AFFFFFF, 0x40FFFFFF)
-            else intArrayOf(0xFFFFFFFF.toInt(), 0x59FFFFFF, 0xB3FFFFFF.toInt()),
-            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-        r2.set(b); r2.inset(0.6f * d, 0.6f * d)
-        canvas.drawRoundRect(r2, r - 0.6f * d, r - 0.6f * d, rim)
-        // Thin inner shade along the bottom edge gives the glass its thickness.
-        inner.strokeWidth = 1f * d
-        inner.shader = LinearGradient(0f, b.centerY(), 0f, b.bottom,
-            intArrayOf(0x00000000, if (theme.isDark) 0x66000000 else 0x1F000000), null, Shader.TileMode.CLAMP)
-        r2.set(b); r2.inset(1.8f * d, 1.8f * d)
-        canvas.drawRoundRect(r2, r - 1.8f * d, r - 1.8f * d, inner)
+        org.iosclone.keyboard.theme.CcEdge.draw(canvas, b, r, d)
     }
 }

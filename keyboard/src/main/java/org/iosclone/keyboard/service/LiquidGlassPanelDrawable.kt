@@ -86,6 +86,7 @@ class LiquidGlassPanelDrawable(private val density: Float) : Drawable() {
             fill.color = imageScrim
         } else fill.color = fillColor
         canvas.drawPath(path, fill)
+        org.iosclone.keyboard.theme.CcEdge.draw(canvas, path, density)
     }
 
     override fun setAlpha(alpha: Int) { fill.alpha = alpha }

@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui
 
+import org.iosclone.keyboard.theme.ccEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.Modifier
@@ -44,7 +45,7 @@ internal fun Modifier.notifLight(animate: Boolean = true): Modifier = composed {
 }
 
 internal fun Modifier.notifFade(shape: Shape): Modifier =
-    clip(shape).background(NotifFadeBrush).notifLight().border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+    clip(shape).background(NotifFadeBrush).notifLight().ccEdge(shape)
 
 private val waveColors = listOf(Color(0xFF35A8E8), Color(0xFFD8F6FF), Color(0xFFF6E8C8), Color(0xFFF0BE94), Color(0xFF9A9AC0))
 

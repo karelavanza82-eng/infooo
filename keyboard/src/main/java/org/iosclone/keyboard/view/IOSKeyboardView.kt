@@ -509,6 +509,7 @@ class IOSKeyboardView @JvmOverloads constructor(
             imagePaint.alpha = if (pressed) 170 else 255
             canvas.drawRoundRect(b, radius, radius, imagePaint)
         } }
+        org.iosclone.keyboard.theme.CcEdge.draw(canvas, b, radius, d)
 
         if (previewMode && highlightedKeyId != null && highlightedKeyId == KeyIds.idFor(key)) {
             highlightPaint.color = t.accentBlue

@@ -1,5 +1,7 @@
 package com.akira.island.island
 
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.asAndroidPath
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.RadialGradient
@@ -102,6 +104,7 @@ fun Modifier.glassSurface(
                         if (drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
                             lens.update(optics)
                             drawRect(lens)
+                            drawIntoCanvas { org.iosclone.keyboard.theme.CcEdge.draw(it.nativeCanvas, path.asAndroidPath(), this@onDrawWithContent.density) }
                         } else {
                             // Bitmap/software canvases cannot draw RuntimeShader.
                             drawRect(softwareBody)
@@ -153,15 +156,7 @@ fun Modifier.glassSurface(
                 drawRect(body)
                 drawRect(veil)
                 drawRect(reflection)
-                drawOutline(outline, darkEdge, style = edgeInner)
-                drawOutline(outline, rim, alpha = 0.14f, style = edgeSoft)
-                drawOutline(outline, rim, alpha = 0.32f, style = edgeInner)
-                drawOutline(outline, rim, alpha = 0.90f, style = edgeLip)
-                drawOutline(outline, caustic, style = edgeInner)
-                if (optics.sheenStrength > 0f) {
-                    sweep.linear(optics.sheenX, -h * 0.1f, optics.sheenDx, optics.sheenDy)
-                    drawOutline(outline, sweep, alpha = optics.sheenStrength, style = edgeInner)
-                }
+                drawIntoCanvas { org.iosclone.keyboard.theme.CcEdge.draw(it.nativeCanvas, path.asAndroidPath(), this@onDrawWithContent.density) }
             }
             drawContent()
         }
@@ -233,9 +228,7 @@ internal class GlassLensShader : ShaderBrush() {
                 float specular = facing * facing; specular *= specular * specular;
                 float streak = 1.0 - smoothstep(0.0, 0.5,
                     abs((xy.x - sweep.x) / max(sweep.y, 1.0) + xy.y * sweep.z / max(sweep.y * sweep.y, 1.0)));
-                float reflection = clamp(fresnel * (0.20 + specular * 0.60)
-                    + wall * specular * 0.36 + caustic * 0.34 + lip * (0.22 + specular * 0.45)
-                    + streak * wall * sweep.w * 0.24, 0.0, 0.86);
+                float reflection = 0.0; // tepi digambar CcEdge: tajam, tanpa pendar
                 float dispersion = wall * (1.0 - wall) * 0.12;
                 float3 shine = mix(float3(1.0, 0.98, 0.95), float3(0.72, 0.86, 1.0), focus);
                 shine += float3(dispersion, 0.0, -dispersion) * edgeNormal.x;

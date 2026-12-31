@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.settings
 
+import org.iosclone.keyboard.theme.ccEdge
 import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
@@ -104,7 +105,7 @@ private fun UnlockAnimationPreview(
             Modifier
                 .width(PREVIEW_WIDTH_DP.dp)
                 .clip(ContinuousRoundedShape(30.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.22f), ContinuousRoundedShape(30.dp)),
+                .ccEdge(ContinuousRoundedShape(30.dp)),
         ) {
             // ---- Home half: wallpaper, then the icons ----
             Box(Modifier.matchParentSize().graphicsLayer { alpha = if (showHome) 1f else 0f }) {

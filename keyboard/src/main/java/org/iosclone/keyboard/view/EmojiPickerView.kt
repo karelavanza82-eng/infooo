@@ -423,10 +423,9 @@ class EmojiPickerView @JvmOverloads constructor(
             gravity = Gravity.CENTER_HORIZONTAL
             val pad = (12 * density).toInt()
             setPadding(pad, pad, pad, pad)
-            background = GradientDrawable().apply {
+            background = org.iosclone.keyboard.theme.CcGradientDrawable().apply {
                 setColor(if (currentTheme.isDark) Color.parseColor("#E62C2C2E") else Color.parseColor("#F2FFFFFF"))
                 cornerRadius = 16f * density
-                setStroke((1.5f * density).toInt(), if (currentTheme.isDark) 0x33FFFFFF else 0x1A000000)
             }
         }
 

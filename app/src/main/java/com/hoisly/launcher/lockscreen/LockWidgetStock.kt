@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import org.iosclone.keyboard.theme.ccEdge
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.requiredWidth
@@ -340,7 +341,7 @@ private fun Modifier.animateSlotMove(): Modifier {
 private fun AddWidgetBox(modifier: Modifier) {
     val shape = RoundedCornerShape(22.dp)
     Box(
-        modifier.height(72.dp).clip(shape).background(Color.White.copy(alpha = 0.10f)).border(2.dp, Color.White.copy(alpha = 0.75f), shape),
+        modifier.height(72.dp).clip(shape).background(Color.White.copy(alpha = 0.10f)).ccEdge(shape),
         contentAlignment = Alignment.Center,
     ) {
         Text("+ Add Widgets", color = com.hoisly.launcher.ui.icon.LockInk.color, fontSize = 15.sp, fontFamily = StockFont, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -352,7 +353,7 @@ private fun EmptySlot(wide: Boolean) {
     val shape = if (wide) RoundedCornerShape(24.dp) else CircleShape
     Box(
         (if (wide) Modifier.fillMaxWidth().height(64.dp) else Modifier.size(64.dp))
-            .clip(shape).background(Color.White.copy(alpha = 0.06f)).border(2.5.dp, Color.White.copy(alpha = 0.8f), shape),
+            .clip(shape).background(Color.White.copy(alpha = 0.06f)).ccEdge(shape),
         contentAlignment = Alignment.Center,
     ) {
         val plus = com.hoisly.launcher.ui.icon.LockInk.color.copy(alpha = 0.9f)
@@ -788,7 +789,7 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
                                                 onClose()
                                             }
                                         }
-                                        .clip(shape).background(Color.White.copy(alpha = 0.10f)).border(1.dp, Color.White.copy(alpha = 0.22f), shape),
+                                        .clip(shape).background(Color.White.copy(alpha = 0.10f)).ccEdge(shape),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     val design = if (wide) 200.dp else 64.dp
