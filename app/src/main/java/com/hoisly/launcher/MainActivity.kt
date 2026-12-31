@@ -274,7 +274,6 @@ class MainActivity : ComponentActivity(), LauncherActions {
             com.hoisly.launcher.controlcenter.A11yKeeper.ensure(this@MainActivity)
             vm.refreshWallpaper()
             vm.refreshWidgets()
-            prefetchRecentPictures()
         }
         if (homeIntents.resume()) vm.returnToHome.tryEmit(Unit)
         var closing = false
@@ -300,36 +299,6 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     private var snapshotJob: Job? = null
-
-    /**
-     * Saat Home santai, ambil gambar terakhir aplikasi yang masih ada di recent (lewat Shizuku), supaya kartu
-     * animasi buka aplikasi langsung menampilkan isinya. Tanpa Shizuku tidak melakukan apa-apa.
-     */
-    private fun prefetchRecentPictures() {
-        snapshotJob?.cancel()
-        snapshotJob = lifecycleScope.launch {
-            // Tunggu animasi tutup / spring unlock selesai dulu.
-            delay(SNAPSHOT_PREFETCH_DELAY_MS)
-            val store = com.hoisly.launcher.ui.home.AppSnapshotStore
-            val tasks = com.hoisly.launcher.controlcenter.RecentTasks.load(this@MainActivity) ?: return@launch
-            // Daftar dibatasi 12: hanya buang yang lain kalau daftarnya pasti lengkap.
-            if (tasks.size < 12) store.retainOnly(tasks.mapTo(HashSet()) { it.packageName })
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                tasks.distinctBy { it.packageName }.forEach { task ->
-                    val shot = task.snapshot ?: return@forEach
-                    runCatching {
-                        val soft = shot.asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false) ?: return@runCatching
-                        val picture = soft.asImageBitmap()
-                        // Gambar hitam/polos (aplikasi aman atau belum tergambar) tidak dipakai.
-                        // Hasil beresolusi rendah tidak menimpa gambar yang sudah ada.
-                        if (store.isUsable(picture) && (!store.hasFor(task.packageName) || soft.width >= resources.displayMetrics.widthPixels / 2)) {
-                            store.putFor(task.packageName, picture)
-                        }
-                    }
-                }
-            }
-        }
-    }
 
     override fun onPause() {
         snapshotJob?.cancel()

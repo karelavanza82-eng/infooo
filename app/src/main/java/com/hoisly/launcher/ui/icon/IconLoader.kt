@@ -226,14 +226,14 @@ class IconLoader(
                 }
             // The colour adjustment covers EVERY icon while a third-party pack is selected: pack art, apps the pack
             // does not have (their own icon), and icons the user replaced one by one.
-            // Icon pack lain + warna: semua ikon digambar ulang dengan cara yang sama (logo solid).
+            // Icon pack lain + warna: hanya kotaknya yang diganti, logo tetap warna asli pack.
             val solid = if (pack == null) null else
                 spec.tileColor?.takeIf { it != CLEAR_TILE_COLOR && (stamp == null || spec.styleCustomIcons) }
                     ?: spec.packColor.tint.takeIf { external && spec.packColor.tintAmount > 0f }
             val solidIcon = solid?.let { color ->
                 runCatching {
                     val src = icon.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
-                    val out = solidGlyphTile(src, color, app.packageName)
+                    val out = keepGlyphTile(src, color)
                     maskToSquircle(out, spec.corner)
                     out.asImageBitmap()
                 }.getOrNull()

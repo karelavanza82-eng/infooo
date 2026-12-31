@@ -27,6 +27,14 @@ import kotlin.math.sin
  *  - tepi membiaskan wallpaper ke dalam (bevel + sedikit aberasi kromatik) dan memudar saat blur naik,
  *  - tint nada Hoisly (glassTone), sorot spekular mengikuti arah cahaya (LocalGlassLight).
  */
+/** Empat takaran jam kaca: radius blur (dp), porsi wallpaper yang sudah diburamkan, selubung putih. */
+internal enum class ClockGlassLevel(val label: String, val blurDp: Float, val bodyMix: Float, val veil: Float) {
+    Clear("Transparan", 0f, 0f, 0.08f),
+    Light("Ringan", 5f, 0f, 0.11f),
+    Medium("Sedang", 13f, 0.35f, 0.15f),
+    Strong("Kuat", 26f, 1f, 0.24f),
+}
+
 @RequiresApi(33)
 internal class HoislyGlyphGlass(private val hm: GlassHeight) {
     private val shader = RuntimeShader(AGSL)
@@ -52,8 +60,9 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         var rimStrength: Float = 1f,
         var lightAngle: Float = 0f,
         var ios: Boolean = false,
-        /** 0 = lama, 1 = kaca bening tebal ala iOS, 2 = kaca buram pastel. */
+        /** 0 = lama, 1 = jam kaca. */
         var style: Int = 0,
+        var level: ClockGlassLevel = ClockGlassLevel.Clear,
     )
 
     /** Menggambar kaca di seluruh kotak; panggil di dalam aaClip supaya hanya digit yang terlihat. false = tidak bisa digambar. */
@@ -70,6 +79,7 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         }
         shader.setFloatUniform("imageScale", 1f / source.sharpDownscale)
         shader.setFloatUniform("style", p.style.toFloat())
+        shader.setFloatUniform("glass", p.level.blurDp * scope.density, p.level.bodyMix, p.level.veil, scope.density)
         shader.setFloatUniform("iosK", if (p.ios) 1f else 0f)
         shader.setFloatUniform("frost", 9f * scope.density)
         shader.setFloatUniform("blurStrength", p.blur.coerceIn(0f, 1f))
@@ -114,7 +124,8 @@ uniform shader heightMap;
 uniform float imageScale;
 uniform float blurStrength;
 uniform float iosK;
-uniform float style;       // 0 = lama, 1 = Transparan (iOS), 2 = Blur
+uniform float style;       // 0 = lama, 1 = jam kaca
+uniform float4 glass;        // blur px, body mix, white veil, density
 uniform float frost;          // extra frost radius, screen px
 uniform float4 optics;       // aberration, edge clarity, saturation, bevel glow ratio
 uniform float4 specular;     // rim width px, reflex ratio, ambient share, falloff
@@ -144,56 +155,36 @@ half4 main(float2 fragCoord) {
     if (len > 0.0005) { n = -slope / len; }          // outward normal of the digit edge
 
     float2 w = origin + fragCoord;
-    if (style > 0.5 && style < 1.5) {
-        // Kaca bening ala iOS: tanpa blur, bias kuat di tepi (lensa tebal), garis cahaya tipis.
+    if (style > 0.5) {
+        // Jam kaca: glass = (radius blur px, porsi badan blur, selubung putih, px per dp).
+        float dp = glass.w;
         float e = 1.0 - clamp(depth / lens.x, 0.0, 1.0);
-        float k = lens.x / 32.0;
-        // Arah tepi diambil dengan jarak lebih lebar supaya bias tidak bergerigi.
-        float st = slopeStep * 2.5;
-        float2 g = float2(
-            heightAt(fragCoord + float2(st, 0.0)) - heightAt(fragCoord - float2(st, 0.0)),
-            heightAt(fragCoord + float2(0.0, st)) - heightAt(fragCoord - float2(0.0, st)));
-        float gl = length(g);
-        float2 m = gl > 0.0005 ? -g / gl : float2(0.0, 0.0);
-        float sure = smoothstep(0.0, 0.8 * st / lens.x, gl);
-        float bend = 1.0 - sqrt(max(1.0 - e * e, 0.0));
-        float2 d = m * (lens.y * (0.75 * bend + 0.25 * e * e) * sure);
-        float2 q = w - d;
-        // Satu sampel per kanal (tajam), dengan sedikit pecahan warna di tepi.
-        float3 c = float3(
-            sharpImage.eval((q - d * 0.02) * imageScale).r,
-            sharpImage.eval(q * imageScale).g,
-            sharpImage.eval((q + d * 0.02) * imageScale).b);
-        c = mix(c * 1.02, float3(1.0), 0.12);
-        c = mix(c, tint.rgb, tint.a);
-        // Pantulan tepi tebal-tipis seperti referensi: tebal di sisi atas/bawah, sehalus rambut di sisi samping.
-        float f = dot(m, float2(-0.35, -0.94));
-        float p = sq(f * f);
-        float wd = k * (1.8 + 5.2 * p);
-        float band = 1.0 - smoothstep(wd * 0.55, wd, depth);
-        float shadow = exp(-sq((depth - wd - 2.2 * k) / (2.0 * k)));
-        c *= 1.0 - 0.14 * shadow * (0.25 + 0.75 * abs(f));
-        float shine = band * (0.09 + 0.34 * f * f) + e * e * 0.02;
-        c = mix(c, float3(0.74, 0.74, 0.76), clamp(rimColor.a * shine, 0.0, 1.0));
-        return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
-    }
-    if (style > 1.5) {
-        float k = lens.x / 16.0;                 // skala terhadap rancangan (bevel 16 px)
-        float e = 1.0 - clamp(depth / lens.x, 0.0, 1.0);
-        float d = depth / k;
-        float facing0 = dot(n, lightDir);
-        float3 c3;
-        float2 q = w - n * (16.0 * e * e * k);
-        float3 sum = bodyImage.eval(q * imageScale).rgb;
-        for (int i = 0; i < 16; i++) {
-            float a = float(i) * 2.39996;
-            float r = sqrt((float(i) + 0.5) / 16.0) * 26.0 * k;
-            sum += bodyImage.eval((q + float2(cos(a), sin(a)) * r) * imageScale).rgb;
+        float2 q = w - n * (lens.y * (1.0 - sqrt(max(1.0 - e * e, 0.0))));
+        float3 c = sharpImage.eval(q * imageScale).rgb;
+        if (glass.x > 0.5) {
+            float3 a0 = float3(0.0);
+            float3 b0 = float3(0.0);
+            for (int i = 0; i < 32; i++) {
+                float an = float(i) * 2.39996;
+                float2 o = float2(cos(an), sin(an)) * sqrt((float(i) + 0.5) / 32.0) * glass.x;
+                a0 += sharpImage.eval((q + o) * imageScale).rgb;
+                b0 += bodyImage.eval((q + o) * imageScale).rgb;
+            }
+            c = mix(a0, b0, glass.y) / 32.0;
         }
-        c3 = mix(sum / 17.0, tint.rgb, tint.a);
-        float shine = exp(-sq((d - 1.2) / 1.4)) * (0.15 + 0.5 * pow(max(facing0, 0.0), 2.0));
-        c3 += shine * (1.0 - c3);
-        return half4(half3(clamp(c3, 0.0, 1.0)), 1.0);
+        c = mix(c, float3(0.88, 0.90, 0.93), glass.z);
+        c = mix(c, tint.rgb, tint.a);
+        // Garis tepi tipis tegas hanya di sisi kiri-atas dan kanan-bawah; sisi lain memudar habis.
+        float f = abs(dot(n, float2(-0.447, -0.894)));
+        float part = smoothstep(0.55, 0.95, f);
+        float line = 1.0 - smoothstep(1.0 * dp, 1.6 * dp, depth);
+        // Warna pantulan diambil dari sekitar, tepat di luar angka.
+        float3 env = sharpImage.eval((w + n * (10.0 * dp)) * imageScale).rgb;
+        float grey = dot(env, float3(0.2126, 0.7152, 0.0722));
+        env = clamp(mix(float3(grey), env, 1.6) * 1.15, 0.0, 1.0);
+        float3 shine = mix(env, float3(1.0), 0.6);
+        c = mix(c, shine, clamp(rimColor.a * line * part, 0.0, 1.0));
+        return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
     }
     float inv = 1.0 - clamp(depth / lens.x, 0.0, 1.0);
     float bend = 1.0 - sqrt(max(1.0 - inv * inv, 0.0));

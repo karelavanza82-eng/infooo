@@ -1,249 +1,302 @@
-# Point Diskusi Hoisly (lanjutkan dari sini)
-Source: hoisly-2_4_1-gabung.zip (launcher Android, Kotlin/Compose). Bahasa: Indonesia.
+# Poin Diskusi (update: 31 Des 2026)
 
-## Permintaan (31-12-2026)
-1. Layout default saat pertama install PERSIS foto referensi home screen.
-2. Grid 4x6, Samping 15dp, Jarak status bar 27dp, Jarak antar baris 18dp, ukuran semua ikon 86%.
-3. Ikon + nama sama persis, WAJIB tampil walau HP tidak punya aplikasinya. Tanpa badge.
-4. Default Control Center: Ukuran 105%, Geser X 0dp, Geser Y 48dp, Sudut 34dp.
-5. Preferensi user: catat semua poin diskusi di point.md (terutama sebelum limit token).
+## Riwayat
+1. Animasi gelembung cokelat diubah ke merah 4K (video).
+2. Keluhan: preview video pertama terlihat pecah.
+3. Diminta: ganti animasi lockscreen "bunga" di Hoisly dengan animasi gelembung, semua warna, plus depth effect.
 
-## Sudah dikerjakan
-- data/HomeSlots.kt (baru): 15 ikon home + 4 dock tetap. Tap: app terpasang -> app sistem -> Play Store.
-- AppRepository/LayoutStore: layout awal = widget Jam Digital + Matahari, ikon slot, app lain di halaman 2.
-- Badge default Off. Grid margin & icon 86% di SettingsState/HomeLayoutPrefs.
-- ControlCenterPreferences: default 1.05 / 0 / 48 / 34.
-- Widget Matahari pakai Jakarta jika lokasi cuaca belum dipilih.
+## Dikerjakan (Hoisly-gabungan-v33.zip)
+- 5 warna: merah, pink, nude, emas, tosca. Ganti warna dengan geser di mode edit.
+- Animasi digambar langsung di HP (tajam, meminta 120 Hz), durasi sekitar 2,1 detik.
+- Depth effect: hanya gelembung besar tengah (tanda centang) yang menutupi jam; gelembung atas (X) tidak.
+- Susunan digeser sedikit ke atas agar gelembung tengah bisa mengenai jam.
+- Bagian gelembung yang terpotong/tertutup di foto asli dibuat ulang (perkiraan).
+- Wallpaper aset 1440x3280, diperbesar dari foto 736x1472 (detail asli tidak bertambah).
+- File diubah: LockBloom.kt, BubbleMotion.kt (baru), FactoryWallpaper.kt, HoislyWallpaperSwipe.kt, LockScreenWallpaper.kt, StepScaffold.kt, drawable-nodpi.
 
-## Status
-- BELUM di-build/tes (tidak ada Gradle/internet di lingkungan ini).
-- Hanya berlaku untuk install baru / setelah hapus data.
-- Jika ada error build, kirim lognya.
+## Pratinjau
+- gelembung_<warna>_120fps.mp4 (1800x4100, 120 fps)
 
-## Permintaan lanjutan (31-12-2026)
-6. Setelan di 6 screenshot jadi default Hoisly untuk pengguna baru.
+## Belum / perlu dicek
+- Kode BELUM dikompilasi atau dites di HP. Build lewat GitHub Actions.
+- Jika jam belum tertutup gelembung: perbesar/tarik jam di mode edit.
+- Mode performa mematikan animasi.
 
-## Sudah dikerjakan (setelan default)
-- Island (Settings.kt): lebar 107, tinggi 30, jarak atas 6, horizontal 0, notch off (kapsul), tambahan tinggi/lebar 0, sudut otomatis.
-- Kartu: senter on, charging on, hanya saat dicolok on, hanya persen baterai on, progress on, kecepatan jaringan off.
-- ControlCenterPreferences: CC + swipe + volume on; swipe tinggi 94, lebar 41%, jarak bawah 9; recent apps on + gaya iOS, tinggi 53, lebar 48; area swipe disembunyikan; blur 72%, gelap 10%; mode tanpa jeda off.
+## Tanya: kalau HP 60 Hz apakah bug?
+- Tidak dari sisi frame rate: animasi berbasis waktu, durasi tetap sekitar 2,1 detik, hanya frame-nya lebih sedikit. Permintaan 120 Hz diabaikan.
+- Risiko lain (belum dites): di HP lambat, layar bisa hitam sebentar saat gambar dimuat, lalu animasi mulai agak di tengah.
+- Opsi: muat gambar dulu sebelum animasi dimulai (belum dikerjakan).
 
-## Catatan
-- Belum di-build/tes. Hanya berlaku untuk install baru / hapus data.
-- Temuan: slider "Jarak area swipe dari bawah" ada di bagian Control Center, padahal mengatur area Recent Apps (recentsZoneBottom). Belum diubah.
-- Izin (aksesibilitas, notifikasi, Shizuku) tetap harus diberikan pengguna sendiri.
-- File source terbaru: hoisly-2_4_1-default-setelan.zip
+## Update v34 (Hoisly-gabungan-v34.zip)
+- Semua perubahan sudah ada di source code.
+- Pemasangan baru: Home + lockscreen pakai foto merah asli, DIAM, depth effect aktif.
+- Animasi baru aktif setelah warna dipilih dengan geser di mode edit (termasuk merah).
+- Di foto asli posisi gelembung lebih rendah, jadi jam mungkin perlu diperbesar agar tertutup.
+- Belum dikompilasi/dites. Perbaikan "gambar dimuat dulu" belum dikerjakan.
 
-## Permintaan lanjutan 2 (31-12-2026)
-7. 7 screenshot (Notification Center, Ikon, Folder, Kaca & Buram) jadi default.
+## Update v35 (Hoisly-gabungan-v35.zip)
+- Fix: geser slider warna widget di lockscreen tidak lagi mengganti wallpaper.
+- Jarak antar baris: default 22 dp (sebelumnya 18). "22%" diartikan 22 dp; kalau maksudnya 22% dari slider = sekitar 40 dp.
+- Pengguna lama yang masih di 15/18 dp dipindah sekali ke 22 dp.
+- Belum dikompilasi/dites.
 
-## Sudah dikerjakan
-- Notification Center: area geser atas 24, tinggi 70, strip 12; sisanya (aktif, tembus, pegas, semua aplikasi, Normal) sudah default.
-- Ikon: 86%, sudut 45%, sorotan tepi & nama on, badge Angka merah (menggantikan "tanpa badge" di poin 3), tampilan Terang.
-- Folder: lebar 82% (279), tinggi 79% (281), sudut 84% (54), redup 0.
-- Kaca: Cair, kecerahan 0, kilau tepi 156%, blur 100%, pembiasan 100%, tilt on, buram latar 40dp.
-- Belum di-build/tes. File terbaru: hoisly-2_4_1-default-setelan-v2.zip
+## Tanya: versinya masih sama?
+- v35 adalah nama file zip. Isinya kelanjutan dari v32, termasuk semua perubahan sebelumnya.
+- versionCode/versionName di app/build.gradle.kts tidak diubah.
 
-## Permintaan lanjutan 3 (31-12-2026)
-8. 3 screenshot Bilah Status jadi default.
+## Update v36 (Hoisly-gabungan-v36.zip)
+- Semua wallpaper & animasi gelembung dihapus; kembali ke wallpaper dan animasi bunga bawaan v32.
+- Fix bingkai hitam di Control Center: efek "aplikasi di belakang mengecil" dihapus (ShadePanel.kt).
+- Tetap ada: fix slider warna widget, jarak antar baris 22 dp.
+- HP yang sudah terpasang gelembung: geser wallpaper di mode edit lockscreen untuk kembali ke bunga, atau pilih wallpaper lain.
+- Belum dikompilasi/dites.
 
-## Sudah dikerjakan
-- StatusBarPreferences.kt: bilah status kustom aktif; jam ukuran 90%, jarak samping 32dp, vertikal 4dp (Semibold sudah default); desain sinyal Hiosly 2.
-- Sudah default: paksa tetap aktif, semua ikon on, Mode Duo & Old off. Mode Duo tidak diubah.
-- Desain WiFi/baterai tidak terlihat di screenshot (panel tertutup), tidak diubah.
-- Belum di-build/tes. File terbaru: hoisly-2_4_1-default-setelan-v3.zip
+## Update v37 (Hoisly-gabungan-v37.zip)
+Permintaan: hapus wallpaper bunga + wallpaper garis-garis.
+- Wallpaper bunga (3 gambar), animasi bunga, dan depth bunga dihapus.
+- Hoisly tidak lagi memasang wallpaper sendiri; yang dipakai wallpaper HP.
+- Latar layar setup awal jadi gelap polos.
+- Wallpaper garis-garis lama: file gambarnya sudah tidak ada di source. Jika masih terpasang di HP (bunga juga), sekali saja dikembalikan ke wallpaper bawaan HP. Foto pilihan sendiri tidak disentuh.
+- Geser samping di mode edit lockscreen tidak lagi mengganti wallpaper. Geser widget tetap bisa; ganti foto lewat editor.
+- Belum dikompilasi/dites.
 
-## Permintaan lanjutan 4 (31-12-2026)
-9. Setelan di 9 screenshot (Bilah Status, Hide Status Bar, Animasi, Umum, Gestur & Beranda) jadi default.
-10. Saat Shizuku aktif, Hide Status Bar langsung tercentang tanpa dicentang manual; "Sembunyikan ikon sistem" langsung aktif.
+## Perlu dipastikan
+- Jika "garis2" yang dimaksud adalah efek meliuk saat buka kunci ("Wallpaper bergerak saat buka kunci", default mati), itu belum dihapus.
 
-## Sudah dikerjakan
-- statusbar/ShizukuAutoSetup.kt (baru, dipanggil di IslandApp): sekali saja, saat Shizuku jalan & diizinkan -> hide status bar, notifikasi hanya di Dynamic Island, sembunyikan ikon sistem (+ pm grant WRITE_SECURE_SETTINGS). Dialog "Izinkan" Shizuku tetap harus ditekan pengguna.
-- Bilah status: WiFi Hiosly 3, baterai Hiosly 6, jenis jaringan off, ikon kanan jarak 25dp, vertikal 4dp, ukuran 100%.
-- Animasi: buka & tutup Flagship Glide, lanjutkan on, spring PIN 31%, spring NC 31%, kecepatan 89%, melar 33%.
-- Umum: efek buram on, ukuran teks khusus off, jarak label ikon 3dp.
-- Gestur: bawah = Cari, lainnya sesuai SS; tetap di halaman saat ini; wallpaper bergerak (keduanya) off; halaman 1; AssistiveTouch on; Hari Ini off; haptik on.
+## Update v38 (Hoisly-gabungan-v38.zip)
+Permintaan: ikon liquid glass mode Clear jangan diberi hitam-hitam di tepi.
+- Garis hitam di sisi kiri-kanan dimatikan khusus ikon Clear (AppIcon.kt).
+- Kilau putih tepi tetap. Control Center, folder, dan mode ikon lain tidak diubah.
+- Semua perubahan v37 tetap ada.
+- Belum dikompilasi/dites.
 
-## Catatan
-- Belum di-build/tes. Default berlaku untuk install baru / hapus data.
-- Risiko: kalau aksesibilitas Hoisly belum aktif saat status bar disembunyikan, tidak ada status bar sama sekali sampai diaktifkan.
-- File source terbaru: hoisly-2_4_1-default-setelan-v4.zip
+## Preview jam kaca 3D (belum masuk kode)
+Permintaan: jam lockscreen kaca transparan, timbul tegas 3D seperti foto referensi, tepi putih dan hitam tegas; bukan outline, bukan bubble. Preview pakai foto asli.
+- File: preview_jam3d_gelap.jpg dan preview_jam3d_gedung.jpg.
+- Parameter preview (foto lebar 1080 px): bevel 13 px berpuncak rata, garis putih sekitar 1,5 px, sisi hitam di arah kiri-bawah/kanan-atas, garis hitam luar 2 px, bayangan geser ke kanan-bawah.
+- Font preview: sfpro_compressed_soft.otf, posisi disamakan dengan jam lama.
+- Menunggu persetujuan sebelum diterapkan ke source (v38 belum berubah).
 
-## Permintaan lanjutan 5 (31-12-2026, source: Hoisly-gabungan-v16.zip)
-11. Blur Control Center tanpa jeda, tanpa pop-up/notif berbagi layar (pembanding: Mega Control Center).
-12. Setiap balasan: perbarui point.md, bisa diunduh, kirim sebelum limit chat habis.
+## Preview v2 (belum masuk kode)
+Keluhan: putih/hitam v1 rata keliling, terlihat seperti outline.
+- Diubah: kilau putih dan hitam hanya di sebagian tepi (kiri-atas, kanan-bawah, sisi tertentu), memudar seperti pantulan. Tepi lain dibuat sangat samar.
+- File: preview_jam3d_gelap_v2.jpg, preview_jam3d_gedung_v2.jpg.
+- Menunggu persetujuan sebelum diterapkan.
 
-## Analisa
-- Pop-up "Hentikan berbagi layar?" berasal dari chip sistem, ada selama sesi MediaProjection hidup. Aplikasi tidak bisa menyembunyikannya.
-- Cara Mega Control Center belum diverifikasi (APK-nya belum dicek).
+## Preview v3 (belum masuk kode)
+Keluhan: 3D v1/v2 aneh (terlalu tebal seperti logam). Target: persis foto kaca gelap (Sun 4 Jan 22:07).
+- Badan angka bening, sedikit terang.
+- Garis cahaya tipis terutama di tepi bawah dan lengkung kiri-atas, bayangan lembut di dalam bibir.
+- Bevel tebal dan bayangan jatuh dihapus.
+- File: preview_jam3d_gelap_v3.jpg, preview_jam3d_gedung_v3.jpg.
+- Menunggu persetujuan sebelum diterapkan.
 
-## Sudah dikerjakan
-- CcProjection.kt: KEEP_SESSION = false. Blur CC memakai takeScreenshot aksesibilitas (tanpa dialog, chip, notif).
-- Perekam layar (ScreenRecorder.kt) tidak diubah.
+## Update v39 (Hoisly-gabungan-v39.zip)
+Keluhan: icon pack lain yang diwarnai sebagian rusak/belang (Maps, Jam, Kamera dll), tidak solid seperti TikTok/IG/X.
+- Penyebab: hanya piksel yang mirip warna latar yang diwarnai; gradasi/gambar asli tersisa.
+- Fix: SolidGlyphTile.kt (baru) + IconLoader.kt. Semua ikon pack lain digambar ulang: logo solid di atas kotak berwarna.
+- Ikon bawaan Hoisly (default) dan mode Clear tidak diubah.
+- Slider kekuatan warna pack: nilai di atas 0 sekarang langsung penuh.
+- preview_ikon_solid.png = simulasi (bukan dari HP, bukan pack milik pengguna).
+- Jam kaca 3D (preview v3) belum diterapkan.
+- Belum dikompilasi/dites.
 
-## Status
-- BELUM di-build/tes. Perlu dicek di HP: jeda saat CC dibuka, pop-up hilang.
-- Balikkan ke cara lama: KEEP_SESSION = true.
+## Update v40 (Hoisly-gabungan-v40.zip), 31 Des 2026
+Permintaan: jam kaca 3D persis referensi (screenshot iOS 13:00 + Sun 4 Jan 22:07), versi TRANSPARAN, bukan blur.
+- Shader kaca Transparan diganti (HoislyGlyphGlass.kt): tanpa blur, bias wallpaper kuat di tepi, sedikit pecahan warna, badan angka sedikit terang, garis cahaya tipis.
+- ClearGlassClock.kt: lebar lensa 0.042, bias 2.2x lebar lensa.
+- LockScreenClock.kt: default jam = Kaca + Transparan; pengguna lama dipindah sekali (pilihan Padat/Blur masih bisa dipilih lagi).
+- Efek penuh butuh Android 13+; di bawahnya pakai versi kaca sederhana.
+- Bentuk angka mengikuti font jam yang dipilih; font tidak diubah.
+- preview_jam_kaca_bening.png = simulasi rumus di komputer (font sfpro_compressed_soft), BUKAN dari HP.
+- Belum dikompilasi/dites. Build lewat GitHub Actions.
 
-## Lanjutan 6 (31-12-2026)
-13. User: screenshot tidak live dan delay; mau real-time tanpa jeda.
+### Lanjutan berikutnya
+- Cek di HP, bandingkan dengan referensi: tebal garis, kekuatan bias, terang badan angka.
 
-## Sudah dikerjakan (v18)
-- ShadeService.applyBlur: blur jendela Android (FLAG_BLUR_BEHIND) diaktifkan. Live, tanpa MediaProjection, tanpa pop-up.
-- CcOneShot.begin: tidak mengambil screenshot kalau blur sistem tersedia.
-- Fallback: HP tanpa blur jendela tetap pakai screenshot (tidak live).
+## Update v41 (Hoisly-gabungan-v41.zip)
+Permintaan: ketebalan kaca di tepi angka agak dikelihatkan sedikit.
+- HoislyGlyphGlass.kt (kaca Transparan): tambah pita sisi tebal + garis batas dalam, halus; badan tetap bening tanpa blur.
+- preview_jam_kaca_tebal.png = simulasi komputer, BUKAN dari HP.
+- Belum dikompilasi/dites.
+- Jika kurang/terlalu tebal: atur kekuatan "wall" dan "lip" di shader.
 
-## Belum dites / cek di HP
-- Belum di-build. Opsi Developer "Izinkan blur tingkat jendela" harus aktif; hemat baterai mematikan blur.
-- Toggle mode tanpa jeda di Setelan CC harus ON.
-- Kemungkinan efek kaca cair pada tombol berkurang karena tidak ada gambar latar.
-- Alternatif jika HP tidak mendukung: KEEP_SESSION = true (MediaProjection; chip berbagi layar tampil).
+## Kembali ke v40
+- v41 (sisi tebal kaca) ditolak: bukan itu yang dimaksud. Versi yang dipakai: Hoisly-gabungan-v40.zip.
+- Masih terbuka: bagian "ketebalan yang kelihatan" yang dimaksud belum jelas. Perlu screenshot referensi yang dilingkari.
+- v40 belum dikompilasi/dites.
 
-## Lanjutan 7 (31-12-2026)
-14. HP user tidak mendukung blur jendela; kirim decompile Mega Glass Control Center v1.2.6 sebagai pembanding.
+## Tanya: versi blur?
+- Ada di v40, tidak diubah. Pilih di editor jam: Kaca, lalu Blur.
+- preview_jam_kaca_blur.png = simulasi komputer (perkiraan), bukan dari HP.
 
-## Temuan dari bytecode Mega
-- Izin PROJECT_MEDIA diberikan via Shizuku (appops), jadi tanpa dialog.
-- Tiap dibuka: sesi MediaProjection -> ambil SATU frame -> langsung stop. Latar yang terlihat = gambar diam.
+## Update v42 (Hoisly-gabungan-v42.zip)
+Maksud "ketebalan" sudah jelas: garis pantulan di pinggir angka yang tebal-tipis (contoh 22:07).
+- Dibuat dari v40 (bukan v41). HoislyGlyphGlass.kt, kaca Transparan saja; versi Blur tidak diubah.
+- Pantulan tebal di sisi atas/bawah, tipis di samping, dengan bayangan lembut di dalamnya.
+- Arah cahaya kaca Transparan dibuat tetap (tidak mengikuti miringnya HP).
+- preview_jam_pantulan.png: atas = referensi, bawah = simulasi komputer (bukan dari HP; latar berbeda).
+- Belum dikompilasi/dites. Menunggu penilaian.
 
-## Sudah dikerjakan (v19)
-- CcProjection.oneShot/shootOnce: pola yang sama; CcOneShot.shoot memanggilnya lebih dulu.
-- Izin disiapkan diam-diam di ensure(). Tanpa Shizuku: fallback screenshot aksesibilitas.
-- Dilewati saat perekam layar Hoisly merekam.
+## Update v43 (Hoisly-gabungan-v43.zip)
+Permintaan: warna pantulan jangan terlalu ngejreng, biasa saja.
+- Kaca Transparan: kilau tepi diturunkan sekitar 40%, warna pelangi di tepi dikurangi, bayangan dalam dilembutkan.
+- Bentuk tebal-tipis tetap seperti v42. Versi Blur tidak diubah.
+- preview_jam_pantulan.png diperbarui (simulasi komputer, bukan dari HP).
+- Belum dikompilasi/dites. Menunggu penilaian.
 
-## Cek di HP (BELUM di-build/tes)
-- Shizuku aktif, "Mode tanpa jeda" ON.
-- CC tidak ikut tertutup / terfoto saat activity izin transparan muncul.
-- Ikon berbagi layar mungkin berkedip sebentar. Rekam/cast dari aplikasi lain bisa terhenti saat CC dibuka.
+## Update v44 (Hoisly-gabungan-v44.zip)
+Permintaan: putih pantulan masih terlalu terang, gelapkan sedikit; kirim juga preview blur.
+- Kaca Transparan: pantulan jadi abu terang (bukan putih murni) dan lebih lemah.
+- Versi Blur: kode tidak diubah, hanya dibuatkan preview.
+- preview_jam_pantulan.png (bening) dan preview_jam_blur.png (blur) = simulasi komputer, bukan dari HP.
+- Belum dikompilasi/dites. Menunggu penilaian.
 
-## Lanjutan 8 (31-12-2026)
-15. Yang dibutuhkan: swipe CC di atas TikTok dll, latar = isi asli di belakang (boleh diam), tanpa screenshot aksesibilitas/kedip.
+## Tanya: ikon sudah?
+- Ikon pack berwarna solid (v39) dan ikon Clear tanpa garis hitam (v38) sudah ada di kode sampai v44.
+- Belum dikompilasi/dites di HP.
 
-## Sudah dikerjakan (v20)
-- CcOneShot.shoot: fallback takeScreenshot aksesibilitas dihapus. Sumber latar hanya MediaProjection sekali jepret (v19); gagal = wallpaper.
-- Wajib: Shizuku aktif & "Mode tanpa jeda" ON. Belum di-build/tes.
-- ShadeBackdrop.schedulePrefetch (foto aksesibilitas berkala) dimatikan.
+## Update v45 (Hoisly-gabungan-v45.zip)
+Keluhan: launcher makin lama makin berat, sering frame drop.
+- Dugaan penyebab (dari baca kode, belum diukur di HP): jam kaca menghitung ulang peta tebalnya di thread utama tiap tampilan disusun ulang. Terasa sejak v40 karena kaca jadi default.
+- Fix: hasil hitungan disimpan (cache) dan dipakai bersama; ClearGlassClock.kt. Tampilan tidak diubah.
+- Masih ada: hitungan sekali saat menit berganti / ukuran jam berubah.
+- Penyebab lain (termasuk "makin lama") belum diperiksa menyeluruh.
+- Belum dikompilasi/dites. Tes pembanding: ganti jam ke Padat, lihat masih patah-patah atau tidak.
 
-## Lanjutan 9 (31-12-2026)
-16. User: source katanya berantakan, minta dirapikan.
+## Update v46 (Hoisly-gabungan-v46.zip)
+Keluhan: patah-patah saat buka folder, kadang buka/tutup aplikasi.
+- Folder: animasi buka sekarang menunggu 2 frame (isi folder tergambar dulu) supaya tidak melompat di awal. FolderOverlay.kt.
+- Buka/tutup aplikasi: BELUM diubah, penyebabnya belum ketemu.
+- Belum dikompilasi/dites di HP.
+- Tes: matikan "blur di belakang folder" di pengaturan tampilan; nyalakan penunjuk FPS di UI Lab, catat angka saat lag.
 
-## Sudah dikerjakan (v21)
-- CcProjection ditulis ulang hanya untuk sekali jepret; kode sesi permanen (KEEP_SESSION, pratinjau, pantau perekam) dibuang.
-- CcOneShot: cache/prewarm dibuang. ShadeService/ShadeBackdrop: prefetch aksesibilitas & sisa `if (true) return` dibuang.
-- Belum dirapikan: bagian lain proyek, termasuk mesin screenshot lama lain di ShadeBackdrop.
-- Belum di-build/tes. Catatan "KEEP_SESSION = true" di poin lama sudah tidak berlaku.
+## Update v47 (Hoisly-gabungan-v47.zip)
+Info: blur dimatikan tetap patah-patah. Dugaan pengguna: dari animasinya.
+- Folder: efek ikon muncul bergantian dan pantulan (overshoot) dihapus; semua bergerak bersama.
+- Buka/tutup aplikasi: belum diubah.
+- APK dari GitHub Actions (release.yml) sudah jenis release, jadi bukan karena build debug.
+- Belum dikompilasi/dites. Penyebab pasti belum ketemu; perlu angka FPS atau rekaman layar.
 
-## Lanjutan 10 (31-12-2026)
-17. Screenshot Bilah Status > Kunci rotasi (Mode normal) jadi default pengguna baru.
+## Update v48 (Hoisly-gabungan-v48.zip)
+Keluhan (screenshot HP, 13:45 dan 13:48): jam aneh/burik, isi angka bergelombang dan pecah.
+- Dugaan sebab: bias terlalu kuat dan lebar untuk angka yang ramping.
+- Kaca Transparan: lensa dipersempit (0.042 -> 0.028), bias diturunkan (2.2x -> 0.8x), tengah angka tidak dibias, tepi dihaluskan, warna pelangi dihapus.
+- preview_jam_v48.png = simulasi komputer, BUKAN dari HP.
+- Belum dikompilasi/dites.
+- Cara cepat di versi lama: matikan "Refraksi" di editor jam.
 
-## Sudah dikerjakan (v22)
-- StatusBarPreferences.kt: kunci rotasi aktif (sudah default), ukuran 105%, geser samping -7dp, vertikal 0dp.
-- Mode iOS Duo tidak diubah. Pengguna lama yang sudah menyimpan nilai tidak terpengaruh. Belum di-build/tes.
+## Update v49 (Hoisly-gabungan-v49.zip)
+Keluhan (dilingkari di screenshot): tepi angka bengkok-bengkok, garis agak hitam.
+- Garis bayangan gelap di dalam tepi dihapus (HoislyGlyphGlass.kt).
+- Tepi kaca Transparan dihaluskan lebih banyak (LockScreenClock.kt, ClearGlassClock.kt).
+- Sudah termasuk pengurangan bias dari v48.
+- Lekuk di garis luar belum pasti penyebabnya; perlu dicek di HP.
+- Belum dikompilasi/dites. Screenshot dari HP sebelumnya kemungkinan versi sebelum v48.
 
-## Lanjutan 11 (31-12-2026)
-18. Galeri & Catatan dobel: ikon slot di halaman 1 harus satu-satunya, jangan muncul lagi di halaman samping.
+## Update v50 (Hoisly-gabungan-v50.zip), 31 Des 2026
+Permintaan: launcher jauh lebih smooth dan ringan; sebutkan yang bikin berat.
 
-## Sudah dikerjakan (v23)
-- HomeSlots.kt: tambah com.gallery20 (AI Gallery Tecno/Infinix), Google Photos, com.transsion.notebook (nama paket catatan belum diverifikasi).
-- Galeri & Catatan bawaan HP diutamakan; semua aplikasi galeri/catatan yang dikenal tidak ditaruh lagi di halaman 2 (tetap ada di Pustaka Aplikasi, perlu dicek).
-- Hanya untuk install baru / hapus data. Belum di-build/tes.
+Yang bikin berat (dari baca kode, BELUM diukur di HP):
+1. Loop screenshot aplikasi depan (ShadeService): bangun tiap 20 ms (juga di Home / layar mati), dan screenshot tiap 0,4 detik saat memakai aplikasi lain. Aktif secara default.
+2. Kaca Liquid (default): shader berat + sensor kemiringan.
+3. Jam kaca (default): hitung peta tebal tiap menit / ukuran berubah.
+4. Banyak layanan jalan bersamaan: beberapa accessibility service, 3 notification listener, Dynamic Island, status bar, Control Center, keyboard; largeHeap.
 
-## Lanjutan 12 (31-12-2026)
-19. Ikon halaman utama & dock tetap ikon iOS, jangan ikon bawaan HP.
-- Sesuai kode: ikon slot memakai gambar iOS bawaan Hoisly (IosIconPack). Perubahan v23 hanya mengubah aplikasi yang dibuka, bukan ikon/nama. Tidak ada perubahan kode (tetap v23).
+Diubah:
+- Loop screenshot: tidur sampai jadwal (maks 150 ms); jarak 1,5 detik (0,6 detik tepat setelah aplikasi dibuka); mati di mode Performa.
+- Default kaca = Frosted, sensor pantulan mati (pengguna lama dipindah sekali; Liquid bisa dipilih lagi).
+- File: ShadeService.kt, LauncherViewModel.kt, SettingsState.kt, LauncherSettings.kt.
+- Jam kaca dan fitur lain TIDAK diubah.
+- Efek samping mungkin: gambar aplikasi di animasi buka/tutup bisa sedikit lebih lama (kurang baru).
 
-## Lanjutan 13 (31-12-2026)
-20. Ide: fitur Tema ala Xiaomi. Satu file/link berisi semua (ikon, widget, layout, wallpaper, setelan); user cukup unduh lalu Restore.
+Belum dikompilasi/dites. Build lewat GitHub Actions.
 
-## Analisa (belum dikerjakan)
-- Sudah ada: Backup (data/BackupCodec.kt) = setelan launcher + layout saja. Preset lokal (HomeSetupStore) sudah menyimpan layout, setelan, foto widget, ikon custom, wallpaper.
-- Rencana: ekspor/impor preset jadi satu file tema (.hiosly, isi zip) + setelan Status Bar, Control Center, Island, Lock Screen, Notification Center + ikon dari icon pack pihak ketiga yang dipakai.
-- Tidak bisa ikut: izin (aksesibilitas, Shizuku, notifikasi), widget aplikasi lain jika aplikasinya belum ada. Ikon pack orang lain perlu izin pembuatnya untuk dibagikan.
-- Saran: build & tes v23 dulu. Menunggu persetujuan user untuk mulai.
-- User menyatakan sudah mendapat izin pembuat icon pack: ikon boleh dibundel dalam file tema.
-- Syarat tema: bundel SELURUH ikon pack + daftar pemetaan (appfilter), bukan hanya ikon aplikasi di HP pembuat tema; user tidak perlu memasang APK icon pack. Fitur belum dikerjakan.
+Saran tes: nyalakan Mode Performa; ganti jam ke Padat; matikan Dynamic Island / Control Center yang tidak dipakai, bandingkan.
 
-## Lanjutan 14 (31-12-2026)
-21. Cakupan tema dipersempit: layout, widget, lockscreen, icon pack saja.
+## Kembali ke v49
+- Perubahan v50 (optimasi ringan) dibatalkan atas permintaan. Versi yang dipakai: Hoisly-gabungan-v49.zip (asli, tidak diubah).
+- Daftar penyebab berat di bagian v50 tetap bisa dipakai sebagai catatan; tidak ada yang diterapkan.
 
-## Sudah dikerjakan (v24)
-- data/ThemePackage.kt (baru): ekspor/terapkan file .hiosly (zip).
-- Pengaturan > Cadangan: tombol "Bagikan Tema"; tombol Restore otomatis mengenali .hiosly.
-- Seluruh ikon pack pihak ketiga dibundel; IconLoader bisa membacanya tanpa APK.
-- Tidak ikut: wallpaper Home, widget aplikasi lain, bilah status, Control Center, izin. Setelan launcher umum ikut (dibutuhkan untuk tampilan layout/ikon).
-- BELUM di-build/tes.
+## Tanya: ada yang berat karena berdiri sendiri-sendiri dengan akses sendiri?
+(Cek v49, kode tidak diubah, belum diukur di HP)
+- 3 pembaca notifikasi terpisah: akira NotifListener, controlcenter NotifListener, IslandListenerService. Notifikasi yang sama bisa diproses 3 kali; milik Control Center menyusun ulang daftar tiap ada perubahan.
+- Pemantau musik juga dibuat di beberapa tempat terpisah.
+- Aksesibilitas hanya SATU (IslandService mewarisi ShadeService). Koreksi dari jawaban sebelumnya yang menyebut "beberapa".
+- Keyboard berdiri sendiri, jalan saat dipakai mengetik. Perekam layar hanya saat merekam.
+- Opsi (belum dikerjakan): gabung 3 pembaca notifikasi jadi 1.
 
-## Lanjutan 15 (31-12-2026)
-22. Mode tanpa jeda ON: saat swipe, area atas berkedip hitam dan terasa tersendat. OFF aman.
+## Tanya: aman kalau dijadikan satu?
+- Bisa, tapi risiko sedang: akses notifikasi mungkin harus diberikan ulang; satu error bisa mematikan notifikasi di island, Control Center, dan badge sekaligus; perlu tes di HP.
+- Manfaat ke kelancaran kemungkinan kecil (belum diukur). Loop screenshot lebih layak didahulukan.
+- Belum dikerjakan; v49 tetap.
 
-## Sudah dikerjakan (v25)
-- Penyebab (dari kode, belum diuji di HP): CcProjectionActivity memakai Theme.Translucent bawaan yang bilah statusnya hitam; muncul saat swipe dan ikut terfoto ke latar blur.
-- themes.xml: Theme.Hoisly.CcCapture (bilah transparan, tanpa animasi/preview, menutup area kamera). Manifest memakai tema ini.
-- CcProjection.kt: setDecorFitsSystemWindows(false).
-- Jeda singkat saat tangkap layar MASIH ADA (bawaan cara MediaProjection). Belum di-build/tes.
+## Tanya: apa yang harus dibuang? (makin lama makin berat)
+(Cek v49, kode tidak diubah, belum diukur di HP)
+- Temuan: gambar aplikasi untuk animasi buka/tutup disimpan di RAM sampai 140 MB, menumpuk seiring aplikasi dipakai; tidak ada onTrimMemory. Dugaan kuat "makin lama makin berat".
+- Urutan buang: 1) screenshot aplikasi + gambarnya, 2) kaca Liquid + sensor, 3) jam kaca (pakai Padat), 4) fitur yang tidak dipakai (Island / status bar / Control Center / keyboard).
+- Menunggu pilihan. v49 tidak diubah.
 
-## Lanjutan 16 (31-12-2026)
-23. Ikon default Photo, Jam, Kamera, Kalkulator harus persis seperti screenshot 10:37.
+## Tanya: maksud screenshot apa?
+- Gambar otomatis aplikasi yang sedang dibuka, hanya di memori (tidak masuk Galeri, menurut kode tidak dikirim), untuk animasi buka/tutup.
 
-## Sudah dikerjakan (v26)
-- ios26_com_apple_{mobileslideshow,mobiletimer,camera,calculator}.png diganti dengan potongan screenshot itu (bentuk sudut mengikuti ikon lama).
-- Jarum jam diam (gambar), bukan jam berjalan. Belum di-build/tes.
+## Tanya: apakah screenshot itu logo saat buka aplikasi?
+- Bukan. Logo saat membuka adalah layar pembuka; screenshot adalah gambar isi aplikasi terakhir.
 
-## Lanjutan 17 (31-12-2026)
-24. Wallpaper CC sendiri (saat Mode tanpa jeda mati).
-25. Slider "Kaca hitam"; garis tepi semua Liquid Glass (selain CC) disamakan dengan CC: tipis, tajam, putih tegas + hitam.
+## Update v50-tanpa-screenshot (Hoisly-gabungan-v50-tanpa-screenshot.zip)
+- Disetujui: hapus screenshot aplikasi. Dibuat dari v49 asli.
+- Dihapus: loop screenshot di ShadeService.kt dan pengambilan gambar recent di MainActivity.kt. Kaca, jam, dan lainnya tidak diubah.
+- Animasi buka/tutup sekarang memakai kartu warna + logo.
+- Screenshot sesaat untuk efek lain (blur Control Center / notifikasi, transisi buka) tetap ada.
+- Belum dikompilasi/dites. Cadangan: v49.
 
-## Sudah dikerjakan (v27)
-- CcCustomBackground.kt (baru) + saklar "Wallpaper sendiri" di Setelan CC. Gambar tetap diburamkan seperti wallpaper biasa.
-- Kaca Hoisly (cair & buram): garis 0,9dp, putih 85% atas-bawah, hitam 38% kiri-kanan (angka dari kode CC).
-- "Kaca hitam" 0-200% (100% = CC); "Kilau tepi" default 100% = CC, kunci setelan baru.
-- Tidak diubah: CC, keyboard, Dynamic Island, komponen halaman setelan (Glasmio).
-- Belum di-build/tes.
+## Update v51 (Hoisly-gabungan-v51.zip)
+Keluhan (screenshot 13:57): warna diubah, ikon icon pack jadi putih polos / rusak. Maunya hanya kotak yang berubah warna, logo tetap warna icon pack.
+- Sebab: sejak v39 logo digambar ulang jadi putih.
+- Fix: SolidGlyphTile.kt (keepGlyphTile) + IconLoader.kt: hanya latar yang diganti; logo memakai piksel asli pack. Ikon bawaan Hoisly tidak diubah.
+- Termasuk penghapusan screenshot aplikasi (v50-tanpa-screenshot).
+- Belum dikompilasi/dites. Ikon bergambar penuh (Maps, Kamera) mungkin tidak sempurna.
 
-## Lanjutan 18 (31-12-2026)
-26. Semua kaca sampai hal kecil disamakan garis tepinya dengan CC.
+## Update v52 (Hoisly-gabungan-v52.zip)
+Keluhan: Maps, Catatan, dll. seperti tidak full.
+- Perbaikan di kode v51: bagian gambar yang sampai ke tepi (kepala Catatan, jalan Maps) tidak lagi ditimpa warna kotak. SolidGlyphTile.kt.
+- Screenshot keluhan sebelumnya adalah hasil versi lama (logo dipaksa putih).
+- Belum dikompilasi/dites. Perlu screenshot setelah build.
 
-## Sudah dikerjakan (v28)
-- keyboard/theme/CcEdge.kt (baru): tombol keyboard, panel, gelembung, menu, kartu & sheet setelan keyboard.
-- Dynamic Island: kaca cair (GlassSurface) dan island launcher.
-- Komponen setelan (Glasmio HighlightModifier + GlassEdgeLevels) dan garis putih kecil di lock screen/setelan/home.
-- Slider "Kilau tepi" dan "Kaca hitam" mengatur semuanya (CC tetap tetap).
-- Sengaja tidak diubah: cincin penanda pilihan, pil Island hitam biasa + garis warna pilihan, jam kaca berbentuk angka di lock screen.
-- app/build.gradle.kts: tambah modul glasmio-glass. BELUM di-build/tes; risiko error kompilasi.
+## Update v53 (Hoisly-gabungan-v53.zip)
+Keluhan (video): jam berubah warna (jadi putih susu) saat lockscreen digeser.
+- Sebab: saat digeser, sumber wallpaper untuk kaca dimatikan, jam pindah ke tampilan cadangan.
+- Fix: jam tetap diberi wallpaper lockscreen saat digeser (LockScreenRoot.kt). Kaca lain tidak diubah.
+- Berisi juga perbaikan v52 (ikon) dan penghapusan screenshot aplikasi.
+- Belum dikompilasi/dites.
 
-## Lanjutan 19 (31-12-2026, source: v28 + video referensi)
-27. Aplikasi di belakang CC mengecil saat diswipe (mode tanpa jeda ON maupun OFF).
-28. Begitu CC tampil, tarik lagi langsung melar, tanpa swipe ke atas dulu.
+## Update v54 (Hoisly-gabungan-v54.zip), 31 Des 2026
+Permintaan: buka folder berat; ganti animasinya jadi super smooth. Sekalian: semua poin diskusi dicatat di file .md.
 
-## Sudah dikerjakan (v29)
-- ShadePanel.kt: latar mengecil sampai 90% (BEHIND_SHRINK = 0.10); tarik bawah saat CC penuh = melar, lepas = mantul.
-- AnimasiMantul.kt: fungsi tarik().
-- CcOneShot.kt: mode OFF mengambil satu frame aksesibilitas saat dibuka (mengubah keputusan poin 15), lalu memudar ke wallpaper.
-- Asumsi: "swipe lagi" = tarik ke bawah; swipe ke atas tetap menutup.
-- v30: blur live sistem dimatikan (LIVE_SYSTEM_BLUR = false) supaya efek mengecil jalan di semua HP; melar juga di landscape.
-- Melar tetap hanya di halaman utama (di halaman lain tarik bawah = pindah halaman).
-- BELUM di-build/tes.
+Penyebab (dari baca kode, belum diukur di HP):
+- Panel melar tidak seragam + tiap ikon dianimasikan sendiri-sendiri.
+- Panel dipotong dengan bentuk path (squircle) tiap frame; kaca bisa digambar ulang saat bergerak.
+- Frame berat pertama jatuh di awal animasi; ujung animasi "meloncat" sekitar 1%.
 
-## Lanjutan 20 (31-12-2026, source: v30 + Bunga.png + video kembang)
-29. Wallpaper bawaan bergaris dihapus, diganti bunga merah muda.
-30. Saat layar menyala di lock screen, bunga mengembang seperti video contoh.
+Diubah:
+- Satu gerakan saja: panel + isinya membesar dari ikon folder (skala seragam), tanpa pantulan.
+- Ikon tidak punya animasi sendiri. Posisi kaca dikunci. Potongan pakai sudut bundar biasa.
+- Isi folder digambar dulu sebelum bergerak. Tutup folder sedikit lebih cepat dari buka.
+- File: FolderOverlay.kt, FolderContents.kt, Motion.kt, Glass.kt, GlassNode.kt.
+- Blur layar di belakang folder TIDAK diubah.
+- Belum dikompilasi/dites. Cadangan: v53.
 
-## Sudah dikerjakan (v31)
-- Aset baru drawable-nodpi: bloom_wallpaper, bloom_bg, bloom_flower (.webp). Dihapus: walp_hoisly_0..5, onboarding_wallpaper, ios26_lock_wallpaper.
-- lockscreen/LockBloom.kt (baru): layar gelap > muncul > kelopak membuka (±2 detik). Hanya untuk wallpaper bunga; mati di Mode Performa.
-- FactoryWallpaper.kt: pemasangan lama yang masih memakai wallpaper bawaan otomatis pindah ke bunga (sekali).
-- Geser wallpaper di mode edit sekarang hanya berisi bunga.
-- Pengguna yang dulu memilih garis-garis lewat geser: geser sekali lagi di mode edit untuk dapat bunga.
-- BELUM di-build/tes di HP; risiko error kompilasi. Preview video adalah simulasi rumus, bukan rekaman HP.
+## Untuk lanjut di akun lain
+- Upload zip versi terakhir (v54) + file catatan ini, lalu minta lanjutkan.
+- Proyek: launcher Android Hoisly (Kotlin/Compose), build lewat GitHub Actions (release.yml).
+- Gaya kerja: perubahan dikirim sebagai zip bernomor versi; poin diskusi dicatat di point.md.
 
-## Berikutnya
-- Build v31, tes: layar mati > nyala, ganti wallpaper sendiri (animasi harus mati), update dari v30.
-
-## Lanjutan 21 (31-12-2026)
-31. Tanya: apakah wallpaper bunga bisa pakai depth effect. Bisa.
-
-## Sudah dikerjakan (v32)
-- LockBloom.kt: saat wallpaper bunga dan Depth Effect aktif, kelopak otomatis jadi lapisan depan jam (tanpa PNG manual / ML Kit).
-- Saat bunga mengembang, lapisan depan disembunyikan dulu, lalu muncul di akhir animasi.
-- Gaya jam "minimal" belum mendukung depth (bawaan kode lama).
-- BELUM di-build/tes.
+## Update v55 (Hoisly-gabungan-v55.zip), 31 Des 2026
+Permintaan: jam kaca dibuat bertingkat (transparan, ringan, sedang, blur kuat). Tepi putih seperti tepi CC: tipis, tegas, hanya sebagian (bukan seluruh angka), memantulkan warna sekitar. Minta preview lengkap.
+- Editor jam > Glass: 4 pilihan: Transparan / Ringan / Sedang / Kuat (blur 0 / 5 / 13 / 26 dp).
+- Pilihan lama "Blur" otomatis menjadi Sedang.
+- Tepi: garis tipis hanya di sisi kiri-atas dan kanan-bawah, warnanya campuran putih + warna sekitar.
+- File: HoislyGlyphGlass.kt, ClearGlassClock.kt, LockScreenClock.kt, LockClockFontPanel.kt.
+- Efek penuh Android 13+. Blur lebih kuat bisa sedikit lebih berat (belum diukur).
+- Preview: preview_jam_angsa.jpg, preview_jam_biru.jpg, preview_tepi_zoom.jpg (simulasi komputer, BUKAN dari HP).
+- Belum dikompilasi/dites. Menunggu penilaian. Cadangan: v54.

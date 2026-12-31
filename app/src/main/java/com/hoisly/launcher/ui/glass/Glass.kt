@@ -111,7 +111,9 @@ fun Modifier.glass(
     profile: GlassProfile = GlassProfile.Panel,
     /** True: [tint] is used exactly as given and is NOT scaled by the global glass-opacity setting (active white tiles). */
     solidTint: Boolean = false,
-): Modifier = this then GlassElement(shape, tint, stroke, profile, solidTint)
+    /** Fixed window position of an element that is moved by a layer animation, so it isn't redrawn per frame. */
+    pinnedPosition: Offset? = null,
+): Modifier = this then GlassElement(shape, tint, stroke, profile, solidTint, pinnedPosition)
 
 private data class GlassElement(
     val shape: Shape,
@@ -119,10 +121,11 @@ private data class GlassElement(
     val stroke: Color,
     val profile: GlassProfile,
     val solidTint: Boolean,
+    val pinnedPosition: Offset?,
 ) : ModifierNodeElement<GlassNode>() {
-    override fun create(): GlassNode = GlassNode(shape, tint, stroke, profile, solidTint)
+    override fun create(): GlassNode = GlassNode(shape, tint, stroke, profile, solidTint, pinnedPosition)
 
-    override fun update(node: GlassNode) = node.update(shape, tint, stroke, profile, solidTint)
+    override fun update(node: GlassNode) = node.update(shape, tint, stroke, profile, solidTint, pinnedPosition)
 
     override fun InspectorInfo.inspectableProperties() {
         name = "glass"

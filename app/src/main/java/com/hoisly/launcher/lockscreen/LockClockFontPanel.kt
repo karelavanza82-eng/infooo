@@ -240,14 +240,14 @@ internal fun LockClockFontColorPanel(
             }
             // Pilihan gaya kaca, hanya muncul kalau Glass dipilih.
             if (ClockGlassParams.liquid) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
-                listOf(true to "Transparan", false to "Blur").forEach { (value, name) ->
+                ClockGlassLevel.entries.forEach { value ->
                     Box(
-                        Modifier.width(120.dp).clip(CircleShape)
-                            .background(if (ClockGlassParams.clear == value) white.copy(alpha = 0.22f) else Color.Transparent)
-                            .clickable { ClockGlassParams.clear = value; ClockGlassParams.save(context) }
+                        Modifier.weight(1f).clip(CircleShape)
+                            .background(if (ClockGlassParams.level == value) white.copy(alpha = 0.22f) else Color.Transparent)
+                            .clickable { ClockGlassParams.level = value; ClockGlassParams.save(context) }
                             .padding(vertical = 9.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text(name, color = white, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                    ) { Text(value.label, color = white, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
                 }
             }
             // Jarak jam dari status bar (tidak ada di iOS, dipertahankan agar fiturnya tidak hilang).

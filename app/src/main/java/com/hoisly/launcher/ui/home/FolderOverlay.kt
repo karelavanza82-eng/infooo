@@ -1,6 +1,5 @@
 package com.hoisly.launcher.ui.home
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -40,6 +39,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
@@ -85,15 +85,19 @@ fun FolderOverlay(
 ) {
     val appearance = LocalSettingsState.current.folders
     val panelShape = remember(appearance.radius) { ContinuousRoundedShape(appearance.radius.dp) }
+    // Sudut bundar biasa untuk memotong layer: jauh lebih murah daripada memotong dengan path.
+    val clipShape = remember(panelShape) { panelShape.toCornerBased() }
     var last by remember { mutableStateOf<Pair<OpenFolder, FolderEntry>?>(null) }
     val current = if (open != null && folder != null) open to folder else null
     SideEffect { if (current != null) last = current }
-    val progress = animateFloatAsState(
-        targetValue = if (current != null) 1f else 0f,
-        // Opening is springy with a soft overshoot; closing is a plain, quicker spring that never goes negative.
-        animationSpec = if (current != null) Motion.folderOpen() else Motion.expand(),
-        label = "folder",
-    )
+    val anim = remember { androidx.compose.animation.core.Animatable(0f) }
+    val opening = current != null
+    LaunchedEffect(opening) {
+        // Isi folder digambar dulu (nyaris tak terlihat) supaya frame berat tidak jatuh di tengah animasi.
+        if (opening) repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        anim.animateTo(if (opening) 1f else 0f, Motion.folderPanel(opening))
+    }
+    val progress = anim.asState()
     val hidden by remember { derivedStateOf { progress.value == 0f } }
     LaunchedEffect(open, folder) { if (open != null && folder == null) onClose() }
     val retained = current ?: last
@@ -196,20 +200,25 @@ fun FolderOverlay(
                                 Modifier
                                     .matchParentSize()
                                     .graphicsLayer {
-                                        // Not clamped: the opening spring may overshoot a little, which is the "pop".
-                                        val raw = progress.value.coerceAtLeast(0f)
-                                        val p = raw.coerceIn(0f, 1f)
+                                        // Satu transform untuk seluruh panel: GPU hanya memindah dan
+                                        // memperbesar, isinya tidak digambar ulang tiap frame.
+                                        val p = progress.value.coerceIn(0f, 1f)
                                         val icon = shown.iconBounds
-                                        scaleX = lerp(icon.width / panelBounds.width.coerceAtLeast(1f), 1f, raw)
-                                        scaleY = lerp(icon.height / panelBounds.height.coerceAtLeast(1f), 1f, raw)
-                                        translationX = (icon.center.x - panelBounds.center.x) * (1f - raw)
-                                        translationY = (icon.center.y - panelBounds.center.y) * (1f - raw)
-                                        // Fully visible after the first third of the motion, instead of fading all the way.
-                                        alpha = (p * 3f).coerceIn(0f, 1f)
-                                        shape = panelShape
+                                        val start = icon.width / panelBounds.width.coerceAtLeast(1f)
+                                        val scale = lerp(start, 1f, p)
+                                        scaleX = scale
+                                        scaleY = scale
+                                        translationX = (icon.center.x - panelBounds.center.x) * (1f - p)
+                                        translationY = (icon.center.y - panelBounds.center.y) * (1f - p)
+                                        // Tidak pernah 0: alpha 0 membuat GPU melewati pemanasan di awal.
+                                        alpha = (p * 4f).coerceIn(0.004f, 1f)
+                                        // Tanpa buffer tambahan seukuran panel selama memudar.
+                                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                                        shape = clipShape
                                         clip = true
                                     }
-                                    .glass(panelShape)
+                                    // Posisi kaca dikunci di tujuan: tidak dihitung ulang saat panel bergerak.
+                                    .glass(panelShape, pinnedPosition = panelBounds.takeIf { it.width > 0f }?.topLeft)
                                     .semantics { paneTitle = entry.name }
                                     .pointerInput(Unit) { detectTapGestures { } },
                             ) {

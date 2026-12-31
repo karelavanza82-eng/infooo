@@ -18,8 +18,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.DpSize
@@ -37,7 +35,7 @@ import com.hoisly.launcher.settings.LocalSettingsState
 import com.hoisly.launcher.ui.theme.Tokens
 import kotlin.math.abs
 
-/** The same grid used on Home, with each icon unfolding from its miniature in the tile. */
+/** The same grid used on Home; the icons move with the panel, without animations of their own. */
 @Composable
 internal fun FolderContents(
     entry: FolderEntry,
@@ -62,7 +60,7 @@ internal fun FolderContents(
     // Closing icons remain visible but cannot launch an app or start a drag.
     val guarded = remember {
         object : HomeIconCallbacks {
-            private fun ready(): Boolean = openNow && progress.value >= 1f
+            private fun ready(): Boolean = openNow && progress.value >= 0.95f
             override fun onTap(entry: HomeEntry, iconBounds: Rect) {
                 if (ready()) currentCallbacks.onTap(entry, iconBounds)
             }
@@ -117,36 +115,12 @@ internal fun FolderContents(
                     alignment = GridAlignment.Center,
                 ) { app, slot ->
                     val index = entries.indexOf(app)
-                    val miniature = remember(index, rtl) { folderPreviewCell(index, rtl) }
-                    val columns = GridSpec.Folder.columns
-                    val column = if (rtl) columns - 1 - index % columns else index % columns
-                    val centerX = geometry.cellWidth * (column + 0.5f) + with(density) { frame.side.toPx() }
-                    val top = geometry.cellHeight * (index / columns) + with(density) { frame.top.toPx() }
-                    val startX = panelBounds.width * (miniature.left + miniature.size / 2) - centerX
-                    val startY = panelBounds.height * miniature.top - top
-                    val startScaleX = panelBounds.width * miniature.size / geometry.iconSize.coerceAtLeast(1f)
-                    val startScaleY = panelBounds.height * miniature.size / geometry.iconSize.coerceAtLeast(1f)
                     HomeIcon(
                         entry = app,
                         slot = slot,
                         editMode = editMode && isOpen,
                         jiggleSeed = page * FOLDER_PAGE_SIZE + index,
                         callbacks = guarded,
-                        modifier = Modifier.graphicsLayer {
-                            // Each icon starts a little after the one before it (a quick ripple from the top
-                            // left), so the folder unfolds instead of everything zooming at once.
-                            val delay = (index * 0.035f).coerceAtMost(0.28f)
-                            val raw = ((progress.value - delay) / (1f - delay)).coerceAtLeast(0f)
-                            val p = raw.coerceIn(0f, 1f)
-                            transformOrigin = TransformOrigin(0.5f, 0f)
-                            translationX = lerp(startX, 0f, raw)
-                            translationY = lerp(startY, 0f, raw)
-                            scaleX = lerp(startScaleX, 1f, raw)
-                            scaleY = lerp(startScaleY, 1f, raw)
-                            // Only the first page is represented by the closed folder's tile.
-                            alpha = if (page == 0) 1f else folderDetailAlpha(p)
-                        },
-                        labelModifier = Modifier.graphicsLayer { alpha = folderDetailAlpha(progress.value) },
                     )
                 }
             }
@@ -155,7 +129,6 @@ internal fun FolderContents(
             FolderPageIndicator(
                 count = pages.size,
                 position = { pager.currentPage + pager.currentPageOffsetFraction },
-                alpha = { folderDetailAlpha(progress.value) },
             )
         }
     }

@@ -24,9 +24,16 @@ import androidx.compose.ui.unit.dp
 import com.hoisly.launcher.ui.glass.LocalGlassSource
 import com.hoisly.launcher.ui.glass.LocalGlassWindowOrigin
 
+private data class GlassKey(
+    val text: String, val font: Int, val weight: Float, val stretch: Boolean, val w: Int, val h: Int, val frac: Float,
+)
+
+/** Height map terakhir dipakai bersama (lockscreen, panel notifikasi, widget), jadi tidak dihitung berulang. */
+private val glassCache = android.util.LruCache<GlassKey, Pair<HoislyGlyphGlass?, Float>>(4)
+
 /**
  * Jam kaca bening ala iOS: isi angka = wallpaper di belakangnya (dibiaskan di tepi) + garis pantulan tipis.
- * Hanya digambar GPU (klip + bitmap), tanpa height map di CPU, jadi ringan.
+ * Android 13+: height map dihitung di CPU lalu disimpan di cache; di bawahnya hanya klip + bitmap.
  * Slider: 0 = bening total, penuh = kaca buram abu-abu.
  */
 @Composable
@@ -59,40 +66,39 @@ internal fun ClearGlassClock(
 
     Box(modifier.onGloballyPositioned { position = it.positionInWindow() + windowOrigin }) {
         HoislySolidClock(text, Color.White, Modifier.matchParentSize(), fontRes, weight, stretch, paintGlyph = paint@{ glyph ->
-            val frost = (1f - ClockGlassParams.clarity).coerceIn(0f, 1f)
+            val level = ClockGlassParams.level
+            val frost = level.ordinal / 3f
             val bevel = 7f * density
-            if (edgeFor[0] !== glyph) {
-                edge.reset()
-                Paint().apply { style = Paint.Style.STROKE; strokeWidth = bevel * 2 }.getFillPath(glyph, edge)
-                edgeFor[0] = glyph
-            }
             if (liquidMode && Build.VERSION.SDK_INT >= 33 && source?.sharp != null && source.body != null) {
-                val clear = ClockGlassParams.clear
-                val key = glyph to clear
+                // Kunci dari isi, bukan objek Path: Path dibuat ulang tiap susun ulang, height map tidak boleh ikut.
+                val frac = 0.028f
+                val key = GlassKey(text, fontRes, weight, stretch, size.width.toInt(), size.height.toInt(), frac)
                 if (glassFor[0] != key) {
-                    // Transparan: bevel bulat selebar setengah goresan angka. Blur: selebar setengah goresan angka.
-                    val frac = if (clear) 0.042f else 0.032f
-                    val hm = buildGlassHeight(
-                        android.graphics.Path(glyph), size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1), frac,
-                    )
+                    val entry = glassCache.get(key) ?: run {
+                        val hm = buildGlassHeight(
+                            android.graphics.Path(glyph), key.w.coerceAtLeast(1), key.h.coerceAtLeast(1), frac, 9,
+                        )
+                        (runCatching { HoislyGlyphGlass(hm) }.getOrNull() to hm.bevel).also { glassCache.put(key, it) }
+                    }
                     glassFor[0] = key
-                    glassFor[1] = runCatching { HoislyGlyphGlass(hm) }.getOrNull()
-                    glassFor[2] = hm.bevel
+                    glassFor[1] = entry.first
+                    glassFor[2] = entry.second
                 }
                 val glass = glassFor[1] as HoislyGlyphGlass?
                 if (glass != null) {
                     val bevelPx = glassFor[2] as Float
-                    params.style = if (clear) 1 else 2
+                    params.style = 1
+                    params.level = level
                     params.ios = false
-                    params.blur = 0f // Transparan: wallpaper tetap tajam
+                    params.blur = 0f
                     params.origin = position
-                    params.refractionPx = if (!ClockGlassParams.refraction) 0f else if (clear) bevelPx * 2.2f else bevelPx * 0.9f
-                    val tint = custom ?: Color(0xFFE8DCFF)
+                    params.refractionPx = if (!ClockGlassParams.refraction) 0f else bevelPx * 0.8f
+                    val tint = custom ?: Color.White
                     params.tintR = tint.red; params.tintG = tint.green; params.tintB = tint.blue
-                    // Bening: putih / abu / hitam tidak diberi campuran warna sama sekali; hanya warna yang jelas berwarna.
+                    // Putih / abu / hitam tidak dicampur; hanya warna yang jelas berwarna.
                     val colored = maxOf(tint.red, tint.green, tint.blue) - minOf(tint.red, tint.green, tint.blue) > 0.35f
-                    params.tintA = if (!clear) 0.52f else if (custom != null && colored) 0.12f else 0f
-                    params.rimStrength = if (clear) 1f else 0.9f // satu garis pantulan tipis
+                    params.tintA = if (custom != null && colored) 0.14f + 0.08f * level.ordinal else 0f
+                    params.rimStrength = 1f
                     params.lightAngle = light.angle
                     val canvas = drawContext.canvas.nativeCanvas
                     canvas.saveLayer(0f, 0f, size.width, size.height, null)
@@ -104,6 +110,11 @@ internal fun ClearGlassClock(
                     canvas.restore()
                     return@paint
                 }
+            }
+            if (edgeFor[0] !== glyph) {
+                edge.reset()
+                Paint().apply { style = Paint.Style.STROKE; strokeWidth = bevel * 2 }.getFillPath(glyph, edge)
+                edgeFor[0] = glyph
             }
             drawIntoCanvas { c ->
                 val canvas = c.nativeCanvas

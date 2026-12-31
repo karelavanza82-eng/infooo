@@ -938,8 +938,8 @@ internal object ClockGlassParams {
     var refraction by mutableStateOf(true)
     /** Blur khusus jam kaca (0 = jernih .. 1 = buram penuh), terpisah dari slider blur Hoisly. */
     var blur by mutableFloatStateOf(0.35f)
-    /** true = kaca bening (Transparan), false = kaca buram (Blur). */
-    var clear by mutableStateOf(true)
+    /** Takaran jam kaca: bening, blur ringan, sedang, kuat. */
+    var level by mutableStateOf(ClockGlassLevel.Clear)
     /** Pilihan "Kaca" (bening) atau "Padat". */
     var liquid by mutableStateOf(true)
     private var loaded = false
@@ -953,21 +953,22 @@ internal object ClockGlassParams {
         val sp = c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         clarity = sp.getFloat("clarity", 0.75f)
         blur = sp.getFloat("blur", 0.35f)
-        clear = sp.getBoolean("clear", true)
+        // Pilihan lama "Blur" menjadi Sedang.
+        level = ClockGlassLevel.entries.getOrElse(sp.getInt("level", if (sp.getBoolean("clear", true)) 0 else 2)) { ClockGlassLevel.Clear }
         rim = sp.getFloat("rim", 0f)
         refraction = sp.getBoolean("refraction", true)
         liquid = sp.getBoolean("liquid", true)
         // v40: sekali saja, semua pengguna dipindah ke Kaca Transparan.
         if (!sp.getBoolean("v40", false)) {
             liquid = true
-            clear = true
+            level = ClockGlassLevel.Clear
             sp.edit().putBoolean("v40", true).putBoolean("liquid", true).putBoolean("clear", true).apply()
         }
     }
 
     fun save(c: Context) {
         c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putFloat("clarity", clarity).putFloat("blur", blur).putBoolean("clear", clear).putFloat("rim", rim).putBoolean("refraction", refraction).putBoolean("liquid", liquid).apply()
+            .putFloat("clarity", clarity).putFloat("blur", blur).putInt("level", level.ordinal).putFloat("rim", rim).putBoolean("refraction", refraction).putBoolean("liquid", liquid).apply()
     }
 }
 
@@ -994,7 +995,7 @@ private fun edt1d(f: FloatArray, n: Int, d: FloatArray, v: IntArray, z: FloatArr
 }
 
 /** Builds the height map of [glyph] (box pixel coordinates, [w] x [h]). Bevel width = fixed 0.63 % of the clock width (flat face). */
-internal fun buildGlassHeight(glyph: Path, w: Int, h: Int, bevelFrac: Float = 0.0063f): GlassHeight {
+internal fun buildGlassHeight(glyph: Path, w: Int, h: Int, bevelFrac: Float = 0.0063f, smoothPasses: Int = 5): GlassHeight {
     // HOISLY-CLOCK-CRISP-EDGE: the height map used to be 0.5x of the box, so the rim light followed 2-px stairs along curves and
     // diagonals (jagged edge). Full resolution (0.75x for a very large box) makes the steps sub-pixel; no outline is added.
     val ds = if (w.toLong() * h <= 1_300_000L) 1.0f else 0.75f
@@ -1046,7 +1047,7 @@ internal fun buildGlassHeight(glyph: Path, w: Int, h: Int, bevelFrac: Float = 0.
             hf[i] = 0.5f + 0.5f * min(dBox, bevel) / bevel
         }
     }
-    repeat(5) { boxBlur1(hf, bw, bh) } // dihaluskan supaya sorot tepi tidak bergerigi
+    repeat(smoothPasses) { boxBlur1(hf, bw, bh) } // dihaluskan supaya sorot tepi tidak bergerigi
     for (y in 0 until bh) for (x in 0 until bw) {
         out[y * hrb + x] = (hf[y * bw + x] * 255f).roundToInt().coerceIn(0, 255).toByte()
     }

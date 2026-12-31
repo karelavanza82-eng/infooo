@@ -39,6 +39,7 @@ internal class GlassNode(
     private var stroke: Color,
     private var profile: GlassProfile,
     private var solidTint: Boolean = false,
+    private var pinnedPosition: Offset? = null,
 ) : DelegatingNode(),
     DrawModifierNode,
     GlobalPositionAwareModifierNode,
@@ -82,7 +83,9 @@ internal class GlassNode(
     private fun tintScale(style: GlassStyle): Float =
         if (solidTint) 1f else (style.tintAlpha / Tokens.GlassTint.alpha).coerceIn(0f, 4.0f)
 
-    fun update(shape: Shape, tint: Color, stroke: Color, profile: GlassProfile, solidTint: Boolean = false) {
+    fun update(shape: Shape, tint: Color, stroke: Color, profile: GlassProfile, solidTint: Boolean = false, pinnedPosition: Offset? = null) {
+        this.pinnedPosition = pinnedPosition
+        if (pinnedPosition != null && isAttached) windowPos = pinnedPosition + currentValueOf(LocalGlassWindowOrigin)
         if (solidTint != this.solidTint) {
             this.solidTint = solidTint
             toneValid = false
@@ -104,7 +107,7 @@ internal class GlassNode(
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
-        val pos = coordinates.positionInWindow() + currentValueOf(LocalGlassWindowOrigin)
+        val pos = (pinnedPosition ?: coordinates.positionInWindow()) + currentValueOf(LocalGlassWindowOrigin)
         if (pos != windowPos) {
             windowPos = pos
             invalidateDraw()

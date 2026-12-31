@@ -547,6 +547,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val sheetMoving by remember { derivedStateOf { dragDistance > 0f || settle.value > 0.5f } }
     CompositionLocalProvider(
         LocalGlassSource provides if (sheetMoving || exiting) null else lockGlassSource,
+        // Jam tetap memakai wallpaper yang sama saat digeser, supaya warnanya tidak berubah jadi putih susu.
+        LocalClockGlassSource provides lockGlassSource,
         // Saat digeser kaca tidak punya gambar sumber: pakai lapisan gelap tipis, bukan putih (terlalu cerah).
         LocalGlassStyle provides if (sheetMoving || exiting) lockGlassStyle.copy(fallback = Color.Black.copy(alpha = .28f)) else lockGlassStyle,
     ) {

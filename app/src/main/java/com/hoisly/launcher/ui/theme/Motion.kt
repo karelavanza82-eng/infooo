@@ -101,6 +101,13 @@ object Motion {
     fun <T> expand(): FiniteAnimationSpec<T> = spring(damp(EXPAND_DAMPING), EXPAND_STIFFNESS * stiffnessMultiplier)
 
     /**
+     * Folder panel: critically damped (no wobble) with a fine threshold, so the last
+     * pixels glide into place instead of snapping (the default 0.01 jumps by 1% at the end).
+     */
+    fun folderPanel(opening: Boolean): FiniteAnimationSpec<Float> =
+        spring(1f, (if (opening) 380f else 520f) * stiffnessMultiplier, 0.0005f)
+
+    /**
      * A folder opening: a livelier spring than [expand] with a soft overshoot, so the panel "pops" out of its
      * tile and settles. Springs run on the render thread from graphicsLayer lambdas, so it stays at the
      * display's full frame rate; Performance mode makes it critically damped (no overshoot).

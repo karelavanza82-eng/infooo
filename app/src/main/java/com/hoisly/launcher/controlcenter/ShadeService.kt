@@ -194,7 +194,6 @@ open class ShadeService : AccessibilityService(), TileHost {
         )
 
         ControlCenterPreferences.init(this)
-        startAppSnapshots()
         addShadeWindow()
         addHandleWindow()
         addCcSwipeWindow()
@@ -1054,66 +1053,6 @@ open class ShadeService : AccessibilityService(), TileHost {
     private fun imePackage(): String? = try {
         Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
     } catch (_: Throwable) { null }
-
-    /**
-     * Keeps a small, in-memory picture of the app in front (see [com.hoisly.launcher.ui.home.AppSnapshotStore]) so closing
-     * it into the Dynamic Island can shrink the real app. Runs only for the island close style, only while the screen
-     * is on and unlocked and another app (not Home, not the system UI) is in front. Android rate-limits screenshots,
-     * so it is a slow poll; apps that block screenshots just give no picture and the old coloured card is used.
-     */
-    private fun startAppSnapshots() {
-        scope.launch {
-            val power = getSystemService(android.os.PowerManager::class.java)
-            val store = com.hoisly.launcher.ui.home.AppSnapshotStore
-            while (isActive) {
-              try {
-                delay(SNAPSHOT_TICK_MS)
-                val now = android.os.SystemClock.uptimeMillis()
-                if (now < nextShotAt) continue
-                if (now < fxBusyUntil) { nextShotAt = fxBusyUntil + 40L; continue }
-                val top = topPkg
-                if (!store.enabled) { nextShotAt = now + SNAPSHOT_INTERVAL_MS; continue }
-                if (top == null || top == packageName || top == "com.android.systemui") { pendShot = null; pendPkg = null; nextShotAt = now + SNAPSHOT_TICK_MS; continue }
-                if (power?.isInteractive != true || keyguard?.isKeyguardLocked == true) { nextShotAt = now + SNAPSHOT_INTERVAL_MS; continue }
-                if (controller.isOpen || ShadeBackdrop.liveActive || ShadeBackdrop.requestPending || switcherState.shown) { nextShotAt = now + SNAPSHOT_TICK_MS; continue }
-                // Android allows a screenshot only about every 333 ms.
-                nextShotAt = now + if (now < shotBurstUntil) SNAPSHOT_BURST_INTERVAL_MS else SNAPSHOT_INTERVAL_MS
-                val since = topSince
-                val (barTop, barBottom) = barInsets()
-                val shot = withTimeoutOrNull(600) { screenshotNow() } ?: continue
-                // A black / flat picture (app still starting) is thrown away, so it can never become an opening or closing card.
-                val small = withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    downscaleSnapshot(shot, barTop, barBottom)?.takeIf { com.hoisly.launcher.ui.home.AppSnapshotStore.isUsable(it) }
-                } ?: continue
-                // The app must still be the one in front, and nothing may have changed since before the shot.
-                if (topPkg != top || topSince != since) { pendShot = null; pendPkg = null; continue }
-                // The ring (used by closing) keeps its old behaviour.
-                store.put(small)
-                val before = pendShot
-                // The app's picture is refreshed all the time: every usable picture replaces the older one, so the next
-                // open shows the app as it was LAST seen (scrolled, on its last page), not its first page.
-                // The first picture is stored at once (so even a quick visit has one); after that a picture is only stored
-                // when it is steady (same as the one before), so a page that is still moving is never kept.
-                if (!store.hasFor(top)) {
-                    store.putFor(top, small)
-                } else if (before != null && pendPkg == top && android.os.SystemClock.uptimeMillis() - since >= SPLASH_FALLBACK_MS) {
-                    // Not during the first 0.9 s after the app came to front: that is its splash / opening motion, which must
-                    // never replace the picture of the app's real last page.
-                    val steady = withContext(kotlinx.coroutines.Dispatchers.Default) { looksSame(before, small) }
-                    if (steady) store.putFor(top, small)
-                }
-                pendShot = small; pendPkg = top
-              } catch (c: kotlinx.coroutines.CancellationException) {
-                throw c
-              } catch (t: Throwable) {
-                // One bad picture (memory, a refused screenshot) must never stop the loop or the service.
-                android.util.Log.w("OpShade", "snapshot loop", t)
-                pendShot = null; pendPkg = null
-                nextShotAt = android.os.SystemClock.uptimeMillis() + SNAPSHOT_INTERVAL_MS
-              }
-            }
-        }
-    }
 
     /** Rough "same picture?" test on two tiny copies, so a picture taken during a transition is never trusted. */
     private fun looksSame(a: ImageBitmap, b: ImageBitmap): Boolean = try {
