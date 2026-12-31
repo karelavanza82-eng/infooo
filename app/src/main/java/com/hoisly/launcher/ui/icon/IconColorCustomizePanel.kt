@@ -28,6 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.material.icons.rounded.Colorize
+import kotlinx.coroutines.launch
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -54,6 +57,8 @@ internal fun IconColorCustomizePanel(
 ) {
     var darkPanel by remember { mutableStateOf(false) }
     var textTab by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
     val ink = Color.White   // HOISLY-GLASS-EVERYWHERE
     // Warna tersimpan yang terlalu terang (dari slider lama) diganti burgundy, supaya ikon tidak rusak.
     fun selectedColor(): Int {
@@ -82,6 +87,16 @@ internal fun IconColorCustomizePanel(
                 Icon(Icons.Rounded.LightMode, "Terang atau gelap", tint = ink, modifier = Modifier.align(Alignment.CenterStart).size(26.dp).clickable {
                     onUpdate { it.copy(iconAppearance = if (it.iconAppearance == IconAppearance.Dark) IconAppearance.Default else IconAppearance.Dark, packAuto = false, packTintAmount = 0f) }
                 })
+                // Pensil: kotak ikon mengikuti warna paling dominan di wallpaper.
+                Icon(Icons.Rounded.Colorize, "Ambil warna wallpaper", tint = ink, modifier = Modifier.align(Alignment.CenterStart).padding(start = 42.dp).size(26.dp).clickable {
+                    scope.launch {
+                        val hsv = FloatArray(3)
+                        android.graphics.Color.colorToHSV(com.hoisly.launcher.ui.widgets.dominantWallpaperColor(context).toArgb(), hsv)
+                        // Dibatasi supaya logo putih tetap terbaca.
+                        hsv[2] = hsv[2].coerceAtMost(MAX_DARK_VALUE - 0.01f)
+                        setTint(android.graphics.Color.HSVToColor(hsv))
+                    }
+                })
                 Text("Customize", color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 // Kotak kecil = nama tampil, kotak besar = nama disembunyikan (seperti iOS).
                 Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -104,6 +119,19 @@ internal fun IconColorCustomizePanel(
                 }
                 AppearanceTile("Tinted", sample, selectedColor(), ink, settings.iconAppearance == IconAppearance.Tinted) {
                     setTint(selectedColor())
+                }
+            }
+            // Terang logonya saja (putih), bukan warna kotak.
+            if (settings.iconAppearance != IconAppearance.Default) {
+                var level by remember(settings.iconGlyphLevel) { mutableStateOf(settings.iconGlyphLevel) }
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Terang logo  ${(level * 100).roundToInt()}%", color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    com.hoisly.launcher.ui.aurora.AuroraSlider(
+                        value = level,
+                        onValueChange = { level = it },
+                        onValueChangeFinished = { onUpdate { it.copy(iconGlyphLevel = level) } },
+                        trackBrush = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF55555A), Color.White)),
+                    )
                 }
             }
             if (settings.iconAppearance == IconAppearance.Tinted) {

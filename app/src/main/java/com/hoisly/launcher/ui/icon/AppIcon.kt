@@ -100,7 +100,7 @@ fun AppIconImage(
     CompositionLocalProvider(
         LocalGlassStyle provides when {
             // Mode Clear: Liquid Glass Hoisly tanpa blur, tepi berkilap dan pembiasan kuat (seperti iOS).
-            clear -> glassStyle.copy(mode = GlassMode.Liquid, blurStrength = 0f, tintAlpha = 0.05f, edge = true, jewel = true,
+            clear -> glassStyle.copy(mode = GlassMode.Liquid, blurStrength = 0f, tintAlpha = 0.10f, edge = false, jewel = false,
                 edgeStrength = CLEAR_EDGE_STRENGTH, darkEdge = 0f, shadow = false, refraction = CLEAR_REFRACTION)
             liquid -> glassStyle.copy(refraction = minOf(glassStyle.refraction, ICON_TILE_REFRACTION))
             frosted -> glassStyle

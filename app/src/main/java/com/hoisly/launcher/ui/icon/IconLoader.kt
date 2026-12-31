@@ -234,7 +234,12 @@ class IconLoader(
                 runCatching {
                     val src = icon.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
                     val out = keepGlyphTile(src, color)
+                    glyphBrightness(out, spec.glyphLevel, false)
                     maskToSquircle(out, spec.corner)
+                    val shape = createBitmap(out.width, out.height).apply { eraseColor(-1) }
+                    maskToSquircle(shape, spec.corner)
+                    cleanRim(out, IntArray(out.width * out.height).also { shape.getPixels(it, 0, out.width, 0, 0, out.width, out.height) })
+                    shape.recycle()
                     out.asImageBitmap()
                 }.getOrNull()
             }
@@ -249,7 +254,7 @@ class IconLoader(
                 if (stamp == null && app.packageName == "moe.shizuku.privileged.api") {
                     finish(shizukuSilver(sizePx, color), spec, sizePx)
                 } else if (stamp == null && color == CLEAR_TILE_COLOR && isGalleryApp(app.packageName)) {
-                    clearGalleryFlower(sizePx).asImageBitmap()
+                    clearGalleryFlower(sizePx).also { glyphBrightness(it, spec.glyphLevel, true) }.asImageBitmap()
                 } else applyTile(result, color, spec, layered = app.packageName.contains("maps"), glyphOnly = stamp == null && variant != null, pkg = app.packageName, custom = stamp != null)
             } ?: result
             if (!mappingFailed && liveSuffixes.any(key::contains)) cache.put(key, colored)
@@ -490,10 +495,14 @@ class IconLoader(
             // Bunga galeri dibiarkan: kalau diputihkan, kelopaknya menyatu jadi gumpalan.
             val flower = listOf("gallery", "photo", "weather").any { pkg.lowercase().contains(it) }
             if (!custom && !flower && src.isMutable) solidWhite(src)
+            // Ikon yang diganti pengguna ikut putih solid (logo berwarna dibiarkan).
+            if (custom && src.isMutable) solidWhiteCustom(src, color == CLEAR_TILE_COLOR)
             val out = if (color == DARK_TILE_COLOR || color == CLEAR_TILE_COLOR) iosTile(src, color == CLEAR_TILE_COLOR, !custom && hasLayeredLogo(pkg),
                     petals = !custom && listOf("gallery", "photo").any { pkg.lowercase().contains(it) })
                 else colorTile(src, color, layered, glyphOnly, pixels.count { (it ushr 24) >= 90 })
+            glyphBrightness(out, spec.glyphLevel, color == CLEAR_TILE_COLOR)
             maskToSquircle(out, spec.corner)
+            cleanRim(out, pixels)
             out.asImageBitmap()
         }.getOrDefault(icon)
 

@@ -195,15 +195,12 @@ half4 main(float2 fragCoord) {
         float3 milk = glass.z > 0.1 ? float3(0.97, 0.98, 0.99) : float3(0.88, 0.90, 0.93);
         c = mix(c, milk, glass.z);
         c = mix(c, tint.rgb, tint.a);
-        // Garis tepi tipis tegas hanya di sisi kiri-atas dan kanan-bawah; sisi lain memudar habis.
+        // Garis pantulan tegas (tanpa gradasi): hanya sisi kiri-atas dan kanan-bawah.
+        // Ambang 0.68 membuat kaki miring angka 2 (f sekitar 0.6) tetap polos.
         float f = abs(dot(n, float2(-0.447, -0.894)));
-        float part = smoothstep(0.55, 0.95, f);
-        float line = 1.0 - smoothstep(1.0 * dp, 1.6 * dp, depth);
-        // Warna pantulan diambil dari sekitar, tepat di luar angka.
-        float3 env = sharpImage.eval((w + n * (10.0 * dp)) * imageScale).rgb;
-        float grey = dot(env, float3(0.2126, 0.7152, 0.0722));
-        env = clamp(mix(float3(grey), env, 1.6) * 1.15, 0.0, 1.0);
-        float3 shine = mix(env, float3(1.0), 0.6);
+        float part = smoothstep(0.68, 0.72, f);
+        float line = 1.0 - smoothstep(1.2 * dp - 0.5, 1.2 * dp + 0.5, depth);
+        float3 shine = float3(0.776, 0.800, 0.851);   // RGB 198,204,217
         c = mix(c, shine, clamp(rimColor.a * line * part, 0.0, 1.0));
         return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
     }

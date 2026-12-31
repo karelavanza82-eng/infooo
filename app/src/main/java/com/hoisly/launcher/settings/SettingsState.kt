@@ -147,6 +147,8 @@ data class SettingsState(
     val tintCustomIcons: Boolean = true,
     /** The glass edge highlight (as on the dock and menus) along every app icon, in every appearance. */
     val iconEdge: Boolean = true,
+    /** Terang logo ikon (putih) saat kotak ikon diwarnai, 0..1. */
+    val iconGlyphLevel: Float = 0.4f,
     /** Off until the user picks a style; counts need notification access, checked at runtime. */
     val badges: BadgeStyle = BadgeStyle.Number,
     /** Red (default) or the wallpaper's system colour. */
@@ -278,6 +280,7 @@ data class SettingsState(
         iconScale = iconScale.coerceIn(MIN_ICON_SCALE, MAX_ICON_SCALE),
         iconCorner = iconCorner.coerceIn(0f, MAX_ICON_CORNER),
         iconTintColor = iconTintColor or OPAQUE,
+        iconGlyphLevel = if (iconGlyphLevel.isNaN()) 0.4f else iconGlyphLevel.coerceIn(0f, 1f),
         packHue = if (packHue.isNaN()) 0f else packHue.coerceIn(-180f, 180f),
         packSaturation = if (packSaturation.isNaN()) 1f else packSaturation.coerceIn(0f, 2f),
         packBrightness = if (packBrightness.isNaN()) 0f else packBrightness.coerceIn(-0.5f, 0.5f),

@@ -539,3 +539,63 @@ Keluhan: tombol "+ Add Widgets" di editor lock screen diketuk, daftar widget tid
 - Daftar widget dibuat di HP, tidak perlu unduh. Isi cuaca/UV/udara butuh internet + lokasi; Activity dan Calendar butuh izin.
 - Penyebab belum pasti. Perbaikan: posisi tombol sekarang dibaca langsung dari tombolnya (LockAddBox), bukan lewat daftar posisi slot.
 - Belum dikompilasi/dites. Kalau masih gagal: minta rekaman layar. Cadangan: v78.
+
+## Update v80 (Hoisly-gabungan-v80.zip), 31 Des 2026
+Permintaan:
+1. Hilangkan garis putih tipis di tepi ikon.
+2. Widget: saat pakai pipet ("pensil"), titik slider ikut pindah.
+3. Warna jam lock screen jauh lebih banyak, jangan susah digeser.
+4. Slider terang/putih LOGO ikon (bukan kotaknya), default 40%, slider Aurora, hanya putih.
+
+Dikerjakan:
+- Tepi: kilap tepi kaca mode Clear dimatikan; tepi terang pada ikon berkotak warna dibersihkan (ui/icon/IconPolish.kt). Folder belum diubah.
+- Pipet/tombol warna widget: kedua slider ikut pindah.
+- Warna jam: 8 bawaan + 144 warna, 3 baris geser samping, plus 2 slider Aurora (warna, gelap-terang).
+- Panel Customize: slider "Terang logo" di mode Dark, Clear, Tinted (tidak ada di Default). Logo berwarna tidak diubah.
+
+Status: belum dikompilasi/dites. Cadangan: v79.
+
+Perlu dikonfirmasi: "tile editor" saya anggap panel Customize ikon Home. Kalau maksudnya Edit tiles Control Center, beri tahu.
+
+Cek: tepi ikon Clear/Dark/Tinted; geser "Terang logo" 0/40/100%; pipet lalu lihat slider; panel warna jam muat di layar.
+
+## Update v81 (Hoisly-gabungan-v81.zip), 31 Des 2026
+Permintaan: pensil di warna ikon untuk mengambil warna wallpaper yang benar-benar dominan, cukup sekali ketuk.
+
+Dikerjakan:
+- Panel Customize: ikon pensil di samping matahari. Sekali ketuk, mode Tinted aktif dengan warna yang paling banyak di wallpaper Home (ui/widgets/WallpaperDominant.kt).
+- Warna terang digelapkan (rona tetap) supaya logo putih terbaca.
+- Pipet di panel warna widget memakai cara deteksi yang sama (tanpa digelapkan).
+- Wallpaper bergerak / tidak terbaca: memakai warna utama dari sistem (bisa kurang pas).
+
+Status: belum dikompilasi/dites. Cadangan: v80.
+
+## Tanya: pertegas pantulan putih jam lock screen, 31 Des 2026
+Permintaan: HANYA pantulan yang sudah putih di jam dipertegas (tanpa blur, seputih garis tepi ikon). Bagian tanpa putih jangan diubah. Minta preview sebelum/sesudah.
+
+- Bisa. Preview dibuat dari screenshot asli: preview_full.png dan preview_zoom.png (editan gambar, bukan hasil render APK).
+- Garis samar di kaki angka 2 tidak dianggap putih, jadi dibiarkan.
+- Kode BELUM diubah (masih v81). Menunggu persetujuan preview.
+- Berikutnya jika setuju: ubah penggambar tepi jam (cek jalur aktif: ClearGlassClock.kt / LockScreenClock.kt), jadi v82.
+
+## Revisi preview 2
+- Permintaan: hapus garis putus-putus di kaki angka 2. Dihapus di preview_full_v2.png dan preview_zoom_v2.png.
+- Kode masih belum diubah (v81). Saat diterapkan, kaki angka 2 dibuat tanpa garis tepi.
+
+## Revisi preview 3
+- Permintaan: putih pantulan digelapkan sedikit.
+- Warna garis: (228,233,242) -> (198,204,217), tetap tegas. Kaki angka 2 tetap polos.
+- File: preview_full_v3.png, preview_zoom_v3.png. Kode belum diubah (v81).
+
+## Update v82 (Hoisly-gabungan-v82.zip), 31 Des 2026
+- Preview 3 disetujui, diterapkan ke kode: HoislyGlyphGlass.kt (shader jam kaca).
+- Garis pantulan tanpa gradasi, warna RGB 198,204,217, lebar sekitar 1,2 dp; kaki angka 2 polos.
+- Berlaku untuk jam kaca Android 13+ (jalur ini juga dipakai jam kaca di tempat lain). Warna pantulan tidak lagi mengikuti wallpaper.
+- Belum dikompilasi/dites. Cadangan: v81.
+
+## Update v83 (Hoisly-gabungan-v83.zip), 31 Des 2026
+Keluhan: ikon yang diganti manual tidak putih (mis. ikon panah dekat widget mobil); ikon "Ca" pecah/tidak tegas saat dibuat putih.
+- Penyebab dari baca kode: ikon ganti manual dilewati dari pemutihan.
+- Perbaikan: solidWhiteCustom() di SolidWhite.kt, dipanggil di IconLoader.kt. Logo netral/gradasi jadi putih solid, tepi halus; ikon berwarna tetap.
+- Belum dikompilasi/dites. Cadangan: v82.
+- Kalau "Ca" masih pecah: minta file gambar ikon aslinya dan cara membuat putih yang dipakai.
