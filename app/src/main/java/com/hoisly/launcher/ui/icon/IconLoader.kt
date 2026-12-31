@@ -396,15 +396,19 @@ class IconLoader(
         runCatching {
             val component = app.component.flattenToString()
             val shortClass = app.component.className.removePrefix(app.packageName)
-            // Ikon tetap Home (slot): cari gambar pack lewat aplikasi aslinya.
-            val slotName = app.slot?.candidates?.firstNotNullOfOrNull { mapping.byPackage[it] }
-            val drawableName = slotName
-                ?: mapping.byComponent[component]
-                ?: mapping.byComponent["${app.packageName}/${app.component.className}"]
-                ?: mapping.byComponent["${app.packageName}/$shortClass"]
-                ?: mapping.byPackage[app.packageName]
+            // Ikon tetap Home (slot): cari gambar pack lewat aplikasi aslinya. Kalau satu nama tidak punya gambar,
+            // nama berikutnya dicoba, jangan langsung menyerah ke ikon bawaan.
+            val slot = app.slot
+            val names = buildList {
+                slot?.candidates?.forEach { candidate -> mapping.byPackage[candidate]?.let(::add) }
+                mapping.byComponent[component]?.let(::add)
+                mapping.byComponent["${app.packageName}/${app.component.className}"]?.let(::add)
+                mapping.byComponent["${app.packageName}/$shortClass"]?.let(::add)
+                mapping.byPackage[app.packageName]?.let(::add)
+                slot?.packAliases()?.let(::addAll)
+            }.distinct()
+            val drawable = names.firstNotNullOfOrNull { runCatching { packDrawable(pack, it) }.getOrNull() }
                 ?: return@runCatching null
-            val drawable = packDrawable(pack, drawableName) ?: return@runCatching null
             // Icon-pack artwork is already designed by its author. Draw it onto a transparent
             // canvas instead of passing it through drawLegacy(), which adds an opaque white
             // plate behind transparent PNG icons. Also do not recolor a Liquid Glass pack.

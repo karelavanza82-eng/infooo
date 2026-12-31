@@ -50,7 +50,7 @@ object ThemePackage {
         context.contentResolver.openInputStream(uri)!!.use { it.read() == 'P'.code && it.read() == 'K'.code }
     }.getOrDefault(false)
 
-    fun export(context: Context, uri: Uri): Boolean = runCatching {
+    fun export(context: Context, uri: Uri, onProgress: (Int) -> Unit = {}): Boolean = runCatching {
         lastIconReport = null
         val settings = LauncherSettings.get(context)
         val work = File(context.cacheDir, "theme_export").apply { deleteRecursively(); mkdirs() }
@@ -62,7 +62,7 @@ object ThemePackage {
                     packDir(context, pack).copyRecursively(File(work, "pack"), overwrite = true)
                     values[ICON_PACK_KEY] = PACK_PREFIX + packDir(context, pack).name
                 } else if (com.hoisly.launcher.ui.icon.IosIconPack.Variant.fromId(pack) == null) {
-                    bundlePack(context, pack, File(work, "pack"))
+                    bundlePack(context, pack, File(work, "pack")) { onProgress(it * 80 / 100) }
                     values[ICON_PACK_KEY] = PACK_PREFIX + UUID.randomUUID()
                 }
             }
@@ -85,22 +85,26 @@ object ThemePackage {
             }
             PresetExtras.save(context, File(work, "extras"), PREFS, FILES)
             ZipOutputStream(context.contentResolver.openOutputStream(uri, "wt")!!.buffered()).use { zip ->
-                work.walkTopDown().filter { it.isFile }.forEach { file ->
+                onProgress(82)
+                val files = work.walkTopDown().filter { it.isFile }.toList()
+                files.forEachIndexed { index, file ->
+                    onProgress(82 + index * 18 / files.size.coerceAtLeast(1))
                     zip.putNextEntry(ZipEntry(file.relativeTo(work).invariantSeparatorsPath))
                     file.inputStream().use { it.copyTo(zip) }
                     zip.closeEntry()
                 }
             }
+            onProgress(100)
         } finally {
             work.deleteRecursively()
         }
     }.onFailure { com.hoisly.launcher.CrashLog.note(it) }.isSuccess
 
     /** Terapkan tema. Pemanggil harus memulai ulang proses kalau hasilnya true. */
-    fun apply(context: Context, uri: Uri): Boolean = runCatching {
+    fun apply(context: Context, uri: Uri, onProgress: (Int) -> Unit = {}): Boolean = runCatching {
         val work = File(context.cacheDir, "theme_import").apply { deleteRecursively(); mkdirs() }
         try {
-            unzip(context, uri, work)
+            unzip(context, uri, work) { onProgress(it * 75 / 100) }
             val manifest = JSONObject(File(work, MANIFEST).readText())
             check(manifest.getString("app") == "hiosly-theme")
             val layout = manifest.getString("layout")
@@ -113,6 +117,7 @@ object ThemePackage {
                 target.deleteRecursively()
                 check(File(work, "pack").copyRecursively(target, overwrite = true))
             }
+            onProgress(90)
             listOf("widgets", "icons").forEach { name ->
                 File(work, name).listFiles().orEmpty()
                     .forEach { it.copyTo(File(context.filesDir, "$name/${it.name}"), overwrite = true) }
@@ -120,15 +125,27 @@ object ThemePackage {
             check(LauncherSettings.get(context).applyPreset(values))
             PresetExtras.restore(context, File(work, "extras"), keepMissing = true, prefNames = PREFS, fileNames = FILES)
             File(context.filesDir, "layout.json").writeText(layout)
+            onProgress(100)
         } finally {
             work.deleteRecursively()
         }
     }.onFailure { com.hoisly.launcher.CrashLog.note(it) }.isSuccess
 
-    private fun unzip(context: Context, uri: Uri, work: File) {
+    private fun unzip(context: Context, uri: Uri, work: File, onProgress: (Int) -> Unit) {
         var total = 0L
+        // Ukuran file tema, untuk menghitung persen dari byte yang sudah dibaca.
+        val size = runCatching { context.contentResolver.openFileDescriptor(uri, "r")!!.use { it.statSize } }.getOrDefault(-1L)
+        var read = 0L
+        val source = object : java.io.FilterInputStream(context.contentResolver.openInputStream(uri)!!) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also {
+                if (it > 0) {
+                    read += it
+                    if (size > 0) onProgress((read * 100 / size).toInt().coerceAtMost(100))
+                }
+            }
+        }
         val buffer = ByteArray(64 * 1024)
-        ZipInputStream(context.contentResolver.openInputStream(uri)!!.buffered()).use { zip ->
+        ZipInputStream(source.buffered()).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (entry.isDirectory) continue
@@ -172,7 +189,7 @@ object ThemePackage {
     }
 
     /** Salin SELURUH ikon pack (bukan hanya aplikasi di HP ini) beserta pemetaan appfilter-nya. */
-    private fun bundlePack(context: Context, pack: String, out: File) {
+    private fun bundlePack(context: Context, pack: String, out: File, onProgress: (Int) -> Unit) {
         out.mkdirs()
         val source = context.createPackageContext(pack, Context.CONTEXT_IGNORE_SECURITY)
         val byComponent = JSONObject()
@@ -208,7 +225,10 @@ object ThemePackage {
         val res = source.resources
         val bitmap = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        com.hoisly.launcher.data.HomeSlot.entries.forEach { names.addAll(it.allPackAliases()) }
+        var done = 0
         for (name in names) {
+            onProgress(done++ * 100 / names.size.coerceAtLeast(1))
             if (!name.matches(Regex("[A-Za-z0-9_]+"))) continue
             val id = res.getIdentifier(name, "drawable", pack).takeIf { it != 0 } ?: res.getIdentifier(name, "mipmap", pack)
             if (id == 0) continue
@@ -223,7 +243,7 @@ object ThemePackage {
             if (ok) saved++ else File(out, "$name.webp").delete()
         }
         bitmap.recycle()
-        lastIconReport = "Ikon ikut: $saved dari ${names.size}"
+        lastIconReport = "Ikon ikut: $saved dari $found"
         // Jangan diam-diam membuat tema yang ikonnya bolong-bolong.
         check(saved > 0 && saved >= found * 9 / 10) { "Ikon pack hanya terbaca $saved dari $found" }
         File(out, "map.json").writeText(JSONObject().put("c", byComponent).put("p", byPackage).toString())

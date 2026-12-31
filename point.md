@@ -420,3 +420,11 @@ Keluhan: penerima tema tanpa APK icon pack, ikonnya hampir semua tidak ikut.
 - File tema lama TIDAK bisa diperbaiki: pembuat harus ekspor ulang di HP yang terpasang icon pack-nya.
 - Penerima tidak perlu APK icon pack, tapi tidak bisa mengedit ikon dari pack (sesuai keinginan).
 - Belum dikompilasi/dites. Cadangan: v67.
+
+## Update v69 (Hoisly-gabungan-v69.zip), 31 Des 2026
+Screenshot: sebagian besar ikon sudah ikut tema; masih lama: FaceTime, Calendar, Podcast. Pengguna bilang di icon pack asli semuanya berubah.
+- Fix (belum pasti cukup): ikon tetap Home mencoba semua nama gambar (termasuk alias dan kalender per tanggal), dan alias ikut dikemas. HomeSlots.kt, IconLoader.kt, ThemePackage.kt.
+- Menu Cadangan > Tema: "Bagikan Tema" dan "Terapkan Tema" terpisah.
+- Pop-up persen saat membuat dan menerapkan tema. BackupSettingsScreen.kt.
+- Tema perlu dibuat ulang di HP pembuat. Belum dikompilasi/dites. Cadangan: v68.
+- Kalau masih ada ikon lama: kirim file tema baru + nama ikonnya. Cara manual: ganti ikon itu di HP pembuat (ikon ganti manual ikut tema).

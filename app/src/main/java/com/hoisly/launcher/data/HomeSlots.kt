@@ -35,6 +35,22 @@ enum class HomeSlot(val title: String, internal val candidates: List<String>, pr
     /** Pseudo package of the slot; [com.hoisly.launcher.ui.icon.IosIconPack] maps it to the slot's art. */
     val packageName: String get() = "hoisly.slot.${name.lowercase(java.util.Locale.ROOT)}"
 
+    /** Nama gambar yang lazim dipakai icon pack untuk ikon ini, dipakai kalau nama dari aplikasi aslinya tidak ada. */
+    fun packAliases(): List<String> {
+        val day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)
+        return when (this) {
+            Facetime -> listOf("facetime", "google_meet", "meet", "duo")
+            Calendar -> listOf("calendar", "google_calendar", "calendar_$day", "google_calendar_$day")
+            Podcast -> listOf("podcasts", "podcast", "google_podcasts", "apple_podcasts", "spotify")
+            else -> emptyList()
+        }
+    }
+
+    /** Semua nama alias (termasuk kalender tiap tanggal), supaya ikut dikemas ke file tema. */
+    fun allPackAliases(): List<String> =
+        if (this == Calendar) listOf("calendar", "google_calendar") + (1..31).flatMap { listOf("calendar_$it", "google_calendar_$it") }
+        else packAliases()
+
     /** The first candidate that is installed, or null. */
     fun installedPackage(context: Context): String? =
         candidates.firstOrNull { context.packageManager.getLaunchIntentForPackage(it) != null }
