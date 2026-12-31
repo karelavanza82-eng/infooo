@@ -38,8 +38,8 @@ private suspend fun wallpaperPalette(context: Context, picture: Bitmap?): List<I
     val hsv = FloatArray(3)
     val accent = found.maxByOrNull { Color.colorToHSV(it, hsv); hsv[1] * hsv[2] }
     val shades: List<Int> = if (accent == null) emptyList() else listOf(
-        mix(accent, Color.WHITE, 0.6f), mix(accent, Color.WHITE, 0.3f),
-        mix(accent, Color.BLACK, 0.2f), mix(accent, Color.BLACK, 0.4f), mix(accent, Color.BLACK, 0.6f),
+        shadeMix(accent, Color.WHITE, 0.6f), shadeMix(accent, Color.WHITE, 0.3f),
+        shadeMix(accent, Color.BLACK, 0.2f), shadeMix(accent, Color.BLACK, 0.4f), shadeMix(accent, Color.BLACK, 0.6f),
     )
     val out = BASE.toMutableList()
     (found + shades).forEach { c -> if (out.all { distance(it, c) > 18 * 18 }) out.add(c) }
@@ -74,7 +74,7 @@ private fun distance(a: Int, b: Int): Int {
     return r * r + g * g + bl * bl
 }
 
-private fun mix(a: Int, b: Int, t: Float): Int {
+private fun shadeMix(a: Int, b: Int, t: Float): Int {
     fun ch(x: Int, y: Int) = (x + (y - x) * t).toInt()
     return Color.rgb(ch(Color.red(a), Color.red(b)), ch(Color.green(a), Color.green(b)), ch(Color.blue(a), Color.blue(b)))
 }

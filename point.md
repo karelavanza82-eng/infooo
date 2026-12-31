@@ -630,3 +630,31 @@ Laporan: build GitHub Actions gagal (screenshot 01:04) — `:app:compileReleaseK
 
 ## Kebiasaan kerja
 - Setiap poin diskusi dicatat di point.md, supaya bisa diunduh dan dilanjutkan di akun lain.
+
+## Diskusi: liquid glass untuk Android 11/12 (1 Jan 2027)
+- Refraksi AGSL butuh Android 13+; blur bawaan (RenderEffect) mulai Android 12.
+- Kandidat: QWEA0/Liquid-Glass-Android (sistem View, klaim API 24–32 lewat fallback C++/NEON). Belum dites.
+- Hoisly minSdk = 31, jadi Android 11 belum bisa memasang APK.
+- Saran: coba dulu di satu elemen (dock) untuk Android 12. Belum ada perubahan kode.
+
+## Diskusi: tile "Aktifkan efek kaca" hilang di Home (1 Jan 2027)
+- Tidak dihapus: kartu GlassPrompt masih ada (HomePageParts.kt, syarat di HomeScreen.kt).
+- Hanya muncul di halaman 1 jika blur aktif, akses wallpaper belum ada, dan tidak sedang mode edit (serta tidak ada sumber kaca lain).
+- Kalau "Akses semua file" sudah diizinkan (onboarding / layar izin), kartunya otomatis hilang. Itu normal.
+- Tidak ada perubahan kode.
+
+## Diskusi: liquid glass di Android 15+ (1 Jan 2027)
+- Android 13+ mendukung shader AGSL; modul glasmio-glass di Hoisly sudah punya jalur itu, jadi Android 15+ tidak perlu library baru.
+- Belum diverifikasi di HP. Tidak ada perubahan kode.
+
+## Diskusi: kenapa liquid glass dulu tidak muncul (source cc-kapsul-ios-v11_1), 1 Jan 2027
+- Liquid butuh piksel wallpaper + Android 13+. Di Android 13+ izin Foto biasanya tidak membuka wallpaper; perlu "Akses semua file" atau wallpaper dipasang dari dalam Hoisly.
+- v11_1 sudah punya salinan wallpaper bawaan (dipasang setelah onboarding) dan pilihan dari dalam Hoisly. Penyebab pasti di HP lama belum diketahui.
+- v88: wallpaper bawaan hanya dipasang otomatis pada instalasi baru (bukan update). Kalau wallpaper diganti dari luar Hoisly, perlu izin lagi.
+- Koreksi: kaca di launcher memakai ui/glass/LiquidGlassShader.kt (bukan hanya modul glasmio-glass seperti disebut sebelumnya).
+
+## Update v89 (Hoisly-gabungan-v89.zip), 1 Jan 2027
+Laporan: build v88 gagal (screenshot 01:13) — OVERLOAD_RESOLUTION_AMBIGUITY `mix` di WallpaperPalette.kt:41.
+- Penyebab: ada dua fungsi `mix(Int, Int, Float)` di package ui.icon.
+- Fix: fungsi di WallpaperPalette.kt diganti nama jadi `shadeMix`.
+- BELUM dikompilasi ulang; jalankan release.yml lagi.
