@@ -1,8 +1,6 @@
 package com.hoisly.launcher.data
 
-import android.app.WallpaperManager
 import android.content.Context
-import android.os.ParcelFileDescriptor
 import com.hoisly.launcher.settings.LauncherSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,25 +56,10 @@ object HomePresets {
         return "preset $n"
     }
 
-    private fun snapshotWallpaper(ctx: Context): File? = runCatching {
-        val manager = WallpaperManager.getInstance(ctx)
-        if (manager.wallpaperInfo != null) return@runCatching null
-        val descriptor = manager.getWallpaperFile(WallpaperManager.FLAG_SYSTEM) ?: return@runCatching null
-        val out = File(ctx.cacheDir, "preset_wallpaper_cc.tmp")
-        ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input -> out.outputStream().use { input.copyTo(it) } }
-        out.takeIf { it.length() > 0 }
-    }.getOrNull()
+    private fun snapshotWallpaper(ctx: Context): File? =
+        File(ctx.cacheDir, "preset_wallpaper_cc.tmp").takeIf { WallpaperSnapshot.save(ctx, it) }
 
-    private fun applyWallpaper(ctx: Context, file: File): Boolean = runCatching {
-        val manager = WallpaperManager.getInstance(ctx)
-        runCatching {
-            file.inputStream().use { manager.setStream(it, null, true, WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK) }
-        }.getOrElse {
-            file.inputStream().use { manager.setStream(it, null, true, WallpaperManager.FLAG_SYSTEM) }
-        }
-        android.graphics.BitmapFactory.decodeFile(file.path)?.let { com.hoisly.launcher.ui.glass.FactoryWallpaper.remember(ctx, it) }
-        true
-    }.getOrDefault(false)
+    private fun applyWallpaper(ctx: Context, file: File): Boolean = WallpaperSnapshot.apply(ctx, file)
 
     /**
      * Saves the Home as it is right now under [name]. A name that already exists is overwritten (that is "update").

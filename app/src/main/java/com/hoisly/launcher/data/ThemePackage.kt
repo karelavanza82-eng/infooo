@@ -26,14 +26,19 @@ object ThemePackage {
     private const val MANIFEST = "theme.json"
     private const val ICON_PACK_KEY = "icon_pack_package"
     private const val ICON_PX = 192
+    /** Wallpaper Home di dalam tema. Versi lama Hoisly mengabaikannya dengan aman. */
+    private const val HOME_WALLPAPER = "extras/home_wallpaper.img"
+    private const val FORMAT = 2
     private const val MAX_BYTES = 600L * 1024 * 1024
 
     private val PREFS = listOf(
         "widget_colors", "hoisly_lockscreen", "bold_clock_widget", "digital_clock_widget",
         "hoisly_iscreen_widgets", "hoisly_label_color", "hoisly_clock_geometry", "hoisly_clock_glass_v6",
+        "hoisly_notification_center",
     )
     private val FILES = listOf(
         "lockscreen_own_wallpaper.jpg", "lock_subject_layer.png", "lock_subject_layer.key", "lock_custom_font",
+        "notification_center_wallpaper.jpg", "notification_center_subject.png",
     )
 
     // Hanya nama-nama ini yang boleh keluar dari zip (file tema datang dari internet).
@@ -75,6 +80,7 @@ object ThemePackage {
             File(work, MANIFEST).writeText(
                 JSONObject()
                     .put("app", "hiosly-theme")
+                    .put("v", FORMAT)
                     .put("layout", layout.toJson())
                     .put("settings", BackupCodec.encode(values, null, System.currentTimeMillis()))
                     .toString(),
@@ -84,6 +90,14 @@ object ThemePackage {
                     .forEach { it.copyTo(File(work, "$name/${it.name}"), overwrite = true) }
             }
             PresetExtras.save(context, File(work, "extras"), PREFS, FILES)
+            // Setelah PresetExtras.save, karena fungsi itu mengosongkan folder extras.
+            if (!WallpaperSnapshot.save(context, File(work, HOME_WALLPAPER))) {
+                File(work, HOME_WALLPAPER).delete()
+                lastIconReport = listOfNotNull(
+                    lastIconReport,
+                    "Wallpaper TIDAK ikut (wallpaper bergerak, atau beri Hoisly izin Semua file)",
+                ).joinToString(". ")
+            }
             ZipOutputStream(context.contentResolver.openOutputStream(uri, "wt")!!.buffered()).use { zip ->
                 onProgress(82)
                 val files = work.walkTopDown().filter { it.isFile }.toList()
@@ -123,7 +137,11 @@ object ThemePackage {
                     .forEach { it.copyTo(File(context.filesDir, "$name/${it.name}"), overwrite = true) }
             }
             check(LauncherSettings.get(context).applyPreset(values))
-            PresetExtras.restore(context, File(work, "extras"), keepMissing = true, prefNames = PREFS, fileNames = FILES)
+            PresetExtras.restore(context, File(work, "extras"),
+                // Tema baru: gambar lock/notifikasi lama penerima ikut dibuang kalau pembuat tidak memakainya.
+                keepMissing = manifest.optInt("v", 1) < FORMAT, prefNames = PREFS, fileNames = FILES,
+            )
+            File(work, HOME_WALLPAPER).takeIf { it.isFile }?.let { WallpaperSnapshot.apply(context, it) }
             File(context.filesDir, "layout.json").writeText(layout)
             onProgress(100)
         } finally {

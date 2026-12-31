@@ -37,7 +37,7 @@ internal enum class ClockGlassLevel(val label: String, val blurDp: Float, val sa
 }
 
 /** Wallpaper buram per tingkat: diperkecil ke 1/4 layar lalu diburamkan SEKALI, dipakai ulang tiap frame. */
-private val clockBlurCache = android.util.LruCache<Pair<Bitmap, ClockGlassLevel>, Bitmap>(3)
+private val clockBlurCache = android.util.LruCache<Pair<Bitmap, ClockGlassLevel>, Bitmap>(4)
 
 private fun clockBitmap(sharp: Bitmap, downscale: Int, level: ClockGlassLevel, density: Float): Bitmap {
     if (level.blurDp <= 0f) return sharp

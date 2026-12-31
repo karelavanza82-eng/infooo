@@ -1,6 +1,5 @@
 package com.hoisly.launcher.ui.icon
 
-import com.hoisly.launcher.ui.aurora.AuroraSlider
 import com.hoisly.launcher.ui.shape.iosCorner
 import androidx.compose.foundation.Canvas
 import com.hoisly.launcher.ui.glass.glassSurface
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Brightness6
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
@@ -30,7 +30,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -55,29 +54,19 @@ internal fun IconColorCustomizePanel(
 ) {
     var darkPanel by remember { mutableStateOf(false) }
     var textTab by remember { mutableStateOf(false) }
-    var showPalette by remember { mutableStateOf(false) }
     val ink = Color.White   // HOISLY-GLASS-EVERYWHERE
-    val hsv = remember(settings.iconTintColor) { FloatArray(3).also { android.graphics.Color.colorToHSV(settings.iconTintColor, it) } }
-    var hue by remember(settings.iconTintColor) { mutableFloatStateOf(hsv[0] / 360f) }
-    var shade by remember(settings.iconTintColor) { mutableFloatStateOf(hsv[2].coerceIn(0.08f, 1f)) }
-    // Tanpa key: geser ke abu-abu tidak menghilangkan hue yang sedang dipilih.
-    var sat by remember { mutableFloatStateOf(hsv[1]) }
-    fun selectedColor(): Int = android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, sat, shade.coerceIn(0.08f, 1f)))
+    // Warna tersimpan yang terlalu terang (dari slider lama) diganti burgundy, supaya ikon tidak rusak.
+    fun selectedColor(): Int {
+        val value = FloatArray(3).also { android.graphics.Color.colorToHSV(settings.iconTintColor, it) }[2]
+        return if (value > MAX_DARK_VALUE) DARK_ICON_COLORS.first() else settings.iconTintColor
+    }
     fun setTint(color: Int) {
         val saturation = FloatArray(3).also { android.graphics.Color.colorToHSV(color, it) }[1]
         onUpdate { it.copy(iconAppearance = IconAppearance.Tinted, iconTintFromWallpaper = false,
             iconTintColor = color, iconTintSaturation = saturation,
             packTintColor = color, packTintAmount = 1f, packAuto = false, tintCustomIcons = true) }
     }
-    // Menggambar ulang semua ikon itu berat: tunggu geseran berhenti sebentar.
-    var pending by remember { mutableStateOf<Int?>(null) }
-    androidx.compose.runtime.LaunchedEffect(pending) {
-        val color = pending ?: return@LaunchedEffect
-        kotlinx.coroutines.delay(140)
-        setTint(color)
-        pending = null
-    }
-    com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = { pending?.let(::setTint); onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(0f); window?.setGravity(android.view.Gravity.BOTTOM) }
         Column(
@@ -114,52 +103,69 @@ internal fun IconColorCustomizePanel(
                     onUpdate { it.copy(iconAppearance = IconAppearance.Clear, packAuto = false, packTintAmount = 0f) }
                 }
                 AppearanceTile("Tinted", sample, selectedColor(), ink, settings.iconAppearance == IconAppearance.Tinted) {
-                    if (settings.iconAppearance == IconAppearance.Tinted) showPalette = true else setTint(selectedColor())
+                    setTint(selectedColor())
                 }
             }
             if (settings.iconAppearance == IconAppearance.Tinted) {
-                HueSlider(hue, Color(selectedColor()), List(25) { Color.hsv(it * 15f, 1f, 1f) }) { nextHue ->
-                    hue = nextHue
-                    pending = selectedColor()
-                }
-                // Kepekatan: kiri = abu-abu/putih, kanan = warna penuh.
-                HueSlider(sat, Color(selectedColor()), listOf(
-                    Color(android.graphics.Color.HSVToColor(floatArrayOf(0f, 0f, shade))),
-                    Color(android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, 1f, shade)))
-                )) { nextSat ->
-                    sat = nextSat
-                    pending = selectedColor()
-                }
-                HueSlider((shade - 0.08f) / 0.92f, Color(selectedColor()), listOf(
-                    Color.Black, Color(android.graphics.Color.HSVToColor(floatArrayOf(hue * 360f, sat, 1f)))
-                )) { nextValue ->
-                    shade = 0.08f + nextValue * 0.92f
-                    pending = selectedColor()
-                }
-            }
-        }
-    }
-    if (showPalette) {
-        com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = { showPalette = false }) {
-            Column(Modifier.fillMaxWidth().glassSurface(RoundedCornerShape(24.dp)).padding(18.dp)
-                .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Pilih warna ikon", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                // Baris abu-abu, lalu 12 warna dalam 5 tingkat: muda sampai tua.
-                val grays = listOf(0xFFFFFFFF, 0xFFD1D1D6, 0xFFAEAEB2, 0xFF8E8E93, 0xFF636366, 0xFF3A3A3C).map { it.toInt() }
-                val tones = listOf(0.30f to 1f, 0.65f to 1f, 1f to 1f, 1f to 0.65f, 1f to 0.38f)
-                val colors = grays + tones.flatMap { (s, v) ->
-                    listOf(0f, 25f, 45f, 60f, 100f, 140f, 175f, 200f, 220f, 265f, 295f, 335f)
-                        .map { h -> android.graphics.Color.HSVToColor(floatArrayOf(h, s, v)) }
-                }
-                colors.chunked(6).forEach { line ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        line.forEach { color -> Box(Modifier.weight(1f).height(34.dp).clip(iosCorner(12.dp)).background(Color(color)).clickable {
-                            val selected = FloatArray(3); android.graphics.Color.colorToHSV(color, selected); hue = selected[0] / 360f; sat = selected[1]; shade = selected[2].coerceAtLeast(0.08f); setTint(color); showPalette = false
-                        }) }
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 250.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                ) {
+                    DARK_ICON_COLORS.chunked(COLORS_PER_ROW).forEach { line ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            line.forEach { color -> ColorTile(color, settings.iconTintColor == color) { setTint(color) } }
+                            // Baris terakhir tetap sejajar dengan kolom di atasnya.
+                            repeat(COLORS_PER_ROW - line.size) { Spacer(Modifier.size(42.dp)) }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+private const val COLORS_PER_ROW = 5
+private const val MAX_DARK_VALUE = 0.66f
+
+/** 125 warna gelap tapi tidak pekat: tiap baris satu warna dasar dalam 5 tingkat, baris terakhir abu-abu. */
+private val DARK_ICON_COLORS: List<Int> = listOf(
+    0x5C1123, 0x801933, 0xA12A47, 0x753545, 0x995969,
+    0x5C1111, 0x801919, 0xA12A2A, 0x753535, 0x995959,
+    0x5C2311, 0x803319, 0xA1472A, 0x754535, 0x996959,
+    0x5C3611, 0x804C19, 0xA1652A, 0x755535, 0x997959,
+    0x5C4911, 0x806619, 0xA1832A, 0x756535, 0x998959,
+    0x5C5C11, 0x808019, 0xA1A12A, 0x757535, 0x999959,
+    0x495C11, 0x668019, 0x83A12A, 0x657535, 0x899959,
+    0x365C11, 0x4C8019, 0x65A12A, 0x557535, 0x799959,
+    0x235C11, 0x338019, 0x47A12A, 0x457535, 0x699959,
+    0x115C11, 0x198019, 0x2AA12A, 0x357535, 0x599959,
+    0x115C23, 0x198033, 0x2AA147, 0x357545, 0x599969,
+    0x115C36, 0x19804C, 0x2AA165, 0x357555, 0x599979,
+    0x115C49, 0x198066, 0x2AA183, 0x357565, 0x599989,
+    0x115C5C, 0x198080, 0x2AA1A1, 0x357575, 0x599999,
+    0x11495C, 0x196680, 0x2A83A1, 0x356575, 0x598999,
+    0x11365C, 0x194C80, 0x2A65A1, 0x355575, 0x597999,
+    0x11235C, 0x193380, 0x2A47A1, 0x354575, 0x596999,
+    0x11115C, 0x191980, 0x2A2AA1, 0x353575, 0x595999,
+    0x23115C, 0x331980, 0x472AA1, 0x453575, 0x695999,
+    0x36115C, 0x4C1980, 0x652AA1, 0x553575, 0x795999,
+    0x49115C, 0x661980, 0x832AA1, 0x653575, 0x895999,
+    0x5C115C, 0x801980, 0xA12AA1, 0x753575, 0x995999,
+    0x5C1149, 0x801966, 0xA12A83, 0x753565, 0x995989,
+    0x5C1136, 0x80194C, 0xA12A65, 0x753555, 0x995979,
+    0x323438, 0x45474C, 0x575A61, 0x6C7078, 0x81858F,
+).map { it or 0xFF000000.toInt() }
+
+/** Versi kecil dari tombol contoh cuaca, diisi satu warna. */
+@Composable
+private fun ColorTile(color: Int, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(42.dp).clip(iosCorner(11.dp)).background(Color(color))
+            .then(if (selected) Modifier.border(2.5.dp, Color.White, iosCorner(11.dp)) else Modifier)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Rounded.Cloud, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(26.dp))
     }
 }
 
@@ -179,9 +185,4 @@ private fun AppearanceTile(label: String, sample: com.hoisly.launcher.data.AppIn
         Text(label, color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) Color.White.copy(alpha = .22f) else Color.Transparent).padding(horizontal = 10.dp, vertical = 3.dp))
     }
-}
-
-@Composable
-private fun HueSlider(fraction: Float, thumb: Color, colors: List<Color> = List(13) { Color.hsv(it * 30f, 1f, 1f) }, onChange: (Float) -> Unit) {
-    AuroraSlider(fraction, onChange, trackBrush = Brush.horizontalGradient(colors))
 }

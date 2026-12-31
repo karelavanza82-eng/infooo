@@ -1,5 +1,6 @@
 package com.hoisly.launcher.ui.widgets
 
+import androidx.compose.ui.unit.Density
 import com.hoisly.launcher.data.WidgetTextColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
@@ -173,11 +174,20 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
                 contentAlignment = Alignment.Center,
             ) {
                 if (customMedia) WidgetMediaBackdrop(entry)
-                Box(
-                    Modifier
-                        .requiredSize(canvas)
-                        .graphicsLayer { scaleX = scale; scaleY = scale },
-                ) { WidgetContent(entry) }
+                if (entry.kind == WidgetKind.BoldClock) {
+                    // Jam kaca mengambil potongan wallpaper menurut piksel layar. Lewat graphicsLayer yang diskalakan,
+                    // potongannya meleset, jadi ukurannya diskalakan lewat density saja.
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
+                        Box(Modifier.fillMaxSize()) { WidgetContent(entry) }
+                    }
+                } else {
+                    Box(
+                        Modifier
+                            .requiredSize(canvas)
+                            .graphicsLayer { scaleX = scale; scaleY = scale },
+                    ) { WidgetContent(entry) }
+                }
             }
         }
     }

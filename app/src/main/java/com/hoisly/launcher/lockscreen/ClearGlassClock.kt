@@ -48,6 +48,11 @@ internal fun ClearGlassClock(
     squash: () -> Float,
     /** Saat ukuran jam ditarik: height map kasar supaya lancar; penuh lagi saat dilepas. */
     lite: Boolean = false,
+    /** Setelan milik widget Home; null = ikut setelan jam lockscreen. */
+    levelOverride: ClockGlassLevel? = null,
+    refractionOverride: Boolean? = null,
+    /** 0..1 kepekatan warna pilihan; null = aturan lockscreen. */
+    tintStrength: Float? = null,
 ) {
     val liteNow by rememberUpdatedState(lite)
     val source = LocalClockGlassSource.current ?: LocalGlassSource.current
@@ -73,7 +78,8 @@ internal fun ClearGlassClock(
 
     Box(modifier.onGloballyPositioned { coords[0] = it; placed++ }) {
         HoislySolidClock(text, Color.White, Modifier.matchParentSize(), fontRes, weight, stretch, paintGlyph = paint@{ glyph ->
-            val level = ClockGlassParams.level
+            val level = levelOverride ?: ClockGlassParams.level
+            val bend = refractionOverride ?: ClockGlassParams.refraction
             // Dibaca di dalam draw: jam digambar ulang selama lembar lockscreen bergerak.
             motion()
             placed
@@ -103,12 +109,17 @@ internal fun ClearGlassClock(
                     params.ios = false
                     params.blur = 0f
                     params.origin = position
-                    params.refractionPx = if (!ClockGlassParams.refraction) 0f else bevelPx * 0.8f
+                    params.refractionPx = if (!bend) 0f else bevelPx * 0.8f
                     val tint = custom ?: Color.White
                     params.tintR = tint.red; params.tintG = tint.green; params.tintB = tint.blue
                     // Putih / abu / hitam tidak dicampur; hanya warna yang jelas berwarna.
                     val colored = maxOf(tint.red, tint.green, tint.blue) - minOf(tint.red, tint.green, tint.blue) > 0.35f
-                    params.tintA = if (custom != null && colored) 0.14f + 0.08f * level.ordinal else 0f
+                    params.tintA = when {
+                        custom == null -> 0f
+                        tintStrength != null -> tintStrength
+                        colored -> 0.14f + 0.08f * level.ordinal
+                        else -> 0f
+                    }
                     params.rimStrength = 1f
                     params.lightAngle = light.angle
                     val canvas = drawContext.canvas.nativeCanvas
@@ -152,7 +163,7 @@ internal fun ClearGlassClock(
                 fill.color = Color(if (frost > 0f) 0xFFF2F4F7 else 0xFFB8B8BE).copy(alpha = 0.04f + 0.46f * frost).toArgb()
                 canvas.drawPaint(fill)
                 if (custom != null) {
-                    fill.color = custom.copy(alpha = 0.35f).toArgb()
+                    fill.color = custom.copy(alpha = tintStrength ?: 0.35f).toArgb()
                     canvas.drawPaint(fill)
                 }
                 rim.shader = null

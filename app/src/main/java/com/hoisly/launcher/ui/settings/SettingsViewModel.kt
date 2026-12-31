@@ -181,23 +181,15 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
      * A copy of the system wallpaper's original image in the cache, or null when it cannot be copied (a live wallpaper,
      * or no permission to read it).
      */
-    private fun snapshotWallpaper(): java.io.File? = runCatching {
+    private fun snapshotWallpaper(): java.io.File? {
         val context = getApplication<Application>()
-        val manager = android.app.WallpaperManager.getInstance(context)
-        if (manager.wallpaperInfo != null) return@runCatching null
-        val descriptor = manager.getWallpaperFile(android.app.WallpaperManager.FLAG_SYSTEM) ?: return@runCatching null
-        val out = java.io.File(context.cacheDir, "preset_wallpaper.tmp")
-        android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input -> out.outputStream().use { input.copyTo(it) } }
-        out.takeIf { it.length() > 0 }
-    }.getOrNull()
+        return java.io.File(context.cacheDir, "preset_wallpaper.tmp")
+            .takeIf { com.hoisly.launcher.data.WallpaperSnapshot.save(context, it) }
+    }
 
-    /** Sets the system wallpaper of the Home screen to the image file of a preset. */
-    private fun applyWallpaper(file: java.io.File): Boolean = runCatching {
-        val manager = android.app.WallpaperManager.getInstance(getApplication())
-        file.inputStream().use { manager.setStream(it, null, true, android.app.WallpaperManager.FLAG_SYSTEM) }
-        android.graphics.BitmapFactory.decodeFile(file.path)?.let { com.hoisly.launcher.ui.glass.FactoryWallpaper.remember(getApplication<Application>(), it) }
-        true
-    }.getOrDefault(false)
+    /** Sets the system wallpaper to the image file of a preset. */
+    private fun applyWallpaper(file: java.io.File): Boolean =
+        com.hoisly.launcher.data.WallpaperSnapshot.apply(getApplication<Application>(), file)
 
     /**
      * Saves the current Home as a preset. [screenshot] is the real Home (icons, widgets, dock, in the current icon pack

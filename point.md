@@ -428,3 +428,50 @@ Screenshot: sebagian besar ikon sudah ikut tema; masih lama: FaceTime, Calendar,
 - Pop-up persen saat membuat dan menerapkan tema. BackupSettingsScreen.kt.
 - Tema perlu dibuat ulang di HP pembuat. Belum dikompilasi/dites. Cadangan: v68.
 - Kalau masih ada ikon lama: kirim file tema baru + nama ikonnya. Cara manual: ganti ikon itu di HP pembuat (ikon ganti manual ikut tema).
+
+## Update v70 (Hoisly-gabungan-v70.zip), 31 Des 2026
+Permintaan:
+1. Bias (pembiasan kaca) widget "Jam Tebal" di Home harus seperti jam lock screen.
+2. Wallpaper harus ikut preset/tema. Semua tampilan (Home, lock screen, jam) ikut; Dynamic Island dan Control Center tidak perlu.
+3. Jam Home punya setelan sendiri (tidak ikut lock screen), warna harus bisa diganti, tipe: Transparan, Ringan, Sedang, Blur kuat.
+
+Dikerjakan:
+- Sebab bias meleset (dari baca kode): widget diskalakan lewat graphicsLayer, jadi potongan wallpaper di dalam angka tidak pas. Sekarang diskalakan lewat density (WidgetFrame.kt).
+- Jam Tebal: tahan lama > Tipe kaca, Bias tepi (nyala/mati), Kepekatan warna, Ubah warna (angka + tanggal). Tersimpan per widget. Slider "Kecerahan jam" lama diganti (tidak berpengaruh ke jam kaca).
+- Wallpaper Home masuk file tema dan dipasang di HP penerima (Home + lock). Preset lokal juga memakai cara baca yang sama.
+- Tema juga membawa setelan dan gambar Notification Center; gambar lock screen lama penerima dibuang kalau pembuat tidak memakainya.
+- Status bar, Control Center, Dynamic Island: tidak dimasukkan ke tema.
+
+Catatan:
+- Belum dikompilasi/dites (tidak ada Android SDK di sini).
+- Tema harus DIBUAT ULANG di HP pembuat. Kalau muncul "Wallpaper TIDAK ikut": beri izin Semua file, atau wallpapernya wallpaper bergerak.
+- Cadangan: v69.
+
+## Update v71 (Hoisly-gabungan-v71.zip), 31 Des 2026
+Permintaan: di panel warna, khusus widget jam, tambahkan tile Transparan / Ringan / Sedang / kuat. Widget lain tidak.
+- Ditambah 4 tile: Transparan, Ringan, Sedang, Blur kuat (WidgetColors.kt, BoldClockWidget.kt). Ketuk = jam langsung berubah, tersimpan per widget.
+- Screenshot masih menampilkan tab "Background", yang di v70 sudah disembunyikan untuk jam: kemungkinan yang terpasang masih v69. v71 sudah berisi semua isi v70.
+- Belum dikompilasi/dites. Cadangan: v70.
+
+## Update v72 (Hoisly-gabungan-v72.zip), 31 Des 2026
+Permintaan: hapus tulisan "Jam Tebal" dan tanggal, khusus widget jam di home screen.
+- Nama "Jam Tebal" di bawah widget dan tanggal di atas jam dihapus (HomeWidget.kt, BoldClockWidget.kt). Widget lain, lock screen, dan Notification Center tidak diubah.
+- Nama "Jam Tebal" di galeri tambah widget tetap ada.
+- Belum dikompilasi/dites. Cadangan: v71.
+
+## Update v73 (Hoisly-gabungan-v73.zip), 31 Des 2026
+Permintaan: warna ikon hanya yang gelap (tidak terlalu gelap), lengkap 50 warna, slider dihapus, berupa kotak kecil seperti contoh cuaca.
+- Menu Customize ikon > Tinted: 3 slider (warna, kepekatan, gelap-terang) dan pop-up palet lama dihapus, diganti 50 kotak warna (6 per baris, bisa digulir).
+- Warna lama yang terlalu terang otomatis diganti burgundy saat Tinted diketuk.
+- Tombol Default, Dark, Clear, Tinted tetap.
+- Screenshot masih menampilkan "Jam Tebal" + tanggal: belum memakai v72. v73 sudah berisi v70 sampai v72.
+- Belum dikompilasi/dites. Cadangan: v72.
+
+## Preview 50 warna ikon, 31 Des 2026
+- Dibuat gambar preview-50-warna-ikon.png dari daftar warna di kode v73 (simulasi, bukan tangkapan layar HP). Kode tidak diubah. Menunggu pendapat soal warnanya.
+
+## Update v74 (Hoisly-gabungan-v74.zip), 31 Des 2026
+Keluhan: 50 warna kurang lengkap; tanya berapa yang paling lengkap.
+- Jawaban: tidak ada batas pasti; dipakai 125 (24 warna dasar x 5 tingkat + 5 abu-abu).
+- Menu Customize ikon > Tinted sekarang 125 warna, 5 per baris (satu baris = satu warna dasar). Preview: preview-125-warna-ikon.png (simulasi).
+- Belum dikompilasi/dites. Cadangan: v73.

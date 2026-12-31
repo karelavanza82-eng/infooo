@@ -215,7 +215,10 @@ fun HomeWidget(
             }
             if (showLabel) {
                 LabelSpacer(slot.labelGap)
-                IconLabel(widgetLabel(entry), scale = slot.labelScale, onWallpaper = true)
+                // Jam Tebal tanpa nama; ruangnya tetap supaya tata letak tidak bergeser.
+                if (!(entry is WidgetEntry && entry.kind == com.hoisly.launcher.data.WidgetKind.BoldClock)) {
+                    IconLabel(widgetLabel(entry), scale = slot.labelScale, onWallpaper = true)
+                }
             }
         }
     }

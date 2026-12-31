@@ -72,6 +72,9 @@ internal object WidgetColors {
     /** Digital clock whose city picker was asked for from the long-press menu. */
     var cityRequest by mutableStateOf<String?>(null)
 
+    /** Widget tanpa kartu (Jam Tebal): panel warnanya hanya tab "Teks". */
+    val textOnly = mutableSetOf<String>()
+
     private val values = mutableStateMapOf<String, Int>()
     private var loaded = false
 
@@ -112,7 +115,7 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
     val context = LocalContext.current
     val wallpaper = rememberWallpaperTint()
     // The lock-screen clock has no card, only its digits take a colour: open straight on the text tab.
-    var textTarget by remember(id) { mutableStateOf(isLockColorId(id)) }
+    var textTarget by remember(id) { mutableStateOf(isLockColorId(id) || id in WidgetColors.textOnly) }
     var darkPanel by remember(id) { mutableStateOf(false) }
     val ink = Color.White   // HOISLY-GLASS-EVERYWHERE: the editor is always Hiosly liquid glass
 
@@ -155,9 +158,10 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
                 Row {
                     // The lock-screen clock has no card: a "Background" tab would change a colour nobody draws,
                     // so it only offers the one tab that really colours the digits.
-                    val tabs = if (isLockColorId(id)) listOf("Teks") else listOf("Background", "Teks")
+                    val onlyText = isLockColorId(id) || id in WidgetColors.textOnly
+                    val tabs = if (onlyText) listOf("Teks") else listOf("Background", "Teks")
                     tabs.forEachIndexed { tabIndex, label ->
-                        val index = if (isLockColorId(id)) 1 else tabIndex
+                        val index = if (onlyText) 1 else tabIndex
                         val selected = textTarget == (index == 1)
                         Text(
                             label,
@@ -183,6 +187,23 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
                 Tile("Gelap", dark, Color.White, ink, current == dark) { pick(dark) }
                 Tile("Bawaan", Color(0xFF8E8E93), Color.White, ink, current == null) { pick(null) }
                 Tile("Berwarna", dark, mixed(), ink, current != null && current != light && current != dark) { pick(mixed()) }
+            }
+
+            // Khusus widget Jam Tebal: tile tipe kaca. Widget lain tidak menampilkannya.
+            if (id in WidgetColors.textOnly) {
+                val level = ClockWidgetGlass.level(context, id)
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    com.hoisly.launcher.lockscreen.ClockGlassLevel.entries.forEach { value ->
+                        val strength = value.ordinal / 3f
+                        Tile(
+                            if (value == com.hoisly.launcher.lockscreen.ClockGlassLevel.Strong) "Blur kuat" else value.label,
+                            Color.White.copy(alpha = 0.10f + 0.55f * strength),
+                            Color.White.copy(alpha = if (level == value) 1f else 0.55f),
+                            ink,
+                            level == value,
+                        ) { ClockWidgetGlass.set(context, id, value) }
+                    }
+                }
             }
 
             key(id, textTarget) {
