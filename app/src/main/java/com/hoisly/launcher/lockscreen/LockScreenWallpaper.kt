@@ -1,8 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -11,7 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import com.hoisly.launcher.R
 import com.hoisly.launcher.ui.glass.WallpaperBlur
 import com.hoisly.launcher.ui.glass.rememberWallpaperVersion
 import kotlinx.coroutines.CoroutineScope
@@ -67,7 +64,7 @@ object LockWallpaperCache {
         val app = context.applicationContext
         var image = withContext(Dispatchers.IO) { runCatching { WallpaperBlur.loadPreview(app, LOCK_WALLPAPER_DOWNSCALE) }.getOrNull() }
         // Some vendor builds (HiOS/Tecno) return nothing right after boot or screen-on. Retry a few times with a growing
-        // wait, then use the last real picture, and only as a very last resort the bundled wallpaper (never plain black).
+        // wait, then use the last real picture, else nothing.
         var wait = 250L
         var tries = 0
         while (image == null && tries < 3) {
@@ -84,24 +81,8 @@ object LockWallpaperCache {
             return image
         }
         lastGood?.let { cached = it; cachedUri = ""; return it }
-        // Bundled picture: shown, but NOT remembered as the real wallpaper, so the next read can still replace it.
-        return withContext(Dispatchers.IO) { loadBundled(app) }
+        return null
     }
-
-    /** Bundled wallpaper scaled to (screen / LOCK_WALLPAPER_DOWNSCALE), same size contract as the live preview. */
-    private fun loadBundled(context: Context): ImageBitmap? = runCatching {
-        val dm = context.resources.displayMetrics
-        val w = (dm.widthPixels / LOCK_WALLPAPER_DOWNSCALE).coerceAtLeast(1)
-        val h = (dm.heightPixels / LOCK_WALLPAPER_DOWNSCALE).coerceAtLeast(1)
-        val src = BitmapFactory.decodeResource(context.resources, R.drawable.bubble_merah_asli) ?: return@runCatching null
-        // Center-crop to the screen ratio, then scale.
-        val srcRatio = src.width.toFloat() / src.height
-        val dstRatio = w.toFloat() / h
-        val cw = if (srcRatio > dstRatio) (src.height * dstRatio).toInt() else src.width
-        val ch = if (srcRatio > dstRatio) src.height else (src.width / dstRatio).toInt()
-        val cropped = Bitmap.createBitmap(src, (src.width - cw) / 2, (src.height - ch) / 2, cw.coerceAtLeast(1), ch.coerceAtLeast(1))
-        Bitmap.createScaledBitmap(cropped, w, h, true).asImageBitmap()
-    }.getOrNull()
 
     /** Warm the cache in the background (called when the screen turns off). */
     fun preload(context: Context) {
@@ -119,7 +100,7 @@ object LockWallpaperCache {
 
 /**
  * The picture behind the lock screen: the image the user picked, else the system wallpaper
- * (read through WallpaperManager, reloaded when it changes), else Hoisly's bundled wallpaper.
+ * (read through WallpaperManager, reloaded when it changes).
  * Starts from [LockWallpaperCache], so it is usually there in the first frame.
  */
 @Composable

@@ -71,7 +71,7 @@ internal fun ClearGlassClock(
                 val key = glyph to clear
                 if (glassFor[0] != key) {
                     // Transparan: bevel bulat selebar setengah goresan angka. Blur: selebar setengah goresan angka.
-                    val frac = if (clear) 0.036f else 0.032f
+                    val frac = if (clear) 0.042f else 0.032f
                     val hm = buildGlassHeight(
                         android.graphics.Path(glyph), size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1), frac,
                     )
@@ -86,13 +86,13 @@ internal fun ClearGlassClock(
                     params.ios = false
                     params.blur = 0f // Transparan: wallpaper tetap tajam
                     params.origin = position
-                    params.refractionPx = if (!ClockGlassParams.refraction) 0f else if (clear) bevelPx * 1.8f else bevelPx * 0.9f
+                    params.refractionPx = if (!ClockGlassParams.refraction) 0f else if (clear) bevelPx * 2.2f else bevelPx * 0.9f
                     val tint = custom ?: Color(0xFFE8DCFF)
                     params.tintR = tint.red; params.tintG = tint.green; params.tintB = tint.blue
                     // Bening: putih / abu / hitam tidak diberi campuran warna sama sekali; hanya warna yang jelas berwarna.
                     val colored = maxOf(tint.red, tint.green, tint.blue) - minOf(tint.red, tint.green, tint.blue) > 0.35f
                     params.tintA = if (!clear) 0.52f else if (custom != null && colored) 0.12f else 0f
-                    params.rimStrength = 0.9f // satu garis pantulan tipis
+                    params.rimStrength = if (clear) 1f else 0.9f // satu garis pantulan tipis
                     params.lightAngle = light.angle
                     val canvas = drawContext.canvas.nativeCanvas
                     canvas.saveLayer(0f, 0f, size.width, size.height, null)

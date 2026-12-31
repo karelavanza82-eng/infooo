@@ -152,8 +152,6 @@ private fun frac(v: Float, start: Float, end: Float) = ((v - start) / (end - sta
  * 1 % of the pull, tiles only after the panel fade and the row stagger), which showed a few blank blurred frames before the first
  * tile. Now backdrop and dim ramp on one smooth curve driven by the same finger / entrance clock as the tiles.
  */
-/** Seberapa kecil aplikasi di belakang saat CC penuh (0.10 = jadi 90%). */
-private const val BEHIND_SHRINK = 0.10f
 
 private fun backdropRamp(expansion: Float, @Suppress("UNUSED_PARAMETER") entrance: Float): Float {
     return frac(expansion, 0f, 1f)
@@ -428,26 +426,6 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                     }
                 }
                 val standIn by remember { derivedStateOf { reveal.value < 1f } }
-                // HOISLY-CC-SHRINK: aplikasi di belakang mengecil mengikuti tarikan, lalu membesar lagi saat ditutup.
-                val behind = if (CcOneShot.pending) null else CcOneShot.sharp
-                val shrink: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
-                    val e = controller.expansion.value.coerceIn(0f, 1f)
-                    val s = 1f - BEHIND_SHRINK * e * (2f - e)
-                    scaleX = s
-                    scaleY = s
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(36.dp * frac(e, 0f, 0.2f))
-                    clip = true
-                }
-                if (behind != null) {
-                    Box(
-                        Modifier.fillMaxSize().graphicsLayer {
-                            alpha = frac(controller.expansion.value, 0f, 0.05f) * backdropLife.value
-                        }.background(Color(0xFF0B0B0C)),
-                    ) {
-                        Image(behind, null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize().graphicsLayer(block = shrink))
-                    }
-                }
-
                 // Stand-in until the real picture lands: the blurred wallpaper (same colours as the final backdrop), so there is no
                 // dark / black flash before it changes. Without a wallpaper copy only a faint neutral veil is used.
                 if (SHOW_WALLPAPER_STAND_IN && wantsBlur && standIn && !windowBlur) {
@@ -470,10 +448,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                         Modifier.fillMaxSize().graphicsLayer {
                             val expansion = controller.expansion.value.coerceIn(0f, 2f)
                             val backdropProgress = if (landscape) frac(expansion, 1.0f, 1.2f) else backdropRamp(expansion, controller.entrance.value)
-                            // Latar wallpaper baru menutup di paruh akhir, supaya aplikasi yang mengecil sempat terlihat.
-                            val wallpaperOverApp = behind != null && CcOneShot.image == null
-                            alpha = (if (wallpaperOverApp) frac(backdropProgress, 0.5f, 1f) else backdropProgress) * reveal.value * backdropLife.value
-                            if (behind != null && CcOneShot.image != null) shrink()
+                            alpha = backdropProgress * reveal.value * backdropLife.value
                             compositingStrategy = CompositingStrategy.Offscreen
                         },
                     ) {

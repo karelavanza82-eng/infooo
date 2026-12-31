@@ -193,8 +193,6 @@ class SettingsActivity : ComponentActivity(), SettingsActions {
      * Home would open another launcher, so the settings stay open (with "Finish Setting Up").
      */
     override fun completeOnboarding() {
-        // Factory look: wallpaper (Liquid glass is already the default), so the very first Home already renders the glass.
-        com.hoisly.launcher.ui.glass.FactoryWallpaper.apply(this)
         vm.settings.completeOnboarding()
         if (isDefaultHome) {
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

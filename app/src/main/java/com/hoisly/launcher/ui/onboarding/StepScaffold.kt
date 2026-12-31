@@ -82,18 +82,12 @@ internal object OnboardingStyle {
 }
 
 /**
- * The setup's one fixed backdrop: the HD wallpaper, under every step. The steps slide over it and stay
+ * The setup's one fixed backdrop: a plain dark background, under every step. The steps slide over it and stay
  * transparent, so nothing is repainted or cross-faded between screens (like the iPhone's setup).
  */
 @Composable
 internal fun OnboardingBackground(dim: () -> Float, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().background(OnboardingStyle.Background)) {
-        Image(
-            painterResource(R.drawable.bubble_merah_asli),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
         // Read in the draw phase: animating the dim only redraws this layer.
         Box(
             Modifier

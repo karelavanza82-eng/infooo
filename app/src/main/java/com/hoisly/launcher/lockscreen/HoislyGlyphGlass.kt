@@ -145,7 +145,7 @@ half4 main(float2 fragCoord) {
 
     float2 w = origin + fragCoord;
     if (style > 0.5 && style < 1.5) {
-        // Ditiru dari foto iOS: batang kaca bening, bias lembut, garis pantulan sehalus rambut, tanpa bayangan.
+        // Kaca bening ala iOS: tanpa blur, bias kuat di tepi (lensa tebal), garis cahaya tipis.
         float e = 1.0 - clamp(depth / lens.x, 0.0, 1.0);
         float k = lens.x / 32.0;
         // Arah tepi diambil dengan jarak lebih lebar supaya bias tidak bergerigi.
@@ -156,22 +156,25 @@ half4 main(float2 fragCoord) {
         float gl = length(g);
         float2 m = gl > 0.0005 ? -g / gl : float2(0.0, 0.0);
         float sure = smoothstep(0.0, 0.8 * st / lens.x, gl);
-        float2 q = w - m * (lens.y * pow(e, 1.3) * sure);
-        float r = 2.5 * k;
-        float3 c = sharpImage.eval(q * imageScale).rgb * 2.0;
-        c += sharpImage.eval((q + float2(r, r)) * imageScale).rgb;
-        c += sharpImage.eval((q + float2(-r, r)) * imageScale).rgb;
-        c += sharpImage.eval((q + float2(r, -r)) * imageScale).rgb;
-        c += sharpImage.eval((q + float2(-r, -r)) * imageScale).rgb;
-        c /= 6.0;
+        float bend = 1.0 - sqrt(max(1.0 - e * e, 0.0));
+        float2 d = m * (lens.y * (0.75 * bend + 0.25 * e * e) * sure);
+        float2 q = w - d;
+        // Satu sampel per kanal (tajam), dengan sedikit pecahan warna di tepi.
+        float3 c = float3(
+            sharpImage.eval((q - d * 0.02) * imageScale).r,
+            sharpImage.eval(q * imageScale).g,
+            sharpImage.eval((q + d * 0.02) * imageScale).b);
+        c = mix(c * 1.02, float3(1.0), 0.12);
         c = mix(c, tint.rgb, tint.a);
-        float f = abs(dot(m, lightDir));
-        // Garis rambut tipis di sekeliling, sedikit lebih terang di sisi yang kena cahaya.
-        float line = exp(-sq((depth - 1.6 * k) / (1.3 * k)));
-        float inner = exp(-sq((depth - 5.0 * k) / (2.0 * k)));
-        c *= 1.0 - 0.10 * inner;
-        float shine = clamp(rimColor.a * line * (0.10 + 0.40 * f * f), 0.0, 1.0);
-        c = mix(c, float3(1.0, 0.90, 0.92), shine);
+        // Pantulan tepi tebal-tipis seperti referensi: tebal di sisi atas/bawah, sehalus rambut di sisi samping.
+        float f = dot(m, float2(-0.35, -0.94));
+        float p = sq(f * f);
+        float wd = k * (1.8 + 5.2 * p);
+        float band = 1.0 - smoothstep(wd * 0.55, wd, depth);
+        float shadow = exp(-sq((depth - wd - 2.2 * k) / (2.0 * k)));
+        c *= 1.0 - 0.14 * shadow * (0.25 + 0.75 * abs(f));
+        float shine = band * (0.09 + 0.34 * f * f) + e * e * 0.02;
+        c = mix(c, float3(0.74, 0.74, 0.76), clamp(rimColor.a * shine, 0.0, 1.0));
         return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
     }
     if (style > 1.5) {

@@ -941,7 +941,7 @@ internal object ClockGlassParams {
     /** true = kaca bening (Transparan), false = kaca buram (Blur). */
     var clear by mutableStateOf(true)
     /** Pilihan "Kaca" (bening) atau "Padat". */
-    var liquid by mutableStateOf(false)
+    var liquid by mutableStateOf(true)
     private var loaded = false
 
     /** Baca ulang dari penyimpanan (setelah ganti preset). */
@@ -956,7 +956,13 @@ internal object ClockGlassParams {
         clear = sp.getBoolean("clear", true)
         rim = sp.getFloat("rim", 0f)
         refraction = sp.getBoolean("refraction", true)
-        liquid = sp.getBoolean("liquid", false)
+        liquid = sp.getBoolean("liquid", true)
+        // v40: sekali saja, semua pengguna dipindah ke Kaca Transparan.
+        if (!sp.getBoolean("v40", false)) {
+            liquid = true
+            clear = true
+            sp.edit().putBoolean("v40", true).putBoolean("liquid", true).putBoolean("clear", true).apply()
+        }
     }
 
     fun save(c: Context) {

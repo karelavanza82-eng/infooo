@@ -226,13 +226,25 @@ class IconLoader(
                 }
             // The colour adjustment covers EVERY icon while a third-party pack is selected: pack art, apps the pack
             // does not have (their own icon), and icons the user replaced one by one.
+            // Icon pack lain + warna: semua ikon digambar ulang dengan cara yang sama (logo solid).
+            val solid = if (pack == null) null else
+                spec.tileColor?.takeIf { it != CLEAR_TILE_COLOR && (stamp == null || spec.styleCustomIcons) }
+                    ?: spec.packColor.tint.takeIf { external && spec.packColor.tintAmount > 0f }
+            val solidIcon = solid?.let { color ->
+                runCatching {
+                    val src = icon.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
+                    val out = solidGlyphTile(src, color, app.packageName)
+                    maskToSquircle(out, spec.corner)
+                    out.asImageBitmap()
+                }.getOrNull()
+            }
             val result = if (external && !spec.packColor.isNone) {
                 runCatching {
                     val src = icon.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
                     applyPackColor(src, spec.packColor).asImageBitmap()
                 }.getOrDefault(icon)
             } else icon
-            val colored = spec.tileColor?.takeIf { stamp == null || spec.styleCustomIcons || it == CLEAR_TILE_COLOR }?.let { color ->
+            val colored = solidIcon ?: spec.tileColor?.takeIf { stamp == null || spec.styleCustomIcons || it == CLEAR_TILE_COLOR }?.let { color ->
                 // Shizuku: kotak asli aplikasinya sulit dipisahkan dari logo, jadi ikonnya digambar sendiri.
                 if (stamp == null && app.packageName == "moe.shizuku.privileged.api") {
                     finish(shizukuSilver(sizePx, color), spec, sizePx)
