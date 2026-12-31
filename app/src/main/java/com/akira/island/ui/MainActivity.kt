@@ -10,6 +10,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.hoisly.launcher.ui.glass.glassStyle
+import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -110,7 +112,6 @@ import com.akira.island.ui.screens.PayDiagScreen
 import com.akira.island.ui.screens.PermissionsScreen
 import com.akira.island.ui.screens.SizeScreen
 import com.akira.island.ui.screens.TestsScreen
-import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.GlassStyle
 import com.hoisly.launcher.ui.glass.LocalGlassSource
@@ -187,19 +188,12 @@ private fun AppRoot(launcherSettingsRequest: Int) {
         }
     }
 
+    val hoisly by com.hoisly.launcher.settings.LauncherSettings.get(context).state.collectAsState()
+
     LangScope {
-        val glassMode = if (Build.VERSION.SDK_INT >= 33 && glassSource?.sharp != null && glassSource?.body != null) {
-            GlassMode.Liquid
-        } else GlassMode.Frosted
         CompositionLocalProvider(
-            LocalGlassSource provides glassSource,
-            LocalGlassStyle provides GlassStyle(
-                tintAlpha = 0.055f,
-                edge = true,
-                mode = glassMode,
-                refraction = 1f,
-                fallback = ComposeColor.White.copy(alpha = 0.12f),
-            ),
+            LocalGlassSource provides glassSource.takeIf { hoisly.blurEffect },
+            LocalGlassStyle provides hoisly.glassStyle().copy(fallback = ComposeColor.White.copy(alpha = 0.12f)),
         ) {
             Box(Modifier.fillMaxSize().background(Ui.Bg)) {
                 Column(Modifier.fillMaxSize()) {

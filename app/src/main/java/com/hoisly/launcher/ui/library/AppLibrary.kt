@@ -1,6 +1,5 @@
 package com.hoisly.launcher.ui.library
 
-import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -93,9 +92,8 @@ fun AppLibraryPage(
     val arranging = drag?.isDragging == true
     val view = library.view
     val header: @Composable () -> Unit = { LibraryHeader(view, onSearch, onViewChange) }
-    // Kartu kaca Cair terlalu berat saat digulir (banyak shader sekaligus): Pustaka memakai kaca Buram.
-    val glassStyle = LocalGlassStyle.current
-    CompositionLocalProvider(LocalGlassStyle provides glassStyle.copy(mode = GlassMode.Frosted)) {
+    // Pustaka mengikuti gaya kaca Hoisly (Buram / Cair) seperti bagian lain.
+    run {
         when (view) {
             LibraryView.Categories -> CategoriesView(library, header, onOpenGroup, callbacks, cardsState, modifier, drag)
             LibraryView.Grid -> if (arranging || library.manualGrid) {

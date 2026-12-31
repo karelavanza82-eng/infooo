@@ -540,7 +540,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         mode = activeGlassMode,
         refraction = launcherSettings.glassRefraction,
         fallback = Color.White.copy(alpha = 0.14f),
-        blurStrength = launcherSettings.glassBlurStrength, // ikut slider blur global (0 = bening)
+        flat = launcherSettings.performanceMode,
+        blurStrength = if (launcherSettings.blurEffect) launcherSettings.glassBlurStrength else 0f, // ikut slider blur global (0 = bening)
     )
     // Saat lembar digeser, yang ada di belakangnya adalah Home, bukan wallpaper layar kunci: kaca tidak boleh
     // lagi mengambil gambar wallpaper layar kunci, supaya bening dan warnanya tidak tabrakan.

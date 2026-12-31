@@ -53,7 +53,6 @@ import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.ui.GlasmioGroupedTableFooter
 import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
 import io.github.neoruaa.glasmio.ui.glasmioGroupedListBackground
-import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.glass.glass
 import com.hoisly.launcher.ui.icon.IconStyle

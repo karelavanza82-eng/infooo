@@ -183,7 +183,7 @@ fun GlassClock(
     val glyphParams = remember { HoislyGlyphGlass.Params() }
     // The digits are glass of the shared Hoisly renderer (always Liquid here) and use the GLOBAL blur strength of the
     // glass settings, like every other glass surface. The relief below only adds the bevel along the digit outline.
-    val style = globalStyle.copy(mode = GlassMode.Liquid, edge = false, refraction = 0f)
+    val style = globalStyle.copy(mode = GlassMode.Liquid, edge = false, refraction = 0f, flat = false)
     val liquid = resolveGlassMode(GlassMode.Liquid, Build.VERSION.SDK_INT, isLiquidGlassReady()) == GlassMode.Liquid
     // Plain white = the default look: polished SILVER. Any other tint is a colour the user picked: it dominates
     // the body, the silver stays faintly visible underneath, and the relief (blur, bevel, shadow) is untouched.

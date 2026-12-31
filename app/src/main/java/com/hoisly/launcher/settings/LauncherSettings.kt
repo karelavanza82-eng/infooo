@@ -476,6 +476,10 @@ class LauncherSettings private constructor(context: Context) {
      */
     fun applyPreset(values: Map<String, Any>): Boolean {
         val written = prefs.edit().apply {
+            // Pengirim memakai ikon bawaan / tanpa ikon ganti manual: kuncinya tidak tersimpan di preset.
+            // Pilihan ikon lama penerima harus dihapus, kalau tidak ikonnya tidak ikut berubah.
+            if (KEY_ICON_PACK !in values) remove(KEY_ICON_PACK)
+            if (KEY_ICONS !in values) remove(KEY_ICONS)
             values.forEach { (key, value) ->
                 if (key == KEY_ONBOARDING_DONE) return@forEach
                 when (value) {

@@ -37,7 +37,7 @@ internal val NotifFadeBrush = Brush.verticalGradient(
 
 /** Cahaya meliuk di seluruh bibir bawah, dari ujung ke ujung. */
 internal fun Modifier.notifLight(animate: Boolean = true): Modifier = composed {
-    val phase = if (animate) rememberInfiniteTransition(label = "light").animateFloat(
+    val phase = if (animate && !com.hoisly.launcher.ui.theme.Motion.isPerformance) rememberInfiniteTransition(label = "light").animateFloat(
         0f, (2 * PI).toFloat(),
         infiniteRepeatable(tween(3200, easing = LinearEasing), RepeatMode.Restart), label = "phase")
     else null

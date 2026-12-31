@@ -355,3 +355,68 @@ Video FPS (15:18-15:19): normal 54-58 FPS; buka/tutup app sekitar 25-27; folder 
 - Fix: blur layar Home (dipakai saat folder/overlay terbuka dan sebagian animasi app) sekarang dihitung pada salinan 1/4 ukuran. HomeBlur.kt. Perkiraan lebih ringan, BELUM diukur.
 - Belum diubah: kaca Liquid di kartu Pustaka Aplikasi (8 kartu). Tes: nyalakan Mode Performa (kaca Frosted) lalu bandingkan FPS.
 - Belum dikompilasi/dites. Cadangan: v62.
+
+## Update v64 (Hoisly-gabungan-v64.zip), 31 Des 2026
+Keluhan: "kaca buram" sudah dimatikan di setelan tapi masih buram; dugaan pengguna karena kaca tepi disamakan dengan CC.
+- Temuan (dari baca kode): garis tepi CC hanya menggambar garis, TIDAK menambah blur.
+- Fix: saklar "Efek buram" sekarang juga dipatuhi oleh slider blur kaca Cair (Glass.kt, LockScreenRoot.kt, NotificationCenter.kt), layar editor Control Center (GlassKit.kt), dan layar pengaturan utama/island (akira MainActivity.kt, termasuk saklar tepi).
+- Tidak diubah: panel Control Center (memang selalu buram, sengaja di kode); Pustaka Aplikasi & widget gaya Auto/Frosted dipaksa gaya "Buram" walau gaya kaca dipilih "Cair".
+- Belum dikompilasi/dites.
+
+### Masih terbuka
+- Elemen mana yang masih buram menurut pengguna? (perlu screenshot)
+- Apakah blur Control Center mau dibuat bisa diatur?
+
+## Catatan cara kerja
+- Setiap poin diskusi dicatat di file ini, supaya bisa diunduh dan dilanjutkan di akun lain.
+
+## Update v65 (Hoisly-gabungan-v65.zip), 31 Des 2026
+Aturan dari pengguna: SEMUA kaca (Buram/Cair/blur) ikut setelan Hoisly, KECUALI Control Center (tetap buram apa adanya) dan jam lock screen.
+- Sekarang ikut setelan: Pustaka Aplikasi, widget (Auto/Frosted/Liquid), ikon pack liquid & frosted + pratinjaunya, panel editor lock screen, layar pengaturan utama, blur di belakang Island (saklar Efek buram).
+- Tidak diubah: CC, jam lock screen, ikon mode Clear (memang bening tanpa blur).
+- Frame drop: belum diukur. Pustaka dengan kaca Cair kemungkinan LEBIH berat saat digulir (sebelumnya sengaja dipaksa Buram). Kalau lag, pilih Buram / Mode Performa.
+- Belum dikompilasi/dites. Cadangan: v64, v63.
+
+## Tanya: bisa dibuat mode grafik Rendah / Sedang / Tinggi? (31 Des 2026)
+- Bisa. Yang berubah hanya tampilan dan beban; fitur tetap. Belum dikerjakan.
+- Rencana Rendah: kaca tanpa blur & tanpa efek Cair, sensor kilau mati, animasi sederhana, blur folder & Island mati.
+- Rencana Sedang: kaca Buram, blur ringan, animasi normal, sensor kilau mati.
+- Rencana Tinggi: kaca Cair penuh, sensor kilau, animasi penuh.
+- CC dan jam lock screen: tampilan tidak diubah (menunggu keputusan untuk mode Rendah).
+- FPS belum diukur untuk tiap mode.
+
+## Rencana mode Rendah (31 Des 2026) - menunggu persetujuan, belum dikerjakan
+1. Kaca polos tembus tanpa blur/Cair (Home, dock, folder, widget, Pustaka, menu, setelan, notifikasi); salinan wallpaper buram tidak dibuat.
+2. Blur belakang folder/menu dan belakang Island mati.
+3. Sensor kilau dan bayangan kaca mati.
+4. Animasi buka app/folder/buka kunci dipersingkat, tanpa blur.
+5. Cahaya hias yang bergerak terus (notifikasi, Island) dibuat diam.
+6. Mode Performa lama diganti pilihan Rendah/Sedang/Tinggi (yang dikerjakan dulu: Rendah). Setelan lama pengguna tidak ditimpa.
+Tidak diubah: semua fitur, CC, jam lock screen, ikon, wallpaper, tata letak.
+
+## Update v66 (Hoisly-gabungan-v66.zip), 31 Des 2026 - Grafik Rendah
+Disetujui pengguna; syarat: harus benar-benar terasa beda.
+- Menu baru: Setelan > Kaca & Buram > Kualitas grafik: Rendah / Normal. (Mode Performa = Grafik Rendah.)
+- Rendah: kaca polos tembus (tanpa buram/Cair), blur belakang folder/menu & Island mati, animasi 40% lebih singkat, cahaya notifikasi diam.
+- Sudah dari Mode Performa lama: parallax wallpaper mati, sensor kilau tidak jalan.
+- Tidak diubah: fitur, CC, jam lock screen, ikon, wallpaper.
+- Beda dari rencana: salinan wallpaper buram TETAP dibuat (masih dipakai jam & CC), jadi tidak ada penghematan memori dari situ. Blur transisi IslandSurface tidak diubah.
+- Belum dikompilasi/dites; FPS belum diukur. Cadangan: v65.
+- Berikutnya: Sedang dan Tinggi (belum dikerjakan).
+
+## Update v67 (Hoisly-gabungan-v67.zip), 31 Des 2026
+Keluhan: bagikan preset/tema, ikonnya belum ikut.
+- Sebab yang ketemu (dari baca kode): kalau pengirim memakai ikon bawaan (tanpa icon pack / tanpa ikon ganti manual), pilihan itu tidak tertulis di file, jadi icon pack lama penerima tetap dipakai. Juga berlaku saat menerapkan preset tersimpan.
+- Fix: LauncherSettings.kt (applyPreset).
+- Belum dikompilasi/dites. Cadangan: v66.
+- Temuan lain, belum diubah: pilihan "Hoisly White" / "Hoisly 2 Frosted" dibuang saat setelan dibaca ulang (LauncherSettings.kt, takeUnless "hoisly:"); teks layar preset menyebut tombol QR yang tidak ada di kode.
+- Perlu info: pengirim pakai icon pack apa, dan apa yang muncul di HP penerima.
+
+## Update v68 (Hoisly-gabungan-v68.zip), 31 Des 2026
+Keluhan: penerima tema tanpa APK icon pack, ikonnya hampir semua tidak ikut.
+- Temuan dari tema.hiosly pengguna: daftar icon pack 4.673 nama ikon, yang tersimpan di file hanya 690. WhatsApp, Instagram, YouTube, Chrome, dll. tidak ada.
+- Dugaan sebab (belum dibuktikan di HP): memori penuh saat ribuan ikon dimuat, gagalnya diam-diam.
+- Fix: ikon dibaca satu per satu tanpa cache, dicoba ulang bila gagal; muncul laporan "Ikon ikut: X dari Y"; ekspor digagalkan bila kurang dari 90% ikon yang ada bisa dibaca. ThemePackage.kt, BackupSettingsScreen.kt.
+- File tema lama TIDAK bisa diperbaiki: pembuat harus ekspor ulang di HP yang terpasang icon pack-nya.
+- Penerima tidak perlu APK icon pack, tapi tidak bisa mengedit ikon dari pack (sesuai keinginan).
+- Belum dikompilasi/dites. Cadangan: v67.

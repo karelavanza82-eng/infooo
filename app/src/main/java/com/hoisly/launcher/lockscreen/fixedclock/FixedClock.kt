@@ -109,7 +109,7 @@ fun FixedGlassClock(
     // The lock-screen clock has its own always-Liquid material; it must not follow the
     // Home/Control Center Frosted-vs-Liquid selector. The shared Glassmio-style relief
     // renderer below supplies the crisp raised silver bevel seen in the reference.
-    val style = globalStyle.copy(mode = GlassMode.Liquid, edge = false, refraction = 0f)
+    val style = globalStyle.copy(mode = GlassMode.Liquid, edge = false, refraction = 0f, flat = false)
     val liquid = resolveGlassMode(GlassMode.Liquid, Build.VERSION.SDK_INT, isLiquidGlassReady()) == GlassMode.Liquid
     // Plain white = the default look: polished SILVER. Any other tint is a colour the user picked: it dominates
     // the body, the silver stays faintly visible underneath, and the relief (blur, bevel, shadow) is untouched.

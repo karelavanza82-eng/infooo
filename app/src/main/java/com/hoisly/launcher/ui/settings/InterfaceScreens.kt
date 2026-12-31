@@ -125,6 +125,20 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
         item {
             GlassPreview(sampleApps(vm, 4), settings.glassStyle(tint, refraction), settings.blurEffect, wallpaper)
         }
+        item { SectionHeader("Grafik") }
+        item {
+            SettingsCard {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    RowTitle("Kualitas grafik")
+                    Spacer(Modifier.height(10.dp))
+                    SegmentedControl(
+                        options = listOf("Rendah", "Normal"),
+                        selectedIndex = if (settings.performanceMode) 0 else 1,
+                        onSelect = { index -> vm.settings.update { it.copy(performanceMode = index == 0) } },
+                    )
+                }
+            }
+        }
         item { SectionHeader(stringResource(R.string.glass_section_panels)) }
         item {
             SettingsCard {
@@ -132,7 +146,7 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                     // Performance mode keeps glass Frosted; Liquid is back once the mode is off.
                     SettingsRow(onClick = null) {
                         RowTitle(stringResource(R.string.glass_style), Modifier.weight(1f))
-                        RowValue("Frosted · dikunci Mode Performa")
+                        RowValue("Polos · Grafik Rendah")
                     }
                 } else if (liquidSupported) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {

@@ -83,6 +83,7 @@ object Tokens {
 
     val GlassTint = Color.White.copy(alpha = 0.12f)
     val GlassFallback = Color(0xB32D2D2A)
+    val GlassFlat = Color(0x80202024)
     val GlassStroke = Color.White.copy(alpha = 0.35f)
     /** Edge highlight of glass surfaces (and app icons): a top-lit vertical gradient of [GlassStroke]. */
     val GlassStrokeWidth = 1.dp

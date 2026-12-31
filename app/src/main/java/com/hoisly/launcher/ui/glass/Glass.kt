@@ -51,6 +51,8 @@ data class GlassStyle(
     val darkEdge: Float = 1f,
     /** Kaca tebal premium: kilap hanya di dua sudut, bias warna tipis (ikon mode Clear). */
     val jewel: Boolean = false,
+    /** Grafik Rendah: isian polos tembus, tanpa gambar buram dan tanpa lensa Cair. */
+    val flat: Boolean = false,
 )
 
 val LocalGlassStyle = compositionLocalOf { GlassStyle() }
@@ -62,9 +64,11 @@ fun SettingsState.glassStyle(tintAlpha: Float = glassTint, refraction: Float = g
         edge = glassEdge,
         mode = effectiveGlassMode,
         refraction = refraction,
-        blurStrength = glassBlurStrength,
+        blurStrength = if (blurEffect) glassBlurStrength else 0f,
         edgeStrength = glassEdgeStrength,
         darkEdge = glassDarkEdge,
+        flat = performanceMode,
+        fallback = if (performanceMode) Tokens.GlassFlat else Tokens.GlassFallback,
     )
 
 /** Glass is always Frosted in Performance mode, whatever [SettingsState.glassMode] holds. */

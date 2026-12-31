@@ -101,9 +101,9 @@ object AppMotion {
 
     /** Real duration of the open / close animation: the style's base time scaled by the speed slider. */
     fun openMs(style: Int, speedPercent: Int): Int =
-        if (style == 1) flagshipMs(speedPercent) else SignatureMotion.durationMs(openBaseMs(style), speedPercent)
+        ((if (style == 1) flagshipMs(speedPercent) else SignatureMotion.durationMs(openBaseMs(style), speedPercent)) * com.hoisly.launcher.ui.theme.Motion.performanceFactor).toInt()
     fun closeMs(style: Int, speedPercent: Int): Int =
-        if (style == 2) flagshipMs(speedPercent) else SignatureMotion.durationMs(closeBaseMs(style), speedPercent)
+        ((if (style == 2) flagshipMs(speedPercent) else SignatureMotion.durationMs(closeBaseMs(style), speedPercent)) * com.hoisly.launcher.ui.theme.Motion.performanceFactor).toInt()
 
     /**
      * Flagship punya skala sendiri: slider 50 % (bawaan) = 3000 ms, sama dengan video (HTML Kecepatan 0,2);

@@ -88,8 +88,8 @@ fun GlassScreen(content: @Composable () -> Unit) {
     val source = rememberGlassSource()
     CompositionLocalProvider(
         LocalPalette provides glassPalette(),
-        LocalGlassSource provides source,
-        LocalGlassStyle provides settings.glassStyle(),
+        LocalGlassSource provides source.takeIf { settings.blurEffect },
+        LocalGlassStyle provides settings.glassStyle().copy(fallback = Color(0xE6FFFFFF)),
     ) {
         Box(Modifier.fillMaxSize().background(Color(0xFFF2F2F7))) {
             androidx.compose.runtime.CompositionLocalProvider(

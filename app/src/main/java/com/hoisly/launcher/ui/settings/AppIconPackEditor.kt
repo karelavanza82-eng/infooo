@@ -58,7 +58,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import android.widget.Toast
 import com.hoisly.launcher.data.AppInfo
-import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.glass.glass
@@ -93,7 +92,7 @@ fun AppIconPackEditor(app: AppInfo, onReset: (() -> Unit)?, onDismiss: () -> Uni
     val back: () -> Unit = { if (chosen != null) { chosen = null } else { onDismiss() } }
 
     Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        CompositionLocalProvider(LocalGlassStyle provides style.copy(mode = GlassMode.Liquid)) {
+        CompositionLocalProvider(LocalGlassStyle provides style) {
             Box(Modifier.fillMaxSize().background(Color(0xFFF2F2F7))) {
                 val pack = chosen
                 if (pack == null) {

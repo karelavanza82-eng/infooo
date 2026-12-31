@@ -46,7 +46,6 @@ import com.hoisly.launcher.data.WidgetKind
 import com.hoisly.launcher.data.WidgetSize
 import com.hoisly.launcher.data.WidgetVisualStyle
 import com.hoisly.launcher.ui.glass.glass
-import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.shape.ContinuousRoundedShape
 import com.hoisly.launcher.ui.shape.shapeBorder
@@ -100,13 +99,17 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
     val wallpaperTint = rememberWallpaperTint()
     val widgetGlass = when (entry.visualStyle) {
         WidgetVisualStyle.LiquidGlass, WidgetVisualStyle.LiquidDark, WidgetVisualStyle.LiquidLight -> currentGlass.copy(
-            mode = GlassMode.Liquid,
             tintAlpha = 0.018f,
             fallback = Color.White.copy(alpha = 0.035f),
         )
         // Auto is the classic Hiosly FROSTED blur (never the Liquid lens - that is what "Liquid Glass" is for).
-        WidgetVisualStyle.Auto, WidgetVisualStyle.FrostedDark, WidgetVisualStyle.FrostedLight -> currentGlass.copy(mode = GlassMode.Frosted)
+        WidgetVisualStyle.Auto, WidgetVisualStyle.FrostedDark, WidgetVisualStyle.FrostedLight -> currentGlass
         else -> currentGlass
+    }.let { glass ->
+        // Grafik Rendah: widget bergaya terang tetap punya dasar terang supaya teks gelapnya terbaca.
+        val light = entry.visualStyle == WidgetVisualStyle.Light || entry.visualStyle == WidgetVisualStyle.FrostedLight ||
+            entry.visualStyle == WidgetVisualStyle.LiquidLight
+        if (glass.flat) glass.copy(fallback = if (light) Color(0xB3F2F2F4) else com.hoisly.launcher.ui.theme.Tokens.GlassFlat) else glass
     }
     val hasMedia = entry.kind.supportsMediaBackground && entry.photo != null
     WidgetColors.load(LocalContext.current)

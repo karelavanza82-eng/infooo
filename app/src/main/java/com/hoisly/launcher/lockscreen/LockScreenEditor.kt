@@ -37,7 +37,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -536,7 +535,7 @@ internal fun LockDepthTile(enabled: Boolean, busy: Boolean, failed: Boolean, err
 @Composable
 internal fun LockGlassStyle(content: @Composable () -> Unit) {
     val style = LocalGlassStyle.current
-    CompositionLocalProvider(LocalGlassStyle provides style.copy(mode = GlassMode.Liquid, edge = true), content = content)
+    CompositionLocalProvider(LocalGlassStyle provides style, content = content)
 }
 
 /** The frosted Hoisly glass pane of an editor tile. Use inside [LockGlassStyle]. */

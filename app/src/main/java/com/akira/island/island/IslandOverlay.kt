@@ -1039,7 +1039,7 @@ private fun AnimatedVisibilityScope.liquidFlow(key: String, frames: Transition<F
     val fade = transition.animateFloat({ fadeSpec(s) }, label = "fade") { if (it == EnterExitState.Visible) 1f else 0f }
     DisposableEffect(key) { onDispose { widths.remove(key) } }
     val zoom = !s.reduceEffects
-    val blurDp = if (s.reduceEffects || !s.fxBlur) 0f else 6f
+    val blurDp = if (s.reduceEffects || !s.fxBlur || com.hoisly.launcher.ui.theme.Motion.isPerformance) 0f else 6f
     return Modifier.layout { measurable, constraints ->
         val content = measurable.measure(constraints)
         widths[key] = content.width

@@ -135,7 +135,7 @@ internal class GlassNode(
             source.sharp == null -> GlassStats.noSharp++
             frame.outline == null -> GlassStats.noOutline++
         }
-        if (style.mode == GlassMode.Liquid && source?.sharp != null && Build.VERSION.SDK_INT >= LIQUID_GLASS_MIN_SDK) {
+        if (!style.flat && style.mode == GlassMode.Liquid && source?.sharp != null && Build.VERSION.SDK_INT >= LIQUID_GLASS_MIN_SDK) {
             // A pressed button grows and follows the finger, content included; the hit area stays put.
             if (press.measure(size.width, size.height, LiquidGlassTokens.PressGrow.toPx(), LiquidGlassTokens.DragStretch.toPx())) {
                 withTransform({
@@ -162,7 +162,11 @@ internal class GlassNode(
             tint.copy(alpha = (tint.alpha * globalScale).coerceIn(0f, 1f))
         } else Color.White.copy(alpha = style.tintAlpha)
         with(frosted) {
-            drawBody(path, source, color, windowPos, style.fallback)
+            if (style.flat) {
+                drawPath(path, style.fallback)
+                // Warna khusus (tombol aktif, warna folder / widget) tetap terlihat di atas isian polos.
+                if (tint.isSpecified) drawPath(path, color)
+            } else drawBody(path, source, color, windowPos, style.fallback)
             if (style.edge && stroke.alpha > 0f) drawEdge(path, style.edgeStrength, style.darkEdge)
         }
         drawContent()

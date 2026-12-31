@@ -393,7 +393,7 @@ object UnlockMotion {
 
     /** Plays the lock half on [progress]; 0 -> 1. */
     suspend fun playLock(progress: Animatable<Float, AnimationVector1D>, springPercent: Int) {
-        val ms = (LOCK_MS * springFactor(springPercent) / SPRING_BASE_FACTOR).roundToInt().coerceAtLeast(1)
+        val ms = (LOCK_MS * springFactor(springPercent) * com.hoisly.launcher.ui.theme.Motion.performanceFactor / SPRING_BASE_FACTOR).roundToInt().coerceAtLeast(1)
         val ease: androidx.compose.animation.core.Easing = LockEase
         progress.snapTo(0f)
         progress.animateTo(1f, tween(ms, easing = ease))
@@ -401,7 +401,7 @@ object UnlockMotion {
 
     /** Plays the Home half on [progress]: a LINEAR 0 -> 1 over [HOME_TOTAL_S]; each element shapes its own motion from it. */
     suspend fun playHome(progress: Animatable<Float, AnimationVector1D>, springPercent: Int) {
-        val totalNs = HOME_TOTAL_S * 1_000_000_000f * springFactor(springPercent) / SPRING_BASE_FACTOR
+        val totalNs = HOME_TOTAL_S * 1_000_000_000f * springFactor(springPercent) * com.hoisly.launcher.ui.theme.Motion.performanceFactor / SPRING_BASE_FACTOR
         progress.snapTo(0f)
         // Own clock instead of tween(): a tween follows wall time, so when the first frames are slow (Home was
         // just resumed, layers and blur are created) the animation JUMPS ahead and the start looks stuck, then

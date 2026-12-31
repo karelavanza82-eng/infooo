@@ -78,7 +78,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
 import com.hoisly.launcher.data.AppInfo
 import com.hoisly.launcher.settings.LocalSettingsState
-import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.glass.glass
@@ -178,7 +177,7 @@ internal fun IconPackPicker(
     val style = LocalGlassStyle.current
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        CompositionLocalProvider(LocalGlassStyle provides style.copy(mode = GlassMode.Liquid)) {
+        CompositionLocalProvider(LocalGlassStyle provides style) {
             // Only a light dim: the wallpaper and the glass cards carry the look.
             Box(Modifier.fillMaxSize().background(Color(0xFFF2F2F7))) {
                 LazyColumn(

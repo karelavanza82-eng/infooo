@@ -2,7 +2,10 @@ package com.hoisly.launcher.data
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
 import android.net.Uri
 import android.util.Xml
 import com.hoisly.launcher.settings.LauncherSettings
@@ -36,6 +39,10 @@ object ThemePackage {
     // Hanya nama-nama ini yang boleh keluar dari zip (file tema datang dari internet).
     private val ALLOWED = Regex("""theme\.json|(widgets|icons|extras|pack)/(?!\.)[A-Za-z0-9._-]+""")
 
+    /** Ringkasan ikon dari ekspor terakhir, ditampilkan ke pembuat tema. */
+    @Volatile var lastIconReport: String? = null
+        private set
+
     fun packDir(context: Context, id: String): File =
         File(context.filesDir, "theme_packs/" + id.removePrefix(PACK_PREFIX).replace(Regex("[^A-Za-z0-9-]"), ""))
 
@@ -44,6 +51,7 @@ object ThemePackage {
     }.getOrDefault(false)
 
     fun export(context: Context, uri: Uri): Boolean = runCatching {
+        lastIconReport = null
         val settings = LauncherSettings.get(context)
         val work = File(context.cacheDir, "theme_export").apply { deleteRecursively(); mkdirs() }
         try {
@@ -140,6 +148,29 @@ object ThemePackage {
         }
     }
 
+    /**
+     * Ikon berupa gambar dibaca langsung (tanpa cache Drawable, yang menumpuk ribuan gambar di memori) lalu
+     * dilepas lagi. Ikon berupa XML (vektor / adaptif) digambar lewat Drawable.
+     */
+    private fun drawIcon(source: Context, id: Int, canvas: Canvas) {
+        val res = source.resources
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true; inScaled = false }
+        BitmapFactory.decodeResource(res, id, options)
+        if (options.outWidth > 0) {
+            var sample = 1
+            while (options.outWidth / (sample * 2) >= ICON_PX) sample *= 2
+            options.inJustDecodeBounds = false
+            options.inSampleSize = sample
+            val image = checkNotNull(BitmapFactory.decodeResource(res, id, options))
+            canvas.drawBitmap(image, null, Rect(0, 0, ICON_PX, ICON_PX), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+            image.recycle()
+        } else {
+            val drawable = checkNotNull(res.getDrawable(id, source.theme))
+            drawable.setBounds(0, 0, ICON_PX, ICON_PX)
+            drawable.draw(canvas)
+        }
+    }
+
     /** Salin SELURUH ikon pack (bukan hanya aplikasi di HP ini) beserta pemetaan appfilter-nya. */
     private fun bundlePack(context: Context, pack: String, out: File) {
         out.mkdirs()
@@ -173,24 +204,28 @@ object ThemePackage {
             }
         }
         var saved = 0
+        var found = 0
+        val res = source.resources
         val bitmap = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         for (name in names) {
             if (!name.matches(Regex("[A-Za-z0-9_]+"))) continue
-            runCatching {
-                val res = source.resources
-                val id = res.getIdentifier(name, "drawable", pack).takeIf { it != 0 } ?: res.getIdentifier(name, "mipmap", pack)
-                if (id == 0) return@runCatching
-                val drawable = res.getDrawable(id, source.theme)
+            val id = res.getIdentifier(name, "drawable", pack).takeIf { it != 0 } ?: res.getIdentifier(name, "mipmap", pack)
+            if (id == 0) continue
+            found++
+            fun attempt() = runCatching {
                 bitmap.eraseColor(0)
-                drawable.setBounds(0, 0, ICON_PX, ICON_PX)
-                drawable.draw(canvas)
-                File(out, "$name.webp").outputStream().use { bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, 92, it) }
-                saved++
-            }
+                drawIcon(source, id, canvas)
+                File(out, "$name.webp").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, 92, it)) }
+            }.isSuccess
+            // Gagal biasanya karena memori penuh: bersihkan dulu lalu coba sekali lagi.
+            val ok = attempt() || run { System.gc(); attempt() }
+            if (ok) saved++ else File(out, "$name.webp").delete()
         }
         bitmap.recycle()
-        check(saved > 0) { "Ikon pack tidak bisa dibaca" }
+        lastIconReport = "Ikon ikut: $saved dari ${names.size}"
+        // Jangan diam-diam membuat tema yang ikonnya bolong-bolong.
+        check(saved > 0 && saved >= found * 9 / 10) { "Ikon pack hanya terbaca $saved dari $found" }
         File(out, "map.json").writeText(JSONObject().put("c", byComponent).put("p", byPackage).toString())
     }
 }

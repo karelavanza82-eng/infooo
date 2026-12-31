@@ -48,7 +48,7 @@ fun BackupSettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         if (uri != null) scope.launch {
             Toast.makeText(context, "Membuat tema, tunggu sebentar…", Toast.LENGTH_LONG).show()
             val ok = withContext(Dispatchers.IO) { ThemePackage.export(context, uri) }
-            Toast.makeText(context, if (ok) "Tema tersimpan" else "Gagal membuat tema", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, listOfNotNull(if (ok) "Tema tersimpan" else "Gagal membuat tema", ThemePackage.lastIconReport).joinToString(". "), Toast.LENGTH_LONG).show()
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> pendingRestore = uri }

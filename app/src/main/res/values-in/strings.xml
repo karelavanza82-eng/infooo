@@ -482,7 +482,7 @@
     <string name="manage_widgets_empty">Belum ada widget yang terpasang di layar utama.</string>
     <string name="manage_widget_remove">Hapus widget</string>
     <string name="edit_remove_empty_pages">Hapus Halaman Kosong</string>
-    <string name="edit_performance_mode">Mode Performa</string>
+    <string name="edit_performance_mode">Grafik Rendah</string>
     <string name="unlock_animation_title">Buka Kunci Spring iOS Hoisly</string>
     <string name="widget_sun">Matahari</string>
     <string name="widget_sun_description">Hitung mundur langsung ke matahari terbit atau terbenam, dengan jalur matahari hari ini.</string>

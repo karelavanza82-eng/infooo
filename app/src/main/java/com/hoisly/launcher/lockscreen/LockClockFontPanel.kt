@@ -17,7 +17,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import com.hoisly.launcher.ui.glass.GlassMode
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -132,7 +131,7 @@ internal fun LockClockFontColorPanel(
     fun close() { WidgetColors.save(context, colorId); onClose() }
     // Liquid glass Hoisly; kadar blur tetap mengikuti setelan Hoisly.
     val glassStyle = LocalGlassStyle.current
-    CompositionLocalProvider(LocalGlassStyle provides glassStyle.copy(mode = GlassMode.Liquid)) {
+    CompositionLocalProvider(LocalGlassStyle provides glassStyle) {
     Box(
         Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { close() } },
         contentAlignment = Alignment.BottomCenter,

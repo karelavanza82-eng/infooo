@@ -36,7 +36,10 @@ object Motion {
     private fun damp(ratio: Float): Float = if (performance) 1f else ratio
 
     private val durationMultiplier: Float
-        get() = 2.5f - (speedPercent / 100f * 2.15f)
+        get() = (2.5f - (speedPercent / 100f * 2.15f)) * performanceFactor
+
+    /** Grafik Rendah: semua gerakan selesai lebih cepat. */
+    val performanceFactor: Float get() = if (performance) 0.6f else 1f
 
     private fun scaledDuration(baseMs: Int): Int = (baseMs * durationMultiplier).toInt().coerceAtLeast(1)
 

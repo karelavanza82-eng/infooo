@@ -102,8 +102,8 @@ fun AppIconImage(
             // Mode Clear: Liquid Glass Hoisly tanpa blur, tepi berkilap dan pembiasan kuat (seperti iOS).
             clear -> glassStyle.copy(mode = GlassMode.Liquid, blurStrength = 0f, tintAlpha = 0.05f, edge = true, jewel = true,
                 edgeStrength = CLEAR_EDGE_STRENGTH, darkEdge = 0f, shadow = false, refraction = CLEAR_REFRACTION)
-            liquid -> glassStyle.copy(mode = GlassMode.Liquid, refraction = minOf(glassStyle.refraction, ICON_TILE_REFRACTION))
-            frosted -> glassStyle.copy(mode = GlassMode.Frosted, edge = true)
+            liquid -> glassStyle.copy(refraction = minOf(glassStyle.refraction, ICON_TILE_REFRACTION))
+            frosted -> glassStyle
             else -> glassStyle
         },
     ) {

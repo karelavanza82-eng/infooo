@@ -380,6 +380,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
                 // Tiles never mix in the sharp picture, so icons and labels behind them cannot show through.
                 blurStrength = 1f,
                 fallback = Color(0x59FFFFFF),
+                flat = false,
             ),
             LocalTileSizes provides tileSizes,
             LocalSwipeZones provides swipeZones,
