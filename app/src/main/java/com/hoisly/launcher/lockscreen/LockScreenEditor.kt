@@ -232,7 +232,7 @@ internal fun LockEditOverlay(
                     val handle = Rect(corner.x - hitBefore, corner.y - hitBefore, corner.x + hitAfter, corner.y + hitAfter)
                     val filledNow = if (cancellable) LockWidgetSlotsPrefs.state.value.size else 0
                     // "+ Add Widgets" wins over the clock and its resize handle, which can overlap it.
-                    val addBox = if (cancellable) slotsNow.getOrNull(filledNow) else null
+                    val addBox = if (!cancellable) null else LockAddBox.rect.takeUnless { it.isEmpty } ?: slotsNow.getOrNull(filledNow)
                     if (addBox != null && addBox.contains(down.position)) {
                         if (waitForUpOrCancellation() != null) slotTap(filledNow)
                         return@awaitEachGesture

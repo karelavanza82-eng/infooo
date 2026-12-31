@@ -138,7 +138,6 @@ open class ShadeService : AccessibilityService(), TileHost {
                     statusBarRevealed = false
                     runCatching { com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false) }
                 }
-                if (i.action == Intent.ACTION_USER_PRESENT) mainHandler.postDelayed({ CcProjection.ensure(this@ShadeService) }, 250L)
                 if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) {
                     // Waking up: wallpaper reads can fail for a moment on some ROMs, which left the shade's blur / liquid glass reset
                     // or missing until the process restarted. Prepare it again (cheap when it is already there), a few tries, growing wait.
@@ -168,8 +167,6 @@ open class ShadeService : AccessibilityService(), TileHost {
         A11yKeeper.ensure(this)
         running = this
         // Tunggu Shizuku tersambung. Tidak perlu bila blur live sistem aktif.
-        CcProjection.watch(this)
-        mainHandler.postDelayed({ CcProjection.ensure(this@ShadeService) }, 1500L)
         scope.launch { PowerAssist.apply(this@ShadeService) }
         assistive = AssistiveTouch(this).also { it.start() }
         com.hoisly.launcher.ui.icon.LabelColor.load(this)
@@ -275,7 +272,6 @@ open class ShadeService : AccessibilityService(), TileHost {
         }
         val pkg = event?.packageName?.toString() ?: return
         // Activity izin capture yang transparan bukan pergantian aplikasi.
-        if (event.className?.toString() == CcProjectionActivity::class.java.name) return
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != "com.android.systemui" && !isForeignImePackage(pkg)) {
             if (!(pkg == packageName && switcherState.shown)) {
                 if (topPkg != pkg) {
@@ -408,7 +404,6 @@ open class ShadeService : AccessibilityService(), TileHost {
         try { wm.removeCrossWindowBlurEnabledListener(blurListener) } catch (_: Throwable) {}
         try { wm.removeView(ccSwipe) } catch (_: Exception) {}
         runCatching { getSystemService(android.hardware.display.DisplayManager::class.java)?.unregisterDisplayListener(rotationListener) }
-        CcProjection.stopSession()
         running = null
         com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(false)
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
@@ -531,10 +526,8 @@ open class ShadeService : AccessibilityService(), TileHost {
         val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         shadeParams.flags = if (shown) shadeParams.flags and f.inv() else shadeParams.flags or f
         shadeTouchable = shown
-        if (!shown) { shadeParams.blurBehindRadius = 0; ShadeBackdrop.stopLive(); ShadeBackdrop.clear(); CcOneShot.end(); CcProjection.ensure(this) }
+        if (!shown) { shadeParams.blurBehindRadius = 0; ShadeBackdrop.stopLive(); ShadeBackdrop.clear();  }
         else {
-            // Kalau panel bawaan HP sedang ditutupi, jangan difoto: pakai wallpaper.
-            if (!controller.systemCover.value) CcOneShot.beginIfIdle(this, ControlCenterPreferences.state.value.blurIntensity)
             scope.launch { ShadeBackdrop.cacheWallpaperBase(this@ShadeService); ShadeBackdrop.prepareProvisional(this@ShadeService) }
         }
         shadeRoot.visibility = if (shown) View.VISIBLE else View.GONE
@@ -584,7 +577,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         // screenshot, jadi tidak ada delay. Kalau dimatikan HP, ShadePanel jatuh ke gambar blur CPU yang lama.
         val prefs = ControlCenterPreferences.state.value
         // Blur live sistem dimatikan: aplikasi asli tidak bisa dikecilkan, jadi latar selalu berupa gambar.
-        val gap = LIVE_SYSTEM_BLUR && blurEnabled && prefs.backgroundMode != 0 && CcProjection.zeroDelay(this)
+        val gap = false // latar Control Center selalu wallpaper
         if (ShadeBackdrop.windowBlur.value != gap) ShadeBackdrop.windowBlur.value = gap
         val target = if (gap) {
             val steps = expansion.coerceIn(0f, 1f) * 48
@@ -736,7 +729,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         )
         handle.setOnTouchListener { v, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; handleDrag.down(e); startOneShot() }
+                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; handleDrag.down(e) }
                 MotionEvent.ACTION_MOVE -> handleDrag.move(e)
                 MotionEvent.ACTION_CANCEL -> handleDrag.up(e, canceled = true)
                 MotionEvent.ACTION_UP -> if (!handleDrag.up(e)) {
@@ -820,7 +813,6 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (!prefs.controlCenterEnabled || !prefs.handleEnabled || stripsDisabledInLandscape()) return
         val gated = landscapeGated()
         if (gated && !statusBarRevealed) return
-        startOneShot()
         tiles.refresh()
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         // Landscape has two stages (1 = status bar only, 2 = the Control Center itself): go straight to 2.
@@ -830,10 +822,6 @@ open class ShadeService : AccessibilityService(), TileHost {
             statusBarRevealed = false
             com.hoisly.launcher.statusbar.StatusBarStore.setLandscapeGestureActive(true)
         }
-    }
-
-    private fun startOneShot() {
-        if (controller.expansion.value < 0.02f) CcOneShot.begin(this, ControlCenterPreferences.state.value.blurIntensity)
     }
 
     /** The touch box straddles the bottom edge of the status bar, so the line sits right under the icons. */
@@ -1652,9 +1640,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             } else if (canceled && !ignored && cutAtBezel(downY, e.rawY)) {
                 controller.open(maxStage())
             } else if (canceled) {
-                CcOneShot.end()
             } else {
-                CcOneShot.end() // bukan tarikan: buang gambarnya
                 val moved = kotlin.math.hypot(e.rawX - downX, e.rawY - downY)
                 if (!ignored && moved <= slop && pointInsideHandle(downX, downY)) onHandleTap()
                 else replayIntoApp(downX, downY, e.rawX, e.rawY, e.eventTime - e.downTime)
@@ -1675,8 +1661,6 @@ open class ShadeService : AccessibilityService(), TileHost {
                     claimed = false; ignored = false
                     tracker?.recycle()
                     tracker = VelocityTracker.obtain().also { it.addMovement(e) }
-                    // Ambil gambar begitu jari menyentuh, jadi sudah siap saat usapan mulai.
-                    startOneShot()
                 }
                 MotionEvent.ACTION_MOVE -> {
                     tracker?.addMovement(e)
@@ -1810,7 +1794,8 @@ open class ShadeService : AccessibilityService(), TileHost {
             } catch (_: Throwable) { false }
             // Safety net: the strips must never stay untouchable if the callback does not arrive.
             mainHandler.postDelayed(replayDone, if (ok) duration + 800L else 0L)
-        }, 6L)
+        // Beri waktu sistem menerapkan FLAG_NOT_TOUCHABLE; kalau terlalu cepat, ketukan kena area swipe lagi.
+        }, 90L)
     }
 
     // endregion
@@ -1854,7 +1839,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     fun assistiveControlCenter() {
         ControlCenterPreferences.init(this)
         tiles.refresh()
-        if (controller.expansion.value < 0.01f) startOneShot()
+        
         // Sama seperti ketukan strip: landscape langsung ke tahap penuh.
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         controller.open(if (landscape) 2f else 1f)
@@ -1881,7 +1866,7 @@ open class ShadeService : AccessibilityService(), TileHost {
     fun openShade() {
         if (!ControlCenterPreferences.state.value.controlCenterEnabled) return
         tiles.refresh()
-        if (controller.expansion.value < 0.01f) startOneShot()
+        
         controller.open(1f)
     }
 

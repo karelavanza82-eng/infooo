@@ -258,6 +258,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
             com.hoisly.launcher.lockscreen.HoislyLockGuard.bounce(this)
         }
         applyStatusBarVisibility(hidden = vm.editMode.value)
+        if (!com.hoisly.launcher.lockscreen.HoislyLockGuard.engaged) com.hoisly.launcher.data.ThemeApps.showMissing(this)
         // Android 12: the language was changed in settings while the home screen was paused.
         if (AppLanguage.isStale(this)) {
             recreate()
@@ -301,6 +302,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
     private var snapshotJob: Job? = null
 
     override fun onPause() {
+        com.hoisly.launcher.data.ThemeApps.dismiss()
         snapshotJob?.cancel()
         super.onPause()
     }

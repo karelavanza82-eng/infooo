@@ -9,14 +9,14 @@ import android.view.WindowManager
 import java.io.File
 import kotlin.math.max
 
-/** Latar Control Center pilihan pengguna, dipakai saat "Mode tanpa jeda" mati. */
+/** Latar Control Center pilihan pengguna, menggantikan wallpaper HP. */
 object CcCustomBackground {
     private fun file(context: Context) = File(context.filesDir, "cc_custom_bg.jpg")
 
     fun exists(context: Context): Boolean = file(context).exists()
 
     /** Berubah tiap gambar diganti; 0 = tidak ada atau tidak dipakai. */
-    fun version(context: Context): Long = if (CcProjection.zeroDelay(context)) 0L else file(context).lastModified()
+    fun version(context: Context): Long = file(context).lastModified()
 
     fun load(context: Context): Bitmap? = BitmapFactory.decodeFile(file(context).path)
 

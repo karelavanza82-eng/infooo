@@ -3,6 +3,9 @@ package com.hoisly.launcher.data
 import com.hoisly.launcher.controlcenter.CcCustom
 import com.hoisly.launcher.controlcenter.TileLayoutStore
 import com.hoisly.launcher.lockscreen.CustomClockFont
+import com.hoisly.launcher.lockscreen.ClockGlassParams
+import com.hoisly.launcher.lockscreen.LockShortcutEdit
+import com.hoisly.launcher.lockscreen.LockWidgetSlotsPrefs
 import android.content.Context
 import com.hoisly.launcher.controlcenter.ControlCenterPreferences
 import com.hoisly.launcher.lockscreen.LockScreenOwnWallpaper
@@ -28,11 +31,14 @@ internal object PresetExtras {
         "hoisly_control_center", "tiles_ios", "cc_custom", "bold_clock_widget", "digital_clock_widget",
         "hoisly_iscreen_widgets", "hoisly_custom_badges",
         "hoisly_label_color", // warna teks Hoisly (otomatis / putih / hitam)
+        // Widget lock screen, pintasan, efek 3D, geometri + kaca jam.
+        "hoisly1_widget_slots", "hoisly_widgets", "lock_shortcut_edit", "lock3d",
+        "hoisly_clock_geometry", "hoisly_clock_glass_v6",
     )
     private val FILES = listOf(
         "lockscreen_own_wallpaper.jpg", "lock_subject_layer.png", "lock_subject_layer.key",
         "notification_center_wallpaper.jpg", "notification_center_subject.png",
-        "lock_custom_font",
+        "lock_custom_font", "cc_custom_bg.jpg",
     )
 
     fun save(context: Context, dir: File, prefNames: List<String> = PREFS, fileNames: List<String> = FILES) {
@@ -94,7 +100,7 @@ internal object PresetExtras {
             if (from.isFile) {
                 from.copyTo(to, overwrite = true)
                 to.setLastModified(System.currentTimeMillis())
-            } else if (!keepMissing && name != "lock_custom_font") to.delete() // font impor jangan hilang karena preset lama
+            } else if (!keepMissing && name != "lock_custom_font" && name != "cc_custom_bg.jpg") to.delete() // font impor jangan hilang karena preset lama
         }
         // A new stamp, so the Notification Center does not keep showing its cached picture.
         val nc = context.getSharedPreferences("hoisly_notification_center", Context.MODE_PRIVATE)
@@ -111,6 +117,9 @@ internal object PresetExtras {
         LabelColor.load(context)
         WidgetColors.reload(context)
         LockScreenPreferences.reload(context)
+        LockWidgetSlotsPrefs.reload(context)
+        LockShortcutEdit.load(context)
+        ClockGlassParams.reload(context)
         NotificationCenterPreferences.reload(context)
         StatusBarStore.reload(context)
         ControlCenterPreferences.reload(context)

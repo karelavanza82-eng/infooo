@@ -475,3 +475,67 @@ Keluhan: 50 warna kurang lengkap; tanya berapa yang paling lengkap.
 - Jawaban: tidak ada batas pasti; dipakai 125 (24 warna dasar x 5 tingkat + 5 abu-abu).
 - Menu Customize ikon > Tinted sekarang 125 warna, 5 per baris (satu baris = satu warna dasar). Preview: preview-125-warna-ikon.png (simulasi).
 - Belum dikompilasi/dites. Cadangan: v73.
+
+## Update v75 (Hoisly-gabungan-v75.zip), 31 Des 2026
+Pertanyaan: isi preset apa saja, apakah depth effect ikut. Permintaan: ikon yang ketindihan area swipe tidak bisa dipencet.
+
+Isi preset (dari baca kode):
+- Home: layout ikon, widget, dock, halaman; warna widget; foto widget; ikon custom; warna teks; badge custom; widget iScreen.
+- Setelan launcher: icon pack, kaca/blur, animasi, dock, folder, Dynamic Island.
+- Wallpaper Home (wallpaper bergerak tidak ikut).
+- Lock screen: setelan jam, font impor, wallpaper sendiri, DEPTH EFFECT (on/off per Hoisly 1/2/3 + gambar potongan subjek).
+- Notification Center + gambarnya, status bar, Control Center + tata letak tile.
+- Tidak ikut: PIN, izin, keyboard.
+- File tema (untuk dibagikan): tanpa status bar, Control Center, dan widget aplikasi Android.
+- Celah: slot widget lock screen (hoisly1_widget_slots, hoisly_widgets) dan posisi pintasan (lock_shortcut_edit) tidak ada di daftar simpan preset/tema. Preset lokal juga tidak menyimpan geometri dan kaca jam. BELUM diperbaiki.
+
+Perbaikan ketukan:
+- ShadeService.kt: jeda penerusan ketukan 6 ms -> 90 ms.
+- Belum dikompilasi/dites. Kalau masih gagal: kecilkan "Tinggi area swipe" (sekarang 82 dp) ke sekitar 30 dp. Cadangan: v74.
+
+## Update v76 (Hoisly-gabungan-v76.zip), 31 Des 2026
+Permintaan: tambahkan data lock screen yang belum ikut preset. Tanya arti jeda 6 -> 90 ms.
+- Preset lokal sekarang juga menyimpan: slot widget lock screen, posisi widget, pintasan senter/kamera (ikon dan sembunyi), efek 3D wallpaper, geometri dan kaca jam.
+- File tema: ditambah slot widget, posisi widget, pintasan, efek 3D.
+- Preset/tema lama harus DISIMPAN ULANG supaya data ini ikut.
+- 90 ms = jeda sebelum ketukan diteruskan ke ikon di bawah area swipe; bukan membuat lebih responsif, hanya supaya ketukannya sampai.
+- Belum dikompilasi/dites. Cadangan: v75.
+
+## Tanya jawab, 31 Des 2026: tema berisi aplikasi yang tidak dimiliki penerima
+- Dari baca kode (LayoutModel.kt, reconcile): ikon aplikasi yang tidak terpasang dibuang dari layout; folder tinggal 1 aplikasi dibubarkan; aplikasi penerima yang tidak ada di tema ditambahkan di halaman terakhir.
+- Tema tidak membawa APK dan tidak memberi daftar aplikasi yang kurang.
+- Usul (belum dikerjakan): tampilkan ikon abu-abu/daftar "aplikasi belum terpasang" dengan tombol Play Store.
+- Kode tidak diubah.
+
+## Update v77 (Hoisly-gabungan-v77.zip), 31 Des 2026
+Permintaan: atasi nama paket aplikasi bawaan yang beda antar merek; daftar aplikasi yang kurang + Play Store.
+- File baru data/ThemeApps.kt. Tema menyimpan nama dan jenis tiap aplikasi; saat dipasang, kamera/telepon/pesan/galeri/jam/kalkulator/catatan/email/maps/kalender/browser ditukar ke bawaan HP penerima.
+- Aplikasi lain yang belum ada: muncul daftar di Home dengan tautan Play Store (tombol Nanti / Selesai).
+- Tema lama tetap dicoba dicocokkan (tanpa nama aplikasi, tampil nama paket).
+- Posisi ikon aplikasi yang belum ada TIDAK disimpan: setelah dipasang, ikonnya masuk halaman terakhir.
+- Hanya untuk file tema, bukan preset lokal. Belum dikompilasi/dites. Cadangan: v76.
+
+## Tanya jawab, 31 Des 2026: perlu buat tema baru?
+- Ya, ekspor ulang dari APK v77 supaya data lock screen (v76) dan nama/jenis aplikasi (v77) ikut. Penerima juga perlu APK v77.
+- Tema lama tetap bisa dipasang; pencocokan aplikasi bawaan hanya berdasarkan nama paket yang dikenal.
+
+## Update v78 (Hoisly-gabungan-v78.zip), 31 Des 2026
+Permintaan: hapus "Mode tanpa jeda"; Control Center hanya pakai wallpaper, pengguna tetap bisa ganti wallpaper CC. Ada bug lain tapi belum ingat.
+- Saklar dan seluruh jalur tangkap layar Control Center dihapus (CcProjection.kt dihapus, CcOneShot tinggal fungsi buram).
+- "Wallpaper sendiri" tetap ada; ganti gambar = matikan lalu nyalakan. Gambar CC ikut preset lokal.
+- Notification Center, Recent Apps, dan animasi buka aplikasi masih memakai screenshot aksesibilitas (tidak diubah).
+- Belum dikompilasi/dites. Cadangan: v77.
+
+Daftar cek bug: ketuk ikon di bawah area swipe; buka CC dari aplikasi lain; ganti wallpaper CC; simpan + terapkan preset (widget lock screen, depth); pasang tema di HP lain.
+
+## Tanya jawab, 31 Des 2026: widget iScreen kustom di lock screen
+- Dari baca kode: widget iScreen = widget aplikasi Android, hanya bisa ditambah di Home. Lock screen belum mendukungnya.
+- File tema membuang widget aplikasi Android (termasuk iScreen); hanya setelan nama/logo grup yang ikut.
+- Letak: Home > mode edit > tambah widget > bagian aplikasi (grup "iScreen", perlu aplikasi iScreen terpasang).
+- Usul (belum dikerjakan): dukung widget iScreen di lock screen. Kode tidak diubah.
+
+## Update v79 (Hoisly-gabungan-v79.zip), 31 Des 2026
+Keluhan: tombol "+ Add Widgets" di editor lock screen diketuk, daftar widget tidak muncul. Tanya: apakah daftar widget butuh unduhan data.
+- Daftar widget dibuat di HP, tidak perlu unduh. Isi cuaca/UV/udara butuh internet + lokasi; Activity dan Calendar butuh izin.
+- Penyebab belum pasti. Perbaikan: posisi tombol sekarang dibaca langsung dari tombolnya (LockAddBox), bukan lewat daftar posisi slot.
+- Belum dikompilasi/dites. Kalau masih gagal: minta rekaman layar. Cadangan: v78.

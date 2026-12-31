@@ -290,7 +290,7 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     }
     val windowBlur by ShadeBackdrop.windowBlur.collectAsState()
     // Latar dibiarkan tajam; hanya isi kaca yang diburamkan.
-    val blurredBackdrop = if (windowBlur || CcOneShot.pending) null else CcOneShot.image ?: wallpaper?.blurred
+    val blurredBackdrop = if (windowBlur) null else wallpaper?.blurred
     // Kaca timbul Vitro: khusus CC, tidak mengikuti/mengubah mode kaca Hoisly. Butuh Android 13+.
     // Vitro hanya bisa membiaskan gambar milik Hoisly sendiri; dengan blur bawaan latarnya kosong (tile jadi hitam).
     val vitroOn = false // Control Center memakai Liquid Glass Hoisly
@@ -308,34 +308,17 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     // Control Center glass (Liquid or Frosted, whichever Hiosly uses) samples the REAL screen behind the shade,
     // taken the instant the pull starts; the wallpaper is only the last resort. Never null-source: that is what
     // used to make the tiles flat and see-through.
-    val rawScreenGlass by ShadeBackdrop.glassSource.collectAsState()
-    val screenGlass = if (backdropFresh) rawScreenGlass else null
-    // The wallpaper fallback gets the same deep-frosted body, so tile interiors are blurred in every case.
-    val frostedWallpaper: GlassSource? = null
-    // Tile glass (frosted inside + reflection) comes from the ONE picture of the real screen taken before opening, never from the
-    // wallpaper, and it is not swapped while the panel is open. No picture yet = plain see-through tiles.
-    // Saklar mati: kaca tombol juga mengambil warna dari wallpaper, bukan dari layar di belakang.
-    val blurScreen = remember(controller.wantsOpenState.value) { CcProjection.zeroDelay(ctx) }
-    val wallpaperGlass by androidx.compose.runtime.produceState<GlassSource?>(null, wallpaper?.source, blurScreen) {
+    // Kaca tombol mengambil warna dari wallpaper Control Center, tidak pernah dari layar.
+    val wallpaperGlass by androidx.compose.runtime.produceState<GlassSource?>(null, wallpaper?.source) {
         val source = wallpaper?.source
-        value = if (blurScreen || source == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        value = if (source == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             runCatching { prepareLiquid(source, ctx.resources.displayMetrics.density) }
             source
         }
     }
-    val glassSource: GlassSource? = when {
-        windowBlur || CcOneShot.pending -> null
-        !blurScreen -> wallpaperGlass
-        else -> CcOneShot.glass
-    }
+    val glassSource: GlassSource? = if (windowBlur) null else wallpaperGlass
 
-    // Selama screenshot diambil, panel tidak digambar supaya tidak ikut terfoto.
-    // Screenshot butuh waktu: setelah jadi, CC menyusul posisi jari secara halus (tidak meloncat).
-    val catchUp = remember { androidx.compose.animation.core.Animatable(1f) }
-    LaunchedEffect(CcOneShot.pending) {
-        if (CcOneShot.pending) catchUp.snapTo(0f) else catchUp.animateTo(1f, tween(90))
-    }
-    BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = if (CcOneShot.pending) 0f else catchUp.value }) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         // The original 360dp reference is based on portrait width. In landscape, using maxWidth
         // makes every fixed control several times too large; scale from the short screen edge.

@@ -337,11 +337,17 @@ private fun Modifier.animateSlotMove(): Modifier {
         .graphicsLayer { translationX = ax.value; translationY = ay.value }
 }
 
+/** Where "+ Add Widgets" is on screen right now; the editor's touch layer reads it directly. */
+internal object LockAddBox {
+    @Volatile var rect: Rect = Rect.Zero
+}
+
 @Composable
 private fun AddWidgetBox(modifier: Modifier) {
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { LockAddBox.rect = Rect.Zero } }
     val shape = RoundedCornerShape(22.dp)
     Box(
-        modifier.height(72.dp).clip(shape).background(Color.White.copy(alpha = 0.10f)).ccEdge(shape),
+        modifier.height(72.dp).onGloballyPositioned { LockAddBox.rect = it.boundsInRoot() }.clip(shape).background(Color.White.copy(alpha = 0.10f)).ccEdge(shape),
         contentAlignment = Alignment.Center,
     ) {
         Text("+ Add Widgets", color = com.hoisly.launcher.ui.icon.LockInk.color, fontSize = 15.sp, fontFamily = StockFont, fontWeight = FontWeight.Bold, maxLines = 1)

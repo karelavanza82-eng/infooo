@@ -35,6 +35,7 @@ object ThemePackage {
         "widget_colors", "hoisly_lockscreen", "bold_clock_widget", "digital_clock_widget",
         "hoisly_iscreen_widgets", "hoisly_label_color", "hoisly_clock_geometry", "hoisly_clock_glass_v6",
         "hoisly_notification_center",
+        "hoisly1_widget_slots", "hoisly_widgets", "lock_shortcut_edit", "lock3d",
     )
     private val FILES = listOf(
         "lockscreen_own_wallpaper.jpg", "lock_subject_layer.png", "lock_subject_layer.key", "lock_custom_font",
@@ -82,6 +83,7 @@ object ThemePackage {
                     .put("app", "hiosly-theme")
                     .put("v", FORMAT)
                     .put("layout", layout.toJson())
+                    .put("apps", ThemeApps.describe(context, layout.toJson()))
                     .put("settings", BackupCodec.encode(values, null, System.currentTimeMillis()))
                     .toString(),
             )
@@ -142,7 +144,7 @@ object ThemePackage {
                 keepMissing = manifest.optInt("v", 1) < FORMAT, prefNames = PREFS, fileNames = FILES,
             )
             File(work, HOME_WALLPAPER).takeIf { it.isFile }?.let { WallpaperSnapshot.apply(context, it) }
-            File(context.filesDir, "layout.json").writeText(layout)
+            File(context.filesDir, "layout.json").writeText(ThemeApps.adapt(context, layout, manifest.optJSONArray("apps")))
             onProgress(100)
         } finally {
             work.deleteRecursively()

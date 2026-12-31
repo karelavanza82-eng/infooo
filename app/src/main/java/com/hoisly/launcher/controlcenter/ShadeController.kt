@@ -82,7 +82,6 @@ class ShadeController(
             // Lanjut dari posisi saat ditahan; mulai dari nol hanya kalau sisa dari bukaan sebelumnya.
             if (entrance.value >= 0.999f) entrance.snapTo(0f)
             // Jam baru jalan setelah panel benar-benar tergambar.
-            snapshotFlow { CcOneShot.pending }.first { !it }
             val left = ((1f - entrance.value) * ENTRANCE_MS).toInt()
             entrance.animateTo(1f, tween(left, easing = androidx.compose.animation.core.LinearEasing))
             entranceRunning = false
