@@ -1385,7 +1385,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         liveScale = null
                         WidgetColors.set(clockColorId, true, null)
                         WidgetColors.save(context, clockColorId)
-                        LockScreenPreferences.update(context) { it.copy(clockScale = 1f, clockWeight = HOISLY_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = HOISLY_CLOCK_STRETCH_Y, clockGapDp = CLOCK_GAP_AUTO) }
+                        LockScreenPreferences.update(context) { it.copy(clockScale = 1f, clockWeight = HOISLY_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = HOISLY_CLOCK_STRETCH_Y, clockGapDp = if (LockPreset.from(it.preset) == LockPreset.IOS_GLASS) HOISLY_CLOCK_GAP_DP else CLOCK_GAP_AUTO) }
                     },
                     onClose = { WidgetColors.save(context, clockColorId); colorPanelOpen = false },
                     colorId = clockColorId,

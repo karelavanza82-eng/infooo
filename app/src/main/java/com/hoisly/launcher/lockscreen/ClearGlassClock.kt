@@ -143,6 +143,7 @@ internal fun ClearGlassClock(
                     params.darkOut = if (widget) 1.6f else 0.9f
                     // Hanya warna bawaan (swatch gradasi) yang dicerahkan.
                     params.lift = if (widget || custom != null || whitePicked()) 0f else CLOCK_LIFT
+                    params.warm = if (params.lift > 0f) 1f else 0f
                     val tint = custom ?: Color.White
                     params.tintR = tint.red; params.tintG = tint.green; params.tintB = tint.blue
                     // Putih / abu / hitam tidak dicampur; hanya warna yang jelas berwarna.
@@ -235,7 +236,7 @@ internal fun ClearGlassClock(
 }
 
 /** Kecerahan jam kaca warna bawaan. */
-private const val CLOCK_LIFT = 0.6f
+private const val CLOCK_LIFT = 0.5f
 
 /** true bila swatch putih dipilih untuk jam lock screen (beda dengan bawaan yang belum memilih warna). */
 private fun whitePicked(): Boolean = com.hoisly.launcher.ui.widgets.WidgetColors.let {

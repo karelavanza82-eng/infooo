@@ -96,6 +96,8 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         var darkOut: Float = 1.6f,
         /** Jam (style 2): 0 = warna kaca asli, 1 = putih. Hanya mengubah kecerahan isi angka. */
         var lift: Float = 0f,
+        /** Jam (style 2): 1 = gradasi hangat champagne ke putih mutiara (warna bawaan). */
+        var warm: Float = 0f,
     )
 
     /** Menggambar kaca di seluruh kotak; panggil di dalam aaClip supaya hanya digit yang terlihat. false = tidak bisa digambar. */
@@ -163,6 +165,8 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         // Jarak sampel lebih lebar: arah tepi halus, garis bias tidak bergerigi.
         shader.setFloatUniform("slopeStep", LiquidClock.SLOPE_STEP * 2.5f)
         shader.setFloatUniform("tint", p.tintR, p.tintG, p.tintB, p.tintA)
+        shader.setFloatUniform("warm", p.warm)
+        shader.setFloatUniform("spanW", scope.size.width.coerceAtLeast(1f))
         shader.setFloatUniform("rimColor", 1f, 1f, 1f, p.rimStrength)
         val angle = LIGHT_BASE + p.lightAngle
         shader.setFloatUniform("lightDir", sin(angle), -cos(angle))
@@ -209,6 +213,8 @@ uniform float3 edge;         // pembiasan, tepi putih, tepi hitam
 uniform float2 lineW;        // tebal garis tepi putih (dp)
 uniform float2 darkW;        // tebal garis tepi hitam (dp)
 uniform float lift;          // pencerahan isi angka
+uniform float warm;          // gradasi hangat warna bawaan
+uniform float spanW;         // lebar kotak jam, px
 uniform float imageScale;
 uniform float blurStrength;
 uniform float iosK;
@@ -226,6 +232,13 @@ uniform float2 lightDir;
 
 float sq(float x) { return x * x; }
 float heightAt(float2 p) { return heightMap.eval(p).a; }
+
+float3 champagne(float x) {
+    float t = clamp(x / spanW, 0.0, 1.0);
+    float3 k = mix(float3(1.00, 0.80, 0.56), float3(1.00, 0.91, 0.82), smoothstep(0.05, 0.50, t));
+    k = mix(k, float3(0.98, 0.96, 0.97), smoothstep(0.50, 0.95, t));
+    return mix(float3(1.0), k, warm);
+}
 
 float3 frosted(float2 q) {
     float3 c = mix(blurA.eval(q * scaleA).rgb, blurB.eval(q * scaleB).rgb, blurMix);
@@ -253,6 +266,7 @@ half4 main(float2 fragCoord) {
         float al = corner * smoothstep(0.42, 0.52, hb) * min(amount * 1.6, 1.0) * 0.9;
         float3 c = mix(frosted(origin + s0) * 0.80, tint.rgb, tint.a);
         c = 1.0 - (1.0 - c) * (1.0 - lift * 0.8);
+        c *= champagne(s0.x);
         return half4(half3(c * al), al);
     }
     if (h < 0.01) { return half4(0.0, 0.0, 0.0, 0.0); }
@@ -281,6 +295,9 @@ half4 main(float2 fragCoord) {
         c = mix(c, tint.rgb, tint.a);
         // Cerah seperti kaca iOS (screen): blur dan warna wallpaper tetap, hanya lebih terang.
         c = 1.0 - (1.0 - c) * (1.0 - lift);
+        // Warna hangat + kilap lembut di dalam batang angka, supaya tidak perak rata.
+        c *= champagne(fragCoord.x);
+        c = mix(c, float3(1.0, 0.97, 0.93), warm * 0.30 * e * e);
         // Kilau tepi: letak dan rumusnya sama persis dengan mode Transparan lama.
         float part = smoothstep(0.55, 0.95, abs(dot(n, float2(-0.447, -0.894))));
         float line = 1.0 - smoothstep(lineW.x * dp, lineW.y * dp, depth);

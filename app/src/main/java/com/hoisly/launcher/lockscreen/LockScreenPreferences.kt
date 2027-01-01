@@ -27,7 +27,7 @@ data class LockScreenPreferences(
      * Distance (dp) from the top edge of the screen to the date + clock block, set freely in the lock-screen editor.
      * Independent of the status bar and the island clearance. [CLOCK_GAP_AUTO] (negative) = the old automatic position.
      */
-    val clockGapDp: Float = CLOCK_GAP_AUTO,
+    val clockGapDp: Float = HOISLY_CLOCK_GAP_DP,
     /** Width of the large glass clock as a fraction of the available screen width. */
     val clockWidthFraction: Float = DEFAULT_CLOCK_WIDTH_FRACTION,
     /** Height of the large glass clock as a fraction of the available screen height. */
@@ -257,6 +257,14 @@ data class LockScreenPreferences(
             val p = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             val d = LockScreenPreferences()
             applyV201Look(context.applicationContext, p)
+            // Sekali saja: pasang jarak tanggal/jam bawaan yang baru.
+            if (!p.getBoolean("v202_gap", false)) {
+                val edit = p.edit().putBoolean("v202_gap", true)
+                if (LockPreset.from(p.getString(KEY_PRESET, null) ?: d.preset) == LockPreset.IOS_GLASS) {
+                    edit.putFloat(KEY_CLOCK_GAP, HOISLY_CLOCK_GAP_DP)
+                }
+                edit.apply()
+            }
             mutable.value = LockScreenPreferences(
                 enabled = p.getBoolean(KEY_ENABLED, d.enabled),
                 aodEnabled = p.getBoolean(KEY_AOD_ENABLED, d.aodEnabled),
@@ -445,6 +453,8 @@ const val MAX_CLOCK_OFFSET_Y = 120f
 const val DEFAULT_CLOCK_OFFSET_Y = 24f
 /** Free clock position (dp from the top edge of the screen); negative = automatic. */
 const val CLOCK_GAP_AUTO = -1f
+/** Jarak bawaan tanggal + jam dari tepi atas layar (Hoisly 1), Lock Screen dan Notification Center. */
+const val HOISLY_CLOCK_GAP_DP = 56f
 const val MAX_CLOCK_GAP_DP = 260f
 const val MIN_CLOCK_WIDTH_FRACTION = 0.45f
 const val MAX_CLOCK_WIDTH_FRACTION = 1.0f

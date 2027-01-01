@@ -1075,3 +1075,19 @@ Dikerjakan:
 Status: BELUM dikompilasi/dites di HP. File: Hoisly-v201.zip.
 Perlu dicek di HP: kecerahan, ketebalan garis tepi, tinggi/tebal jam, depth, warna tanggal.
 Kalau build gagal: kirim log error.
+
+## v202: jarak default, depth Notification Center, warna jam hangat (2 Jan 2027)
+Permintaan:
+- Jarak jam/tanggal bawaan (Lock Screen + Notification Center) seperti slider yang dilingkari.
+- Notification Center juga depth effect.
+- Warna bawaan (swatch yang dipanah) seperti foto iOS, bukan perak rata.
+
+Dikerjakan:
+- Jarak bawaan 56 dp (perkiraan dari screenshot). Dipasang SEKALI di pemasangan lama (Hoisly 1). Tombol reset ikut 56.
+- Depth Notification Center menyala bawaan (sekali juga di pemasangan lama). Kalau wallpaper NC = lock screen, pakai potongan depth lock screen. Muncul saat panel terbuka penuh.
+- Warna bawaan: gradasi champagne (kiri) ke putih mutiara (kanan), kilap lembut di tepi dalam, pencerahan 60% -> 50%. Warna lain & widget Home tetap.
+- File: LockScreenPreferences.kt, LockScreenRoot.kt, NotificationCenterPreferences.kt, NotificationCenter.kt, HoislyGlyphGlass.kt, ClearGlassClock.kt.
+
+Status: BELUM dikompilasi/dites di HP. File: Hoisly-v202.zip.
+Perlu dicek: jarak, depth NC, warna (hanya mode Glass, Android 13+).
+Lanjutan kalau warna kurang pas: atur warna champagne() di HoislyGlyphGlass.kt.

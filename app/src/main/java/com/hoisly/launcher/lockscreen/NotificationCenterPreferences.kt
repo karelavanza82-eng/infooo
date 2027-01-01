@@ -66,7 +66,7 @@ data class NotificationCenterPreferences(
     val clockStretchX: Float = 1f,
     val clockStretchY: Float = 1f,
     /** The clock passes BEHIND the subject of the Notification Center wallpaper (cut out automatically, like the Lock Screen). */
-    val clockDepth: Boolean = false,
+    val clockDepth: Boolean = true,
     /** "glass" or "silver" digits. */
     val clockLook: String = "glass",
     /** Left widget, see LockRingWidget. */
@@ -203,6 +203,10 @@ data class NotificationCenterPreferences(
             if (initialized) return
             LockScreenPreferences.init(context)
             val p = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            // Sekali saja: nyalakan depth effect Notification Center di pemasangan lama.
+            if (!p.getBoolean("v202_depth", false)) {
+                p.edit().putBoolean("v202_depth", true).putBoolean(KEY_CLOCK_DEPTH, true).apply()
+            }
             if (!p.getBoolean(KEY_SEEDED, false)) {
                 // First run: start from the current Lock Screen look so the sheet looks the same as before.
                 val l = LockScreenPreferences.state.value
@@ -254,7 +258,7 @@ data class NotificationCenterPreferences(
                     clockWeight = p.getFloat(KEY_CLOCK_WEIGHT, LockScreenPreferences.state.value.clockWeight),
                     clockStretchX = p.getFloat(KEY_STRETCH_X, LockScreenPreferences.state.value.clockStretchX),
                     clockStretchY = p.getFloat(KEY_STRETCH_Y, LockScreenPreferences.state.value.clockStretchY),
-                    clockDepth = p.getBoolean(KEY_CLOCK_DEPTH, false),
+                    clockDepth = p.getBoolean(KEY_CLOCK_DEPTH, true),
                     clockLook = p.getString("clock_look_v2", LockScreenPreferences.state.value.clockLook) ?: "glass",
                     widgetKind = p.getString("widget_kind", null) ?: LockScreenPreferences.state.value.lockWidgetKind,
                 ).normalized()

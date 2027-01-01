@@ -598,7 +598,8 @@ fun NotificationCenterHost(
     // Depth effect: the subject of the picture the sheet really shows (its own wallpaper, else Home's) is cut out automatically,
     // once per picture, just like the Lock Screen does. Nothing runs while the switch is off.
     val ownWallpaper = ncPrefs.wallpaperVersion > 0L
-    LaunchedEffect(ncPrefs.clockDepth, userWallpaper, musicOn) {
+    val lockLayerVersion by LockSubjectLayer.version.collectAsState()
+    LaunchedEffect(ncPrefs.clockDepth, userWallpaper, musicOn, lockLayerVersion) {
         // The depth cut-out belongs to the user's wallpaper: never cut the song artwork.
         if (musicOn) return@LaunchedEffect
         val wp = userWallpaper ?: return@LaunchedEffect
@@ -608,6 +609,15 @@ fun NotificationCenterHost(
             if (b.config == Bitmap.Config.ARGB_8888 && !b.isRecycled) b else b.copy(Bitmap.Config.ARGB_8888, false)
         }
         val key = withContext(Dispatchers.Default) { runCatching { LockSubjectLayer.fingerprint(soft) }.getOrDefault("") }
+        // Wallpaper sama dengan Lock Screen: pakai potongan depth Lock Screen (gelombang bawaan tidak dikenali ML Kit).
+        if (!ownWallpaper && LockSubjectLayer.isCurrent(context, key)) {
+            val lockLayer = LockSubjectLayer.load(context)
+            if (lockLayer != null) {
+                NotificationCenterSubject.save(context, lockLayer.asAndroidBitmap(), key)
+                NotificationCenterSubject.failure.value = ""
+                return@LaunchedEffect
+            }
+        }
         if (NotificationCenterSubject.isCurrent(context, key)) return@LaunchedEffect
         if (LockSubjectLayer.samePicture(NotificationCenterSubject.failedKey, key)) return@LaunchedEffect
         // Not while Home is still starting up (keeps the first seconds smooth); the cut-out is cached on disk afterwards.
