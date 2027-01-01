@@ -878,3 +878,10 @@ Permintaan: kaca persis foto (1001357995.jpg) di mode Sedang, dirombak dari awal
 - "radius foot" diartikan "referensi foto"; koreksi kalau maksudnya lain.
 - Pratinjau: tarik_jam_hoisly_v108.html (simulasi browser; mirip foto, belum identik).
 - File: Hoisly-v108.zip. BELUM dikompilasi/dites di HP.
+
+## Fix build gagal di WidgetColors.kt (1 Jan 2027)
+Masalah (screenshot 1001358041.jpg): compileReleaseKotlin gagal, "Expecting a top level declaration" di WidgetColors.kt:251.
+- Penyebab: ada satu kurung kurawal `}` berlebih setelah slider kaca widget Jam Tebal (baris 220).
+- Perbaikan: kurung itu dihapus. Tidak ada perubahan lain di kode.
+- Cek: jumlah kurung semua file .kt seimbang. BELUM dikompilasi (tidak bisa di sini), jadi masih mungkin muncul error lain.
+- File: Hoisly-v113-fix.zip (dari Hoisly-v113-aurora-slider.zip). Build ulang lewat GitHub Actions; kalau gagal, kirim screenshot bagian "What went wrong".

@@ -217,7 +217,6 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
                     onValueChange = { ClockWidgetGlass.set(context, id, com.hoisly.launcher.lockscreen.ClockGlassLevel.of(it)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                }
             }
 
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
