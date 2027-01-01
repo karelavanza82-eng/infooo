@@ -442,7 +442,7 @@ const val MIN_CLOCK_STRETCH = 0.35f
 const val MAX_CLOCK_STRETCH = 3.69f
 
 /** Tallest the big clock can be pulled, as a fraction of the screen height. */
-const val MAX_CLOCK_SCREEN_HEIGHT = 0.454f
+const val MAX_CLOCK_SCREEN_HEIGHT = 0.62f
 val CLOCK_TINTS = setOf("white", "black", "ice", "mint", "blue", "violet", "amber", "pink", "rose", "rainbow")
 
 /** Notification Center swipe zone on Home (dp from the top edge). The default sits just under the status bar. */

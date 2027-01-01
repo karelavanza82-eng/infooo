@@ -6,21 +6,23 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.util.LruCache
 import org.json.JSONObject
-import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** Jam SF Pro variable, rumus sama dengan jam-tarik-sfpro.html (kotak 528 lebar, tinggi 130..700). */
+/** Jam lock screen dari titik vektor SF Pro (kotak 528 lebar, tinggi 138..775). */
 internal object SfVar {
     private const val W = 528f
-    private const val H0 = 130f
-    private const val HTML_H1 = 480f // sampai sini kurva tebal persis HTML
-    private const val H1 = 700f // lebih panjang dari HTML, tebalnya tetap 280
-    private const val CAP = 1443f / 2048f
+    private const val H1 = 775f // tinggi kotak terbesar (satuan desain)
     private const val PULL = 2f // sama dengan CLOCK_PULL_RANGE
+    private const val CAP_UNITS = 1443f // tinggi angka pada font
+    private const val FIT = 495.2f // lebar maju "00:00"; 18:24 jadi selebar acuan iOS
+    /** Tinggi terkecil jam = proporsi acuan iOS (angka 159 : jam 534). */
+    internal const val H_MIN = 138f
+    private const val H0 = H_MIN
 
-    private const val INK_W = 500f
-    /** Tinggi terkecil jam (kotak selebar [W]): titik bentuk angka sudah berganti jadi ramping untuk semua menit. */
-    internal const val H_MIN = 236f
+    /** Lebar jam tinggi "00:00" (satuan kotak). */
+    private const val TALL_W = 460f
+    /** Di bawah ini (tinggi angka) dipakai bentuk paling kecil (SF); di atasnya angka tinggi [TallClockGlyph]. */
+    private const val SWITCH_CAP = 170f
 
     /** Titik angka SF Pro pada master font (assets/jam_sf.json): tinggal interpolasi, tanpa membuat Typeface saat ditarik. */
     private class Glyph(val ends: IntArray, val on: String, val masters: List<FloatArray>)
@@ -89,14 +91,19 @@ internal object SfVar {
         return x
     }
 
-    private fun fitWdth(t: Table, chars: List<Char>, wght: Float, target: Float): Float {
-        var lo = 30f
-        var hi = 150f
-        repeat(12) {
-            val mid = (lo + hi) / 2f
-            if (advance(t, chars, mix(wght, mid)) > target) hi = mid else lo = mid
+    /** Titik dua digambar sebagai titik yang tetap bulat walaupun angka dipanjangkan ([ratio] = skala x / skala y). */
+    private fun addColon(out: Path, g: Glyph, m: List<Pair<Int, Float>>, penX: Float, ratio: Float) {
+        var start = 0
+        for (end in g.ends) {
+            val xs = (start..end).map { penX + value(g, m, 1 + 2 * it) }
+            val ys = (start..end).map { -value(g, m, 2 + 2 * it) }
+            val x0 = xs.min()
+            val x1 = xs.max()
+            val cy = (ys.min() + ys.max()) / 2f
+            val ry = (x1 - x0) / 2f * ratio
+            out.addOval(x0, cy - ry, x1, cy + ry, Path.Direction.CW)
+            start = end + 1
         }
-        return lo
     }
 
     /** Kontur TrueType (kurva kuadratik) ke Path. Satuan font, sumbu y ke bawah. */
@@ -129,39 +136,76 @@ internal object SfVar {
 
     fun smallInk(): Pair<Float, Float> = W to H_MIN
 
-    /** Path di kotak (0,0,boxW,boxH). boxW/boxH <= 0 = ukuran kecil alami. weight -1..1 = slider tebal (0 = persis HTML). */
+    /** Path di kotak (0,0,boxW,boxH). boxW/boxH <= 0 = ukuran kecil alami. weight -1..1 = slider tebal (0 = persis acuan). */
     fun outline(c: Context, text: String, weight: Float, boxW: Float, boxH: Float): Pair<Path, RectF> {
         val bw = if (boxW > 0f) boxW else W
         val bh = if (boxH > 0f) boxH else bw * H_MIN / W
-        val key = "$text|${weight}|${bw.roundToInt()}|${bh.roundToInt()}"
+        val gap = ClockGlassParams.gap
+        val key = "$text|${weight}|${bw.roundToInt()}|${bh.roundToInt()}" + "|" + gap
         cache.get(key)?.let { return it }
         val t = load(c)
         val unit = bw / W
         val h = (bh / unit).coerceIn(H0, H1)
-        val pull = ((h - H0) / (HTML_H1 - H0)).coerceIn(0f, 1f)
-        val wght = (760f - 480f * pull.pow(0.8f) + weight * 240f).coerceIn(40f, 1000f)
-        val size = (h - 8f) / CAP
-        val chars = keys(text)
-        val m = mix(wght, fitWdth(t, chars, wght, (W - 8f) * 2048f / size))
+        val capH = h - 8f
+        val vy = bh / h
         val out = Path().apply { fillType = Path.FillType.EVEN_ODD } // lubang angka 9/6/8/0 tidak tertutup
-        var x = 0f
-        chars.forEachIndexed { i, ch ->
-            val g = t.glyphs[ch] ?: return@forEachIndexed
-            val one = Path().also { addGlyph(it, g, m, x) }
-            // Kontur yang tumpang tindih digabung supaya tepi kaca tidak bergaris di dalam angka.
-            out.addPath(Path().apply { if (!op(one, Path(), Path.Op.UNION)) set(one) })
-            x += value(g, m, 0)
-            if (i + 1 < chars.size) for ((k, w) in m) x += (t.kern[k]["$ch${chars[i + 1]}"] ?: 0f) * w
+        if (capH < SWITCH_CAP) {
+            val wght = (620f + weight * 240f).coerceIn(40f, 1000f)
+            val chars = keys(text)
+            val m = mix(wght, 100f)
+            // Skala dihitung dari "00:00", jadi bentuk angka tidak berubah saat menit berganti.
+            val sy = capH / CAP_UNITS
+            val adv = advance(t, keys(stableClockText(text)), m).coerceAtLeast(1f)
+            val space = gap * 3f
+            val sx = minOf(FIT / adv, sy * 1.15f, 524f / (adv + 4f * space).coerceAtLeast(1f))
+            var x = 0f
+            chars.forEachIndexed { i, ch ->
+                val g = t.glyphs[ch] ?: return@forEachIndexed
+                if (ch == ':' || ch == '^') {
+                    addColon(out, g, m, x, (sx * unit) / (sy * vy))
+                } else {
+                    val one = Path().also { addGlyph(it, g, m, x) }
+                    // Kontur yang tumpang tindih digabung supaya tepi kaca tidak bergaris di dalam angka.
+                    out.addPath(Path().apply { if (!op(one, Path(), Path.Op.UNION)) set(one) })
+                }
+                x += value(g, m, 0) + if (i + 1 < chars.size) space else 0f
+                if (i + 1 < chars.size) for ((k, w) in m) x += (t.kern[k]["$ch${chars[i + 1]}"] ?: 0f) * w
+            }
+            val ink = RectF().also { out.computeBounds(it, true) }
+            out.transform(Matrix().apply {
+                setTranslate(-ink.centerX(), 0f)
+                postScale(sx * unit, sy * vy)
+                postTranslate(bw / 2f, (h - 4f) * vy)
+            })
+        } else {
+            tall(out, keys(text), weight, capH, unit, vy, bw)
         }
-        val ink = RectF().also { out.computeBounds(it, true) }
-        val sy = bh / h
-        // Lebar tinta SELALU sama di semua tinggi dan semua menit, jadi jarak ke bezel tidak berubah.
-        out.transform(Matrix().apply {
-            setTranslate(-ink.left, 0f)
-            postScale(INK_W * unit / ink.width().coerceAtLeast(1f), size / 2048f * sy)
-            postTranslate((W - INK_W) / 2f * unit, (h - 4f) * sy)
-        })
         return (out to RectF(0f, 0f, bw, bh)).also { cache.put(key, it) }
+    }
+
+    /** Angka tinggi: lebar tetap, hanya bagian lurus yang memanjang. */
+    private fun tall(out: Path, chars: List<Char>, weight: Float, capH: Float, unit: Float, vy: Float, bw: Float) {
+        val sx = TALL_W * unit / TallClockGlyph.TOTAL
+        val design = maxOf(TallClockGlyph.MIN_H, capH * TallClockGlyph.TOTAL / TALL_W)
+        var x = 0f
+        val space = TallClockGlyph.GAP + ClockGlassParams.gap
+        for (ch in chars) {
+            if (ch == ':' || ch == '^') {
+                val cx = x + TallClockGlyph.COLON / 2f
+                out.addCircle(cx, design * 0.34f, TallClockGlyph.COLON / 2f, Path.Direction.CW)
+                out.addCircle(cx, design * 0.66f, TallClockGlyph.COLON / 2f, Path.Direction.CW)
+                x += TallClockGlyph.COLON + space
+            } else if (ch in '0'..'9') {
+                out.addPath(TallClockGlyph.digit(ch - '0', design, x, weight))
+                x += TallClockGlyph.CELL + space
+            }
+        }
+        val total = x - space
+        out.transform(Matrix().apply {
+            setTranslate(-total / 2f, 0f)
+            postScale(sx, capH * vy / design)
+            postTranslate(bw / 2f, 4f * vy)
+        })
     }
 
     private fun limits(screenW: Float, maxH: Float): Triple<Float, Float, Float> {

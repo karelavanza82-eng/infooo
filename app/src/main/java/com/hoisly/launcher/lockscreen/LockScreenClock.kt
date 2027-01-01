@@ -121,7 +121,7 @@ fun GlassClock(
     // Jam lockscreen hanya warna solid (liquid glass dihapus). AOD tetap memakai gambarnya sendiri.
     val paramsContext = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(Unit) { ClockGlassParams.load(paramsContext) }
-    val kaca = !aod && ClockGlassParams.liquid
+    val kaca = !aod && ClockGlassParams.liquid && Build.VERSION.SDK_INT >= 33
     @Suppress("NAME_SHADOWING") val solid = if (kaca) Color.Unspecified else solid
     // Kaca memakai satu jalur render untuk SEMUA font, supaya slider selalu berpengaruh.
     @Suppress("NAME_SHADOWING") val klck = klck || kaca
@@ -136,7 +136,7 @@ fun GlassClock(
         return
     }
     // v190: jam Hoisly digambar persis oleh kode jam versi "fixed" (folder fixedclock).
-    if (fontRes == R.font.hoisly_lock_clock && !solid.isSpecified && !kaca) {
+    if (fontRes == R.font.hoisly_lock_clock && !isVariableClockFont(fontRes) && !solid.isSpecified && !kaca) {
         com.hoisly.launcher.lockscreen.fixedclock.FixedGlassClock(
             text = text, brightness = brightness, modifier = modifier, fontRes = fontRes, tint = tint, aod = aod,
             weight = weight, stretch = stretch, silver = silver, prismal = prismal, klck = klck,
@@ -684,8 +684,8 @@ private const val VF_H0 = 130f
 private const val VF_H1 = 480f
 private const val VF_FIT = 520f / 528f // html: W - 8 of W 528
 
-// v137: the default clock font is the ORIGINAL Hoisly clock font again (hoisly_lock_clock.otf from v129l), a static font. The SF Pro variable path stays in the code but is switched off.
-internal fun isVariableClockFont(fontRes: Int): Boolean = false
+// v105: the default lock clock is drawn from the vector digits in SfVar (sharp edges, shortest size fitted to the iOS reference).
+internal fun isVariableClockFont(fontRes: Int): Boolean = fontRes == R.font.hoisly_lock_clock
 
 /**
  * v136: text used for everything that must NOT change while the time changes: the clock box, the pull limit and the wght curve.
@@ -897,16 +897,6 @@ fun LockDate(
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     remember(ctx) { LockWidgetLook.init(ctx) }
-    if (LockWidgetLook.glassDate) {
-        // Same glass renderer as the lock clock.
-        val ink = com.hoisly.launcher.ui.widgets.lockInk(colorId).takeIf { lockColor }
-        ClearGlassClock(
-            text, ink, modifier.fillMaxWidth().height((fontSize.value * 1.6f).dp), fontRes, 600f, false, { 0f },
-            // Minimal "Ringan": huruf tanggal tipis, kaca bening total nyaris tak terlihat.
-            levelOverride = ClockGlassLevel.entries[LockWidgetLook.level.coerceIn(1, ClockGlassLevel.entries.size - 1)],
-        )
-        return
-    }
     val selectedFont = remember(fontRes, fontWeight) { FontFamily(Font(fontRes, fontWeight ?: androidx.compose.ui.text.font.FontWeight.Normal)) }
     // The colour picked in the lock-screen edit mode (shared by the lock screen and the Notification Center).
     val picked = if (lockColor) com.hoisly.launcher.ui.widgets.lockInk(colorId) else null
@@ -958,6 +948,8 @@ internal object ClockGlassParams {
     var level by mutableStateOf(ClockGlassLevel.Clear)
     /** Pilihan "Kaca" (bening) atau "Padat". */
     var liquid by mutableStateOf(true)
+    /** Jarak antar angka (satuan desain jam), 0 = asli. */
+    var gap by mutableFloatStateOf(0f)
     private var loaded = false
 
     /** Baca ulang dari penyimpanan (setelah ganti preset). */
@@ -974,6 +966,7 @@ internal object ClockGlassParams {
         rim = sp.getFloat("rim", 0f)
         refraction = sp.getBoolean("refraction", true)
         liquid = sp.getBoolean("liquid", true)
+        gap = sp.getFloat("gap", 0f).coerceIn(-14f, 24f)
         // v40: sekali saja, semua pengguna dipindah ke Kaca Transparan.
         if (!sp.getBoolean("v40", false)) {
             liquid = true
@@ -984,7 +977,7 @@ internal object ClockGlassParams {
 
     fun save(c: Context) {
         c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putFloat("clarity", clarity).putFloat("blur", blur).putInt("level", level.ordinal).putFloat("rim", rim).putBoolean("refraction", refraction).putBoolean("liquid", liquid).apply()
+            .putFloat("clarity", clarity).putFloat("blur", blur).putInt("level", level.ordinal).putFloat("rim", rim).putBoolean("refraction", refraction).putBoolean("liquid", liquid).putFloat("gap", gap).apply()
     }
 }
 

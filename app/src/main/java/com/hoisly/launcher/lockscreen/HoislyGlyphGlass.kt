@@ -31,8 +31,8 @@ import kotlin.math.sin
 /** Empat takaran jam kaca: radius blur (dp), saturasi, selubung putih. */
 internal enum class ClockGlassLevel(val label: String, val blurDp: Float, val saturation: Float, val veil: Float) {
     Clear("Transparan", 0f, 1f, 0.08f),
-    Light("Ringan", 2.5f, 1.1f, 0.28f),
-    Medium("Sedang", 8f, 1.3f, 0.38f),
+    Light("Ringan", 1.2f, 1.1f, 0.18f),
+    Medium("Sedang", 2.5f, 1.1f, 0.24f),
     Strong("Kuat", 22f, 1.5f, 0.50f),
 }
 

@@ -1,5 +1,8 @@
 package com.hoisly.launcher.ui.widgets
 
+import com.hoisly.launcher.controlcenter.ccRim
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.Density
 import com.hoisly.launcher.data.WidgetTextColor
 import androidx.compose.foundation.background
@@ -77,7 +80,7 @@ val WidgetSize.designSize: DpSize
 internal val WidgetRadius = 22.dp
 
 /** The clock's rounder corner, fitted to its reference widget. */
-internal val ClockWidgetRadius = 29.dp
+internal val ClockWidgetRadius = 22.dp
 
 /** Live data that widgets show. Provided once by the home screen. */
 @Immutable
@@ -164,6 +167,12 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
             Box(
                 Modifier
                     .fillMaxSize()
+                    .then(
+                        if (entry.kind == WidgetKind.BoldClock || (entry.kind == WidgetKind.Photo && transparentPhoto)) Modifier
+                        else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                            Modifier.ccRim(shape, WidgetColors.white(entry.id), WidgetColors.black(entry.id))
+                        } else Modifier.widgetRim(entry.id, shape),
+                    )
                     .then(
                         when {
                             entry.kind == WidgetKind.BoldClock -> Modifier
@@ -482,3 +491,18 @@ internal fun HostedSnapshot(entry: AppWidgetEntry, modifier: Modifier) {
 
 /** Corner radius of hosted widgets, close to Android 12's system widget radius. */
 private val HostedRadius = 22.dp
+
+/** Pantulan tepi seperti Control Center: putih di atas / bawah, hitam di kiri / kanan. */
+private fun Modifier.widgetRim(id: String, shape: ContinuousRoundedShape): Modifier = drawWithContent {
+    drawContent()
+    val white = WidgetColors.white(id)
+    val black = WidgetColors.black(id)
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val line = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx())
+    fun ends(color: Color, alpha: Float) = arrayOf(
+        0f to color.copy(alpha = alpha), 0.3f to color.copy(alpha = 0f),
+        0.7f to color.copy(alpha = 0f), 1f to color.copy(alpha = alpha),
+    )
+    drawOutline(outline, androidx.compose.ui.graphics.Brush.verticalGradient(*ends(Color.White, white)), style = line)
+    drawOutline(outline, androidx.compose.ui.graphics.Brush.horizontalGradient(*ends(Color.Black, black)), style = line)
+}

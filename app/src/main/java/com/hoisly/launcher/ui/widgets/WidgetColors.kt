@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -101,12 +102,37 @@ internal object WidgetColors {
     fun set(id: String, textTarget: Boolean, color: Color?) {
         val key = id + if (textTarget) "_text" else "_card"
         if (color == null) values.remove(key) else values[key] = color.toArgb()
+        values.remove(key + "_base")
+        values.remove(key + "_shade")
     }
+
+    private fun key(id: String, textTarget: Boolean) = id + if (textTarget) "_text" else "_card"
+
+    /** Warna palet asli, sebelum digelapkan / diterangkan. */
+    fun base(id: String, textTarget: Boolean): Color? =
+        values[key(id, textTarget) + "_base"]?.let { Color(it) } ?: values[key(id, textTarget)]?.let { Color(it) }
+
+    /** 0 = hitam, 0.5 = warna asli, 1 = putih. */
+    fun shade(id: String, textTarget: Boolean): Float = (values[key(id, textTarget) + "_shade"] ?: 500) / 1000f
+
+    fun setShade(id: String, textTarget: Boolean, level: Float) {
+        val base = base(id, textTarget) ?: return
+        val k = key(id, textTarget)
+        values[k + "_base"] = base.toArgb()
+        values[k + "_shade"] = (level * 1000).toInt()
+        values[k] = (if (level < 0.5f) lerp(Color.Black, base, level * 2f) else lerp(base, Color.White, level * 2f - 1f)).toArgb()
+    }
+
+    /** Kekuatan pantulan putih / hitam (0..1), bawaan sama dengan Control Center. */
+    fun white(id: String): Float = (values[id + "_white"] ?: 850) / 1000f
+    fun black(id: String): Float = (values[id + "_black"] ?: 380) / 1000f
+    fun setWhite(id: String, level: Float) { values[id + "_white"] = (level * 1000).toInt() }
+    fun setBlack(id: String, level: Float) { values[id + "_black"] = (level * 1000).toInt() }
 
     /** Writes the widget's colours to disk (called when a finger lifts, not on every move). */
     fun save(context: Context, id: String) {
         prefs(context).edit().apply {
-            listOf("${id}_card", "${id}_text").forEach { key -> values[key]?.let { putInt(key, it) } ?: remove(key) }
+            listOf("_card", "_text", "_card_base", "_text_base", "_card_shade", "_text_shade", "_white", "_black").map { id + it }.forEach { key -> values[key]?.let { putInt(key, it) } ?: remove(key) }
         }.apply()
     }
 }
@@ -129,22 +155,12 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
 
     val panel: @Composable () -> Unit = {
         val current = if (textTarget) WidgetColors.text(id) else WidgetColors.card(id)
-        // Slider positions live here, so the hue is kept when the shade reaches black or white.
-        val start = remember(id, textTarget) {
-            val hsv = floatArrayOf(45f, 1f, 1f)
-            current?.let { android.graphics.Color.colorToHSV(it.toArgb(), hsv) }
-            hsv
-        }
-        var hue by remember(id, textTarget) { mutableFloatStateOf(start[0]) }
-        var shade by remember(id, textTarget) {
-            mutableFloatStateOf(if (start[2] < 1f) start[2] / 2f else 1f - start[1] / 2f)
-        }
+        val base = WidgetColors.base(id, textTarget)
         fun pick(color: Color?) {
             WidgetColors.set(id, textTarget, color)
             WidgetColors.save(context, id)
         }
-        // Left half: black to the pure hue. Right half: pure hue to white.
-        fun mixed() = if (shade < 0.5f) Color.hsv(hue, 1f, shade * 2f) else Color.hsv(hue, 2f - shade * 2f, 1f)
+        fun mixed() = base ?: Color(0xFFFFD60A)
         val save = { WidgetColors.save(context, id) }
 
         Column(
@@ -153,7 +169,7 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
                 .padding(6.dp)
                 .glass(RoundedCornerShape(36.dp), tint = Color.White.copy(alpha = 0.14f), profile = com.hoisly.launcher.ui.glass.GlassProfile.Panel)
                 .padding(horizontal = 22.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Brightness6, "Panel terang / gelap", tint = ink,
@@ -213,20 +229,24 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
                 com.hoisly.launcher.ui.icon.rememberWallpaperPalette().forEach { value ->
                     Box(
                         Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(Color(value))
-                            .border(if (current == Color(value)) 2.5.dp else 1.dp, Color.White.copy(alpha = if (current == Color(value)) 1f else 0.4f), RoundedCornerShape(50))
+                            .border(if (base == Color(value)) 2.5.dp else 1.dp, Color.White.copy(alpha = if (base == Color(value)) 1f else 0.4f), RoundedCornerShape(50))
                             .clickable { pick(Color(value)) },
                     )
                 }
             }
 
-            key(id, textTarget) {
-                ColorSlider(hue / 360f, List(13) { Color.hsv(it * 30f % 360f, 1f, 1f) }, mixed(), {
-                    hue = it * 359.9f
-                    WidgetColors.set(id, textTarget, mixed())
+            SliderLabel("Gelap / terang warna", ink)
+            ColorSlider(WidgetColors.shade(id, textTarget), listOf(Color.Black, mixed(), Color.White), mixed(), {
+                WidgetColors.setShade(id, textTarget, it)
+            }, save)
+            if (!isLockColorId(id) && id !in WidgetColors.textOnly) {
+                SliderLabel("Pantulan putih", ink)
+                ColorSlider(WidgetColors.white(id), listOf(Color(0x33FFFFFF), Color.White), Color.White, {
+                    WidgetColors.setWhite(id, it)
                 }, save)
-                ColorSlider(shade, listOf(Color.Black, Color.hsv(hue, 1f, 1f), Color.White), mixed(), {
-                    shade = it
-                    WidgetColors.set(id, textTarget, mixed())
+                SliderLabel("Pantulan hitam", ink)
+                ColorSlider(WidgetColors.black(id), listOf(Color(0x33000000), Color.Black), Color.Black, {
+                    WidgetColors.setBlack(id, it)
                 }, save)
             }
             // Extra rows of the owner of the panel (the lock-screen clock adds its thickness slider here).
@@ -261,6 +281,9 @@ private fun Tile(label: String, background: Color, symbol: Color, ink: Color, se
         Text(label, color = ink, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
     }
 }
+
+@Composable
+private fun SliderLabel(text: String, ink: Color) = Text(text, color = ink, fontSize = 13.sp)
 
 @Composable
 private fun ColorSlider(fraction: Float, colors: List<Color>, thumb: Color, onChange: (Float) -> Unit, onDone: () -> Unit) {

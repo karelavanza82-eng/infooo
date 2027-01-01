@@ -191,6 +191,8 @@ private const val CC_RIM_AGSL = """
 uniform float2 size;
 uniform float radius;
 uniform float dp;
+uniform float whiteAlpha;
+uniform float blackAlpha;
 
 half4 main(float2 p) {
     float2 halfSize = size * 0.5;
@@ -200,14 +202,14 @@ half4 main(float2 p) {
     float inside = radius - length(outer) - min(max(q.x, q.y), 0.0);
     float2 n = (q.x > 0.0 && q.y > 0.0) ? normalize(outer + 0.001) : (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
     float line = (1.0 - smoothstep(0.5 * dp, 0.9 * dp, inside)) * clamp(inside + 0.5, 0.0, 1.0);
-    float white = line * smoothstep(0.35, 0.9, abs(n.y)) * 0.85;
-    float black = line * smoothstep(0.7, 0.98, abs(n.x)) * 0.38;
+    float white = line * smoothstep(0.35, 0.9, abs(n.y)) * whiteAlpha;
+    float black = line * smoothstep(0.7, 0.98, abs(n.x)) * blackAlpha;
     return half4(half3(white), white + black);
 }
 """
 
 /** Garis tepi yang sama dengan tombol utama, untuk permukaan tanpa potret layar (popup, daftar preset). */
-fun Modifier.ccRim(shape: Shape): Modifier = drawWithCache {
+fun Modifier.ccRim(shape: Shape, white: Float = 0.85f, black: Float = 0.38f): Modifier = drawWithCache {
     val corner = if (shape is com.hoisly.launcher.ui.shape.ContinuousRoundedShape) shape.toCornerBased() else shape
     val radius = if (corner is androidx.compose.foundation.shape.CornerBasedShape) {
         corner.topStart.toPx(size, this).coerceAtMost(size.minDimension / 2f)
@@ -217,6 +219,8 @@ fun Modifier.ccRim(shape: Shape): Modifier = drawWithCache {
         shader.setFloatUniform("size", size.width, size.height)
         shader.setFloatUniform("radius", radius)
         shader.setFloatUniform("dp", density)
+        shader.setFloatUniform("whiteAlpha", white)
+        shader.setFloatUniform("blackAlpha", black)
         ShaderBrush(shader)
     } else null
     onDrawWithContent {

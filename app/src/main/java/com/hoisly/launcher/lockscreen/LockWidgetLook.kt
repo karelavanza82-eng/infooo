@@ -34,6 +34,7 @@ internal object LockWidgetLook {
             glassDate = true
             p.edit().putBoolean("date", true).putBoolean("v101", true).apply()
         }
+        if (style == 1) style = 0 // gaya Glass sudah dihapus
         loaded = true
     }
 
@@ -86,19 +87,11 @@ internal fun LockWidgetLookPanel() {
     TextButton({ open = !open }) { Text(if (open) "Atur tampilan ▴" else "Atur tampilan ▾", color = Color.White) }
     if (!open) return
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("Tanpa", "Glass", "Solid").forEachIndexed { n, name ->
+        listOf(0 to "Tanpa", 2 to "Solid").forEach { (n, name) ->
             TextButton({ LockWidgetLook.style = n; LockWidgetLook.save(context) }) {
                 Text(if (LockWidgetLook.style == n) "● $name" else name, color = Color.White)
             }
         }
-    }
-    if (LockWidgetLook.style == 1) {
-        Text("Bening → blur kuat", color = Color.White)
-        com.hoisly.launcher.ui.aurora.AuroraSlider(
-            LockWidgetLook.level.toFloat(), { LockWidgetLook.level = Math.round(it) },
-            valueRange = 0f..(ClockGlassLevel.entries.size - 1f), steps = (ClockGlassLevel.entries.size - 2).coerceAtLeast(0),
-            onValueChangeFinished = { LockWidgetLook.save(context) },
-        )
     }
     Text("Warna (abu = asli, lalu otomatis & palet wallpaper)", color = Color.White)
     val palette = com.hoisly.launcher.ui.icon.rememberWallpaperPalette()
@@ -113,7 +106,5 @@ internal fun LockWidgetLookPanel() {
             ) { if (c == 1) Text("A", color = Color.White) }
         }
     }
-    TextButton({ LockWidgetLook.glassDate = !LockWidgetLook.glassDate; LockWidgetLook.save(context) }) {
-        Text("Tanggal liquid glass: " + if (LockWidgetLook.glassDate) "Nyala" else "Mati", color = Color.White)
-    }
+
 }

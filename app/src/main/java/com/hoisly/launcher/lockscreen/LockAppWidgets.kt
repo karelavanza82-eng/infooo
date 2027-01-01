@@ -172,8 +172,7 @@ internal fun LockAppGlyph(pkg: String) {
         else remember(pkg, px) { appMark(context, pkg, 576)?.let { smoothScale(balanceLineMark(it), px) } }
         remember(context) { LockWidgetLook.init(context) }
         if (mark != null) {
-            if (LockWidgetLook.style == 1) GlassMark(mark, widgetColor(), Modifier.size(52.dp))
-            else Image(mark.asImageBitmap(), null, Modifier.size(46.dp), colorFilter = tint)
+            Image(mark.asImageBitmap(), null, Modifier.size(46.dp), colorFilter = tint)
         }
     }
 }

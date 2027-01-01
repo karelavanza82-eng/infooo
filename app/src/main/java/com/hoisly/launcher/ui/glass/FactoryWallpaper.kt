@@ -109,8 +109,8 @@ object FactoryWallpaper {
             val kx = src.width / 1186f
             val ky = src.height / 2576f
             val path = android.graphics.Path().apply {
-                moveTo(0f, DEPTH_EDGE[1] * ky)
-                for (i in DEPTH_EDGE.indices step 2) lineTo(DEPTH_EDGE[i] * kx, DEPTH_EDGE[i + 1] * ky)
+                moveTo(0f, (DEPTH_EDGE[1] + 2.5f) * ky)
+                for (i in DEPTH_EDGE.indices step 2) lineTo(DEPTH_EDGE[i] * kx, (DEPTH_EDGE[i + 1] + 2.5f) * ky)
                 lineTo(src.width.toFloat(), src.height.toFloat())
                 lineTo(0f, src.height.toFloat())
                 close()

@@ -760,3 +760,121 @@ Permintaan: default sesuai SS, perbaiki strip Recent, ikon bawaan HD seperti con
 - simulasi_di_screenshot.jpg: ikon orisinal ditempel di screenshot pengguna (simulasi). Menunggu balasan "pasang".
 - Keputusan: ikon orisinal TIDAK jadi dipasang. Ikon tetap seperti semula. Hoisly-v104.zip = default grid + strip (2x ketuk, Kejelasan 0%), belum dikompilasi.
 - Cek pasang ulang: allowBackup=false, instalasi baru memakai default baru. Tombol Auto Grid iOS punya hitungan sendiri (tidak diubah).
+- Lengkungan widget Jam Digital disamakan dengan widget lain (29 -> 22 dp), mengikuti SS iOS. Di Hoisly-v104.zip, belum dikompilasi.
+
+## Update: panel warna widget (di Hoisly-v104.zip)
+- Slider pelangi + terang dibuang; diganti 3 AuroraSlider: gelap/terang warna palet, pantulan putih (bawaan 85%), pantulan hitam (bawaan 38%).
+- Berlaku untuk semua ukuran widget (bukan hanya persegi), diatur per widget. Kecuali Jam Tebal, foto transparan; lock screen hanya slider gelap/terang.
+- preview_pantulan_widget.jpg = simulasi. BELUM dikompilasi/dites.
+- Pantulan widget diganti memakai shader Control Center yang sama (ccRim), Android 13+. Android lama pakai versi gradasi. preview_pantulan_cc.jpg = simulasi. Belum dikompilasi.
+
+## Update lock screen (di Hoisly-v104.zip), 1 Jan 2027
+- Tanggal: kaca dihapus, kembali teks biasa ukuran semula.
+- Widget lock screen (TikTok dll): pilihan Glass dihapus; tinggal Tanpa / Solid.
+- Depth wallpaper bawaan: garis potong turun 2,5 px ke dalam tepi putih (menghilangkan garis gelap). Hanya berlaku setelah hapus APK lalu pasang ulang.
+- BELUM dikompilasi/dites.
+- Jam kaca dibuat mendekati iOS: Sedang blur 8->2,5 dp, saturasi 1,3->1,5, selubung putih 38%->30%. Ringan 1,2 dp/1,25/22%. Transparan & Kuat tetap. Belum dikompilasi.
+- Koreksi: hangat harus dari pantulan wallpaper, bukan warna. Sedang: saturasi 1,1 dan selubung 24%; Ringan 1,1/18%. preview_kaca_sedang.jpg = simulasi.
+
+## Tracking ulang font jam (1 Jan 2027, Hoisly-v104)
+Permintaan: font jam ditracking ulang, bentuk benar-benar persis, preview dari ukuran pendek sampai panjang. Poin diskusi selalu dicatat di point.md yang bisa diunduh.
+- Acuan: font bawaan jam sekarang, res/font/hoisly_lock_clock.otf (tepinya bergelombang).
+- Angka 0-9 ditracking ulang dengan garis bersih. Kecocokan dengan font lama pada tinggi asli: 93-98% (dihitung di komputer).
+- Saat dipanjangkan hanya bagian tengah yang memanjang; lengkungan dan tebal garis mendatar tetap.
+- Preview: preview_jam_pendek_ke_panjang.png, preview_semua_angka.png, preview_cocokkan_lama_vs_baru.png (simulasi di komputer, bukan dari HP).
+- Status: BELUM dipasang ke kode aplikasi, menunggu persetujuan bentuk. Setelah setuju: pasang ke jam lockscreen (AOD dan Notification Center ikut).
+
+## Banding ukuran dengan foto lockscreen (1 Jan 2027)
+Pertanyaan: jam paling pendek di preview vs foto 1001357988.jpg (18:24), lebih besar mana?
+- Jawab: pada lebar yang sama, jam paling pendek kita masih sekitar 1,8x lebih tinggi. Angka di foto jauh lebih lebar/gemuk (font berbeda).
+- Preview: preview_banding_foto.png (atas = foto, bawah = jam paling pendek). Kode belum diubah.
+- Menunggu keputusan: tracking ulang bentuk angka mengikuti foto ini atau tidak.
+
+## Jam paling pendek disamakan dengan foto (1 Jan 2027)
+Permintaan: "yang paling pendek samakan" dengan foto 1001357988.jpg.
+- Bentuk diambil dari data angka SF Pro yang sudah ada di proyek (assets/jam_sf.json): wght 620, wdth 100; lebar dan posisi tiap angka mengikuti foto.
+- Saat dipanjangkan: lebar tetap, angka makin ramping, tebal batang angka dijaga sama.
+- Preview: preview_pendek_samakan_foto.png dan preview_foto_pendek_ke_panjang.png (simulasi di komputer). Efek kaca belum ditiru di preview.
+- Status: kode aplikasi BELUM diubah, menunggu "pasang".
+
+## Update v105: font jam lockscreen diganti (1 Jan 2027)
+Permintaan: pasang hasil tracking baru di jam lockscreen, tepi tegas tidak bergerigi, perbaiki angka 2 di ukuran paling pendek, preview 0-9 lengkap dari paling pendek sampai paling panjang.
+- Patch: Hoisly-patch-v105-jam.zip (SfVar.kt, LockScreenClock.kt). Salin menimpa file di Hoisly-v104.
+- Jam bawaan sekarang digambar dari titik vektor (bukan hoisly_lock_clock.otf), termasuk AOD. Bentuk angka tidak berubah saat menit berganti.
+- Paling pendek mengikuti foto acuan; titik dua tetap bulat.
+- Cacat angka 2 ada di gambar preview sebelumnya; preview baru sudah bersih.
+- Preview: preview_0-9_pendek_ke_panjang.png, preview_jam_18-24.png, preview_angka_2_dekat.png (simulasi di komputer).
+- BELUM dikompilasi/dites di HP. Jika build gagal, kirim screenshot errornya.
+- Belum diubah: gambar contoh font di panel pilihan font.
+
+## Update v106: angka tarik diganti (1 Jan 2027)
+Permintaan: ukuran paling kecil tetap (v105); saat ditarik pakai bentuk angka di gambar 1001357991.png, semua angka seimbang (termasuk 5, 6, 9 dan sudutnya), lebar konsisten; sertakan HTML untuk dicoba tarik.
+- Angka tarik ditracking ulang: semua lebar 160 (angka 1 di tengah kotak yang sama), tebal batang, lengkungan dan sudut seragam; sisi kiri angka 5 diluruskan.
+- Paling kecil tetap bentuk v105. Begitu ditarik sedikit, berganti ke angka tinggi (pergantian bentuk, bukan berubah bertahap).
+- Tinggi maksimal jam dinaikkan: MAX_CLOCK_SCREEN_HEIGHT 0,454 -> 0,62. Perlu dicek apakah jam paling panjang menimpa notifikasi/widget.
+- Patch: Hoisly-patch-v106-jam.zip (sudah termasuk isi v105), salin menimpa Hoisly-v104.
+- HTML: preview_tarik_jam_v106.html (sudah dicoba di browser komputer). Preview angka: preview_v106_0-9.png.
+- Kode BELUM dikompilasi/dites di HP.
+
+## Gabung patch v106 ke source: Hoisly-v106.zip (1 Jan 2027)
+Permintaan: gabungkan patch font jam baru jadi 1, dan ingatkan obrolan terakhir.
+- Dasar: Hoisly-v104 + Hoisly-patch-v106-jam (sudah termasuk isi v105).
+- File diganti: LockScreenPreferences.kt, LockScreenClock.kt, SfVar.kt, LockScreenRoot.kt. File baru: TallClockGlyph.kt.
+- Dibandingkan dulu: hanya perubahan font/tinggi jam, perubahan v104 lain tidak tertimpa.
+- versionName di app/build.gradle.kts tetap 2.4.1.
+- BELUM dikompilasi/dites di HP.
+
+### Posisi terakhir / langkah berikutnya
+- Build Hoisly-v106.zip lewat GitHub Actions (release.yml). Jika gagal, kirim screenshot errornya.
+- Cek di HP: bentuk angka paling pendek, saat ditarik, dan apakah jam paling panjang menimpa notifikasi/widget.
+- Belum diubah: gambar contoh font di panel pilihan font.
+
+## Catatan untuk akun lain
+- Unggah Hoisly-v106.zip + point.md ini. Setiap poin diskusi dicatat di point.md.
+
+## Tanya: jam bisa ditarik ke bawah pakai gagang garis Hoisly? (1 Jan 2027)
+- Bisa (dari baca kode): di editor lockscreen, tahan garis lengkung tebal di pojok kanan bawah bingkai jam, lalu tarik ke bawah.
+- Hanya tinggi yang berubah, lebar tetap. Begitu ditarik sedikit, bentuk angka berganti ke angka tinggi v106.
+- Maksimal sekitar 62% tinggi layar (bisa lebih rendah karena dibatasi rasio bentuk jam).
+- Bentuk angka tinggi untuk Hoisly 1 dengan font bawaan; Hoisly 2 dan 3 punya batas sendiri.
+- Kode tidak diubah. BELUM dites di HP.
+
+## Tanya: font baru sudah dipakai liquid glass? (1 Jan 2027)
+- Ya (dari baca kode): jalur kaca (ClearGlassClock.kt) mengambil bentuk angka dari SfVar, jadi bentuk v105/v106 ikut, termasuk saat ditarik.
+- Berlaku untuk font jam bawaan dengan mode Kaca (bawaannya menyala).
+- Efek kaca penuh butuh Android 13+; di bawah itu versi kaca sederhana.
+- Kode tidak diubah. BELUM dikompilasi/dites di HP.
+
+## HTML tarik jam v106 + cek font diganti (1 Jan 2027)
+Permintaan: HTML yang bisa ditarik pakai font baru; pastikan font jam lockscreen benar-benar terganti.
+- File: tarik_jam_hoisly_v106.html (bentuk angka dihitung dari data di kode v106; efek kaca hanya tiruan browser). Dicoba di browser komputer.
+- Kode: font jam bawaan sudah memakai angka baru, dan gagang di editor mengatur panjang ke bawah.
+- Kalau sebelumnya memilih font lain (Antonio/Bebas/impor), tetap font itu; pilih font bawaan di editor jam.
+- Slider tebal tidak ditiru di HTML. Kode aplikasi tidak diubah, BELUM dikompilasi/dites di HP.
+
+## v107: batang angka 4 dipanjangkan (1 Jan 2027)
+Permintaan (screenshot, dilingkari): ujung batang angka 4 saat jam panjang terlalu pendek.
+- TallClockGlyph.kt: ujung mendatar di kanan batang tegak jadi 2x (12 -> 24 satuan). Batang tegak digeser sedikit ke kiri; lebar angka tetap.
+- Hanya bentuk tinggi (ditarik). Ukuran paling pendek tidak berubah.
+- File: Hoisly-v107.zip, tarik_jam_hoisly_v107.html (pratinjau browser). BELUM dikompilasi/dites di HP.
+- Unggah berikutnya: Hoisly-v107.zip + point.md.
+
+## Tanya: apakah APK Hoisly sekarang jamnya sudah baru? (1 Jan 2027)
+- Yang baru adalah source code (Hoisly-v107.zip). APK di HP belum berubah sampai di-build (GitHub Actions, release.yml) dan dipasang.
+- Setelah build: jam bawaan digambar dari vektor (tetap tajam di semua ukuran), bentuk angka baru, dan tinggi maksimal naik dari 45,4% ke 62% layar.
+- versionName masih 2.4.1. Kode BELUM dikompilasi/dites.
+
+## Tanya: liquid glass diubah? (1 Jan 2027)
+- Dicek v104 vs v107: file shader/kaca (HoislyGlyphGlass.kt, ClearGlassClock.kt, ui/glass) tidak berubah. Yang berubah: bentuk angka dan tinggi jam.
+- Catatan: AOD untuk font bawaan sekarang lewat jalur gambar lain (bukan FixedGlassClock), jadi tampilannya bisa sedikit beda. Cek di HP.
+- BELUM dikompilasi/dites.
+
+## v108: kaca Sedang baru, jarak angka, solid di Android 12 (1 Jan 2027)
+Permintaan: kaca persis foto (1001357995.jpg) di mode Sedang, dirombak dari awal; slider kerenggangan angka; kaca jam hanya Android 13+; tarik jam lebih smooth; pratinjau dengan font Hoisly.
+- Baru: ChromeClockGlass.kt (kaca asap + pantulan perak tegak + tepi putih tipis), dipakai mode Sedang. Transparan/Ringan/Kuat tidak diubah.
+- Slider "Jarak angka" di editor jam (-14..24), untuk font bawaan.
+- Android 12: jam (lockscreen dan widget jam) solid saja; pilihan Glass disembunyikan.
+- Saat ditarik: hitungan tepi dibuat lebih kasar (0,25x), penuh lagi saat dilepas. Kelancaran BELUM diukur.
+- "radius foot" diartikan "referensi foto"; koreksi kalau maksudnya lain.
+- Pratinjau: tarik_jam_hoisly_v108.html (simulasi browser; mirip foto, belum identik).
+- File: Hoisly-v108.zip. BELUM dikompilasi/dites di HP.

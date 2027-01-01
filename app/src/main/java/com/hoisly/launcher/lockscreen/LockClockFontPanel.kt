@@ -259,8 +259,8 @@ internal fun LockClockFontColorPanel(
                     color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
                 )
             }
-            // Seperti iOS: kiri = kaca jernih, kanan = buram.
-            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
+            // Seperti iOS: kiri = kaca jernih, kanan = buram. Kaca hanya Android 13+.
+            if (android.os.Build.VERSION.SDK_INT >= 33) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
                 listOf(true to "Glass", false to "Solid").forEach { (value, name) ->
                     Box(
                         Modifier.width(120.dp).clip(CircleShape)
@@ -272,7 +272,7 @@ internal fun LockClockFontColorPanel(
                 }
             }
             // Pilihan gaya kaca, hanya muncul kalau Glass dipilih.
-            if (ClockGlassParams.liquid) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
+            if (android.os.Build.VERSION.SDK_INT >= 33 && ClockGlassParams.liquid) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
                 ClockGlassLevel.entries.forEach { value ->
                     Box(
                         Modifier.weight(1f).clip(CircleShape)
@@ -283,6 +283,13 @@ internal fun LockClockFontColorPanel(
                     ) { Text(value.label, color = white, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
                 }
             }
+            Text("Jarak angka", color = white, fontSize = 12.sp)
+            IosSlider(
+                value = ClockGlassParams.gap, valueRange = -14f..24f,
+                onValueChange = { ClockGlassParams.gap = it }, onValueChangeFinished = { ClockGlassParams.save(context) },
+                onValueChangeCancelled = { ClockGlassParams.save(context) },
+                color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
+            )
             // Jarak jam dari status bar (tidak ada di iOS, dipertahankan agar fiturnya tidak hilang).
             if (showGap) IosSlider(
                 value = gap.coerceIn(0f, 200f), valueRange = 0f..200f,
