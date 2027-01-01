@@ -697,3 +697,66 @@ Permintaan: lengkapi semua keterangan "tidak didukung".
 - Baru: Setelan > Tentang > bagian "Tidak didukung di HP ini" (ui/settings/DeviceSupport.kt). Hanya menampilkan yang tidak didukung: fitur Android 13, volume, senter, NFC, Bluetooth, Wi-Fi, seluler, kamera, sensor, getaran, Shizuku.
 - Tidak bisa dideteksi otomatis: kegagalan karena ROM/izin merek HP.
 - BELUM dikompilasi/dites.
+
+## Update v100 (Hoisly-v100.zip), 1 Jan 2027
+Permintaan: (1) widget lockscreen liquid glass = ikonnya yang jadi kaca, bukan kotaknya; latar tembus total. (2) perekam pihak ketiga tidak memunculkan pil merah di Dynamic Island.
+### Diubah
+- Gaya "Glass": kartu kotak dihapus. Ikon aplikasi digambar sebagai kaca sesuai bentuknya (LockGlassMark.kt). Widget teks/cincin: tanpa kotak, belum jadi kaca.
+- IslandService.kt: Android 15+ memakai deteksi rekaman dari sistem, jadi pil merah muncul walau notifikasi perekam tidak dikenali.
+### Catatan
+- Panel "Privasi" bukan penyebabnya (dari kode: terpisah dari island).
+- Pil dari deteksi sistem tidak punya tombol stop; bisa juga muncul saat layar dicerminkan. Android 12-14 masih bergantung pada notifikasi perekam.
+- BELUM dikompilasi/dites.
+
+## Diskusi: cakupan v100 (1 Jan 2027)
+- Perubahan kaca ikon HANYA untuk widget lockscreen di baris slot (bersama ikon TikTok/Twitter). Tombol senter & kamera tetap sama.
+
+## Update v101 (Hoisly-v101.zip), 1 Jan 2027
+Permintaan: slider blur di widget pakai slider Aurora; tanggal belum liquid glass.
+- Slider "Bening -> blur kuat" diganti AuroraSlider (yang sudah ada di Hoisly).
+- Tanggal liquid glass: bawaannya dulu mati; sekarang menyala otomatis (bisa dimatikan di "Atur tampilan"). Ikut slider, minimal "Ringan". Berlaku juga di Notification Center.
+- BELUM dikompilasi/dites.
+
+## Diskusi: ganti wallpaper bawaan (1 Jan 2027)
+- Ingin wallpaper bawaan Hoisly diganti yang terasa iOS dan keren. Referensi: gambar dua cincin pink-ungu.
+- Saran: buat versi orisinal 1440x3200 bergaya sama. Menunggu keputusan; belum ada perubahan kode.
+
+## Wallpaper baru (1 Jan 2027)
+- Dibuat 3 wallpaper orisinal 1440x3200: pink_ungu, biru, merah + preview dengan ikon Home.
+- Menunggu pilihan untuk dipasang sebagai wallpaper bawaan Hoisly; kode belum diubah.
+
+## Revisi wallpaper (1 Jan 2027)
+- Versi pertama (pink_ungu, biru, merah) dinilai jelek. Gaya dipilih: kaca cair bening 3D.
+- Dibuat wallpaper_kaca_pink dan wallpaper_kaca_biru + preview_kaca.jpg. Menunggu pendapat; kode belum diubah.
+
+## Update v102 (Hoisly-v102.zip), 1 Jan 2027
+Permintaan: wallpaper kiriman pengguna (gelombang kaca cokelat-biru) jadi bawaan Home, lockscreen, Notification Center; jam kaca seterang iOS asli.
+- res/drawable-nodpi/hoisly_default_wallpaper.jpg diganti. Hanya terpasang otomatis pada instalasi baru. Notification Center mengikuti wallpaper sistem.
+- HoislyGlyphGlass.kt: level Ringan/Sedang/Kuat diterangkan (screen + cahaya tepi + garis tepi keliling). Transparan tidak berubah. Berlaku juga untuk tanggal dan ikon widget kaca.
+- Belum: depth effect (jam di belakang gelombang). Perlu dicek hak pakai gambar sebelum aplikasi disebar.
+- BELUM dikompilasi/dites.
+
+## Update v103 (Hoisly-v103.zip), 1 Jan 2027
+Permintaan: preview sebelum/sesudah (Transparan - Kuat) dan depth effect (gelombang menutupi jam).
+- Instalasi baru: depth effect wallpaper bawaan langsung aktif (FactoryWallpaper.kt, potongan mengikuti garis gelombang).
+- File depth_gelombang.png bisa dipasang manual lewat setelan lock screen tanpa instal ulang.
+- preview_sebelum_sesudah.jpg = simulasi di komputer, bukan tangkapan HP. BELUM dikompilasi/dites.
+
+## Update v104 (Hoisly-v104.zip), 1 Jan 2027
+Permintaan: default sesuai SS, perbaiki strip Recent, ikon bawaan HD seperti contoh.
+- Default instalasi baru: 4 kolom, 6 baris, samping 13 dp, dari status bar 34 dp, antar baris 24 dp. Efek buram ON, teks khusus OFF (100%), jarak label 3 dp (sudah sama sebelumnya).
+- Strip: ketuk 2x = Recent Apps (ketuk 1x/geser di strip tidak membuka). Kejelasan di bawah 5% = tidak digambar sama sekali, juga saat diseret.
+- Area sentuh strip diperbesar (28 -> 36 dp).
+- Syarat: Swipe Recent Apps ON, Pakai strip ON, layanan aksesibilitas aktif. Nonaktif di landscape/lock screen.
+- Ikon: TIDAK diubah. Tiruan ikon Apple tidak dibuatkan (desain milik Apple). Opsi: set ikon orisinal bergaya kaca untuk 13 aplikasi itu (menunggu keputusan).
+- BELUM dikompilasi/dites.
+
+## Catatan untuk akun lain
+- Unggah Hoisly-v104.zip + file point ini. Minta: setiap poin diskusi dicatat di point.md.
+
+## Lanjutan v104
+- Pengguna setuju: bawaan Kejelasan strip = 0% (instalasi baru). Sudah diubah.
+- preview_ikon_orisinal.jpg: 13 ikon orisinal Hoisly. BELUM dipasang ke aplikasi, menunggu persetujuan desain.
+- simulasi_di_screenshot.jpg: ikon orisinal ditempel di screenshot pengguna (simulasi). Menunggu balasan "pasang".
+- Keputusan: ikon orisinal TIDAK jadi dipasang. Ikon tetap seperti semula. Hoisly-v104.zip = default grid + strip (2x ketuk, Kejelasan 0%), belum dikompilasi.
+- Cek pasang ulang: allowBackup=false, instalasi baru memakai default baru. Tombol Auto Grid iOS punya hitungan sendiri (tidak diubah).

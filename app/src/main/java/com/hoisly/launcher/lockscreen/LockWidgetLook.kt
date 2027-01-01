@@ -20,7 +20,7 @@ internal object LockWidgetLook {
     var style by mutableIntStateOf(0)
     var level by mutableIntStateOf(1)
     var color by mutableIntStateOf(1)
-    var glassDate by mutableStateOf(false)
+    var glassDate by mutableStateOf(true)
     private var loaded = false
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("lock_widget_look", Context.MODE_PRIVATE)
@@ -28,7 +28,12 @@ internal object LockWidgetLook {
     fun init(c: Context) {
         if (loaded) return
         val p = prefs(c)
-        style = p.getInt("style", 0); level = p.getInt("level", 1); color = p.getInt("color", 1); glassDate = p.getBoolean("date", false)
+        style = p.getInt("style", 0); level = p.getInt("level", 1); color = p.getInt("color", 1); glassDate = p.getBoolean("date", true)
+        // v101: sekali saja, tanggal kaca dinyalakan juga untuk yang tersimpan mati.
+        if (!p.getBoolean("v101", false)) {
+            glassDate = true
+            p.edit().putBoolean("date", true).putBoolean("v101", true).apply()
+        }
         loaded = true
     }
 
@@ -49,12 +54,8 @@ internal fun widgetColor(): Color? = when (val c = LockWidgetLook.color) {
 @Composable
 internal fun WidgetCard(index: Int, modifier: Modifier) {
     val color = widgetColor()
+    // Glass (1) tidak punya kartu: kacanya ada di bentuk ikon (GlassMark), latarnya tembus total.
     when (LockWidgetLook.style) {
-        1 -> ClearGlassClock(
-            "0", color, modifier, com.hoisly.launcher.R.font.ios_bold_tann, 400f + index, false, { 0f },
-            levelOverride = ClockGlassLevel.entries.getOrNull(LockWidgetLook.level),
-            panelCorner = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() },
-        )
         2 -> Box(modifier.background(color ?: Color(0xFF1C1C1E), androidx.compose.foundation.shape.RoundedCornerShape(24.dp)))
     }
 }
@@ -93,7 +94,7 @@ internal fun LockWidgetLookPanel() {
     }
     if (LockWidgetLook.style == 1) {
         Text("Bening → blur kuat", color = Color.White)
-        Slider(
+        com.hoisly.launcher.ui.aurora.AuroraSlider(
             LockWidgetLook.level.toFloat(), { LockWidgetLook.level = Math.round(it) },
             valueRange = 0f..(ClockGlassLevel.entries.size - 1f), steps = (ClockGlassLevel.entries.size - 2).coerceAtLeast(0),
             onValueChangeFinished = { LockWidgetLook.save(context) },

@@ -191,9 +191,14 @@ half4 main(float2 fragCoord) {
         float3 c = clockImage.eval(q * clockScale).rgb;
         float lum = dot(c, float3(0.2126, 0.7152, 0.0722));
         c = clamp(mix(float3(lum), c, glass.y), 0.0, 1.0);
-        // Ringan..Kuat memakai selubung lebih putih; Transparan tetap seperti semula.
-        float3 milk = glass.z > 0.1 ? float3(0.97, 0.98, 0.99) : float3(0.88, 0.90, 0.93);
-        c = mix(c, milk, glass.z);
+        // Ringan..Kuat: diterangkan seperti kaca iOS (screen), warna wallpaper tetap hidup, tidak jadi abu-abu.
+        if (glass.z > 0.1) {
+            c = 1.0 - (1.0 - c) * (1.0 - glass.z * 1.1);
+            c = min(c * 1.10 + 0.04, float3(1.0));
+            c = mix(c, float3(1.0), 0.40 * e * e);          // cahaya lembut di dalam tepi
+        } else {
+            c = mix(c, float3(0.88, 0.90, 0.93), glass.z);
+        }
         c = mix(c, tint.rgb, tint.a);
         // Garis tepi tipis tegas hanya di sisi kiri-atas dan kanan-bawah; sisi lain memudar habis.
         float f = abs(dot(n, float2(-0.447, -0.894)));
@@ -204,7 +209,7 @@ half4 main(float2 fragCoord) {
         float grey = dot(env, float3(0.2126, 0.7152, 0.0722));
         env = clamp(mix(float3(grey), env, 1.6) * 1.15, 0.0, 1.0);
         float3 shine = mix(env, float3(1.0), 0.6);
-        c = mix(c, shine, clamp(rimColor.a * line * part, 0.0, 1.0));
+        c = mix(c, shine, clamp(rimColor.a * line * (glass.z > 0.1 ? 0.45 + 0.55 * part : part), 0.0, 1.0));
         return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
     }
     float inv = 1.0 - clamp(depth / lens.x, 0.0, 1.0);

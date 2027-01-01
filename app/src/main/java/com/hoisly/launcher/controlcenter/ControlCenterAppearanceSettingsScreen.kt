@@ -130,7 +130,7 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                     )
                     SwitchRow(
                         title = "Pakai strip",
-                        description = if (value.recentsStrip) "Geser strip untuk membuka. Tahan lalu seret untuk memindahkan." else "Mati = usap dari area pojok.",
+                        description = if (value.recentsStrip) "Ketuk strip 2x untuk membuka. Tahan lalu seret untuk memindahkan. Kejelasan 0% = tidak terlihat." else "Mati = usap dari area pojok.",
                         checked = value.recentsStrip,
                         onCheckedChange = { v -> save { it.copy(recentsStrip = v) } },
                     )

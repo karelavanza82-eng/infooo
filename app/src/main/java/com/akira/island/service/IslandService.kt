@@ -353,6 +353,8 @@ class IslandService : ShadeService() {
             }.collect { p -> applySettings(p.s, p.landscape, p.keyguard, p.rotation) }
         }
 
+        watchScreenCapture()
+
         scope.launch {
             IslandBus.chrono.map { items -> items.values.any { it.screenRecording } }
                 .distinctUntilChanged().collect { applyCurrentSettings() }
@@ -1007,7 +1009,42 @@ class IslandService : ShadeService() {
         statusBar?.onConfigurationChanged()
     }
 
+    private var captureListener: java.util.function.Consumer<Int>? = null
+
+    /**
+     * Android 15+: sistem memberi tahu saat layar sedang direkam, jadi perekam pihak ketiga yang
+     * notifikasinya tidak dikenali tetap memunculkan pil merah.
+     */
+    private fun watchScreenCapture() {
+        if (android.os.Build.VERSION.SDK_INT < 35) return
+        val manager = wm ?: return
+        val captured = kotlinx.coroutines.flow.MutableStateFlow(false)
+        val listener = java.util.function.Consumer<Int> { captured.value = it == WindowManager.SCREEN_RECORDING_STATE_VISIBLE }
+        runCatching { listener.accept(manager.addScreenRecordingCallback(mainExecutor, listener)) }
+            .onSuccess { captureListener = listener }
+        val key = "system:screenrecord"
+        scope.launch {
+            combine(captured, IslandBus.chrono) { on, items -> on to items }.collect { (on, items) ->
+                // Kalau sudah ada entri dari perekamnya sendiri (ada tombol stop), pakai yang itu.
+                val other = items.values.any { it.screenRecording && it.key != key }
+                if (on && !other && key !in items) {
+                    val now = System.currentTimeMillis()
+                    IslandBus.chrono.value = IslandBus.chrono.value + (key to com.akira.island.core.ChronoInfo(
+                        key = key, pkg = "", title = "Merekam layar", icon = null, base = now, countDown = false,
+                        postTime = now, recordingKind = com.akira.island.core.RecordingKind.SCREEN,
+                    ))
+                } else if ((!on || other) && key in items) {
+                    IslandBus.chrono.value = IslandBus.chrono.value - key
+                }
+            }
+        }
+    }
+
     override fun onDestroy() {
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            captureListener?.let { runCatching { wm?.removeScreenRecordingCallback(it) } }
+        }
+        captureListener = null
         live = null
         faceUnlock?.stop(); faceUnlock = null
         networkRateMonitor?.stop(); networkRateMonitor = null

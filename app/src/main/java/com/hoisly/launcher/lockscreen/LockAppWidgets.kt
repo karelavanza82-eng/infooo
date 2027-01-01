@@ -168,11 +168,13 @@ internal fun LockAppGlyph(pkg: String) {
     Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
         val asset = BundledMarks[pkg]
         val px = with(androidx.compose.ui.platform.LocalDensity.current) { 46.dp.roundToPx() }
-        if (asset != null) Image(
-            remember(asset, px) { smoothScale(balanceLineMark(android.graphics.BitmapFactory.decodeResource(context.resources, asset)), px).asImageBitmap() },
-            null, Modifier.size(46.dp), colorFilter = tint,
-        )
-        else remember(pkg, px) { appMark(context, pkg, 576)?.let { smoothScale(balanceLineMark(it), px).asImageBitmap() } }?.let { Image(it, null, Modifier.size(46.dp), colorFilter = tint) }
+        val mark = if (asset != null) remember(asset, px) { smoothScale(balanceLineMark(android.graphics.BitmapFactory.decodeResource(context.resources, asset)), px) }
+        else remember(pkg, px) { appMark(context, pkg, 576)?.let { smoothScale(balanceLineMark(it), px) } }
+        remember(context) { LockWidgetLook.init(context) }
+        if (mark != null) {
+            if (LockWidgetLook.style == 1) GlassMark(mark, widgetColor(), Modifier.size(52.dp))
+            else Image(mark.asImageBitmap(), null, Modifier.size(46.dp), colorFilter = tint)
+        }
     }
 }
 

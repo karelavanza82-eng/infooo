@@ -655,7 +655,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             if (canMove()) {
                 active = true
                 view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                cue.alpha = 1f
+                if (cue.alpha > 0f) cue.alpha = 1f
                 cue.animate().scaleY(2.4f).setDuration(120).start()
             }
         }
@@ -901,6 +901,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         var downX = 0f
         var downY = 0f
         var opened = false
+        var lastTapAt = 0L
         val recentsDrag = StripDragger(
             view = recents,
             cue = recentsPill,
@@ -915,10 +916,9 @@ open class ShadeService : AccessibilityService(), TileHost {
                     recentsDrag.move(e)
                     // Open as soon as the finger has clearly gone up, without waiting for it to lift.
                     val up = downY - e.rawY
-                    // Strip: any direction, so it also works flush against an edge.
+                    // Strip: double tap only (see ACTION_UP).
                     val strip = ControlCenterPreferences.state.value.recentsStrip
-                    val far = maxOf(abs(e.rawX - downX), abs(e.rawY - downY)) > slop * 2
-                    if (!opened && if (strip) far else up > slop * 2 && up > abs(e.rawX - downX)) {
+                    if (!opened && !strip && up > slop * 2 && up > abs(e.rawX - downX)) {
                         opened = true
                         v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                         openRecents()
@@ -926,7 +926,17 @@ open class ShadeService : AccessibilityService(), TileHost {
                 }
                 MotionEvent.ACTION_UP -> if (!recentsDrag.up(e) && !opened) {
                     // Anything else (tap, sideways or downward swipe) belongs to the app underneath.
-                    passTouchThrough(downX, downY, e.rawX, e.rawY, e.eventTime - e.downTime)
+                    val tap = abs(e.rawX - downX) <= slop * 2 && abs(e.rawY - downY) <= slop * 2
+                    if (ControlCenterPreferences.state.value.recentsStrip && tap) {
+                        // Ketuk 2x = Recent. Ketukan tidak diteruskan, supaya ketukan kedua tidak hilang.
+                        if (e.eventTime - lastTapAt <= ViewConfiguration.getDoubleTapTimeout()) {
+                            lastTapAt = 0L
+                            v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                            openRecents()
+                        } else lastTapAt = e.eventTime
+                    } else {
+                        passTouchThrough(downX, downY, e.rawX, e.rawY, e.eventTime - e.downTime)
+                    }
                 }
                 MotionEvent.ACTION_CANCEL -> { recentsDrag.up(e, canceled = true) }
             }
@@ -1300,7 +1310,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             val len = (prefs.recentsLength * d).roundToInt()
             val scr = realScreen()
             val w = len + (24 * d).roundToInt()
-            val h = maxOf((28 * d).roundToInt(), t + (16 * d).roundToInt())
+            val h = maxOf((36 * d).roundToInt(), t + (16 * d).roundToInt())
             val padX = (w - len) / 2
             val padY = (h - t) / 2
             recentsParams.gravity = Gravity.TOP or Gravity.START
@@ -1338,7 +1348,9 @@ open class ShadeService : AccessibilityService(), TileHost {
         val prefs = ControlCenterPreferences.state.value
         val show = prefs.recentsEnabled && !stripsDisabledInLandscape() && !keyguard.isKeyguardLocked &&
             !controller.isOpen && controller.expansion.value < 0.01f && !ncVisible() && !keyboardShown
-        recentsPill.alpha = if (prefs.recentsStrip) prefs.recentsAlpha else 0f
+        val alpha = if (prefs.recentsStrip && prefs.recentsAlpha >= 0.05f) prefs.recentsAlpha else 0f
+        recentsPill.alpha = alpha
+        recentsPill.visibility = if (alpha > 0f) View.VISIBLE else View.INVISIBLE
         val vis = if (show) View.VISIBLE else View.GONE
         if (recents.visibility != vis) recents.visibility = vis
         // Independent touch gating for Recent Apps; never leave an invisible input-capturing window.

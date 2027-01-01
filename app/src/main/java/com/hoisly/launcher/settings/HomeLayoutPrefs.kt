@@ -22,7 +22,7 @@ data class GridMargins(val side: Dp, val top: Dp, val bottom: Dp, val rowGap: Dp
 
     companion object {
         /** The margins the home grid always had. */
-        val Default: GridMargins = GridMargins(15.dp, 27.dp, 0.dp, 22.dp)
+        val Default: GridMargins = GridMargins(13.dp, 34.dp, 0.dp, 24.dp)
     }
 }
 

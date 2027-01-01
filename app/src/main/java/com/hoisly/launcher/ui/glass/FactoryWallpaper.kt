@@ -10,6 +10,8 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import androidx.core.content.edit
 import com.hoisly.launcher.lockscreen.LockScreenOwnWallpaper
+import com.hoisly.launcher.lockscreen.LockScreenPreferences
+import com.hoisly.launcher.lockscreen.LockSubjectLayer
 import java.io.File
 import kotlin.math.ceil
 import kotlin.math.max
@@ -90,8 +92,39 @@ object FactoryWallpaper {
             remember(app, bitmap)
             // Terpisah: sebagian HP menolak FLAG_LOCK, Home tetap harus terpasang.
             runCatching { manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK) }
+            installDefaultDepth(app, src, (src.width - w) / 2, (src.height - h) / 2, w, h, sw, sh, bitmap)
             prefs.edit { putBoolean(KEY_DEFAULT_DONE, true) }
         }.onFailure { android.util.Log.w("Hoisly", "default wallpaper failed", it) }
+    }
+
+    /** Tepi atas gelombang pada wallpaper bawaan (piksel gambar asli 1186 x 2576); di bawahnya menutupi jam. */
+    private val DEPTH_EDGE = intArrayOf(
+        0,1232, 20,1199, 40,1177, 60,1161, 80,1150, 100,1142, 120,1136, 140,1132, 160,1129, 180,1128, 200,1127, 220,1127, 240,1128, 260,1130, 280,1132, 300,1134, 320,1137, 340,1141, 360,1145, 380,1148, 400,1153, 420,1158, 440,1162, 460,1167, 480,1173, 500,1179, 520,1184, 540,1190, 560,1196, 580,1202, 600,1209, 620,1215, 640,1221, 660,1228, 680,1233, 700,1239, 720,1244, 740,1249, 760,1254, 780,1258, 800,1261, 820,1264, 840,1267, 860,1270, 880,1272, 900,1274, 920,1274, 940,1274, 960,1274, 980,1272, 1000,1270, 1020,1265, 1040,1259, 1060,1252, 1080,1242, 1100,1229, 1120,1212, 1140,1189, 1160,1161, 1180,1113, 1186,1087,
+    )
+
+    /** Depth effect siap pakai untuk wallpaper bawaan (ML Kit tidak mengenali gelombang abstrak sebagai subjek). */
+    private fun installDefaultDepth(app: Context, src: Bitmap, x: Int, y: Int, w: Int, h: Int, sw: Int, sh: Int, shown: Bitmap) {
+        runCatching {
+            val cut = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+            val kx = src.width / 1186f
+            val ky = src.height / 2576f
+            val path = android.graphics.Path().apply {
+                moveTo(0f, DEPTH_EDGE[1] * ky)
+                for (i in DEPTH_EDGE.indices step 2) lineTo(DEPTH_EDGE[i] * kx, DEPTH_EDGE[i + 1] * ky)
+                lineTo(src.width.toFloat(), src.height.toFloat())
+                lineTo(0f, src.height.toFloat())
+                close()
+            }
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                shader = android.graphics.BitmapShader(src, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+            }
+            android.graphics.Canvas(cut).drawPath(path, paint)
+            val layer = Bitmap.createScaledBitmap(Bitmap.createBitmap(cut, x, y, w, h), sw, sh, true)
+            kotlinx.coroutines.runBlocking {
+                LockSubjectLayer.save(app, layer, LockSubjectLayer.fingerprint(shown))
+            }
+            LockScreenPreferences.update(app) { it.copy(clockDepth = true) }
+        }.onFailure { android.util.Log.w("Hoisly", "default depth failed", it) }
     }
 
     /**

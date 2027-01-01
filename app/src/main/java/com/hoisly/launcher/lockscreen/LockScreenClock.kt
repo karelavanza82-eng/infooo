@@ -900,7 +900,11 @@ fun LockDate(
     if (LockWidgetLook.glassDate) {
         // Same glass renderer as the lock clock.
         val ink = com.hoisly.launcher.ui.widgets.lockInk(colorId).takeIf { lockColor }
-        ClearGlassClock(text, ink, modifier.fillMaxWidth().height((fontSize.value * 1.6f).dp), fontRes, 600f, false, { 0f })
+        ClearGlassClock(
+            text, ink, modifier.fillMaxWidth().height((fontSize.value * 1.6f).dp), fontRes, 600f, false, { 0f },
+            // Minimal "Ringan": huruf tanggal tipis, kaca bening total nyaris tak terlihat.
+            levelOverride = ClockGlassLevel.entries[LockWidgetLook.level.coerceIn(1, ClockGlassLevel.entries.size - 1)],
+        )
         return
     }
     val selectedFont = remember(fontRes, fontWeight) { FontFamily(Font(fontRes, fontWeight ?: androidx.compose.ui.text.font.FontWeight.Normal)) }
@@ -1007,7 +1011,7 @@ private fun edt1d(f: FloatArray, n: Int, d: FloatArray, v: IntArray, z: FloatArr
 }
 
 /** Builds the height map of [glyph] (box pixel coordinates, [w] x [h]). Bevel width = fixed 0.63 % of the clock width (flat face). */
-internal fun buildGlassHeight(glyph: Path, w: Int, h: Int, bevelFrac: Float = 0.0063f, smoothPasses: Int = 5, maxScale: Float = 1f): GlassHeight {
+internal fun buildGlassHeight(glyph: Path, w: Int, h: Int, bevelFrac: Float = 0.0063f, smoothPasses: Int = 5, maxScale: Float = 1f, maskImage: Bitmap? = null): GlassHeight {
     // HOISLY-CLOCK-CRISP-EDGE: the height map used to be 0.5x of the box, so the rim light followed 2-px stairs along curves and
     // diagonals (jagged edge). Full resolution (0.75x for a very large box) makes the steps sub-pixel; no outline is added.
     val ds = minOf(if (w.toLong() * h <= 1_300_000L) 1.0f else 0.75f, maxScale)
@@ -1018,7 +1022,8 @@ internal fun buildGlassHeight(glyph: Path, w: Int, h: Int, bevelFrac: Float = 0.
     Canvas(maskBmp).apply {
         translate(pad.toFloat(), pad.toFloat())
         scale(ds, ds)
-        drawPath(glyph, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+        if (maskImage != null) drawBitmap(maskImage, 0f, 0f, fill) else drawPath(glyph, fill)
     }
     val rb = maskBmp.rowBytes
     val raw = ByteBuffer.allocate(rb * bh).also { maskBmp.copyPixelsToBuffer(it) }.array()

@@ -97,7 +97,7 @@ data class ControlCenterPreferences(
         const val DEFAULT_HANDLE_LENGTH = 92f
         const val MIN_HANDLE_LENGTH = 40f
         const val MAX_HANDLE_LENGTH = 200f
-        const val DEFAULT_RECENTS_ALPHA = 0.35f
+        const val DEFAULT_RECENTS_ALPHA = 0f
         const val DEFAULT_RECENTS_LENGTH = 92f
         const val RECENTS_LEFT = 0
         const val RECENTS_CENTER = 1
