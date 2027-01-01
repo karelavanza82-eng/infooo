@@ -305,7 +305,7 @@ internal fun LockSlotsBlock(
                             val content = if (slot.wide) kind.text else kind.round
                             val d = androidx.compose.ui.platform.LocalDensity.current
                             // Bigger slot = bigger content; a wide widget squeezed into one area shrinks.
-                            val zoom = if (slot.size < 0) 1f else minOf(slot.height / 72f, slot.width / (if (slot.wide) 2f else 1f)).coerceIn(0.6f, 2f)
+                            val zoom = if (slot.size < 0) 1f else minOf(slot.height / 72f, slot.width / (if (slot.wide) 2f else 1f)).coerceIn(0.45f, 2f)
                             androidx.compose.runtime.CompositionLocalProvider(
                                 androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * zoom, d.fontScale),
                             ) {

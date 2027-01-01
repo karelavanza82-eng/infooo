@@ -68,6 +68,9 @@ val WidgetSize.designSize: DpSize
         WidgetSize.TallLarge -> DpSize(170.dp, 364.dp)
         WidgetSize.Pill -> DpSize(170.dp, 82.dp)
         WidgetSize.Strip -> DpSize(364.dp, 82.dp)
+        WidgetSize.Tiny -> DpSize(82.dp, 82.dp)
+        WidgetSize.Wide -> DpSize(267.dp, 170.dp)
+        WidgetSize.Big -> DpSize(364.dp, 276.dp)
     }
 
 /** Corner radius at [designSize]; it scales with the widget. */
@@ -214,7 +217,7 @@ private fun WidgetKindContent(entry: WidgetEntry) {
         // Sizes without their own design reuse the closest one, scaled down to fit.
         val s = entry.size.span
         val base = entry.kind.sizes.minBy { kotlin.math.abs(it.span.columns.toFloat() / it.span.rows - s.columns.toFloat() / s.rows) }
-        val scale = minOf(1f, s.columns.toFloat() / base.span.columns, s.rows.toFloat() / base.span.rows).coerceAtLeast(0.45f)
+        val scale = minOf(1f, entry.size.designSize.width / base.designSize.width, entry.size.designSize.height / base.designSize.height).coerceAtLeast(0.2f)
         val d = androidx.compose.ui.platform.LocalDensity.current
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * scale, d.fontScale),
