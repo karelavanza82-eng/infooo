@@ -211,12 +211,18 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
             // Khusus widget Jam Tebal: tile tipe kaca. Widget lain tidak menampilkannya.
             if (id in WidgetColors.textOnly) {
                 val level = ClockWidgetGlass.level(context, id)
-                Text("Transparan - Blur kuat  ${(level.amount * 100).toInt()}%", color = ink)
-                com.hoisly.launcher.ui.aurora.AuroraSlider(
-                    value = level.amount,
-                    onValueChange = { ClockWidgetGlass.set(context, id, com.hoisly.launcher.lockscreen.ClockGlassLevel.of(it)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    com.hoisly.launcher.lockscreen.ClockGlassLevel.entries.forEach { value ->
+                        val strength = value.ordinal / 3f
+                        Tile(
+                            if (value == com.hoisly.launcher.lockscreen.ClockGlassLevel.Strong) "Blur kuat" else value.label,
+                            Color.White.copy(alpha = 0.10f + 0.55f * strength),
+                            Color.White.copy(alpha = if (level == value) 1f else 0.55f),
+                            ink,
+                            level == value,
+                        ) { ClockWidgetGlass.set(context, id, value) }
+                    }
+                }
             }
 
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

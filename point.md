@@ -885,3 +885,57 @@ Masalah (screenshot 1001358041.jpg): compileReleaseKotlin gagal, "Expecting a to
 - Perbaikan: kurung itu dihapus. Tidak ada perubahan lain di kode.
 - Cek: jumlah kurung semua file .kt seimbang. BELUM dikompilasi (tidak bisa di sini), jadi masih mungkin muncul error lain.
 - File: Hoisly-v113-fix.zip (dari Hoisly-v113-aurora-slider.zip). Build ulang lewat GitHub Actions; kalau gagal, kirim screenshot bagian "What went wrong".
+
+## v114: kaca jam dikembalikan ke model v104 (1 Jan 2027)
+Permintaan: balikin model liquid glass jam lockscreen; yang di v113 pakai slider, sekarang ikuti v104.
+- Slider kaca diganti lagi jadi 4 pilihan: Transparan, Ringan, Sedang, Kuat (editor lockscreen dan widget Jam Tebal).
+- Shader kaca (HoislyGlyphGlass.kt) sama persis dengan v104. Gaya "chrome" di Sedang (ChromeClockGlass.kt) dihapus.
+- Bawaan kembali Transparan. Pilihan dari slider v113 tidak terbawa; pilih ulang sekali.
+- Tetap dari v113: bentuk angka + tarik jam, jarak angka, slider ukuran/ketebalan, format 12/24 jam, solid di Android 12.
+- File: Hoisly-v114.zip. BELUM dikompilasi/dites di HP.
+- Berikutnya: build lewat GitHub Actions; kalau gagal kirim screenshot "What went wrong". Unggah Hoisly-v114.zip + point.md.
+
+## Tanya: mode Sedang warnanya hitam? (1 Jan 2027)
+- Di v113: ya, Sedang memakai kaca asap gelap + pantulan perak (ChromeClockGlass, dibuat di v108 dari foto referensi).
+- Di v114: gaya itu dihapus; Sedang kembali seperti v104 (kaca blur sedang dengan selubung putih tipis, bukan hitam). Belum dites di HP.
+- Kalau mau kaca hitam itu dikembalikan di Sedang, tinggal minta.
+
+## v115: kaca hitam dikembalikan di mode Sedang (1 Jan 2027)
+Permintaan: balikin lagi kaca hitamnya.
+- Sedang kembali memakai ChromeClockGlass (kaca asap gelap + pantulan perak), kode sama dengan v113.
+- Transparan, Ringan, Kuat tetap seperti v104. Tetap 4 tombol, bukan slider.
+- File: Hoisly-v115.zip. BELUM dikompilasi/dites di HP.
+- Berikutnya: build lewat GitHub Actions. Unggah Hoisly-v115.zip + point.md.
+
+## v116: mode kaca baru "iOS" dari foto referensi (1 Jan 2027)
+Permintaan: efek liquid glass persis seperti foto 1001358038.jpg.
+- Tombol ke-5 "iOS" (editor lockscreen dan widget Jam Tebal). File baru: IosClockGlass.kt.
+- Isi: buram lembut, selubung putih keunguan, bias tepi, garis tepi terang tipis. Mode lain tidak diubah (Sedang tetap kaca hitam).
+- pratinjau_kaca_ios.png = simulasi komputer dengan wallpaper tiruan, bukan tangkapan layar HP.
+- Gelombang yang menutupi bawah angka di foto itu efek depth wallpaper, bukan bagian kaca.
+- File: Hoisly-v116.zip. BELUM dikompilasi/dites di HP.
+- Berikutnya: build lewat GitHub Actions, pilih Glass > iOS, kirim screenshot untuk disetel.
+
+## v117: kaca iOS diukur dari piksel foto (1 Jan 2027)
+Keluhan: hasil belum sama dengan referensi.
+- Blur dan warna kaca mode iOS dihitung dari foto 1001358038.jpg: buram lebih kuat, wallpaper x0,89 + cahaya (0,31 0,31 0,344), tanpa tambahan saturasi dan pendar dalam.
+- banding_asli_vs_kaca_v117.png: kiri foto asli, kanan simulasi di wallpaper dari foto itu sendiri. Bentuk angka di simulasi dijiplak tangan (angka 2 tidak rapi); yang dibandingkan hanya efek kacanya.
+- File: Hoisly-v117.zip. BELUM dikompilasi/dites di HP. Radius blur di HP belum tentu sama persis.
+- Berikutnya: build, pilih Glass > iOS dengan wallpaper yang sama, kirim screenshot.
+
+## v118: kaca iOS mengikuti warna wallpaper (1 Jan 2027)
+Referensi tambahan: 1001357980, 1001358026 (emas), 1001357988.
+- Masalah v117: warna kaca dikunci ke cahaya ungu, jadi di wallpaper emas/krem tidak cocok.
+- Sekarang warna diambil dari wallpaper (saturasi 1,2; x1,15 + 0,23), plus garis teduh di dalam tepi.
+- banding_v118.png: kiri asli, kanan simulasi (atas emas, bawah ungu). Bentuk angka dijiplak tangan.
+- Bentuk angka di aplikasi tidak diubah di versi ini.
+- File: Hoisly-v118.zip. BELUM dikompilasi/dites di HP.
+
+## v119: kaca jam dan editor jam kembali ke Hoisly v104, font tidak disentuh (1 Jan 2027)
+Permintaan: isi tile editor pakai punya v104; hapus liquid buatan baru; font jangan diubah.
+- Panel "Font & Color" (lockscreen dan notification center) = file v104 persis.
+- Kaca jam = shader v104, 4 tile: Transparan, Ringan, Sedang, Kuat. Mode iOS dan kaca hitam dihapus.
+- Widget Jam Tebal (homescreen): tile kaca v104; tombol format 12 jam di dialognya dihapus.
+- Bentuk angka/font tidak diubah.
+- Ikut hilang karena tidak ada di v104: slider "Jarak angka" (nilai tersimpan tetap dipakai) dan tombol format 12/24 jam (setelan tersimpan tetap dipakai).
+- File: Hoisly-v119.zip. BELUM dikompilasi/dites di HP.

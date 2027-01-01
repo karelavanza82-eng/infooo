@@ -62,8 +62,6 @@ internal fun ClearGlassClock(
         return
     }
     val liteNow by rememberUpdatedState(lite)
-    val chrome = remember { if (Build.VERSION.SDK_INT >= 33) ChromeClockGlass() else null }
-    val chromeKey = remember { arrayOfNulls<Any>(1) }
     val source = LocalClockGlassSource.current ?: LocalGlassSource.current
     val windowOrigin = LocalGlassWindowOrigin.current
     // Koordinat disimpan, posisinya dibaca ulang setiap menggambar: geseran graphicsLayer tidak memanggil onGloballyPositioned.
@@ -105,29 +103,10 @@ internal fun ClearGlassClock(
                 // Kunci dari isi, bukan objek Path: Path dibuat ulang tiap susun ulang, height map tidak boleh ikut.
                 val frac = 0.028f
                 val key = GlassKey(if (panelCorner > 0f) "panel$panelCorner" else text, fontRes, weight, stretch, size.width.toInt(), size.height.toInt(), frac, liteNow)
-                if (chrome != null && level.ordinal == 2 && panelCorner <= 0f) {
-                    if (chromeKey[0] != key) {
-                        chrome.setHeight(buildGlassHeight(
-                            android.graphics.Path(glyph), key.w.coerceAtLeast(1), key.h.coerceAtLeast(1), frac, if (key.lite) 1 else 9, if (key.lite) 0.25f else 1f,
-                        ))
-                        chromeKey[0] = key
-                    }
-                    val tint = custom ?: Color.White
-                    val colored = maxOf(tint.red, tint.green, tint.blue) - minOf(tint.red, tint.green, tint.blue) > 0.12f
-                    val canvas = drawContext.canvas.nativeCanvas
-                    canvas.saveLayer(0f, 0f, size.width, size.height, null)
-                    chrome.draw(canvas, source, position, size.width, size.height, density, tint.red, tint.green, tint.blue, if (colored) (tintStrength ?: 0.7f) else 0f)
-                    canvas.saveLayer(0f, 0f, size.width, size.height, mask)
-                    fill.color = android.graphics.Color.WHITE
-                    canvas.drawPath(glyph, fill)
-                    canvas.restore()
-                    canvas.restore()
-                    return@paint
-                }
                 if (glassFor[0] != key) {
                     val entry = glassCache.get(key) ?: run {
                         val hm = buildGlassHeight(
-                            android.graphics.Path(glyph), key.w.coerceAtLeast(1), key.h.coerceAtLeast(1), frac, if (key.lite) 1 else 9, if (key.lite) 0.25f else 1f,
+                            android.graphics.Path(glyph), key.w.coerceAtLeast(1), key.h.coerceAtLeast(1), frac, if (key.lite) 2 else 9, if (key.lite) 0.33f else 1f,
                         )
                         (runCatching { HoislyGlyphGlass(hm) }.getOrNull() to hm.bevel).also { glassCache.put(key, it) }
                     }

@@ -1378,7 +1378,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     },
                     look = prefs.clockLook,
                     onLook = { l -> LockScreenPreferences.update(context) { it.copy(clockLook = l) } },
-                    autoGap = (systemTop + 5.dp + islandClearance + prefs.clockOffsetY.dp).value,
                     gap = liveGap ?: (if (prefs.clockGapDp >= 0f) prefs.clockGapDp else (systemTop + 5.dp + islandClearance + prefs.clockOffsetY.dp).value),
                     onGapChange = { liveGap = it },
                     onGapDone = {

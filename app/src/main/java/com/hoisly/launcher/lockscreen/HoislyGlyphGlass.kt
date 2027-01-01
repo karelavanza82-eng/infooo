@@ -29,17 +29,11 @@ import kotlin.math.sin
  *  - tint nada Hoisly (glassTone), sorot spekular mengikuti arah cahaya (LocalGlassLight).
  */
 /** Empat takaran jam kaca: radius blur (dp), saturasi, selubung putih. */
-internal data class ClockGlassLevel(val amount: Float) {
-    val blurDp get() = amount * amount * 26f
-    val saturation get() = 1f + 0.5f * amount
-    val veil get() = 0.06f + 0.18f * amount
-    val ordinal get() = kotlin.math.round(amount * 3f).toInt()
-    companion object {
-        /** Dibulatkan per 5% supaya cache blur tidak dibuat ulang tiap piksel geser. */
-        fun of(v: Float) = ClockGlassLevel(kotlin.math.round(v.coerceIn(0f, 1f) * 20f) / 20f)
-        val Default = of(0.45f)
-        val entries = List(4) { ClockGlassLevel(it / 3f) }
-    }
+internal enum class ClockGlassLevel(val label: String, val blurDp: Float, val saturation: Float, val veil: Float) {
+    Clear("Transparan", 0f, 1f, 0.08f),
+    Light("Ringan", 1.2f, 1.1f, 0.18f),
+    Medium("Sedang", 2.5f, 1.1f, 0.24f),
+    Strong("Kuat", 22f, 1.5f, 0.50f),
 }
 
 /** Wallpaper buram per tingkat: diperkecil ke 1/4 layar lalu diburamkan SEKALI, dipakai ulang tiap frame. */
@@ -86,7 +80,7 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         var ios: Boolean = false,
         /** 0 = lama, 1 = jam kaca. */
         var style: Int = 0,
-        var level: ClockGlassLevel = ClockGlassLevel.Default,
+        var level: ClockGlassLevel = ClockGlassLevel.Clear,
     )
 
     /** Menggambar kaca di seluruh kotak; panggil di dalam aaClip supaya hanya digit yang terlihat. false = tidak bisa digambar. */
@@ -128,7 +122,7 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
             )
         }
         shader.setFloatUniform("origin", p.origin.x, p.origin.y)
-        shader.setFloatUniform("lens", hm.bevel, p.refractionPx * 0.3f)
+        shader.setFloatUniform("lens", hm.bevel, p.refractionPx)
         // Jarak sampel lebih lebar: arah tepi halus, garis bias tidak bergerigi.
         shader.setFloatUniform("slopeStep", LiquidClock.SLOPE_STEP * 2.5f)
         shader.setFloatUniform("tint", p.tintR, p.tintG, p.tintB, p.tintA)
@@ -243,12 +237,6 @@ half4 main(float2 fragCoord) {
         float grey = dot(col, float3(0.2126, 0.7152, 0.0722));
         col = clamp(mix(float3(grey), col, 1.3) * 1.08 + 0.03, 0.0, 1.0);
     }
-    // Isi kaca ikut warna wallpaper di belakangnya: lebih pekat dan terang (level Transparan tetap bening).
-    float fill = smoothstep(0.06, 0.14, glass.z);
-    float3 hue = bodyImage.eval(ic).rgb;
-    float lum = dot(hue, float3(0.2126, 0.7152, 0.0722));
-    float3 vivid = clamp(mix(float3(lum), hue, 1.8), 0.0, 1.0);
-    col = mix(col, mix(vivid, float3(1.0), 0.52), 0.86 * fill);
     col = mix(col, tint.rgb, tint.a);
 
     float facing = dot(n, lightDir);
@@ -263,10 +251,6 @@ half4 main(float2 fragCoord) {
     } else {
         col += rimColor.rgb * (rimColor.a * rim);
     }
-    // Kilau tepi 3D: garis terang tipis di tepi (atas/bawah paling terang) dan bayangan halus di sisi.
-    float thin = 1.0 - clamp(depth / max(specular.x * 0.28, 1.0), 0.0, 1.0);
-    col *= 1.0 - edge * (1.0 - abs(facing)) * 0.09;
-    col += float3(thin * (0.16 + 0.24 * abs(n.y)));
     col = clamp(col, 0.0, 1.0);
     return half4(half3(col), 1.0);
 }
