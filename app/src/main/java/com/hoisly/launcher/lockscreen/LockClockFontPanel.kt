@@ -253,6 +253,30 @@ internal fun LockClockFontColorPanel(
                     color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
                 )
             }
+            // Satu slider dengan tiga pilihan, supaya panel tidak terlalu tinggi.
+            if (android.os.Build.VERSION.SDK_INT >= 33 && ClockGlassParams.liquid) {
+                var pick by remember { mutableStateOf(0) }
+                val values = listOf(ClockGlassParams.bias, ClockGlassParams.edgeWhite, ClockGlassParams.edgeBlack)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    listOf("Pembiasan", "Tepi putih", "Tepi hitam").forEachIndexed { i, name ->
+                        Text(
+                            "$name ${(values[i] * 100).toInt()}%", color = white, fontSize = 12.sp,
+                            modifier = Modifier.clip(CircleShape)
+                                .background(if (pick == i) white.copy(alpha = 0.22f) else Color.Transparent)
+                                .clickable { pick = i }.padding(horizontal = 8.dp, vertical = 7.dp),
+                        )
+                    }
+                }
+                IosSlider(
+                    value = values[pick], valueRange = 0f..(if (pick == 0) 1f else 2f),
+                    onValueChange = {
+                        when (pick) { 0 -> ClockGlassParams.bias = it; 1 -> ClockGlassParams.edgeWhite = it; else -> ClockGlassParams.edgeBlack = it }
+                    },
+                    onValueChangeFinished = { ClockGlassParams.save(context) },
+                    onValueChangeCancelled = { ClockGlassParams.save(context) },
+                    color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
+                )
+            }
             // Jarak jam dari status bar (tidak ada di iOS, dipertahankan agar fiturnya tidak hilang).
             if (showGap) IosSlider(
                 value = gap.coerceIn(0f, 200f), valueRange = 0f..200f,

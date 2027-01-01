@@ -1040,3 +1040,21 @@ File: Hoisly-v129.zip, preview-jam-hiosly-v129.html (simulasi angka tinggi, buka
 Status: BELUM dikompilasi/dites di HP (build lewat GitHub Actions). Glass hanya Android 13+.
 Perlu dicek di HP: hasil slider 0/50/100%, titik dua, widget Besar.
 Kalau build gagal: kirim log error.
+
+## v200: putih jam = widget Home, slider pembiasan/tepi, wallpaper default baru (1 Jan 2027)
+Permintaan:
+- Putih jam lock screen disamakan dengan widget jam Home.
+- Slider pembiasan, tepi putih, tepi hitam; tebal-tipis sama dengan CC / Liquid Glass Hoisly (tipis, bukan outline).
+- Wallpaper default baru (1001358970.jpg) di Home, lock screen, Notification Center, langsung depth effect.
+
+Dikerjakan:
+- ClearGlassClock.kt: swatch putih dipilih = selubung putih 0.55 (nilai bawaan widget).
+- HoislyGlyphGlass.kt: garis tepi jam 0.5-0.9 dp (sama CC). Putih mengatur kilau yang sudah ada; hitam hanya di lekukan tanpa pantulan putih.
+- LockClockFontPanel.kt + LockScreenClock.kt: Pembiasan 0-100% (awal 50%), Tepi putih dan Tepi hitam 0-200% (awal 100% = CC 100%). Pilih salah satu, lalu geser.
+- FactoryWallpaper.kt: gambar baru + garis depth diukur ulang. Update dari versi lama: wallpaper diganti hanya kalau bawaan lama masih terpasang.
+- Widget Home tidak diubah.
+
+Status: BELUM dikompilasi/dites di HP (build lewat GitHub Actions).
+Perlu dicek di HP: putih sama dengan widget, tiga slider, depth effect (terlihat kalau jam cukup tinggi sampai kena gelombang), wallpaper baru.
+Kalau wallpaper lama masih muncul: pilih manual atau pasang ulang aplikasi (backup dulu).
+Kalau build gagal: kirim log error.

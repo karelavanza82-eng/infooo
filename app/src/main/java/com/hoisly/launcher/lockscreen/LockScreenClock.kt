@@ -948,6 +948,10 @@ internal object ClockGlassParams {
     var level by mutableStateOf(ClockGlassLevel.Clear)
     /** Slider jam kaca: 0 = transparan, 1 = blur tebal. */
     var amount by mutableFloatStateOf(0f)
+    /** Pembiasan tepi 0..1; tepi putih / hitam 0..2 (1 = sama dengan Control Center). */
+    var bias by mutableFloatStateOf(0.5f)
+    var edgeWhite by mutableFloatStateOf(1f)
+    var edgeBlack by mutableFloatStateOf(1f)
     /** Pilihan "Kaca" (bening) atau "Padat". */
     var liquid by mutableStateOf(true)
     /** Jarak antar angka (satuan desain jam), 0 = rapat asli. */
@@ -968,6 +972,9 @@ internal object ClockGlassParams {
         amount = sp.getFloat("amount", level.ordinal / 3f)
         rim = sp.getFloat("rim", 0f)
         refraction = sp.getBoolean("refraction", true)
+        bias = sp.getFloat("bias", 0.5f)
+        edgeWhite = sp.getFloat("edge_white", 1f)
+        edgeBlack = sp.getFloat("edge_black", 1f)
         liquid = sp.getBoolean("liquid", true)
         gap = sp.getFloat("gap", 24f).coerceIn(-14f, 62f)
         // v40: sekali saja, semua pengguna dipindah ke Kaca Transparan.
@@ -980,7 +987,8 @@ internal object ClockGlassParams {
 
     fun save(c: Context) {
         c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putFloat("clarity", clarity).putFloat("blur", blur).putInt("level", level.ordinal).putFloat("rim", rim).putFloat("amount", amount).putBoolean("refraction", refraction).putBoolean("liquid", liquid).putFloat("gap", gap).apply()
+            .putFloat("clarity", clarity).putFloat("blur", blur).putInt("level", level.ordinal).putFloat("rim", rim).putFloat("amount", amount).putBoolean("refraction", refraction).putBoolean("liquid", liquid).putFloat("gap", gap)
+            .putFloat("bias", bias).putFloat("edge_white", edgeWhite).putFloat("edge_black", edgeBlack).apply()
     }
 }
 

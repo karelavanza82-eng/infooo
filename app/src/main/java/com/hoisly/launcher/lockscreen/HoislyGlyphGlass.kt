@@ -85,6 +85,12 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         var amount: Float = 0f,
         /** true = hanya menggambar tebal di belakang angka. */
         var backPass: Boolean = false,
+        /** Jam (style 2): kekuatan pembiasan, kilau tepi putih, garis tepi hitam, dan tebal garis (dp). */
+        var bias: Float = 0f,
+        var edgeWhite: Float = 1f,
+        var edgeBlack: Float = 0f,
+        var lineIn: Float = 1f,
+        var lineOut: Float = 1.6f,
     )
 
     /** Menggambar kaca di seluruh kotak; panggil di dalam aaClip supaya hanya digit yang terlihat. false = tidak bisa digambar. */
@@ -124,6 +130,8 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
             shader.setFloatUniform("scaleA", 1f); shader.setFloatUniform("scaleB", 1f); shader.setFloatUniform("blurMix", 0f)
         }
         shader.setFloatUniform("amount", p.amount.coerceIn(0f, 1f))
+        shader.setFloatUniform("edge", p.bias, p.edgeWhite, p.edgeBlack)
+        shader.setFloatUniform("lineW", p.lineIn, p.lineOut)
         shader.setFloatUniform("backPass", if (p.backPass) 1f else 0f)
         // Piksel layar -> piksel gambar jam (gambar jam selalu seukuran sharp atau lebih kecil).
         shader.setFloatUniform("clockScale", clock.width.toFloat() / (sharp.width * source.sharpDownscale))
@@ -190,6 +198,8 @@ uniform float scaleB;
 uniform float blurMix;
 uniform float amount;      // 0 = bening, 1 = blur tebal
 uniform float backPass;
+uniform float3 edge;         // pembiasan, tepi putih, tepi hitam
+uniform float2 lineW;        // tebal garis tepi (dp)
 uniform float imageScale;
 uniform float blurStrength;
 uniform float iosK;
@@ -253,7 +263,7 @@ half4 main(float2 fragCoord) {
         float dp = glass.w;
         float e = 1.0 - clamp(depth / lens.x, 0.0, 1.0);
         // Bias hanya ikut naik bersama blur; di 0% tidak ada pembiasan sama sekali.
-        float2 q = w - n * (lens.y * amount * (1.0 - sqrt(max(1.0 - e * e, 0.0))));
+        float2 q = w - n * (lens.y * 2.0 * edge.x * (1.0 - sqrt(max(1.0 - e * e, 0.0))));
         float3 c = mix(frosted(q), float3(0.88, 0.90, 0.93), 0.08 * (1.0 - amount));
         // Timbul halus tanpa garis: kiri atas sedikit terang, kanan bawah sedikit teduh.
         float side = dot(n, float2(0.707, 0.707));
@@ -261,11 +271,14 @@ half4 main(float2 fragCoord) {
         c = mix(c, tint.rgb, tint.a);
         // Kilau tepi: letak dan rumusnya sama persis dengan mode Transparan lama.
         float part = smoothstep(0.55, 0.95, abs(dot(n, float2(-0.447, -0.894))));
-        float line = 1.0 - smoothstep(1.0 * dp, 1.6 * dp, depth);
+        float line = 1.0 - smoothstep(lineW.x * dp, lineW.y * dp, depth);
         float3 env = sharpImage.eval((w + n * (10.0 * dp)) * imageScale).rgb;
         float grey = dot(env, float3(0.2126, 0.7152, 0.0722));
         env = clamp(mix(float3(grey), env, 1.6) * 1.15, 0.0, 1.0);
-        c = mix(c, mix(env, float3(1.0), 0.6), clamp(rimColor.a * line * part, 0.0, 1.0));
+        c = mix(c, mix(env, float3(1.0), 0.6), clamp(edge.y * line * part, 0.0, 1.0));
+        // Garis hitam tipis ala Control Center, hanya di lekukan yang tidak kena pantulan putih.
+        float dark = smoothstep(0.70, 0.98, abs(dot(n, float2(0.894, -0.447))));
+        c = mix(c, float3(0.0), clamp(edge.z * line * dark, 0.0, 1.0));
         return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
     }
     if (style > 0.5) {
