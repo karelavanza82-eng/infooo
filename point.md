@@ -1027,3 +1027,24 @@ Permintaan: ukuran/lebar tidak usah diubah, perbaiki crop di jam kecil saja.
 - Penyebab: saat ditipiskan, angka tinggi menyempit lalu dibesarkan lagi agar penuh, jadi batang tetap gemuk.
 - SfVar.kt: lebar tidak ikut menyempit; batang dikikis bertahap di bawah tebal bawaan. Tebal bawaan ke atas tidak berubah.
 - File: Hoisly-v128.zip. BELUM dikompilasi/dites di HP. preview-tipis.png = simulasi.
+
+## v129: angka jam tinggi 0-9 di-tracing ulang (1 Jan 2027)
+Permintaan: samakan persis dengan foto acuan (Pendek, Asli, Panjang, Paling panjang); perbaiki buletan. Jam kecil tidak diubah.
+- TallClockGlyph.kt: 0-9 dari tracing foto, lebar tiap angka mengikuti acuan.
+- SfVar.kt: titik dua dikoreksi supaya tetap bulat; jarak antar angka mengikuti acuan.
+- MorphClockPath.kt: memakai angka yang sama.
+- Kecocokan simulasi dengan foto (IoU) di tinggi Asli dan Panjang: 92-99%, sebagian besar 98%.
+- preview-angka.png = simulasi Python, bukan screenshot HP.
+- File: Hoisly-v129.zip. BELUM dikompilasi/dites di HP.
+- Perlu dicek: build, bentuk di HP saat ditarik, slider tebal, titik dua.
+
+## v130: tepi tegas, tebal sinkron, widget jam besar (1 Jan 2027)
+Permintaan: tepi angka tidak bergerigi, tebal jam kecil = jam besar, widget jam besar di homescreen, preview HTML yang bisa ditarik.
+- Penyebab (dari kode): angka tinggi hasil tracing titik; mode Glass memakai bentuk peleburan (MorphClockPath) yang beda dari Solid; widget memakai stretch = false.
+- ClockDigits.kt (baru): angka 0-9 digambar dari garis/kurva + tebal tetap. Bentuk jam kecil ikut berubah sedikit.
+- SfVar.kt: tebal hanya ditentukan slider (17-32, bawaan 27), tidak oleh tinggi.
+- ClearGlassClock.kt: Glass memakai bentuk yang sama dengan Solid. Dihapus: TallClockGlyph, GlyphMorph, MorphClockPath.
+- BoldClockWidget.kt: stretch = true, kotak tinggi = angka tinggi.
+- File: Hoisly-v130.zip, preview-jam-v130.html. BELUM dikompilasi/dites di HP.
+- Perlu dicek: build, tepi di HP (Glass & Solid), widget 2x2/4x2/4x4.
+- Lanjut di akun lain: unggah Hoisly-v130.zip (berisi point.md ini).

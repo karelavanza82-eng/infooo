@@ -6,10 +6,10 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.util.LruCache
-import org.json.JSONObject
+import java.io.DataInputStream
 import kotlin.math.roundToInt
 
-/** Jam lock screen dari titik vektor SF Pro (kotak 528 lebar, tinggi 138..775). */
+/** Tata letak jam lock screen (kotak 528 lebar); angka = outline asli hoisly_lock_date (kecil) yang morph ke hoisly_lock_clock (tinggi). */
 internal object SfVar {
     private const val W = 528f
     /** Lebar kotak gambar. */
@@ -18,250 +18,123 @@ internal object SfVar {
     private const val PAD_Y = 16f
     private const val H1 = 799f // tinggi kotak terbesar (satuan desain)
     private const val PULL = 2f // sama dengan CLOCK_PULL_RANGE
-    private const val CAP_UNITS = 1443f // tinggi angka pada font
-    private const val FIT = 464f // lebar maju "00:00"; 18:24 jadi selebar acuan iOS
     /** Tinggi terkecil jam = proporsi acuan iOS (angka 159 : jam 534). */
-    internal const val H_MIN = 162f
+    internal const val H_MIN = 200f
     private const val H0 = H_MIN
-
-    /** Lebar jam tinggi "00:00" (satuan kotak). */
-    private const val TALL_W = 520f
-    /** Rentang tinggi angka tempat bentuk kecil (SF) berubah bertahap menjadi [TallClockGlyph]. */
-    private const val MORPH_FROM = 130f
-    private const val MORPH_TO = 330f
-
-    /** Titik angka SF Pro pada master font (assets/jam_sf.json): tinggal interpolasi, tanpa membuat Typeface saat ditarik. */
-    private class Glyph(val ends: IntArray, val on: String, val masters: List<FloatArray>)
-    private class Table(val glyphs: Map<Char, Glyph>, val kern: List<Map<String, Float>>)
-
-    private val WGHT = floatArrayOf(1f, 400f, 1000f)
-    private val WDTH = floatArrayOf(30f, 59f, 60f, 100f, 150f)
-
-    @Volatile private var table: Table? = null
     private val cache = LruCache<String, Pair<Path, RectF>>(96)
 
-    private fun load(c: Context): Table = table ?: run {
-        val json = JSONObject(c.assets.open("jam_sf.json").bufferedReader().use { it.readText() })
-        val g = json.getJSONObject("g")
-        val glyphs = g.keys().asSequence().associate { key ->
-            val o = g.getJSONObject(key)
-            val e = o.getJSONArray("e")
-            val m = o.getJSONArray("p")
-            key[0] to Glyph(
-                IntArray(e.length()) { e.getInt(it) }, o.getString("f"),
-                List(m.length()) { i -> m.getJSONArray(i).let { a -> FloatArray(a.length()) { a.getDouble(it).toFloat() } } },
-            )
+    private class Digit(val rs: Float, val rt: Float, val ws: Float, val wt: Float, val contours: List<FloatArray>)
+    private var digits: List<Digit>? = null
+
+    /** Data morph: per titik (x kecil, y kecil, x tinggi, y tinggi), dinormalkan ke kotak angka. */
+    private fun load(c: Context): List<Digit> = digits ?: DataInputStream(c.assets.open("clock_morph.bin").buffered()).use { s ->
+        List(10) {
+            val rs = s.readFloat(); val rt = s.readFloat(); val ws = s.readFloat(); val wt = s.readFloat()
+            Digit(rs, rt, ws, wt, List(s.readInt()) { FloatArray(s.readInt() * 4) { s.readFloat() } })
         }
-        val k = json.getJSONArray("k")
-        val kern = List(k.length()) { i -> k.getJSONObject(i).let { o -> o.keys().asSequence().associateWith { o.getDouble(it).toFloat() } } }
-        Table(glyphs, kern).also { table = it }
-    }
+    }.also { digits = it }
 
-    /** 4 master terdekat beserta bobotnya (bilinear, sama dengan cara font variable menghitung). */
-    private fun mix(wght: Float, wdth: Float): List<Pair<Int, Float>> {
-        val i = if (wght < WGHT[1]) 0 else 1
-        var j = 0
-        while (j < WDTH.size - 2 && wdth > WDTH[j + 1]) j++
-        val a = ((wght - WGHT[i]) / (WGHT[i + 1] - WGHT[i])).coerceIn(0f, 1f)
-        val b = ((wdth - WDTH[j]) / (WDTH[j + 1] - WDTH[j])).coerceIn(0f, 1f)
-        val n = WDTH.size
-        return listOf(
-            i * n + j to (1f - a) * (1f - b), i * n + j + 1 to (1f - a) * b,
-            (i + 1) * n + j to a * (1f - b), (i + 1) * n + j + 1 to a * b,
-        )
-    }
-
-    /** Angka bahasa lain dipetakan ke 0-9; titik dua di antara angka memakai versi terangkat (fitur calt font). */
-    private fun keys(text: String): List<Char> = text.mapIndexed { i, ch ->
-        val d = Character.digit(ch, 10)
-        when {
-            d >= 0 -> '0' + d
-            ch == ':' && text.getOrNull(i - 1)?.isDigit() == true && text.getOrNull(i + 1)?.isDigit() == true -> '^'
-            else -> ch
-        }
-    }
-
-    private fun value(g: Glyph, m: List<Pair<Int, Float>>, i: Int): Float {
-        var v = 0f
-        for ((k, w) in m) v += g.masters[k][i] * w
-        return v
-    }
-
-    private fun advance(t: Table, chars: List<Char>, m: List<Pair<Int, Float>>): Float {
-        var x = 0f
-        chars.forEachIndexed { i, ch ->
-            val g = t.glyphs[ch] ?: return@forEachIndexed
-            x += value(g, m, 0)
-            if (i + 1 < chars.size) for ((k, w) in m) x += (t.kern[k]["$ch${chars[i + 1]}"] ?: 0f) * w
-        }
-        return x
-    }
-
-    /** Titik dua digambar sebagai titik yang tetap bulat walaupun angka dipanjangkan ([ratio] = skala x / skala y). */
-    private fun addColon(out: Path, g: Glyph, m: List<Pair<Int, Float>>, penX: Float, ratio: Float) {
-        var start = 0
-        for (end in g.ends) {
-            val xs = (start..end).map { penX + value(g, m, 1 + 2 * it) }
-            val ys = (start..end).map { -value(g, m, 2 + 2 * it) }
-            val x0 = xs.min()
-            val x1 = xs.max()
-            val cy = (ys.min() + ys.max()) / 2f
-            val ry = (x1 - x0) / 2f * ratio
-            out.addOval(x0, cy - ry, x1, cy + ry, Path.Direction.CW)
-            start = end + 1
-        }
-    }
-
-    /** Kontur TrueType (kurva kuadratik) ke Path. Satuan font, sumbu y ke bawah. */
-    private fun addGlyph(out: Path, g: Glyph, m: List<Pair<Int, Float>>, penX: Float) {
-        var start = 0
-        for (end in g.ends) {
-            val n = end - start + 1
-            val xs = FloatArray(n) { penX + value(g, m, 1 + 2 * (start + it)) }
-            val ys = FloatArray(n) { -value(g, m, 2 + 2 * (start + it)) }
-            val on = BooleanArray(n) { g.on[start + it] == '1' }
-            val first = on.indexOfFirst { it }
-            if (first >= 0) {
-                out.moveTo(xs[first], ys[first])
-                var ctrl = -1
-                for (s in 1..n) {
-                    val i = (first + s) % n
-                    if (on[i]) {
-                        if (ctrl < 0) out.lineTo(xs[i], ys[i]) else out.quadTo(xs[ctrl], ys[ctrl], xs[i], ys[i])
-                        ctrl = -1
-                    } else {
-                        if (ctrl >= 0) out.quadTo(xs[ctrl], ys[ctrl], (xs[ctrl] + xs[i]) / 2f, (ys[ctrl] + ys[i]) / 2f)
-                        ctrl = i
-                    }
-                }
-                out.close()
-            }
-            start = end + 1
-        }
-    }
-
-    /** Tebal batang jam kecil (satuan kotak) di posisi slider paling tipis; jam tinggi disamakan dengan ini. */
-    private const val THIN_STEM = 17f
+    private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 
     fun smallInk(): Pair<Float, Float> = BOX_W to H_MIN
 
-    /** Path di kotak (0,0,boxW,boxH). boxW/boxH <= 0 = ukuran kecil alami. weight -1..1 = slider tebal (0 = persis acuan). */
+    /** Path di kotak (0,0,boxW,boxH). boxW/boxH <= 0 = ukuran kecil alami. */
     fun outline(c: Context, text: String, weight: Float, boxW: Float, boxH: Float): Pair<Path, RectF> {
         val bw = if (boxW > 0f) boxW else BOX_W
         val bh = if (boxH > 0f) boxH else bw * H_MIN / BOX_W
         val gap = ClockGlassParams.gap
-        val key = "$text|${weight}|${bw.roundToInt()}|${bh.roundToInt()}" + "|" + gap
+        val key = "$text|$weight|${bw.roundToInt()}|${bh.roundToInt()}|$gap"
         cache.get(key)?.let { return it }
-        val t = load(c)
         val unit = bw / BOX_W
         val h = (bh / unit).coerceIn(H0, H1)
         val capH = h - 2f * PAD_Y
-        val vy = bh / h
-        val out = Path().apply { fillType = Path.FillType.EVEN_ODD } // lubang angka 9/6/8/0 tidak tertutup
-        // Peralihan bertahap: bentuk kecil meleleh menjadi bentuk tinggi, tanpa lompatan.
-        val u = ((capH - MORPH_FROM) / (MORPH_TO - MORPH_FROM)).coerceIn(0f, 1f)
-        val mixT = u * u * (3f - 2f * u)
-        fun small(): List<Path> {
-            val wght = (620f + weight * 240f).coerceIn(40f, 1000f)
-            val chars = keys(text)
-            val m = mix(wght, 100f)
-            // Skala dihitung dari "00:00", jadi bentuk angka tidak berubah saat menit berganti.
-            val sy = capH / CAP_UNITS
-            val adv = advance(t, keys(stableClockText(text)), m).coerceAtLeast(1f)
-            val space = gap * 3f
-            val sx = minOf(FIT / adv, sy * 1.15f, 524f / (adv + 4f * space).coerceAtLeast(1f))
-            var x = 0f
-            val parts = mutableListOf<Path>()
-            chars.forEachIndexed { i, ch ->
-                val part = Path().apply { fillType = Path.FillType.EVEN_ODD }.also { parts += it }
-                val g = t.glyphs[ch] ?: return@forEachIndexed
-                if (ch == ':' || ch == '^') {
-                    addColon(part, g, m, x, (sx * unit) / (sy * vy))
-                } else {
-                    val one = Path().also { addGlyph(it, g, m, x) }
-                    // Kontur yang tumpang tindih digabung supaya tepi kaca tidak bergaris di dalam angka.
-                    part.addPath(Path().apply { if (!op(one, Path(), Path.Op.UNION)) set(one) })
+        val all = load(c)
+        val values = text.mapNotNull { ch -> Character.digit(ch, 10).takeIf { it >= 0 } }
+        val colons = text.count { it == ':' }
+        val extra = gap * 3f
+        /** Lebar total dalam satuan "lebar angka 0". */
+        fun units(list: List<Int>, tall: Boolean) =
+            list.sumOf { (if (tall) all[it].wt else all[it].ws).toDouble() }.toFloat() + colons * 0.28f + (list.size + colons - 1).coerceAtLeast(0) * 0.11f
+        // Lebar 0 dipilih supaya jam mepet pinggir; angka sempit (11:11) dibatasi agar ukurannya tidak melonjak.
+        fun zero(tall: Boolean): Float {
+            val ref = units(List(values.size) { 0 }, tall)
+            return (520f - extra * (values.size + colons - 1).coerceAtLeast(0)) / maxOf(units(values, tall), ref * 0.88f, 0.01f)
+        }
+        val zs = zero(false)
+        val zt = zero(true)
+        val from = zs * all[0].rs
+        val to = maxOf(from + 1f, zt * 3.9f)
+        val u = ((capH - from) / (to - from)).coerceIn(0f, 1f)
+        val m = u * u * (3f - 2f * u)
+        val z = lerp(zs, zt, m)
+        // Jam pendek: perkecil rata (bentuk tetap) kalau tinggi kotak kurang.
+        val shrink = minOf(1f, capH / from)
+        val space = 0.11f * z + extra
+        val colon = 0.28f * z
+        val out = Path()
+        var x = 0f
+        for (ch in text) {
+            val d = Character.digit(ch, 10)
+            if (d >= 0) {
+                val g = all[d]
+                val ws = g.ws * zs
+                val wt = g.wt * zt
+                val adv = lerp(ws, wt, m)
+                val natural = zt * g.rt
+                val cap = 0.72f * zt
+                // Memanjang: ujung lengkung tetap, hanya bagian tengah yang diperpanjang.
+                fun tallY(v: Float): Float {
+                    val y = v * natural
+                    return when {
+                        y < cap -> y
+                        y > natural - cap -> capH - (natural - y)
+                        else -> cap + (y - cap) * (capH - 2f * cap) / (natural - 2f * cap)
+                    }
                 }
-                x += value(g, m, 0) + if (i + 1 < chars.size) space else 0f
-                if (i + 1 < chars.size) for ((k, w) in m) x += (t.kern[k]["$ch${chars[i + 1]}"] ?: 0f) * w
+                for (p in g.contours) {
+                    var i = 0
+                    while (i < p.size) {
+                        val px = x + lerp(p[i] * ws, p[i + 2] * wt, m)
+                        val sy = p[i + 1] * capH
+                        val py = if (m <= 0f) sy else lerp(sy, tallY(p[i + 3]), m)
+                        if (i == 0) out.moveTo(px, py) else out.lineTo(px, py)
+                        i += 4
+                    }
+                    out.close()
+                }
+                x += adv + space
+            } else if (ch == ':') {
+                for (f in floatArrayOf(0.3f, 0.7f)) out.addCircle(x + colon / 2f, capH * f, colon * lerp(0.48f, 0.4f, m), Path.Direction.CW)
+                x += colon + space
             }
-            val all = Path().apply { parts.forEach { addPath(it) } }
-            val ink = RectF().also { all.computeBounds(it, true) }
-            val fit = Matrix().apply {
-                setTranslate(-ink.centerX(), 0f)
-                postScale(sx * unit, sy * vy)
-                postTranslate(bw / 2f, (h - PAD_Y) * vy)
-            }
-            parts.forEach { it.transform(fit) }
-            return parts
         }
-        val chars = keys(text)
-        val from = if (mixT < 1f) small() else emptyList()
-        val to = if (mixT > 0f) tall(chars, weight, capH, unit, vy, bw) else emptyList()
-        when {
-            mixT <= 0f -> from.forEach { out.addPath(it) }
-            mixT >= 1f -> to.forEach { out.addPath(it) }
-            else -> from.indices.forEach { out.addPath(GlyphMorph.blend(from[it], to[it], mixT)) }
-        }
-        // Tengahkan tinta asli (angka "1" lebih sempit dari selnya), supaya jarak kiri = kanan di semua ukuran.
-        val inkNow = RectF().also { out.computeBounds(it, true) }
-        if (!inkNow.isEmpty) out.offset(bw / 2f - inkNow.centerX(), 0f)
+        val total = (x - space).coerceAtLeast(1f)
+        thicken(out, weight)
+        val fit = minOf(shrink, 524f / total)
+        out.transform(Matrix().apply {
+            setScale(fit * unit, unit * bh / (h * unit))
+            postTranslate((bw - total * fit * unit) / 2f, PAD_Y * bh / h)
+        })
         return (out to RectF(0f, 0f, bw, bh)).also { cache.put(key, it) }
     }
 
-    /** Angka tinggi: lebar tetap, hanya bagian lurus yang memanjang. */
-    private fun tall(chars: List<Char>, weight: Float, capH: Float, unit: Float, vy: Float, bw: Float): List<Path> {
-                val design = maxOf(TallClockGlyph.MIN_H, capH * TallClockGlyph.TOTAL / TALL_W)
-        // Lebar dan jarak tidak pernah dihitung dari tebal di bawah 0: kalau angka disempitkan lalu dibesarkan lagi, batang tetap gemuk.
-        val bold = maxOf(weight, 0f)
-        var x = 0f
-        val space = TallClockGlyph.GAP + ClockGlassParams.gap
-        val parts = mutableListOf<Path>()
-        for (ch in chars) {
-            val out = Path().apply { fillType = Path.FillType.EVEN_ODD }.also { parts += it }
-            if (ch == ':' || ch == '^') {
-                val cx = x + TallClockGlyph.COLON / 2f
-                out.addCircle(cx, design * 0.34f, TallClockGlyph.COLON / 2f, Path.Direction.CW)
-                out.addCircle(cx, design * 0.66f, TallClockGlyph.COLON / 2f, Path.Direction.CW)
-                x += TallClockGlyph.COLON + space
-            } else if (ch in '0'..'9') {
-                out.addPath(TallClockGlyph.digit(ch - '0', design, x, bold))
-                x += TallClockGlyph.CELL + 2f * TallClockGlyph.extra(bold) + space
-            }
-        }
-        val total = x - space
-        // Jarak lebar: angka dikecilkan secukupnya supaya tidak keluar kotak.
-        val sx = minOf(TALL_W, 524f) * unit / total
-        val fit = Matrix().apply {
-            setTranslate(-total / 2f, 0f)
-            postScale(sx, capH * vy / design)
-            postTranslate(bw / 2f, PAD_Y * vy)
-        }
-        parts.forEach { it.transform(fit) }
-        // Di bawah tebal bawaan (0.6), batang dikikis bertahap sampai setipis jam kecil di posisi paling tipis.
-        val t = ((DEFAULT_CLOCK_WEIGHT - weight) / (DEFAULT_CLOCK_WEIGHT - MIN_CLOCK_WEIGHT)).coerceIn(0f, 1f)
-        val cut = ((44f + TallClockGlyph.extra(bold)) * sx - THIN_STEM * unit) * t
-        if (cut > 0.5f) thin(parts, cut)
-        return parts
-    }
-
-    /** Mengikis tepi setiap angka: [cut] px hilang dari tebal tiap batang, posisi dan jarak angka tetap. */
-    private fun thin(parts: List<Path>, cut: Float) {
-        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    /** Slider ketebalan: tepi dilebarkan atau dikikis, bentuk font tetap. */
+    private fun thicken(path: Path, weight: Float) {
+        val width = if (weight >= DEFAULT_CLOCK_WEIGHT)
+            8f * ((weight - DEFAULT_CLOCK_WEIGHT) / (MAX_CLOCK_WEIGHT - DEFAULT_CLOCK_WEIGHT)).coerceIn(0f, 1f)
+        else -5f * ((DEFAULT_CLOCK_WEIGHT - weight) / (DEFAULT_CLOCK_WEIGHT - MIN_CLOCK_WEIGHT)).coerceIn(0f, 1f)
+        if (kotlin.math.abs(width) < 0.2f) return
+        val ring = Path()
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = cut
+            strokeWidth = kotlin.math.abs(width)
             strokeJoin = Paint.Join.ROUND
-        }
-        for (part in parts) {
-            val edge = Path()
-            stroke.getFillPath(part, edge)
-            val out = Path()
-            if (out.op(part, edge, Path.Op.DIFFERENCE)) part.set(out)
-        }
+        }.getFillPath(path, ring)
+        path.op(ring, if (width > 0f) Path.Op.UNION else Path.Op.DIFFERENCE)
     }
 
     private fun limits(screenW: Float, maxH: Float): Triple<Float, Float, Float> {
-        val w = screenW * BOX_W / 604f
+        val w = screenW * BOX_W / 556f
         val small = w * H_MIN / BOX_W // batas terkecil jam
         return Triple(w, small, maxOf(small, minOf(maxH, w * H1 / BOX_W)))
     }
