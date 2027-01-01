@@ -999,3 +999,31 @@ Permintaan: tebal seperti iOS (ref. 1001358026), berlaku di Glass dan Solid.
 Permintaan: jangan dihapus, tetap berfungsi. Bola dunia memang belum berfungsi, biarkan.
 - LockClockFontPanel.kt: dua tombol disalin kembali dari v119.
 - File: Hoisly-v125.zip. BELUM dikompilasi/dites di HP.
+
+## v126: angka kecil terpotong + angka tinggi mepet bezel (1 Jan 2027)
+Permintaan: saat slider full, jam kecil ke-crop; jam tinggi lebih dekat ke bezel samping (garis merah di foto).
+- Penyebab (dari foto + kode): angka pas dengan batas atas/bawah kotak, lengkung angka dan tepi kaca terpotong.
+- SfVar.kt: ruang aman atas/bawah 16 satuan (ukuran angka tetap, posisi turun sedikit); kotak lebih lebar (572); angka tinggi dilebarkan 520 -> 548.
+- LockScreenRoot.kt, LockScreenClock.kt, HoislyFreshClockGlass.kt: ukuran kotak disesuaikan. Notification Center ikut.
+- Angka kecil lebarnya tetap. Bingkai editor jadi sedikit lebih lebar.
+- File: Hoisly-v126.zip. BELUM dikompilasi/dites di HP.
+- Perlu dicek di HP: crop hilang di slider tebal penuh; jarak samping sudah pas.
+
+## Preview v125 vs v126 (1 Jan 2027)
+Permintaan: lihat preview perbedaan ukuran.
+- preview-v125-v126.png: simulasi dari rumus kode di layar lebar 1080 px, bukan screenshot HP.
+- Jam kecil: lebar angka tetap 792 px; v125 terpotong atas-bawah, v126 utuh.
+- Jam tinggi: lebar 904 -> 952 px, jarak samping 88 -> 64 px per sisi.
+- Tidak ada perubahan kode. File terakhir: Hoisly-v126.zip (belum dites di HP).
+- Menunggu jawaban: jarak samping sudah pas atau mau lebih mepet.
+
+## v127: hanya perbaikan angka kecil yang terpotong (1 Jan 2027)
+Permintaan: ukuran/lebar tidak usah diubah, perbaiki crop di jam kecil saja.
+- Lebar kotak dan lebar angka dikembalikan seperti v125 (menggantikan pelebaran di v126).
+- Tetap dipakai: ruang aman atas/bawah 16 satuan (tinggi angka sama).
+- File: Hoisly-v127.zip. BELUM dikompilasi/dites di HP.
+
+## v128: tebal paling tipis jam tinggi disamakan dengan jam kecil (1 Jan 2027)
+- Penyebab: saat ditipiskan, angka tinggi menyempit lalu dibesarkan lagi agar penuh, jadi batang tetap gemuk.
+- SfVar.kt: lebar tidak ikut menyempit; batang dikikis bertahap di bawah tebal bawaan. Tebal bawaan ke atas tidak berubah.
+- File: Hoisly-v128.zip. BELUM dikompilasi/dites di HP. preview-tipis.png = simulasi.

@@ -41,7 +41,7 @@ internal fun HoislySolidClock(
         modifier
             .drawWithCache {
                 val q = if (variable && stretch) squashStep.value.coerceIn(0f, 1f) else 0f
-                val minH = minOf(size.height, size.width * SfVar.H_MIN / 528f)
+                val minH = minOf(size.height, size.width * SfVar.H_MIN / SfVar.BOX_W)
                 val outline = if (variable && stretch && size.width > 0f && size.height > 0f) {
                     SfVar.outline(context, text, weight, size.width, size.height - (size.height - minH) * q)
                 } else base

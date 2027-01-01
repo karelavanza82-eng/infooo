@@ -212,7 +212,7 @@ fun GlassClock(
                 .drawWithCache {
                     // Dibaca di fase gambar, jadi geser notifikasi tidak menyusun ulang layar.
                     val q = if (variableClock && stretch) squashStep.value.coerceIn(0f, 1f) else 0f
-                    val minH = minOf(size.height, size.width * SfVar.H_MIN / 528f)
+                    val minH = minOf(size.height, size.width * SfVar.H_MIN / SfVar.BOX_W)
                     val live = if (variableClock && stretch && size.width > 0f && size.height > 0f)
                         SfVar.outline(morphContext, text, weight, size.width, size.height - (size.height - minH) * q) else outline
                     val liveBars = barUnits
