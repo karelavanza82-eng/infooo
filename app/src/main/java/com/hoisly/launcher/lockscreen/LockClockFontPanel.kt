@@ -268,7 +268,7 @@ internal fun LockClockFontColorPanel(
                     }
                 }
                 IosSlider(
-                    value = values[pick], valueRange = 0f..(if (pick == 0) 1f else 2f),
+                    value = values[pick], valueRange = 0f..1f,
                     onValueChange = {
                         when (pick) { 0 -> ClockGlassParams.bias = it; 1 -> ClockGlassParams.edgeWhite = it; else -> ClockGlassParams.edgeBlack = it }
                     },

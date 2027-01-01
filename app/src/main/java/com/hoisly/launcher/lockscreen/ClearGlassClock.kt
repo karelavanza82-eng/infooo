@@ -131,10 +131,18 @@ internal fun ClearGlassClock(
                     // Jam lock screen / Notification Center punya slider sendiri; widget Home tetap seperti semula.
                     params.refractionPx = if (widget && !bend) 0f else bevelPx * 0.8f
                     params.bias = if (widget) amount * 0.5f else ClockGlassParams.bias
-                    params.edgeWhite = if (widget) 1f else com.hoisly.launcher.ui.glass.GlassEdge.white(ClockGlassParams.edgeWhite)
-                    params.edgeBlack = if (widget) 0f else com.hoisly.launcher.ui.glass.GlassEdge.black(ClockGlassParams.edgeBlack)
-                    params.lineIn = if (widget) 1f else 0.5f
-                    params.lineOut = if (widget) 1.6f else 0.9f
+                    // Slider 0..100%: putih 100% = 2.5x kekuatan lama, hitam 100% = 2x kekuatan lama.
+                    val whiteK = ClockGlassParams.edgeWhite * 2.5f
+                    // Di atas kekuatan lama 1x alpha sudah mentok, jadi sisanya menebalkan garis.
+                    val grow = 1f + 0.6f * (whiteK - 1f).coerceAtLeast(0f)
+                    params.edgeWhite = if (widget) 1f else com.hoisly.launcher.ui.glass.GlassEdge.white(whiteK)
+                    params.edgeBlack = if (widget) 0f else com.hoisly.launcher.ui.glass.GlassEdge.black(ClockGlassParams.edgeBlack * 2f)
+                    params.lineIn = if (widget) 1f else 0.5f * grow
+                    params.lineOut = if (widget) 1.6f else 0.9f * grow
+                    params.darkIn = if (widget) 1f else 0.5f
+                    params.darkOut = if (widget) 1.6f else 0.9f
+                    // Hanya warna bawaan (swatch gradasi) yang dicerahkan.
+                    params.lift = if (widget || custom != null || whitePicked()) 0f else CLOCK_LIFT
                     val tint = custom ?: Color.White
                     params.tintR = tint.red; params.tintG = tint.green; params.tintB = tint.blue
                     // Putih / abu / hitam tidak dicampur; hanya warna yang jelas berwarna.
@@ -225,6 +233,9 @@ internal fun ClearGlassClock(
         }, squash = squash)
     }
 }
+
+/** Kecerahan jam kaca warna bawaan. */
+private const val CLOCK_LIFT = 0.6f
 
 /** true bila swatch putih dipilih untuk jam lock screen (beda dengan bawaan yang belum memilih warna). */
 private fun whitePicked(): Boolean = com.hoisly.launcher.ui.widgets.WidgetColors.let {

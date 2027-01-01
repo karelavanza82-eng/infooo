@@ -1058,3 +1058,20 @@ Status: BELUM dikompilasi/dites di HP (build lewat GitHub Actions).
 Perlu dicek di HP: putih sama dengan widget, tiga slider, depth effect (terlihat kalau jam cukup tinggi sampai kena gelombang), wallpaper baru.
 Kalau wallpaper lama masih muncul: pilih manual atau pasang ulang aplikasi (backup dulu).
 Kalau build gagal: kirim log error.
+
+## v201: kaca jam lebih cerah, garis tepi lebih kuat, default baru (2 Jan 2027)
+Permintaan:
+- Warna bawaan (swatch gradasi) secerah foto referensi 13:53; blur dll tetap.
+- Garis tepi: 100% lama = 40% baru (putih), mentok 100%; hitam 200% lama = 90/100% baru.
+- Default: ukuran, tebal, blur transparan seperti screenshot; depth effect aktif; warna tanggal = swatch yang dipanah.
+
+Dikerjakan:
+- HoislyGlyphGlass.kt: pencerahan 60% hanya untuk warna bawaan. Blur tidak diubah. Putih/warna lain dan widget Home tidak diubah.
+- Tepi putih 0-100% (100% = 2,5x lama, di atas 40% garis juga menebal). Tepi hitam 0-100% (100% = 200% lama). Pembiasan tetap 0-100%.
+- Default: tepi putih 80% (= 200% lama), tepi hitam 20% (= sekitar 39% lama), pembiasan 100%, blur 27%, tebal 0,82, tinggi 2,4, depth aktif, tanggal #E3DAD3.
+- Pemasangan lama: default baru dipasang SEKALI saat pertama dibuka (warna jam & tanggal lockscreen direset).
+- File: LockScreenPreferences.kt, LockScreenClock.kt, ClearGlassClock.kt, HoislyGlyphGlass.kt, LockClockFontPanel.kt, LockScreenRoot.kt, NotificationCenter.kt.
+
+Status: BELUM dikompilasi/dites di HP. File: Hoisly-v201.zip.
+Perlu dicek di HP: kecerahan, ketebalan garis tepi, tinggi/tebal jam, depth, warna tanggal.
+Kalau build gagal: kirim log error.

@@ -1002,7 +1002,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         colorId = if (h3) LOCK_H3_DATE_COLOR_ID else LOCK_DATE_COLOR_ID,
                         lockColor = !(smithDate.enabled && smithDate.color != 0L),
                         defaultColor = if (smithDate.enabled) (if (smithDate.color != 0L) smithColor(smithDate.color) else com.hoisly.launcher.ui.icon.LockInk.color).copy(alpha = smithDate.alpha)
-                            else if (com.hoisly.launcher.ui.icon.LockInk.dark) Color.Black else if (h3) Hoisly3Layout.SILVER else Color.White.copy(alpha = 0.74f),
+                            else if (com.hoisly.launcher.ui.icon.LockInk.dark) Color.Black else if (h3) Hoisly3Layout.SILVER else Color(HOISLY_DATE_ARGB),
                         fontWeight = if (smithDate.enabled) (if (smithDate.bold) FontWeight.Bold else FontWeight.Normal) else if (h3) FontWeight.Bold else null,
                         fontSize = if (smithDate.enabled) smithDate.size.sp else if (h3) 21.sp else 20.sp)
                         Spacer(Modifier.height(if (h3) Hoisly3Layout.DATE_GAP_DP.dp else 4.dp))
@@ -1385,7 +1385,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         liveScale = null
                         WidgetColors.set(clockColorId, true, null)
                         WidgetColors.save(context, clockColorId)
-                        LockScreenPreferences.update(context) { it.copy(clockScale = 1f, clockWeight = DEFAULT_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = 1f, clockGapDp = CLOCK_GAP_AUTO) }
+                        LockScreenPreferences.update(context) { it.copy(clockScale = 1f, clockWeight = HOISLY_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = HOISLY_CLOCK_STRETCH_Y, clockGapDp = CLOCK_GAP_AUTO) }
                     },
                     onClose = { WidgetColors.save(context, clockColorId); colorPanelOpen = false },
                     colorId = clockColorId,

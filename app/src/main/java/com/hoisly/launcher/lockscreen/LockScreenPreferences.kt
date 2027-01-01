@@ -74,14 +74,14 @@ data class LockScreenPreferences(
     /** Draw a faint guide over the swipe zone on Home while the user is adjusting it. */
     val ncShowGuide: Boolean = false,
     /** Edit mode (double tap on the home bar): thickness of the clock digits. -1 = thinnest, 0 = the font as it is, 1 = boldest. */
-    val clockWeight: Float = DEFAULT_CLOCK_WEIGHT,
+    val clockWeight: Float = HOISLY_CLOCK_WEIGHT,
     /** Ukuran jam: 1 = selebar layar, lebih kecil = ada jarak di pinggir. */
     val clockScale: Float = 1f,
     /** Edit mode: finger-resized clock. 1 = the original size; width and height are stretched independently. */
     val clockStretchX: Float = 1f,
-    val clockStretchY: Float = 1f,
+    val clockStretchY: Float = HOISLY_CLOCK_STRETCH_Y,
     /** Edit mode (hold the clock): the clock passes BEHIND the wallpaper's subject (cut out automatically). */
-    val clockDepth: Boolean = false,
+    val clockDepth: Boolean = true,
     /** Edit mode (tap the left widget): info | ring_battery | ring_storage | ring_day. */
     val lockWidgetKind: String = "info",
     /** Widget under the clock: "auto" (Hoisly 3 = its widget row, others = none), "none" or any id of [LockWidgetOptions]. */
@@ -232,11 +232,31 @@ data class LockScreenPreferences(
             init(context)
         }
 
+        /** Sekali saja: pasang tampilan bawaan baru (ukuran, tebal, depth, warna) untuk Hoisly 1. */
+        private fun applyV201Look(app: Context, p: android.content.SharedPreferences) {
+            if (p.getBoolean("v201_look", false)) return
+            val edit = p.edit().putBoolean("v201_look", true)
+            if (LockPreset.from(p.getString(KEY_PRESET, null) ?: LockPreset.IOS_GLASS.id) == LockPreset.IOS_GLASS) {
+                edit.putFloat(KEY_CLOCK_WEIGHT, HOISLY_CLOCK_WEIGHT)
+                    .putFloat(KEY_CLOCK_STRETCH_X, 1f)
+                    .putFloat(KEY_CLOCK_STRETCH_Y, HOISLY_CLOCK_STRETCH_Y)
+                    .putBoolean(KEY_CLOCK_DEPTH, true)
+            }
+            edit.apply()
+            val colors = app.getSharedPreferences("widget_colors", Context.MODE_PRIVATE).edit()
+            listOf("_text", "_text_base", "_text_shade").forEach {
+                colors.remove("lock_clock$it").remove("lock_date$it")
+            }
+            colors.putInt("lock_date_text", HOISLY_DATE_ARGB).apply()
+            com.hoisly.launcher.ui.widgets.WidgetColors.reload(app)
+        }
+
         @Synchronized
         fun init(context: Context) {
             if (initialized) return
             val p = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             val d = LockScreenPreferences()
+            applyV201Look(context.applicationContext, p)
             mutable.value = LockScreenPreferences(
                 enabled = p.getBoolean(KEY_ENABLED, d.enabled),
                 aodEnabled = p.getBoolean(KEY_AOD_ENABLED, d.aodEnabled),
@@ -438,6 +458,11 @@ const val DEFAULT_CLOCK_TINT = "white"
 const val MIN_CLOCK_WEIGHT = -1f
 const val MAX_CLOCK_WEIGHT = 1.6f
 const val DEFAULT_CLOCK_WEIGHT = 0.6f
+/** Tebal dan tinggi jam bawaan Hoisly 1. DEFAULT_CLOCK_WEIGHT tetap jadi acuan bentuk angka di SfVar. */
+const val HOISLY_CLOCK_WEIGHT = 0.82f
+const val HOISLY_CLOCK_STRETCH_Y = 2.4f
+/** Warna tanggal bawaan. */
+const val HOISLY_DATE_ARGB = 0xFFE3DAD3.toInt()
 const val MAX_CLOCK_SCALE = 1.14f
 const val MIN_CLOCK_STRETCH = 0.35f
 // v133: 3.69 = 480 / 130, the pull range of jam-tarik-sfpro.html (it was 2.6, so the thinnest wght 280 was never reached).

@@ -1388,7 +1388,7 @@ private fun NotificationCenterContent(
                         liveWeight = null
                         WidgetColors.set(ncClockColorId, true, null)
                         WidgetColors.save(context, ncClockColorId)
-                        LockScreenPreferences.update(context) { it.copy(clockWeight = DEFAULT_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = 1f) }
+                        LockScreenPreferences.update(context) { it.copy(clockWeight = HOISLY_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = HOISLY_CLOCK_STRETCH_Y) }
                     },
                     onClose = { WidgetColors.save(context, ncClockColorId); panel = null },
                     colorId = ncClockColorId,
@@ -1417,7 +1417,7 @@ private fun NotificationCenterContent(
                                     val id = ncColorId(LOCK_CLOCK_COLOR_ID)
                                     WidgetColors.set(id, true, null)
                                     WidgetColors.save(context, id)
-                                    LockScreenPreferences.update(context) { it.copy(clockWeight = DEFAULT_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = 1f) }
+                                    LockScreenPreferences.update(context) { it.copy(clockWeight = HOISLY_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = HOISLY_CLOCK_STRETCH_Y) }
                                 },
                             )
                         })
