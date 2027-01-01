@@ -125,6 +125,7 @@ internal fun WeatherWidget(size: WidgetSize) {
                 Spacer(Modifier.height(10.dp))
                 DailyList(forecast, weather.fahrenheit)
             }
+            else -> Unit // Tiny/Wide/Big are remapped in WidgetKindContent
         }
     }
 }

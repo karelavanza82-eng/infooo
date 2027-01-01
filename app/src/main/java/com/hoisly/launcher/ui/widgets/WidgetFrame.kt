@@ -210,6 +210,17 @@ private fun WidgetContent(entry: WidgetEntry) {
 
 @Composable
 private fun WidgetKindContent(entry: WidgetEntry) {
+    if (entry.size !in entry.kind.sizes) {
+        // Sizes without their own design reuse the closest one, scaled down to fit.
+        val s = entry.size.span
+        val base = entry.kind.sizes.minBy { kotlin.math.abs(it.span.columns.toFloat() / it.span.rows - s.columns.toFloat() / s.rows) }
+        val scale = minOf(1f, s.columns.toFloat() / base.span.columns, s.rows.toFloat() / base.span.rows).coerceAtLeast(0.45f)
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * scale, d.fontScale),
+        ) { WidgetKindContent(entry.copy(size = base)) }
+        return
+    }
     when (entry.kind) {
         WidgetKind.Clock -> if (entry.size == WidgetSize.Small) AnalogClockWidget() else WorldClockWidget()
         WidgetKind.DigitalClock -> DigitalClockWidget(entry)
@@ -375,13 +386,13 @@ private fun variantTitleRes1(kind: WidgetKind, size: WidgetSize): Int = when (ki
         WidgetSize.Small -> R.string.widget_variant_weather_snapshot
         WidgetSize.Medium -> R.string.widget_variant_hourly
         WidgetSize.Large -> R.string.widget_variant_full_forecast
-        WidgetSize.Tall, WidgetSize.TallLarge, WidgetSize.Pill, WidgetSize.Strip -> R.string.widget_variant_weather_snapshot
+        else -> R.string.widget_variant_weather_snapshot
     }
     WidgetKind.Photo -> when (size) {
         WidgetSize.Small -> R.string.widget_variant_photo_small
         WidgetSize.Medium -> R.string.widget_variant_photo_medium
         WidgetSize.Large -> R.string.widget_variant_photo_large
-        WidgetSize.Tall, WidgetSize.TallLarge, WidgetSize.Pill, WidgetSize.Strip -> R.string.widget_variant_photo_small
+        else -> R.string.widget_variant_photo_small
     }
     WidgetKind.Battery -> R.string.widget_variant_status
     WidgetKind.Suggestions -> R.string.widget_variant_app_suggestion

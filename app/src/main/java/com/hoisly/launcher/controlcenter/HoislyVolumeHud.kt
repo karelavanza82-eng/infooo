@@ -57,6 +57,8 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
     fun onKey(event: KeyEvent): Boolean {
         val code = event.keyCode
         if (code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN) return false
+        // This phone ignored our volume changes before: leave the keys to the system.
+        if (isUnsupported(context)) return false
         val dir = if (code == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
         when (event.action) {
             KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
@@ -93,9 +95,34 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
     }
 
     private fun step(dir: Int, newPress: Boolean) {
+        val before = audio.getStreamVolume(stream)
         runCatching { audio.adjustStreamVolume(stream, dir, 0) }
+        if (isRefused(before, dir)) {
+            if (++refused >= 2) { markUnsupported(); return }
+        } else refused = 0
         // While every capsule is open the keys just move the matching one; no second HUD on top.
         if (panel.isOpen) panel.refresh() else show(newPress)
+    }
+
+    private var refused = 0
+
+    /** The level should have moved but did not. Raising with headphones is skipped: the safe-volume limit looks the same. */
+    private fun isRefused(before: Int, dir: Int): Boolean {
+        if (audio.getStreamVolume(stream) != before) return false
+        if (dir == AudioManager.ADJUST_LOWER) return before > audio.getStreamMinVolume(stream)
+        val headphones = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+            it.type != android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER &&
+                it.type != android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE &&
+                it.type != android.media.AudioDeviceInfo.TYPE_TELEPHONY
+        }
+        return !headphones && before < audio.getStreamMaxVolume(stream)
+    }
+
+    private fun markUnsupported() {
+        setUnsupported(context, true)
+        stopRepeat()
+        ui.post { remove() }
+        android.widget.Toast.makeText(context, UNSUPPORTED_TEXT, android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun currentLevel(): Float =
@@ -437,7 +464,12 @@ class HoislyVolumeHud(private val context: Context, private val wm: WindowManage
         }
     }
 
-    private companion object {
+    companion object {
+        const val UNSUPPORTED_TEXT = "Perangkat kamu tidak mendukung Volume Hoisly. Tombol volume memakai bawaan HP."
+
+        private fun prefs(c: Context) = c.getSharedPreferences("hoisly_volume", Context.MODE_PRIVATE)
+        fun isUnsupported(c: Context) = prefs(c).getBoolean("unsupported", false)
+        fun setUnsupported(c: Context, value: Boolean) = prefs(c).edit().putBoolean("unsupported", value).apply()
         const val IDLE_MS = 2500L
         const val HOLD_MS = 350L
         const val FIRST_REPEAT_MS = 380L

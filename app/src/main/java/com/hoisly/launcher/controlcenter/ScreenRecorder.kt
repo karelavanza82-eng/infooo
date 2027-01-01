@@ -1,6 +1,9 @@
 package com.hoisly.launcher.controlcenter
 
 import android.Manifest
+import com.akira.island.core.ChronoInfo
+import com.akira.island.core.IslandBus
+import com.akira.island.core.RecordingKind
 import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
@@ -145,12 +148,25 @@ class ScreenRecordService : Service() {
         r.start()
         recording = true
         active.value = true
+        showOnIsland()
+    }
+
+    /** NotifListener skips Hoisly's own notifications, so the recorder tells the island itself. */
+    private fun showOnIsland() {
+        val now = System.currentTimeMillis()
+        val stop = PendingIntent.getService(this, 0, Intent(this, javaClass), PendingIntent.FLAG_IMMUTABLE)
+        IslandBus.chrono.value = IslandBus.chrono.value + (ISLAND_KEY to ChronoInfo(
+            key = ISLAND_KEY, pkg = packageName, title = "Merekam layar", icon = null,
+            base = now, countDown = false, postTime = now, stop = stop,
+            recordingKind = RecordingKind.SCREEN,
+        ))
     }
 
     override fun onDestroy() {
         val saved = recording && runCatching { recorder?.stop() }.isSuccess
         recording = false
         active.value = false
+        IslandBus.chrono.value = IslandBus.chrono.value - ISLAND_KEY
         runCatching { recorder?.release() }
         runCatching { display?.release() }
         runCatching { projection?.stop() }
@@ -161,6 +177,8 @@ class ScreenRecordService : Service() {
     }
 
     companion object {
+        private const val ISLAND_KEY = "hoisly:screenrecord"
+
         @Volatile var recording = false
             private set
 

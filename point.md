@@ -658,3 +658,42 @@ Laporan: build v88 gagal (screenshot 01:13) — OVERLOAD_RESOLUTION_AMBIGUITY `m
 - Penyebab: ada dua fungsi `mix(Int, Int, Float)` di package ui.icon.
 - Fix: fungsi di WallpaperPalette.kt diganti nama jadi `shadeMix`.
 - BELUM dikompilasi ulang; jalankan release.yml lagi.
+
+## Update v90 (Hoisly-gabungan-v90.zip), 1 Jan 2027
+Laporan: di v89 saat rekam layar tidak ada pil/titik merah, di infooo-main-fixed ada.
+- Penyebab (dari kode): v89 pakai perekam bawaan Hoisly; NotifListener melewati notifikasi paket sendiri, dan pil status bar disembunyikan saat island aktif. Jadi tidak ada yang menampilkan indikator.
+- Fix: ScreenRecorder.kt mendaftarkan rekaman langsung ke IslandBus.chrono; IslandOverlay.kt tidak menyembunyikannya saat Hoisly di layar depan.
+- BELUM dikompilasi/dites. Perekam eksternal pilihan pengguna tetap dideteksi lewat notifikasi (tidak diubah).
+
+## Diskusi: volume tidak jalan di HP lain, 1 Jan 2027
+- HUD volume bergantung pada layanan aksesibilitas ShadeService (Control Center) + saklar HUD volume. Di WhatsApp sengaja memakai volume bawaan.
+- Dugaan (belum terbukti): aksesibilitas belum aktif / dibatasi karena APK sideload (Android 13+), atau dimatikan penghemat baterai ROM.
+- Perlu dari HP itu: merek/tipe, versi Android, gejalanya. Tidak ada perubahan kode.
+- Lanjutan: di HP lain aksesibilitas sudah aktif. Tes: kalau Dynamic Island / Control Center jalan tapi volume tidak, kemungkinan bukan penghemat baterai.
+- Gejala: panel volume muncul tapi suara tidak berubah. Dugaan kuat jika HP itu Android 17: "background audio hardening" mengabaikan perubahan volume dari aplikasi yang tidak tampil di layar (tanpa error). Sumber: developer.android.com/about/versions/17/changes/bg-audio
+- Tes: tekan volume di Home Hoisly vs di aplikasi lain (mis. YouTube). Menunggu hasil + versi Android. Rencana fix: foreground service saat HUD aktif. Belum ada perubahan kode.
+
+## Update v91 (Hoisly-gabungan-v91.zip), 1 Jan 2027
+Permintaan: fitur yang tidak jalan di suatu HP diberi keterangan "tidak didukung".
+- Volume: kalau 2x perubahan volume ditolak sistem, muncul pesan, HUD dimatikan di HP itu, tombol kembali ke volume bawaan. Keterangan juga di setelan Volume Hoisly; saklar mati-nyala untuk coba lagi.
+- Liquid glass: di Android < 13 tampil "Cair: HP tidak mendukung".
+- BELUM dikompilasi/dites. Fitur lain belum diberi keterangan. Perbaikan foreground service (Android 17) belum dikerjakan.
+
+## Update v92 (Hoisly-gabungan-v92.zip), 1 Jan 2027
+Permintaan: semua fitur yang tidak bisa jalan diberi keterangan; yang jalan tidak.
+- Tile Control Center (senter, NFC, Bluetooth, Wi-Fi, hotspot, data seluler): kalau HP tidak punya hardwarenya, tertulis "Tidak didukung" + pesan saat ditekan.
+- Sudah ada dari v91: Volume Hoisly, liquid glass.
+- BELUM semua fitur diaudit (Island, lockscreen, status bar, gestur, widget, dll). BELUM dikompilasi/dites.
+
+## Update v93 (Hoisly-gabungan-v93.zip), 1 Jan 2027
+- Keterangan "HP tidak mendukung" ditambah di saklar cahaya kaca mengikuti kemiringan dan parallax wallpaper (kalau sensornya tidak ada).
+- Sudah ada sebelumnya: step counter (pesan jika tanpa sensor); beberapa tile (mis. NFC, hotspot) memang disembunyikan aplikasi kalau tidak didukung.
+- Fitur bagikan preset: pengguna suka, tidak diubah.
+- BELUM dikompilasi/dites.
+- Perkiraan cakupan keterangan "tidak didukung" (v93): kira-kira 20-30% dari fitur yang bergantung pada HP; tebakan kasar, belum ada daftar fitur lengkap.
+
+## Update v94 (Hoisly-gabungan-v94.zip), 1 Jan 2027
+Permintaan: lengkapi semua keterangan "tidak didukung".
+- Baru: Setelan > Tentang > bagian "Tidak didukung di HP ini" (ui/settings/DeviceSupport.kt). Hanya menampilkan yang tidak didukung: fitur Android 13, volume, senter, NFC, Bluetooth, Wi-Fi, seluler, kamera, sensor, getaran, Shizuku.
+- Tidak bisa dideteksi otomatis: kegagalan karena ROM/izin merek HP.
+- BELUM dikompilasi/dites.

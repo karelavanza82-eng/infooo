@@ -85,6 +85,19 @@ abstract class Tile(val id: String) {
     open fun longClick(host: TileHost) {}
 }
 
+/** True only when the phone lacks the hardware, so the tile can never work here. */
+internal fun lacksHardware(ctx: Context, id: String): Boolean {
+    val feature = when (id) {
+        "flashlight" -> android.content.pm.PackageManager.FEATURE_CAMERA_FLASH
+        "nfc" -> android.content.pm.PackageManager.FEATURE_NFC
+        "bt" -> android.content.pm.PackageManager.FEATURE_BLUETOOTH
+        "wifi", "hotspot" -> android.content.pm.PackageManager.FEATURE_WIFI
+        "cell" -> android.content.pm.PackageManager.FEATURE_TELEPHONY
+        else -> return false
+    }
+    return !ctx.packageManager.hasSystemFeature(feature)
+}
+
 internal fun settingsIntent(action: String) = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 /** Android 12+ hanya memberi nama Wi-Fi lewat callback yang meminta info lokasi. */
@@ -459,12 +472,17 @@ class TileRepository(private val ctx: Context) {
             val all = (p.highlight + p.grid + coreIds.mapNotNull(::tile)).distinctBy { it.id }
             withContext(Dispatchers.IO) { all.forEach { t -> try { t.prefetch(ctx) } catch (_: Exception) {} } }
             _state.value = all.associate { t ->
-                t.id to try { t.read(ctx) } catch (_: Exception) { _state.value[t.id] ?: TileUi(t.id, t.id, Icons.Rounded.Share, false) }
+                val ui = try { t.read(ctx) } catch (_: Exception) { _state.value[t.id] ?: TileUi(t.id, t.id, Icons.Rounded.Share, false) }
+                t.id to if (lacksHardware(ctx, t.id)) ui.copy(active = false, detail = "Tidak didukung") else ui
             }
         }
     }
 
     fun click(tile: Tile, host: TileHost) {
+        if (lacksHardware(ctx, tile.id)) {
+            android.widget.Toast.makeText(ctx, "Perangkat kamu tidak mendukung fitur ini", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         scope.launch {
             val expected = tile.click(host)
             if (expected != null) {

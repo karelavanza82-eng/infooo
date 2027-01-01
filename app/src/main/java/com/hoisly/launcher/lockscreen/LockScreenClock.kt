@@ -20,6 +20,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Build
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -894,6 +895,14 @@ fun LockDate(
     fontWeight: androidx.compose.ui.text.font.FontWeight? = null,
     fontSize: androidx.compose.ui.unit.TextUnit = 20.sp,
 ) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    remember(ctx) { LockWidgetLook.init(ctx) }
+    if (LockWidgetLook.glassDate) {
+        // Same glass renderer as the lock clock.
+        val ink = com.hoisly.launcher.ui.widgets.lockInk(colorId).takeIf { lockColor }
+        ClearGlassClock(text, ink, modifier.fillMaxWidth().height((fontSize.value * 1.6f).dp), fontRes, 600f, false, { 0f })
+        return
+    }
     val selectedFont = remember(fontRes, fontWeight) { FontFamily(Font(fontRes, fontWeight ?: androidx.compose.ui.text.font.FontWeight.Normal)) }
     // The colour picked in the lock-screen edit mode (shared by the lock screen and the Notification Center).
     val picked = if (lockColor) com.hoisly.launcher.ui.widgets.lockInk(colorId) else null

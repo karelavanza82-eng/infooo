@@ -112,7 +112,12 @@ fun HomeBehaviorScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 SwitchRow("Wallpaper bergerak saat buka kunci", com.hoisly.launcher.lockscreen.WallGlide.enabled, onCheckedChange = { value ->
                     com.hoisly.launcher.lockscreen.WallGlide.choose(glideContext, value)
                 })
-                SwitchRow(stringResource(R.string.home_wallpaper_parallax), behavior.wallpaperParallax, onCheckedChange = { value ->
+                val sensors = androidx.compose.ui.platform.LocalContext.current
+                    .getSystemService(android.hardware.SensorManager::class.java)
+                val canParallax = sensors?.getDefaultSensor(android.hardware.Sensor.TYPE_GRAVITY) != null ||
+                    sensors?.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) != null
+                val parallaxTitle = stringResource(R.string.home_wallpaper_parallax) + if (canParallax) "" else " (HP tidak mendukung)"
+                SwitchRow(parallaxTitle, behavior.wallpaperParallax, onCheckedChange = { value ->
                     vm.settings.update { it.copy(homeBehavior = it.homeBehavior.copy(wallpaperParallax = value)) }
                 })
             }

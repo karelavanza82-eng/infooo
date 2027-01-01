@@ -98,6 +98,16 @@ fun AboutScreen(onBack: () -> Unit) {
             }
             SectionGap()
         }
+        val unsupported = unsupportedFeatures(context)
+        if (unsupported.isNotEmpty()) {
+            item {
+                SectionHeader(t("Tidak didukung di HP ini", "Not supported on this phone"))
+                SettingsCard {
+                    unsupported.forEach { (feature, reason) -> InfoRow(feature, reason) }
+                }
+                SectionGap()
+            }
+        }
         item {
             SettingsCard {
                 InfoRow(t("Pengembang", "Developer"), "Muhammadkarrel")

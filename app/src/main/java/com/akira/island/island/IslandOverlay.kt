@@ -318,7 +318,7 @@ fun IslandOverlay(
         val alarm = nextAlarm
         if (s.cardAlarm && alarm != null && alarm.triggerAt - alarmNow in 1..ALARM_LEAD_MS) persistent += Act.AlarmA(alarm)
 
-        if (s.hideWhenSourceOpen) persistent.removeAll { it.pkg != null && it.pkg == foreground }
+        if (s.hideWhenSourceOpen) persistent.removeAll { it.pkg != null && it.pkg == foreground && (it as? Act.ChronoA)?.c?.key != "hoisly:screenrecord" }
 
         // Order chosen by swiping; a ringing timer and a pending payment stay in front.
         if (order.isNotEmpty()) persistent.sortBy {

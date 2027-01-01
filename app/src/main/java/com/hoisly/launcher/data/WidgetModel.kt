@@ -16,6 +16,9 @@ enum class WidgetSize(val span: Span) {
     Pill(Span(2, 1)),
     /** Low and long: four cells wide, one high ("Panjang"). */
     Strip(Span(4, 1)),
+    Tiny(Span(1, 1)),
+    Wide(Span(3, 2)),
+    Big(Span(4, 3)),
 }
 
 /** Visual version selected independently for each placed widget. */
@@ -67,7 +70,7 @@ enum class WidgetKind(val sizes: List<WidgetSize>) {
 
     /** Sizes of the design (kept per widget in the layout as [WidgetItem.variant]; there is one design left). */
     @Suppress("UNUSED_PARAMETER")
-    fun sizesFor(variant: Int): List<WidgetSize> = sizes
+    fun sizesFor(variant: Int): List<WidgetSize> = (sizes + WidgetSize.entries).distinct()
 }
 
 /** Design number a placed widget uses. Hiosly 2 designs were removed; the field stays so old layouts still load. */

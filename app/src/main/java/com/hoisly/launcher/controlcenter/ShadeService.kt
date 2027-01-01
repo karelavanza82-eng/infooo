@@ -905,7 +905,7 @@ open class ShadeService : AccessibilityService(), TileHost {
             view = recents,
             cue = recentsPill,
             params = { recentsParams },
-            canMove = { false },
+            canMove = { ControlCenterPreferences.state.value.recentsStrip },
             onDrop = { fx, fy -> ControlCenterPreferences.update(this) { it.copy(recentsFree = true, recentsX = fx, recentsY = fy) } },
         )
         recents.setOnTouchListener { v, e ->
@@ -915,7 +915,10 @@ open class ShadeService : AccessibilityService(), TileHost {
                     recentsDrag.move(e)
                     // Open as soon as the finger has clearly gone up, without waiting for it to lift.
                     val up = downY - e.rawY
-                    if (!opened && up > slop * 2 && up > abs(e.rawX - downX)) {
+                    // Strip: any direction, so it also works flush against an edge.
+                    val strip = ControlCenterPreferences.state.value.recentsStrip
+                    val far = maxOf(abs(e.rawX - downX), abs(e.rawY - downY)) > slop * 2
+                    if (!opened && if (strip) far else up > slop * 2 && up > abs(e.rawX - downX)) {
                         opened = true
                         v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                         openRecents()
@@ -1292,6 +1295,26 @@ open class ShadeService : AccessibilityService(), TileHost {
         if (!::recentsParams.isInitialized) return
         val d = resources.displayMetrics.density
         val prefs = ControlCenterPreferences.state.value
+        if (prefs.recentsStrip && ::recentsPill.isInitialized) {
+            val t = (prefs.recentsThickness * d).roundToInt().coerceAtLeast(2)
+            val len = (prefs.recentsLength * d).roundToInt()
+            val scr = realScreen()
+            val w = len + (24 * d).roundToInt()
+            val h = maxOf((28 * d).roundToInt(), t + (16 * d).roundToInt())
+            val padX = (w - len) / 2
+            val padY = (h - t) / 2
+            recentsParams.gravity = Gravity.TOP or Gravity.START
+            recentsParams.width = w
+            recentsParams.height = h
+            // The window may hang off screen so the visible line itself touches the bezel.
+            recentsParams.x = (prefs.recentsX * scr.x - w / 2f).roundToInt().coerceIn(-padX, maxOf(-padX, scr.x - w + padX))
+            recentsParams.y = (prefs.recentsY * scr.y - h / 2f).roundToInt().coerceIn(-padY, maxOf(-padY, scr.y - h + padY))
+            recentsPill.layoutParams = FrameLayout.LayoutParams(len, t, Gravity.CENTER)
+            (recentsPill.background as? android.graphics.drawable.GradientDrawable)?.cornerRadius = t / 2f
+            recents.setBackgroundColor(0)
+            if (attach && recents.isAttachedToWindow) runCatching { wm.updateViewLayout(recents, recentsParams) }
+            return
+        }
         // Fixed, invisible swipe area in the bottom-left corner, above the system's home-gesture zone.
         recentsParams.gravity = Gravity.TOP or Gravity.START
         recentsParams.x = 0
@@ -1315,7 +1338,7 @@ open class ShadeService : AccessibilityService(), TileHost {
         val prefs = ControlCenterPreferences.state.value
         val show = prefs.recentsEnabled && !stripsDisabledInLandscape() && !keyguard.isKeyguardLocked &&
             !controller.isOpen && controller.expansion.value < 0.01f && !ncVisible() && !keyboardShown
-        recentsPill.alpha = 0f
+        recentsPill.alpha = if (prefs.recentsStrip) prefs.recentsAlpha else 0f
         val vis = if (show) View.VISIBLE else View.GONE
         if (recents.visibility != vis) recents.visibility = vis
         // Independent touch gating for Recent Apps; never leave an invisible input-capturing window.

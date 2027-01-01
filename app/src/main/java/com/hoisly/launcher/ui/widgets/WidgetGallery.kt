@@ -269,7 +269,7 @@ private fun FeaturedPreview(kind: WidgetKind, size: WidgetSize, onClick: () -> U
 @Composable
 private fun KindDetail(kind: WidgetKind, onAdd: (WidgetSize, WidgetVisualStyle, Int) -> Unit, onBack: () -> Unit, onClose: () -> Unit) {
     val variant = HIOSLY_1
-    val sizes = kind.sizes
+    val sizes = kind.sizesFor(HIOSLY_1)
     val pager = rememberPagerState { sizes.size }
     var visualStyle by remember(kind) { mutableStateOf(WidgetVisualStyle.Dark) }
     val size = sizes[pager.currentPage.coerceIn(0, sizes.lastIndex)]

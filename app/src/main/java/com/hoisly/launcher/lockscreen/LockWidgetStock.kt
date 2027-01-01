@@ -125,8 +125,9 @@ import kotlin.math.sin
 // ------------------------------------------------------------------ the slots (saved)
 
 /** One slot on the lock screen: [wide] = rectangle (2 areas), else round (1 area); [kind] "" = still empty. */
-internal data class LockSlot(val wide: Boolean, val kind: String = "") {
-    val width: Int get() = if (wide) 2 else 1
+internal data class LockSlot(val wide: Boolean, val kind: String = "", val size: Int = -1) {
+    val width: Int get() = LOCK_SIZES.getOrNull(size)?.first ?: if (wide) 2 else 1
+    val height: Int get() = LOCK_SIZES.getOrNull(size)?.second ?: 72
 }
 
 internal const val LOCK_SLOT_AREAS = 4
@@ -148,7 +149,7 @@ internal fun setSlotKind(slots: List<LockSlot>, index: Int, kind: String): List<
 internal fun removeSlot(slots: List<LockSlot>, index: Int): List<LockSlot> =
     if (index !in slots.indices) slots else slots.filterIndexed { i, _ -> i != index }
 
-internal fun encodeSlots(slots: List<LockSlot>): String = slots.joinToString(",") { (if (it.wide) "t:" else "r:") + it.kind }
+internal fun encodeSlots(slots: List<LockSlot>): String = slots.joinToString(",") { (if (it.wide) "t:" else "r:") + it.kind + if (it.size >= 0) "#${it.size}" else "" }
 
 internal fun decodeSlots(raw: String): List<LockSlot> {
     val out = ArrayList<LockSlot>()
@@ -156,8 +157,9 @@ internal fun decodeSlots(raw: String): List<LockSlot> {
         val p = part.split(":")
         if (p.size != 2 || (p[0] != "r" && p[0] != "t")) continue
         val wide = p[0] == "t"
-        val kind = if (p[1].isNotEmpty() && kindFits(p[1], wide)) p[1] else ""
-        val slot = LockSlot(wide, kind)
+        val id = p[1].substringBefore('#')
+        val kind = if (id.isNotEmpty() && kindFits(id, wide)) id else ""
+        val slot = LockSlot(wide, kind, p[1].substringAfter('#', "").toIntOrNull() ?: -1)
         if (slotAreas(out) + slot.width > LOCK_SLOT_AREAS) break
         out.add(slot)
     }
@@ -279,11 +281,13 @@ internal fun LockSlotsBlock(
                     val slot = slots[index]
                     androidx.compose.runtime.key(slotIds[index]) {
                     Box(
-                        Modifier.weight(slot.width.toFloat()).height(72.dp).animateSlotMove().onGloballyPositioned {
+                        Modifier.weight(slot.width.toFloat()).height(slot.height.dp).animateSlotMove().onGloballyPositioned {
                             report(index, it.boundsInRoot())
                         },
                         contentAlignment = Alignment.Center,
                     ) {
+                        remember(blockContext) { LockWidgetLook.init(blockContext) }
+                        if (slot.kind.isNotEmpty()) WidgetCard(index, Modifier.matchParentSize())
                         val kind = Kinds[slot.kind]
                         val smith = if (isSmithKind(slot.kind)) smithDesigns.firstOrNull { it.id == slot.kind } else null
                         if (smith != null) {
@@ -299,7 +303,14 @@ internal fun LockSlotsBlock(
                             if (editing) EmptySlot(slot.wide)
                         } else {
                             val content = if (slot.wide) kind.text else kind.round
-                            Box(Modifier.fillMaxWidth(), contentAlignment = if (slot.wide) Alignment.CenterStart else Alignment.Center) { content?.invoke(live) }
+                            val d = androidx.compose.ui.platform.LocalDensity.current
+                            // Bigger slot = bigger content; a wide widget squeezed into one area shrinks.
+                            val zoom = if (slot.size < 0) 1f else minOf(slot.height / 72f, slot.width / (if (slot.wide) 2f else 1f)).coerceIn(0.6f, 2f)
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * zoom, d.fontScale),
+                            ) {
+                                Box(Modifier.fillMaxWidth().widgetInk(widgetInkColor()), contentAlignment = Alignment.Center) { content?.invoke(live) }
+                            }
                         }
                     }
                     }
@@ -762,6 +773,23 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
                     LockWidgetSlotsPrefs.update(context) { removeSlot(it, index) }
                     onClose()
                 }.clip(RoundedCornerShape(50)).background(Color(0x55FF453A)).padding(horizontal = 14.dp, vertical = 7.dp))
+            }
+            remember(context) { LockWidgetLook.init(context) }
+            LockWidgetLookPanel()
+            if (!adding) {
+                var sizes by remember { androidx.compose.runtime.mutableStateOf(false) }
+                T(if (sizes) "Ukuran ▴" else "Ukuran ▾", 14, modifier = Modifier.clickable { sizes = !sizes }.padding(vertical = 8.dp))
+                if (sizes) LOCK_SIZES.indices.chunked(5).forEach { line ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                        line.forEach { n ->
+                            val (w, h) = LOCK_SIZES[n]
+                            val fits = slotAreas(slots) - slot.width + w <= LOCK_SLOT_AREAS
+                            T("${w}×${(h - 72) / 38 + 1}", 13, alpha = if (fits) 1f else 0.3f, modifier = Modifier.clickable(enabled = fits) {
+                                LockWidgetSlotsPrefs.update(context) { l -> l.mapIndexed { i, v -> if (i == index) v.copy(size = n) else v } }
+                            }.background(Color.White.copy(alpha = if (slot.size == n) 0.3f else 0.12f), RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 7.dp))
+                        }
+                    }
+                }
             }
             val apps = remember { installedWidgetApps(context) }
             val sample = remember { LockLive.sample() }

@@ -53,6 +53,8 @@ internal fun ClearGlassClock(
     refractionOverride: Boolean? = null,
     /** 0..1 kepekatan warna pilihan; null = aturan lockscreen. */
     tintStrength: Float? = null,
+    /** > 0: draw a rounded card with this corner radius (px) in the clock's glass, instead of [text]. */
+    panelCorner: Float = 0f,
 ) {
     val liteNow by rememberUpdatedState(lite)
     val source = LocalClockGlassSource.current ?: LocalGlassSource.current
@@ -77,7 +79,10 @@ internal fun ClearGlassClock(
     val edgeFor = remember { arrayOfNulls<Path>(1) }
 
     Box(modifier.onGloballyPositioned { coords[0] = it; placed++ }) {
-        HoislySolidClock(text, Color.White, Modifier.matchParentSize(), fontRes, weight, stretch, paintGlyph = paint@{ glyph ->
+        HoislySolidClock(text, Color.White, Modifier.matchParentSize(), fontRes, weight, stretch, paintGlyph = paint@{ textGlyph ->
+            val glyph = if (panelCorner <= 0f) textGlyph else android.graphics.Path().apply {
+                addRoundRect(0f, 0f, size.width, size.height, panelCorner, panelCorner, android.graphics.Path.Direction.CW)
+            }
             val level = levelOverride ?: ClockGlassParams.level
             val bend = refractionOverride ?: ClockGlassParams.refraction
             // Dibaca di dalam draw: jam digambar ulang selama lembar lockscreen bergerak.
@@ -89,7 +94,7 @@ internal fun ClearGlassClock(
             if (liquidMode && Build.VERSION.SDK_INT >= 33 && source?.sharp != null && source.body != null) {
                 // Kunci dari isi, bukan objek Path: Path dibuat ulang tiap susun ulang, height map tidak boleh ikut.
                 val frac = 0.028f
-                val key = GlassKey(text, fontRes, weight, stretch, size.width.toInt(), size.height.toInt(), frac, liteNow)
+                val key = GlassKey(if (panelCorner > 0f) "panel$panelCorner" else text, fontRes, weight, stretch, size.width.toInt(), size.height.toInt(), frac, liteNow)
                 if (glassFor[0] != key) {
                     val entry = glassCache.get(key) ?: run {
                         val hm = buildGlassHeight(

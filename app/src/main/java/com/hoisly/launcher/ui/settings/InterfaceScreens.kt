@@ -158,6 +158,11 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                             onSelect = { index -> vm.settings.update { it.copy(glassMode = GlassMode.entries[index]) } },
                         )
                     }
+                } else {
+                    SettingsRow(onClick = null) {
+                        RowTitle(stringResource(R.string.glass_style), Modifier.weight(1f))
+                        RowValue("Cair: HP tidak mendukung")
+                    }
                 }
                 SwitchRow(stringResource(R.string.general_blur), settings.blurEffect, vm.settings::setBlurEffect)
                 SliderRow(
@@ -214,7 +219,16 @@ fun GlassSettingsScreen(vm: SettingsViewModel, actions: SettingsActions, onBack:
                         valueRange = 0f..1f,
                         enabled = settings.blurEffect,
                     )
-                    SwitchRow(stringResource(R.string.glass_tilt_light), settings.glassTiltLight, onCheckedChange = { value ->
+                    // Any of these sensors can drive the light (see GlassLight); without one it never moves.
+                    val sensors = androidx.compose.ui.platform.LocalContext.current
+                        .getSystemService(android.hardware.SensorManager::class.java)
+                    val canTilt = listOf(
+                        android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR,
+                        android.hardware.Sensor.TYPE_GRAVITY,
+                        android.hardware.Sensor.TYPE_ACCELEROMETER,
+                    ).any { sensors?.getDefaultSensor(it) != null }
+                    val tiltTitle = stringResource(R.string.glass_tilt_light) + if (canTilt) "" else " (HP tidak mendukung)"
+                    SwitchRow(tiltTitle, settings.glassTiltLight, onCheckedChange = { value ->
                         vm.settings.update { it.copy(glassTiltLight = value) }
                     })
                 }

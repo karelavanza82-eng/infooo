@@ -88,11 +88,16 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                     checked = value.swipeEnabled,
                     onCheckedChange = { v -> save { it.copy(swipeEnabled = v) } },
                 )
+                val volumeContext = androidx.compose.ui.platform.LocalContext.current
                 SwitchRow(
                     title = "Volume Hoisly",
-                    description = "Tampilan volume bergaya iOS. Tekan tombol volume untuk memunculkannya, lalu geser dengan jari untuk mengatur. Matikan untuk memakai volume bawaan HP.",
+                    description = if (HoislyVolumeHud.isUnsupported(volumeContext)) HoislyVolumeHud.UNSUPPORTED_TEXT + " Matikan lalu nyalakan saklar ini untuk mencoba lagi."
+                    else "Tampilan volume bergaya iOS. Tekan tombol volume untuk memunculkannya, lalu geser dengan jari untuk mengatur. Matikan untuk memakai volume bawaan HP.",
                     checked = value.volumeHudEnabled,
-                    onCheckedChange = { v -> save { it.copy(volumeHudEnabled = v) } },
+                    onCheckedChange = { v ->
+                        if (v) HoislyVolumeHud.setUnsupported(volumeContext, false)
+                        save { it.copy(volumeHudEnabled = v) }
+                    },
                 )
                 if (value.swipeEnabled) {
                     PrefSlider("Tinggi area swipe", value.swipeHeight, ControlCenterPreferences.MIN_SWIPE_HEIGHT..ControlCenterPreferences.MAX_SWIPE_HEIGHT, { "${it.roundToInt()} dp" }) { v -> save { it.copy(swipeHeight = v) } }
@@ -123,6 +128,24 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                         checked = value.recentsSwitcher,
                         onCheckedChange = { v -> save { it.copy(recentsSwitcher = v) } },
                     )
+                    SwitchRow(
+                        title = "Pakai strip",
+                        description = if (value.recentsStrip) "Geser strip untuk membuka. Tahan lalu seret untuk memindahkan." else "Mati = usap dari area pojok.",
+                        checked = value.recentsStrip,
+                        onCheckedChange = { v -> save { it.copy(recentsStrip = v) } },
+                    )
+                    var open by remember { androidx.compose.runtime.mutableStateOf(false) }
+                    PrimaryButton(
+                        (if (value.recentsStrip) "Atur posisi & tebal strip " else "Atur area swipe ") + if (open) "▴" else "▾",
+                        onClick = { open = !open },
+                    )
+                    if (open && value.recentsStrip) {
+                        PrefSlider("Tebal", value.recentsThickness, 2f..24f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsThickness = v) } }
+                        PrefSlider("Panjang", value.recentsLength, ControlCenterPreferences.MIN_HANDLE_LENGTH..ControlCenterPreferences.MAX_HANDLE_LENGTH, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsLength = v) } }
+                        PrefSlider("Kiri / kanan", value.recentsX, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(recentsX = v) } }
+                        PrefSlider("Atas / bawah", value.recentsY, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(recentsY = v) } }
+                        PrefSlider("Kejelasan", value.recentsAlpha, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> save { it.copy(recentsAlpha = v) } }
+                    } else if (open) {
                     PrefSlider("Tinggi area swipe", value.recentsZoneHeight, 12f..240f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsZoneHeight = v) } }
                     PrefSlider("Lebar area swipe", value.recentsZoneWidth, 48f..400f, { "${it.roundToInt()} dp" }) { v -> save { it.copy(recentsZoneWidth = v) } }
                     SwitchRow(
@@ -131,6 +154,7 @@ fun ControlCenterAppearanceSettingsScreen(onBack: () -> Unit) {
                         checked = value.recentsShowZone,
                         onCheckedChange = { v -> save { it.copy(recentsShowZone = v) } },
                     )
+                    }
                 }
             }
         }

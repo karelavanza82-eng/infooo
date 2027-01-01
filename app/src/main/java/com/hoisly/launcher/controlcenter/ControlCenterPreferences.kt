@@ -77,6 +77,9 @@ data class ControlCenterPreferences(
     /** Hoisly's own iOS-style volume HUD (portrait: left edge, landscape: top centre). */
     val volumeHudEnabled: Boolean = true,
     /** Swipe area of Recent Apps in the bottom-left corner. */
+    /** false = swipe corner, true = visible strip placed anywhere. */
+    val recentsStrip: Boolean = false,
+    val recentsThickness: Float = 4f,
     val recentsZoneWidth: Float = 48f,
     val recentsZoneHeight: Float = 53f,
     val recentsShowZone: Boolean = false,
@@ -127,6 +130,8 @@ data class ControlCenterPreferences(
                 recentsSwitcher = p.getBoolean("recents_switcher", true),
                 controlCenterEnabled = p.getBoolean("cc_enabled", true),
                 handleEnabled = false, // the Control Center strip was removed: swipe only
+                recentsStrip = p.getBoolean("recents_strip", false),
+                recentsThickness = p.getFloat("recents_thick", 4f).coerceIn(2f, 24f),
                 recentsZoneWidth = p.getFloat("recents_zone_w", 48f).coerceIn(48f, 400f),
                 recentsZoneBottom = p.getFloat("recents_bottom_v2", 9f).coerceIn(0f, 200f),
                 recentsZoneHeight = p.getFloat("recents_h_v2", 53f).coerceIn(12f, 240f),
@@ -193,6 +198,8 @@ data class ControlCenterPreferences(
                 .putFloat("offset_x", next.offsetX)
                 .putFloat("offset_y", next.offsetY)
                 .putFloat("handle_alpha", next.handleAlpha)
+                .putBoolean("recents_strip", next.recentsStrip)
+                .putFloat("recents_thick", next.recentsThickness)
                 .putFloat("recents_zone_w", next.recentsZoneWidth)
                 .putFloat("recents_h_v2", next.recentsZoneHeight)
                 .putFloat("recents_bottom_v2", next.recentsZoneBottom)
