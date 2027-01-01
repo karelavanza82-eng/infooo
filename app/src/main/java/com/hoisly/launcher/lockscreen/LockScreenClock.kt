@@ -946,6 +946,8 @@ internal object ClockGlassParams {
     var blur by mutableFloatStateOf(0.35f)
     /** Takaran jam kaca: bening, blur ringan, sedang, kuat. */
     var level by mutableStateOf(ClockGlassLevel.Clear)
+    /** Slider jam kaca: 0 = transparan, 1 = blur tebal. */
+    var amount by mutableFloatStateOf(0f)
     /** Pilihan "Kaca" (bening) atau "Padat". */
     var liquid by mutableStateOf(true)
     /** Jarak antar angka (satuan desain jam), 0 = rapat asli. */
@@ -963,6 +965,7 @@ internal object ClockGlassParams {
         blur = sp.getFloat("blur", 0.35f)
         // Pilihan lama "Blur" menjadi Sedang.
         level = ClockGlassLevel.entries.getOrElse(sp.getInt("level", if (sp.getBoolean("clear", true)) 0 else 2)) { ClockGlassLevel.Clear }
+        amount = sp.getFloat("amount", level.ordinal / 3f)
         rim = sp.getFloat("rim", 0f)
         refraction = sp.getBoolean("refraction", true)
         liquid = sp.getBoolean("liquid", true)
@@ -977,7 +980,7 @@ internal object ClockGlassParams {
 
     fun save(c: Context) {
         c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putFloat("clarity", clarity).putFloat("blur", blur).putInt("level", level.ordinal).putFloat("rim", rim).putBoolean("refraction", refraction).putBoolean("liquid", liquid).putFloat("gap", gap).apply()
+            .putFloat("clarity", clarity).putFloat("blur", blur).putInt("level", level.ordinal).putFloat("rim", rim).putFloat("amount", amount).putBoolean("refraction", refraction).putBoolean("liquid", liquid).putFloat("gap", gap).apply()
     }
 }
 

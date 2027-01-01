@@ -86,7 +86,8 @@ internal fun ClearGlassClock(
     Box(modifier.onGloballyPositioned { coords[0] = it; placed++ }) {
         HoislySolidClock(text, Color.White, Modifier.matchParentSize(), fontRes, weight, stretch, paintGlyph = paint@{ textGlyph ->
             val glyph = if (panelCorner <= 0f) {
-                textGlyph // bentuk yang sama dengan Solid, tanpa peleburan (tepi tetap tegas)
+                val bounds = android.graphics.RectF().also { textGlyph.computeBounds(it, true) }
+                (if (fontRes == com.hoisly.launcher.R.font.hoisly_lock_clock) MorphClockPath.build(text, bounds, weight) else null) ?: textGlyph
             } else android.graphics.Path().apply {
                 addRoundRect(0f, 0f, size.width, size.height, panelCorner, panelCorner, android.graphics.Path.Direction.CW)
             }
@@ -96,7 +97,9 @@ internal fun ClearGlassClock(
             motion()
             placed
             val position = (coords[0]?.takeIf { it.isAttached }?.positionInWindow() ?: Offset.Zero) + windowOrigin
-            val frost = level.ordinal / 3f
+            // Widget Home: 4 pilihan lama jadi 0/33/66/100%; jam lock screen pakai slider.
+            val amount = (levelOverride?.let { it.ordinal / 3f } ?: ClockGlassParams.amount).coerceIn(0f, 1f)
+            val frost = amount
             val bevel = 7f * density
             if (liquidMode && Build.VERSION.SDK_INT >= 33 && source?.sharp != null && source.body != null) {
                 // Kunci dari isi, bukan objek Path: Path dibuat ulang tiap susun ulang, height map tidak boleh ikut.
@@ -116,7 +119,8 @@ internal fun ClearGlassClock(
                 val glass = glassFor[1] as HoislyGlyphGlass?
                 if (glass != null) {
                     val bevelPx = glassFor[2] as Float
-                    params.style = 1
+                    params.style = if (panelCorner > 0f) 1 else 2
+                    params.amount = amount
                     params.level = level
                     params.ios = false
                     params.blur = 0f
@@ -129,13 +133,28 @@ internal fun ClearGlassClock(
                     params.tintA = when {
                         custom == null -> 0f
                         tintStrength != null -> tintStrength
-                        colored -> 0.30f + 0.12f * level.ordinal
+                        colored -> 0.30f + 0.36f * amount
                         else -> 0f
                     }
                     params.rimStrength = 1f
                     params.lightAngle = light.angle
                     val canvas = drawContext.canvas.nativeCanvas
                     canvas.saveLayer(0f, 0f, size.width, size.height, null)
+                    if (params.style == 2 && amount > 0.01f) {
+                        params.backPass = true
+                        glass.draw(this, source, params)
+                        params.backPass = false
+                        // Lapisan kedua di atas tebal, dipotong bentuk angka.
+                        canvas.saveLayer(0f, 0f, size.width, size.height, null)
+                        glass.draw(this, source, params)
+                        canvas.saveLayer(0f, 0f, size.width, size.height, mask)
+                        fill.color = android.graphics.Color.WHITE
+                        canvas.drawPath(glyph, fill)
+                        canvas.restore()
+                        canvas.restore()
+                        canvas.restore()
+                        return@paint
+                    }
                     glass.draw(this, source, params)
                     canvas.saveLayer(0f, 0f, size.width, size.height, mask)
                     fill.color = android.graphics.Color.WHITE

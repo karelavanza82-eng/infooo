@@ -98,8 +98,8 @@ internal fun BoldClockWidget(entry: WidgetEntry) {
             modifier = Modifier.fillMaxWidth().weight(1f),
             fontRes = R.font.hoisly_lock_clock,
             weight = 0f,
-            // Kotak tinggi = angka tinggi, kotak pendek = angka kecil.
-            stretch = true,
+            // Ukuran Besar: angka tinggi memenuhi kotak, seperti jam besar lock screen.
+            stretch = entry.size == com.hoisly.launcher.data.WidgetSize.Large,
             squash = { 0f },
             levelOverride = level,
             refractionOverride = refraction,

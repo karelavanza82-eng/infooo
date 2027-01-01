@@ -239,17 +239,19 @@ internal fun LockClockFontColorPanel(
                     ) { Text(name, color = white, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
                 }
             }
-            // Pilihan gaya kaca, hanya muncul kalau Glass dipilih.
-            if (android.os.Build.VERSION.SDK_INT >= 33 && ClockGlassParams.liquid) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
-                ClockGlassLevel.entries.forEach { value ->
-                    Box(
-                        Modifier.weight(1f).clip(CircleShape)
-                            .background(if (ClockGlassParams.level == value) white.copy(alpha = 0.22f) else Color.Transparent)
-                            .clickable { ClockGlassParams.level = value; ClockGlassParams.save(context) }
-                            .padding(vertical = 9.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(value.label, color = white, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+            // Slider jam kaca: kiri = transparan, kanan = blur tebal timbul.
+            if (android.os.Build.VERSION.SDK_INT >= 33 && ClockGlassParams.liquid) Column(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth()) {
+                    Text("Transparan", Modifier.weight(1f), color = white, fontSize = 12.sp)
+                    Text("Blur tebal ${(ClockGlassParams.amount * 100).toInt()}%", color = white, fontSize = 12.sp)
                 }
+                IosSlider(
+                    value = ClockGlassParams.amount, valueRange = 0f..1f,
+                    onValueChange = { ClockGlassParams.amount = it },
+                    onValueChangeFinished = { ClockGlassParams.save(context) },
+                    onValueChangeCancelled = { ClockGlassParams.save(context) },
+                    color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
+                )
             }
             // Jarak jam dari status bar (tidak ada di iOS, dipertahankan agar fiturnya tidak hilang).
             if (showGap) IosSlider(

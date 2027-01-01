@@ -81,6 +81,10 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         /** 0 = lama, 1 = jam kaca. */
         var style: Int = 0,
         var level: ClockGlassLevel = ClockGlassLevel.Clear,
+        /** Jam (style 2): 0 = bening, 1 = blur tebal timbul. */
+        var amount: Float = 0f,
+        /** true = hanya menggambar tebal di belakang angka. */
+        var backPass: Boolean = false,
     )
 
     /** Menggambar kaca di seluruh kotak; panggil di dalam aaClip supaya hanya digit yang terlihat. false = tidak bisa digambar. */
@@ -103,6 +107,24 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
             shader.setInputShader("clockImage", imageShader(clock))
             boundClock = clock
         }
+        if (p.style == 2) {
+            // Blur bertingkat, masing-masing dibuat sekali; slider hanya mencampur dua tingkat bersebelahan.
+            val t = p.amount.coerceIn(0f, 1f) * (BLUR_DP.size - 1)
+            val i = t.toInt().coerceAtMost(BLUR_DP.size - 2)
+            fun bind(name: String, dp: Float): Float {
+                val bm = blurAt(sharp, source.sharpDownscale, dp, scope.density)
+                shader.setInputShader(name, imageShader(bm))
+                return bm.width.toFloat() / (sharp.width * source.sharpDownscale)
+            }
+            shader.setFloatUniform("scaleA", bind("blurA", BLUR_DP[i]))
+            shader.setFloatUniform("scaleB", bind("blurB", BLUR_DP[i + 1]))
+            shader.setFloatUniform("blurMix", t - i)
+        } else {
+            shader.setInputShader("blurA", imageShader(clock)); shader.setInputShader("blurB", imageShader(clock))
+            shader.setFloatUniform("scaleA", 1f); shader.setFloatUniform("scaleB", 1f); shader.setFloatUniform("blurMix", 0f)
+        }
+        shader.setFloatUniform("amount", p.amount.coerceIn(0f, 1f))
+        shader.setFloatUniform("backPass", if (p.backPass) 1f else 0f)
         // Piksel layar -> piksel gambar jam (gambar jam selalu seukuran sharp atau lebih kecil).
         shader.setFloatUniform("clockScale", clock.width.toFloat() / (sharp.width * source.sharpDownscale))
         shader.setFloatUniform("iosK", if (p.ios) 1f else 0f)
@@ -133,10 +155,23 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         return true
     }
 
+    private fun blurAt(sharp: Bitmap, downscale: Int, dp: Float, density: Float): Bitmap {
+        if (dp <= 0f) return sharp
+        val key = sharp to dp
+        amountCache.get(key)?.let { return it }
+        val soft = if (sharp.config == Bitmap.Config.HARDWARE) sharp.copy(Bitmap.Config.ARGB_8888, false) else sharp
+        val small = Bitmap.createScaledBitmap(soft, (sharp.width * downscale / 4).coerceAtLeast(1), (sharp.height * downscale / 4).coerceAtLeast(1), true)
+        val radius = (dp * density / 4f).roundToInt().coerceAtLeast(1)
+        return WallpaperBlur.blurCopy(small, radius).also { amountCache.put(key, it) }
+    }
+
     private fun imageShader(bitmap: Bitmap): BitmapShader =
         BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }
 
     companion object {
+        private val BLUR_DP = floatArrayOf(0f, 4f, 11f, 26f)
+        private val amountCache = android.util.LruCache<Pair<Bitmap, Float>, Bitmap>(6)
+
         private val LIGHT_BASE: Float = Math.toRadians(LiquidGlassTokens.LightBaseDegrees.toDouble()).toFloat()
 
         /** Lebar bevel digit (dp): setara tepi tombol Hoisly. Dipangkas otomatis bila goresan digit lebih tipis. */
@@ -148,6 +183,13 @@ uniform shader clockImage;
 uniform float clockScale;
 uniform shader bodyImage;
 uniform shader heightMap;
+uniform shader blurA;
+uniform shader blurB;
+uniform float scaleA;
+uniform float scaleB;
+uniform float blurMix;
+uniform float amount;      // 0 = bening, 1 = blur tebal
+uniform float backPass;
 uniform float imageScale;
 uniform float blurStrength;
 uniform float iosK;
@@ -166,8 +208,33 @@ uniform float2 lightDir;
 float sq(float x) { return x * x; }
 float heightAt(float2 p) { return heightMap.eval(p).a; }
 
+float3 frosted(float2 q) {
+    float3 c = mix(blurA.eval(q * scaleA).rgb, blurB.eval(q * scaleB).rgb, blurMix);
+    float l = dot(c, float3(0.2126, 0.7152, 0.0722));
+    c = clamp(mix(float3(l), c, 1.0 + 0.35 * amount), 0.0, 1.0);
+    // Screen tipis: lebih terang tapi tetap berwarna wallpaper.
+    float veil = 0.34 * amount;
+    return 1.0 - (1.0 - c) * (1.0 - veil);
+}
+
 half4 main(float2 fragCoord) {
     float h = heightAt(fragCoord);
+    if (backPass > 0.5) {
+        // Tebal ke BELAKANG (kanan bawah), hanya di sudut/lengkungan; sisi lurus dibiarkan bersih.
+        float2 off = float2(0.707, 0.707) * (4.0 * glass.w * amount);
+        float2 s0 = fragCoord - off;
+        float hb = heightAt(s0);
+        if (h >= 0.5 || hb < 0.42) { return half4(0.0); }
+        float2 g = float2(
+            heightAt(s0 + float2(slopeStep, 0.0)) - heightAt(s0 - float2(slopeStep, 0.0)),
+            heightAt(s0 + float2(0.0, slopeStep)) - heightAt(s0 - float2(0.0, slopeStep)));
+        float gl = length(g);
+        if (gl < 0.0005) { return half4(0.0); }
+        float corner = smoothstep(0.74, 0.97, dot(-g / gl, float2(0.707, 0.707)));
+        float al = corner * smoothstep(0.42, 0.52, hb) * min(amount * 1.6, 1.0) * 0.9;
+        float3 c = mix(frosted(origin + s0) * 0.80, tint.rgb, tint.a);
+        return half4(half3(c * al), al);
+    }
     if (h < 0.01) { return half4(0.0, 0.0, 0.0, 0.0); }
     // Same slider curve as the Hoisly glass shader.
     float bs = clamp(blurStrength, 0.0, 1.0);
@@ -182,6 +249,25 @@ half4 main(float2 fragCoord) {
     if (len > 0.0005) { n = -slope / len; }          // outward normal of the digit edge
 
     float2 w = origin + fragCoord;
+    if (style > 1.5) {
+        float dp = glass.w;
+        float e = 1.0 - clamp(depth / lens.x, 0.0, 1.0);
+        // Bias hanya ikut naik bersama blur; di 0% tidak ada pembiasan sama sekali.
+        float2 q = w - n * (lens.y * amount * (1.0 - sqrt(max(1.0 - e * e, 0.0))));
+        float3 c = mix(frosted(q), float3(0.88, 0.90, 0.93), 0.08 * (1.0 - amount));
+        // Timbul halus tanpa garis: kiri atas sedikit terang, kanan bawah sedikit teduh.
+        float side = dot(n, float2(0.707, 0.707));
+        c += amount * e * e * (0.10 * max(-side, 0.0) - 0.09 * max(side, 0.0));
+        c = mix(c, tint.rgb, tint.a);
+        // Kilau tepi: letak dan rumusnya sama persis dengan mode Transparan lama.
+        float part = smoothstep(0.55, 0.95, abs(dot(n, float2(-0.447, -0.894))));
+        float line = 1.0 - smoothstep(1.0 * dp, 1.6 * dp, depth);
+        float3 env = sharpImage.eval((w + n * (10.0 * dp)) * imageScale).rgb;
+        float grey = dot(env, float3(0.2126, 0.7152, 0.0722));
+        env = clamp(mix(float3(grey), env, 1.6) * 1.15, 0.0, 1.0);
+        c = mix(c, mix(env, float3(1.0), 0.6), clamp(rimColor.a * line * part, 0.0, 1.0));
+        return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
+    }
     if (style > 0.5) {
         // Jam kaca: glass = (tidak dipakai, saturasi, selubung putih, px per dp).
         // Blur sudah jadi di clockImage (dihitung sekali), di sini cukup SATU sampel.

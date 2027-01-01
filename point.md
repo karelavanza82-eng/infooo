@@ -1028,23 +1028,15 @@ Permintaan: ukuran/lebar tidak usah diubah, perbaiki crop di jam kecil saja.
 - SfVar.kt: lebar tidak ikut menyempit; batang dikikis bertahap di bawah tebal bawaan. Tebal bawaan ke atas tidak berubah.
 - File: Hoisly-v128.zip. BELUM dikompilasi/dites di HP. preview-tipis.png = simulasi.
 
-## v129: angka jam tinggi 0-9 di-tracing ulang (1 Jan 2027)
-Permintaan: samakan persis dengan foto acuan (Pendek, Asli, Panjang, Paling panjang); perbaiki buletan. Jam kecil tidak diubah.
-- TallClockGlyph.kt: 0-9 dari tracing foto, lebar tiap angka mengikuti acuan.
-- SfVar.kt: titik dua dikoreksi supaya tetap bulat; jarak antar angka mengikuti acuan.
-- MorphClockPath.kt: memakai angka yang sama.
-- Kecocokan simulasi dengan foto (IoU) di tinggi Asli dan Panjang: 92-99%, sebagian besar 98%.
-- preview-angka.png = simulasi Python, bukan screenshot HP.
-- File: Hoisly-v129.zip. BELUM dikompilasi/dites di HP.
-- Perlu dicek: build, bentuk di HP saat ditarik, slider tebal, titik dua.
-
-## v130: tepi tegas, tebal sinkron, widget jam besar (1 Jan 2027)
-Permintaan: tepi angka tidak bergerigi, tebal jam kecil = jam besar, widget jam besar di homescreen, preview HTML yang bisa ditarik.
-- Penyebab (dari kode): angka tinggi hasil tracing titik; mode Glass memakai bentuk peleburan (MorphClockPath) yang beda dari Solid; widget memakai stretch = false.
-- ClockDigits.kt (baru): angka 0-9 digambar dari garis/kurva + tebal tetap. Bentuk jam kecil ikut berubah sedikit.
-- SfVar.kt: tebal hanya ditentukan slider (17-32, bawaan 27), tidak oleh tinggi.
-- ClearGlassClock.kt: Glass memakai bentuk yang sama dengan Solid. Dihapus: TallClockGlyph, GlyphMorph, MorphClockPath.
-- BoldClockWidget.kt: stretch = true, kotak tinggi = angka tinggi.
-- File: Hoisly-v130.zip, preview-jam-v130.html. BELUM dikompilasi/dites di HP.
-- Perlu dicek: build, tepi di HP (Glass & Solid), widget 2x2/4x2/4x4.
-- Lanjut di akun lain: unggah Hoisly-v130.zip (berisi point.md ini).
+## v129: jam kaca dengan slider transparan - blur tebal (1 Jan 2027)
+Permintaan: target foto 1-3; transparan hanya angka + kilau tepi (tanpa pembiasan); blur tebal timbul, tebal ke belakang hanya sebagian sudut, warna menyatu, tanpa garis tepi lain; titik dua simetris; widget jam besar.
+Dikerjakan:
+- HoislyGlyphGlass.kt: mode jam baru. Kilau tepi memakai rumus lama; bias 0 di slider 0; blur 3 tingkat; tebal belakang di sudut.
+- LockClockFontPanel.kt: 4 tombol tingkat kaca diganti slider 0-100% (kiri transparan, kanan blur tebal).
+- ColonCenter.kt (baru), MorphClockPath.kt, SfVar.kt: titik dua di tengah jarak dua angka.
+- BoldClockWidget.kt: ukuran Besar memakai angka tinggi penuh (geser ke ukuran ketiga saat menambah widget).
+- Widget Home tetap 4 pilihan (0/33/66/100%).
+File: Hoisly-v129.zip, preview-jam-hiosly-v129.html (simulasi angka tinggi, bukan screenshot HP).
+Status: BELUM dikompilasi/dites di HP (build lewat GitHub Actions). Glass hanya Android 13+.
+Perlu dicek di HP: hasil slider 0/50/100%, titik dua, widget Besar.
+Kalau build gagal: kirim log error.
