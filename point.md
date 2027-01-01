@@ -939,3 +939,63 @@ Permintaan: isi tile editor pakai punya v104; hapus liquid buatan baru; font jan
 - Bentuk angka/font tidak diubah.
 - Ikut hilang karena tidak ada di v104: slider "Jarak angka" (nilai tersimpan tetap dipakai) dan tombol format 12/24 jam (setelan tersimpan tetap dipakai).
 - File: Hoisly-v119.zip. BELUM dikompilasi/dites di HP.
+
+## v120: jam membesar lurus di tengah, lebih lebar, slider ketebalan dihapus (1 Jan 2027)
+Keluhan: jam miring/geser ke samping saat dibesarkan; ingin dari kecil ke besar tanpa gerak samping; jarak kiri-kanan seimbang; ukuran 100% harus besar; hapus slider di bawah tile font.
+- Penyebab: bentuk angka dipusatkan menurut sel, bukan tinta asli ("1" sempit, jadi kiri lebih lebar).
+- SfVar.kt + MorphClockPath.kt: tinta dipusatkan/dipaskan, jarak kiri = kanan.
+- Ukuran 100% diperlebar (sekitar 86% lebar layar, hitungan kode).
+- LockClockFontPanel.kt: slider ketebalan dihapus (juga di Notification Center). Ketebalan tersimpan tetap dipakai.
+- Slider paling bawah (jarak jam dari status bar) dan slider Ukuran tetap ada.
+- File: Hoisly-v120.zip. BELUM dikompilasi/dites di HP.
+- Berikutnya: build lewat GitHub Actions, kirim screenshot jam kecil, sedang, dan panjang.
+
+## v121: pengaturan ukuran jam dihapus, ada preview (1 Jan 2027)
+Permintaan: tidak usah ada ukuran jam, cukup segitu; minta preview.
+- Slider dan tulisan "Ukuran" dihapus; ukuran jam dikunci 100% (nilai lama diabaikan).
+- Tarikan sudut (kecil ke panjang) tetap ada.
+- preview_jam_v121.png: simulasi komputer, latar tiruan, efek kaca tidak sama persis.
+- File: Hoisly-v121.zip. BELUM dikompilasi/dites di HP.
+
+## v122: jarak jam ke tepi layar disamakan dengan referensi (1 Jan 2027)
+Penjelasan: tarikan kecil ke panjang TETAP BISA. "Ukuran besar" yang dimaksud = jarak ke tepi layar (ref. 1001357988).
+- SfVar.kt: kecil ditarget 72,5% lebar layar (jarak tepi sekitar 14%), panjang ditarget 84% (sekitar 8%). Sebelumnya panjang di HP 93%.
+- Angka target dihitung dari screenshot, belum dipastikan di HP.
+- Ukuran slider tetap tidak ada.
+- File: Hoisly-v122.zip. BELUM dikompilasi/dites di HP.
+
+## v123: jarak pinggir jam panjang dikembalikan seperti screenshot 14:40 (1 Jan 2027)
+Koreksi: jam di 1001357979 tidak mepet; bagian bawah yang tertutup itu efek depth. Jangan ubah hal di luar permintaan.
+- SfVar.kt: TALL_W 470 -> 520 (sama dengan build di screenshot). Lebar tetap saat ditarik.
+- Jam kecil tetap seperti referensi 18:24. Efek depth tidak diubah.
+- File: Hoisly-v123.zip. BELUM dikompilasi/dites di HP.
+
+## Tanya: slider apa yang tersisa (1 Jan 2027)
+- Dihapus: slider ketebalan angka dan slider Ukuran.
+- Tersisa: slider jarak jam dari status bar (paling bawah) dan slider gelap-cerah warna wallpaper (muncul setelah tombol pensil).
+- Tidak ada perubahan kode. File terakhir: Hoisly-v123.zip.
+
+## Tanya: apa saja yang masih ada di panel Font & Color (1 Jan 2027)
+- Tombol bola dunia dan kecilkan jam, pilihan font + Tambah, warna + pensil, Glass/Solid, 4 tingkat kaca, slider jarak dari status bar.
+- Tidak ada perubahan kode.
+
+## Tanya: ketebalan angka sekarang (1 Jan 2027)
+- Nilai tersimpan ada di HP; dicek dari kode slider dan nilai bawaan. Tidak ada perubahan kode.
+
+## Keluhan: slider ketebalan tidak mengubah apa-apa, malah jam ke-crop (1 Jan 2027)
+- Slider sudah dihapus sejak v120 (ada di v123).
+- Nilai tebal lama masih tersimpan di HP; penyebab crop belum dipastikan.
+- Menunggu jawaban: kunci tebal ke bentuk font asli (0) atau biarkan. Tidak ada perubahan kode.
+
+## v124: slider tebal kembali, bolongan angka tetap besar; isi tile dirapikan (1 Jan 2027)
+Permintaan: tebal seperti iOS (ref. 1001358026), berlaku di Glass dan Solid.
+- Penyebab: penebalan lama menutup bolongan (Solid); bentuk kaca mengabaikan slider.
+- TallClockGlyph.kt, MorphClockPath.kt, SfVar.kt, ClearGlassClock.kt: batang menebal ke luar, jarak pinggir tetap.
+- Tile: font, slider tebal, warna (tanpa pensil), Glass/Solid (Android 12: solid saja), tipe glass, jarak dari status bar.
+- Dihapus: tombol bola dunia, tombol kecilkan jam, pensil + slider warna wallpaper.
+- File: Hoisly-v124.zip. BELUM dikompilasi/dites di HP.
+
+## v125: tombol bola dunia dan kecilkan jam dikembalikan (1 Jan 2027)
+Permintaan: jangan dihapus, tetap berfungsi. Bola dunia memang belum berfungsi, biarkan.
+- LockClockFontPanel.kt: dua tombol disalin kembali dari v119.
+- File: Hoisly-v125.zip. BELUM dikompilasi/dites di HP.

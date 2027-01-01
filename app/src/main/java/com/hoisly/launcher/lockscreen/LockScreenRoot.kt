@@ -797,7 +797,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val morphW = realScreen.first * CLOCK_MORPH_WIDTH
             val smallH = morphW * clockInk.second / clockInk.first
             val tallH = maxOf(smallH, minOf(clockMaxHpx, morphW * CLOCK_TALL_RATIO))
-            val clockScale = liveScale ?: prefs.clockScale
+            val clockScale = 1f // ukuran jam tetap, pengaturan Ukuran dihapus
             val clockSizeFull = if (growing) {
                 val u = ((clockStretch.second - 1f) / CLOCK_PULL_RANGE).coerceIn(0f, 1f)
                 morphW to smallH + (tallH - smallH) * u
@@ -1364,12 +1364,6 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 LockClockFontColorPanel(
                     font = prefs.clockFont,
                     onFont = { f -> LockScreenPreferences.update(context) { it.copy(clockFont = f) } },
-                    scale = clockScale,
-                    onScaleChange = { liveScale = it },
-                    onScaleDone = {
-                        val v = liveScale
-                        if (v != null) LockScreenPreferences.update(context) { it.copy(clockScale = v) }
-                    },
                     weight = clockWeight,
                     onWeightChange = { liveWeight = it },
                     onWeightDone = {

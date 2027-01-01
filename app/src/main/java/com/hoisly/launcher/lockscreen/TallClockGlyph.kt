@@ -28,6 +28,16 @@ internal object TallClockGlyph {
         "M0 90 0;C0 37.8 0 30.4 0 0 80 0 0;C129.6 0 0 160 37.8 0 160 90 0;L160 -90 1;C160 -37.8 1 129.6 0 1 80 0 1;C30.4 0 1 0 -37.8 1 0 -90 1;L0 5 0.707407;C0 2 0.707407 2 0 0.707407 5 0 0.707407;L39 0 0.707407;C42 0 0.707407 44 2 0.707407 44 5 0.707407;L44 -85 1;C44 -60.64 1 58 -43 1 80 -43 1;C102 -43 1 116 -60.64 1 116 -85 1;L116 -14 0.634568;C98 -3 0.634568 82 0 0.634568 62 0 0.634568;C22 0 0.634568 0 -34 0.634568 0 -88 0.634568;Z|M44 85 0;C44 60.64 0 57.68 43 0 80 43 0;C102.32 43 0 116 60.64 0 116 85 0;L116 -85 0.634568;C116 -60.64 0.634568 102.32 -43 0.634568 80 -43 0.634568;C57.68 -43 0.634568 44 -60.64 0.634568 44 -85 0.634568;Z",
     )
 
+    /** Tambahan tebal batang tegak (satuan desain) dari slider. */
+    fun extra(weight: Float): Float = weight.coerceIn(-1f, 1.6f) * 14f
+
+    /** Batang kiri/kanan menebal ke luar; lebar bolongan (44..116) tetap, seperti iOS. */
+    fun widen(v: Float, e: Float): Float = when {
+        v <= 44f -> v * (44f + e) / 44f
+        v >= 116f -> 116f + e + (v - 116f) * (44f + e) / 44f
+        else -> v + e
+    }
+
     fun digit(d: Int, h: Float, x: Float, weight: Float): Path {
         val path = Path().apply { fillType = Path.FillType.EVEN_ODD }
         for (sub in DATA[d].split('|')) for (cmd in sub.split(';')) {
@@ -38,24 +48,13 @@ internal object TallClockGlyph {
             val n = cmd.substring(1).split(' ').map { it.toFloat() }
             val v = FloatArray(n.size / 3 * 2) { i ->
                 val k = i / 2 * 3
-                if (i % 2 == 0) x + n[k] else n[k + 1] + n[k + 2] * h
+                if (i % 2 == 0) x + widen(n[k], extra(weight)) else n[k + 1] + n[k + 2] * h
             }
             when (cmd[0]) {
                 'M' -> path.moveTo(v[0], v[1])
                 'L' -> path.lineTo(v[0], v[1])
                 else -> path.cubicTo(v[0], v[1], v[2], v[3], v[4], v[5])
             }
-        }
-        val w = weight.coerceIn(-1f, 1.6f)
-        if (kotlin.math.abs(w) > 0.01f) {
-            val stroke = Paint().apply {
-                style = Paint.Style.STROKE
-                strokeWidth = if (w > 0f) w * 14f else -w * 10f
-                strokeJoin = Paint.Join.ROUND
-            }
-            val ring = Path()
-            stroke.getFillPath(path, ring)
-            path.op(ring, if (w > 0f) Path.Op.UNION else Path.Op.DIFFERENCE)
         }
         return path
     }

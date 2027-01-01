@@ -14,13 +14,13 @@ internal object SfVar {
     private const val H1 = 775f // tinggi kotak terbesar (satuan desain)
     private const val PULL = 2f // sama dengan CLOCK_PULL_RANGE
     private const val CAP_UNITS = 1443f // tinggi angka pada font
-    private const val FIT = 495.2f // lebar maju "00:00"; 18:24 jadi selebar acuan iOS
+    private const val FIT = 464f // lebar maju "00:00"; 18:24 jadi selebar acuan iOS
     /** Tinggi terkecil jam = proporsi acuan iOS (angka 159 : jam 534). */
     internal const val H_MIN = 138f
     private const val H0 = H_MIN
 
     /** Lebar jam tinggi "00:00" (satuan kotak). */
-    private const val TALL_W = 460f
+    private const val TALL_W = 520f
     /** Rentang tinggi angka tempat bentuk kecil (SF) berubah bertahap menjadi [TallClockGlyph]. */
     private const val MORPH_FROM = 130f
     private const val MORPH_TO = 330f
@@ -195,6 +195,9 @@ internal object SfVar {
             mixT >= 1f -> to.forEach { out.addPath(it) }
             else -> from.indices.forEach { out.addPath(GlyphMorph.blend(from[it], to[it], mixT)) }
         }
+        // Tengahkan tinta asli (angka "1" lebih sempit dari selnya), supaya jarak kiri = kanan di semua ukuran.
+        val inkNow = RectF().also { out.computeBounds(it, true) }
+        if (!inkNow.isEmpty) out.offset(bw / 2f - inkNow.centerX(), 0f)
         return (out to RectF(0f, 0f, bw, bh)).also { cache.put(key, it) }
     }
 
@@ -213,12 +216,12 @@ internal object SfVar {
                 x += TallClockGlyph.COLON + space
             } else if (ch in '0'..'9') {
                 out.addPath(TallClockGlyph.digit(ch - '0', design, x, weight))
-                x += TallClockGlyph.CELL + space
+                x += TallClockGlyph.CELL + 2f * TallClockGlyph.extra(weight) + space
             }
         }
         val total = x - space
         // Jarak lebar: angka dikecilkan secukupnya supaya tidak keluar kotak.
-        val sx = minOf(TALL_W * unit / TallClockGlyph.TOTAL, 524f * unit / total)
+        val sx = minOf(TALL_W, 524f) * unit / total
         val fit = Matrix().apply {
             setTranslate(-total / 2f, 0f)
             postScale(sx, capH * vy / design)

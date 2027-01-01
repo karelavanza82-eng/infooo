@@ -208,30 +208,8 @@ internal fun LockClockFontColorPanel(
                     })
             }
             WeightSlider(weight, onWeightChange, onWeightDone)
-            if (scale != null) {
-                Text("Ukuran  ${(scale * 100).toInt()}%", color = white, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                IosSlider(
-                    value = scale, valueRange = 0.5f..1f,
-                    onValueChange = onScaleChange, onValueChangeFinished = onScaleDone, onValueChangeCancelled = onScaleDone,
-                    color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
-                )
-            }
             Box(Modifier.fillMaxWidth().height(1.dp).background(white.copy(alpha = 0.15f)))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(white.copy(alpha = if (editColor) 0.35f else 0.15f)).clickable {
-                        editColor = !editColor
-                        if (editColor) scope.launch {
-                            val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(com.hoisly.launcher.ui.icon.dominantWallpaperColor(context, lockWall?.asAndroidBitmap()), it) }
-                            // Angka jam harus tetap terbaca di wallpaper gelap.
-                            hsv[2] = hsv[2].coerceAtLeast(0.75f)
-                            wallBase = android.graphics.Color.HSVToColor(hsv)
-                            applyWall()
-                            WidgetColors.save(context, colorId)
-                        }
-                    },
-                    contentAlignment = Alignment.Center,
-                ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Edit, "Warna wallpaper", tint = white) }
                 (listOf<Color?>(null) + presets).forEach { c ->
                     Box(
                         Modifier
@@ -249,18 +227,8 @@ internal fun LockClockFontColorPanel(
                     )
                 }
             }
-            if (editColor) {
-                Text("Warna wallpaper: gelap - cerah  ${(level * 100).toInt()}%", color = white, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                IosSlider(
-                    value = level, valueRange = 0f..1f,
-                    onValueChange = { level = it; applyWall() },
-                    onValueChangeFinished = { WidgetColors.save(context, colorId); memory.edit().putFloat(colorId, level).apply() },
-                    onValueChangeCancelled = { WidgetColors.save(context, colorId); memory.edit().putFloat(colorId, level).apply() },
-                    color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
-                )
-            }
             // Seperti iOS: kiri = kaca jernih, kanan = buram.
-            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
+            if (android.os.Build.VERSION.SDK_INT >= 33) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
                 listOf(true to "Glass", false to "Solid").forEach { (value, name) ->
                     Box(
                         Modifier.width(120.dp).clip(CircleShape)
@@ -272,7 +240,7 @@ internal fun LockClockFontColorPanel(
                 }
             }
             // Pilihan gaya kaca, hanya muncul kalau Glass dipilih.
-            if (ClockGlassParams.liquid) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
+            if (android.os.Build.VERSION.SDK_INT >= 33 && ClockGlassParams.liquid) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
                 ClockGlassLevel.entries.forEach { value ->
                     Box(
                         Modifier.weight(1f).clip(CircleShape)

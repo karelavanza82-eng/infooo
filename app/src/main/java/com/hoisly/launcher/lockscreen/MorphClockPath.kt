@@ -36,17 +36,18 @@ internal object MorphClockPath {
         "M62.8 162.1C99.5 162.1 125.8 143.1 125.8 117.2C125.8 97.2 110.1 80.4 90.4 77.2V76.2C107.6 72.6 119.5 58.0 119.5 40.7C119.5 16.1 95.4 -2.1 62.8 -2.1C30.0 -2.1 6.1 16.1 6.1 40.7C6.1 58.0 17.9 72.6 35.4 76.2V77.2C15.3 80.4 -0.0 97.2 -0.0 117.2C-0.0 143.1 26.0 162.1 62.8 162.1ZM62.8 140.0C43.6 140.0 31.2 129.9 31.2 115.1C31.2 99.8 44.5 88.8 62.8 88.8C80.9 88.8 94.4 99.8 94.4 115.1C94.4 130.0 81.8 140.0 62.8 140.0ZM62.8 67.1C47.0 67.1 35.9 57.4 35.9 43.5C35.9 29.6 46.7 20.4 62.8 20.4C78.8 20.4 89.8 29.6 89.8 43.5C89.8 57.4 78.4 67.1 62.8 67.1Z",
         "M59.4 162.3C99.9 162.3 125.7 130.1 125.7 75.3C125.7 16.6 93.5 -2.0 61.4 -2.3C24.6 -2.7 -0.0 21.3 -0.0 52.8C-0.0 83.0 22.9 104.9 52.7 104.9C71.0 104.9 86.8 96.4 95.0 82.8H96.2C96.2 116.9 82.9 137.4 59.4 137.4C44.5 137.4 34.6 129.1 31.6 116.7H1.6C5.2 142.9 27.5 162.3 59.4 162.3ZM60.8 82.9C42.8 82.9 29.6 69.5 29.6 52.2C29.6 34.8 43.3 21.2 61.2 21.2C79.5 21.2 92.9 35.4 92.9 51.9C92.9 68.6 78.9 82.9 60.8 82.9Z"
     )
-    private val cache = android.util.LruCache<Pair<String, RectF>, Path>(8)
+    private val cache = android.util.LruCache<Triple<String, RectF, Float>, Path>(8)
 
     /** null kalau teksnya bukan jam (biar font asli yang dipakai). */
-    fun build(text: String, b: RectF): Path? {
+    fun build(text: String, b: RectF, weight: Float): Path? {
+        val e2 = TallClockGlyph.extra(weight)
         if (b.width() <= 1f || b.height() <= 1f || text.any { it != ':' && it !in '0'..'9' }) return null
-        val key = text to RectF(b)
+        val key = Triple(text, RectF(b), weight)
         cache.get(key)?.let { return it }
         val t = ((b.height() / b.width() - 0.36f) / 0.39f).coerceIn(0f, 1f)
         val e = t * t * (3f - 2f * t)
         val sTotal = text.fold(-15f) { a, c -> a + 15f + if (c == ':') 33f else smallW[c - '0'] }
-        val tTotal = text.fold(-24f) { a, c -> a + 24f + if (c == ':') 52f else 160f }
+        val tTotal = text.fold(-24f) { a, c -> a + 24f + if (c == ':') 52f else 160f + 2f * e2 }
         val d = (tTotal * b.height() / b.width()).coerceIn(330f, 900f)
         val out = Path().apply { fillType = Path.FillType.EVEN_ODD }
         var sx = 0f
@@ -64,23 +65,44 @@ internal object MorphClockPath {
                 tx += 76f
             } else {
                 val i = c - '0'
-                val a = PathParser().parsePathString(small[i]).toPath().asAndroidPath().apply { transform(sm) }
-                val z = tallPath(i, d).apply { transform(tm) }
+                val a = smallPath(i, weight).apply { transform(sm) }
+                val z = tallPath(i, d, e2).apply { transform(tm) }
                 morph(out, a, z, e)
                 sx += smallW[i] + 15f
-                tx += 184f
+                tx += 184f + 2f * e2
             }
         }
+        // Tinta hasil lebur dipaskan ke lebar b: tidak bergeser ke samping saat membesar.
+        val ink = RectF().also { out.computeBounds(it, true) }
+        if (ink.width() > 1f) out.transform(Matrix().apply {
+            setTranslate(-ink.left, 0f)
+            postScale(b.width() / ink.width(), 1f)
+            postTranslate(b.left, 0f)
+        })
         cache.put(key, out)
         return out
     }
 
-    private fun tallPath(i: Int, d: Float): Path {
+    /** Angka kecil: tebal ke luar saja, bolongan asli dikembalikan supaya tetap besar. */
+    private fun smallPath(i: Int, weight: Float): Path {
+        fun parse(s: String) = PathParser().parsePathString(s).toPath().asAndroidPath()
+        val p = parse(small[i])
+        if (kotlin.math.abs(weight) < 0.01f) return p
+        val ring = Path()
+        Paint().apply { style = Paint.Style.STROKE; strokeWidth = kotlin.math.abs(weight) * 8f; strokeJoin = Paint.Join.ROUND }.getFillPath(p, ring)
+        val out = Path(p)
+        out.op(ring, if (weight > 0f) Path.Op.UNION else Path.Op.DIFFERENCE)
+        val holes = small[i].substringAfter('Z')
+        if (weight > 0f && holes.isNotBlank()) out.op(parse(holes).apply { fillType = Path.FillType.EVEN_ODD }, Path.Op.DIFFERENCE)
+        return out
+    }
+
+    private fun tallPath(i: Int, d: Float, e: Float): Path {
         val p = Path().apply { fillType = Path.FillType.EVEN_ODD }
         for (contour in tall[i].split('|')) for (s in contour.split(';')) {
             if (s == "Z") { p.close(); continue }
             val n = s.substring(1).trim().split(' ').map { it.toFloat() }
-            val v = FloatArray(n.size / 3 * 2) { k -> if (k % 2 == 0) n[k / 2 * 3] else n[k / 2 * 3 + 1] + n[k / 2 * 3 + 2] * d }
+            val v = FloatArray(n.size / 3 * 2) { k -> if (k % 2 == 0) TallClockGlyph.widen(n[k / 2 * 3], e) else n[k / 2 * 3 + 1] + n[k / 2 * 3 + 2] * d }
             when (s[0]) {
                 'M' -> p.moveTo(v[0], v[1])
                 'L' -> p.lineTo(v[0], v[1])

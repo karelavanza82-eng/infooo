@@ -87,7 +87,7 @@ internal fun ClearGlassClock(
         HoislySolidClock(text, Color.White, Modifier.matchParentSize(), fontRes, weight, stretch, paintGlyph = paint@{ textGlyph ->
             val glyph = if (panelCorner <= 0f) {
                 val bounds = android.graphics.RectF().also { textGlyph.computeBounds(it, true) }
-                (if (fontRes == com.hoisly.launcher.R.font.hoisly_lock_clock) MorphClockPath.build(text, bounds) else null) ?: textGlyph
+                (if (fontRes == com.hoisly.launcher.R.font.hoisly_lock_clock) MorphClockPath.build(text, bounds, weight) else null) ?: textGlyph
             } else android.graphics.Path().apply {
                 addRoundRect(0f, 0f, size.width, size.height, panelCorner, panelCorner, android.graphics.Path.Direction.CW)
             }
