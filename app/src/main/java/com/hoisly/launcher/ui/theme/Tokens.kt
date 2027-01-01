@@ -98,7 +98,6 @@ object Tokens {
     val MenuVerticalPadding = 6.dp
     val WidgetBackground = Color(0xFF1C1C1D)
     /** Corner radius of a widget card on the home screen. */
-    val WidgetRadius = 22.dp
     /** Shadow under an icon or widget lifted by a drag. */
     val DragShadow = 16.dp
 

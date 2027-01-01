@@ -1,5 +1,6 @@
 package com.hoisly.launcher.controlcenter
 
+import com.hoisly.launcher.statusbar.usesRealMic
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
@@ -105,7 +106,8 @@ internal object LocationPill {
                 pkg, merge(old.camera, u.camera), merge(old.mic, u.mic), merge(old.location, u.location))
         }
         val real = scanned
-        if (real != null) real.forEach { add(if (locationOn) it else it.copy(location = null)) }
+        // Ikon mikrofon hanya kalau mikrofon fisik benar-benar sedang dipakai (bukan riwayat / suara internal).
+        if (real != null) real.forEach { add((if (locationOn) it else it.copy(location = null)).copy(mic = if (mic) it.mic else null)) }
         else recent(ctx).forEach { add(PrivacyUse(it, location = false)) }
         // Sensor aktif tapi pemiliknya belum diketahui: anggap aplikasi terakhir di depan.
         if (camera && map.values.none { it.camera == true }) add(PrivacyUse(lastApp.orEmpty(), camera = true))
@@ -186,12 +188,12 @@ private fun sensorsInUse(): Pair<Boolean, Boolean> {
         }
         val micCallback = object : AudioManager.AudioRecordingCallback() {
             override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
-                mic = configs.any { !it.isClientSilenced }
+                mic = configs.any { it.usesRealMic() }
             }
         }
         runCatching { cm.registerAvailabilityCallback(cameraCallback, main) }
         runCatching {
-            mic = am.activeRecordingConfigurations.any { !it.isClientSilenced }
+            mic = am.activeRecordingConfigurations.any { it.usesRealMic() }
             am.registerAudioRecordingCallback(micCallback, main)
         }
         onDispose {

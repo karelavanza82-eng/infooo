@@ -1007,7 +1007,8 @@ private fun NotificationCenterContent(
     LaunchedEffect(notifications.size) { if (notifications.isEmpty()) expanded = false }
     LaunchedEffect(Unit) { WidgetColors.load(context) }
 
-    val clock = remember(currentTime.hour, currentTime.minute, prefs.is24Hour) { clockParts(currentTime.hour, currentTime.minute, is24Hour = true) }
+    val hour12 = com.hoisly.launcher.lockscreen.Hour12.on(androidx.compose.ui.platform.LocalContext.current)
+    val clock = remember(currentTime.hour, currentTime.minute, hour12) { clockParts(currentTime.hour, currentTime.minute, is24Hour = !hour12) }
     val smithDate = rememberSmithDate()
     val dateText = remember(currentTime.toLocalDate(), prefs.datePattern, smithDate, currentTime.hour, currentTime.minute) {
         if (smithDate.enabled) smithDateText(smithDate, System.currentTimeMillis()) else {
@@ -1387,7 +1388,7 @@ private fun NotificationCenterContent(
                         liveWeight = null
                         WidgetColors.set(ncClockColorId, true, null)
                         WidgetColors.save(context, ncClockColorId)
-                        LockScreenPreferences.update(context) { it.copy(clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f) }
+                        LockScreenPreferences.update(context) { it.copy(clockWeight = DEFAULT_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = 1f) }
                     },
                     onClose = { WidgetColors.save(context, ncClockColorId); panel = null },
                     colorId = ncClockColorId,
@@ -1416,7 +1417,7 @@ private fun NotificationCenterContent(
                                     val id = ncColorId(LOCK_CLOCK_COLOR_ID)
                                     WidgetColors.set(id, true, null)
                                     WidgetColors.save(context, id)
-                                    LockScreenPreferences.update(context) { it.copy(clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f) }
+                                    LockScreenPreferences.update(context) { it.copy(clockWeight = DEFAULT_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = 1f) }
                                 },
                             )
                         })

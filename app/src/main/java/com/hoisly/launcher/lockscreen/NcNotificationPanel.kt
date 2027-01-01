@@ -284,10 +284,10 @@ private fun NcSectionHeader(row: NcRow.Header, enabled: Boolean, onClear: () -> 
 @Composable
 private fun NcCard(item: NotifItem, expanded: Boolean, onClick: () -> Unit, onChild: (NotifItem) -> Unit, enabled: Boolean) {
     // Capsule card: the shared Hoisly glass (follows Frosted / Liquid, blur, tint and edge settings), like the lock screen cards.
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(30.dp)
     Column(
         Modifier.fillMaxWidth()
-            .glass(shape, profile = GlassProfile.Panel)
+            .wallpaperGlass(shape, tint = Color.Black.copy(alpha = 0.075f), border = Color.White.copy(alpha = 0.20f))
             .clip(shape)
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 16.dp, vertical = 12.dp),

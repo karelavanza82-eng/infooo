@@ -150,7 +150,7 @@ private fun ProviderPreview(info: AppWidgetProviderInfo) {
         contentScale = ContentScale.Fit,
         modifier = Modifier
             .size(PreviewCell * span.columns, PreviewCell * span.rows)
-            .clip(ContinuousRoundedShape(22.dp)),
+            .clip(WidgetShape()),
     )
 }
 

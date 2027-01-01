@@ -74,9 +74,9 @@ data class LockScreenPreferences(
     /** Draw a faint guide over the swipe zone on Home while the user is adjusting it. */
     val ncShowGuide: Boolean = false,
     /** Edit mode (double tap on the home bar): thickness of the clock digits. -1 = thinnest, 0 = the font as it is, 1 = boldest. */
-    val clockWeight: Float = 0f,
+    val clockWeight: Float = DEFAULT_CLOCK_WEIGHT,
     /** Ukuran jam: 1 = selebar layar, lebih kecil = ada jarak di pinggir. */
-    val clockScale: Float = 0.9f,
+    val clockScale: Float = 1f,
     /** Edit mode: finger-resized clock. 1 = the original size; width and height are stretched independently. */
     val clockStretchX: Float = 1f,
     val clockStretchY: Float = 1f,
@@ -132,7 +132,7 @@ data class LockScreenPreferences(
         clockHeightFraction = clockHeightFraction.coerceIn(MIN_CLOCK_HEIGHT_FRACTION, MAX_CLOCK_HEIGHT_FRACTION),
         clockTint = clockTint.takeIf { it in CLOCK_TINTS } ?: DEFAULT_CLOCK_TINT,
         clockWeight = clockWeight.coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT),
-        clockScale = clockScale.coerceIn(0.5f, 1f),
+        clockScale = clockScale.coerceIn(0.5f, MAX_CLOCK_SCALE),
         clockStretchX = clockStretchX.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         clockStretchY = clockStretchY.coerceIn(MIN_CLOCK_STRETCH, MAX_CLOCK_STRETCH),
         clockLook = clockLook.takeIf { it == "glass" || it == "silver" } ?: "glass",
@@ -436,7 +436,9 @@ const val DEFAULT_CLOCK_TINT = "white"
 
 /** Edit-mode clock: thickness of the digits (-1 thin .. 1 bold) and the finger-resize stretch range. */
 const val MIN_CLOCK_WEIGHT = -1f
-const val MAX_CLOCK_WEIGHT = 1f
+const val MAX_CLOCK_WEIGHT = 1.6f
+const val DEFAULT_CLOCK_WEIGHT = 0.6f
+const val MAX_CLOCK_SCALE = 1.14f
 const val MIN_CLOCK_STRETCH = 0.35f
 // v133: 3.69 = 480 / 130, the pull range of jam-tarik-sfpro.html (it was 2.6, so the thinnest wght 280 was never reached).
 const val MAX_CLOCK_STRETCH = 3.69f

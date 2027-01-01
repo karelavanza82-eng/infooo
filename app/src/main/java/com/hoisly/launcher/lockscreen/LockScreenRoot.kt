@@ -465,7 +465,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     // A new notification, or a fresh wake, shows the stack again.
     LaunchedEffect(notifications.firstOrNull()?.key, aodActive) { notifHidden = false }
 
-    val clock = remember(currentTime.hour, currentTime.minute, prefs.is24Hour) { clockParts(currentTime.hour, currentTime.minute, is24Hour = true) }
+    val hour12 = com.hoisly.launcher.lockscreen.Hour12.on(androidx.compose.ui.platform.LocalContext.current)
+    val clock = remember(currentTime.hour, currentTime.minute, hour12) { clockParts(currentTime.hour, currentTime.minute, is24Hour = !hour12) }
     // v138 Smith Date: when on, the date above the clock is the user's own template (emoji / text + live {tokens}).
     val smithDate = rememberSmithDate()
     val dateText = remember(currentTime.toLocalDate(), prefs.datePattern, smithDate, currentTime.hour, currentTime.minute) {
@@ -1377,6 +1378,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     },
                     look = prefs.clockLook,
                     onLook = { l -> LockScreenPreferences.update(context) { it.copy(clockLook = l) } },
+                    autoGap = (systemTop + 5.dp + islandClearance + prefs.clockOffsetY.dp).value,
                     gap = liveGap ?: (if (prefs.clockGapDp >= 0f) prefs.clockGapDp else (systemTop + 5.dp + islandClearance + prefs.clockOffsetY.dp).value),
                     onGapChange = { liveGap = it },
                     onGapDone = {
@@ -1390,7 +1392,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         liveScale = null
                         WidgetColors.set(clockColorId, true, null)
                         WidgetColors.save(context, clockColorId)
-                        LockScreenPreferences.update(context) { it.copy(clockScale = 0.9f, clockWeight = 0f, clockStretchX = 1f, clockStretchY = 1f, clockGapDp = CLOCK_GAP_AUTO) }
+                        LockScreenPreferences.update(context) { it.copy(clockScale = 1f, clockWeight = DEFAULT_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = 1f, clockGapDp = CLOCK_GAP_AUTO) }
                     },
                     onClose = { WidgetColors.save(context, clockColorId); colorPanelOpen = false },
                     colorId = clockColorId,

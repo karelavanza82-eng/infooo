@@ -87,7 +87,10 @@ internal fun ClearGlassClock(
 
     Box(modifier.onGloballyPositioned { coords[0] = it; placed++ }) {
         HoislySolidClock(text, Color.White, Modifier.matchParentSize(), fontRes, weight, stretch, paintGlyph = paint@{ textGlyph ->
-            val glyph = if (panelCorner <= 0f) textGlyph else android.graphics.Path().apply {
+            val glyph = if (panelCorner <= 0f) {
+                val bounds = android.graphics.RectF().also { textGlyph.computeBounds(it, true) }
+                (if (fontRes == com.hoisly.launcher.R.font.hoisly_lock_clock) MorphClockPath.build(text, bounds) else null) ?: textGlyph
+            } else android.graphics.Path().apply {
                 addRoundRect(0f, 0f, size.width, size.height, panelCorner, panelCorner, android.graphics.Path.Direction.CW)
             }
             val level = levelOverride ?: ClockGlassParams.level
@@ -102,7 +105,7 @@ internal fun ClearGlassClock(
                 // Kunci dari isi, bukan objek Path: Path dibuat ulang tiap susun ulang, height map tidak boleh ikut.
                 val frac = 0.028f
                 val key = GlassKey(if (panelCorner > 0f) "panel$panelCorner" else text, fontRes, weight, stretch, size.width.toInt(), size.height.toInt(), frac, liteNow)
-                if (chrome != null && level == ClockGlassLevel.Medium && panelCorner <= 0f) {
+                if (chrome != null && level.ordinal == 2 && panelCorner <= 0f) {
                     if (chromeKey[0] != key) {
                         chrome.setHeight(buildGlassHeight(
                             android.graphics.Path(glyph), key.w.coerceAtLeast(1), key.h.coerceAtLeast(1), frac, if (key.lite) 1 else 9, if (key.lite) 0.25f else 1f,

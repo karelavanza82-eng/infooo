@@ -207,7 +207,7 @@ class DeviceStatusMonitor(
             runCatching {
                 val cb = object : AudioManager.AudioRecordingCallback() {
                     override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>) {
-                        state = state.copy(micActive = configs.any { !it.isClientSilenced }); publish()
+                        state = state.copy(micActive = configs.any { it.usesRealMic() }); publish()
                     }
                 }
                 am.registerAudioRecordingCallback(cb, main)
@@ -499,3 +499,8 @@ class DeviceStatusMonitor(
         const val EXTRA_BT_BATTERY = "android.bluetooth.device.extra.BATTERY_LEVEL"
     }
 }
+
+/** Perekaman suara internal (REMOTE_SUBMIX, dipakai perekam layar) bukan pemakaian mikrofon. */
+internal fun android.media.AudioRecordingConfiguration.usesRealMic(): Boolean =
+    !isClientSilenced && clientAudioSource != android.media.MediaRecorder.AudioSource.REMOTE_SUBMIX &&
+        audioDevice?.type != 25 // AudioDeviceInfo.TYPE_REMOTE_SUBMIX

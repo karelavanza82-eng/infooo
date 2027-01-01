@@ -21,8 +21,9 @@ internal object SfVar {
 
     /** Lebar jam tinggi "00:00" (satuan kotak). */
     private const val TALL_W = 460f
-    /** Di bawah ini (tinggi angka) dipakai bentuk paling kecil (SF); di atasnya angka tinggi [TallClockGlyph]. */
-    private const val SWITCH_CAP = 170f
+    /** Rentang tinggi angka tempat bentuk kecil (SF) berubah bertahap menjadi [TallClockGlyph]. */
+    private const val MORPH_FROM = 130f
+    private const val MORPH_TO = 330f
 
     /** Titik angka SF Pro pada master font (assets/jam_sf.json): tinggal interpolasi, tanpa membuat Typeface saat ditarik. */
     private class Glyph(val ends: IntArray, val on: String, val masters: List<FloatArray>)
@@ -149,7 +150,10 @@ internal object SfVar {
         val capH = h - 8f
         val vy = bh / h
         val out = Path().apply { fillType = Path.FillType.EVEN_ODD } // lubang angka 9/6/8/0 tidak tertutup
-        if (capH < SWITCH_CAP) {
+        // Peralihan bertahap: bentuk kecil meleleh menjadi bentuk tinggi, tanpa lompatan.
+        val u = ((capH - MORPH_FROM) / (MORPH_TO - MORPH_FROM)).coerceIn(0f, 1f)
+        val mixT = u * u * (3f - 2f * u)
+        fun small(): List<Path> {
             val wght = (620f + weight * 240f).coerceIn(40f, 1000f)
             val chars = keys(text)
             val m = mix(wght, 100f)
@@ -159,37 +163,49 @@ internal object SfVar {
             val space = gap * 3f
             val sx = minOf(FIT / adv, sy * 1.15f, 524f / (adv + 4f * space).coerceAtLeast(1f))
             var x = 0f
+            val parts = mutableListOf<Path>()
             chars.forEachIndexed { i, ch ->
+                val part = Path().apply { fillType = Path.FillType.EVEN_ODD }.also { parts += it }
                 val g = t.glyphs[ch] ?: return@forEachIndexed
                 if (ch == ':' || ch == '^') {
-                    addColon(out, g, m, x, (sx * unit) / (sy * vy))
+                    addColon(part, g, m, x, (sx * unit) / (sy * vy))
                 } else {
                     val one = Path().also { addGlyph(it, g, m, x) }
                     // Kontur yang tumpang tindih digabung supaya tepi kaca tidak bergaris di dalam angka.
-                    out.addPath(Path().apply { if (!op(one, Path(), Path.Op.UNION)) set(one) })
+                    part.addPath(Path().apply { if (!op(one, Path(), Path.Op.UNION)) set(one) })
                 }
                 x += value(g, m, 0) + if (i + 1 < chars.size) space else 0f
                 if (i + 1 < chars.size) for ((k, w) in m) x += (t.kern[k]["$ch${chars[i + 1]}"] ?: 0f) * w
             }
-            val ink = RectF().also { out.computeBounds(it, true) }
-            out.transform(Matrix().apply {
+            val all = Path().apply { parts.forEach { addPath(it) } }
+            val ink = RectF().also { all.computeBounds(it, true) }
+            val fit = Matrix().apply {
                 setTranslate(-ink.centerX(), 0f)
                 postScale(sx * unit, sy * vy)
                 postTranslate(bw / 2f, (h - 4f) * vy)
-            })
-        } else {
-            tall(out, keys(text), weight, capH, unit, vy, bw)
+            }
+            parts.forEach { it.transform(fit) }
+            return parts
+        }
+        val chars = keys(text)
+        val from = if (mixT < 1f) small() else emptyList()
+        val to = if (mixT > 0f) tall(chars, weight, capH, unit, vy, bw) else emptyList()
+        when {
+            mixT <= 0f -> from.forEach { out.addPath(it) }
+            mixT >= 1f -> to.forEach { out.addPath(it) }
+            else -> from.indices.forEach { out.addPath(GlyphMorph.blend(from[it], to[it], mixT)) }
         }
         return (out to RectF(0f, 0f, bw, bh)).also { cache.put(key, it) }
     }
 
     /** Angka tinggi: lebar tetap, hanya bagian lurus yang memanjang. */
-    private fun tall(out: Path, chars: List<Char>, weight: Float, capH: Float, unit: Float, vy: Float, bw: Float) {
-        val sx = TALL_W * unit / TallClockGlyph.TOTAL
-        val design = maxOf(TallClockGlyph.MIN_H, capH * TallClockGlyph.TOTAL / TALL_W)
+    private fun tall(chars: List<Char>, weight: Float, capH: Float, unit: Float, vy: Float, bw: Float): List<Path> {
+                val design = maxOf(TallClockGlyph.MIN_H, capH * TallClockGlyph.TOTAL / TALL_W)
         var x = 0f
         val space = TallClockGlyph.GAP + ClockGlassParams.gap
+        val parts = mutableListOf<Path>()
         for (ch in chars) {
+            val out = Path().apply { fillType = Path.FillType.EVEN_ODD }.also { parts += it }
             if (ch == ':' || ch == '^') {
                 val cx = x + TallClockGlyph.COLON / 2f
                 out.addCircle(cx, design * 0.34f, TallClockGlyph.COLON / 2f, Path.Direction.CW)
@@ -201,11 +217,15 @@ internal object SfVar {
             }
         }
         val total = x - space
-        out.transform(Matrix().apply {
+        // Jarak lebar: angka dikecilkan secukupnya supaya tidak keluar kotak.
+        val sx = minOf(TALL_W * unit / TallClockGlyph.TOTAL, 524f * unit / total)
+        val fit = Matrix().apply {
             setTranslate(-total / 2f, 0f)
             postScale(sx, capH * vy / design)
             postTranslate(bw / 2f, 4f * vy)
-        })
+        }
+        parts.forEach { it.transform(fit) }
+        return parts
     }
 
     private fun limits(screenW: Float, maxH: Float): Triple<Float, Float, Float> {

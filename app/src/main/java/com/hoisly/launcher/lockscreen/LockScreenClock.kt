@@ -945,11 +945,11 @@ internal object ClockGlassParams {
     /** Blur khusus jam kaca (0 = jernih .. 1 = buram penuh), terpisah dari slider blur Hoisly. */
     var blur by mutableFloatStateOf(0.35f)
     /** Takaran jam kaca: bening, blur ringan, sedang, kuat. */
-    var level by mutableStateOf(ClockGlassLevel.Clear)
+    var level by mutableStateOf(ClockGlassLevel.Default)
     /** Pilihan "Kaca" (bening) atau "Padat". */
     var liquid by mutableStateOf(true)
-    /** Jarak antar angka (satuan desain jam), 0 = asli. */
-    var gap by mutableFloatStateOf(0f)
+    /** Jarak antar angka (satuan desain jam), 0 = rapat asli. */
+    var gap by mutableFloatStateOf(24f)
     private var loaded = false
 
     /** Baca ulang dari penyimpanan (setelah ganti preset). */
@@ -962,22 +962,22 @@ internal object ClockGlassParams {
         clarity = sp.getFloat("clarity", 0.75f)
         blur = sp.getFloat("blur", 0.35f)
         // Pilihan lama "Blur" menjadi Sedang.
-        level = ClockGlassLevel.entries.getOrElse(sp.getInt("level", if (sp.getBoolean("clear", true)) 0 else 2)) { ClockGlassLevel.Clear }
+        level = ClockGlassLevel.of(sp.getFloat("amount", 0.45f))
         rim = sp.getFloat("rim", 0f)
         refraction = sp.getBoolean("refraction", true)
         liquid = sp.getBoolean("liquid", true)
-        gap = sp.getFloat("gap", 0f).coerceIn(-14f, 24f)
+        gap = sp.getFloat("gap", 24f).coerceIn(-14f, 62f)
         // v40: sekali saja, semua pengguna dipindah ke Kaca Transparan.
         if (!sp.getBoolean("v40", false)) {
             liquid = true
-            level = ClockGlassLevel.Clear
+            level = ClockGlassLevel.Default
             sp.edit().putBoolean("v40", true).putBoolean("liquid", true).putBoolean("clear", true).apply()
         }
     }
 
     fun save(c: Context) {
         c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putFloat("clarity", clarity).putFloat("blur", blur).putInt("level", level.ordinal).putFloat("rim", rim).putBoolean("refraction", refraction).putBoolean("liquid", liquid).putFloat("gap", gap).apply()
+            .putFloat("clarity", clarity).putFloat("blur", blur).putFloat("amount", level.amount).putFloat("rim", rim).putBoolean("refraction", refraction).putBoolean("liquid", liquid).putFloat("gap", gap).apply()
     }
 }
 

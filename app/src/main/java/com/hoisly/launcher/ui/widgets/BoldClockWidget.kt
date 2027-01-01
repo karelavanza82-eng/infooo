@@ -39,15 +39,15 @@ private const val DEFAULT_WIDGET_TINT = 0.55f
 
 /** Tipe kaca per widget jam; dipakai bersama widget, dialognya, dan panel warna supaya langsung berubah. */
 internal object ClockWidgetGlass {
-    private val levels = androidx.compose.runtime.mutableStateMapOf<String, Int>()
+    private val levels = androidx.compose.runtime.mutableStateMapOf<String, Float>()
     private fun prefs(context: android.content.Context) = context.getSharedPreferences("bold_clock_widget", 0)
 
     fun level(context: android.content.Context, id: String): ClockGlassLevel =
-        ClockGlassLevel.entries.getOrElse(levels[id] ?: prefs(context).getInt("${id}_level", 0)) { ClockGlassLevel.Clear }
+        ClockGlassLevel.of(levels[id] ?: prefs(context).getFloat("${id}_amount", 0.45f))
 
     fun set(context: android.content.Context, id: String, level: ClockGlassLevel) {
-        levels[id] = level.ordinal
-        prefs(context).edit().putInt("${id}_level", level.ordinal).apply()
+        levels[id] = level.amount
+        prefs(context).edit().putFloat("${id}_amount", level.amount).apply()
     }
 }
 
@@ -79,9 +79,10 @@ internal fun BoldClockWidget(entry: WidgetEntry) {
 
     // Recomputed only when the minute changes, like on the lock screen.
     val minuteKey = now / 60_000L
-    val parts = remember(minuteKey) {
+    val hour12 = com.hoisly.launcher.lockscreen.Hour12.on(context)
+    val parts = remember(minuteKey, hour12) {
         val cal = Calendar.getInstance().apply { timeInMillis = now }
-        clockParts(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), is24Hour = true)
+        clockParts(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), is24Hour = !hour12)
     }
     Column(
         modifier = Modifier
@@ -111,16 +112,19 @@ internal fun BoldClockWidget(entry: WidgetEntry) {
             title = { Text(stringResource(R.string.bold_clock_customize)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Tipe kaca", style = MaterialTheme.typography.labelMedium)
-                    ClockGlassLevel.entries.forEach { value ->
-                        val label = if (value == ClockGlassLevel.Strong) "Blur kuat" else value.label
-                        Text(
-                            (if (value == level) "●  " else "○  ") + label,
-                            Modifier.fillMaxWidth().clickable {
-                                ClockWidgetGlass.set(context, entry.id, value)
-                            }.padding(vertical = 6.dp),
-                        )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Format 12 jam", Modifier.weight(1f))
+                        Switch(checked = com.hoisly.launcher.lockscreen.Hour12.on(context), onCheckedChange = {
+                            com.hoisly.launcher.lockscreen.Hour12.set(context, it)
+                        })
                     }
+                    Text("Tipe kaca", style = MaterialTheme.typography.labelMedium)
+                    Text("Transparan - Blur kuat  ${(level.amount * 100).toInt()}%")
+                    com.hoisly.launcher.ui.aurora.AuroraSlider(
+                        value = level.amount,
+                        onValueChange = { ClockWidgetGlass.set(context, entry.id, ClockGlassLevel.of(it)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Bias tepi", Modifier.weight(1f))
                         Switch(checked = refraction, onCheckedChange = {

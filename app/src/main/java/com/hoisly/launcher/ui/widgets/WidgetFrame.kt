@@ -55,6 +55,11 @@ import com.hoisly.launcher.data.WidgetVisualStyle
 import com.hoisly.launcher.ui.glass.glass
 import com.hoisly.launcher.ui.glass.LocalGlassStyle
 import com.hoisly.launcher.ui.shape.ContinuousRoundedShape
+import com.hoisly.launcher.ui.shape.continuousRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.LayoutDirection
 import com.hoisly.launcher.ui.shape.shapeBorder
 import com.hoisly.launcher.ui.theme.Tokens
 
@@ -76,11 +81,23 @@ val WidgetSize.designSize: DpSize
         WidgetSize.Big -> DpSize(364.dp, 276.dp)
     }
 
-/** Corner radius at [designSize]; it scales with the widget. */
-internal val WidgetRadius = 22.dp
+/**
+ * Corner radius at [designSize], the same for every size like iOS. Fitted to a real iOS home screen
+ * widget (0.173 of the small widget's side). Narrow widgets are limited by [continuousRect].
+ */
+internal val WidgetRadius = 29.4.dp
 
-/** The clock's rounder corner, fitted to its reference widget. */
-internal val ClockWidgetRadius = 22.dp
+/** The corner of every home screen widget; [size] scales it like the widget's content, null = unscaled. */
+internal data class WidgetShape(private val size: WidgetSize? = null) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val design = this.size?.designSize
+        val scale = if (design == null) 1f else with(density) {
+            minOf(size.width / design.width.toPx(), size.height / design.height.toPx())
+        }
+        val radius = with(density) { WidgetRadius.toPx() } * scale
+        return Outline.Generic(continuousRect(size.width, size.height, radius))
+    }
+}
 
 /** Live data that widgets show. Provided once by the home screen. */
 @Immutable
@@ -163,7 +180,7 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
             val design = entry.size.designSize
             val scale = min(maxWidth / design.width.value, maxHeight / design.height.value).value
             val canvas = DpSize(maxWidth / scale, maxHeight / scale)
-            val shape = ContinuousRoundedShape((if (entry.kind == WidgetKind.DigitalClock) ClockWidgetRadius else WidgetRadius) * scale)
+            val shape = ContinuousRoundedShape(WidgetRadius * scale)
             Box(
                 Modifier
                     .fillMaxSize()
@@ -457,7 +474,6 @@ internal fun HostedWidget(
         HostedSnapshot(entry, modifier)
         return
     }
-    val radius = with(LocalDensity.current) { HostedRadius.toPx() }
     val currentLongPress by rememberUpdatedState(onLongPress)
     AndroidView(
         factory = { ctx ->
@@ -465,18 +481,18 @@ internal fun HostedWidget(
                 ?: (widgets.host.createView(ctx, entry.appWidgetId, info) as HoislyWidgetHostView).also { cache?.put(entry.appWidgetId, it) }
         },
         update = { view ->
-            view.cornerRadius = radius
+            view.cornerRadius = 0f
             view.onLongPress = { pointer -> currentLongPress?.invoke(pointer) }
             onView?.invoke(view)
         },
-        modifier = modifier,
+        modifier = modifier.clip(WidgetShape()),
     )
 }
 
 /** Last image of a hosted widget, or a plain card with its name when there is none yet. */
 @Composable
 internal fun HostedSnapshot(entry: AppWidgetEntry, modifier: Modifier) {
-    val shape = ContinuousRoundedShape(HostedRadius)
+    val shape = WidgetShape()
     val snapshot = AppWidgetSnapshots.get(entry.appWidgetId)
     Box(modifier.clip(shape).background(Tokens.WidgetBackground), contentAlignment = Alignment.Center) {
         if (snapshot != null) {
@@ -488,9 +504,6 @@ internal fun HostedSnapshot(entry: AppWidgetEntry, modifier: Modifier) {
         }
     }
 }
-
-/** Corner radius of hosted widgets, close to Android 12's system widget radius. */
-private val HostedRadius = 22.dp
 
 /** Pantulan tepi seperti Control Center: putih di atas / bawah, hitam di kiri / kanan. */
 private fun Modifier.widgetRim(id: String, shape: ContinuousRoundedShape): Modifier = drawWithContent {

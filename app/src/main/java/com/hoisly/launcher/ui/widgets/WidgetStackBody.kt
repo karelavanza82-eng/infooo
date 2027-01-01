@@ -30,13 +30,10 @@ import com.hoisly.launcher.data.PageWidgetEntry
 import com.hoisly.launcher.data.WidgetEntry
 import com.hoisly.launcher.data.WidgetKind
 import com.hoisly.launcher.data.WidgetStackEntry
-import com.hoisly.launcher.ui.shape.ContinuousRoundedShape
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import com.hoisly.launcher.ui.theme.Haptics
 
-/** Corner radius of the stack's clip while its widgets slide; matches hosted and built-in widgets. */
-private val StackRadius = 22.dp
 
 /** How long the shown hosted widget rests before its snapshot (used while swiping) is refreshed. */
 private const val SNAPSHOT_DELAY_MS = 800L
@@ -117,7 +114,7 @@ fun WidgetStackBody(
             .onSizeChanged { state.pageHeight = it.height.toFloat().coerceAtLeast(1f) }
             .onGloballyPositioned { val p = it.positionInWindow(); origin[0] = p.x; origin[1] = p.y }
             .stackIndicator(state)
-            .clip(ContinuousRoundedShape(StackRadius))
+            .clip(WidgetShape(entry.size))
             .stackSwipe(state, enabled = interactive && entry.items.size > 1),
     ) {
         val window = when {

@@ -69,7 +69,10 @@ object FactoryWallpaper {
         runCatching {
             val app = context.applicationContext
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            if (prefs.getBoolean(KEY_DEFAULT_DONE, false)) return
+            if (prefs.getBoolean(KEY_DEFAULT_DONE, false)) {
+                refreshDefaultDepth(app)
+                return
+            }
             val info = app.packageManager.getPackageInfo(app.packageName, 0)
             if (info.firstInstallTime != info.lastUpdateTime) {
                 prefs.edit { putBoolean(KEY_DEFAULT_DONE, true) }
@@ -97,9 +100,47 @@ object FactoryWallpaper {
         }.onFailure { android.util.Log.w("Hoisly", "default wallpaper failed", it) }
     }
 
-    /** Tepi atas gelombang pada wallpaper bawaan (piksel gambar asli 1186 x 2576); di bawahnya menutupi jam. */
+    /** Sekali saja setelah update: potongan depth bawaan yang lama diganti dengan tepi baru. PNG pilihan sendiri tidak disentuh. */
+    private fun refreshDefaultDepth(app: Context) {
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean("depth_edge_v2", false)) return
+        val stored = runCatching { File(app.filesDir, "lock_subject_layer.key").readText() }.getOrDefault("")
+        val bounds = app.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
+        val sw = min(bounds.width(), bounds.height())
+        val sh = max(bounds.width(), bounds.height())
+        val src = BitmapFactory.decodeResource(
+            app.resources, com.hoisly.launcher.R.drawable.hoisly_default_wallpaper,
+            BitmapFactory.Options().apply { inScaled = false },
+        )
+        val aspect = sw.toFloat() / sh
+        val w = min(src.width, (src.height * aspect).roundToInt()).coerceAtLeast(1)
+        val h = min(src.height, (src.width / aspect).roundToInt()).coerceAtLeast(1)
+        val x = (src.width - w) / 2
+        val y = (src.height - h) / 2
+        val shown = Bitmap.createScaledBitmap(Bitmap.createBitmap(src, x, y, w, h), sw, sh, true)
+        if (LockSubjectLayer.samePicture(stored, LockSubjectLayer.fingerprint(shown))) {
+            val depthOn = LockScreenPreferences.state.value.clockDepth
+            installDefaultDepth(app, src, x, y, w, h, sw, sh, shown)
+            if (!depthOn) LockScreenPreferences.update(app) { it.copy(clockDepth = false) }
+        }
+        prefs.edit { putBoolean("depth_edge_v2", true) }
+    }
+
+    /**
+     * Tepi atas gelombang wallpaper bawaan, diukur dari piksel gambar (1186 x 2576):
+     * nilai y x 10, tiap 8 piksel ke samping, titik terakhir di tepi kanan. Di bawahnya menutupi jam.
+     */
     private val DEPTH_EDGE = intArrayOf(
-        0,1232, 20,1199, 40,1177, 60,1161, 80,1150, 100,1142, 120,1136, 140,1132, 160,1129, 180,1128, 200,1127, 220,1127, 240,1128, 260,1130, 280,1132, 300,1134, 320,1137, 340,1141, 360,1145, 380,1148, 400,1153, 420,1158, 440,1162, 460,1167, 480,1173, 500,1179, 520,1184, 540,1190, 560,1196, 580,1202, 600,1209, 620,1215, 640,1221, 660,1228, 680,1233, 700,1239, 720,1244, 740,1249, 760,1254, 780,1258, 800,1261, 820,1264, 840,1267, 860,1270, 880,1272, 900,1274, 920,1274, 940,1274, 960,1274, 980,1272, 1000,1270, 1020,1265, 1040,1259, 1060,1252, 1080,1242, 1100,1229, 1120,1212, 1140,1189, 1160,1161, 1180,1113, 1186,1087,
+        12350, 12201, 12053, 11940, 11855, 11771, 11712, 11652, 11601, 11559, 11516, 11486, 11455, 11429, 11406,
+        11382, 11367, 11351, 11338, 11326, 11315, 11310, 11305, 11300, 11298, 11295, 11295, 11295, 11297, 11301,
+        11304, 11311, 11318, 11325, 11332, 11341, 11350, 11359, 11369, 11382, 11393, 11408, 11421, 11434, 11449,
+        11466, 11481, 11496, 11513, 11530, 11547, 11566, 11585, 11604, 11622, 11641, 11664, 11684, 11704, 11726,
+        11747, 11769, 11792, 11814, 11836, 11858, 11883, 11907, 11932, 11956, 11981, 12005, 12029, 12054, 12081,
+        12108, 12132, 12158, 12184, 12209, 12232, 12258, 12283, 12307, 12328, 12349, 12373, 12396, 12418, 12438,
+        12459, 12480, 12499, 12518, 12537, 12556, 12573, 12590, 12606, 12622, 12637, 12652, 12666, 12678, 12690,
+        12702, 12713, 12724, 12734, 12742, 12748, 12754, 12762, 12767, 12769, 12770, 12770, 12770, 12770, 12768,
+        12766, 12758, 12750, 12741, 12732, 12723, 12703, 12685, 12666, 12643, 12619, 12589, 12560, 12526, 12487,
+        12448, 12396, 12343, 12283, 12215, 12143, 12041, 11937, 11822, 11698, 11580, 11409, 11244, 10982, 10939,
     )
 
     /** Depth effect siap pakai untuk wallpaper bawaan (ML Kit tidak mengenali gelombang abstrak sebagai subjek). */
@@ -109,8 +150,9 @@ object FactoryWallpaper {
             val kx = src.width / 1186f
             val ky = src.height / 2576f
             val path = android.graphics.Path().apply {
-                moveTo(0f, (DEPTH_EDGE[1] + 2.5f) * ky)
-                for (i in DEPTH_EDGE.indices step 2) lineTo(DEPTH_EDGE[i] * kx, (DEPTH_EDGE[i + 1] + 2.5f) * ky)
+                moveTo(0f, DEPTH_EDGE[0] / 10f * ky)
+                DEPTH_EDGE.forEachIndexed { i, v -> lineTo(minOf(i * 8f, 1185f) * kx, v / 10f * ky) }
+                lineTo(src.width.toFloat(), DEPTH_EDGE.last() / 10f * ky)
                 lineTo(src.width.toFloat(), src.height.toFloat())
                 lineTo(0f, src.height.toFloat())
                 close()

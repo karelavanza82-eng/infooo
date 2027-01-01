@@ -10,7 +10,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import com.hoisly.launcher.ui.glass.GlassSource
 
-/** Kaca mode Sedang: kaca asap abu-abu dengan pantulan perak tegak dan tepi putih tipis. Satu shader dipakai ulang. */
+/** Kaca mode Sedang: kaca cair terang, warna wallpaper tembus, pantulan halus dan tepi putih tipis. Satu shader dipakai ulang. */
 @RequiresApi(33)
 internal class ChromeClockGlass {
     private val shader = RuntimeShader(AGSL)
@@ -68,16 +68,17 @@ half4 main(float2 p) {
         float a = float(i) * 0.7854;
         sum += sharpImage.eval((q + float2(cos(a), sin(a)) * 2.5 * dp) * imageScale).rgb;
     }
-    float3 c = float3(dot(sum / 10.0, float3(0.2126, 0.7152, 0.0722)) * 0.55 + 0.07);
+    // Warna wallpaper tetap tembus (tidak abu gelap), hanya sedikit buram dan terang.
+    float3 c = mix(sum / 10.0, float3(1.0), 0.24);
     float u = p.x / box.x;
     float v = p.y / box.y;
     float x = u + 0.012 * sin(v * 7.0);
     float shine = 0.30 * band(x, 0.22, 0.08) + 0.68 * band(x, 0.455, 0.055) + 0.86 * band(x, 0.665, 0.06)
         + 0.92 * band(x, 0.775, 0.038) * (1.0 - 0.75 * smoothstep(0.1, 0.75, v));
     shine = clamp(shine * (0.8 + 0.2 * sin(v * 9.0 + u * 5.0)), 0.0, 1.0);
-    c = 1.0 - (1.0 - c) * (1.0 - shine);
+    c = 1.0 - (1.0 - c) * (1.0 - shine * 0.35);
     float inner = (depth - 2.6 * dp) / (1.2 * dp);
-    c *= 1.0 - 0.30 * exp(-inner * inner);
+    c *= 1.0 - 0.12 * exp(-inner * inner);
     float line = 1.0 - smoothstep(0.7 * dp, 1.6 * dp, depth);
     c = mix(c, float3(1.0), line * (0.30 + 0.55 * abs(n.x)));
     c = mix(c, clamp(c * tint.rgb * 1.7, 0.0, 1.0), tint.a);

@@ -17,7 +17,6 @@ import com.hoisly.launcher.data.PlaceholderEntry
 import com.hoisly.launcher.data.Span
 import com.hoisly.launcher.data.WidgetStackEntry
 import com.hoisly.launcher.data.canStackOnto
-import com.hoisly.launcher.ui.shape.ContinuousRoundedShape
 import com.hoisly.launcher.ui.theme.Tokens
 import com.hoisly.launcher.ui.theme.Motion
 
@@ -62,7 +61,7 @@ internal fun Modifier.stackMergeHighlight(active: Boolean): Modifier = composed 
         drawContent()
         val p = progress.value
         if (p <= 0f) return@drawWithContent
-        val outline = ContinuousRoundedShape(22.dp).createOutline(size, layoutDirection, this)
+        val outline = com.hoisly.launcher.ui.widgets.WidgetShape().createOutline(size, layoutDirection, this)
         drawOutline(outline, Tokens.GlassStroke, alpha = p, style = Stroke(2.dp.toPx()))
     }
 }

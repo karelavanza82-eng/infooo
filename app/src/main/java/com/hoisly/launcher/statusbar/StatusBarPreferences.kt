@@ -27,7 +27,7 @@ data class StatusBarPreferences(
     /** iOS location arrow (shown while Android location services are on). */
     val showLocation: Boolean = true,
     /** iOS rotation-lock glyph (shown while auto-rotate is off). */
-    val showRotationLock: Boolean = true,
+    val showRotationLock: Boolean = false,
     /** iOS service status: camera/microphone dots and the call / FaceTime / SharePlay / recording / navigation pills. */
     val showService: Boolean = true,
     /** Location arrow: 0 = Hiosly 1 (solid), 1 = Hiosly 2 (outline), 2 = Hiosly 3 (blue round). */
