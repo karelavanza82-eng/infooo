@@ -36,10 +36,11 @@ object ThemePackage {
         "hoisly_iscreen_widgets", "hoisly_label_color", "hoisly_clock_geometry", "hoisly_clock_glass_v6",
         "hoisly_notification_center",
         "hoisly1_widget_slots", "hoisly_widgets", "lock_shortcut_edit", "lock3d",
+        "hoisly_control_center", "tiles_ios", "cc_custom", "vitro_cc_v9",
     )
     private val FILES = listOf(
         "lockscreen_own_wallpaper.jpg", "lock_subject_layer.png", "lock_subject_layer.key", "lock_custom_font",
-        "notification_center_wallpaper.jpg", "notification_center_subject.png",
+        "notification_center_wallpaper.jpg", "notification_center_subject.png", "cc_custom_bg.jpg",
     )
 
     // Hanya nama-nama ini yang boleh keluar dari zip (file tema datang dari internet).

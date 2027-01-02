@@ -165,6 +165,8 @@ object NotificationCenterBridge {
     val homeSpring: MutableSharedFlow<Unit> = MutableSharedFlow(extraBufferCapacity = 1)
     /** Screenshot of the app in front, taken when the finger lands; only the all-apps overlay uses it. */
     val frozen = mutableStateOf<ImageBitmap?>(null)
+    /** Sampai kapan (uptime ms) jatah screenshot disisakan untuk efek lensa Notification Center. */
+    @Volatile var shotHoldUntil = 0L
     /** The all-apps overlay's sheet, so Home can bend itself live when that sheet is pulled over it. */
     val overlayState = mutableStateOf<NotificationCenterState?>(null)
     @Volatile var homeResumed = false

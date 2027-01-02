@@ -51,7 +51,8 @@ class BackdropSampler(
             again = true
             return
         }
-        val wait = MIN_INTERVAL_MS - (now - lastRequest)
+        // Notification Center sedang ditarik: jangan rebut jatah screenshot-nya.
+        val wait = maxOf(MIN_INTERVAL_MS - (now - lastRequest), com.hoisly.launcher.lockscreen.NotificationCenterBridge.shotHoldUntil - now)
         if (wait > 0) {
             schedule(wait)
             return

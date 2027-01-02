@@ -482,6 +482,12 @@ class LauncherSettings private constructor(context: Context) {
      * Applies the settings of a saved preset on top of the current ones (icon pack, glass, animations, dock, folders,
      * island...). Unlike [importValues] nothing is cleared and no restart is needed; the onboarding flag stays as it is.
      */
+    /** Pengaturan pemakaian Hoisly: tidak ikut diganti oleh preset / tema. */
+    private val NOT_IN_THEME = setOf(
+        "layout_locked", "hidden_apps", "hidden_menu_actions", "app_library_config", "performance_mode",
+        "lab_keep_screen_on", "lab_orientation", "lab_hide_nav_bar", "lab_settings_text_scale", "lab_settings_dim", "lab_show_fps",
+    )
+
     fun applyPreset(values: Map<String, Any>): Boolean {
         val written = prefs.edit().apply {
             // Pengirim memakai ikon bawaan / tanpa ikon ganti manual: kuncinya tidak tersimpan di preset.
@@ -489,7 +495,7 @@ class LauncherSettings private constructor(context: Context) {
             if (KEY_ICON_PACK !in values) remove(KEY_ICON_PACK)
             if (KEY_ICONS !in values) remove(KEY_ICONS)
             values.forEach { (key, value) ->
-                if (key == KEY_ONBOARDING_DONE) return@forEach
+                if (key == KEY_ONBOARDING_DONE || key in NOT_IN_THEME) return@forEach
                 when (value) {
                     is Boolean -> putBoolean(key, value)
                     is Int -> putInt(key, value)

@@ -1470,15 +1470,22 @@ open class ShadeService : AccessibilityService(), TileHost {
                 // Sama seperti CC: usapan bezel yang pendek atau diputus sistem tetap membuka.
                 val short = e.rawY - downY > 16f * resources.displayMetrics.density && (canceled || v > -600f)
                 if (short) {
-                    if (!ncState.visible) ncState.dragTo((e.rawY - downY) * tune.pullGain / screenH)
-                    ncState.settle(open = true)
+                    val pulled = (e.rawY - downY) * tune.pullGain / screenH
+                    val job = shotJob
+                    scope.launch {
+                        withTimeoutOrNull(250) { job?.join() }
+                        job?.cancel()
+                        if (!ncState.visible) ncState.dragTo(pulled)
+                        ncState.settle(open = true)
+                    }
                 } else if (canceled) {
                     ncState.settle(open = ncState.fraction > 0.5f)
                 } else {
                     val pulled = (e.rawY - downY) * tune.pullGain / screenH
                     val job = shotJob
                     scope.launch {
-                        job?.join() // a quick flick still gets its refraction picture first
+                        withTimeoutOrNull(250) { job?.join() } // a quick flick still gets its refraction picture first
+                        job?.cancel()
                         if (!ncState.visible) ncState.dragTo(pulled)
                         ncState.settle(
                             open = shouldStayOpen(ncState.fraction, v, tune.openThreshold, tune.flingThresholdDp * resources.displayMetrics.density),
@@ -1514,6 +1521,7 @@ open class ShadeService : AccessibilityService(), TileHost {
                     // The one screenshot Android allows here goes to the refraction of the app in front.
                     NotificationCenterBridge.frozen.value = null
                     shotJob?.cancel()
+                    NotificationCenterBridge.shotHoldUntil = android.os.SystemClock.uptimeMillis() + 900L
                     // Over Home the lens works live. Over other apps retry: Android refuses shots that come too close together.
                     shotJob = if (Build.VERSION.SDK_INT >= 33 && !NotificationCenterBridge.homeResumed) scope.launch {
                         var tries = 0
@@ -1542,8 +1550,10 @@ open class ShadeService : AccessibilityService(), TileHost {
                             } else if (dy < -slop * 4f || (abs(dx) > slop * 4f && abs(dx) > abs(dy) * 2f)) ignored = true
                         }
                         // Jangan tahan jari menunggu screenshot: setelah tarikan jelas, panel langsung ikut.
-                        if (claimed && dy > slop * 1.2f) shotJob?.cancel()
-                        if (claimed && shotJob?.isActive != true) ncState.dragTo(dy * tune.pullGain / realScreen().y.toFloat().coerceAtLeast(1f))
+                        // Tunggu gambar lensa paling lama 220 ms; dulu langsung dibatalkan sehingga efeknya kadang hilang.
+                        val waiting = shotJob?.isActive == true && e.eventTime - e.downTime < 220L
+                        if (claimed && !waiting) shotJob?.cancel()
+                        if (claimed && !waiting) ncState.dragTo(dy * tune.pullGain / realScreen().y.toFloat().coerceAtLeast(1f))
                     }
                 }
                 MotionEvent.ACTION_UP -> finish(e, canceled = false)

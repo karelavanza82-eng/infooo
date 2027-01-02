@@ -1289,3 +1289,21 @@ Foto 1001359104 / 102 / 103 = contoh kecil, sedang, besar.
 - Widget jam Home: hanya Kecil (4x2, angka pendek), Sedang (4x3), Besar (4x4). Ukuran 2x2 lama jadi Kecil; kalau posisinya berantakan, hapus dan tambah lagi.
 - Pratinjau galeri memakai widget asli (jam berjalan).
 - File: Hoisly-v220.zip. BELUM dikompilasi/dites di HP.
+
+## v221: efek lensa Notification Center di atas aplikasi lain (2 Jan 2027)
+Keluhan: efek tepi kadang ada, kadang tidak.
+- Penyebab (dari kode): screenshot untuk efek dibatalkan begitu jari mulai menarik; sampler status bar juga bisa memakai jatah screenshot Android.
+- Fix: tarikan menunggu screenshot maksimal 220-250 ms; sampler status bar ditahan sebentar. ShadeService, BackdropSampler, NotificationCenter.
+- Tidak bisa 100%: aplikasi yang memblokir screenshot (bank, video berbayar) dan Android < 13.
+- File: Hoisly-v221.zip. BELUM dikompilasi/dites di HP.
+
+## Tanya: tema/preset menyimpan apa saja? (2 Jan 2027)
+- Dijelaskan dari kode (3 jenis: preset Home, ekspor tema, preset lock screen). Kode tidak diubah.
+
+## Tanya: layout Control Center ikut preset? (2 Jan 2027)
+- Dicek di kode. Tidak diubah.
+
+## v222: layout CC ikut tema; pengaturan tidak ikut (2 Jan 2027)
+- Preset Home + ekspor tema: layout, kustomisasi, efek kaca, dan latar Control Center ikut.
+- Tidak ikut: status bar, Dynamic Island, PIN, pengaturan Hoisly (kunci layout, aplikasi tersembunyi, menu, App Library, mode performa, orientasi dll), saklar dan gestur CC/Recents.
+- File: Hoisly-v222.zip. BELUM dikompilasi/dites di HP. Preset lama tidak perlu dihapus; ekspor tema harus diekspor ulang.

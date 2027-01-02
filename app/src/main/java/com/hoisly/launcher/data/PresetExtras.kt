@@ -27,8 +27,8 @@ import java.io.File
  */
 internal object PresetExtras {
     private val PREFS = listOf(
-        "widget_colors", "app_tiles", "hoisly_lockscreen", "hoisly_notification_center", "status_bar_prefs",
-        "hoisly_control_center", "tiles_ios", "cc_custom", "bold_clock_widget", "digital_clock_widget",
+        "widget_colors", "app_tiles", "hoisly_lockscreen", "hoisly_notification_center", 
+        "hoisly_control_center", "tiles_ios", "cc_custom", "vitro_cc_v9", "bold_clock_widget", "digital_clock_widget",
         "hoisly_iscreen_widgets", "hoisly_custom_badges",
         "hoisly_label_color", // warna teks Hoisly (otomatis / putih / hitam)
         // Widget lock screen, pintasan, efek 3D, geometri + kaca jam.
@@ -80,7 +80,10 @@ internal object PresetExtras {
         val all = JSONObject(json.readText())
         for (name in prefNames) {
             val entries = all.optJSONObject(name) ?: continue
-            val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
+            val target = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+            // Saklar dan gestur Control Center adalah pengaturan HP ini, bukan bagian tema.
+            val own = if (name == "hoisly_control_center") target.all.filterKeys { it == "cc_enabled" || it.startsWith("recents_") } else emptyMap()
+            val editor = target.edit().clear()
             entries.keys().forEach { key ->
                 val pair = entries.getJSONArray(key)
                 when (pair.getString(0)) {
@@ -91,6 +94,17 @@ internal object PresetExtras {
                     "s" -> editor.putString(key, pair.getString(1))
                     "set" -> pair.getJSONArray(1).let { a -> editor.putStringSet(key, (0 until a.length()).map { a.getString(it) }.toSet()) }
                 }
+            }
+            own.forEach { (key, value) ->
+                when (value) {
+                    is Boolean -> editor.putBoolean(key, value)
+                    is Int -> editor.putInt(key, value)
+                    is Float -> editor.putFloat(key, value)
+                }
+            }
+            if (name == "hoisly_control_center") {
+                // Yang belum pernah diatur di HP ini tetap bawaan, bukan nilai dari tema.
+                (listOf("cc_enabled") + entries.keys().asSequence().filter { it.startsWith("recents_") }).filter { it !in own }.forEach { editor.remove(it) }
             }
             editor.commit()
         }
@@ -126,6 +140,7 @@ internal object PresetExtras {
         ControlCenterPreferences.reload(context)
         CcCustom.reload()
         TileLayoutStore.reload(context)
+        com.hoisly.launcher.controlcenter.VitroTune.load(context)
         CustomClockFont.version++
         LockScreenOwnWallpaper.clearCache()
         LockScreenOwnWallpaper.init(context)
