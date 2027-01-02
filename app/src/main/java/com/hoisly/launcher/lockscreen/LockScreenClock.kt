@@ -118,7 +118,7 @@ fun GlassClock(
     /** 0 = tinggi penuh .. 1 = paling pendek. Lebar tidak berubah (dipakai saat notifikasi digeser). */
     squash: () -> Float = { 0f },
 ) {
-    // Jam lockscreen hanya warna solid (liquid glass dihapus). AOD tetap memakai gambarnya sendiri.
+    // Jam lockscreen & NC: liquid glass seperti widget Home. AOD tetap memakai gambarnya sendiri.
     val paramsContext = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(Unit) { ClockGlassParams.load(paramsContext) }
     val kaca = !aod && ClockGlassParams.liquid && Build.VERSION.SDK_INT >= 33
@@ -162,7 +162,7 @@ fun GlassClock(
     val variableClock = isVariableClockFont(fontRes)
     val defaultVariation = if (variableClock) varSettings(VF_WGHT_DEFAULT, VF_WDTH_DEFAULT) else null
     val outline = remember(text, typeface, weight, ownGlyphs, defaultVariation) {
-        if (variableClock) SfVar.outline(morphContext, text, weight, 0f, 0f) else clockOutline(typeface, text, weight, ownGlyphs, defaultVariation)
+        if (variableClock) SfVar.outline(morphContext, text, weight, 0f, 0f, isTallClockFont(fontRes)) else clockOutline(typeface, text, weight, ownGlyphs, defaultVariation)
     }
     val b = brightness.coerceIn(0f, 1f)
     // The same decision the rest of Hoisly uses: Liquid only when asked for AND supported, else Frosted.
@@ -212,9 +212,9 @@ fun GlassClock(
                 .drawWithCache {
                     // Dibaca di fase gambar, jadi geser notifikasi tidak menyusun ulang layar.
                     val q = if (variableClock && stretch) squashStep.value.coerceIn(0f, 1f) else 0f
-                    val minH = minOf(size.height, size.width * SfVar.H_MIN / SfVar.BOX_W)
+                    val minH = minOf(size.height, size.width * SfVar.minHeight(isTallClockFont(fontRes)) / SfVar.BOX_W)
                     val live = if (variableClock && stretch && size.width > 0f && size.height > 0f)
-                        SfVar.outline(morphContext, text, weight, size.width, size.height - (size.height - minH) * q) else outline
+                        SfVar.outline(morphContext, text, weight, size.width, size.height - (size.height - minH) * q, isTallClockFont(fontRes)) else outline
                     val liveBars = barUnits
                     val liveWeight = weight
                     val bounds = live.second
@@ -685,7 +685,9 @@ private const val VF_H1 = 480f
 private const val VF_FIT = 520f / 528f // html: W - 8 of W 528
 
 // v105: the default lock clock is drawn from the vector digits in SfVar (sharp edges, shortest size fitted to the iOS reference).
-internal fun isVariableClockFont(fontRes: Int): Boolean = fontRes == R.font.hoisly_lock_clock
+internal fun isTallClockFont(fontRes: Int): Boolean = fontRes == R.font.hoisly_lock_tall
+
+internal fun isVariableClockFont(fontRes: Int): Boolean = fontRes == R.font.hoisly_lock_clock || isTallClockFont(fontRes)
 
 /**
  * v136: text used for everything that must NOT change while the time changes: the clock box, the pull limit and the wght curve.
@@ -787,7 +789,7 @@ fun rememberClockInk(text: String, fontRes: Int, weight: Float): Pair<Float, Flo
     val morphContext = LocalContext.current
     val variation = if (isVariableClockFont(fontRes)) varSettings(VF_WGHT_DEFAULT, VF_WDTH_DEFAULT) else null
     return remember(text, typeface, weight, ownGlyphs, variation) {
-        if (variation != null) SfVar.smallInk() else clockOutline(typeface, text, weight, ownGlyphs, variation).second.let { it.width() to it.height() }
+        if (variation != null) SfVar.smallInk(isTallClockFont(fontRes)) else clockOutline(typeface, text, weight, ownGlyphs, variation).second.let { it.width() to it.height() }
     }
 }
 
@@ -953,7 +955,7 @@ internal object ClockGlassParams {
     var edgeWhite by mutableFloatStateOf(0.8f)
     var edgeBlack by mutableFloatStateOf(0.2f)
     /** Pilihan "Kaca" (bening) atau "Padat". */
-    var liquid by mutableStateOf(true)
+    var liquid by mutableStateOf(false)
     /** Jarak antar angka (satuan desain jam), 0 = rapat asli. */
     var gap by mutableFloatStateOf(24f)
     private var loaded = false
@@ -995,11 +997,18 @@ internal object ClockGlassParams {
             bias = 0.2f
             sp.edit().putBoolean("v203", true).putFloat("bias", bias).apply()
         }
+        // Takaran kaca jam lock screen / NC diatur slider (bawaan: Transparan, sama dengan widget).
+        amount = sp.getFloat("glass_amount", 0f).coerceIn(0f, 1f)
+        bias = 0.23f
+        edgeWhite = 0f
+        edgeBlack = 0.2f
+        // Jam lock screen / NC selalu liquid glass (Android 13+).
+        liquid = true
     }
 
     fun save(c: Context) {
         c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putFloat("clarity", clarity).putFloat("blur", blur).putInt("level", level.ordinal).putFloat("rim", rim).putFloat("amount", amount).putBoolean("refraction", refraction).putBoolean("liquid", liquid).putFloat("gap", gap)
+            .putFloat("clarity", clarity).putFloat("blur", blur).putInt("level", level.ordinal).putFloat("rim", rim).putFloat("amount", amount).putFloat("glass_amount", amount).putBoolean("refraction", refraction).putBoolean("liquid", liquid).putFloat("gap", gap)
             .putFloat("bias", bias).putFloat("edge_white2", edgeWhite).putFloat("edge_black2", edgeBlack).apply()
     }
 }

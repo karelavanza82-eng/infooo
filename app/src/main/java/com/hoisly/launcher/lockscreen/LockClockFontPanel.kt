@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import com.hoisly.launcher.R
 import com.hoisly.launcher.ui.glass.GlassProfile
 import com.hoisly.launcher.ui.glass.glass
+import com.hoisly.launcher.ui.aurora.AuroraSlider
 import com.hoisly.launcher.ui.settings.IosSlider
 import com.hoisly.launcher.ui.settings.IosSwitch
 import com.hoisly.launcher.ui.widgets.LOCK_CLOCK_COLOR_ID
@@ -192,7 +193,8 @@ internal fun LockClockFontColorPanel(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                FontTile(!showGap || font != "custom", "", R.font.hoisly_lock_clock, weight) { onFont("original") }
+                FontTile(font != "tall" && (!showGap || font != "custom"), "", R.font.hoisly_lock_clock, weight) { onFont("original") }
+                FontTile(font == "tall", "", R.font.hoisly_lock_tall, weight) { onFont("tall") }
                 if (showGap) {
                     fonts.forEach { file ->
                         val active = remember(version) { CustomClockFont.isActive(sheetContext, file) }
@@ -210,7 +212,6 @@ internal fun LockClockFontColorPanel(
                         CustomClockFont.delete(sheetContext, file)
                     })
             }
-            WeightSlider(weight, onWeightChange, onWeightDone)
             Box(Modifier.fillMaxWidth().height(1.dp).background(white.copy(alpha = 0.15f)))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 (listOf<Color?>(null) + presets).forEach { c ->
@@ -230,56 +231,18 @@ internal fun LockClockFontColorPanel(
                     )
                 }
             }
-            // Seperti iOS: kiri = kaca jernih, kanan = buram.
-            if (android.os.Build.VERSION.SDK_INT >= 33) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
-                listOf(true to "Glass", false to "Solid").forEach { (value, name) ->
-                    Box(
-                        Modifier.width(120.dp).clip(CircleShape)
-                            .background(if (ClockGlassParams.liquid == value) white.copy(alpha = 0.22f) else Color.Transparent)
-                            .clickable { ClockGlassParams.liquid = value; ClockGlassParams.save(context) }
-                            .padding(vertical = 9.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(name, color = white, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
-                }
-            }
-            // Slider jam kaca: kiri = transparan, kanan = blur tebal timbul.
-            if (android.os.Build.VERSION.SDK_INT >= 33 && ClockGlassParams.liquid) Column(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth()) {
-                    Text("Transparan", Modifier.weight(1f), color = white, fontSize = 12.sp)
-                    Text("Blur tebal ${(ClockGlassParams.amount * 100).toInt()}%", color = white, fontSize = 12.sp)
-                }
-                IosSlider(
-                    value = ClockGlassParams.amount, valueRange = 0f..1f,
+            // Transparan .. blur kuat, takaran sama dengan 4 tile widget jam Home.
+            if (android.os.Build.VERSION.SDK_INT >= 33) Column(Modifier.fillMaxWidth()) {
+                val amount = ClockGlassParams.amount
+                val name = listOf("Transparan", "Ringan", "Sedang", "Blur kuat")[(amount * 3f).roundToInt().coerceIn(0, 3)]
+                Text("Kaca: $name", color = white, fontSize = 12.sp)
+                AuroraSlider(
+                    value = amount,
                     onValueChange = { ClockGlassParams.amount = it },
                     onValueChangeFinished = { ClockGlassParams.save(context) },
-                    onValueChangeCancelled = { ClockGlassParams.save(context) },
-                    color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
                 )
             }
-            // Satu slider dengan tiga pilihan, supaya panel tidak terlalu tinggi.
-            if (android.os.Build.VERSION.SDK_INT >= 33 && ClockGlassParams.liquid) {
-                var pick by remember { mutableStateOf(0) }
-                val values = listOf(ClockGlassParams.bias, ClockGlassParams.edgeWhite, ClockGlassParams.edgeBlack)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    listOf("Pembiasan", "Tepi putih", "Tepi hitam").forEachIndexed { i, name ->
-                        Text(
-                            "$name ${(values[i] * 100).toInt()}%", color = white, fontSize = 12.sp,
-                            modifier = Modifier.clip(CircleShape)
-                                .background(if (pick == i) white.copy(alpha = 0.22f) else Color.Transparent)
-                                .clickable { pick = i }.padding(horizontal = 8.dp, vertical = 7.dp),
-                        )
-                    }
-                }
-                IosSlider(
-                    value = values[pick], valueRange = 0f..1f,
-                    onValueChange = {
-                        when (pick) { 0 -> ClockGlassParams.bias = it; 1 -> ClockGlassParams.edgeWhite = it; else -> ClockGlassParams.edgeBlack = it }
-                    },
-                    onValueChangeFinished = { ClockGlassParams.save(context) },
-                    onValueChangeCancelled = { ClockGlassParams.save(context) },
-                    color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
-                )
-            }
+            WeightSlider(weight, onWeightChange, onWeightDone)
             // Jarak jam dari status bar (tidak ada di iOS, dipertahankan agar fiturnya tidak hilang).
             if (showGap) IosSlider(
                 value = gap.coerceIn(0f, 200f), valueRange = 0f..200f,
@@ -338,25 +301,38 @@ private fun RoundIcon(modifier: Modifier, active: Boolean, onClick: () -> Unit, 
     ) { Canvas(Modifier.size(22.dp), icon) }
 }
 
+/** Posisi slider (0..1) ke tebal: 30% = tebal bawaan; ujung tipis dan tebal tetap sama. */
+private const val DEFAULT_WEIGHT_POS = 0.3f
+
+private fun weightAt(pos: Float): Float =
+    if (pos <= DEFAULT_WEIGHT_POS) MIN_CLOCK_WEIGHT + (USER_DEFAULT_CLOCK_WEIGHT - MIN_CLOCK_WEIGHT) * pos / DEFAULT_WEIGHT_POS
+    else USER_DEFAULT_CLOCK_WEIGHT + (MAX_CLOCK_WEIGHT - USER_DEFAULT_CLOCK_WEIGHT) * (pos - DEFAULT_WEIGHT_POS) / (1f - DEFAULT_WEIGHT_POS)
+
+private fun positionOf(weight: Float): Float =
+    (if (weight <= USER_DEFAULT_CLOCK_WEIGHT) DEFAULT_WEIGHT_POS * (weight - MIN_CLOCK_WEIGHT) / (USER_DEFAULT_CLOCK_WEIGHT - MIN_CLOCK_WEIGHT)
+    else DEFAULT_WEIGHT_POS + (1f - DEFAULT_WEIGHT_POS) * (weight - USER_DEFAULT_CLOCK_WEIGHT) / (MAX_CLOCK_WEIGHT - USER_DEFAULT_CLOCK_WEIGHT)).coerceIn(0f, 1f)
+
 /** Thickness slider: the knob moves smoothly, the digits are only rebuilt ~20 times over the whole slider. */
 @Composable
 private fun WeightSlider(weight: Float, onChange: (Float) -> Unit, onDone: () -> Unit) {
-    val step = (MAX_CLOCK_WEIGHT - MIN_CLOCK_WEIGHT) / 20f
-    var local by remember { mutableFloatStateOf(weight) }
+    var local by remember { mutableFloatStateOf(positionOf(weight)) }
     var held by remember { mutableStateOf(false) }
-    LaunchedEffect(weight) { if (!held) local = weight }
-    IosSlider(
-        value = local,
-        onValueChange = { v ->
-            held = true
-            local = v
-            val snapped = (MIN_CLOCK_WEIGHT + Math.round((v - MIN_CLOCK_WEIGHT) / step) * step).coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT)
-            if (snapped != weight) onChange(snapped)
-        },
-        onValueChangeFinished = { held = false; onDone() },
-        onValueChangeCancelled = { held = false; onDone() },
-        valueRange = MIN_CLOCK_WEIGHT..MAX_CLOCK_WEIGHT,
-        color = Color.White.copy(alpha = 0.9f),
-        trackColor = Color.White.copy(alpha = 0.25f),
-    )
+    LaunchedEffect(weight) { if (!held) local = positionOf(weight) }
+    Column(Modifier.fillMaxWidth()) {
+        Text("Ketebalan ${Math.round(local * 100)}%", color = Color.White, fontSize = 12.sp)
+        IosSlider(
+            value = local,
+            onValueChange = { v ->
+                held = true
+                local = v
+                val snapped = weightAt(Math.round(v * 20f) / 20f)
+                if (snapped != weight) onChange(snapped)
+            },
+            onValueChangeFinished = { held = false; onDone() },
+            onValueChangeCancelled = { held = false; onDone() },
+            valueRange = 0f..1f,
+            color = Color.White.copy(alpha = 0.9f),
+            trackColor = Color.White.copy(alpha = 0.25f),
+        )
+    }
 }

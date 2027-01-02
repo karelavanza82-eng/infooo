@@ -43,6 +43,7 @@ internal fun AodClockOnly(
     }
     val clockFont = when (prefs.clockFont) {
         "custom" -> CustomClockFont.res
+        "tall" -> R.font.hoisly_lock_tall
         "sf" -> R.font.lock_sf_ui
         "rothe" -> R.font.lock_rothefight
         "disclaimer" -> R.font.lock_disclaimer

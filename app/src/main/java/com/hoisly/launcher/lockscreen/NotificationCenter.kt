@@ -1146,9 +1146,9 @@ private fun NotificationCenterContent(
                     else realScreen.first * maxOf(DEFAULT_CLOCK_WIDTH_FRACTION, 0.96f)
                     val ncBaseH = if (landscape) with(ncDensity) { 150.dp.toPx() }
                     else realScreen.second * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f
-                    val ncSize = lockClock?.takeIf { !landscape && liveStretch == null && liveWeight == null }
+                    val ncSize = lockClock?.takeIf { prefs.clockFont == lockPrefs.clockFont && !landscape && liveStretch == null && liveWeight == null }
                         ?.let { it.width to minOf(it.height, realScreen.second * MAX_CLOCK_SCREEN_HEIGHT) }
-                        ?: if (isVariableClockFont(ncFontId) && !landscape) SfVar.boxSize(realScreen.first, realScreen.second * MAX_CLOCK_SCREEN_HEIGHT, ncStretch.second)
+                        ?: if (isVariableClockFont(ncFontId) && !landscape) SfVar.boxSize(realScreen.first, realScreen.second * MAX_CLOCK_SCREEN_HEIGHT, ncStretch.second, isTallClockFont(ncFontId))
                         else LockClockLayout.size(
                             ncBaseW, ncBaseH, ncInk.first, ncInk.second,
                             ncStretch.first, ncStretch.second,
@@ -1369,7 +1369,7 @@ private fun NotificationCenterContent(
                 onResizeStart = { resizeStartSize = clockInfo.size },
                 onResize = { dx, dy ->
                     liveStretch = if (clockInfo.variable) {
-                        1f to SfVar.stretchFor(clockInfo.max.first, clockInfo.max.second, resizeStartSize.second + dy)
+                        1f to SfVar.stretchFor(clockInfo.max.first, clockInfo.max.second, resizeStartSize.second + dy, ncLook.clockFont == "tall")
                     } else LockClockLayout.stretchAfterDrag(
                         clockInfo.fit.first, clockInfo.fit.second, resizeStartSize.first, resizeStartSize.second,
                         dx, dy, clockInfo.max.first, clockInfo.max.second,
@@ -1387,8 +1387,13 @@ private fun NotificationCenterContent(
                 // Same "Font & Color" sheet as the lock screen (it edits the Notification Center's own colour + look).
                 val ncClockColorId = ncColorId(LOCK_CLOCK_COLOR_ID)
                 LockClockFontColorPanel(
-                    font = "original",
-                    onFont = { f -> NotificationCenterPreferences.update(context) { it.copy(clockFont = f) } },
+                    font = ncLook.clockFont,
+                    onFont = { f ->
+                        liveStretch = null
+                        NotificationCenterPreferences.update(context) {
+                            it.copy(clockFont = f, clockStretchY = if (f == "tall" && it.clockFont != "tall") 1f else it.clockStretchY)
+                        }
+                    },
                     weight = liveWeight ?: ncLook.clockWeight,
                     onWeightChange = { liveWeight = it },
                     onWeightDone = {
@@ -1405,7 +1410,7 @@ private fun NotificationCenterContent(
                         liveWeight = null
                         WidgetColors.set(ncClockColorId, true, null)
                         WidgetColors.save(context, ncClockColorId)
-                        NotificationCenterPreferences.update(context) { it.copy(clockWeight = HOISLY_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = HOISLY_CLOCK_STRETCH_Y) }
+                        NotificationCenterPreferences.update(context) { it.copy(clockWeight = USER_DEFAULT_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = HOISLY_CLOCK_STRETCH_Y) }
                     },
                     onClose = { WidgetColors.save(context, ncClockColorId); panel = null },
                     colorId = ncClockColorId,
@@ -1434,7 +1439,7 @@ private fun NotificationCenterContent(
                                     val id = ncColorId(LOCK_CLOCK_COLOR_ID)
                                     WidgetColors.set(id, true, null)
                                     WidgetColors.save(context, id)
-                                    NotificationCenterPreferences.update(context) { it.copy(clockWeight = HOISLY_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = HOISLY_CLOCK_STRETCH_Y) }
+                                    NotificationCenterPreferences.update(context) { it.copy(clockWeight = USER_DEFAULT_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = HOISLY_CLOCK_STRETCH_Y) }
                                 },
                             )
                         })
@@ -1456,6 +1461,7 @@ private class NcClockInfo {
 
 private fun ncFontRes(id: String, fallback: Int): Int = when (id) {
     "custom" -> if (fallback == R.font.hoisly_lock_date) fallback else CustomClockFont.res
+    "tall" -> R.font.hoisly_lock_tall
     "sf" -> R.font.lock_sf_ui
     "rothe" -> R.font.lock_rothefight
     "disclaimer" -> R.font.lock_disclaimer

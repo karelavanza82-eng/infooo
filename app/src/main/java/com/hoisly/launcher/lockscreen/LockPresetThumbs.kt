@@ -108,6 +108,7 @@ private fun androidx.compose.foundation.layout.BoxScope.HorizontalThumb(
     // The SAME clock as the real lock screen: real time, the user's font / thickness / stretch / colour, the silver look,
     // sized and placed with the same rules (ink fitted into the base box, hanging under the date).
     val font = when (p.clockFont) {
+        "tall" -> R.font.hoisly_lock_tall
         "sf" -> R.font.lock_sf_ui
         "rothe" -> R.font.lock_rothefight
         "disclaimer" -> R.font.lock_disclaimer
@@ -168,6 +169,7 @@ private fun androidx.compose.foundation.layout.BoxScope.StackedThumb(
     clock: ClockParts, w: Dp, h: Dp, p: LockScreenPreferences, dateY: Dp, subject: ImageBitmap?, slots: List<LockSlot>, live: LockLive,
 ) {
     val font = when (p.clockFont) {
+        "tall" -> R.font.hoisly_lock_tall
         "sf" -> R.font.lock_sf_ui
         "rothe" -> R.font.lock_rothefight
         "disclaimer" -> R.font.lock_disclaimer

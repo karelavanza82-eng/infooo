@@ -23,8 +23,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.dp
 import com.hoisly.launcher.ui.glass.LocalGlassSource
-import com.hoisly.launcher.ui.widgets.LOCK_CLOCK_COLOR_ID
-import com.hoisly.launcher.ui.widgets.LOCK_H3_CLOCK_COLOR_ID
 import com.hoisly.launcher.ui.glass.LocalGlassWindowOrigin
 
 private data class GlassKey(
@@ -64,9 +62,6 @@ internal fun ClearGlassClock(
         return
     }
     val liteNow by rememberUpdatedState(lite)
-    // Dibaca sesuai tempatnya: lock screen dan Notification Center bisa beda warna.
-    val whiteChosen = com.hoisly.launcher.ui.widgets.lockInk(LOCK_CLOCK_COLOR_ID) == Color.White ||
-        com.hoisly.launcher.ui.widgets.lockInk(LOCK_H3_CLOCK_COLOR_ID) == Color.White
     val source = LocalClockGlassSource.current ?: LocalGlassSource.current
     val windowOrigin = LocalGlassWindowOrigin.current
     // Koordinat disimpan, posisinya dibaca ulang setiap menggambar: geseran graphicsLayer tidak memanggil onGloballyPositioned.
@@ -92,19 +87,17 @@ internal fun ClearGlassClock(
         HoislySolidClock(text, Color.White, Modifier.matchParentSize(), fontRes, weight, stretch, paintGlyph = paint@{ textGlyph ->
             val glyph = if (panelCorner <= 0f) {
                 val bounds = android.graphics.RectF().also { textGlyph.computeBounds(it, true) }
-                (if (fontRes == com.hoisly.launcher.R.font.hoisly_lock_clock) MorphClockPath.build(text, bounds, weight) else null) ?: textGlyph
+                (if (levelOverride != null && isVariableClockFont(fontRes)) MorphClockPath.build(text, bounds, weight) else null) ?: textGlyph
             } else android.graphics.Path().apply {
                 addRoundRect(0f, 0f, size.width, size.height, panelCorner, panelCorner, android.graphics.Path.Direction.CW)
             }
-            // Warna pilihan (selain gradasi bawaan & putih): isi warna penuh, efek kaca hanya di tepi.
-            val pure = custom != null && custom != Color.White && panelCorner <= 0f
             val level = levelOverride ?: ClockGlassParams.level
             val bend = refractionOverride ?: ClockGlassParams.refraction
             // Dibaca di dalam draw: jam digambar ulang selama lembar lockscreen bergerak.
             motion()
             placed
             val position = (coords[0]?.takeIf { it.isAttached }?.positionInWindow() ?: Offset.Zero) + windowOrigin
-            // Widget Home: 4 pilihan lama jadi 0/33/66/100%; jam lock screen pakai slider.
+            // Takaran sama: widget Home 4 tile (0/33/66/100%), lock screen & NC pakai slider.
             val amount = (levelOverride?.let { it.ordinal / 3f } ?: ClockGlassParams.amount).coerceIn(0f, 1f)
             val frost = amount
             val bevel = 7f * density
@@ -132,43 +125,27 @@ internal fun ClearGlassClock(
                     params.ios = false
                     params.blur = 0f
                     params.origin = position
-                    val widget = levelOverride != null
-                    // Jam lock screen / Notification Center punya slider sendiri; widget Home tetap seperti semula.
-                    params.refractionPx = if (widget && !bend) 0f else bevelPx * 0.8f
-                    params.bias = if (widget) amount * 0.1f else ClockGlassParams.bias
-                    // Slider 0..100%: putih 100% = 2.5x kekuatan lama, hitam 100% = 2x kekuatan lama.
-                    val whiteK = ClockGlassParams.edgeWhite * 2.5f
-                    // Di atas kekuatan lama 1x alpha sudah mentok, jadi sisanya menebalkan garis.
-                    val grow = 1f + 0.6f * (whiteK - 1f).coerceAtLeast(0f)
-                    params.edgeWhite = if (widget) 1f else com.hoisly.launcher.ui.glass.GlassEdge.white(whiteK)
-                    params.edgeBlack = if (widget) 0f else com.hoisly.launcher.ui.glass.GlassEdge.black(ClockGlassParams.edgeBlack * 2f)
-                    params.lineIn = if (widget) 1f else 0.5f * grow
-                    params.lineOut = if (widget) 1.6f else 0.9f * grow
-                    params.darkIn = if (widget) 1f else 0.5f
-                    params.darkOut = if (widget) 1.6f else 0.9f
-                    // Hanya warna bawaan (swatch gradasi) yang dicerahkan.
-                    params.lift = if (widget || custom != null || whiteChosen) 0f else CLOCK_LIFT
-                    params.warm = if (params.lift > 0f) 1f else 0f
-                    // Cahaya wallpaper memudarkan warna pilihan, jadi dimatikan untuk warna.
-                    val vivid = !widget && custom != null && maxOf(custom.red, custom.green, custom.blue) - minOf(custom.red, custom.green, custom.blue) > 0.12f
-                    params.wallLight = if (widget || vivid) 0f else 1f
+                    // Lock screen & Notification Center memakai resep kaca yang SAMA dengan widget jam Home.
+                    params.refractionPx = if (!bend) 0f else bevelPx * 0.8f
+                    params.bias = amount * 0.1f
+                    params.edgeWhite = 1f
+                    params.edgeBlack = 0f
+                    params.lineIn = 1f
+                    params.lineOut = 1.6f
+                    params.darkIn = 1f
+                    params.darkOut = 1.6f
+                    params.lift = 0f
+                    params.warm = 0f
+                    params.wallLight = 0f
+                    // Putih / bawaan = kaca perak; Transparan hanya tepi, perak penuh mulai Ringan.
+                    val white = custom == null || minOf(custom.red, custom.green, custom.blue) > 0.92f
                     val tint = custom ?: Color.White
                     params.tintR = tint.red; params.tintG = tint.green; params.tintB = tint.blue
-                    // Putih / abu / hitam tidak dicampur; hanya warna yang jelas berwarna.
-                    val colored = maxOf(tint.red, tint.green, tint.blue) - minOf(tint.red, tint.green, tint.blue) > 0.12f
-                    params.tintA = when {
-                        // Putih yang DIPILIH pengguna: sama putih susunya dengan widget jam Home (0.55).
-                        custom == null && !widget && whiteChosen -> 0.80f
-                        custom == null -> 0f
-                        tintStrength != null -> tintStrength
-                        // Lock screen / NC: warna pilihan penuh (gradasinya di shader).
-                        !widget && custom != null -> 0.86f
-                        colored -> 0.30f + 0.36f * amount
-                        else -> 0f
-                    }
+                    // Warna hanya mewarnai kaca, tidak pernah jadi solid.
+                    params.tintA = if (white) 0f else (tintStrength ?: DEFAULT_TINT).coerceAtMost(MAX_TINT)
+                    params.silver = if (white && panelCorner <= 0f) (amount * 3f).coerceIn(0f, 1f) else 0f
                     params.rimStrength = 1f
-                    params.liquid = if (widget && !pure) 0f else 1f
-                    if (pure) params.tintA = 1f
+                    params.liquid = 0f
                     params.lightAngle = light.angle
                     val canvas = drawContext.canvas.nativeCanvas
                     canvas.saveLayer(0f, 0f, size.width, size.height, null)
@@ -195,16 +172,6 @@ internal fun ClearGlassClock(
                     canvas.restore()
                     return@paint
                 }
-            }
-            // Kaca tidak tersedia: tetap warna penuh dengan garis tepi tipis.
-            if (pure && custom != null) {
-                fill.color = custom.copy(alpha = 1f).toArgb()
-                drawContext.canvas.nativeCanvas.drawPath(glyph, fill)
-                rim.shader = null
-                rim.color = Color.White.copy(alpha = 0.45f).toArgb()
-                rim.strokeWidth = 1f * density
-                drawContext.canvas.nativeCanvas.drawPath(glyph, rim)
-                return@paint
             }
             if (edgeFor[0] !== glyph) {
                 edge.reset()
@@ -236,7 +203,7 @@ internal fun ClearGlassClock(
                 fill.color = Color(if (frost > 0f) 0xFFF2F4F7 else 0xFFB8B8BE).copy(alpha = 0.04f + 0.46f * frost).toArgb()
                 canvas.drawPaint(fill)
                 if (custom != null) {
-                    fill.color = custom.copy(alpha = tintStrength ?: 0.35f).toArgb()
+                    fill.color = custom.copy(alpha = (tintStrength ?: 0.35f).coerceAtMost(MAX_TINT)).toArgb()
                     canvas.drawPaint(fill)
                 }
                 rim.shader = null
@@ -257,5 +224,6 @@ internal fun ClearGlassClock(
     }
 }
 
-/** Kecerahan jam kaca warna bawaan. */
-private const val CLOCK_LIFT = 0.5f
+/** Kepekatan warna bawaan (sama dengan widget) dan batas atas supaya tetap tembus pandang. */
+private const val DEFAULT_TINT = 0.55f
+private const val MAX_TINT = 0.65f

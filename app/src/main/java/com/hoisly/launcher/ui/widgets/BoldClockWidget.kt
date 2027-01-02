@@ -96,7 +96,7 @@ internal fun BoldClockWidget(entry: WidgetEntry) {
             text = parts.text,
             custom = color,
             modifier = Modifier.fillMaxWidth().weight(1f),
-            fontRes = R.font.hoisly_lock_clock,
+            fontRes = if (entry.size == com.hoisly.launcher.data.WidgetSize.Medium) R.font.hoisly_lock_clock else R.font.hoisly_lock_tall,
             weight = 0f,
             // Sedang & besar: angka tinggi memenuhi kotak. Kecil: bentuk angka asli (pendek).
             stretch = entry.size != com.hoisly.launcher.data.WidgetSize.Medium,
@@ -113,32 +113,37 @@ internal fun BoldClockWidget(entry: WidgetEntry) {
             title = { Text(stringResource(R.string.bold_clock_customize)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Tipe kaca", style = MaterialTheme.typography.labelMedium)
-                    ClockGlassLevel.entries.forEach { value ->
-                        val label = if (value == ClockGlassLevel.Strong) "Blur kuat" else value.label
-                        Text(
-                            (if (value == level) "●  " else "○  ") + label,
-                            Modifier.fillMaxWidth().clickable {
-                                ClockWidgetGlass.set(context, entry.id, value)
-                            }.padding(vertical = 6.dp),
+                    // Android 12 ke bawah: jam selalu solid, tanpa pilihan kaca.
+                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        Text("Tipe kaca", style = MaterialTheme.typography.labelMedium)
+                        ClockGlassLevel.entries.forEach { value ->
+                            val label = if (value == ClockGlassLevel.Strong) "Blur kuat" else value.label
+                            Text(
+                                (if (value == level) "●  " else "○  ") + label,
+                                Modifier.fillMaxWidth().clickable {
+                                    ClockWidgetGlass.set(context, entry.id, value)
+                                }.padding(vertical = 6.dp),
+                            )
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Bias tepi", Modifier.weight(1f))
+                            Switch(checked = refraction, onCheckedChange = {
+                                refraction = it
+                                prefs.edit().putBoolean("${entry.id}_refraction", it).apply()
+                            })
+                        }
+                    }
+                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        Text("Kepekatan warna: ${(tintStrength * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
+                        AuroraSlider(
+                            value = tintStrength,
+                            onValueChange = {
+                                tintStrength = it
+                                prefs.edit().putFloat("${entry.id}_tint", it).apply()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Bias tepi", Modifier.weight(1f))
-                        Switch(checked = refraction, onCheckedChange = {
-                            refraction = it
-                            prefs.edit().putBoolean("${entry.id}_refraction", it).apply()
-                        })
-                    }
-                    Text("Kepekatan warna: ${(tintStrength * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
-                    AuroraSlider(
-                        value = tintStrength,
-                        onValueChange = {
-                            tintStrength = it
-                            prefs.edit().putFloat("${entry.id}_tint", it).apply()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
             },
             confirmButton = {

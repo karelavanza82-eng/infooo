@@ -108,6 +108,8 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         var wallLight: Float = 0f,
         /** Jam lock screen / NC: 1 = tampilan liquid glass (warna rata, sinar sebagian, tebal menyatu). */
         var liquid: Float = 0f,
+        /** 0..1 kaca putih perak (hanya warna putih / bawaan, mulai dari Ringan). */
+        var silver: Float = 0f,
     )
 
     /** Menggambar kaca di seluruh kotak; panggil di dalam aaClip supaya hanya digit yang terlihat. false = tidak bisa digambar. */
@@ -215,6 +217,7 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         shader.setFloatUniform("tint", p.tintR, p.tintG, p.tintB, p.tintA)
         shader.setFloatUniform("warm", p.warm)
         shader.setFloatUniform("liquidOn", p.liquid)
+        shader.setFloatUniform("silver", p.silver)
         shader.setFloatUniform("spanW", scope.size.width.coerceAtLeast(1f))
         shader.setFloatUniform("spanH", scope.size.height.coerceAtLeast(1f))
         shader.setFloatUniform("rimColor", 1f, 1f, 1f, p.rimStrength)
@@ -281,6 +284,7 @@ uniform float2 lens;         // bevel width px, inward refraction px
 uniform float slopeStep;
 uniform float4 tint;
 uniform float liquidOn;
+uniform float silver;
 uniform float spanW;
 uniform float spanH;         // tinggi kotak jam
 uniform float4 rimColor;
@@ -308,6 +312,14 @@ float3 frosted(float2 q) {
     // Screen tipis: lebih terang tapi tetap berwarna wallpaper.
     float veil = 0.34 * amount;
     return 1.0 - (1.0 - c) * (1.0 - veil);
+}
+
+// Putih perak tembus pandang: latar buram hanya diterangkan (screen), terang-gelapnya tetap terlihat.
+float3 pearl(float3 c, float y) {
+    float lum = dot(c, float3(0.2126, 0.7152, 0.0722));
+    float3 g = mix(c, float3(lum), 0.35 * silver);
+    float k = silver * mix(0.38, 0.18, smoothstep(0.1, 1.0, y));
+    return 1.0 - (1.0 - g) * (1.0 - k * float3(0.96, 0.98, 1.0));
 }
 
 float2 outward(float2 p) {
@@ -393,6 +405,7 @@ half4 main(float2 fragCoord) {
         float al = corner * smoothstep(0.42, 0.52, hb) * min(amount * 1.6, 1.0) * 0.9;
         float3 c = mix(frosted(origin + s0) * 0.80, tint.rgb, tint.a);
         c = 1.0 - (1.0 - c) * (1.0 - lift * 0.8);
+        c = pearl(c, s0.y / spanH);
         c *= wallTint(origin + s0);
         return half4(half3(c * al), al);
     }
@@ -436,6 +449,7 @@ half4 main(float2 fragCoord) {
             paintColor = mix(mix(full, float3(1.0), 0.45), full, smoothstep(0.05, 0.85, fragCoord.y / spanH));
         }
         c = mix(c, paintColor, tint.a);
+        c = pearl(c, fragCoord.y / spanH);
         // Cerah seperti kaca iOS (screen): blur dan warna wallpaper tetap, hanya lebih terang.
         c = 1.0 - (1.0 - c) * (1.0 - lift);
         // Warna mengikuti wallpaper di belakang tiap bagian angka.

@@ -23,12 +23,15 @@ internal object SfVar {
     /** Tinggi terkecil jam = proporsi acuan iOS (angka 159 : jam 534). */
     internal const val H_MIN = 162f
     private const val H0 = H_MIN
+    /** Tinggi terkecil font tinggi (kotak 528 lebar). */
+    private const val H_TALL = 410f
+    /** Jarak tinta antar angka pada font tinggi (satuan desain). */
+    private const val TALL_GAP = 28f
+
+    fun minHeight(isTall: Boolean): Float = if (isTall) H_TALL else H_MIN
 
     /** Lebar jam tinggi "00:00" (satuan kotak). */
     private const val TALL_W = 520f
-    /** Rentang tinggi angka tempat bentuk kecil (SF) berubah bertahap menjadi [TallClockGlyph]. */
-    private const val MORPH_FROM = 130f
-    private const val MORPH_TO = 330f
 
     /** Titik angka SF Pro pada master font (assets/jam_sf.json): tinggal interpolasi, tanpa membuat Typeface saat ditarik. */
     private class Glyph(val ends: IntArray, val on: String, val masters: List<FloatArray>)
@@ -143,24 +146,21 @@ internal object SfVar {
     /** Tebal batang jam kecil (satuan kotak) di posisi slider paling tipis; jam tinggi disamakan dengan ini. */
     private const val THIN_STEM = 17f
 
-    fun smallInk(): Pair<Float, Float> = BOX_W to H_MIN
+    fun smallInk(isTall: Boolean = false): Pair<Float, Float> = BOX_W to minHeight(isTall)
 
     /** Path di kotak (0,0,boxW,boxH). boxW/boxH <= 0 = ukuran kecil alami. weight -1..1 = slider tebal (0 = persis acuan). */
-    fun outline(c: Context, text: String, weight: Float, boxW: Float, boxH: Float): Pair<Path, RectF> {
+    fun outline(c: Context, text: String, weight: Float, boxW: Float, boxH: Float, isTall: Boolean = false): Pair<Path, RectF> {
         val bw = if (boxW > 0f) boxW else BOX_W
-        val bh = if (boxH > 0f) boxH else bw * H_MIN / BOX_W
+        val bh = if (boxH > 0f) boxH else bw * minHeight(isTall) / BOX_W
         val gap = ClockGlassParams.gap
-        val key = "$text|${weight}|${bw.roundToInt()}|${bh.roundToInt()}" + "|" + gap
+        val key = "$isTall|$text|${weight}|${bw.roundToInt()}|${bh.roundToInt()}" + "|" + gap
         cache.get(key)?.let { return it }
         val t = load(c)
         val unit = bw / BOX_W
-        val h = (bh / unit).coerceIn(H0, H1)
+        val h = if (isTall) (bh / unit).coerceIn(H_TALL, H1) else H0
         val capH = h - 2f * PAD_Y
-        val vy = bh / h
+        val vy = if (isTall) bh / h else minOf(bh / h, unit) // font pendek tidak pernah dimelarkan
         val out = Path().apply { fillType = Path.FillType.EVEN_ODD } // lubang angka 9/6/8/0 tidak tertutup
-        // Peralihan bertahap: bentuk kecil meleleh menjadi bentuk tinggi, tanpa lompatan.
-        val u = ((capH - MORPH_FROM) / (MORPH_TO - MORPH_FROM)).coerceIn(0f, 1f)
-        val mixT = u * u * (3f - 2f * u)
         fun small(): List<Path> {
             val wght = (620f + weight * 240f).coerceIn(40f, 1000f)
             val chars = keys(text)
@@ -196,14 +196,8 @@ internal object SfVar {
             parts.forEach { it.transform(fit) }
             return parts
         }
-        val chars = keys(text)
-        val from = if (mixT < 1f) small() else emptyList()
-        val to = if (mixT > 0f) tall(chars, weight, capH, unit, vy, bw) else emptyList()
-        when {
-            mixT <= 0f -> from.forEach { out.addPath(it) }
-            mixT >= 1f -> to.forEach { out.addPath(it) }
-            else -> from.indices.forEach { out.addPath(GlyphMorph.blend(from[it], to[it], mixT)) }
-        }
+        if (isTall) tall(keys(text), weight, capH, unit, vy, bw).forEach { out.addPath(it) }
+        else small().forEach { out.addPath(it) }
         // Tengahkan tinta asli (angka "1" lebih sempit dari selnya), supaya jarak kiri = kanan di semua ukuran.
         val inkNow = RectF().also { out.computeBounds(it, true) }
         if (!inkNow.isEmpty) out.offset(bw / 2f - inkNow.centerX(), 0f)
@@ -216,8 +210,17 @@ internal object SfVar {
         // Lebar dan jarak tidak pernah dihitung dari tebal di bawah 0: kalau angka disempitkan lalu dibesarkan lagi, batang tetap gemuk.
         val bold = maxOf(weight, 0f)
         var x = 0f
-        val space = TallClockGlyph.GAP + ClockGlassParams.gap
+        val space = TALL_GAP
         val parts = mutableListOf<Path>()
+        // Tebal batang di layar = (44 + extra) * sx; garis mendatar diskalakan sy, jadi dikonversi dulu.
+        val width = chars.sumOf { ch ->
+            when {
+                ch == ':' || ch == '^' -> (TallClockGlyph.COLON + space).toDouble()
+                ch in '0'..'9' -> (TallClockGlyph.CELL + 2f * TallClockGlyph.extra(bold) + space).toDouble()
+                else -> 0.0
+            }
+        }.toFloat() - space
+        val bar = (44f + TallClockGlyph.extra(bold)) * (minOf(TALL_W, 524f) * unit / width) / (capH * vy / design)
         for (ch in chars) {
             val out = Path().apply { fillType = Path.FillType.EVEN_ODD }.also { parts += it }
             if (ch == ':' || ch == '^') {
@@ -226,16 +229,24 @@ internal object SfVar {
                 out.addCircle(cx, design * 0.66f, TallClockGlyph.COLON / 2f, Path.Direction.CW)
                 x += TallClockGlyph.COLON + space
             } else if (ch in '0'..'9') {
-                out.addPath(TallClockGlyph.digit(ch - '0', design, x, bold))
+                out.addPath(TallClockGlyph.digit(ch - '0', design, x, bold, bar))
                 x += TallClockGlyph.CELL + 2f * TallClockGlyph.extra(bold) + space
             }
         }
-        centerColon(parts, chars.indexOfFirst { it == ':' || it == '^' })
-        val total = x - space
+        // Jarak antar tinta (bukan antar sel) dibuat sama: 1-4, 4-titik dua, titik dua-0, 0-5.
+        var edge = 0f
+        for (part in parts) {
+            val ink = RectF().also { part.computeBounds(it, true) }
+            if (ink.isEmpty) continue
+            part.offset(edge - ink.left, 0f)
+            edge += ink.width() + space
+        }
+        val total = x - space // skala tetap dari lebar sel, supaya tebal angka tidak berubah tiap menit
+        val packed = edge - space
         // Jarak lebar: angka dikecilkan secukupnya supaya tidak keluar kotak.
         val sx = minOf(TALL_W, 524f) * unit / total
         val fit = Matrix().apply {
-            setTranslate(-total / 2f, 0f)
+            setTranslate(-packed / 2f, 0f)
             postScale(sx, capH * vy / design)
             postTranslate(bw / 2f, PAD_Y * vy)
         }
@@ -262,19 +273,20 @@ internal object SfVar {
         }
     }
 
-    private fun limits(screenW: Float, maxH: Float): Triple<Float, Float, Float> {
+    private fun limits(screenW: Float, maxH: Float, isTall: Boolean): Triple<Float, Float, Float> {
         val w = screenW * BOX_W / 604f
-        val small = w * H_MIN / BOX_W // batas terkecil jam
-        return Triple(w, small, maxOf(small, minOf(maxH, w * H1 / BOX_W)))
+        val small = w * minHeight(isTall) / BOX_W // batas terkecil jam
+        val tallest = if (isTall) maxOf(small, minOf(maxH, w * H1 / BOX_W)) else small
+        return Triple(w, small, tallest)
     }
 
-    fun boxSize(screenW: Float, maxH: Float, stretchY: Float): Pair<Float, Float> {
-        val (w, small, tall) = limits(screenW, maxH)
+    fun boxSize(screenW: Float, maxH: Float, stretchY: Float, isTall: Boolean): Pair<Float, Float> {
+        val (w, small, tall) = limits(screenW, maxH, isTall)
         return w to small + (tall - small) * ((stretchY - 1f) / PULL).coerceIn(0f, 1f)
     }
 
-    fun stretchFor(screenW: Float, maxH: Float, height: Float): Float {
-        val (_, small, tall) = limits(screenW, maxH)
+    fun stretchFor(screenW: Float, maxH: Float, height: Float, isTall: Boolean): Float {
+        val (_, small, tall) = limits(screenW, maxH, isTall)
         return if (tall <= small) 1f else 1f + PULL * ((height - small) / (tall - small)).coerceIn(0f, 1f)
     }
 }

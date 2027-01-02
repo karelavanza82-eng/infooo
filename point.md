@@ -1358,3 +1358,36 @@ Status: BELUM dikompilasi/dites. File: Hoisly-v223.zip
 - User menyatakan sudah izin ke pembuat Liquid Glass Lock via Instagram: khusus developer, tidak disebarkan.
 - Shader jam asli dipasang di VendorDigitGlass.kt. Nilai blur/vibrancy/surface/sheen tetap perkiraan.
 - PENTING: jangan push ke repo publik atau rilis APK. BELUM dites. File: Hoisly-v230.zip
+
+## Update v236 (Hoisly-v236.zip), 2 Jan 2027
+Permintaan:
+- Jam lockscreen & Notification Center pakai liquid glass yang sama dengan widget jam Home.
+- Takaran transparan/blur sama; bedanya pakai slider kapsul transparan Hoisly.
+- Bug: widget (mis. Sedang) jadi solid saat warna diganti.
+
+Dikerjakan:
+- Fix solid: warna kini hanya mewarnai kaca (kepekatan maks 65%). Jalur cadangan juga tidak solid lagi.
+- Lockscreen & NC: liquid glass aktif lagi (sebelumnya dipaksa Solid di kode), resep sama dengan widget.
+- Slider "Kaca" di panel Font & Color (lockscreen & NC): Transparan - Ringan - Sedang - Blur kuat. Bawaan: Transparan.
+- Nilai slider dipakai bersama lockscreen & NC; warna tetap terpisah seperti sebelumnya.
+- File: ClearGlassClock.kt, LockScreenClock.kt, LockClockFontPanel.kt.
+
+Status / perlu dicek:
+- BELUM dikompilasi/dites di HP. Build lewat GitHub Actions.
+- Kaca butuh Android 13+; di bawahnya jam tetap solid.
+- Cek: widget + warna di tiap tingkat kaca; slider di lockscreen & NC; AOD.
+
+## Update v237 (Hoisly-v237.zip), 2 Jan 2027
+Permintaan: Android 12 langsung solid tanpa pilihan kaca; kaca putih = putih perak (referensi 13:53); preview dengan slider blur & warna.
+- Kaca putih/bawaan jadi perak di lockscreen, NC, widget Home. Transparan: hanya tepi. Perak muncul bertahap sampai penuh di Ringan, terus ke Blur kuat.
+- Warna lain tidak berubah.
+- Android 12 ke bawah: pilihan kaca, bias tepi, dan kepekatan disembunyikan; jam solid.
+- preview_jam_perak.html = simulasi di browser, BUKAN render dari HP.
+- Bawaan lockscreen tetap Transparan (geser slider untuk perak).
+- Belum dikompilasi/dites.
+
+## Update v238 (Hoisly-v238.zip), 2 Jan 2027
+Keluhan: kaca perak jadi seperti abu-abu solid; latar buram harus tetap tembus.
+- Perak tidak lagi menimpa warna: latar buram hanya diterangkan tipis, terang-gelap wallpaper tetap terlihat.
+- File: HoislyGlyphGlass.kt, preview_jam_perak.html (simulasi, bukan dari HP).
+- Belum dikompilasi/dites.

@@ -755,6 +755,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val clockDensity = LocalDensity.current
             val clockFontRes = if (h3 && prefs.clockFont != "custom") R.font.ios_sf_bold else when (prefs.clockFont) {
                 "custom" -> CustomClockFont.res
+                "tall" -> R.font.hoisly_lock_tall
                 "sf" -> R.font.lock_sf_ui
                 "rothe" -> R.font.lock_rothefight
                 "disclaimer" -> R.font.lock_disclaimer
@@ -796,7 +797,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val growing = isVariableClockFont(clockFontRes) && !stacked && !h3
             val morphW = realScreen.first * CLOCK_MORPH_WIDTH
             val smallH = morphW * clockInk.second / clockInk.first
-            val tallH = maxOf(smallH, minOf(clockMaxHpx, morphW * CLOCK_TALL_RATIO))
+            val tallH = if (isTallClockFont(clockFontRes)) maxOf(smallH, minOf(clockMaxHpx, morphW * CLOCK_TALL_RATIO)) else smallH
             val clockScale = 1f // ukuran jam tetap, pengaturan Ukuran dihapus
             val clockSizeFull = if (growing) {
                 val u = ((clockStretch.second - 1f) / CLOCK_PULL_RANGE).coerceIn(0f, 1f)
@@ -1078,6 +1079,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 .onGloballyPositioned { c -> if (liftNow() == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
                             fontRes = when (prefs.clockFont) {
                                 "custom" -> CustomClockFont.res
+                                "tall" -> R.font.hoisly_lock_tall
                                 "sf" -> R.font.lock_sf_ui
                                 "rothe" -> R.font.lock_rothefight
                                 "disclaimer" -> R.font.lock_disclaimer
@@ -1328,7 +1330,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     }) else null,
                     onResizeStart = { snapJob?.cancel(); resizeStartSize = clockSize; dragBase = clockSize },
                     onResize = { dx, dy ->
-                        liveStretch = if (growing && tallH > smallH) {
+                        liveStretch = if (growing) {
+                            // Font pendek tidak bisa ditarik; tinggi font kedua yang tersimpan tidak diubah.
+                            if (tallH <= smallH) 1f to clockStretch.second else
                             // Tinggi kotak mengikuti jari persis; stretch = posisi tarikan antara kecil dan paling panjang.
                             1f to 1f + CLOCK_PULL_RANGE * (((resizeStartSize.second + dy) / clockScale - smallH) / (tallH - smallH)).coerceIn(0f, 1f)
                         } else LockClockLayout.stretchAfterDrag(
@@ -1363,7 +1367,13 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 // The clock editor: "Font & Color" on frosted glass (fonts as "12", thickness, colours, dark / light).
                 LockClockFontColorPanel(
                     font = prefs.clockFont,
-                    onFont = { f -> LockScreenPreferences.update(context) { it.copy(clockFont = f) } },
+                    onFont = { f ->
+                        liveStretch = null
+                        // Font tinggi selalu mulai dari ukuran terpendeknya.
+                        LockScreenPreferences.update(context) {
+                            it.copy(clockFont = f, clockStretchY = if (f == "tall" && it.clockFont != "tall") 1f else it.clockStretchY)
+                        }
+                    },
                     weight = clockWeight,
                     onWeightChange = { liveWeight = it },
                     onWeightDone = {
@@ -1385,7 +1395,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         liveScale = null
                         WidgetColors.set(clockColorId, true, null)
                         WidgetColors.save(context, clockColorId)
-                        LockScreenPreferences.update(context) { it.copy(clockScale = 1f, clockWeight = HOISLY_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = HOISLY_CLOCK_STRETCH_Y, clockGapDp = if (LockPreset.from(it.preset) == LockPreset.IOS_GLASS) HOISLY_CLOCK_GAP_DP else CLOCK_GAP_AUTO) }
+                        LockScreenPreferences.update(context) { it.copy(clockScale = 1f, clockWeight = USER_DEFAULT_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = HOISLY_CLOCK_STRETCH_Y, clockGapDp = if (LockPreset.from(it.preset) == LockPreset.IOS_GLASS) HOISLY_CLOCK_GAP_DP else CLOCK_GAP_AUTO) }
                     },
                     onClose = { WidgetColors.save(context, clockColorId); colorPanelOpen = false },
                     colorId = clockColorId,

@@ -62,7 +62,7 @@ data class NotificationCenterPreferences(
     val shortcutApp2: String = "",
     // --- Clock look of its own (same controls as the Lock Screen edit mode). Seeded from the Lock Screen the first time.
     /** Thickness of the clock digits. -1 = thinnest, 0 = the font as it is, 1 = boldest. */
-    val clockWeight: Float = DEFAULT_CLOCK_WEIGHT,
+    val clockWeight: Float = USER_DEFAULT_CLOCK_WEIGHT,
     val clockStretchX: Float = 1f,
     val clockStretchY: Float = 1f,
     /** The clock passes BEHIND the subject of the Notification Center wallpaper (cut out automatically, like the Lock Screen). */
@@ -175,7 +175,7 @@ data class NotificationCenterPreferences(
         private const val KEY_SHOW_HELLO = "show_hello"
         private const val KEY_SHORTCUT_1 = "shortcut_app_1"
         private const val KEY_SHORTCUT_2 = "shortcut_app_2"
-        private const val KEY_CLOCK_WEIGHT = "clock_weight_v1"
+        private const val KEY_CLOCK_WEIGHT = "clock_weight_v2"
         private const val KEY_STRETCH_X = "clock_stretch_x_v1"
         private const val KEY_STRETCH_Y = "clock_stretch_y_v1"
         private const val KEY_CLOCK_DEPTH = "nc_clock_depth_v2"

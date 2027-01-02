@@ -51,6 +51,6 @@ class LockClockLayoutTest {
         assertEquals(MAX_CLOCK_WEIGHT, n.clockWeight, delta)
         assertEquals(MIN_CLOCK_STRETCH, n.clockStretchX, delta)
         assertEquals(MAX_CLOCK_STRETCH, n.clockStretchY, delta)
-        assertEquals(0f, LockScreenPreferences().clockWeight, delta)
+        assertEquals(USER_DEFAULT_CLOCK_WEIGHT, LockScreenPreferences().clockWeight, delta)
     }
 }

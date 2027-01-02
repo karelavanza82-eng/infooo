@@ -33,7 +33,7 @@ internal fun HoislySolidClock(
     val latestSquash by rememberUpdatedState(squash)
     val squashStep = remember { derivedStateOf { Math.round(latestSquash() * 100f) / 100f } }
     val base = remember(text, typeface, weight, ClockGlassParams.gap) {
-        if (variable) SfVar.outline(context, text, weight, 0f, 0f) else clockOutline(typeface, text, weight, false)
+        if (variable) SfVar.outline(context, text, weight, 0f, 0f, isTallClockFont(fontRes)) else clockOutline(typeface, text, weight, false)
     }
     val barUnits = remember(typeface) { barThickness(typeface) }
 
@@ -41,9 +41,9 @@ internal fun HoislySolidClock(
         modifier
             .drawWithCache {
                 val q = if (variable && stretch) squashStep.value.coerceIn(0f, 1f) else 0f
-                val minH = minOf(size.height, size.width * SfVar.H_MIN / SfVar.BOX_W)
+                val minH = minOf(size.height, size.width * SfVar.minHeight(isTallClockFont(fontRes)) / SfVar.BOX_W)
                 val outline = if (variable && stretch && size.width > 0f && size.height > 0f) {
-                    SfVar.outline(context, text, weight, size.width, size.height - (size.height - minH) * q)
+                    SfVar.outline(context, text, weight, size.width, size.height - (size.height - minH) * q, isTallClockFont(fontRes))
                 } else base
                 val bounds = outline.second
                 if (bounds.width() <= 0f || bounds.height() <= 0f || size.width <= 0f || size.height <= 0f) {

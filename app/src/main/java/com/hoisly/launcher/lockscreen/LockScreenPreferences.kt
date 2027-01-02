@@ -74,7 +74,7 @@ data class LockScreenPreferences(
     /** Draw a faint guide over the swipe zone on Home while the user is adjusting it. */
     val ncShowGuide: Boolean = false,
     /** Edit mode (double tap on the home bar): thickness of the clock digits. -1 = thinnest, 0 = the font as it is, 1 = boldest. */
-    val clockWeight: Float = HOISLY_CLOCK_WEIGHT,
+    val clockWeight: Float = USER_DEFAULT_CLOCK_WEIGHT,
     /** Ukuran jam: 1 = selebar layar, lebih kecil = ada jarak di pinggir. */
     val clockScale: Float = 1f,
     /** Edit mode: finger-resized clock. 1 = the original size; width and height are stretched independently. */
@@ -189,7 +189,7 @@ data class LockScreenPreferences(
         private const val KEY_NC_ZONE_TOP = "nc_zone_top_dp_v1"
         private const val KEY_NC_ZONE_HEIGHT = "nc_zone_height_dp_v1"
         private const val KEY_NC_GUIDE = "nc_show_guide_v1"
-        private const val KEY_CLOCK_WEIGHT = "clock_weight_v1"
+        private const val KEY_CLOCK_WEIGHT = "clock_weight_v2"
         private const val KEY_CLOCK_STRETCH_X = "clock_stretch_x_v1"
         private const val KEY_CLOCK_STRETCH_Y = "clock_stretch_y_v1"
         private const val KEY_CLOCK_DEPTH = "clock_depth_v1"
@@ -237,7 +237,7 @@ data class LockScreenPreferences(
             if (p.getBoolean("v201_look", false)) return
             val edit = p.edit().putBoolean("v201_look", true)
             if (LockPreset.from(p.getString(KEY_PRESET, null) ?: LockPreset.IOS_GLASS.id) == LockPreset.IOS_GLASS) {
-                edit.putFloat(KEY_CLOCK_WEIGHT, HOISLY_CLOCK_WEIGHT)
+                edit.putFloat(KEY_CLOCK_WEIGHT, USER_DEFAULT_CLOCK_WEIGHT)
                     .putFloat(KEY_CLOCK_STRETCH_X, 1f)
                     .putFloat(KEY_CLOCK_STRETCH_Y, HOISLY_CLOCK_STRETCH_Y)
                     .putBoolean(KEY_CLOCK_DEPTH, true)
@@ -411,7 +411,7 @@ data class LockScreenPreferences(
 data class ClockSlot(
     val stretchX: Float = 1f,
     val stretchY: Float = 1f,
-    val weight: Float = 0f,
+    val weight: Float = USER_DEFAULT_CLOCK_WEIGHT,
     val gapDp: Float = CLOCK_GAP_AUTO,
     /** Depth effect of this preset (on / off). */
     val depth: Boolean = false,
@@ -471,6 +471,8 @@ const val MAX_CLOCK_WEIGHT = 1.6f
 const val DEFAULT_CLOCK_WEIGHT = 0.6f
 /** Tebal dan tinggi jam bawaan Hoisly 1. DEFAULT_CLOCK_WEIGHT tetap jadi acuan bentuk angka di SfVar. */
 const val HOISLY_CLOCK_WEIGHT = 0.82f
+/** Tebal bawaan pengguna (pendek dan tinggi): setara 45% di preview HTML, terbaca 30% di slider. */
+const val USER_DEFAULT_CLOCK_WEIGHT = 0.17f
 const val HOISLY_CLOCK_STRETCH_Y = 2.4f
 /** Warna tanggal bawaan. */
 const val HOISLY_DATE_ARGB = 0xFFE3DAD3.toInt()
@@ -492,4 +494,4 @@ const val MAX_NC_ZONE_HEIGHT_DP = 260f
 const val DEFAULT_NC_ZONE_HEIGHT_DP = 70f
 
 /** Font ids the clock editor can save. Anything else falls back to "original". */
-internal val CLOCK_FONT_IDS = setOf("original", "custom")
+internal val CLOCK_FONT_IDS = setOf("original", "tall", "custom")

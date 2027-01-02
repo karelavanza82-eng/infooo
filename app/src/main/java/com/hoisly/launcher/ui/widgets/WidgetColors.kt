@@ -224,7 +224,7 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
             }
 
             // Khusus widget Jam Tebal: tile tipe kaca. Widget lain tidak menampilkannya.
-            if (id in WidgetColors.textOnly) {
+            if (id in WidgetColors.textOnly && android.os.Build.VERSION.SDK_INT >= 33) {
                 val level = ClockWidgetGlass.level(context, id)
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                     com.hoisly.launcher.lockscreen.ClockGlassLevel.entries.forEach { value ->
