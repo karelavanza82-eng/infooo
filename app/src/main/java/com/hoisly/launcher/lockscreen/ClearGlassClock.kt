@@ -172,7 +172,7 @@ internal fun ClearGlassClock(
                     params.lightAngle = light.angle
                     val canvas = drawContext.canvas.nativeCanvas
                     canvas.saveLayer(0f, 0f, size.width, size.height, null)
-                    if (params.style == 2 && (amount > 0.01f || pure)) {
+                    if (params.style == 2) {
                         params.backPass = true
                         glass.draw(this, source, params)
                         params.backPass = false

@@ -59,6 +59,12 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
     private var boundSharp: Bitmap? = null
     private var boundBody: Bitmap? = null
     private var boundClock: Bitmap? = null
+    private val vendor by lazy { android.graphics.RuntimeShader(VENDOR_DIGIT_AGSL) }
+    private val vendorPaint by lazy { android.graphics.Paint().apply { shader = vendor } }
+    private val heightInput = BitmapShader(hm.bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+        filterMode = BitmapShader.FILTER_MODE_LINEAR
+        setLocalMatrix(Matrix().apply { setScale(1f / hm.ds, 1f / hm.ds); preTranslate(-hm.pad.toFloat(), -hm.pad.toFloat()) })
+    }
 
     init {
         val heights = BitmapShader(hm.bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
@@ -114,6 +120,28 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
     private fun drawGlass(scope: DrawScope, source: GlassSource, p: Params): Boolean {
         val sharp = source.sharp?.asAndroidBitmap() ?: return false
         val body = source.body?.asAndroidBitmap() ?: return false
+        // Jam lock screen / NC dengan warna bawaan atau pilihan tipis memakai shader acuan.
+        if (p.style == 2 && p.liquid > 0.5f && p.tintA < 0.99f) {
+            if (p.backPass) return true
+            val plate = blurAt(sharp, source.sharpDownscale, 4f + 22f * p.amount.coerceIn(0f, 1f), scope.density)
+            val k = plate.width.toFloat() / (sharp.width * source.sharpDownscale)
+            val w = scope.size.width
+            val h = scope.size.height
+            vendor.setInputShader("plate", imageShader(plate))
+            vendor.setInputShader("heightMap", heightInput)
+            // Pemotongan bentuk angka dilakukan lapisan mask di ClearGlassClock.
+            vendor.setInputShader("glyphMask", android.graphics.LinearGradient(0f, 0f, 1f, 0f, -1, -1, Shader.TileMode.CLAMP))
+            vendor.setFloatUniform("plateMap", p.origin.x * k, p.origin.y * k, k, k)
+            vendor.setFloatUniform("offset", 0f, 0f)
+            vendor.setFloatUniform("refraction", hm.bevel * (0.8f + p.bias))
+            vendor.setFloatUniform("slopeStep", LiquidClock.SLOPE_STEP * 2.5f)
+            vendor.setFloatUniform("chroma", 0.08f)
+            vendor.setFloatUniform("vibrancy", 1.4f)
+            vendor.setColorUniform("surface", android.graphics.Color.argb(0.22f, p.tintR, p.tintG, p.tintB))
+            vendor.setFloatUniform("sheen", 0f, h * 0.45f, 0.20f)
+            scope.drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, w, h, vendorPaint) }
+            return true
+        }
         if (sharp !== boundSharp) {
             shader.setInputShader("sharpImage", imageShader(sharp))
             boundSharp = sharp
@@ -300,64 +328,50 @@ float spot(float2 uv, float2 at, float2 size) {
 // Isi kaca tanpa garis tepi; dipakai muka angka DAN tebal belakang supaya keduanya menyatu.
 float3 liquidBody(float2 p, float2 q) {
     if (tint.a > 0.99) { return tint.rgb; }   // warna pilihan: penuh, tanpa sinar / gradasi
-    float2 w = origin + p;
-    float3 far = glowImage.eval(q * scaleG).rgb;
-    float3 soft = mix(frosted(q), far, 0.5);
-    // Satu warna untuk seluruh jam (diambil dari tengah kotak), jadi tidak belang.
-    float3 tone = mix(wallHue(origin + float2(spanW, spanH) * 0.5), float3(1.0), 0.68);
+    float3 clearC = sharpImage.eval(q * imageScale).rgb;
+    float3 c = mix(clearC, frosted(q), smoothstep(0.0, 0.6, max(amount, 0.33)));
+    // Vibrancy: warna wallpaper di dalam kaca dibuat lebih hidup.
+    float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
+    c = clamp(mix(float3(grey), c, 1.4), 0.0, 1.0);
     float chroma = max(max(tint.r, tint.g), tint.b) - min(min(tint.r, tint.g), tint.b);
+    float veil = 0.24;
+    float3 tone = float3(1.0);
     if (tint.a > 0.5) {
         tone = tint.rgb;
-        if (chroma > 0.12) {
-            float grey0 = dot(tint.rgb, float3(0.2126, 0.7152, 0.0722));
-            float3 full = clamp(mix(float3(grey0), tint.rgb, 1.35), 0.0, 1.0);
-            tone = mix(mix(full, float3(1.0), 0.45), full, smoothstep(0.05, 0.85, p.y / spanH));
-        }
+        veil = chroma > 0.12 ? 0.45 : 0.24;
     }
-    float lum = dot(glowImage.eval(w * scaleG).rgb, float3(0.2126, 0.7152, 0.0722));
-    float3 body = tone * (0.90 + 0.12 * smoothstep(0.15, 0.80, lum));
-    float3 c = mix(1.0 - (1.0 - soft) * 0.60, body, clamp(amount * 3.0, 0.0, 1.0) * 0.72);
-    float2 uv = p / float2(spanW, spanH);
-    float s = spot(uv, float2(0.10, 0.45), float2(0.06, 0.28));
-    s = max(s, 0.65 * spot(uv, float2(0.36, 0.13), float2(0.11, 0.12)));
-    s = max(s, 0.90 * spot(uv, float2(0.64, 0.24), float2(0.12, 0.20)));
-    s = max(s, 0.50 * spot(uv, float2(0.93, 0.70), float2(0.06, 0.22)));
-    // Titik dua dibuat terang.
-    s = max(s, 0.80 * spot(uv, float2(0.50, 0.34), float2(0.06, 0.05)));
-    s = max(s, 0.75 * spot(uv, float2(0.50, 0.66), float2(0.06, 0.05)));
-    return clamp(mix(c, float3(1.0), 0.92 * s), 0.0, 1.0);
+    return mix(c, tone, veil);
 }
 
+// Bevel bulat: pembiasan di tepi, cahaya dari kiri atas, muka datar tetap bening.
 half4 liquidGlass(float2 p) {
-    float dp = glass.w;
     float h = heightAt(p);
-    float2 diag = float2(0.707, 0.707);
-    if (backPass > 0.5) {
-        // Tebal ke belakang: hanya di lengkungan kanan bawah, warnanya sama dengan angka.
-        float2 s0 = p - diag * (4.0 * dp);
-        float hb = heightAt(s0);
-        if (h >= 0.62 || hb < 0.5) { return half4(0.0); }
-        float al = smoothstep(0.55, 0.98, dot(outward(s0), diag)) * smoothstep(0.50, 0.56, hb);
-        float lip = 1.0 - smoothstep(0.7 * dp, 1.8 * dp, (hb - 0.5) * 2.0 * lens.x);
-        float3 c = mix(liquidBody(p, origin + p) * (tint.a > 0.99 ? 0.68 : 0.93), float3(1.0), 0.30 * lip);
-        return half4(half3(c * al), al);
+    if (backPass > 0.5 || h < 0.01) { return half4(0.0); }
+    float e = clamp(2.0 * (1.0 - h), 0.0, 1.0);
+    float2 inward = -outward(p);
+    float rise = sqrt(max(0.0, 1.0 - e * e));
+    float3 nrm = normalize(float3(-inward * e, rise));
+    float bend = (1.0 - rise) * lens.x * (0.8 + edge.x);
+    float2 q = origin + p + inward * bend;
+    float3 c = liquidBody(p, q);
+    float2 split = inward * bend * 0.08;
+    if (tint.a < 0.5 && amount < 0.01) {
+        c.r = sharpImage.eval((q + split) * imageScale).r;
+        c.b = sharpImage.eval((q - split) * imageScale).b;
     }
-    if (h < 0.01) { return half4(0.0); }
+    float3 L = float3(-0.4467, -0.7444, 0.4963);
+    float3 H = float3(-0.2582, -0.4303, 0.8650);
+    c *= 1.0 + 0.06 * (dot(nrm, L) - L.z);
+    float k = clamp(0.5 + edge.y, 0.0, 1.2);
+    float spec = pow(max(dot(nrm, H), 0.0), 16.0) * 0.45;
+    float fres = e * e * e * 0.40;
+    c += (spec + fres) * k * (1.0 - step(0.99, tint.a));
+    // Garis cahaya tipis di tepi, seperti preset "Klasik" aplikasi acuan.
     float depth = max((h - 0.5) * 2.0 * lens.x, 0.0);
-    float e = 1.0 - clamp(depth / lens.x, 0.0, 1.0);
-    float2 n = outward(p);
-    float2 q = origin + p - n * (lens.y * 10.0 * edge.x * (1.0 - sqrt(max(1.0 - e * e, 0.0))));
-    float pure = step(0.99, tint.a);
-    float3 c = mix(liquidBody(p, q), float3(1.0), 0.14 * e * e * (1.0 - pure));
-    // Warna penuh: sisi kanan bawah sedikit teduh supaya tetap terasa timbul.
-    c *= 1.0 - pure * 0.22 * e * e * max(dot(n, diag), 0.0);
-    // Kilau tepi: arahnya berbeda tiap angka, bukan garis keliling; hilang di bagian yang menyatu dengan tebal.
-    float a = -2.0 + 0.7 * sin(p.x / spanW * 11.0);
-    float facing = dot(n, float2(cos(a), sin(a)));
-    float merged = smoothstep(0.55, 0.98, dot(n, diag));
-    float line = 1.0 - smoothstep(0.7 * dp, 1.9 * dp, depth);
-    float rim = line * (0.14 + 0.80 * smoothstep(0.30, 0.95, facing) + 0.50 * smoothstep(0.60, 1.0, -facing));
-    c = mix(c, float3(1.0), clamp(rim * (1.0 - merged) * min(edge.y, 1.0), 0.0, 1.0));
+    float rim = (1.0 - smoothstep(0.6 * glass.w, 1.4 * glass.w, depth)) * (1.0 - step(0.99, tint.a));
+    c = mix(c, float3(1.0), clamp(rim * (0.15 + 0.5 * edge.y), 0.0, 0.6));
+    float fade = 1.0 - clamp(p.y / max(spanH * 0.45, 1.0), 0.0, 1.0);
+    c = mix(c, float3(1.0), 0.20 * fade * (1.0 - step(0.99, tint.a)));
     return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
 }
 

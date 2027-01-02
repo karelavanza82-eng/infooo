@@ -68,7 +68,7 @@ internal const val LOCK_NC_CLOCK_COLOR_ID = "lock_nc_clock"
 @Composable
 internal fun lockInk(id: String): Color? =
     // "_own": pilihan bawaan (null) di Notification Center juga dihitung, tidak jatuh ke warna lock screen.
-    if (LocalNcColors.current && WidgetColors.owned(ncColorId(id))) WidgetColors.text(ncColorId(id)) else WidgetColors.text(id)
+    if (LocalNcColors.current) WidgetColors.text(ncColorId(id)) else WidgetColors.text(id)
 
 /** Lock-screen elements have no card, only their text / glyphs take a colour. */
 internal fun isLockColorId(id: String) = id.startsWith("lock_")

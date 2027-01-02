@@ -46,6 +46,7 @@ import com.hoisly.launcher.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -123,14 +124,13 @@ internal fun LockClockFontColorPanel(
 ) {
     val context = LocalContext.current
     val white = Color.White
-    // Notification Center yang belum memilih warna masih menampilkan warna lock screen.
-    val stored = if (colorId == com.hoisly.launcher.ui.widgets.LOCK_NC_CLOCK_COLOR_ID && !WidgetColors.owned(colorId)) {
-        WidgetColors.text(LOCK_CLOCK_COLOR_ID)
-    } else WidgetColors.text(colorId)
+    val isNc = colorId == com.hoisly.launcher.ui.widgets.LOCK_NC_CLOCK_COLOR_ID
+    val stored = WidgetColors.text(colorId)
     var drag by remember { mutableFloatStateOf(0f) }
     var editColor by remember { mutableStateOf(false) }
     // Pensil jam membaca wallpaper LOCKSCREEN, bukan Home.
-    val lockWall by rememberLockScreenWallpaper()
+    val ncState by NotificationCenterPreferences.state.collectAsState()
+    val lockWall by if (isNc) rememberNotificationCenterWallpaper(ncState.wallpaperVersion) else rememberLockScreenWallpaper()
     val memory = remember { context.getSharedPreferences("clock_wall", android.content.Context.MODE_PRIVATE) }
     var wallBase by remember { mutableStateOf<Int?>(null) }
     val presets = com.hoisly.launcher.ui.icon.rememberWallpaperPalette(lockWall?.asAndroidBitmap()).map { Color(it) }

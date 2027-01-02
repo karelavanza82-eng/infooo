@@ -99,15 +99,9 @@ data class NotificationCenterPreferences(
     fun applyTo(base: LockScreenPreferences): LockScreenPreferences = base
 
     /** Setelan NC (tarikan, wallpaper) dengan seluruh tampilan diambil dari Lock Screen. */
-    fun mirror(l: LockScreenPreferences): NotificationCenterPreferences = copy(
-        preset = l.preset, clockStyle = l.clockStyle, clockFont = l.clockFont, clockTint = l.clockTint,
-        clockBrightness = l.clockBrightness, clockOffsetY = l.clockOffsetY, showDate = l.showDate,
-        datePattern = l.datePattern, showWidgets = l.showWidgets, showMusic = l.showMusic,
-        showNotifications = l.showNotifications, notificationStyle = l.notificationStyle,
-        showHello = l.showHello, shortcutApp1 = l.shortcutApp1, shortcutApp2 = l.shortcutApp2,
-        clockWeight = l.clockWeight, clockStretchX = l.clockStretchX, clockStretchY = l.clockStretchY,
-        clockLook = l.clockLook, widgetKind = l.lockWidgetKind,
-    )
+    /** Notification Center berdiri sendiri: tidak lagi menyalin setelan lock screen. */
+    @Suppress("UNUSED_PARAMETER")
+    fun mirror(l: LockScreenPreferences): NotificationCenterPreferences = this
 
     /** The pull feel as the gesture code wants it. */
     fun tuning(): NcTuning = NcTuning(

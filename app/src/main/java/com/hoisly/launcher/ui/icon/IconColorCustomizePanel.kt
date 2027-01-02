@@ -6,6 +6,7 @@ import com.hoisly.launcher.ui.glass.glassSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -58,7 +59,8 @@ internal fun IconColorCustomizePanel(
     onReset: (() -> Unit)? = null,
 ) {
     var darkPanel by remember { mutableStateOf(false) }
-    var editTint by remember { mutableStateOf(false) }
+    var openEdge by remember { mutableStateOf(false) }
+    var openColor by remember { mutableStateOf(false) }
     var shade by remember { mutableFloatStateOf(settings.tintTileShade) }
     var glyph by remember { mutableFloatStateOf(settings.tintGlyphLight.toFloat()) }
     var edgeWhite by remember { mutableFloatStateOf(settings.tintEdgeWhite.toFloat()) }
@@ -91,9 +93,8 @@ internal fun IconColorCustomizePanel(
                     onUpdate { it.copy(iconAppearance = if (it.iconAppearance == IconAppearance.Dark) IconAppearance.Default else IconAppearance.Dark, packAuto = false, packTintAmount = 0f) }
                 })
                 if (settings.iconAppearance == IconAppearance.Tinted) {
-                    Icon(Icons.Rounded.Edit, "Atur warna Tinted", tint = ink, modifier = Modifier.align(Alignment.CenterStart).padding(start = 42.dp).size(26.dp).clickable {
-                        editTint = !editTint
-                        if (editTint) scope.launch {
+                    Icon(Icons.Rounded.Edit, "Samakan dengan wallpaper", tint = ink, modifier = Modifier.align(Alignment.CenterStart).padding(start = 42.dp).size(26.dp).clickable {
+                        scope.launch {
                             val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(dominantWallpaperColor(context), it) }
                             hsv[2] = hsv[2].coerceAtLeast(0.2f)
                             setTint(android.graphics.Color.HSVToColor(hsv))
@@ -126,26 +127,42 @@ internal fun IconColorCustomizePanel(
                     setTint(selectedColor())
                 }
             }
-            if (settings.iconAppearance == IconAppearance.Tinted && editTint) {
-                TintSlider("Kotak: gelap - cerah  ${(shade * 100).roundToInt()}%", shade, 0f..1f, { shade = it }) { onUpdate { it.copy(tintTileShade = shade) } }
-                TintSlider("Terang logo  ${glyph.roundToInt()}%", glyph, 0f..100f, { glyph = it }) { onUpdate { it.copy(tintGlyphLight = glyph.roundToInt()) } }
-                TintSlider("Sorot tepi putih  ${edgeWhite.roundToInt()}%", edgeWhite, 0f..100f, { edgeWhite = it }) { onUpdate { it.copy(tintEdgeWhite = edgeWhite.roundToInt()) } }
-                TintSlider("Sorot tepi hitam  ${edgeBlack.roundToInt()}%", edgeBlack, 0f..100f, { edgeBlack = it }) { onUpdate { it.copy(tintEdgeBlack = edgeBlack.roundToInt()) } }
-            }
-            if (settings.iconAppearance == IconAppearance.Tinted && !editTint) {
-                Column(
-                    Modifier.fillMaxWidth().heightIn(max = 250.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(9.dp),
-                ) {
-                    palette.chunked(COLORS_PER_ROW).forEach { line ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            line.forEach { color -> ColorTile(color, settings.iconTintColor == color) { setTint(color) } }
-                            // Baris terakhir tetap sejajar dengan kolom di atasnya.
-                            repeat(COLORS_PER_ROW - line.size) { Spacer(Modifier.size(42.dp)) }
-                        }
+            if (settings.iconAppearance == IconAppearance.Tinted) Column(
+                Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                DropHeader("Atur garis tepi", openEdge) { openEdge = !openEdge }
+                if (openEdge) {
+                    TintSlider("Sorot tepi putih  ${edgeWhite.roundToInt()}%", edgeWhite, 0f..100f, { edgeWhite = it }) { onUpdate { it.copy(tintEdgeWhite = edgeWhite.roundToInt()) } }
+                    TintSlider("Sorot tepi hitam  ${edgeBlack.roundToInt()}%", edgeBlack, 0f..100f, { edgeBlack = it }) { onUpdate { it.copy(tintEdgeBlack = edgeBlack.roundToInt()) } }
+                }
+                DropHeader("Atur warna", openColor) { openColor = !openColor }
+                if (openColor) {
+                    // Ringkas: satu baris yang digeser ke samping.
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        palette.forEach { color -> ColorTile(color, settings.iconTintColor == color) { setTint(color) } }
                     }
+                    TintSlider("Kotak: gelap - cerah  ${(shade * 100).roundToInt()}%", shade, 0f..1f, { shade = it }) { onUpdate { it.copy(tintTileShade = shade) } }
+                    TintSlider("Terang logo  ${glyph.roundToInt()}%", glyph, 0f..100f, { glyph = it }) { onUpdate { it.copy(tintGlyphLight = glyph.roundToInt()) } }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DropHeader(title: String, open: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.14f))
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, Modifier.weight(1f), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Canvas(Modifier.size(12.dp, 7.dp)) {
+            val tip = if (open) 0f else size.height
+            val end = size.height - tip
+            drawLine(Color.White, Offset(0f, end), Offset(size.width / 2, tip), 2.dp.toPx())
+            drawLine(Color.White, Offset(size.width / 2, tip), Offset(size.width, end), 2.dp.toPx())
         }
     }
 }
@@ -158,8 +175,6 @@ private fun TintSlider(label: String, value: Float, range: ClosedFloatingPointRa
             color = Color.White.copy(alpha = 0.9f), trackColor = Color.White.copy(alpha = 0.25f))
     }
 }
-
-private const val COLORS_PER_ROW = 5
 
 /** Versi kecil dari tombol contoh cuaca, diisi satu warna. */
 @Composable

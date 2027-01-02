@@ -1377,7 +1377,7 @@ private fun NotificationCenterContent(
                 },
                 onResizeEnd = {
                     val st = liveStretch
-                    if (st != null) LockScreenPreferences.update(context) { it.copy(clockStretchX = st.first, clockStretchY = st.second) }
+                    if (st != null) NotificationCenterPreferences.update(context) { it.copy(clockStretchX = st.first, clockStretchY = st.second) }
                 },
                 onDone = { state.editing = false },
                 onWallpaper = { changeWallpaper(it) },
@@ -1388,15 +1388,15 @@ private fun NotificationCenterContent(
                 val ncClockColorId = ncColorId(LOCK_CLOCK_COLOR_ID)
                 LockClockFontColorPanel(
                     font = "original",
-                    onFont = { f -> LockScreenPreferences.update(context) { it.copy(clockFont = f) } },
+                    onFont = { f -> NotificationCenterPreferences.update(context) { it.copy(clockFont = f) } },
                     weight = liveWeight ?: ncLook.clockWeight,
                     onWeightChange = { liveWeight = it },
                     onWeightDone = {
                         val w = liveWeight
-                        if (w != null) LockScreenPreferences.update(context) { it.copy(clockWeight = w) }
+                        if (w != null) NotificationCenterPreferences.update(context) { it.copy(clockWeight = w) }
                     },
                     look = ncLook.clockLook,
-                    onLook = { l -> LockScreenPreferences.update(context) { it.copy(clockLook = l) } },
+                    onLook = { l -> NotificationCenterPreferences.update(context) { it.copy(clockLook = l) } },
                     gap = 0f,
                     onGapChange = {},
                     onGapDone = {},
@@ -1405,7 +1405,7 @@ private fun NotificationCenterContent(
                         liveWeight = null
                         WidgetColors.set(ncClockColorId, true, null)
                         WidgetColors.save(context, ncClockColorId)
-                        LockScreenPreferences.update(context) { it.copy(clockWeight = HOISLY_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = HOISLY_CLOCK_STRETCH_Y) }
+                        NotificationCenterPreferences.update(context) { it.copy(clockWeight = HOISLY_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = HOISLY_CLOCK_STRETCH_Y) }
                     },
                     onClose = { WidgetColors.save(context, ncClockColorId); panel = null },
                     colorId = ncClockColorId,
@@ -1421,12 +1421,12 @@ private fun NotificationCenterContent(
                             LockClockPanelExtras(
                                 ink = ink,
                                 look = ncLook.clockLook,
-                                onLook = { l -> LockScreenPreferences.update(context) { it.copy(clockLook = l) } },
+                                onLook = { l -> NotificationCenterPreferences.update(context) { it.copy(clockLook = l) } },
                                 weight = liveWeight ?: ncLook.clockWeight,
                                 onWeightChange = { liveWeight = it },
                                 onWeightDone = {
                                     val w = liveWeight
-                                    if (w != null) LockScreenPreferences.update(context) { it.copy(clockWeight = w) }
+                                    if (w != null) NotificationCenterPreferences.update(context) { it.copy(clockWeight = w) }
                                 },
                                 onReset = {
                                     liveStretch = null
@@ -1434,7 +1434,7 @@ private fun NotificationCenterContent(
                                     val id = ncColorId(LOCK_CLOCK_COLOR_ID)
                                     WidgetColors.set(id, true, null)
                                     WidgetColors.save(context, id)
-                                    LockScreenPreferences.update(context) { it.copy(clockWeight = HOISLY_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = HOISLY_CLOCK_STRETCH_Y) }
+                                    NotificationCenterPreferences.update(context) { it.copy(clockWeight = HOISLY_CLOCK_WEIGHT, clockStretchX = 1f, clockStretchY = HOISLY_CLOCK_STRETCH_Y) }
                                 },
                             )
                         })

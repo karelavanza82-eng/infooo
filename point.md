@@ -1307,3 +1307,54 @@ Keluhan: efek tepi kadang ada, kadang tidak.
 - Preset Home + ekspor tema: layout, kustomisasi, efek kaca, dan latar Control Center ikut.
 - Tidak ikut: status bar, Dynamic Island, PIN, pengaturan Hoisly (kunci layout, aplikasi tersembunyi, menu, App Library, mode performa, orientasi dll), saklar dan gestur CC/Recents.
 - File: Hoisly-v222.zip. BELUM dikompilasi/dites di HP. Preset lama tidak perlu dihapus; ekspor tema harus diekspor ulang.
+
+## v223 (2 Jan 2027)
+Permintaan:
+- Notification Center (NC) dan lockscreen dipisah, termasuk warna jam.
+- Pensil di panel ikon hanya menyamakan warna dengan wallpaper.
+- Di Tinted ada menu lipat "Atur garis tepi" dan "Atur warna" (global dan per app).
+- Palet warna diringkas, kapsul slider transparan.
+- Angka Liquid Glass supaya mirip foto referensi.
+Dikerjakan:
+- NC tidak lagi menyalin setelan lockscreen (warna, font, ketebalan, dll). Tampilan NC bisa berubah sekali setelah update, atur ulang.
+- Menu lipat, pensil, dan kapsul slider transparan selesai.
+Belum:
+- Setelan kaca jam (Transparan/Pembiasan/Tepi) masih dipakai bersama lockscreen dan NC.
+Saran angka jam kaca (belum diuji di HP): warna putih, Glass, slider Transparan-Blur 5%, Pembiasan 70%, Tepi putih 65%, Tepi hitam 20%.
+Status: BELUM dikompilasi/dites. File: Hoisly-v223.zip
+
+## v224 (2 Jan 2027)
+- Keluhan: jam kaca kurang premium; mau lebih bening, timbul, tegas seperti referensi.
+- Penyebab dari kode: pilihan warna putih membuat isi susu (alpha 0.80), plus bercak sinar putih. Saran "warna putih" sebelumnya keliru.
+- Diubah (HoislyGlyphGlass.kt, ClearGlassClock.kt): isi bening, pembiasan tajam, tepi terang + garis gelap dalam, bayangan depan.
+- Status: BELUM dikompilasi/dites. File: Hoisly-v224.zip
+- Preview simulasi before/after v224 dibuat (preview-jam-v224.png). Hasil: jauh lebih bening, tapi isi angka mungkin terlalu tipis; menunggu pendapat user.
+
+## v225 (2 Jan 2027)
+- Keluhan: ada garis tepi hitam. Dihapus garis gelap dan teduh tepi; bayangan dihaluskan. BELUM dites. File: Hoisly-v225.zip
+
+## v226 (2 Jan 2027)
+- Keluhan: putih masih seperti outline, maunya pantulan cahaya. Garis tepi diganti pantulan lembut. BELUM dites. File: Hoisly-v226.zip
+- v226 dinilai masih TIDAK sama dengan referensi. Menunggu user memilih satu foto acuan (11.03 bening / 9:41 gelap / 13:53 putih padat) sebelum kode diubah lagi.
+
+## v227 (2 Jan 2027)
+- User kirim decompile Liquid Glass Lock 2.6.6: jam pakai res/raw/liquid_digit_glass.agsl (AGSL sendiri: bevel bulat, refraksi tepi, chroma, specular kiri atas, fresnel; tanpa selimut putih).
+- Teknik ditulis ulang di HoislyGlyphGlass.kt (file mereka tidak disalin). BELUM dites. File: Hoisly-v227.zip
+
+## v228 (2 Jan 2027)
+- User kirim screenshot aplikasi acuan (preset Klasik): isi jam buram + putih tipis, garis tepi halus. Ditambahkan ke Hoisly (angka perkiraan mata). BELUM dites. File: Hoisly-v228.zip
+
+## Hasil gali dex Liquid Glass Lock 2.6.6 (2 Jan 2027)
+- 10 shader di classes*.dex. Jam = shader di dex (bukan hanya res/raw): plate (wallpaper diproses) -> vibrancy (saturasi) -> bevel bulat (refraksi + chroma) -> cahaya (shade 0.06, specular 0.45 pangkat 16, fresnel 0.40) -> surface (lapisan warna) -> sheen (gradasi putih dari atas) -> glyphMask.
+- Panel/tombol: shader refractionHeight/refractionAmount/depthEffect, cocok dengan pola library Kyant Backdrop (Apache-2.0).
+- Nilai blur/vibrancy/surface/sheen ada di bytecode, belum terbaca.
+- Belum diterapkan di v228: vibrancy dan sheen. Kode tidak diubah di langkah ini.
+
+## v229 (2 Jan 2027)
+- User minta kode aplikasi acuan dimasukkan. Tidak disalin mentah (milik pembuat lain); lapisan vibrancy (1.4) dan sheen (0.20, 45% atas) ditulis sendiri. Angka perkiraan. BELUM dites. File: Hoisly-v229.zip
+- Preview v229 dibuat (preview-jam-v229.png), simulasi.
+
+## v230 (2 Jan 2027)
+- User menyatakan sudah izin ke pembuat Liquid Glass Lock via Instagram: khusus developer, tidak disebarkan.
+- Shader jam asli dipasang di VendorDigitGlass.kt. Nilai blur/vibrancy/surface/sheen tetap perkiraan.
+- PENTING: jangan push ke repo publik atau rilis APK. BELUM dites. File: Hoisly-v230.zip

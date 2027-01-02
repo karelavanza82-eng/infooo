@@ -296,24 +296,17 @@ fun AuroraSlider(
                 }
                 .then(if (enabled) anim.modifier else Modifier)
                 .drawBackdrop(
-                    backdrop = rememberCombinedBackdrop(
-                        backdrop,
-                        rememberBackdrop(trackBackdrop) { draw ->
-                            val p = anim.pressProgress
-                            scale(lerp(2f / 3f, 1f, p), lerp(0f, 1f, p)) { draw() }
-                        },
-                    ),
+                    backdrop = rememberBackdrop(trackBackdrop) { draw -> draw() },
                     shape = { Capsule },
                     effects = {
                         val p = anim.pressProgress
-                        blur(8.dp.toPx() * (1f - p))
-                        lens(10.dp.toPx() * p, 14.dp.toPx() * p, chromaticAberration = true)
+                        lens(6.dp.toPx() + 4.dp.toPx() * p, 8.dp.toPx() + 6.dp.toPx() * p, chromaticAberration = true)
                     },
                     highlight = {
                         Highlight.Ambient.copy(
                             width = Highlight.Ambient.width / 1.5f,
                             blurRadius = Highlight.Ambient.blurRadius / 1.5f,
-                            alpha = anim.pressProgress,
+                            alpha = 1f,
                         )
                     },
                     shadow = { Shadow(radius = 6.dp, color = Color.Black.copy(alpha = 0.15f)) },
@@ -325,7 +318,7 @@ fun AuroraSlider(
                         scaleX /= 1f - (v * 0.75f).fastCoerceIn(-0.2f, 0.2f)
                         scaleY *= 1f - (v * 0.25f).fastCoerceIn(-0.2f, 0.2f)
                     },
-                    onDrawSurface = { drawRect(Color.White.copy(alpha = 1f - anim.pressProgress)) },
+                    onDrawSurface = { drawRect(Color.White.copy(alpha = 0.16f * (1f - anim.pressProgress))) },
                 )
                 .size(38.dp, 24.dp),
         )
