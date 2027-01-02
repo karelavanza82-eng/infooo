@@ -247,6 +247,7 @@ data class LockScreenPreferences(
             listOf("_text", "_text_base", "_text_shade").forEach {
                 colors.remove("lock_clock$it").remove("lock_date$it")
             }
+            colors.remove("lock_nc_clock_text").remove("lock_nc_clock_own")
             colors.putInt("lock_date_text", HOISLY_DATE_ARGB).apply()
             com.hoisly.launcher.ui.widgets.WidgetColors.reload(app)
         }

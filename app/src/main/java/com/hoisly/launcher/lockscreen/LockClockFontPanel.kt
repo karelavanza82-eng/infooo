@@ -123,7 +123,10 @@ internal fun LockClockFontColorPanel(
 ) {
     val context = LocalContext.current
     val white = Color.White
-    val stored = WidgetColors.text(colorId)
+    // Notification Center yang belum memilih warna masih menampilkan warna lock screen.
+    val stored = if (colorId == com.hoisly.launcher.ui.widgets.LOCK_NC_CLOCK_COLOR_ID && !WidgetColors.owned(colorId)) {
+        WidgetColors.text(LOCK_CLOCK_COLOR_ID)
+    } else WidgetColors.text(colorId)
     var drag by remember { mutableFloatStateOf(0f) }
     var editColor by remember { mutableStateOf(false) }
     // Pensil jam membaca wallpaper LOCKSCREEN, bukan Home.

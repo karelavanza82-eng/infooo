@@ -59,12 +59,16 @@ internal const val LOCK_H3_WIDGET_COLOR_ID = "lock_h3_widget"
 internal val LocalNcColors = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** Warna Notification Center = warna Lock Screen (yang terpisah hanya Depth Effect). */
-internal fun ncColorId(id: String) = id
+internal fun ncColorId(id: String) = if (id == LOCK_CLOCK_COLOR_ID) LOCK_NC_CLOCK_COLOR_ID else id
+
+/** Warna jam Notification Center: mengikuti lock screen sampai dipilih sendiri di sana. */
+internal const val LOCK_NC_CLOCK_COLOR_ID = "lock_nc_clock"
 
 /** Picked colour of a lock element; in the Notification Center its own one first, else the lock screen's. */
 @Composable
 internal fun lockInk(id: String): Color? =
-    if (LocalNcColors.current) WidgetColors.text(ncColorId(id)) ?: WidgetColors.text(id) else WidgetColors.text(id)
+    // "_own": pilihan bawaan (null) di Notification Center juga dihitung, tidak jatuh ke warna lock screen.
+    if (LocalNcColors.current && WidgetColors.owned(ncColorId(id))) WidgetColors.text(ncColorId(id)) else WidgetColors.text(id)
 
 /** Lock-screen elements have no card, only their text / glyphs take a colour. */
 internal fun isLockColorId(id: String) = id.startsWith("lock_")
@@ -99,7 +103,18 @@ internal object WidgetColors {
     fun card(id: String): Color? = values["${id}_card"]?.let { Color(it) }
     fun text(id: String): Color? = values["${id}_text"]?.let { Color(it) }
 
+    fun owned(id: String): Boolean = values["${id}_own"] == 1
+
+    /** Reset preset: warna Notification Center kembali mengikuti lock screen. */
+    fun followLock(context: Context) {
+        val id = LOCK_NC_CLOCK_COLOR_ID
+        set(id, true, null)
+        values.remove("${id}_own")
+        save(context, id)
+    }
+
     fun set(id: String, textTarget: Boolean, color: Color?) {
+        if (id == LOCK_NC_CLOCK_COLOR_ID) values["${id}_own"] = 1
         val key = id + if (textTarget) "_text" else "_card"
         if (color == null) values.remove(key) else values[key] = color.toArgb()
         values.remove(key + "_base")
@@ -132,7 +147,7 @@ internal object WidgetColors {
     /** Writes the widget's colours to disk (called when a finger lifts, not on every move). */
     fun save(context: Context, id: String) {
         prefs(context).edit().apply {
-            listOf("_card", "_text", "_card_base", "_text_base", "_card_shade", "_text_shade", "_white", "_black").map { id + it }.forEach { key -> values[key]?.let { putInt(key, it) } ?: remove(key) }
+            listOf("_card", "_text", "_card_base", "_text_base", "_card_shade", "_text_shade", "_white", "_black", "_own").map { id + it }.forEach { key -> values[key]?.let { putInt(key, it) } ?: remove(key) }
         }.apply()
     }
 }

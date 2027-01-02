@@ -27,7 +27,7 @@ import java.io.File
  */
 internal object PresetExtras {
     private val PREFS = listOf(
-        "widget_colors", "hoisly_lockscreen", "hoisly_notification_center", "status_bar_prefs",
+        "widget_colors", "app_tiles", "hoisly_lockscreen", "hoisly_notification_center", "status_bar_prefs",
         "hoisly_control_center", "tiles_ios", "cc_custom", "bold_clock_widget", "digital_clock_widget",
         "hoisly_iscreen_widgets", "hoisly_custom_badges",
         "hoisly_label_color", // warna teks Hoisly (otomatis / putih / hitam)
@@ -116,6 +116,7 @@ internal object PresetExtras {
         }
         LabelColor.load(context)
         WidgetColors.reload(context)
+        com.hoisly.launcher.ui.icon.AppTiles.reload(context)
         LockScreenPreferences.reload(context)
         LockWidgetSlotsPrefs.reload(context)
         LockShortcutEdit.load(context)

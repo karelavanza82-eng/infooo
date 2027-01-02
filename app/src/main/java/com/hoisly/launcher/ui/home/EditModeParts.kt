@@ -166,9 +166,9 @@ private fun EditMenu(
     }
     LockGlassStyle {
         LiquidMorphPanel(
-            ms = clock.value, closing = false, originX = 0f, originY = 0f, radius = Tokens.MenuRadius,
-            surface = { r ->
-                val shape = ContinuousRoundedShape(r)
+            ms = { clock.value }, closing = false, originX = 0f, originY = 0f,
+            surface = {
+                val shape = ContinuousRoundedShape(Tokens.MenuRadius)
                 Box(Modifier.clip(shape).glass(shape, tint = Color.White.copy(alpha = 0.14f), profile = GlassProfile.Panel))
             },
             modifier = Modifier.padding(10.dp),

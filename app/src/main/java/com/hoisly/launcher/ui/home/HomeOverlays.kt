@@ -172,6 +172,23 @@ internal fun HomeOverlays(
         onClose = vm::closeWidgetManager,
     )
 
+    var tileApp by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.hoisly.launcher.data.AppInfo?>(null) }
+    tileApp?.let { app ->
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val global = LocalSettingsState.current
+        com.hoisly.launcher.ui.icon.IconColorCustomizePanel(
+            settings = com.hoisly.launcher.ui.icon.AppTiles.settingsFor(app.key, global),
+            onUpdate = { change ->
+                val tiles = com.hoisly.launcher.ui.icon.AppTiles
+                tiles.set(context, app.key, change(tiles.settingsFor(app.key, global)))
+            },
+            onDismiss = { tileApp = null },
+            sample = app,
+            appTitle = app.label,
+            onReset = { com.hoisly.launcher.ui.icon.AppTiles.reset(context, app.key); tileApp = null },
+        )
+    }
+
     ContextMenuOverlay(
         target = menu,
         dockIsFull = vm.dockIsFull(),
@@ -187,6 +204,7 @@ internal fun HomeOverlays(
         widgetActions = widgetMenu,
         actions = actions,
         onEditIconPack = { vm.iconPackEdit.value = it },
+        onTileColor = { tileApp = it },
     )
 
     iconPackEdit?.let { app ->

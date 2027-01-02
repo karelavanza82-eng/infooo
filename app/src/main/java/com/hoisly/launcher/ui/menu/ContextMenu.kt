@@ -132,6 +132,7 @@ fun ContextMenuOverlay(
     widgetActions: WidgetMenuActions,
     actions: LauncherActions,
     onEditIconPack: (AppInfo) -> Unit = {},
+    onTileColor: (AppInfo) -> Unit = {},
 ) {
     // Keep showing the last target while the close animation runs.
     val lastTarget = remember { mutableStateOf<MenuTarget?>(null) }
@@ -158,7 +159,7 @@ fun ContextMenuOverlay(
     val entries = if (widget != null) {
         widgetEntries(widget, settings.hiddenMenuActions, settings.layoutLocked, onEditHome, widgetActions)
     } else {
-        buildEntries(current, settings, dockIsFull, onDismiss, onToggleDock, onHide, onEditHome, onRenameFolder, onEditFolderSize, onAddToHome, library, actions, onEditIconPack)
+        buildEntries(current, settings, dockIsFull, onDismiss, onToggleDock, onHide, onEditHome, onRenameFolder, onEditFolderSize, onAddToHome, library, actions, onEditIconPack, onTileColor)
     }
 
     BoxWithConstraints(
@@ -213,7 +214,7 @@ fun ContextMenuOverlay(
                             }
                         }
                     },
-                    ms = morph.value,
+                    ms = { morph.value },
                     closing = target == null,
                     originX = if (alignRight) 1f else 0f,
                     originY = if (above) 1f else 0f,
@@ -241,7 +242,7 @@ internal fun MenuCard(
     repository: AppRepository?,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
-    ms: Float = MORPH_OPEN_MS.toFloat(),
+    ms: () -> Float = { MORPH_OPEN_MS.toFloat() },
     closing: Boolean = false,
     originX: Float = 0f,
     originY: Float = 0f,
@@ -251,9 +252,9 @@ internal fun MenuCard(
     // Same liquid glass as the lock-screen tiles (blurred wallpaper + depth lens). The open/close animation is unchanged.
     LockGlassStyle {
         LiquidMorphPanel(
-            ms = ms, closing = closing, originX = originX, originY = originY, radius = Tokens.MenuRadius,
-            surface = { r ->
-                val glassShape = ContinuousRoundedShape(r)
+            ms = ms, closing = closing, originX = originX, originY = originY,
+            surface = {
+                val glassShape = ContinuousRoundedShape(Tokens.MenuRadius)
                 Box(Modifier.clip(glassShape).glass(glassShape, tint = Color.White.copy(alpha = 0.14f), profile = GlassProfile.Panel))
             },
             modifier = modifier,

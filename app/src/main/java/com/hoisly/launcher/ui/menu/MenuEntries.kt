@@ -79,6 +79,7 @@ internal fun buildEntries(
     library: LibraryMenuActions,
     actions: LauncherActions,
     onEditIconPack: (AppInfo) -> Unit = {},
+    onTileColor: (AppInfo) -> Unit = {},
 ): List<MenuItem> {
     val entry = target.entry
     val folder = entry as? FolderEntry
@@ -157,6 +158,7 @@ internal fun buildEntries(
     )
     val removeAt = menuItems.indexOfFirst { it.destructive }.let { if (it < 0) menuItems.size else it }
     val withEdit = menuItems.toMutableList().apply { add(removeAt, editIconPack) }
+    withEdit.add(removeAt, MenuItem(label = "Warna tile", icon = MenuIcon.Vector(Icons.Outlined.Edit), onClick = { onDismiss(); onTileColor(app) }))
     // Muncul hanya saat aplikasi ini sedang punya badge.
     val badgeShown = (com.hoisly.launcher.ui.icon.LocalBadges.current?.counts?.value?.get(app.badgeKey) ?: 0L) > 0L
     val resetBadge = if (!badgeShown) emptyList() else listOf(

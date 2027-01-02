@@ -53,6 +53,9 @@ internal fun IconColorCustomizePanel(
     onDismiss: () -> Unit,
     /** Aplikasi contoh di tombol (WhatsApp). */
     sample: com.hoisly.launcher.data.AppInfo? = null,
+    /** Diisi saat mengatur satu aplikasi: judulnya nama aplikasi, dan ada tombol "Ikuti semua". */
+    appTitle: String? = null,
+    onReset: (() -> Unit)? = null,
 ) {
     var darkPanel by remember { mutableStateOf(false) }
     var editTint by remember { mutableStateOf(false) }
@@ -97,9 +100,11 @@ internal fun IconColorCustomizePanel(
                         }
                     })
                 }
-                Text("Customize", color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(appTitle ?: "Customize", maxLines = 1, modifier = Modifier.padding(horizontal = 72.dp), color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 // Kotak kecil = nama tampil, kotak besar = nama disembunyikan (seperti iOS).
-                Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (onReset != null) Text("Ikuti semua", color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.align(Alignment.CenterEnd).clickable(onClick = onReset))
+                else Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     listOf(true to 14.dp, false to 24.dp).forEach { (show, side) ->
                         val on = settings.showLabels == show
                         Box(Modifier.size(side).clip(iosCorner(side / 3)).background(if (on) Color.White else Color.Transparent)

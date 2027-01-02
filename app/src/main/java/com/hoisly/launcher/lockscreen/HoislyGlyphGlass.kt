@@ -299,6 +299,7 @@ float spot(float2 uv, float2 at, float2 size) {
 
 // Isi kaca tanpa garis tepi; dipakai muka angka DAN tebal belakang supaya keduanya menyatu.
 float3 liquidBody(float2 p, float2 q) {
+    if (tint.a > 0.99) { return tint.rgb; }   // warna pilihan: penuh, tanpa sinar / gradasi
     float2 w = origin + p;
     float3 far = glowImage.eval(q * scaleG).rgb;
     float3 soft = mix(frosted(q), far, 0.5);
@@ -338,7 +339,7 @@ half4 liquidGlass(float2 p) {
         if (h >= 0.62 || hb < 0.5) { return half4(0.0); }
         float al = smoothstep(0.55, 0.98, dot(outward(s0), diag)) * smoothstep(0.50, 0.56, hb);
         float lip = 1.0 - smoothstep(0.7 * dp, 1.8 * dp, (hb - 0.5) * 2.0 * lens.x);
-        float3 c = mix(liquidBody(p, origin + p) * 0.93, float3(1.0), 0.30 * lip);
+        float3 c = mix(liquidBody(p, origin + p) * (tint.a > 0.99 ? 0.68 : 0.93), float3(1.0), 0.30 * lip);
         return half4(half3(c * al), al);
     }
     if (h < 0.01) { return half4(0.0); }
@@ -346,7 +347,10 @@ half4 liquidGlass(float2 p) {
     float e = 1.0 - clamp(depth / lens.x, 0.0, 1.0);
     float2 n = outward(p);
     float2 q = origin + p - n * (lens.y * 10.0 * edge.x * (1.0 - sqrt(max(1.0 - e * e, 0.0))));
-    float3 c = mix(liquidBody(p, q), float3(1.0), 0.14 * e * e);
+    float pure = step(0.99, tint.a);
+    float3 c = mix(liquidBody(p, q), float3(1.0), 0.14 * e * e * (1.0 - pure));
+    // Warna penuh: sisi kanan bawah sedikit teduh supaya tetap terasa timbul.
+    c *= 1.0 - pure * 0.22 * e * e * max(dot(n, diag), 0.0);
     // Kilau tepi: arahnya berbeda tiap angka, bukan garis keliling; hilang di bagian yang menyatu dengan tebal.
     float a = -2.0 + 0.7 * sin(p.x / spanW * 11.0);
     float facing = dot(n, float2(cos(a), sin(a)));

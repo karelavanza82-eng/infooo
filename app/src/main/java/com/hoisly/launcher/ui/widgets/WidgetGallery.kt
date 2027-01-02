@@ -94,7 +94,7 @@ private val Featured = listOf(
     WidgetKind.DigitalClock to WidgetSize.Small,
     WidgetKind.Agenda to WidgetSize.Small,
     WidgetKind.Music to WidgetSize.Small,
-    WidgetKind.BoldClock to WidgetSize.Small,
+    WidgetKind.BoldClock to WidgetSize.Medium,
     WidgetKind.Clock to WidgetSize.Small,
     WidgetKind.Calendar to WidgetSize.Small,
     WidgetKind.Weather to WidgetSize.Small,
@@ -276,7 +276,9 @@ private fun KindDetail(kind: WidgetKind, onAdd: (WidgetSize, WidgetVisualStyle, 
     GalleryDetail(
         icon = { KindIcon(kind, 40.dp) },
         name = stringResource(kind.titleRes),
-        title = stringResource(variantTitleRes(kind, size, variant)),
+        title = if (kind == WidgetKind.BoldClock) {
+            when (size) { WidgetSize.Medium -> "Kecil"; WidgetSize.Big -> "Sedang"; else -> "Besar" }
+        } else stringResource(variantTitleRes(kind, size, variant)),
         description = stringResource(descriptionResFor(kind, variant)),
         pager = pager,
         onAdd = { onAdd(size, visualStyle, variant) },

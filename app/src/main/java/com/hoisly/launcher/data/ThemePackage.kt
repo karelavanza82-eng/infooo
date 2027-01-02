@@ -32,7 +32,7 @@ object ThemePackage {
     private const val MAX_BYTES = 600L * 1024 * 1024
 
     private val PREFS = listOf(
-        "widget_colors", "hoisly_lockscreen", "bold_clock_widget", "digital_clock_widget",
+        "widget_colors", "app_tiles", "hoisly_lockscreen", "bold_clock_widget", "digital_clock_widget",
         "hoisly_iscreen_widgets", "hoisly_label_color", "hoisly_clock_geometry", "hoisly_clock_glass_v6",
         "hoisly_notification_center",
         "hoisly1_widget_slots", "hoisly_widgets", "lock_shortcut_edit", "lock3d",

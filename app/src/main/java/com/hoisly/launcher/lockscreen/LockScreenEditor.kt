@@ -507,8 +507,8 @@ internal fun LockDepthTile(enabled: Boolean, busy: Boolean, failed: Boolean, err
         )
     }
     com.hoisly.launcher.ui.glass.LiquidMorphPanel(
-        ms = clock.value, closing = false, originX = 0.5f, originY = 0.5f, radius = 24.dp,
-        surface = { r -> androidx.compose.foundation.layout.Box(Modifier.lockTile(RoundedCornerShape(r))) },
+        ms = { clock.value }, closing = false, originX = 0.5f, originY = 0.5f,
+        surface = { androidx.compose.foundation.layout.Box(Modifier.lockTile(RoundedCornerShape(24.dp))) },
         modifier = modifier,
     ) {
             Row(

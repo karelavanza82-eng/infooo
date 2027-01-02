@@ -137,6 +137,7 @@ internal object LockThemes {
             WidgetColors.set(it, true, if (it == LOCK_DATE_COLOR_ID) Color(HOISLY_DATE_ARGB) else null)
             WidgetColors.save(c, it)
         }
+        WidgetColors.followLock(c)
         // Preset baru = dari nol: semua setelan tampilan bawaan, hanya saklar kunci & area Notification Center dipertahankan.
         LockScreenPreferences.update(c) {
             LockScreenPreferences().copy(enabled = it.enabled, aodEnabled = it.aodEnabled, ncEnabled = it.ncEnabled,

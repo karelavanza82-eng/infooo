@@ -121,6 +121,7 @@ class IconLoader(
 
     init {
         LabelColor.load(activity)
+        AppTiles.load(activity)
         val wallpapers = WallpaperManager.getInstance(activity)
         activity.lifecycleScope.launch {
             settings.state.collect { state ->
@@ -175,7 +176,7 @@ class IconLoader(
      * bitmap, so callers can use it as an effect key to reload.
      */
     fun cacheKey(app: AppInfo, sizePx: Int): String? {
-        val spec = spec ?: return null
+        val spec = specFor(app) ?: return null
         return keyFor(app, sizePx, spec, iconPack)
     }
 
@@ -190,7 +191,14 @@ class IconLoader(
 
     /** Like [load] for an explicit [pack], without selecting it: the icon pack picker previews with it. */
     suspend fun loadForPack(app: AppInfo, sizePx: Int, pack: String?): ImageBitmap? =
-        spec?.let { loadWith(app, sizePx, pack, it) }
+        specFor(app)?.let { loadWith(app, sizePx, pack, it) }
+
+    /** Spec satu aplikasi: miliknya sendiri bila diatur lewat "Warna tile", selain itu spec semua aplikasi. */
+    private fun specFor(app: AppInfo): IconSpec? {
+        val global = spec ?: return null
+        if (!AppTiles.has(app.key)) return global
+        return AppTiles.settingsFor(app.key, prefs).iconSpec(baseSizePx, nightMode, wallpaper) ?: global
+    }
 
     /** Warna kotak yang sedang dipakai (snapshot state). */
     val tileColor: Int? get() = spec?.tileColor
@@ -260,7 +268,7 @@ class IconLoader(
                     }.asImageBitmap()
                 } else applyTile(result, color, spec, layered = app.packageName.contains("maps"), glyphOnly = stamp == null && variant != null, pkg = app.packageName, custom = stamp != null)
             } ?: result
-            if (!mappingFailed && liveSuffixes.any(key::contains)) cache.put(key, colored)
+            if (!mappingFailed && (AppTiles.has(app.key) || liveSuffixes.any(key::contains))) cache.put(key, colored)
             colored
         }
     }

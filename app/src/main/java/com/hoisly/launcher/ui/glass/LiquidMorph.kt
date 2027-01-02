@@ -11,13 +11,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 
 /** Efek "gelembung cair" yang sama dengan tombol Add Shortcut di Control Center: {ms, lebar, tinggi}. */
 private val KEYS = arrayOf(
@@ -26,8 +25,8 @@ private val KEYS = arrayOf(
     floatArrayOf(266f, .82f, .87f), floatArrayOf(333f, .97f, .99f), floatArrayOf(420f, 1.03f, 1.03f),
     floatArrayOf(500f, 1f, 1f),
 )
-internal const val MORPH_OPEN_MS = 500
-internal const val MORPH_CLOSE_MS = 420
+internal const val MORPH_OPEN_MS = 340
+internal const val MORPH_CLOSE_MS = 260
 
 private fun keyAt(ms: Float, column: Int): Float {
     val next = KEYS.indexOfFirst { it[0] >= ms }
@@ -37,59 +36,72 @@ private fun keyAt(ms: Float, column: Int): Float {
     return a[column] + (b[column] - a[column]) * ((ms - a[0]) / (b[0] - a[0]))
 }
 
-/** Teks muncul dari buram pada 200..330 ms; saat menutup hilang lebih dulu. */
-private fun textAt(ms: Float, closing: Boolean) =
-    if (closing) ((ms - 340f) / 80f).coerceIn(0f, 1f) else ((ms - 200f) / 130f).coerceIn(0f, 1f)
+/** Waktu kurva dipadatkan: 500 ms kurva dimainkan dalam [MORPH_OPEN_MS]. */
+private fun curve(ms: Float, column: Int) = keyAt(ms * 500f / MORPH_OPEN_MS, column)
 
-private fun Modifier.morphText(t: Float) = this
-    .graphicsLayer { alpha = t; scaleX = .9f + .1f * t; scaleY = scaleX }
-    .then(if (t < .99f) Modifier.blur((8f * (1f - t)).dp) else Modifier)
+/** Teks muncul di paruh kedua; saat menutup hilang lebih dulu. */
+private fun textAt(ms: Float, closing: Boolean): Float {
+    val t = ms / MORPH_OPEN_MS
+    return if (closing) ((t - .65f) / .2f).coerceIn(0f, 1f) else ((t - .3f) / .3f).coerceIn(0f, 1f)
+}
 
 /**
- * Panel yang tumbuh dari gelembung bulat di sudut ([originX], [originY]: 0..1) menjadi tile penuh.
- * [surface] menggambar kacanya pada ukuran yang sedang berjalan; isi diukur penuh sejak awal.
+ * Panel yang tumbuh dari gelembung di sudut ([originX], [originY]: 0..1) menjadi tile penuh.
+ * RINGAN: kaca diukur dan digambar sekali pada ukuran penuh, animasinya hanya skala dan transparansi di GPU
+ * ([ms] dibaca di fase gambar, jadi tidak ada susun ulang, ukur ulang, atau blur per frame).
  */
 @Composable
 internal fun LiquidMorphPanel(
-    ms: Float,
+    ms: () -> Float,
     closing: Boolean,
     originX: Float,
     originY: Float,
-    radius: Dp,
-    surface: @Composable (Dp) -> Unit,
+    surface: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val grow = (ms / MORPH_OPEN_MS).coerceIn(0f, 1f)
     Layout(
         content = {
-            Box(propagateMinConstraints = true) { surface(38.dp * (1f - grow) + radius * grow) }
-            Column(Modifier.morphText(textAt(ms, closing)), content = content)
+            Box(
+                Modifier.graphicsLayer {
+                    val now = ms()
+                    val start = 31.dp.toPx()
+                    transformOrigin = TransformOrigin(originX, originY)
+                    scaleX = (start + (size.width - start) * curve(now, 1)) / size.width.coerceAtLeast(1f)
+                    scaleY = (start + (size.height - start) * curve(now, 2)) / size.height.coerceAtLeast(1f)
+                    alpha = if (now > 0f) 1f else 0f
+                },
+                propagateMinConstraints = true,
+            ) { surface() }
+            Column(
+                Modifier.graphicsLayer {
+                    val t = textAt(ms(), closing)
+                    alpha = t
+                    scaleX = .92f + .08f * t
+                    scaleY = scaleX
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                },
+                content = content,
+            )
         },
         modifier = modifier,
     ) { measurables, constraints ->
         val body = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
-        val start = 31.dp.roundToPx()
-        val w = (start + (body.width - start) * keyAt(ms, 1)).roundToInt().coerceAtLeast(1)
-        val h = (start + (body.height - start) * keyAt(ms, 2)).roundToInt().coerceAtLeast(1)
-        val glass = measurables[0].measure(Constraints.fixed(w, h))
+        val glass = measurables[0].measure(Constraints.fixed(body.width, body.height))
         layout(body.width, body.height) {
-            if (ms > 0f) glass.place(((body.width - w) * originX).roundToInt(), ((body.height - h) * originY).roundToInt())
+            glass.place(0, 0)
             body.place(0, 0)
         }
     }
 }
 
-/** Versi untuk dialog yang menggambar kacanya sendiri: lebar dan tinggi mengikuti kurva yang sama. */
+/** Versi untuk dialog yang menggambar kacanya sendiri: hanya skala dan transparansi. */
 internal fun Modifier.liquidMorphIn(): Modifier = composed {
     val clock = remember { Animatable(0f) }
     LaunchedEffect(Unit) { clock.animateTo(MORPH_OPEN_MS.toFloat(), tween(MORPH_OPEN_MS, easing = LinearEasing)) }
-    val t = (clock.value / 330f).coerceIn(0f, 1f)
-    this
-        .graphicsLayer {
-            scaleX = (.12f + .88f * keyAt(clock.value, 1)).coerceAtMost(1f)
-            scaleY = (.12f + .88f * keyAt(clock.value, 2)).coerceAtMost(1f)
-            alpha = (clock.value / 100f).coerceIn(0f, 1f)
-        }
-        .then(if (t < .99f) Modifier.blur((8f * (1f - t)).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)
+    graphicsLayer {
+        scaleX = (.12f + .88f * curve(clock.value, 1)).coerceAtMost(1f)
+        scaleY = (.12f + .88f * curve(clock.value, 2)).coerceAtMost(1f)
+        alpha = (clock.value / 80f).coerceIn(0f, 1f)
+    }
 }

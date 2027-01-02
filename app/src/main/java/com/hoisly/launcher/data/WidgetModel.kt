@@ -41,7 +41,8 @@ enum class WidgetKind(val sizes: List<WidgetSize>) {
     Clock(listOf(WidgetSize.Small, WidgetSize.Medium)),
     /** The iOS Clock widget with big digits, a ring of ticks, a city code and the hour difference; second clock design next to [Clock]. */
     DigitalClock(listOf(WidgetSize.Small, WidgetSize.Medium)),
-    BoldClock(listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large)),
+    /** Kecil (4x2, angka pendek), sedang (4x3), besar (4x4). */
+    BoldClock(listOf(WidgetSize.Medium, WidgetSize.Big, WidgetSize.Large)),
     Calendar(listOf(WidgetSize.Small, WidgetSize.Medium)),
     Weather(listOf(WidgetSize.Small, WidgetSize.Pill, WidgetSize.Strip, WidgetSize.Medium, WidgetSize.Tall, WidgetSize.TallLarge, WidgetSize.Large)),
     Photo(listOf(WidgetSize.Small, WidgetSize.Pill, WidgetSize.Strip, WidgetSize.Medium, WidgetSize.Tall, WidgetSize.TallLarge, WidgetSize.Large)),
@@ -70,7 +71,7 @@ enum class WidgetKind(val sizes: List<WidgetSize>) {
 
     /** Sizes of the design (kept per widget in the layout as [WidgetItem.variant]; there is one design left). */
     @Suppress("UNUSED_PARAMETER")
-    fun sizesFor(variant: Int): List<WidgetSize> = (sizes + WidgetSize.entries).distinct()
+    fun sizesFor(variant: Int): List<WidgetSize> = if (this == BoldClock) sizes else (sizes + WidgetSize.entries).distinct()
 }
 
 /** Design number a placed widget uses. Hiosly 2 designs were removed; the field stays so old layouts still load. */

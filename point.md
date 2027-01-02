@@ -1230,3 +1230,62 @@ Permintaan: teks "Sesuaikan" -> "Customize" (user menulis "costumize"); semua ti
 Pertanyaan: tile Depth Effect bagaimana? Ternyata terlewat di v212.
 - LockScreenEditor.kt (LockDepthTile): morph ukuran asli, tumbuh dari tengah. Hanya animasi buka.
 - File: Hoisly-v213.zip. BELUM dikompilasi/dites di HP.
+
+## v214: animasi efek cair diringankan (2 Jan 2027)
+Keluhan: animasinya berat.
+- LiquidMorph.kt: tanpa blur; kaca digambar sekali ukuran penuh, animasi hanya skala + transparansi (GPU), tanpa susun/ukur ulang per frame.
+- Durasi buka 500 -> 340 ms, tutup 420 -> 260 ms. Bentuk kurva sama. Sudut gelembung di awal agak lonjong.
+- File: Hoisly-v214.zip. BELUM dikompilasi/dites di HP.
+
+## v215: warna pilihan jadi penuh (2 Jan 2027)
+Permintaan (screenshot dilingkari): campuran/gradasi putih HANYA untuk 2 swatch yang dilingkari (gradasi bawaan dan putih); warna lain full warna.
+- ClearGlassClock.kt: warna selain 2 itu dilukis polos penuh, tanpa sinar putih, kilau tepi, gradasi, atau tebal kaca. Berlaku di jam lock screen / Notification Center.
+- Akibatnya slider Transparan-Blur tidak berpengaruh untuk warna tersebut.
+- Swatch gradasi, swatch putih, tanggal, dan widget Home tidak diubah.
+- File: Hoisly-v215.zip. BELUM dikompilasi/dites di HP.
+- Berikutnya: build (GitHub Actions release.yml), tes tiap warna. Lanjut di akun lain: unggah Hoisly-v215.zip + point.md.
+
+## Tanya: apakah Hoisly sudah punya edit warna ikon? (2 Jan 2027)
+- Jawaban: sudah ada, panel "Customize" (ui/icon/IconColorCustomizePanel.kt). Kode tidak diubah.
+
+## Usulan: warna tile per aplikasi (2 Jan 2027)
+Permintaan: satu warna tile untuk semua aplikasi, plus aplikasi tertentu bisa dibedakan.
+Usulan: Customize > Tinted = semua; tahan ikon > "Warna tile" = satu aplikasi, ada pilihan "Ikuti semua". Menunggu persetujuan, kode belum diubah.
+
+## v216: warna tile per aplikasi (2 Jan 2027)
+Disetujui: tahan ikon > "Warna tile" membuka editor yang sama dengan Customize, khusus aplikasi itu. Setelan semua aplikasi tidak ikut berubah.
+- Baru: ui/icon/AppTiles.kt. Diubah: IconLoader, IconColorCustomizePanel, MenuEntries, ContextMenu, HomeOverlays.
+- "Ikuti semua" = hapus setelan khusus aplikasi itu.
+- Belum ikut tersimpan di preset/cadangan Hoisly.
+- File: Hoisly-v216.zip. BELUM dikompilasi/dites di HP.
+- Lanjut di akun lain: unggah Hoisly-v216.zip + point.md.
+
+## v217: warna jam Notification Center terpisah (2 Jan 2027)
+Permintaan: warna jam lock screen, Notification Center, dan widget jam besar Home bisa beda-beda; tanya lag dan letak fitur.
+- Notification Center: warna jam sendiri; sebelum dipilih masih mengikuti lock screen.
+- Widget jam besar Home: sudah punya warna sendiri per widget (tidak diubah; warnanya masih bercampur efek kaca, belum "full").
+- Letak: lock screen = tahan > Customize > tap jam; NC = buka edit NC > tap jam; widget = tahan widget > Ubah warna; ikon = tahan ikon > Warna tile.
+- Glass/Solid dan slider blur masih dipakai bersama lock screen + NC.
+- Lag: perkiraan sama saja, belum dites.
+- File: Hoisly-v217.zip. BELUM dikompilasi/dites di HP.
+
+## v218: warna yang beda-beda ikut tersimpan di preset (2 Jan 2027)
+- Preset Home dan ekspor tema: warna tile per aplikasi sekarang ikut (app_tiles). Warna jam NC dan widget sudah ikut lewat widget_colors / bold_clock_widget.
+- Preset lock screen: warna lock screen + NC sudah ikut.
+- Preset/tema lama tidak menyimpan tile per aplikasi, jadi warna tile yang sedang dipakai tidak dihapus. Simpan ulang presetnya.
+- File: Hoisly-v218.zip. BELUM dikompilasi/dites di HP.
+
+## v219: warna widget jam disamakan (2 Jan 2027)
+Permintaan: jelaskan 2 catatan; buat aplikasi lebih stabil dan konsisten.
+- Widget jam Home: warna selain bawaan dan putih sekarang full polos, sama seperti lock screen. Slider "Kepekatan warna" tidak berpengaruh untuk warna tersebut.
+- Panel warna Notification Center: tanda pilihan sekarang sesuai warna yang tampil.
+- Glass/Solid + blur tetap dipakai bersama lock screen dan NC (belum diminta dipisah).
+- Stabilitas: belum bisa dipastikan tanpa build; kalau force close kirim log crash.
+- File: Hoisly-v219.zip. BELUM dikompilasi/dites di HP.
+
+## v220: glass + warna penuh, 3 ukuran widget jam Home (2 Jan 2027)
+Foto 1001359104 / 102 / 103 = contoh kecil, sedang, besar.
+- Mode Glass: warna pilihan isi penuh, efek kaca hanya di tepi (kilau tipis + tebal), berlaku lock screen, NC, widget Home. Solid tetap polos.
+- Widget jam Home: hanya Kecil (4x2, angka pendek), Sedang (4x3), Besar (4x4). Ukuran 2x2 lama jadi Kecil; kalau posisinya berantakan, hapus dan tambah lagi.
+- Pratinjau galeri memakai widget asli (jam berjalan).
+- File: Hoisly-v220.zip. BELUM dikompilasi/dites di HP.
