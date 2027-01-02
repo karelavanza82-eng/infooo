@@ -69,7 +69,7 @@ fun DockBar(
                 Modifier
                     .matchParentSize()
                     .graphicsLayer { alpha = glassAlpha() }
-                    .glass(ContinuousRoundedShape(Tokens.DockRadius)),
+                    .glass(com.hoisly.launcher.ui.shape.DockShape(Tokens.DockRadius * 0.75f)),
             )
         }
         val iconSize = dockIconSize(maxWidth, slots, metrics)

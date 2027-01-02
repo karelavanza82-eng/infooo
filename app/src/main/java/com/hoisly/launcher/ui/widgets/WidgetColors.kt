@@ -1,5 +1,7 @@
 package com.hoisly.launcher.ui.widgets
 
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -169,6 +171,11 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
         if (forId != null) onClose() else WidgetColors.editing = null
     }
 
+    val screen = androidx.compose.ui.platform.LocalContext.current.resources.displayMetrics
+    val screenDp = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    // Widget di separuh bawah: panel muncul dari atas.
+    val onTop = remember(id) { (PanelPeek.centerY[id] ?: 0f) > screen.heightPixels / 2f }
+
     val panel: @Composable () -> Unit = {
         val current = if (textTarget) WidgetColors.text(id) else WidgetColors.card(id)
         val base = WidgetColors.base(id, textTarget)
@@ -182,9 +189,11 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
         Column(
             Modifier
                 .fillMaxWidth()
+                .graphicsLayer { alpha = PanelPeek.alpha }
+                .then(if (onTop) Modifier.statusBarsPadding() else Modifier)
                 .padding(6.dp)
                 .glass(RoundedCornerShape(36.dp), tint = Color.White.copy(alpha = 0.14f), profile = com.hoisly.launcher.ui.glass.GlassProfile.Panel)
-                .heightIn(max = 560.dp)
+                .heightIn(max = (screenDp * 0.48f).dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -294,7 +303,7 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
     }
     if (inline) {
         // No Dialog window here: the Notification Center can live in an overlay window, where a Dialog cannot open.
-        Box(Modifier.fillMaxSize().pointerInput(id) { detectTapGestures { close() } }, contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxSize().pointerInput(id) { detectTapGestures { close() } }, contentAlignment = if (onTop) Alignment.TopCenter else Alignment.BottomCenter) {
             Box(Modifier.pointerInput(Unit) { detectTapGestures { } }) { panel() }
         }
     } else {
@@ -302,7 +311,7 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
             SideEffect {
                 window?.setDimAmount(0f)
-                window?.setGravity(android.view.Gravity.BOTTOM)
+                window?.setGravity(if (onTop) android.view.Gravity.TOP else android.view.Gravity.BOTTOM)
             }
             panel()
         }

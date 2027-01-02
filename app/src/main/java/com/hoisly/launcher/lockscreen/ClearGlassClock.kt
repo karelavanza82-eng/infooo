@@ -152,7 +152,7 @@ internal fun ClearGlassClock(
                     params.tintR = tint.red; params.tintG = tint.green; params.tintB = tint.blue
                     // Warna hanya mewarnai kaca, tidak pernah jadi solid.
                     params.tintA = if (white) 0f else (tintStrength ?: DEFAULT_TINT).coerceAtMost(MAX_TINT)
-                    params.silver = if (white && panelCorner <= 0f) (amount * 3f).coerceIn(0f, 1f) * (brightness ?: ClockGlassParams.bright) else 0f
+                    params.silver = if (panelCorner <= 0f) (amount * 3f).coerceIn(0f, 1f) * (brightness ?: ClockGlassParams.bright) else 0f
                     params.rimStrength = 1f
                     params.liquid = 0f
                     params.lightAngle = light.angle

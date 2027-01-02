@@ -317,9 +317,12 @@ float3 frosted(float2 q) {
 // Terang perak: silver = slider terang. 0 = kaca apa adanya; latar buram tetap terlihat.
 float3 pearl(float3 c, float y) {
     float lum = dot(c, float3(0.2126, 0.7152, 0.0722));
-    float3 g = mix(c, float3(lum), 0.35 * min(silver * 3.0, 1.0));
-    float k = silver * mix(1.1, 0.9, smoothstep(0.1, 1.0, y));
-    return 1.0 - (1.0 - g) * (1.0 - clamp(k, 0.0, 0.9));
+    float k = clamp(silver * mix(1.1, 0.9, smoothstep(0.1, 1.0, y)), 0.0, 0.9);
+    // Warna pilihan: diterangkan dengan rona warnanya sendiri, tanpa dibuat abu-abu.
+    float colored = step(0.01, tint.a);
+    float3 g = mix(c, float3(lum), 0.35 * min(silver * 3.0, 1.0) * (1.0 - colored));
+    float3 light = mix(float3(1.0), mix(tint.rgb, float3(1.0), 0.4), colored);
+    return 1.0 - (1.0 - g) * (1.0 - k * light);
 }
 
 float2 outward(float2 p) {

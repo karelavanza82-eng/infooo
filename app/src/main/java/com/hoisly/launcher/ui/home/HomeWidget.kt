@@ -1,5 +1,7 @@
 package com.hoisly.launcher.ui.home
 
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -186,6 +188,7 @@ fun HomeWidget(
                 val bodyModifier = Modifier
                     .size(body)
                     .trackWindowBounds(boundsHolder)
+                    .onGloballyPositioned { com.hoisly.launcher.ui.widgets.PanelPeek.centerY[entry.id] = it.positionInWindow().y + it.size.height / 2f }
                 if (entry is WidgetStackEntry) {
                     WidgetStackBody(
                         entry,

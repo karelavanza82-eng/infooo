@@ -84,7 +84,7 @@ private fun bulgedPill(w: Float, h: Float): Path {
     return path
 }
 
-private const val CAPSULE_FAT = 0.08f
+internal const val CAPSULE_FAT = 0.08f
 
 private fun capsule(w: Float, h: Float): Path {
     val o = GlassOutline.capsule(w, h, CapsuleBulge.floatValue)

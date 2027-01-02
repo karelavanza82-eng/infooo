@@ -81,8 +81,8 @@ object Tokens {
     /** Pil Search: ukuran dan jarak ke dock persis foto acuan. */
     val PillWidth get() = (122f * ref).dp
     val PillDockGap get() = (29f * ref).dp
-    val PillIconSize get() = (15f * ref).dp
-    val PillTextSize get() = 18f * ref
+    val PillIconSize get() = (18f * ref).dp
+    val PillTextSize get() = 20f * ref
     val RefDockHeight get() = (147f * ref).dp
 
     /** Smart Stack side dots: diameter, gap between dots and distance from the stack's edge. */

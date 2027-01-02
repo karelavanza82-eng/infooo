@@ -937,7 +937,7 @@ fun LockDate(
 // ---------------------------------------------------------------------------------------------
 
 /** Batas slider lebar: di 68 px kotak jam sudah selebar layar. */
-internal const val MAX_WIDEN_PX = 68f
+internal const val MAX_WIDEN_PX = 100f
 
 /** Settings of the Kaca clock (editor sliders "Transparansi" and "Tepi", switch "Refraksi"). Persisted, shared by every clock. */
 internal object ClockGlassParams {

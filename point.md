@@ -1417,3 +1417,40 @@ Permintaan: bentuk dock + pil cari persis foto acuan, jarak pil-dock sama, teks 
 - Teks pil selalu "Search".
 - Jarak di atas pil tidak diubah. Bila HP memakai bilah navigasi, jarak dock ke bawah layar ikut bertambah.
 - Belum dikompilasi/dites.
+
+## Update v242 (Hoisly-v242.zip), 2 Jan 2027
+Permintaan: teks cari diperbesar; pil & dock kapsul seperti mode Focus (panjang tetap); terang perak untuk semua warna; lebar samping maks 100 px.
+- Teks "Search" 18 -> 21, ikon 15 -> 18 (satuan foto acuan). Ukuran pil tidak diubah.
+- Pil & dock memakai bentuk yang sama dengan kapsul Focus (ujung bulat, sisi melengkung 8%). Panjang & tinggi tetap. Pratinjau di pengaturan ikut.
+- "Terang perak" (jam) berlaku untuk semua warna; warna tidak dibuat abu-abu. Bawaan 20% -> jam berwarna jadi sedikit lebih terang. 0% = tanpa tambahan. Level Transparan tetap tidak berefek.
+- "Lebar samping" maks 68 -> 100. Di widget Home efeknya mentok di padding 10 dp (sekitar 30 px).
+- BELUM dikompilasi/dites. Perlu dicek di HP: bentuk dock/pil, ikon ujung dock, jam di lebar 100.
+- Preferensi: point.md diperbarui tiap balasan dan bisa diunduh.
+
+- Diminta preview: dibuat preview_v242.png (simulasi komputer dari screenshot, BUKAN render HP; lebar 100 px tidak disimulasikan).
+
+## Tanya: panel warna/slider widget menutupi widget
+- Usulan: panel dibatasi sekitar separuh layar dan bisa di-scroll; saat slider digeser panel jadi hampir transparan.
+- Belum dikerjakan, menunggu persetujuan.
+
+## Update v243 (Hoisly-v243.zip), 2 Jan 2027
+Disetujui: panel setengah layar + tembus saat geser + pindah posisi. Dock v242 terlalu melengkung.
+- Panel editor widget dan panel jam: tinggi maks 48% layar, bisa di-scroll; saat slider disentuh panel jadi 15% terlihat.
+- Widget di separuh bawah: panel editor muncul dari atas (widget dalam tumpukan mungkin tetap dari bawah).
+- Panel jam: geser ke bawah untuk menutup sekarang lewat garis pegangan di atas.
+- Dock: sudut kembali seperti semula, tengah atas-bawah gendut 7%. Pil Search tidak diubah.
+- preview_v243.png = simulasi dock, bukan dari HP.
+- BELUM dikompilasi/dites.
+
+## Update v244 (Hoisly-v244.zip), 2 Jan 2027
+Dock v243 sudah pas, hanya ujungnya masih terlalu melengkung.
+- Radius sudut dock dikurangi 25%; gendut tengah 7% tetap.
+- preview_v244.png = simulasi, bukan dari HP. BELUM dikompilasi/dites.
+- preview_full_v244.png = before/after layar penuh termasuk Search (simulasi).
+
+## Update v245 (Hoisly-v245.zip), 2 Jan 2027
+- Teks "Search" dikecilkan sedikit: 21 -> 20. Belum dikompilasi/dites.
+- Diminta: ikon bawaan Maps, Galeri, Wallet diganti dengan gambar ikon Apple. Tidak dikerjakan (karya ikon milik Apple). Ditawarkan: ikon rancangan sendiri tanpa tepi putih.
+- preview_ikon_v245.png: usulan 3 ikon rancangan sendiri (peta, galeri, dompet) + ukuran Search. Ikon BELUM dipasang di app.
+- Keputusan: ikon TIDAK diubah, usulan ikon dibatalkan. Versi terbaru tetap Hoisly-v245.zip.
+- Konfirmasi: hanya perubahan selain ikon yang dipakai; semuanya sudah ada di Hoisly-v245.zip.

@@ -156,20 +156,25 @@ internal fun LockClockFontColorPanel(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(10.dp)
-                .graphicsLayer { translationY = drag }
+                .graphicsLayer { translationY = drag; alpha = com.hoisly.launcher.ui.widgets.PanelPeek.alpha }
                 .glass(RoundedCornerShape(36.dp), tint = Color.Black.copy(alpha = 0.10f), profile = GlassProfile.Panel)
                 .pointerInput(Unit) { detectTapGestures { } }
+                .heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.48f).dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Box(
+                Modifier.fillMaxWidth().height(20.dp)
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
                         onDragEnd = { if (drag > 70.dp.toPx()) close() else drag = 0f },
                         onDragCancel = { drag = 0f },
                     ) { change, dy -> change.consume(); drag = (drag + dy).coerceAtLeast(0f) }
                 }
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Box(Modifier.width(40.dp).height(5.dp).clip(CircleShape).background(white.copy(alpha = 0.45f)))
+                contentAlignment = Alignment.Center,
+            ) { Box(Modifier.width(40.dp).height(5.dp).clip(CircleShape).background(white.copy(alpha = 0.45f))) }
             Box(Modifier.fillMaxWidth().height(42.dp), contentAlignment = Alignment.Center) {
                 RoundIcon(Modifier.align(Alignment.CenterStart), false, {}) {
                     val st = Stroke(1.7.dp.toPx())

@@ -1,6 +1,9 @@
 // Switch dan slider model Aurora (Cupertino liquid glass), diport dari modul `hig` proyek Aurora (Apache 2.0).
 package com.hoisly.launcher.ui.aurora
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -210,6 +213,20 @@ fun AuroraSlider(
             .fillMaxWidth()
             .height(40.dp)
             .alpha(if (enabled) 1f else 0.5f)
+            // Hanya mengamati sentuhan (tidak memakan), supaya panel bisa dibuat tembus.
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val peek = com.hoisly.launcher.ui.widgets.PanelPeek.touching
+                    peek.intValue++
+                    try {
+                        while (awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }) Unit
+                    } finally {
+                        peek.intValue--
+                    }
+                }
+            }
             .semantics {
                 progressBarRangeInfo = ProgressBarRangeInfo(current.coerceIn(range), range, steps)
                 if (enabled) setProgress { change(snap(it)); finished(); true } else disabled()

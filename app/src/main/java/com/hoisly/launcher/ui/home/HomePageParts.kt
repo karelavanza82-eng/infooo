@@ -308,7 +308,7 @@ internal fun PagePill(
         modifier = modifier
             .height(Tokens.PillHeight)
             .widthIn(min = Tokens.PillWidth)
-            .glass(androidx.compose.foundation.shape.CircleShape, profile = GlassProfile.Button)
+            .glass(com.hoisly.launcher.ui.shape.IosShape(50), profile = GlassProfile.Button)
             .clickable(interactionSource = null, indication = null, enabled = !showDots, onClick = onSearch),
         label = "pill",
     ) { dots ->

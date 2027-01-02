@@ -188,7 +188,7 @@ private fun SearchPill(modifier: Modifier = Modifier) {
     Row(
         modifier
             .height(Tokens.PillHeight)
-            .glass(ContinuousRoundedShape(Tokens.PillHeight / 2))
+            .glass(com.hoisly.launcher.ui.shape.IosShape(50))
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
