@@ -177,7 +177,7 @@ data class NotificationCenterPreferences(
         private const val KEY_SHORTCUT_2 = "shortcut_app_2"
         private const val KEY_CLOCK_WEIGHT = "clock_weight_v2"
         private const val KEY_STRETCH_X = "clock_stretch_x_v1"
-        private const val KEY_STRETCH_Y = "clock_stretch_y_v1"
+        private const val KEY_STRETCH_Y = "clock_stretch_y_v2"
         private const val KEY_CLOCK_DEPTH = "nc_clock_depth_v2"
 
         val DATE_PATTERNS = setOf("EEEE, d MMM", "EEEE, d MMMM yyyy", "EEEE, d MMMM", "EEE, d MMM", "dd/MM/yyyy", "MMMM d, yyyy")

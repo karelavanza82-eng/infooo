@@ -191,7 +191,7 @@ data class LockScreenPreferences(
         private const val KEY_NC_GUIDE = "nc_show_guide_v1"
         private const val KEY_CLOCK_WEIGHT = "clock_weight_v2"
         private const val KEY_CLOCK_STRETCH_X = "clock_stretch_x_v1"
-        private const val KEY_CLOCK_STRETCH_Y = "clock_stretch_y_v1"
+        private const val KEY_CLOCK_STRETCH_Y = "clock_stretch_y_v2"
         private const val KEY_CLOCK_DEPTH = "clock_depth_v1"
         private const val KEY_WIDGET_KIND = "lock_widget_kind_v1"
         private const val KEY_CLOCK_WIDGET = "lock_clock_widget_v1"
@@ -473,7 +473,7 @@ const val DEFAULT_CLOCK_WEIGHT = 0.6f
 const val HOISLY_CLOCK_WEIGHT = 0.82f
 /** Tebal bawaan pengguna (pendek dan tinggi): setara 45% di preview HTML, terbaca 30% di slider. */
 const val USER_DEFAULT_CLOCK_WEIGHT = 0.17f
-const val HOISLY_CLOCK_STRETCH_Y = 2.4f
+const val HOISLY_CLOCK_STRETCH_Y = 3f
 /** Warna tanggal bawaan. */
 const val HOISLY_DATE_ARGB = 0xFFE3DAD3.toInt()
 const val MAX_CLOCK_SCALE = 1.14f
@@ -482,7 +482,7 @@ const val MIN_CLOCK_STRETCH = 0.35f
 const val MAX_CLOCK_STRETCH = 3.69f
 
 /** Tallest the big clock can be pulled, as a fraction of the screen height. */
-const val MAX_CLOCK_SCREEN_HEIGHT = 0.62f
+const val MAX_CLOCK_SCREEN_HEIGHT = 0.41f
 val CLOCK_TINTS = setOf("white", "black", "ice", "mint", "blue", "violet", "amber", "pink", "rose", "rainbow")
 
 /** Notification Center swipe zone on Home (dp from the top edge). The default sits just under the status bar. */

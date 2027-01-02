@@ -826,7 +826,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val maxCornerPx = with(LocalDensity.current) { 48.dp.toPx() }
             val filled = Lock3d.rememberFilled(current, if (prefs.clockDepth || Lock3d.on) subjectLayer else null)
             // Behind the sheet: the real wallpaper, as-is (no blur, no dimming), so the revealed area follows it live.
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (current != null) 1f - pinAway.value else 1f }.recordInto(wallShot).background(Color.Black).glideShift { _, height ->
+            Box(Modifier.fillMaxSize().swipeRefraction(liftNow, maxCornerPx).graphicsLayer { alpha = if (current != null) 1f - pinAway.value else 1f }.recordInto(wallShot).background(Color.Black).glideShift { _, height ->
                 // Seluruh latar bergeser bareng, jadi garis wallpaper lock dan Home tetap pas.
                 if (launcherSettings.performanceMode) 0f
                 else if (WallGlide.committed) WallGlide.offset()

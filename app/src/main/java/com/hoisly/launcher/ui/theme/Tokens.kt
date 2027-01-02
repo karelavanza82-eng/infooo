@@ -79,7 +79,7 @@ object Tokens {
      * Kelebihan kartu widget di tiap sisi melewati tepi ikon, dari foto iPhone: kotak 2x2 = 41,2% lebar layar
      * (243 dari 590 px), sedikit lebih lebar daripada dua ikon beserta jaraknya.
      */
-    val WidgetBleed get() = (5.5f * ref).dp
+    val WidgetBleed get() = 0.dp
 
     /** Jarak dalam kiri-kanan dock, supaya pusat ikon dock jatuh di posisi yang sama dengan foto iPhone. */
     val DockInnerPadding get() = (17.9f * ref).dp

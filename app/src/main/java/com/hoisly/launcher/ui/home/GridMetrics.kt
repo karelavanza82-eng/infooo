@@ -113,7 +113,7 @@ fun gridFrame(
     // layar ditaruh di atas supaya jarak baris terbawah ke kapsul Search sama.
     val cellHeight = if (margins.rowGap != null) max(cellCap - (3.75f * Tokens.ref).dp, metrics.iconSize + (if (metrics.showLabels) metrics.labelBlock else 0.dp))
         else min(available / grid.rows, cellCap)
-    val lower = if (margins.rowGap != null) min((82f * Tokens.ref).dp, max(available - cellHeight * grid.rows, 0.dp)) else 0.dp
+    val lower = 0.dp // jarak atas sama seperti v238
     val free = max(available - cellHeight * grid.rows, 0.dp)
     val offset = when (alignment) {
         GridAlignment.Top -> 0.dp

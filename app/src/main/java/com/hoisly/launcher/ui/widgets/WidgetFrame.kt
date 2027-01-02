@@ -86,10 +86,10 @@ val WidgetSize.designSize: DpSize
  * Corner radius at [designSize], the same for every size like iOS. Fitted to a real iOS home screen
  * widget (0.163 of the small widget's side, 39.5 px on a 243 px card). Narrow widgets are limited by [continuousRect].
  */
-internal val WidgetRadius = 26.dp
+internal val WidgetRadius = 30.dp
 
 /** Seberapa "gendut" kartu widget: sisi tengah lebih lebar daripada ujungnya (bagian dari setengah sisi pendek). */
-private const val WIDGET_FAT = 0.04f
+private const val WIDGET_FAT = 0f
 
 /** Sudut continuous lalu ditarik ke dalam ke arah ujung, jadi tiap sisi melembung halus dan tetap di dalam batas. */
 internal fun fatWidgetPath(w: Float, h: Float, radius: Float): Path {
@@ -120,7 +120,7 @@ internal data class WidgetShape(private val size: WidgetSize? = null) : Shape {
             minOf(size.width / design.width.toPx(), size.height / design.height.toPx())
         }
         val radius = with(density) { WidgetRadius.toPx() } * scale
-        return Outline.Generic(fatWidgetPath(size.width, size.height, radius))
+        return Outline.Generic(libraryTilePath(size.width, size.height, radius))
     }
 }
 
@@ -545,4 +545,31 @@ private fun Modifier.widgetRim(id: String, shape: Shape): Modifier = drawWithCon
     )
     drawOutline(outline, androidx.compose.ui.graphics.Brush.verticalGradient(*ends(Color.White, white)), style = line)
     drawOutline(outline, androidx.compose.ui.graphics.Brush.horizontalGradient(*ends(Color.Black, black)), style = line)
+}
+
+/** Garis yang sama dengan kotak App Library: sudut squircle dari kaca Liquid Glass. */
+private fun libraryTilePath(w: Float, h: Float, radius: Float): Path {
+    val o = com.hoisly.launcher.ui.glass.GlassOutline.continuous(w, h, radius)
+    val a = o.topLeft
+    val p = 2f / o.exponent
+    // Kanan atas, kanan bawah, kiri bawah, kiri atas (searah jarum jam): pusat sudut dan sudut awalnya.
+    val corners = listOf(
+        floatArrayOf(w - a, a, -90f), floatArrayOf(w - a, h - a, 0f),
+        floatArrayOf(a, h - a, 90f), floatArrayOf(a, a, 180f),
+    )
+    val path = Path()
+    var first = true
+    corners.forEach { (cx, cy, start) ->
+        for (i in 0..24) {
+            val t = Math.toRadians((start + i * 90f / 24f).toDouble())
+            val c = kotlin.math.cos(t).toFloat()
+            val s = kotlin.math.sin(t).toFloat()
+            val x = cx + a * kotlin.math.sign(c) * Math.pow(kotlin.math.abs(c).toDouble(), p.toDouble()).toFloat()
+            val y = cy + a * kotlin.math.sign(s) * Math.pow(kotlin.math.abs(s).toDouble(), p.toDouble()).toFloat()
+            if (first) path.moveTo(x, y) else path.lineTo(x, y)
+            first = false
+        }
+    }
+    path.close()
+    return path
 }
