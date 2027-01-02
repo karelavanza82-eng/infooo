@@ -949,23 +949,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     // Only the individual elements (clock, keys, cards, buttons) are glass.
             ) {
             // Satu wallpaper: tidak digambar lagi di sini, hanya UI yang bergeser.
-            // Dua wallpaper: yang bergeser hanya lembar kaca tipis; gambarnya melebur di belakang mengikuti jari.
-            if (dualWall) {
-                Box(Modifier.fillMaxSize().drawBehind {
-                    val g = (liftNow() / 80.dp.toPx()).coerceIn(0f, 1f)
-                    if (g <= 0f) return@drawBehind
-                    drawRect(Color.White.copy(alpha = 0.10f * g))
-                    val band = 46.dp.toPx()
-                    drawRect(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent, 1f to Color.White.copy(alpha = 0.28f * g),
-                            startY = size.height - band, endY = size.height,
-                        ),
-                        topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - band),
-                        size = androidx.compose.ui.geometry.Size(size.width, band),
-                    )
-                })
-            }
+            // Lembar dibuat bening: tanpa lapisan putih, hanya tepi bawahnya yang membias.
             musicBlur?.let { blurred ->
                 if (musicT.value > 0.001f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = musicT.value.coerceIn(0f, 1f) }) {
                     Image(blurred, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

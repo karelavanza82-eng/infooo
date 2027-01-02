@@ -1574,3 +1574,45 @@ Permintaan: "bentuknya disamakan, agak gendut dikit, jangan terlalu gede; kapsul
 - Tinggi dock diturunkan: di layar 1080 px sekitar 298 -> 272.
 - Search dikembalikan ke ukuran dan jarak sebelum v256 (122 x 46, jarak 29).
 - BELUM di-build atau dites di HP.
+
+## Update v267 (Hoisly-v267.zip) - 2 Jan 2027
+Permintaan:
+- Panel editor dibuat seperti contoh foto "Font & Warna" (tab + kolom), tile tetap kecil, tidak makan tempat.
+- Berlaku untuk warna ikon, jam/warna di home screen, Notification Center, dan lock screen.
+- Panel editor jam home screen muncul dari bawah, bukan dari atas.
+
+Dikerjakan:
+- Komponen baru ui/widgets/CompactPanel.kt (tab kapsul, tile kecil, baris "nama + slider").
+- Jam lock screen & NC: tab Huruf / Warna / Kaca.
+- Widget home: Jam Tebal = Warna / Kaca / Ukuran; widget berkartu = Latar / Teks / Pantulan; selalu dari bawah.
+- Warna ikon (mode Tinted): tab Gaya / Warna / Tepi; tile ikon diperkecil.
+- Versi app 2.4.2.
+
+Status: BELUM di-build atau dites di HP.
+
+Untuk lanjut di akun lain: upload Hoisly-v267.zip dan point.md ini, lalu kirim hasil build / tangkapan layar.
+
+## Update v268 (Hoisly-v268.zip) - 2 Jan 2027
+Permintaan: ikon Mail seperti foto iOS; default (susunan + nama aplikasi) seperti foto pertama; ikon Music dari foto (latar hitam dibuang, putih solid); hapus wallpaper Hoisly selain wallpaper default (cokelat).
+Dikerjakan:
+- Ikon Mail digambar ulang mengikuti foto. Ikon Music: nada hitam, kotak putih solid.
+- Nama: FaceTime, Calendar, Photos, Mail, Notes, Reminders, Clock, Videos, Podcasts, App Store, Maps, Health, Wallet, Settings, Phone, Music, Camera, Safari, Messages.
+- Widget default: Calendar + Weather. Dock: Camera, WhatsApp, Safari, Messages. ShopeePay diganti Music. Calculator dan Pinterest tidak lagi di susunan default.
+- Wallpaper wave_1..7 dan wallpaper lama dihapus; geser ganti warna di editor lock screen tidak aktif lagi.
+Catatan: susunan default baru hanya muncul di pemasangan baru / setelah data aplikasi dihapus. Nama yang pernah diganti manual tetap dipakai.
+Status: BELUM di-build atau dites di HP.
+
+## Update v269 (Hoisly-v269.zip) - 2 Jan 2027
+Koreksi v268: dari foto pertama HANYA ikon Mail dan ketebalan angka Calendar. Sisanya default Hoisly.
+- Dikembalikan: widget default (Jam Digital + Matahari), susunan, dock (Phone, Safari, Messages, Pinterest).
+- Tetap: nama aplikasi versi Inggris, ikon Mail baru, ikon Music baru, wallpaper hanya yang cokelat.
+- Angka di ikon Calendar ditebalkan.
+- Music = YouTube Music, nama "Music"; kalau belum terpasang, ketuk ikon membuka Play Store.
+Status: BELUM di-build atau dites di HP.
+
+## Update v270 (Hoisly-v270.zip) - 2 Jan 2027
+Nama aplikasi default disamakan dengan foto ketiga: Facetime, Mail, Photo, Clock, Camera, Calculator, Notes, Maps, Videos, Calendar, Reminder, App Store, Health, Wallet, Podcast, Music.
+- Foto menulis "Vidios"; dipakai ejaan "Videos".
+- Aplikasi asli Kalkulator/Kamera/Jam/Telepon/Pesan juga tampil dengan nama Inggris.
+- Nama yang pernah diganti manual di HP tetap dipakai.
+Status: BELUM di-build atau dites di HP.

@@ -31,21 +31,15 @@ half4 main(float2 p) {
     float c = max(radius - sx, 0.0);
     float y = edge - (radius - sqrt(max(radius * radius - c * c, 0.0)));
     float d = y - p.y;
-    if (d < 0.0) return img.eval(p);
+    if (d < 0.0 || d > 94.0 * k) return img.eval(p);
     float e = pow(1.0 - clamp(d / ((80.0 + 14.0 * sin(p.x / k * 0.022 + time * 2.6)) * k), 0.0, 1.0), 2.2);
-    float w = (56.0 + 18.0 * sin(p.y / k * 0.016 - time * 3.0 + step(size.x * 0.5, p.x) * 2.0)) * k;
-    float side = pow(1.0 - clamp(sx / w, 0.0, 1.0), 2.2);
-    float2 off = float2((p.x < size.x * 0.5 ? 1.0 : -1.0) * side * min(rf * 10.0, 1.0), -e * rf) * 180.0 * k;
-    float2 s = clamp(p + off, float2(0.5), size - 0.5);
-    float2 a = clamp(s + off * 0.09, float2(0.5), size - 0.5);
-    float2 b = clamp(s - off * 0.09, float2(0.5), size - 0.5);
-    half4 col = half4(img.eval(a).r, img.eval(s).g, img.eval(b).b, img.eval(s).a);
-    col.rgb += half3(1.0, 0.9, 0.8) * half(max(e, side) * 0.04);
+    float2 s = clamp(p + float2(0.0, -e * rf * 180.0 * k), float2(0.5), size - 0.5);
+    half4 col = img.eval(s);
     return col;
 }
 """
 
-/** Pembiasan tajam di tepi bawah, kiri, dan kanan saat digeser (Android 13+). Hanya untuk wallpaper, bukan tombol. */
+/** Pembiasan tajam di tepi bawah saja saat digeser (Android 13+). Hanya untuk wallpaper, bukan tombol. */
 internal fun Modifier.swipeRefraction(lift: () -> Float, maxCornerPx: Float): Modifier =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) refract33(lift, maxCornerPx) else this
 

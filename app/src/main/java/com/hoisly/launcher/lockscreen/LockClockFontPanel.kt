@@ -159,14 +159,14 @@ internal fun LockClockFontColorPanel(
                 .graphicsLayer { translationY = drag; alpha = com.hoisly.launcher.ui.widgets.PanelPeek.alpha }
                 .glass(RoundedCornerShape(36.dp), tint = Color.Black.copy(alpha = 0.10f), profile = GlassProfile.Panel)
                 .pointerInput(Unit) { detectTapGestures { } }
-                .heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.48f).dp)
+                .heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.42f).dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(
-                Modifier.fillMaxWidth().height(20.dp)
+                Modifier.fillMaxWidth().height(14.dp)
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
                         onDragEnd = { if (drag > 70.dp.toPx()) close() else drag = 0f },
@@ -175,14 +175,14 @@ internal fun LockClockFontColorPanel(
                 },
                 contentAlignment = Alignment.Center,
             ) { Box(Modifier.width(40.dp).height(5.dp).clip(CircleShape).background(white.copy(alpha = 0.45f))) }
-            Box(Modifier.fillMaxWidth().height(42.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(34.dp), contentAlignment = Alignment.Center) {
                 RoundIcon(Modifier.align(Alignment.CenterStart), false, {}) {
                     val st = Stroke(1.7.dp.toPx())
                     drawCircle(white, style = st)
                     drawOval(white, Offset(size.width * 0.27f, 0f), Size(size.width * 0.46f, size.height), style = st)
                     drawLine(white, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), st.width)
                 }
-                Text("Font & Color", color = white, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("Font & Warna", color = white, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 if (onCompact != null) RoundIcon(Modifier.align(Alignment.CenterEnd), compact, onCompact) {
                     val h = size.height * 0.38f
                     val r = CornerRadius(3.dp.toPx())
@@ -190,14 +190,16 @@ internal fun LockClockFontColorPanel(
                     drawRoundRect(white, Offset(0f, size.height * 0.54f), Size(size.width, h), r)
                 }
             }
+            var tab by remember { mutableIntStateOf(0) }
+            com.hoisly.launcher.ui.widgets.CompactTabs(listOf("Huruf", "Warna", "Kaca"), tab) { tab = it }
             // Lock screen: bawaan, semua font sendiri, lalu tombol tambah. Notification Center hanya yang bawaan.
             val sheetContext = LocalContext.current
             val version = CustomClockFont.version
             val fonts = remember(version) { CustomClockFont.list(sheetContext) }
             var toDelete by remember(version) { mutableStateOf<java.io.File?>(null) }
-            Row(
+            if (tab == 0) Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FontTile(font != "tall" && (!showGap || font != "custom"), "", R.font.hoisly_lock_clock, weight) { onFont("original") }
                 FontTile(font == "tall", "", R.font.hoisly_lock_tall, weight) { onFont("tall") }
@@ -211,19 +213,18 @@ internal fun LockClockFontColorPanel(
                     FontTile(false, "Tambah", null, weight) { FontPickActivity.start(sheetContext) }
                 }
             }
-            toDelete?.let { file ->
+            toDelete?.takeIf { tab == 0 }?.let { file ->
                 Text("Hapus \"${file.name}\"?", color = Color(0xFFFF6B81), fontSize = 14.sp,
                     modifier = Modifier.clickable {
                         if (font == "custom" && CustomClockFont.isActive(sheetContext, file)) onFont("original")
                         CustomClockFont.delete(sheetContext, file)
                     })
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(white.copy(alpha = 0.15f)))
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (tab == 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberIosFling()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 (listOf<Color?>(null) + presets).forEach { c ->
                     Box(
                         Modifier
-                            .size(40.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .clickable {
                                 // Putih persis berarti "belum memilih warna" bagi jam.
@@ -237,60 +238,56 @@ internal fun LockClockFontColorPanel(
                     )
                 }
             }
-            // Bisa digulir supaya panel tidak menutupi jam.
-            Column(Modifier.fillMaxWidth().heightIn(max = 250.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Transparan .. blur kuat, takaran sama dengan 4 tile widget jam Home.
-            if (android.os.Build.VERSION.SDK_INT >= 33) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(true to "Kaca", false to "Solid").forEach { (glass, name) ->
-                    val on = ClockGlassParams.liquid == glass
-                    Text(
-                        name, color = if (on) Color.Black else white, fontSize = 14.sp,
-                        modifier = Modifier.clip(CircleShape).background(white.copy(alpha = if (on) 1f else 0.15f))
-                            .clickable { ClockGlassParams.liquid = glass; ClockGlassParams.save(context) }
-                            .padding(horizontal = 22.dp, vertical = 8.dp),
-                    )
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (tab == 2 && android.os.Build.VERSION.SDK_INT >= 33) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(true to "Kaca", false to "Solid").forEach { (glass, name) ->
+                            com.hoisly.launcher.ui.widgets.CompactChip(name, ClockGlassParams.liquid == glass, Modifier.weight(1f)) {
+                                ClockGlassParams.liquid = glass; ClockGlassParams.save(context)
+                            }
+                        }
+                    }
+                    if (ClockGlassParams.liquid) {
+                        val amount = ClockGlassParams.amount
+                        val name = listOf("Bening", "Ringan", "Sedang", "Kuat")[(amount * 3f).roundToInt().coerceIn(0, 3)]
+                        com.hoisly.launcher.ui.widgets.CompactRow("Blur: $name") {
+                            AuroraSlider(amount, { ClockGlassParams.amount = it }, onValueChangeFinished = { ClockGlassParams.save(context) })
+                        }
+                        com.hoisly.launcher.ui.widgets.CompactRow("Perak ${(ClockGlassParams.bright * 100).roundToInt()}%") {
+                            AuroraSlider(ClockGlassParams.bright, { ClockGlassParams.bright = it }, onValueChangeFinished = { ClockGlassParams.save(context) })
+                        }
+                    }
                 }
-            }
-            if (android.os.Build.VERSION.SDK_INT >= 33 && ClockGlassParams.liquid) Column(Modifier.fillMaxWidth()) {
-                val amount = ClockGlassParams.amount
-                val name = listOf("Transparan", "Ringan", "Sedang", "Blur kuat")[(amount * 3f).roundToInt().coerceIn(0, 3)]
-                Text("Kaca: $name", color = white, fontSize = 12.sp)
-                AuroraSlider(
-                    value = amount,
-                    onValueChange = { ClockGlassParams.amount = it },
-                    onValueChangeFinished = { ClockGlassParams.save(context) },
-                )
-            }
-            if (android.os.Build.VERSION.SDK_INT >= 33 && ClockGlassParams.liquid) Column(Modifier.fillMaxWidth()) {
-                Text("Terang perak ${(ClockGlassParams.bright * 100).roundToInt()}%", color = white, fontSize = 12.sp)
-                AuroraSlider(ClockGlassParams.bright, { ClockGlassParams.bright = it }, onValueChangeFinished = { ClockGlassParams.save(context) })
-            }
-            if (font == "tall") Column(Modifier.fillMaxWidth()) {
-                Text("Lebar samping ${ClockGlassParams.widen.roundToInt()} px", color = white, fontSize = 12.sp)
-                AuroraSlider(
-                    ClockGlassParams.widen, { ClockGlassParams.widen = it }, valueRange = 0f..MAX_WIDEN_PX,
-                    onValueChangeFinished = { ClockGlassParams.save(context) },
-                )
-            }
-            if (!isNc) Column(Modifier.fillMaxWidth()) {
-                ClockSizePref.load(sheetContext)
-                Text("Ukuran ${Math.round(ClockSizePref.scale * 100)}%", color = Color.White, fontSize = 12.sp)
-                IosSlider(
-                    value = ClockSizePref.scale,
-                    onValueChange = { ClockSizePref.set(it) },
-                    onValueChangeFinished = { ClockSizePref.save(sheetContext) },
-                    onValueChangeCancelled = { ClockSizePref.save(sheetContext) },
-                    valueRange = 0.5f..1f,
-                    color = Color.White.copy(alpha = 0.9f),
-                )
-            }
-            WeightSlider(weight, onWeightChange, onWeightDone)
-            // Jarak jam dari status bar (tidak ada di iOS, dipertahankan agar fiturnya tidak hilang).
-            if (showGap) IosSlider(
-                value = gap.coerceIn(0f, 200f), valueRange = 0f..200f,
-                onValueChange = onGapChange, onValueChangeFinished = onGapDone, onValueChangeCancelled = onGapDone,
-                color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
-            )
+                if (tab == 0) {
+                    WeightSlider(weight, onWeightChange, onWeightDone)
+                    if (font == "tall") com.hoisly.launcher.ui.widgets.CompactRow("Lebar ${ClockGlassParams.widen.roundToInt()} px") {
+                        AuroraSlider(
+                            ClockGlassParams.widen, { ClockGlassParams.widen = it }, valueRange = 0f..MAX_WIDEN_PX,
+                            onValueChangeFinished = { ClockGlassParams.save(context) },
+                        )
+                    }
+                    if (!isNc) {
+                        ClockSizePref.load(sheetContext)
+                        com.hoisly.launcher.ui.widgets.CompactRow("Ukuran ${Math.round(ClockSizePref.scale * 100)}%") {
+                            IosSlider(
+                                value = ClockSizePref.scale,
+                                onValueChange = { ClockSizePref.set(it) },
+                                onValueChangeFinished = { ClockSizePref.save(sheetContext) },
+                                onValueChangeCancelled = { ClockSizePref.save(sheetContext) },
+                                valueRange = 0.5f..1f,
+                                color = Color.White.copy(alpha = 0.9f),
+                            )
+                        }
+                    }
+                    // Jarak jam dari status bar (tidak ada di iOS, dipertahankan agar fiturnya tidak hilang).
+                    if (showGap) com.hoisly.launcher.ui.widgets.CompactRow("Jarak atas") {
+                        IosSlider(
+                            value = gap.coerceIn(0f, 200f), valueRange = 0f..200f,
+                            onValueChange = onGapChange, onValueChangeFinished = onGapDone, onValueChangeCancelled = onGapDone,
+                            color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
+                        )
+                    }
+                }
             }
         }
     }
@@ -303,13 +300,13 @@ private fun FontTile(selected: Boolean, label: String, fontRes: Int?, weight: Fl
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-                .size(78.dp, 64.dp)
+                .size(64.dp, 48.dp)
                 .border(2.dp, Color.White.copy(alpha = if (selected) 0.6f else 0f), iosCorner(16.dp))
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             // Digambar dengan perender jam yang sama, jadi bentuk angkanya persis seperti di lock screen.
-            if (fontRes == null) Text("+", color = Color.White, fontSize = 34.sp)
+            if (fontRes == null) Text("+", color = Color.White, fontSize = 26.sp)
             else Thumb12(isTallClockFont(fontRes))
         }
         if (label.isNotEmpty()) Text(label, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
@@ -333,7 +330,7 @@ private fun Thumb12(tall: Boolean) {
         out
     }
     val paint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE } }
-    Canvas(Modifier.size(68.dp, 54.dp)) {
+    Canvas(Modifier.size(52.dp, 40.dp)) {
         val b = android.graphics.RectF().also { path.computeBounds(it, true) }
         val s = minOf(size.width / b.width(), size.height / b.height())
         val m = android.graphics.Matrix().apply {
@@ -352,15 +349,15 @@ private fun OwnFontTile(selected: Boolean, file: java.io.File, onLongClick: () -
     val family = remember(file) {
         runCatching { FontFamily(android.graphics.Typeface.Builder(file).build()!!) }.getOrDefault(FontFamily.Default)
     }
-    Column(Modifier.width(78.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(78.dp, 64.dp)
+            Modifier.size(64.dp, 48.dp)
                 .border(2.dp, Color.White.copy(alpha = if (selected) 0.6f else 0f), iosCorner(16.dp))
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick),
             contentAlignment = Alignment.Center,
         ) {
             androidx.compose.foundation.text.BasicText(
-                "12", style = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 40.sp, fontFamily = family),
+                "12", style = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 30.sp, fontFamily = family),
             )
         }
     }
@@ -369,9 +366,9 @@ private fun OwnFontTile(selected: Boolean, file: java.io.File, onLongClick: () -
 @Composable
 private fun RoundIcon(modifier: Modifier, active: Boolean, onClick: () -> Unit, icon: DrawScope.() -> Unit) {
     Box(
-        modifier.size(42.dp).clip(CircleShape).background(Color.White.copy(alpha = if (active) 0.28f else 0.08f)).clickable(onClick = onClick),
+        modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = if (active) 0.28f else 0.08f)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Canvas(Modifier.size(22.dp), icon) }
+    ) { Canvas(Modifier.size(18.dp), icon) }
 }
 
 /** Posisi slider (0..1) ke tebal: 30% = tebal bawaan; ujung tipis dan tebal tetap sama. */
@@ -391,8 +388,7 @@ private fun WeightSlider(weight: Float, onChange: (Float) -> Unit, onDone: () ->
     var local by remember { mutableFloatStateOf(positionOf(weight)) }
     var held by remember { mutableStateOf(false) }
     LaunchedEffect(weight) { if (!held) local = positionOf(weight) }
-    Column(Modifier.fillMaxWidth()) {
-        Text("Ketebalan ${Math.round(local * 100)}%", color = Color.White, fontSize = 12.sp)
+    com.hoisly.launcher.ui.widgets.CompactRow("Tebal ${Math.round(local * 100)}%") {
         IosSlider(
             value = local,
             onValueChange = { v ->

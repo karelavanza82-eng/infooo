@@ -45,6 +45,8 @@ object IosIconPack {
         "hoisly.slot.safari" to R.drawable.ios26_com_apple_mobilesafari,
         "hoisly.slot.messages" to R.drawable.ios26_com_apple_mobilesms,
         "hoisly.slot.pinterest" to R.drawable.hoisly_pinterest,
+        "hoisly.slot.music" to R.drawable.ios26_com_apple_music,
+        "com.transsion.music" to R.drawable.ios26_com_apple_music,
         "com.google.android.dialer" to R.drawable.ios26_com_apple_mobilephone,
         "com.android.dialer" to R.drawable.ios26_com_apple_mobilephone,
         "com.samsung.android.dialer" to R.drawable.ios26_com_apple_mobilephone,

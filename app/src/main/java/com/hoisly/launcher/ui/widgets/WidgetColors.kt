@@ -171,10 +171,8 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
         if (forId != null) onClose() else WidgetColors.editing = null
     }
 
-    val screen = androidx.compose.ui.platform.LocalContext.current.resources.displayMetrics
     val screenDp = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-    // Widget di separuh bawah: panel muncul dari atas.
-    val onTop = remember(id) { (PanelPeek.centerY[id] ?: 0f) > screen.heightPixels / 2f }
+    var tab by remember(id) { mutableIntStateOf(0) }
 
     val panel: @Composable () -> Unit = {
         val current = if (textTarget) WidgetColors.text(id) else WidgetColors.card(id)
@@ -190,120 +188,93 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
             Modifier
                 .fillMaxWidth()
                 .graphicsLayer { alpha = PanelPeek.alpha }
-                .then(if (onTop) Modifier.statusBarsPadding() else Modifier)
+                .navigationBarsPadding()
                 .padding(6.dp)
                 .glass(RoundedCornerShape(36.dp), tint = Color.White.copy(alpha = 0.14f), profile = com.hoisly.launcher.ui.glass.GlassProfile.Panel)
-                .heightIn(max = (screenDp * 0.48f).dp)
+                .heightIn(max = (screenDp * 0.40f).dp)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            val clockWidget = id in WidgetColors.textOnly
+            val lockId = isLockColorId(id)
+            val tabs = when {
+                clockWidget -> listOf("Warna", "Kaca", "Ukuran")
+                lockId -> listOf("Warna")
+                else -> listOf("Latar", "Teks", "Pantulan")
+            }
+            if (!clockWidget && !lockId) textTarget = tab == 1
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Brightness6, "Panel terang / gelap", tint = ink,
-                    modifier = Modifier.size(26.dp).clickable { darkPanel = !darkPanel })
-                Row {
-                    // The lock-screen clock has no card: a "Background" tab would change a colour nobody draws,
-                    // so it only offers the one tab that really colours the digits.
-                    val onlyText = isLockColorId(id) || id in WidgetColors.textOnly
-                    val tabs = if (onlyText) listOf("Teks") else listOf("Background", "Teks")
-                    tabs.forEachIndexed { tabIndex, label ->
-                        val index = if (onlyText) 1 else tabIndex
-                        val selected = textTarget == (index == 1)
-                        Text(
-                            label,
-                            color = if (selected) Color(0xFF1C1C1E) else ink,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.clip(RoundedCornerShape(50))
-                                .background(if (selected) Color.White else Color.Transparent)
-                                .clickable { textTarget = index == 1 }
-                                .padding(horizontal = 18.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-                // Takes the main colour of the wallpaper.
+                    modifier = Modifier.align(Alignment.CenterStart).size(22.dp).clickable { darkPanel = !darkPanel })
+                CompactTabs(tabs, tab) { tab = it }
                 Icon(Icons.Rounded.Colorize, "Ambil warna wallpaper", tint = ink,
-                    modifier = Modifier.size(26.dp).clickable { pick(wallpaper) })
+                    modifier = Modifier.align(Alignment.CenterEnd).size(22.dp).clickable { pick(wallpaper) })
             }
 
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            val colourTab = if (clockWidget || lockId) tab == 0 else tab < 2
+            if (colourTab) {
                 val light = Color(0xFFF4F5F8)
                 val dark = Color(0xFF111113)
-                Tile("Terang", Color(0xFF2F8CE8), Color.White, ink, current == light) { pick(light) }
-                Tile("Gelap", dark, Color.White, ink, current == dark) { pick(dark) }
-                Tile("Bawaan", Color(0xFF8E8E93), Color.White, ink, current == null) { pick(null) }
-                Tile("Berwarna", dark, mixed(), ink, current != null && current != light && current != dark) { pick(mixed()) }
-            }
-
-            // Khusus widget Jam Tebal: tile tipe kaca. Widget lain tidak menampilkannya.
-            if (id in WidgetColors.textOnly && android.os.Build.VERSION.SDK_INT >= 33) {
-                val solid = ClockWidgetGlass.solid(context, id)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(false to "Kaca", true to "Solid").forEach { (value, name) ->
-                        Text(
-                            name, color = if (solid == value) Color.Black else ink, fontSize = 14.sp,
-                            modifier = Modifier.clip(RoundedCornerShape(50)).background(ink.copy(alpha = if (solid == value) 1f else 0.15f))
-                                .clickable { ClockWidgetGlass.setSolid(context, id, value) }
-                                .padding(horizontal = 22.dp, vertical = 8.dp),
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CompactChip("Terang", current == light, Modifier.weight(1f)) { pick(light) }
+                    CompactChip("Gelap", current == dark, Modifier.weight(1f)) { pick(dark) }
+                    CompactChip("Bawaan", current == null, Modifier.weight(1f)) { pick(null) }
+                    CompactChip("Warna", current != null && current != light && current != dark, Modifier.weight(1f)) { pick(mixed()) }
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    com.hoisly.launcher.ui.icon.rememberWallpaperPalette().forEach { value ->
+                        Box(
+                            Modifier.size(32.dp).clip(RoundedCornerShape(50)).background(Color(value))
+                                .border(if (base == Color(value)) 2.5.dp else 1.dp, Color.White.copy(alpha = if (base == Color(value)) 1f else 0.4f), RoundedCornerShape(50))
+                                .clickable { pick(Color(value)) },
                         )
                     }
                 }
+                CompactRow("Gelap / terang") {
+                    ColorSlider(WidgetColors.shade(id, textTarget), listOf(Color.Black, mixed(), Color.White), mixed(), {
+                        WidgetColors.setShade(id, textTarget, it)
+                    }, save)
+                }
+                extra?.invoke(ink)
+            }
+
+            if (clockWidget && tab == 1 && android.os.Build.VERSION.SDK_INT >= 33) {
+                val solid = ClockWidgetGlass.solid(context, id)
                 val level = ClockWidgetGlass.level(context, id)
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CompactChip("Solid", solid) { ClockWidgetGlass.setSolid(context, id, true) }
                     com.hoisly.launcher.lockscreen.ClockGlassLevel.entries.forEach { value ->
-                        val strength = value.ordinal / 3f
-                        Tile(
+                        CompactChip(
                             if (value == com.hoisly.launcher.lockscreen.ClockGlassLevel.Strong) "Blur kuat" else value.label,
-                            Color.White.copy(alpha = 0.10f + 0.55f * strength),
-                            Color.White.copy(alpha = if (level == value) 1f else 0.55f),
-                            ink,
                             level == value && !solid,
                         ) { ClockWidgetGlass.setSolid(context, id, false); ClockWidgetGlass.set(context, id, value) }
                     }
                 }
-            }
-
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                com.hoisly.launcher.ui.icon.rememberWallpaperPalette().forEach { value ->
-                    Box(
-                        Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(Color(value))
-                            .border(if (base == Color(value)) 2.5.dp else 1.dp, Color.White.copy(alpha = if (base == Color(value)) 1f else 0.4f), RoundedCornerShape(50))
-                            .clickable { pick(Color(value)) },
-                    )
+                if (!solid) {
+                    val bright = ClockWidgetGlass.bright(context, id)
+                    CompactRow("Perak ${(bright * 100).toInt()}%") { AuroraSlider(bright, { ClockWidgetGlass.setBright(context, id, it) }) }
                 }
             }
-
-            if (id in WidgetColors.textOnly && android.os.Build.VERSION.SDK_INT >= 33 && !ClockWidgetGlass.solid(context, id)) {
-                val bright = ClockWidgetGlass.bright(context, id)
-                SliderLabel("Terang perak ${(bright * 100).toInt()}%", ink)
-                AuroraSlider(bright, { ClockWidgetGlass.setBright(context, id, it) })
-            }
-            if (id in WidgetColors.textOnly) {
+            if (clockWidget && tab == 2) {
                 val px = ClockWidgetGlass.widen(context, id)
-                SliderLabel("Lebar samping ${px.toInt()} px", ink)
-                AuroraSlider(px, { ClockWidgetGlass.setWiden(context, id, it) }, valueRange = 0f..com.hoisly.launcher.lockscreen.MAX_WIDEN_PX)
+                CompactRow("Lebar ${px.toInt()} px") {
+                    AuroraSlider(px, { ClockWidgetGlass.setWiden(context, id, it) }, valueRange = 0f..com.hoisly.launcher.lockscreen.MAX_WIDEN_PX)
+                }
             }
-            SliderLabel("Gelap / terang warna", ink)
-            ColorSlider(WidgetColors.shade(id, textTarget), listOf(Color.Black, mixed(), Color.White), mixed(), {
-                WidgetColors.setShade(id, textTarget, it)
-            }, save)
-            if (!isLockColorId(id) && id !in WidgetColors.textOnly) {
-                SliderLabel("Pantulan putih", ink)
-                ColorSlider(WidgetColors.white(id), listOf(Color(0x33FFFFFF), Color.White), Color.White, {
-                    WidgetColors.setWhite(id, it)
-                }, save)
-                SliderLabel("Pantulan hitam", ink)
-                ColorSlider(WidgetColors.black(id), listOf(Color(0x33000000), Color.Black), Color.Black, {
-                    WidgetColors.setBlack(id, it)
-                }, save)
+            if (!clockWidget && !lockId && tab == 2) {
+                CompactRow("Putih") {
+                    ColorSlider(WidgetColors.white(id), listOf(Color(0x33FFFFFF), Color.White), Color.White, { WidgetColors.setWhite(id, it) }, save)
+                }
+                CompactRow("Hitam") {
+                    ColorSlider(WidgetColors.black(id), listOf(Color(0x33000000), Color.Black), Color.Black, { WidgetColors.setBlack(id, it) }, save)
+                }
             }
-            // Extra rows of the owner of the panel (the lock-screen clock adds its thickness slider here).
-            extra?.invoke(ink)
         }
     }
     if (inline) {
         // No Dialog window here: the Notification Center can live in an overlay window, where a Dialog cannot open.
-        Box(Modifier.fillMaxSize().pointerInput(id) { detectTapGestures { close() } }, contentAlignment = if (onTop) Alignment.TopCenter else Alignment.BottomCenter) {
+        Box(Modifier.fillMaxSize().pointerInput(id) { detectTapGestures { close() } }, contentAlignment = Alignment.BottomCenter) {
             Box(Modifier.pointerInput(Unit) { detectTapGestures { } }) { panel() }
         }
     } else {
@@ -311,27 +282,12 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
             SideEffect {
                 window?.setDimAmount(0f)
-                window?.setGravity(if (onTop) android.view.Gravity.TOP else android.view.Gravity.BOTTOM)
+                window?.setGravity(android.view.Gravity.BOTTOM)
             }
             panel()
         }
     }
 }
-
-/** One of the four preview icons with its name under it, like the iOS icon style row. */
-@Composable
-private fun Tile(label: String, background: Color, symbol: Color, ink: Color, selected: Boolean, onClick: () -> Unit) {
-    Column(Modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(62.dp).clip(iosCorner(15.dp)).background(background), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Cloud, null, tint = symbol, modifier = Modifier.size(42.dp))
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(label, color = ink, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
-    }
-}
-
-@Composable
-private fun SliderLabel(text: String, ink: Color) = Text(text, color = ink, fontSize = 13.sp)
 
 @Composable
 private fun ColorSlider(fraction: Float, colors: List<Color>, thumb: Color, onChange: (Float) -> Unit, onDone: () -> Unit) {

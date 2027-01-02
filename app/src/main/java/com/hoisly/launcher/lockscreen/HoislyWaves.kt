@@ -37,8 +37,7 @@ import kotlin.math.max
 /** Wallpaper gelombang bawaan (8 warna, lipatan sama persis) + transisi warna yang mengikuti jari. */
 internal object HoislyWaves {
     private val ART = intArrayOf(
-        R.drawable.hoisly_default_wallpaper, R.drawable.hoisly_wave_1, R.drawable.hoisly_wave_2, R.drawable.hoisly_wave_3,
-        R.drawable.hoisly_wave_4, R.drawable.hoisly_wave_5, R.drawable.hoisly_wave_6, R.drawable.hoisly_wave_7,
+        R.drawable.hoisly_default_wallpaper,
     )
 
     var shown: ImageBitmap? = null
@@ -145,6 +144,7 @@ internal object HoislyWaves {
 
     /** [dx] = jarak geser dari titik awal; negatif = warna berikutnya. */
     fun drag(c: Context, dx: Float, screenWidth: Float) {
+        if (ART.size < 2) return
         val base = shown ?: return
         if (busy || dx == 0f) return
         val toLeft = dx < 0f

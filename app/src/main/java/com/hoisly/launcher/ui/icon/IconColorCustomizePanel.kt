@@ -59,8 +59,7 @@ internal fun IconColorCustomizePanel(
     onReset: (() -> Unit)? = null,
 ) {
     var darkPanel by remember { mutableStateOf(false) }
-    var openEdge by remember { mutableStateOf(false) }
-    var openColor by remember { mutableStateOf(false) }
+    var tab by remember { mutableIntStateOf(0) }
     var shade by remember { mutableFloatStateOf(settings.tintTileShade) }
     var glyph by remember { mutableFloatStateOf(settings.tintGlyphLight.toFloat()) }
     var edgeWhite by remember { mutableFloatStateOf(settings.tintEdgeWhite.toFloat()) }
@@ -80,10 +79,10 @@ internal fun IconColorCustomizePanel(
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(0f); window?.setGravity(android.view.Gravity.BOTTOM) }
         Column(
-            Modifier.fillMaxWidth().padding(6.dp)
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(6.dp)
                 .glassSurface(RoundedCornerShape(36.dp))
-                .padding(horizontal = 22.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(17.dp),
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             fun labels(show: Boolean) = onUpdate {
                 it.copy(showLabels = show, homeStyle = it.homeStyle.copy(showLabels = null), folderStyle = it.folderStyle.copy(showLabels = null))
@@ -101,7 +100,7 @@ internal fun IconColorCustomizePanel(
                         }
                     })
                 }
-                Text(appTitle ?: "Customize", maxLines = 1, modifier = Modifier.padding(horizontal = 72.dp), color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(appTitle ?: "Customize", maxLines = 1, modifier = Modifier.padding(horizontal = 72.dp), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 // Kotak kecil = nama tampil, kotak besar = nama disembunyikan (seperti iOS).
                 if (onReset != null) Text("Ikuti semua", color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.align(Alignment.CenterEnd).clickable(onClick = onReset))
@@ -113,7 +112,11 @@ internal fun IconColorCustomizePanel(
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            val tinted = settings.iconAppearance == IconAppearance.Tinted
+            if (tinted) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                com.hoisly.launcher.ui.widgets.CompactTabs(listOf("Gaya", "Warna", "Tepi"), tab) { tab = it }
+            }
+            if (!tinted || tab == 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 AppearanceTile("Default", sample, null, ink, settings.iconAppearance == IconAppearance.Default) {
                     onUpdate { it.copy(iconAppearance = IconAppearance.Default, packAuto = false, packTintAmount = 0f) }
                 }
@@ -127,50 +130,24 @@ internal fun IconColorCustomizePanel(
                     setTint(selectedColor())
                 }
             }
-            if (settings.iconAppearance == IconAppearance.Tinted) Column(
-                Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                DropHeader("Atur garis tepi", openEdge) { openEdge = !openEdge }
-                if (openEdge) {
-                    TintSlider("Sorot tepi putih  ${edgeWhite.roundToInt()}%", edgeWhite, 0f..100f, { edgeWhite = it }) { onUpdate { it.copy(tintEdgeWhite = edgeWhite.roundToInt()) } }
-                    TintSlider("Sorot tepi hitam  ${edgeBlack.roundToInt()}%", edgeBlack, 0f..100f, { edgeBlack = it }) { onUpdate { it.copy(tintEdgeBlack = edgeBlack.roundToInt()) } }
+            if (tinted && tab == 1) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    palette.forEach { color -> ColorTile(color, settings.iconTintColor == color) { setTint(color) } }
                 }
-                DropHeader("Atur warna", openColor) { openColor = !openColor }
-                if (openColor) {
-                    // Ringkas: satu baris yang digeser ke samping.
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        palette.forEach { color -> ColorTile(color, settings.iconTintColor == color) { setTint(color) } }
-                    }
-                    TintSlider("Kotak: gelap - cerah  ${(shade * 100).roundToInt()}%", shade, 0f..1f, { shade = it }) { onUpdate { it.copy(tintTileShade = shade) } }
-                    TintSlider("Terang logo  ${glyph.roundToInt()}%", glyph, 0f..100f, { glyph = it }) { onUpdate { it.copy(tintGlyphLight = glyph.roundToInt()) } }
-                }
+                TintSlider("Kotak ${(shade * 100).roundToInt()}%", shade, 0f..1f, { shade = it }) { onUpdate { it.copy(tintTileShade = shade) } }
+                TintSlider("Logo ${glyph.roundToInt()}%", glyph, 0f..100f, { glyph = it }) { onUpdate { it.copy(tintGlyphLight = glyph.roundToInt()) } }
+            }
+            if (tinted && tab == 2) Column(Modifier.fillMaxWidth()) {
+                TintSlider("Tepi putih ${edgeWhite.roundToInt()}%", edgeWhite, 0f..100f, { edgeWhite = it }) { onUpdate { it.copy(tintEdgeWhite = edgeWhite.roundToInt()) } }
+                TintSlider("Tepi hitam ${edgeBlack.roundToInt()}%", edgeBlack, 0f..100f, { edgeBlack = it }) { onUpdate { it.copy(tintEdgeBlack = edgeBlack.roundToInt()) } }
             }
         }
     }
 }
 
 @Composable
-private fun DropHeader(title: String, open: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.14f))
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, Modifier.weight(1f), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Canvas(Modifier.size(12.dp, 7.dp)) {
-            val tip = if (open) 0f else size.height
-            val end = size.height - tip
-            drawLine(Color.White, Offset(0f, end), Offset(size.width / 2, tip), 2.dp.toPx())
-            drawLine(Color.White, Offset(size.width / 2, tip), Offset(size.width, end), 2.dp.toPx())
-        }
-    }
-}
-
-@Composable
 private fun TintSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, onDone: () -> Unit) {
-    Column {
-        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    com.hoisly.launcher.ui.widgets.CompactRow(label) {
         IosSlider(value = value, valueRange = range, onValueChange = onChange, onValueChangeFinished = onDone, onValueChangeCancelled = onDone,
             color = Color.White.copy(alpha = 0.9f), trackColor = Color.White.copy(alpha = 0.25f))
     }
@@ -180,26 +157,26 @@ private fun TintSlider(label: String, value: Float, range: ClosedFloatingPointRa
 @Composable
 private fun ColorTile(color: Int, selected: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(42.dp).clip(iosCorner(11.dp)).background(Color(color))
-            .then(if (selected) Modifier.border(2.5.dp, Color.White, iosCorner(11.dp)) else Modifier)
+        Modifier.size(34.dp).clip(iosCorner(9.dp)).background(Color(color))
+            .then(if (selected) Modifier.border(2.5.dp, Color.White, iosCorner(9.dp)) else Modifier)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Rounded.Cloud, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(26.dp))
+        Icon(Icons.Rounded.Cloud, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
     }
 }
 
 @Composable
 private fun AppearanceTile(label: String, sample: com.hoisly.launcher.data.AppInfo?, color: Int?, ink: Color, selected: Boolean, onClick: () -> Unit) {
     val loader = LocalIconLoader.current
-    val px = with(androidx.compose.ui.platform.LocalDensity.current) { 62.dp.roundToPx() }
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.roundToPx() }
     val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, sample?.key, color) {
         value = sample?.let { loader.preview(it, px, color) }
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp).clickable(onClick = onClick)) {
-        Box(Modifier.size(62.dp).clip(iosCorner(15.dp)).background(Color(color ?: 0xFF5C6B73.toInt())), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(48.dp).clip(iosCorner(12.dp)).background(Color(color ?: 0xFF5C6B73.toInt())), contentAlignment = Alignment.Center) {
             image?.let { androidx.compose.foundation.Image(it, label, Modifier.fillMaxSize()) }
-            if (selected) Canvas(Modifier.fillMaxSize()) { drawRoundRect(Color.White, cornerRadius = CornerRadius(15.dp.toPx()), style = Stroke(2.dp.toPx())) }
+            if (selected) Canvas(Modifier.fillMaxSize()) { drawRoundRect(Color.White, cornerRadius = CornerRadius(12.dp.toPx()), style = Stroke(2.dp.toPx())) }
         }
         Spacer(Modifier.height(6.dp))
         Text(label, color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,

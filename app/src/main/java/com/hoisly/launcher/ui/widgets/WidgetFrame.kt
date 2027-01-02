@@ -538,7 +538,8 @@ private fun Modifier.widgetRim(id: String, shape: Shape): Modifier = drawWithCon
     val white = WidgetColors.white(id)
     val black = WidgetColors.black(id)
     val outline = shape.createOutline(size, layoutDirection, this)
-    val line = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx())
+    // Tipis dan tegas seperti tepi Control Center: putih di atas/bawah, hitam samar di kiri/kanan.
+    val line = androidx.compose.ui.graphics.drawscope.Stroke(0.9.dp.toPx())
     fun ends(color: Color, alpha: Float) = arrayOf(
         0f to color.copy(alpha = alpha), 0.3f to color.copy(alpha = 0f),
         0.7f to color.copy(alpha = 0f), 1f to color.copy(alpha = alpha),

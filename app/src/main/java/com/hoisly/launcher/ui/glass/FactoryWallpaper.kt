@@ -70,17 +70,15 @@ object FactoryWallpaper {
             val app = context.applicationContext
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (prefs.getBoolean(KEY_DEFAULT_DONE, false)) {
-                upgradeDefaultWallpaper(app)
                 return
             }
             val info = app.packageManager.getPackageInfo(app.packageName, 0)
             if (info.firstInstallTime != info.lastUpdateTime) {
                 prefs.edit { putBoolean(KEY_DEFAULT_DONE, true) }
-                upgradeDefaultWallpaper(app)
                 return
             }
             installDefault(app)
-            prefs.edit { putBoolean(KEY_DEFAULT_DONE, true).putBoolean("default_wallpaper_v3", true) }
+            prefs.edit { putBoolean(KEY_DEFAULT_DONE, true) }
         }.onFailure { android.util.Log.w("Hoisly", "default wallpaper failed", it) }
     }
 
@@ -104,31 +102,6 @@ object FactoryWallpaper {
             // Terpisah: sebagian HP menolak FLAG_LOCK, Home tetap harus terpasang.
             runCatching { manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK) }
             installDefaultDepth(app, src, (src.width - w) / 2, (src.height - h) / 2, w, h, sw, sh, bitmap)
-    }
-
-    /**
-     * Sekali saja setelah update: kalau wallpaper bawaan LAMA masih terpasang, ganti dengan yang baru (plus depth).
-     * Wallpaper pilihan pengguna tidak disentuh.
-     */
-    private fun upgradeDefaultWallpaper(app: Context) {
-        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.getBoolean("default_wallpaper_v3", false)) return
-        val current = (userDrawableIfCurrent(app) as? BitmapDrawable)?.bitmap
-        if (current != null) {
-            val old = BitmapFactory.decodeResource(
-                app.resources, com.hoisly.launcher.R.drawable.hoisly_old_wallpaper,
-                BitmapFactory.Options().apply { inScaled = false },
-            )
-            val aspect = current.width.toFloat() / current.height
-            val w = min(old.width, (old.height * aspect).roundToInt()).coerceAtLeast(1)
-            val h = min(old.height, (old.width / aspect).roundToInt()).coerceAtLeast(1)
-            val cut = Bitmap.createBitmap(old, (old.width - w) / 2, (old.height - h) / 2, w, h)
-            val shown = Bitmap.createScaledBitmap(cut, current.width, current.height, true)
-            if (LockSubjectLayer.samePicture(LockSubjectLayer.fingerprint(current), LockSubjectLayer.fingerprint(shown))) {
-                installDefault(app)
-            }
-        }
-        prefs.edit { putBoolean("default_wallpaper_v3", true) }
     }
 
     /**

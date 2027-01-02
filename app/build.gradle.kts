@@ -15,8 +15,8 @@ android {
         applicationId = "com.hoisly.launcher"
         minSdk = 31
         targetSdk = 37
-        versionCode = 20401
-        versionName = "2.4.1"
+        versionCode = 20405
+        versionName = "2.4.5"
 
         // Size: no x86/x86_64 native libraries (emulators only); phones are arm.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
