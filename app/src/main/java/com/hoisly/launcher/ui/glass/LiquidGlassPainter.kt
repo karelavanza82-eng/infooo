@@ -42,7 +42,7 @@ internal fun glassOutlineOf(shape: Shape, size: Size, layoutDirection: LayoutDir
                 GlassOutline.rounded(w, h, r, r, r, r)
             }
         }
-        is com.hoisly.launcher.ui.shape.DockShape -> shape.glass(size, density)
+        is com.hoisly.launcher.ui.shape.DockShape -> shape.glass(size)
         is IconShape -> {
             val side = min(w, h)
             if (shape.cornerRatio <= CONTINUOUS_LIMIT_RATIO) {

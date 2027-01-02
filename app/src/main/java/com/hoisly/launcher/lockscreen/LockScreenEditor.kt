@@ -127,6 +127,8 @@ internal fun LockEditOverlay(
     clockBounds: Rect,
     /** Clock sits in the date line: no resize handle, so the whole small box opens the clock tile. */
     compactClock: Boolean = false,
+    /** False = font tidak bisa ditarik: tanpa pegangan tebal, bingkai jam biasa. */
+    resizable: Boolean = true,
     widgetsBounds: Rect,
     shortcutsBounds: Rect,
     /** Hoisly 3: the widget row under the clock (Rect.Zero = none). */
@@ -172,6 +174,7 @@ internal fun LockEditOverlay(
     // reads is handed over through updated state instead of being a key of pointerInput.
     val clock by rememberUpdatedState(clockBounds)
     val inline by rememberUpdatedState(compactClock)
+    val canResize by rememberUpdatedState(resizable)
     val date by rememberUpdatedState(dateBounds)
     val widgets by rememberUpdatedState(widgetsBounds)
     val shortcuts by rememberUpdatedState(shortcutsBounds)
@@ -263,7 +266,7 @@ internal fun LockEditOverlay(
                                 held = to
                             }
                         }
-                    } else if (!inline && !c.isEmpty && handle.contains(down.position)) {
+                    } else if (!inline && canResize && !c.isEmpty && handle.contains(down.position)) {
                         resizeStart()
                         while (true) {
                             val event = awaitPointerEvent()
@@ -332,7 +335,7 @@ internal fun LockEditOverlay(
             frame(widgetsBounds, false)
             frame(shortcutsBounds, false)
             frame(extraBounds, false)
-            if (!clockBounds.isEmpty) frame(clockBounds, true)
+            if (!clockBounds.isEmpty) frame(clockBounds, resizable)
             if (cancellable) {
                 fun badge(at: Offset, plus: Boolean) {
                     val r = 10.dp.toPx()
@@ -355,7 +358,7 @@ internal fun LockEditOverlay(
                     }
                 }
             }
-            if (!compactClock && !clockBounds.isEmpty) {
+            if (!compactClock && resizable && !clockBounds.isEmpty) {
                 // The resize handle: a thick, curved corner hugging the bottom-right of the clock frame.
                 val corner = clockHandleCorner(clockBounds, pad, 6.dp.toPx(), size.width, size.height)
                 val radius = 22.dp.toPx()

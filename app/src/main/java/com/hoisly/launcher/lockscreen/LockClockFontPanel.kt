@@ -272,6 +272,18 @@ internal fun LockClockFontColorPanel(
                     onValueChangeFinished = { ClockGlassParams.save(context) },
                 )
             }
+            if (!isNc) Column(Modifier.fillMaxWidth()) {
+                ClockSizePref.load(sheetContext)
+                Text("Ukuran ${Math.round(ClockSizePref.scale * 100)}%", color = Color.White, fontSize = 12.sp)
+                IosSlider(
+                    value = ClockSizePref.scale,
+                    onValueChange = { ClockSizePref.set(it) },
+                    onValueChangeFinished = { ClockSizePref.save(sheetContext) },
+                    onValueChangeCancelled = { ClockSizePref.save(sheetContext) },
+                    valueRange = 0.5f..1f,
+                    color = Color.White.copy(alpha = 0.9f),
+                )
+            }
             WeightSlider(weight, onWeightChange, onWeightDone)
             // Jarak jam dari status bar (tidak ada di iOS, dipertahankan agar fiturnya tidak hilang).
             if (showGap) IosSlider(
@@ -365,7 +377,7 @@ private fun RoundIcon(modifier: Modifier, active: Boolean, onClick: () -> Unit, 
 /** Posisi slider (0..1) ke tebal: 30% = tebal bawaan; ujung tipis dan tebal tetap sama. */
 private const val DEFAULT_WEIGHT_POS = 0.3f
 
-private fun weightAt(pos: Float): Float =
+internal fun weightAt(pos: Float): Float =
     if (pos <= DEFAULT_WEIGHT_POS) MIN_CLOCK_WEIGHT + (USER_DEFAULT_CLOCK_WEIGHT - MIN_CLOCK_WEIGHT) * pos / DEFAULT_WEIGHT_POS
     else USER_DEFAULT_CLOCK_WEIGHT + (MAX_CLOCK_WEIGHT - USER_DEFAULT_CLOCK_WEIGHT) * (pos - DEFAULT_WEIGHT_POS) / (1f - DEFAULT_WEIGHT_POS)
 

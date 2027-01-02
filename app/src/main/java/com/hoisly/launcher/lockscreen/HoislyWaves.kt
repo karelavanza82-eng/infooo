@@ -5,6 +5,18 @@ import android.graphics.*
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
@@ -29,28 +41,52 @@ internal object HoislyWaves {
         R.drawable.hoisly_wave_4, R.drawable.hoisly_wave_5, R.drawable.hoisly_wave_6, R.drawable.hoisly_wave_7,
     )
 
-    /** Frame transisi (wallpaper, potongan depth); null kalau tidak sedang digeser. */
-    var live by mutableStateOf<Pair<ImageBitmap, ImageBitmap>?>(null)
-        private set
-    /** Wallpaper lock screen yang sedang tampil. */
     var shown: ImageBitmap? = null
-
-    private var from: Bitmap? = null
-    private var to: Bitmap? = null
+    private var old by mutableStateOf<ImageBitmap?>(null)
+    private var next by mutableStateOf<ImageBitmap?>(null)
+    private var oldFront by mutableStateOf<ImageBitmap?>(null)
+    private var nextFront by mutableStateOf<ImageBitmap?>(null)
+    /** Hanya dibaca saat menggambar: geser jari tidak memicu recomposition atau bikin bitmap baru. */
+    private var progress by mutableFloatStateOf(0f)
+    private var left by mutableStateOf(true)
     private var target = 0
-    private var left = true
-    private var progress = 0f
     private var busy = false
     private var loading: Job? = null
-    private var rendering: Job? = null
-    private var pending = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    /** Tiga buffer dipakai bergantian: tanpa alokasi 10 MB per frame (penyebab patah). */
-    private val pool = arrayOfNulls<Pair<Bitmap, Bitmap>>(3)
-    private var slot = 0
     private var backup: List<Pair<String, ByteArray?>>? = null
     private var backupIndex = 0
     private val files = listOf("lockscreen_own_wallpaper.jpg", "lock_subject_layer.png", "lock_subject_layer.key")
+
+    val active: Boolean get() = old != null
+    private val past by derivedStateOf { progress > 0.5f }
+    /** Sumber kaca jam: pindah ke warna baru sekali saja, di tengah geseran. */
+    val live: Pair<ImageBitmap, ImageBitmap>?
+        get() {
+            if (!past) return null
+            return (next ?: return null) to (nextFront ?: return null)
+        }
+
+    /** Gambar lama + gambar baru bertopeng gradasi lembut, seluruhnya di GPU. */
+    @Composable
+    fun Reveal(front: Boolean) {
+        val a = (if (front) oldFront else old) ?: return
+        Image(a, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        val b = (if (front) nextFront else next) ?: return
+        Image(
+            b, null,
+            Modifier.fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val f = size.width * 0.9f
+                    val p = progress
+                    val x = if (left) size.width - p * (size.width + f) else p * (size.width + f) - f
+                    val colors = listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black)
+                    drawRect(Brush.horizontalGradient(if (left) colors else colors.reversed(), startX = x, endX = x + f), blendMode = BlendMode.DstIn)
+                },
+            contentScale = ContentScale.Crop,
+        )
+    }
 
     private val DEPTH_EDGE = intArrayOf(
         11236, 11072, 10911, 10794, 10717, 10642, 10565, 10488, 10435, 10402, 10369, 10335, 10303, 10272, 10241,
@@ -109,68 +145,29 @@ internal object HoislyWaves {
 
     /** [dx] = jarak geser dari titik awal; negatif = warna berikutnya. */
     fun drag(c: Context, dx: Float, screenWidth: Float) {
-        val base = shown?.asAndroidBitmap() ?: return
+        val base = shown ?: return
         if (busy || dx == 0f) return
         val toLeft = dx < 0f
-        if (from == null || toLeft != left) {
+        if (old == null || toLeft != left) {
             left = toLeft
-            val start = from ?: base.copy(Bitmap.Config.ARGB_8888, false)
-            from = start
+            old = old ?: base
+            next = null
+            nextFront = null
             target = (prefs(c).getInt("i", 0) + if (left) 1 else ART.size - 1) % ART.size
-            to = null
             val wanted = target
+            val from = old!!.asAndroidBitmap()
             loading?.cancel()
             loading = scope.launch {
-                val next = withContext(Dispatchers.Default) { art(c, wanted, start.width, start.height) }
-                to = next
-                draw()
+                val made = withContext(Dispatchers.Default) {
+                    val n = art(c, wanted, from.width, from.height)
+                    Triple(cut(from), n, cut(n))
+                }
+                oldFront = made.first.asImageBitmap()
+                nextFront = made.third.asImageBitmap()
+                next = made.second.asImageBitmap()
             }
         }
         progress = (abs(dx) / screenWidth).coerceIn(0f, 1f)
-        draw()
-    }
-
-    /** Render di thread latar; kalau jari lebih cepat, hanya posisi terbaru yang digambar. */
-    private fun draw() {
-        if (rendering?.isActive == true) { pending = true; return }
-        rendering = scope.launch {
-            do {
-                pending = false
-                val a = from ?: break
-                val b = to ?: break
-                val p = progress
-                val l = left
-                slot = (slot + 1) % pool.size
-                val i = slot
-                live = withContext(Dispatchers.Default) { render(a, b, p, l, i) }
-                delay(8)
-            } while (pending)
-        }
-    }
-
-    /** Warna baru merembes dari sisi geseran dengan tepi yang sangat lembut; bentuk lipatan tidak bergerak. */
-    private fun render(a: Bitmap, b: Bitmap, p: Float, l: Boolean, i: Int): Pair<ImageBitmap, ImageBitmap> {
-        val buffers = pool[i]?.takeIf { it.first.width == a.width && it.first.height == a.height }
-            ?: (Bitmap.createBitmap(a.width, a.height, Bitmap.Config.ARGB_8888) to
-                Bitmap.createBitmap(a.width, a.height, Bitmap.Config.ARGB_8888)).also { pool[i] = it }
-        val (out, front) = buffers
-        val w = a.width.toFloat()
-        val feather = w * 0.9f
-        val canvas = Canvas(out)
-        canvas.drawBitmap(a, 0f, 0f, null)
-        val layer = canvas.saveLayer(null, null)
-        canvas.drawBitmap(b, 0f, 0f, null)
-        val edge = if (l) w - p * (w + feather) else p * (w + feather) - feather
-        val clear = Color.TRANSPARENT
-        val solid = Color.BLACK
-        canvas.drawPaint(Paint().apply {
-            shader = LinearGradient(edge, 0f, edge + feather, a.height * 0.12f, if (l) clear else solid, if (l) solid else clear, Shader.TileMode.CLAMP)
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-        })
-        canvas.restoreToCount(layer)
-        front.eraseColor(Color.TRANSPARENT)
-        cut(out, front)
-        return out.asImageBitmap() to front.asImageBitmap()
     }
 
     suspend fun release(c: Context) {
@@ -178,10 +175,9 @@ internal object HoislyWaves {
         busy = true
         try {
             loading?.join()
-            val next = to ?: return
+            val picture = next?.asAndroidBitmap() ?: return
             val commit = progress > 0.25f
-            animate(progress, if (commit) 1f else 0f, animationSpec = tween(420)) { v, _ -> progress = v; draw() }
-            rendering?.join()
+            animate(progress, if (commit) 1f else 0f, animationSpec = tween(380)) { v, _ -> progress = v }
             if (commit) {
                 withContext(Dispatchers.IO) {
                     if (backup == null) {
@@ -191,20 +187,20 @@ internal object HoislyWaves {
                     val bounds = c.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
                     val full = art(c, target, minOf(bounds.width(), bounds.height()), max(bounds.width(), bounds.height()))
                     File(c.filesDir, files[0]).outputStream().use { full.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-                    LockSubjectLayer.save(c, cut(full), LockSubjectLayer.fingerprint(next))
+                    LockSubjectLayer.save(c, cut(full), LockSubjectLayer.fingerprint(picture))
                 }
                 prefs(c).edit().putInt("i", target).apply()
                 reload(c)
-                // Tunggu gambar baru benar-benar terbaca sebelum frame transisi dilepas (hindari kedip).
                 LockScreenOwnWallpaper.load(c, LockScreenOwnWallpaper.version.value)
                 LockSubjectLayer.cached = LockSubjectLayer.load(c)
                 delay(500)
             }
         } finally {
-            rendering?.cancel()
-            live = null
-            from = null
-            to = null
+            old = null
+            next = null
+            oldFront = null
+            nextFront = null
+            progress = 0f
             busy = false
         }
     }

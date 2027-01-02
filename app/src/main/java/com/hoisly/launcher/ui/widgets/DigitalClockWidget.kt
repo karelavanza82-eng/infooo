@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
@@ -42,10 +43,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.math.abs
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlin.math.min
 
 /*
@@ -169,9 +166,9 @@ private fun offsetText(nowMillis: Long, zone: ZoneId): String {
 
 /** Geometry measured on the reference widget, as shares of the card's short side. */
 private const val TICKS = 60
-/* The tick centres sit on a rounded square 0.43 of the side away from the middle, with a small corner. */
+/* The tick centres sit on the card's own outline, inset by RING_INSET. */
 private const val RING_INSET = 0.070f
-private const val RING_CORNER = 0.055f
+private const val RING_CORNER = 0.100f
 /** Line length without its round caps: with them a tick is 0.048 of the side. */
 private const val TICK_LENGTH = 0.031f
 private const val TICK_WIDTH = 0.017f
@@ -185,31 +182,36 @@ private const val DIGIT_MIDDLE_EM = 0.229f
 
 private class Tick(val outer: Offset, val inner: Offset)
 
-/** 60 ticks, one every 6 degrees from 12 o'clock, each pointing at the centre. Solved exactly, no path sampling. */
+/**
+ * 60 ticks spaced evenly along a ring with the same fat outline as the card, starting at 12 o'clock and each pointing
+ * at the centre. 60 is a multiple of 4, so the ring mirrors left/right and top/bottom.
+ */
 private fun CacheDrawScope.buildTicks(): List<Tick> {
     val side = min(size.width, size.height)
-    val halfW = size.width / 2f - side * RING_INSET
-    val halfH = size.height / 2f - side * RING_INSET
-    val corner = side * RING_CORNER
-    val middle = Offset(size.width / 2f, size.height / 2f)
-    return List(TICKS) { i ->
-        val angle = 2.0 * PI * i / TICKS
-        // Angles are taken in "square" space, so a wide card gets the same ring, stretched.
-        val raw = Offset((sin(angle) * size.width).toFloat(), (-cos(angle) * size.height).toFloat())
-        val direction = raw / raw.getDistance()
-        val x = abs(direction.x)
-        val y = abs(direction.y)
-        var t = min(halfW / x.coerceAtLeast(0.0001f), halfH / y.coerceAtLeast(0.0001f))
-        val cornerX = halfW - corner
-        val cornerY = halfH - corner
-        if (t * x > cornerX && t * y > cornerY) {
-            // The ray ends on the corner's arc.
-            val along = x * cornerX + y * cornerY
-            val discriminant = along * along - (cornerX * cornerX + cornerY * cornerY - corner * corner)
-            t = along + sqrt(discriminant.coerceAtLeast(0f))
+    if (side <= 0f) return emptyList()
+    val inset = side * RING_INSET
+    val w = size.width - inset * 2f
+    val h = size.height - inset * 2f
+    val ring = PathMeasure().apply { setPath(fatWidgetPath(w, h, side * RING_CORNER), false) }
+    val length = ring.length
+    // The point of the top edge closest to the middle is 12 o'clock.
+    var top = 0f
+    var best = Float.MAX_VALUE
+    for (i in 0 until 2000) {
+        val d = length * i / 2000
+        val p = ring.getPosition(d)
+        if (p.y < h / 2f && abs(p.x - w / 2f) < best) {
+            best = abs(p.x - w / 2f)
+            top = d
         }
-        val half = side * TICK_LENGTH / 2f
-        Tick(middle + direction * (t + half), middle + direction * (t - half))
+    }
+    val middle = Offset(size.width / 2f, size.height / 2f)
+    val half = side * TICK_LENGTH / 2f
+    return List(TICKS) { i ->
+        val point = ring.getPosition((top + length * i / TICKS) % length) + Offset(inset, inset)
+        val ray = point - middle
+        val direction = ray / ray.getDistance()
+        Tick(point + direction * half, point - direction * half)
     }
 }
 

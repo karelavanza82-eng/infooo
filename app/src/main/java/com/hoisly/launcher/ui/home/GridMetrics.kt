@@ -109,7 +109,11 @@ fun gridFrame(
     } ?: max(maxCellHeight + (metrics.iconSize - Tokens.IconSize), 0.dp)
     // With an own row gap the rows are exactly icon + name + gap, whatever the screen height: the slider always does something
     // (rows that no longer fit are simply further down). Without one (folders) the old fit-to-height rule stays.
-    val cellHeight = if (margins.rowGap != null) cellCap else min(available / grid.rows, cellCap)
+    // Disamakan dengan foto acuan iPhone (1 satuan ref = 2 px di layar 1080): baris sedikit lebih rapat, dan sisa tinggi
+    // layar ditaruh di atas supaya jarak baris terbawah ke kapsul Search sama.
+    val cellHeight = if (margins.rowGap != null) max(cellCap - (3.75f * Tokens.ref).dp, metrics.iconSize + (if (metrics.showLabels) metrics.labelBlock else 0.dp))
+        else min(available / grid.rows, cellCap)
+    val lower = if (margins.rowGap != null) min((82f * Tokens.ref).dp, max(available - cellHeight * grid.rows, 0.dp)) else 0.dp
     val free = max(available - cellHeight * grid.rows, 0.dp)
     val offset = when (alignment) {
         GridAlignment.Top -> 0.dp
@@ -134,9 +138,9 @@ fun gridFrame(
             GridAlignment.Bottom -> spare
         }
         val named = metrics.showLabels && pitch - metrics.labelBlock >= Tokens.MinIconSize
-        return GridFrame(grid, evenSide, top + evenOffset, pitch, pitch, evenIcon, named)
+        return GridFrame(grid, evenSide, top + evenOffset + min(lower, spare), pitch, pitch, evenIcon, named)
     }
-    return GridFrame(grid, side, top + offset, cellWidth, cellHeight, icon, labels)
+    return GridFrame(grid, side, top + offset + lower, cellWidth, cellHeight, icon, labels)
 }
 
 /** Dock icon size: the dock's own, smaller when [slots] icons wouldn't fit [width] with a gap between them. */

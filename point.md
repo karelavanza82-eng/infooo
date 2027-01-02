@@ -1490,3 +1490,87 @@ Permintaan: pakai icon Wallet baru; transisi ganti wallpaper jangan patah-patah.
 - Penyebab patah: tiap frame memicu ulang blur, tint, dan potong depth, plus alokasi gambar baru dan render di thread UI.
 - Perbaikan: pekerjaan berat ditahan selama digeser; render di thread latar; 3 buffer dipakai ulang; gambar warna tujuan dimuat di latar; kedip di akhir geseran dicegah.
 - BELUM di-build atau dites di HP. Setelah lepas jari ada jeda sekitar 1 detik (menyimpan) sebelum bisa geser lagi.
+
+## Tanya: default sudah pakai depth effect? - 2 Jan 2027
+- Ya. Pasang baru: wallpaper default langsung depth effect aktif.
+- Update di atas versi lama: wallpaper dan pengaturan tidak diubah paksa; nyalakan Depth Effect di menu layers jika mati.
+- Default yang dipilih lagi dari galeri sekarang dikenali. Belum dites di HP.
+
+## Tanya: sidebar lockscreen itu apa? - 2 Jan 2027
+- Tidak ditemukan fitur bernama "sidebar" di source. Perkiraan: maksudnya tombol layers (kiri) di mode edit lock screen. Menunggu konfirmasi.
+
+## Tanya: sidebar lockscreen iOS seperti apa? - 2 Jan 2027
+- Perkiraan: panel widget (Today View) yang muncul saat lock screen iPhone digeser ke kanan. Ditampilkan contoh gambar. Belum ada permintaan membuatnya.
+
+## Update v249 (Hoisly-v249.zip) - 2 Jan 2027
+Tanya/permintaan: font jam (yang solid) tidak bisa diatur ukurannya?
+- Penyebab: pengaturan Ukuran sebelumnya dihapus; tarikan sudut hanya memanjangkan font tinggi (font kedua).
+- Ditambah slider "Ukuran" 50-100% di panel Font & Color (lock screen), berlaku untuk semua font.
+- BELUM di-build atau dites.
+
+## Update v250 (Hoisly-v250.zip) - 2 Jan 2027
+- Font jam pertama: pegangan/garis tebal tarik di sudut dihilangkan, bingkai jam jadi biasa. Tarik hanya untuk font kedua (tinggi).
+- Slider Ukuran dari v249 masih ada (bisa dihapus kalau tidak diinginkan).
+- BELUM di-build atau dites.
+
+## Update v251 (Hoisly-v251.zip) - 2 Jan 2027
+Permintaan: putih icon seperti foto iPhone; kamera lebih putih; teks TV lebih tajam; tampilan lock screen & NC di screenshot jadi default; ganti wallpaper bawaan masih berat/patah.
+- Icon Notes, Reminder, Health, Calendar, App Store, Telepon, Mail, Jam, Kamera dicerahkan; TV dipertajam; disimpan 384 px. Gambar aslinya kecil, jadi detail tidak bertambah.
+- Default (sekali pasang, juga untuk update): font jam tinggi, panjang penuh, Ketebalan 65%, Kaca 0.1 (transparan), Terang perak 100%, Lebar samping 100 px, depth aktif.
+- Transisi wallpaper ditulis ulang: digambar GPU, tanpa membuat bitmap per gerakan jari. Kaca jam pindah warna di tengah geseran.
+- BELUM di-build atau dites.
+
+## Update v252 (Hoisly-v252.zip) - 2 Jan 2027
+Permintaan: grid default disamakan dengan foto iPhone (jarak widget-ikon, jarak ikon terbawah-kapsul Search), Search Hoisly dinaikkan sedikit saja.
+- Jarak baris sedikit dirapatkan, ikon ditarik mendekati widget, widget+ikon digeser turun (layar Hoisly lebih tinggi), dock+Search naik sekitar 40 px.
+- Angkanya dihitung dari screenshot (perkiraan); BELUM di-build atau dites.
+
+## Update v253 (Hoisly-v253.zip) - 2 Jan 2027
+Permintaan: glyph icon Telepon putih solid seperti foto iPhone; kotak widget persis foto pertama (ukuran + lengkungan); minta before/after.
+- Telepon: gagang dijadikan putih solid, latar hijau tetap.
+- Widget: dibesarkan (di layar 1080 px: sekitar 432 -> 445 px, 41,2% lebar seperti foto iPhone).
+- Lengkungan: radius 29.4 -> 27.6 (sudut sedikit lebih penuh/"gendut"), hasil ukur foto iPhone.
+- Sisi samping/bawah di foto iPhone terukur LURUS (tidak cembung); kesan gendut dari ukuran dan sudutnya.
+- Perbaikan error build dari v252: Tokens.ref masih private padahal dipakai file lain.
+- BELUM di-build atau dites di HP. Gambar before/after adalah simulasi dari screenshot.
+
+Berikutnya: build, kirim screenshot untuk dibandingkan.
+
+## Update v254 (Hoisly-v254.zip) - 2 Jan 2027
+Permintaan: "belum sama", widget digendutkan lagi.
+- Keempat sisi widget dibuat melembung halus (4%), radius 27.6 -> 26.
+- Dibesarkan lagi: di layar 1080 px sekitar 445 -> 452 px.
+- Catatan: ini sengaja lebih gendut daripada ukuran yang diukur dari foto iPhone (sisinya lurus).
+- Pantulan tepi widget kini mengikuti bentuk baru (pakai widgetRim).
+- BELUM di-build atau dites di HP; gambar adalah simulasi.
+
+## Update v255 (Hoisly-v255.zip) - 2 Jan 2027
+Permintaan: nama widget (maksudnya belum jelas); garis kecil jam disimetriskan; bentuk gendut diterapkan ke semua widget persegi dan dirapikan.
+- 60 garis jam: jarak sama rata, mengikuti bentuk gendut, simetris kiri-kanan dan atas-bawah.
+- Bentuk gendut dipakai semua widget berkartu (kotak maupun persegi panjang). Jam Tebal dan foto transparan memang tanpa kartu.
+- Dirapikan: warna dan garis tepi mengikuti bentuk yang sama; garis tepi ganda pada widget kaca dihilangkan.
+- Nama widget BELUM diubah: perlu kepastian (jarak, ukuran huruf, isi nama, atau disembunyikan).
+- BELUM di-build atau dites di HP.
+
+## Update v256 (Hoisly-v256.zip) - 2 Jan 2027
+Permintaan: bentuk dock persis foto iPhone (timpa/tracking ulang), jarak ke Search disamakan.
+- Garis dock di-tracing dari foto: sisi atas-bawah lurus (gendut 7% lama dihapus), sudut = 0,475 x tinggi, pangkat 2,67 (selisih median 0,3 px di foto).
+- Ukuran (foto 590 px): lebar 555, tinggi 163, jarak samping 17,5, jarak bawah layar 18. Di layar 1080: sekitar 1016 x 298, samping 32, bawah 33.
+- Search 125 x 45 (satuan ref), jarak ke dock disamakan (sekitar 28 px di foto = 51 px di 1080).
+- Posisi ikon di dalam dock mengikuti foto (jarak dalam kiri-kanan).
+- Dock sekarang lebih tinggi dan lebih turun. Ukuran ikon tidak diubah.
+- BELUM di-build atau dites di HP.
+
+## Update v257 (Hoisly-v257.zip) - 2 Jan 2027
+Permintaan: saat slider di lock screen digeser, panelnya jangan jadi transparan.
+- Penyebab: sengaja dibuat memudar ke 15% saat slider disentuh (PanelPeek), supaya jam terlihat.
+- Diperbaiki: panel tetap 100% saat digeser. Berlaku juga untuk panel warna widget (satu pengaturan yang sama).
+- Tampilan kaca bawaan panel tidak diubah.
+- BELUM di-build atau dites di HP.
+
+## Update v258 (Hoisly-v258.zip) - 2 Jan 2027
+Permintaan: "bentuknya disamakan, agak gendut dikit, jangan terlalu gede; kapsul Search jangan diubah". (Dianggap: dock.)
+- Dock digendutkan sedikit (5%) di sisi atas-bawah, sudut hasil tracing tetap.
+- Tinggi dock diturunkan: di layar 1080 px sekitar 298 -> 272.
+- Search dikembalikan ke ukuran dan jarak sebelum v256 (122 x 46, jarak 29).
+- BELUM di-build atau dites di HP.

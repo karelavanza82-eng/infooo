@@ -237,12 +237,13 @@ data class SettingsState(
     }
 
     /**
-     * Dock height: grows and shrinks with the dock icons so their margins stay the same, and
+     * Dock height: the reference height, taller only for very large dock icons, and
      * makes room for [dockLabelBlock] (gap and one line of text) when the dock shows names.
      */
     fun dockHeight(dockLabelBlock: Dp): Dp {
         val dock = look(IconArea.Dock)
-        return Tokens.RefDockHeight + (dock.iconSize - Tokens.IconSize) + if (dock.showLabels) dockLabelBlock else 0.dp
+        // Tinggi tetap seperti foto iPhone; baru membesar kalau ikonnya terlalu besar untuk muat.
+        return maxOf(Tokens.RefDockHeight, dock.iconSize + DOCK_ICON_ROOM) + if (dock.showLabels) dockLabelBlock else 0.dp
     }
 
     /** Space under the home grid taken by the page pill and the dock. */
@@ -334,5 +335,6 @@ data class SettingsState(
 
         /** Vertical margin above and below the page pill. */
         val PILL_MARGIN: Dp = 10.dp
+        private val DOCK_ICON_ROOM = 30.dp
     }
 }

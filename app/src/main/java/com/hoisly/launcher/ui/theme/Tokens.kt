@@ -69,21 +69,29 @@ object Tokens {
 
     val DockHeight = 92.dp
     /** 1 px pada foto acuan (layar selebar 604 px) dalam dp di HP ini. */
-    private val ref: Float
+    internal val ref: Float
         get() = runCatching {
             val m = android.content.res.Resources.getSystem().displayMetrics
             minOf(m.widthPixels, m.heightPixels) / m.density / 604f
         }.getOrNull()?.takeIf { it > 0f } ?: (402f / 604f)
 
+    /**
+     * Kelebihan kartu widget di tiap sisi melewati tepi ikon, dari foto iPhone: kotak 2x2 = 41,2% lebar layar
+     * (243 dari 590 px), sedikit lebih lebar daripada dua ikon beserta jaraknya.
+     */
+    val WidgetBleed get() = (5.5f * ref).dp
+
+    /** Jarak dalam kiri-kanan dock, supaya pusat ikon dock jatuh di posisi yang sama dengan foto iPhone. */
+    val DockInnerPadding get() = (17.9f * ref).dp
     val DockRadius get() = (52f * ref).dp
-    val DockSideMargin get() = (19f * ref).dp
-    val DockBottomMargin get() = (19f * ref).dp
+    val DockSideMargin get() = (17.9f * ref).dp
+    val DockBottomMargin get() = (18.4f * ref).dp
     /** Pil Search: ukuran dan jarak ke dock persis foto acuan. */
     val PillWidth get() = (122f * ref).dp
     val PillDockGap get() = (29f * ref).dp
     val PillIconSize get() = (18f * ref).dp
     val PillTextSize get() = 20f * ref
-    val RefDockHeight get() = (147f * ref).dp
+    val RefDockHeight get() = (152f * ref).dp
 
     /** Smart Stack side dots: diameter, gap between dots and distance from the stack's edge. */
     val StackDotSize = 5.dp

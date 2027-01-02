@@ -51,6 +51,7 @@ import com.hoisly.launcher.ui.widgets.musicWidgetLabel
 import com.hoisly.launcher.data.WidgetKind
 import androidx.compose.runtime.collectAsState
 import com.hoisly.launcher.ui.theme.Haptics
+import com.hoisly.launcher.ui.theme.Tokens
 
 /** What a [HomeWidget] reports back. Bounds and pointers are in window coordinates. */
 interface WidgetCallbacks {
@@ -80,7 +81,16 @@ fun widgetBodySize(slot: DpSize, span: Span, square: Boolean, iconSize: Dp, with
     }
     val width = slot.width - sideInset * 2
     val height = slot.height - labelSpace
-    return if (square) min(width, height).let { DpSize(it, it) } else DpSize(width, height)
+    // Halaman Today punya margin sendiri; di Home kartu dibesarkan sedikit seperti iOS.
+    val bleed = if (slotInset == null) Tokens.WidgetBleed else 0.dp
+    // Kotak 2x2: sisinya selalu dari lebar (kolom), jadi tidak ikut mengecil karena baris dirapatkan.
+    if (slotInset == null && span.columns == 2 && span.rows == 2) {
+        val side = width + bleed * 2
+        return DpSize(side, side)
+    }
+    val grownWidth = if (span.columns >= 2) width + bleed * 2 else width
+    val grownHeight = if (span.rows >= 2) height + bleed * 2 else height
+    return if (square) min(grownWidth, grownHeight).let { DpSize(it, it) } else DpSize(grownWidth, grownHeight)
 }
 
 /** Built-in small widgets are square, like iOS; everything else fills its cells. */

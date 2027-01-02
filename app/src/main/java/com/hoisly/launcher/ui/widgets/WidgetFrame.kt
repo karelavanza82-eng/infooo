@@ -1,6 +1,7 @@
 package com.hoisly.launcher.ui.widgets
 
-import com.hoisly.launcher.controlcenter.ccRim
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.Density
@@ -83,9 +84,33 @@ val WidgetSize.designSize: DpSize
 
 /**
  * Corner radius at [designSize], the same for every size like iOS. Fitted to a real iOS home screen
- * widget (0.173 of the small widget's side). Narrow widgets are limited by [continuousRect].
+ * widget (0.163 of the small widget's side, 39.5 px on a 243 px card). Narrow widgets are limited by [continuousRect].
  */
-internal val WidgetRadius = 29.4.dp
+internal val WidgetRadius = 26.dp
+
+/** Seberapa "gendut" kartu widget: sisi tengah lebih lebar daripada ujungnya (bagian dari setengah sisi pendek). */
+private const val WIDGET_FAT = 0.04f
+
+/** Sudut continuous lalu ditarik ke dalam ke arah ujung, jadi tiap sisi melembung halus dan tetap di dalam batas. */
+internal fun fatWidgetPath(w: Float, h: Float, radius: Float): Path {
+    val path = Path()
+    if (w <= 0f || h <= 0f) return path
+    val measure = PathMeasure().apply { setPath(continuousRect(w, h, radius), false) }
+    val halfW = w / 2f
+    val halfH = h / 2f
+    val depth = WIDGET_FAT * minOf(halfW, halfH)
+    val steps = 360
+    for (i in 0 until steps) {
+        val p = measure.getPosition(measure.length * i / steps)
+        val nx = (p.x - halfW) / halfW
+        val ny = (p.y - halfH) / halfH
+        val x = halfW + (p.x - halfW) * (1f - depth / halfW * ny * ny)
+        val y = halfH + (p.y - halfH) * (1f - depth / halfH * nx * nx)
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    path.close()
+    return path
+}
 
 /** The corner of every home screen widget; [size] scales it like the widget's content, null = unscaled. */
 internal data class WidgetShape(private val size: WidgetSize? = null) : Shape {
@@ -95,7 +120,7 @@ internal data class WidgetShape(private val size: WidgetSize? = null) : Shape {
             minOf(size.width / design.width.toPx(), size.height / design.height.toPx())
         }
         val radius = with(density) { WidgetRadius.toPx() } * scale
-        return Outline.Generic(continuousRect(size.width, size.height, radius))
+        return Outline.Generic(fatWidgetPath(size.width, size.height, radius))
     }
 }
 
@@ -186,9 +211,7 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
                     .fillMaxSize()
                     .then(
                         if (entry.kind == WidgetKind.BoldClock || (entry.kind == WidgetKind.Photo && transparentPhoto)) Modifier
-                        else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                            Modifier.ccRim(shape, WidgetColors.white(entry.id), WidgetColors.black(entry.id))
-                        } else Modifier.widgetRim(entry.id, shape),
+                        else Modifier.widgetRim(entry.id, WidgetShape(entry.size)),
                     )
                     .then(
                         when {
@@ -197,10 +220,10 @@ fun WidgetBody(entry: WidgetEntry, modifier: Modifier = Modifier) {
                             // while a Smart Stack slides, so it gets a plain clip.
                             // A transparent PNG gets no card at all: no clip, no background, no border, so no edges show.
                             entry.kind == WidgetKind.Photo && entry.photo != null && transparentPhoto -> Modifier
-                            entry.kind == WidgetKind.Photo && entry.photo != null -> Modifier.clip(shape)
+                            entry.kind == WidgetKind.Photo && entry.photo != null -> Modifier.clip(WidgetShape(entry.size))
                             // Own photo / video background: it replaces the glass card.
-                            customMedia -> Modifier.clip(shape)
-                            else -> Modifier.widgetBackground(entry, shape).clip(shape)
+                            customMedia -> Modifier.clip(WidgetShape(entry.size))
+                            else -> Modifier.clip(WidgetShape(entry.size)).widgetBackground(entry, shape)
                         },
                     ),
                 contentAlignment = Alignment.Center,
@@ -273,41 +296,45 @@ private fun WidgetKindContent(entry: WidgetEntry) {
 }
 
 @Composable
-private fun Modifier.widgetBackground(entry: WidgetEntry, shape: ContinuousRoundedShape): Modifier = when {
+private fun Modifier.widgetBackground(entry: WidgetEntry, shape: ContinuousRoundedShape): Modifier {
+    // Warna polos dan garis tepinya mengikuti bentuk gendut; kaca tetap memakai [shape] lalu dipotong oleh pemanggil.
+    val fat = WidgetShape(entry.size)
+    return when {
     // A colour picked in the colour panel wins over every style.
-    WidgetColors.card(entry.id) != null -> background(WidgetColors.card(entry.id)!!, shape)
+    WidgetColors.card(entry.id) != null -> background(WidgetColors.card(entry.id)!!, fat)
     entry.kind == WidgetKind.BoldClock -> this
     // Countdown palettes are solid cards like the reference; "follow widget style" falls through to the normal styles.
     (entry.kind == WidgetKind.Countdown || entry.kind == WidgetKind.CountdownList) && refPaletteBackground(entry) != null ->
-        background(refPaletteBackground(entry)!!, shape).shapeBorder(1.dp, Color.White.copy(alpha = 0.10f), shape)
+        background(refPaletteBackground(entry)!!, fat).shapeBorder(1.dp, Color.White.copy(alpha = 0.10f), fat)
     // Album art covers the whole card.
-    entry.kind == WidgetKind.AlbumArt -> background(Color(0xFF1C1C1E), shape)
+    entry.kind == WidgetKind.AlbumArt -> background(Color(0xFF1C1C1E), fat)
     else -> when (entry.visualStyle) {
-    WidgetVisualStyle.LiquidGlass -> glass(shape, tint = Color.White.copy(alpha = 0.018f))
+    WidgetVisualStyle.LiquidGlass -> glass(shape, tint = Color.White.copy(alpha = 0.018f), stroke = Color.Transparent)
     // Dark / light versions of the two glass materials: same glass, a dark or a light veil on top.
-    WidgetVisualStyle.LiquidDark -> glass(shape, tint = Color(0xFF0B0D12).copy(alpha = 0.34f))
-    WidgetVisualStyle.LiquidLight -> glass(shape, tint = Color.White.copy(alpha = 0.40f))
-    WidgetVisualStyle.FrostedDark -> glass(shape, tint = Color(0xFF101216).copy(alpha = 0.55f))
-    WidgetVisualStyle.FrostedLight -> glass(shape, tint = Color.White.copy(alpha = 0.55f))
+    WidgetVisualStyle.LiquidDark -> glass(shape, tint = Color(0xFF0B0D12).copy(alpha = 0.34f), stroke = Color.Transparent)
+    WidgetVisualStyle.LiquidLight -> glass(shape, tint = Color.White.copy(alpha = 0.40f), stroke = Color.Transparent)
+    WidgetVisualStyle.FrostedDark -> glass(shape, tint = Color(0xFF101216).copy(alpha = 0.55f), stroke = Color.Transparent)
+    WidgetVisualStyle.FrostedLight -> glass(shape, tint = Color.White.copy(alpha = 0.55f), stroke = Color.Transparent)
     // Blurred glass whose tint is the wallpaper's main colour.
-    WidgetVisualStyle.Auto -> glass(shape, tint = LocalWidgetTint.current.copy(alpha = 0.34f))
-    WidgetVisualStyle.Forest -> background(Brush.verticalGradient(listOf(Color(0xFF1F5238), Color(0xFF0D281C))), shape)
-        .shapeBorder(1.dp, Color(0xFFB8E6C8).copy(alpha = 0.14f), shape)
-    WidgetVisualStyle.Light -> background(Color(0xFFF4F5F8), shape).shapeBorder(1.dp, Color.White.copy(alpha = 0.9f), shape)
+    WidgetVisualStyle.Auto -> glass(shape, tint = LocalWidgetTint.current.copy(alpha = 0.34f), stroke = Color.Transparent)
+    WidgetVisualStyle.Forest -> background(Brush.verticalGradient(listOf(Color(0xFF1F5238), Color(0xFF0D281C))), fat)
+        .shapeBorder(1.dp, Color(0xFFB8E6C8).copy(alpha = 0.14f), fat)
+    WidgetVisualStyle.Light -> background(Color(0xFFF4F5F8), fat).shapeBorder(1.dp, Color.White.copy(alpha = 0.9f), fat)
     WidgetVisualStyle.Dark -> when (entry.kind) {
-        WidgetKind.Suggestions -> glass(shape, tint = Color.White.copy(alpha = 0.06f))
+        WidgetKind.Suggestions -> glass(shape, tint = Color.White.copy(alpha = 0.06f), stroke = Color.Transparent)
         WidgetKind.Weather -> {
             val nowMillis by rememberNow(60_000)
             val forecast = LocalWidgetEnvironment.current.weather.forecast?.atNow(nowMillis)
-            background(weatherBrush(forecast?.condition, forecast?.isDay ?: false), shape)
-                .shapeBorder(1.dp, WidgetStroke, shape)
+            background(weatherBrush(forecast?.condition, forecast?.isDay ?: false), fat)
+                .shapeBorder(1.dp, WidgetStroke, fat)
         }
         // Sky that follows day / night at the weather place, and a deep green card for the prayer times.
-        WidgetKind.SunProgress -> background(sunSkyBrush(), shape).shapeBorder(1.dp, WidgetStroke, shape)
-        WidgetKind.Prayer -> background(prayerBrush(), shape).shapeBorder(1.dp, PrayerStroke, shape)
-        else -> background(Tokens.WidgetBackground, shape).shapeBorder(1.dp, WidgetStroke, shape)
+        WidgetKind.SunProgress -> background(sunSkyBrush(), fat).shapeBorder(1.dp, WidgetStroke, fat)
+        WidgetKind.Prayer -> background(prayerBrush(), fat).shapeBorder(1.dp, PrayerStroke, fat)
+        else -> background(Tokens.WidgetBackground, fat).shapeBorder(1.dp, WidgetStroke, fat)
     }
     }
+}
 }
 
 /** Accent inks of [WidgetTextColor.Colorful], one per widget kind. */
@@ -506,7 +533,7 @@ internal fun HostedSnapshot(entry: AppWidgetEntry, modifier: Modifier) {
 }
 
 /** Pantulan tepi seperti Control Center: putih di atas / bawah, hitam di kiri / kanan. */
-private fun Modifier.widgetRim(id: String, shape: ContinuousRoundedShape): Modifier = drawWithContent {
+private fun Modifier.widgetRim(id: String, shape: Shape): Modifier = drawWithContent {
     drawContent()
     val white = WidgetColors.white(id)
     val black = WidgetColors.black(id)

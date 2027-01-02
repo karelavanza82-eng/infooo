@@ -49,6 +49,6 @@ class SettingsStateTest {
     @Test
     fun dockGrowsWithIcons() {
         val big = SettingsState(iconScale = 1.2f)
-        assertEquals((Tokens.RefDockHeight + Tokens.IconSize * 0.2f).value, big.dockHeight(0.dp).value, 0.01f)
+        assertEquals(maxOf(Tokens.RefDockHeight, Tokens.IconSize * 1.2f + 30.dp).value, big.dockHeight(0.dp).value, 0.01f)
     }
 }

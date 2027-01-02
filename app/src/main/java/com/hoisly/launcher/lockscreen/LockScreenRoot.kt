@@ -218,7 +218,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val notifications by NotifListener.items.collectAsState()
     val wallpaper by rememberLockScreenWallpaper()
     // Selama warna digeser, pekerjaan berat (blur, tint, potong depth) tetap memakai gambar yang sudah tetap.
-    val sliding = HoislyWaves.live != null
+    val sliding = HoislyWaves.active
     val settled = if (sliding) HoislyWaves.shown else wallpaper
     // Dua wallpaper: lockscreen punya foto sendiri, home memakai wallpaper sistem.
     val ownWallVersion by LockScreenOwnWallpaper.version.collectAsState()
@@ -802,7 +802,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             val morphW = if (isTallClockFont(clockFontRes)) SfVar.tallWidth(realScreen.first) else realScreen.first * CLOCK_MORPH_WIDTH
             val smallH = morphW * clockInk.second / clockInk.first
             val tallH = if (isTallClockFont(clockFontRes)) maxOf(smallH, minOf(clockMaxHpx, morphW * CLOCK_TALL_RATIO)) else smallH
-            val clockScale = 1f // ukuran jam tetap, pengaturan Ukuran dihapus
+            ClockSizePref.load(context)
+            val clockScale = ClockSizePref.scale
             val clockSizeFull = if (growing) {
                 val u = ((clockStretch.second - 1f) / CLOCK_PULL_RANGE).coerceIn(0f, 1f)
                 morphW to smallH + (tallH - smallH) * u
@@ -888,6 +889,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         contentScale = ContentScale.Crop,
                         filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
                     )
+                    if (HoislyWaves.active) HoislyWaves.Reveal(front = false)
                     val front = subjectLayer
                     if (filled != null && front != null) Image(
                         front, null,
@@ -900,6 +902,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         },
                         contentScale = ContentScale.Crop,
                     )
+                    if (HoislyWaves.active && front != null) HoislyWaves.Reveal(front = true)
                 }
             }
             // Gradasi gelap diam di belakang lembar: tidak ikut bergeser, jadi tidak ada garis belang.
@@ -1305,6 +1308,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 val splitX = dateBounds.right - dateBounds.width * timeShare
                 LockEditOverlay(
                     compactClock = inline,
+                    resizable = !(growing && tallH <= smallH),
                     swipeWallpaper = slotPreset && !colorPanelOpen && !depthTileOpen && otherPanel == null && galleryIndex < 0,
                     dateBounds = if (inline) Rect(dateBounds.left, dateBounds.top, splitX - 6f, dateBounds.bottom) else dateBounds,
                     clockBounds = if (inline) Rect(splitX + 6f, dateBounds.top, dateBounds.right + 24f, dateBounds.bottom) else if (frozenSize != null && !clockBounds.isEmpty) Rect(

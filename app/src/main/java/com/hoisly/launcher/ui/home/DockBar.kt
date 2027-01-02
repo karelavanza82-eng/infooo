@@ -69,16 +69,16 @@ fun DockBar(
                 Modifier
                     .matchParentSize()
                     .graphicsLayer { alpha = glassAlpha() }
-                    .glass(com.hoisly.launcher.ui.shape.DockShape(Tokens.DockRadius * 0.75f)),
+                    .glass(com.hoisly.launcher.ui.shape.DockShape),
             )
         }
         val iconSize = dockIconSize(maxWidth, slots, metrics)
         val contentHeight = iconSize + metrics.labelBlock
-        val widthPx = with(density) { maxWidth.toPx() }
+        val widthPx = with(density) { (maxWidth - Tokens.DockInnerPadding * 2).toPx() }
         val iconPx = with(density) { iconSize.toPx() }
         val topPx = with(density) { ((height - contentHeight) / 2).toPx() }
         var originInWindow by remember { mutableStateOf(Offset.Zero) }
-        Box(Modifier.fillMaxSize().onGloballyPositioned { originInWindow = it.positionInWindow() }) {
+        Box(Modifier.fillMaxSize().padding(horizontal = Tokens.DockInnerPadding).onGloballyPositioned { originInWindow = it.positionInWindow() }) {
             val slotWidthPx = widthPx / entries.size.coerceAtLeast(1)
             val slotWidth = with(density) { slotWidthPx.toDp() }
             val slot = IconSlot(iconSize, min(iconSize + DockItemMargin * 2, slotWidth), metrics.showLabels, metrics.labelScale, metrics.labelGap)

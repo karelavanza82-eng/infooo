@@ -172,6 +172,6 @@ fun rememberLockScreenWallpaper(): State<ImageBitmap?> {
         value = if (version > 0L) LockScreenOwnWallpaper.load(context, version) else null
     }
     val current = if (version > 0L) (own.value ?: system) else system
-    HoislyWaves.shown = current
+    if (!HoislyWaves.active) HoislyWaves.shown = current
     return rememberUpdatedState(HoislyWaves.live?.first ?: current)
 }
