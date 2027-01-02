@@ -1147,7 +1147,7 @@ private fun NotificationCenterContent(
                     val ncBaseH = if (landscape) with(ncDensity) { 150.dp.toPx() }
                     else realScreen.second * DEFAULT_CLOCK_HEIGHT_FRACTION * 1.12f
                     val ncSize = lockClock?.takeIf { prefs.clockFont == lockPrefs.clockFont && !landscape && liveStretch == null && liveWeight == null }
-                        ?.let { it.width to minOf(it.height, realScreen.second * MAX_CLOCK_SCREEN_HEIGHT) }
+                        ?.let { (if (isTallClockFont(ncFontId)) SfVar.tallWidth(realScreen.first) else it.width) to minOf(it.height, realScreen.second * MAX_CLOCK_SCREEN_HEIGHT) }
                         ?: if (isVariableClockFont(ncFontId) && !landscape) SfVar.boxSize(realScreen.first, realScreen.second * MAX_CLOCK_SCREEN_HEIGHT, ncStretch.second, isTallClockFont(ncFontId))
                         else LockClockLayout.size(
                             ncBaseW, ncBaseH, ncInk.first, ncInk.second,

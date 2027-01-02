@@ -40,7 +40,7 @@ class SettingsStateTest {
     fun bottomBarShrinksWithHiddenDockAndPill() {
         val full = SettingsState()
         assertEquals(
-            Tokens.PillHeight + SettingsState.PILL_MARGIN * 2 + Tokens.DockHeight + Tokens.DockBottomMargin,
+            Tokens.PillHeight + SettingsState.PILL_MARGIN + Tokens.PillDockGap + Tokens.RefDockHeight + Tokens.DockBottomMargin,
             full.bottomBarHeight(0.dp),
         )
         assertEquals(0f, full.copy(showDock = false, showPagePill = false).bottomBarHeight(0.dp).value)
@@ -49,6 +49,6 @@ class SettingsStateTest {
     @Test
     fun dockGrowsWithIcons() {
         val big = SettingsState(iconScale = 1.2f)
-        assertEquals((Tokens.DockHeight + Tokens.IconSize * 0.2f).value, big.dockHeight(0.dp).value, 0.01f)
+        assertEquals((Tokens.RefDockHeight + Tokens.IconSize * 0.2f).value, big.dockHeight(0.dp).value, 0.01f)
     }
 }

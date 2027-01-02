@@ -936,6 +936,9 @@ fun LockDate(
 // seen through the digit is pulled from further inside near the rim (refraction) and lit from the top-left.
 // ---------------------------------------------------------------------------------------------
 
+/** Batas slider lebar: di 68 px kotak jam sudah selebar layar. */
+internal const val MAX_WIDEN_PX = 68f
+
 /** Settings of the Kaca clock (editor sliders "Transparansi" and "Tepi", switch "Refraksi"). Persisted, shared by every clock. */
 internal object ClockGlassParams {
     private const val FILE = "hoisly_clock_glass_v6"
@@ -958,6 +961,10 @@ internal object ClockGlassParams {
     var liquid by mutableStateOf(false)
     /** Jarak antar angka (satuan desain jam), 0 = rapat asli. */
     var gap by mutableFloatStateOf(24f)
+    /** Font tinggi: tambahan lebar per sisi, dalam px pada layar selebar 1080. */
+    var widen by mutableFloatStateOf(40f)
+    /** Terang kaca perak 0..1 (Ringan .. Blur kuat). */
+    var bright by mutableFloatStateOf(0.2f)
     private var loaded = false
 
     /** Baca ulang dari penyimpanan (setelah ganti preset). */
@@ -1002,13 +1009,15 @@ internal object ClockGlassParams {
         bias = 0.23f
         edgeWhite = 0f
         edgeBlack = 0.2f
-        // Jam lock screen / NC selalu liquid glass (Android 13+).
-        liquid = true
+        widen = sp.getFloat("widen_px", 40f).coerceIn(0f, MAX_WIDEN_PX)
+        bright = sp.getFloat("bright", 0.2f).coerceIn(0f, 1f)
+        // Android 13+: pilihan Kaca / Solid (lock screen & NC). Android 12 ke bawah selalu solid.
+        liquid = !sp.getBoolean("clock_solid", false)
     }
 
     fun save(c: Context) {
         c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putFloat("clarity", clarity).putFloat("blur", blur).putInt("level", level.ordinal).putFloat("rim", rim).putFloat("amount", amount).putFloat("glass_amount", amount).putBoolean("refraction", refraction).putBoolean("liquid", liquid).putFloat("gap", gap)
+            .putFloat("clarity", clarity).putFloat("blur", blur).putInt("level", level.ordinal).putFloat("rim", rim).putFloat("amount", amount).putFloat("glass_amount", amount).putFloat("widen_px", widen).putFloat("bright", bright).putBoolean("clock_solid", !liquid).putBoolean("refraction", refraction).putBoolean("liquid", liquid).putFloat("gap", gap)
             .putFloat("bias", bias).putFloat("edge_white2", edgeWhite).putFloat("edge_black2", edgeBlack).apply()
     }
 }

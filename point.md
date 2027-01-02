@@ -1391,3 +1391,29 @@ Keluhan: kaca perak jadi seperti abu-abu solid; latar buram harus tetap tembus.
 - Perak tidak lagi menimpa warna: latar buram hanya diterangkan tipis, terang-gelap wallpaper tetap terlihat.
 - File: HoislyGlyphGlass.kt, preview_jam_perak.html (simulasi, bukan dari HP).
 - Belum dikompilasi/dites.
+
+## Update v239 (Hoisly-v239.zip), 2 Jan 2027
+Permintaan: font pertama diganti persis seperti gambar angka 0-9; font kedua dilebarkan; Android 13+ pilihan Kaca/Solid, Android 12 hanya Solid; preview before/after.
+- Font 1: angka ditelusuri dari gambar (RefDigits.kt). Titik dua tidak ada di gambar, jadi dibuat bulat.
+- Font 2: lock screen & Notification Center dilebarkan 8,5% (angka ikut sedikit lebih tebal). Widget Home sudah selebar kotaknya, tidak diubah.
+- Kaca/Solid: di panel Font & Color (lock screen & NC, dipakai bersama) dan per widget jam Home.
+- Catatan: widget jam ukuran kecil memakai font tinggi yang melebur ke bentuk lama saat pendek; bagian itu belum diganti.
+- preview_font_jam.png = simulasi komputer, BUKAN dari HP.
+- Belum dikompilasi/dites.
+
+- Ditanya lebar di screenshot (1080 px): sisa tepi 113 px -> sekitar 76 px per sisi (preview_lebar_ss.jpg, simulasi).
+
+## Update v240 (Hoisly-v240.zip), 2 Jan 2027
+Permintaan: lebar ditambah + slider px; kaca seperti screenshot tapi agak cerah + slider terang (bawaan 20%); sama di NC dan editor widget; thumbnail "12" diperbesar.
+- Slider "Lebar samping" 0-68 px per sisi (acuan layar 1080), bawaan 40. Hanya font tinggi di lock screen/NC. Di widget: mengurangi padding sampai tepi kartu (efeknya lebih kecil).
+- Slider "Terang perak", bawaan 20%, hanya putih/bawaan, Ringan-Kuat. 0% = kaca tanpa tambahan. Transparan tidak berubah.
+- NC memakai panel yang sama; editor warna widget dapat slider yang sama.
+- Thumbnail 12: font 1 angka baru, font 2 bentuk terpendek, mengisi kotak.
+- Belum dikompilasi/dites.
+
+## Update v241 (Hoisly-v241.zip), 2 Jan 2027
+Permintaan: bentuk dock + pil cari persis foto acuan, jarak pil-dock sama, teks "Search".
+- Ukuran dari foto (lebar layar 604 px), diskalakan ke lebar HP. Setara di 1080 px: pil 218x82, jarak ke dock 52, tinggi dock 263, margin 34, sudut 93.
+- Teks pil selalu "Search".
+- Jarak di atas pil tidak diubah. Bila HP memakai bilah navigasi, jarak dock ke bawah layar ikut bertambah.
+- Belum dikompilasi/dites.

@@ -68,16 +68,29 @@ object Tokens {
     const val FolderDetailRevealStart = 0.35f
 
     val DockHeight = 92.dp
-    val DockRadius = 32.dp
-    val DockSideMargin = 13.dp
-    val DockBottomMargin = 14.dp
+    /** 1 px pada foto acuan (layar selebar 604 px) dalam dp di HP ini. */
+    private val ref: Float
+        get() = runCatching {
+            val m = android.content.res.Resources.getSystem().displayMetrics
+            minOf(m.widthPixels, m.heightPixels) / m.density / 604f
+        }.getOrNull()?.takeIf { it > 0f } ?: (402f / 604f)
+
+    val DockRadius get() = (52f * ref).dp
+    val DockSideMargin get() = (19f * ref).dp
+    val DockBottomMargin get() = (19f * ref).dp
+    /** Pil Search: ukuran dan jarak ke dock persis foto acuan. */
+    val PillWidth get() = (122f * ref).dp
+    val PillDockGap get() = (29f * ref).dp
+    val PillIconSize get() = (15f * ref).dp
+    val PillTextSize get() = 18f * ref
+    val RefDockHeight get() = (147f * ref).dp
 
     /** Smart Stack side dots: diameter, gap between dots and distance from the stack's edge. */
     val StackDotSize = 5.dp
     val StackDotGap = 4.dp
     val StackIndicatorMargin = 5.dp
 
-    val PillHeight = 30.dp
+    val PillHeight get() = (46f * ref).dp
     val SearchSwipeThreshold = 56.dp
     val DragPageSwipeThreshold = 48.dp
 

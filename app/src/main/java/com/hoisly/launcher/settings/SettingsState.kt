@@ -242,12 +242,12 @@ data class SettingsState(
      */
     fun dockHeight(dockLabelBlock: Dp): Dp {
         val dock = look(IconArea.Dock)
-        return Tokens.DockHeight + (dock.iconSize - Tokens.IconSize) + if (dock.showLabels) dockLabelBlock else 0.dp
+        return Tokens.RefDockHeight + (dock.iconSize - Tokens.IconSize) + if (dock.showLabels) dockLabelBlock else 0.dp
     }
 
     /** Space under the home grid taken by the page pill and the dock. */
     fun bottomBarHeight(dockLabelBlock: Dp): Dp =
-        (if (showPagePill) Tokens.PillHeight + PILL_MARGIN * 2 else 0.dp) +
+        (if (showPagePill) Tokens.PillHeight + PILL_MARGIN + Tokens.PillDockGap else 0.dp) +
             (if (showDock) dockHeight(dockLabelBlock) + Tokens.DockBottomMargin else 0.dp)
 
     fun isMenuActionEnabled(action: MenuAction): Boolean = action !in hiddenMenuActions

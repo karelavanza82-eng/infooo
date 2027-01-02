@@ -45,6 +45,24 @@ internal object ClockWidgetGlass {
     fun level(context: android.content.Context, id: String): ClockGlassLevel =
         ClockGlassLevel.entries.getOrElse(levels[id] ?: prefs(context).getInt("${id}_level", 0)) { ClockGlassLevel.Clear }
 
+    private val solids = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+    fun solid(context: android.content.Context, id: String): Boolean = solids[id] ?: prefs(context).getBoolean("${id}_solid", false)
+    fun setSolid(context: android.content.Context, id: String, value: Boolean) {
+        solids[id] = value
+        prefs(context).edit().putBoolean("${id}_solid", value).apply()
+    }
+
+    private val floats = androidx.compose.runtime.mutableStateMapOf<String, Float>()
+    private fun float(context: android.content.Context, key: String, def: Float) = floats[key] ?: prefs(context).getFloat(key, def)
+    private fun setFloat(context: android.content.Context, key: String, value: Float) {
+        floats[key] = value
+        prefs(context).edit().putFloat(key, value).apply()
+    }
+    fun bright(context: android.content.Context, id: String) = float(context, "${id}_bright", 0.2f)
+    fun setBright(context: android.content.Context, id: String, v: Float) = setFloat(context, "${id}_bright", v)
+    fun widen(context: android.content.Context, id: String) = float(context, "${id}_widen", 40f)
+    fun setWiden(context: android.content.Context, id: String, v: Float) = setFloat(context, "${id}_widen", v)
+
     fun set(context: android.content.Context, id: String, level: ClockGlassLevel) {
         levels[id] = level.ordinal
         prefs(context).edit().putInt("${id}_level", level.ordinal).apply()
@@ -87,7 +105,13 @@ internal fun BoldClockWidget(entry: WidgetEntry) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            // Slider lebar: padding samping (10 dp) dikurangi sampai mentok tepi kartu.
+            .padding(
+                horizontal = with(androidx.compose.ui.platform.LocalDensity.current) {
+                    (10.dp.toPx() - ClockWidgetGlass.widen(context, entry.id)).coerceAtLeast(0f).toDp()
+                },
+                vertical = 8.dp,
+            )
             // Watches only (never consumes): a tap on the date or the digits reaches the home screen and opens the clock.
             .passiveLongPress(entry.id, entry.id) { settingsOpen = true },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -104,6 +128,8 @@ internal fun BoldClockWidget(entry: WidgetEntry) {
             levelOverride = level,
             refractionOverride = refraction,
             tintStrength = tintStrength,
+            solidFill = ClockWidgetGlass.solid(context, entry.id),
+            brightness = ClockWidgetGlass.bright(context, entry.id),
         )
     }
 
@@ -115,6 +141,12 @@ internal fun BoldClockWidget(entry: WidgetEntry) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Android 12 ke bawah: jam selalu solid, tanpa pilihan kaca.
                     if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        listOf(false to "Kaca", true to "Solid").forEach { (solid, name) ->
+                            Text(
+                                (if (ClockWidgetGlass.solid(context, entry.id) == solid) "●  " else "○  ") + name,
+                                Modifier.fillMaxWidth().clickable { ClockWidgetGlass.setSolid(context, entry.id, solid) }.padding(vertical = 6.dp),
+                            )
+                        }
                         Text("Tipe kaca", style = MaterialTheme.typography.labelMedium)
                         ClockGlassLevel.entries.forEach { value ->
                             val label = if (value == ClockGlassLevel.Strong) "Blur kuat" else value.label

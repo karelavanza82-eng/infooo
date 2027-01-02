@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -306,6 +307,7 @@ internal fun PagePill(
         transitionSpec = { fadeIn(Motion.fade()) togetherWith fadeOut(Motion.fade()) },
         modifier = modifier
             .height(Tokens.PillHeight)
+            .widthIn(min = Tokens.PillWidth)
             .glass(androidx.compose.foundation.shape.CircleShape, profile = GlassProfile.Button)
             .clickable(interactionSource = null, indication = null, enabled = !showDots, onClick = onSearch),
         label = "pill",
@@ -313,9 +315,10 @@ internal fun PagePill(
         Row(
             Modifier
                 .height(Tokens.PillHeight)
+                .widthIn(min = Tokens.PillWidth)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (dots) 8.dp else 4.dp, Alignment.CenterHorizontally),
         ) {
             if (dots) {
                 repeat(pageCount) { i ->
@@ -329,8 +332,8 @@ internal fun PagePill(
                     )
                 }
             } else {
-                Icon(Icons.Filled.Search, null, tint = Tokens.TextPrimary, modifier = Modifier.size(14.dp))
-                Text(stringResource(R.string.search), color = Tokens.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Filled.Search, null, tint = Tokens.TextPrimary, modifier = Modifier.size(Tokens.PillIconSize))
+                Text("Search", color = Tokens.TextPrimary, fontSize = Tokens.PillTextSize.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }

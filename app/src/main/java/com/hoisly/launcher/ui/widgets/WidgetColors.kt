@@ -3,6 +3,7 @@ package com.hoisly.launcher.ui.widgets
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import com.hoisly.launcher.ui.aurora.AuroraSlider
 import com.hoisly.launcher.ui.shape.iosCorner
 import com.hoisly.launcher.ui.glass.glass
@@ -183,6 +184,8 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
                 .fillMaxWidth()
                 .padding(6.dp)
                 .glass(RoundedCornerShape(36.dp), tint = Color.White.copy(alpha = 0.14f), profile = com.hoisly.launcher.ui.glass.GlassProfile.Panel)
+                .heightIn(max = 560.dp)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -225,6 +228,17 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
 
             // Khusus widget Jam Tebal: tile tipe kaca. Widget lain tidak menampilkannya.
             if (id in WidgetColors.textOnly && android.os.Build.VERSION.SDK_INT >= 33) {
+                val solid = ClockWidgetGlass.solid(context, id)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(false to "Kaca", true to "Solid").forEach { (value, name) ->
+                        Text(
+                            name, color = if (solid == value) Color.Black else ink, fontSize = 14.sp,
+                            modifier = Modifier.clip(RoundedCornerShape(50)).background(ink.copy(alpha = if (solid == value) 1f else 0.15f))
+                                .clickable { ClockWidgetGlass.setSolid(context, id, value) }
+                                .padding(horizontal = 22.dp, vertical = 8.dp),
+                        )
+                    }
+                }
                 val level = ClockWidgetGlass.level(context, id)
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                     com.hoisly.launcher.lockscreen.ClockGlassLevel.entries.forEach { value ->
@@ -234,8 +248,8 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
                             Color.White.copy(alpha = 0.10f + 0.55f * strength),
                             Color.White.copy(alpha = if (level == value) 1f else 0.55f),
                             ink,
-                            level == value,
-                        ) { ClockWidgetGlass.set(context, id, value) }
+                            level == value && !solid,
+                        ) { ClockWidgetGlass.setSolid(context, id, false); ClockWidgetGlass.set(context, id, value) }
                     }
                 }
             }
@@ -250,6 +264,16 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
                 }
             }
 
+            if (id in WidgetColors.textOnly && android.os.Build.VERSION.SDK_INT >= 33 && !ClockWidgetGlass.solid(context, id)) {
+                val bright = ClockWidgetGlass.bright(context, id)
+                SliderLabel("Terang perak ${(bright * 100).toInt()}%", ink)
+                AuroraSlider(bright, { ClockWidgetGlass.setBright(context, id, it) })
+            }
+            if (id in WidgetColors.textOnly) {
+                val px = ClockWidgetGlass.widen(context, id)
+                SliderLabel("Lebar samping ${px.toInt()} px", ink)
+                AuroraSlider(px, { ClockWidgetGlass.setWiden(context, id, it) }, valueRange = 0f..com.hoisly.launcher.lockscreen.MAX_WIDEN_PX)
+            }
             SliderLabel("Gelap / terang warna", ink)
             ColorSlider(WidgetColors.shade(id, textTarget), listOf(Color.Black, mixed(), Color.White), mixed(), {
                 WidgetColors.setShade(id, textTarget, it)

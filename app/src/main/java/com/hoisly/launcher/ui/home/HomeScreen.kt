@@ -605,7 +605,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                             onSearch = { vm.openSearch(SearchMode.Spotlight) },
                             modifier = Modifier
                                 .align(Alignment.CenterHorizontally)
-                                .padding(vertical = SettingsState.PILL_MARGIN),
+                                .padding(top = SettingsState.PILL_MARGIN, bottom = Tokens.PillDockGap),
                         )
                     }
                     // A hidden dock is no drop target either.

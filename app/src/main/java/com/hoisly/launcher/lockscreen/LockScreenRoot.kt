@@ -795,7 +795,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             )
             // Lebar jam TETAP; tarikan hanya menambah tinggi ke bawah. Font dan rumus tarik SF Pro variable (lihat SfVar).
             val growing = isVariableClockFont(clockFontRes) && !stacked && !h3
-            val morphW = realScreen.first * CLOCK_MORPH_WIDTH
+            val morphW = if (isTallClockFont(clockFontRes)) SfVar.tallWidth(realScreen.first) else realScreen.first * CLOCK_MORPH_WIDTH
             val smallH = morphW * clockInk.second / clockInk.first
             val tallH = if (isTallClockFont(clockFontRes)) maxOf(smallH, minOf(clockMaxHpx, morphW * CLOCK_TALL_RATIO)) else smallH
             val clockScale = 1f // ukuran jam tetap, pengaturan Ukuran dihapus

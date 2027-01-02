@@ -55,6 +55,10 @@ internal fun ClearGlassClock(
     tintStrength: Float? = null,
     /** > 0: draw a rounded card with this corner radius (px) in the clock's glass, instead of [text]. */
     panelCorner: Float = 0f,
+    /** Widget Home memilih Solid: bentuk angka sama, diisi warna penuh. */
+    solidFill: Boolean = false,
+    /** Terang perak milik widget Home; null = slider lock screen / NC. */
+    brightness: Float? = null,
 ) {
     // Android 12: jam hanya solid, tanpa kaca.
     if (Build.VERSION.SDK_INT < 33 && panelCorner <= 0f) {
@@ -87,9 +91,14 @@ internal fun ClearGlassClock(
         HoislySolidClock(text, Color.White, Modifier.matchParentSize(), fontRes, weight, stretch, paintGlyph = paint@{ textGlyph ->
             val glyph = if (panelCorner <= 0f) {
                 val bounds = android.graphics.RectF().also { textGlyph.computeBounds(it, true) }
-                (if (levelOverride != null && isVariableClockFont(fontRes)) MorphClockPath.build(text, bounds, weight) else null) ?: textGlyph
+                (if (levelOverride != null && isTallClockFont(fontRes)) MorphClockPath.build(text, bounds, weight) else null) ?: textGlyph
             } else android.graphics.Path().apply {
                 addRoundRect(0f, 0f, size.width, size.height, panelCorner, panelCorner, android.graphics.Path.Direction.CW)
+            }
+            if (solidFill) {
+                fill.color = (custom ?: Color.White).toArgb()
+                drawContext.canvas.nativeCanvas.drawPath(glyph, fill)
+                return@paint
             }
             val level = levelOverride ?: ClockGlassParams.level
             val bend = refractionOverride ?: ClockGlassParams.refraction
@@ -143,7 +152,7 @@ internal fun ClearGlassClock(
                     params.tintR = tint.red; params.tintG = tint.green; params.tintB = tint.blue
                     // Warna hanya mewarnai kaca, tidak pernah jadi solid.
                     params.tintA = if (white) 0f else (tintStrength ?: DEFAULT_TINT).coerceAtMost(MAX_TINT)
-                    params.silver = if (white && panelCorner <= 0f) (amount * 3f).coerceIn(0f, 1f) else 0f
+                    params.silver = if (white && panelCorner <= 0f) (amount * 3f).coerceIn(0f, 1f) * (brightness ?: ClockGlassParams.bright) else 0f
                     params.rimStrength = 1f
                     params.liquid = 0f
                     params.lightAngle = light.angle

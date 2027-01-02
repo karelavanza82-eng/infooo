@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
@@ -231,14 +232,38 @@ internal fun LockClockFontColorPanel(
                     )
                 }
             }
+            // Bisa digulir supaya panel tidak menutupi jam.
+            Column(Modifier.fillMaxWidth().heightIn(max = 250.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Transparan .. blur kuat, takaran sama dengan 4 tile widget jam Home.
-            if (android.os.Build.VERSION.SDK_INT >= 33) Column(Modifier.fillMaxWidth()) {
+            if (android.os.Build.VERSION.SDK_INT >= 33) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(true to "Kaca", false to "Solid").forEach { (glass, name) ->
+                    val on = ClockGlassParams.liquid == glass
+                    Text(
+                        name, color = if (on) Color.Black else white, fontSize = 14.sp,
+                        modifier = Modifier.clip(CircleShape).background(white.copy(alpha = if (on) 1f else 0.15f))
+                            .clickable { ClockGlassParams.liquid = glass; ClockGlassParams.save(context) }
+                            .padding(horizontal = 22.dp, vertical = 8.dp),
+                    )
+                }
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 33 && ClockGlassParams.liquid) Column(Modifier.fillMaxWidth()) {
                 val amount = ClockGlassParams.amount
                 val name = listOf("Transparan", "Ringan", "Sedang", "Blur kuat")[(amount * 3f).roundToInt().coerceIn(0, 3)]
                 Text("Kaca: $name", color = white, fontSize = 12.sp)
                 AuroraSlider(
                     value = amount,
                     onValueChange = { ClockGlassParams.amount = it },
+                    onValueChangeFinished = { ClockGlassParams.save(context) },
+                )
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 33 && ClockGlassParams.liquid) Column(Modifier.fillMaxWidth()) {
+                Text("Terang perak ${(ClockGlassParams.bright * 100).roundToInt()}%", color = white, fontSize = 12.sp)
+                AuroraSlider(ClockGlassParams.bright, { ClockGlassParams.bright = it }, onValueChangeFinished = { ClockGlassParams.save(context) })
+            }
+            if (font == "tall") Column(Modifier.fillMaxWidth()) {
+                Text("Lebar samping ${ClockGlassParams.widen.roundToInt()} px", color = white, fontSize = 12.sp)
+                AuroraSlider(
+                    ClockGlassParams.widen, { ClockGlassParams.widen = it }, valueRange = 0f..MAX_WIDEN_PX,
                     onValueChangeFinished = { ClockGlassParams.save(context) },
                 )
             }
@@ -249,6 +274,7 @@ internal fun LockClockFontColorPanel(
                 onValueChange = onGapChange, onValueChangeFinished = onGapDone, onValueChangeCancelled = onGapDone,
                 color = white.copy(alpha = 0.9f), trackColor = white.copy(alpha = 0.25f),
             )
+            }
         }
     }
     }
@@ -267,9 +293,39 @@ private fun FontTile(selected: Boolean, label: String, fontRes: Int?, weight: Fl
         ) {
             // Digambar dengan perender jam yang sama, jadi bentuk angkanya persis seperti di lock screen.
             if (fontRes == null) Text("+", color = Color.White, fontSize = 34.sp)
-            else HoislySolidClock("12", Color.White, Modifier.size(56.dp, 42.dp), fontRes, weight, true) { 0f }
+            else Thumb12(isTallClockFont(fontRes))
         }
         if (label.isNotEmpty()) Text(label, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+    }
+}
+
+/** Thumbnail "12" memenuhi kotak: font 1 = angka acuan, font 2 = bentuk tinggi di ukuran paling pendek. */
+@Composable
+private fun Thumb12(tall: Boolean) {
+    val path = remember(tall) {
+        val out = android.graphics.Path().apply { fillType = android.graphics.Path.FillType.EVEN_ODD }
+        var edge = 0f
+        for (d in 1..2) {
+            val part = android.graphics.Path().apply { fillType = android.graphics.Path.FillType.EVEN_ODD }
+            if (tall) part.addPath(TallClockGlyph.digit(d, TallClockGlyph.MIN_H, 0f, 0f, 44f)) else RefDigits.add(part, d, 0f, 1f)
+            val b = android.graphics.RectF().also { part.computeBounds(it, true) }
+            part.offset(edge - b.left, 0f)
+            edge += b.width() * 1.14f
+            out.addPath(part)
+        }
+        out
+    }
+    val paint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE } }
+    Canvas(Modifier.size(68.dp, 54.dp)) {
+        val b = android.graphics.RectF().also { path.computeBounds(it, true) }
+        val s = minOf(size.width / b.width(), size.height / b.height())
+        val m = android.graphics.Matrix().apply {
+            setTranslate(-b.centerX(), -b.centerY())
+            postScale(s, s)
+            postTranslate(size.width / 2f, size.height / 2f)
+        }
+        val fitted = android.graphics.Path().also { path.transform(m, it) }
+        drawContext.canvas.nativeCanvas.drawPath(fitted, paint)
     }
 }
 

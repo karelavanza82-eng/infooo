@@ -19,6 +19,10 @@ internal object SfVar {
     private const val H1 = 799f // tinggi kotak terbesar (satuan desain)
     private const val PULL = 2f // sama dengan CLOCK_PULL_RANGE
     private const val CAP_UNITS = 1443f // tinggi angka pada font
+    private const val SIDE = 60f
+    private const val COLON_D = 290f
+    /** Lebar kotak font tinggi di layar, sudah termasuk slider "Lebar samping". */
+    fun tallWidth(screenW: Float): Float = screenW * BOX_W / 604f + 2f * ClockGlassParams.widen * screenW / 1080f
     private const val FIT = 464f // lebar maju "00:00"; 18:24 jadi selebar acuan iOS
     /** Tinggi terkecil jam = proporsi acuan iOS (angka 159 : jam 534). */
     internal const val H_MIN = 162f
@@ -162,38 +166,44 @@ internal object SfVar {
         val vy = if (isTall) bh / h else minOf(bh / h, unit) // font pendek tidak pernah dimelarkan
         val out = Path().apply { fillType = Path.FillType.EVEN_ODD } // lubang angka 9/6/8/0 tidak tertutup
         fun small(): List<Path> {
-            val wght = (620f + weight * 240f).coerceIn(40f, 1000f)
-            val chars = keys(text)
-            val m = mix(wght, 100f)
-            // Skala dihitung dari "00:00", jadi bentuk angka tidak berubah saat menit berganti.
-            val sy = capH / CAP_UNITS
-            val adv = advance(t, keys(stableClockText(text)), m).coerceAtLeast(1f)
+            // Angka acuan pengguna (RefDigits). Skala x = y, jadi bentuknya persis.
+            val k = CAP_UNITS / RefDigits.CAP
             val space = gap * 3f
-            val sx = minOf(FIT / adv, sy * 1.15f, 524f / (adv + 4f * space).coerceAtLeast(1f))
+            fun adv(ch: Char) = if (ch in '0'..'9') RefDigits.width(ch - '0') * k + 2f * SIDE else COLON_D + 2f * SIDE
+            val chars = keys(text)
+            // Skala dihitung dari "00:00" supaya ukuran tidak berubah saat menit berganti.
+            val stable = keys(stableClockText(text))
+            val total = stable.sumOf { adv(it).toDouble() }.toFloat() + space * (stable.size - 1)
+            val scale = minOf(capH / CAP_UNITS, FIT / total.coerceAtLeast(1f))
             var x = 0f
-            val parts = mutableListOf<Path>()
-            chars.forEachIndexed { i, ch ->
-                val part = Path().apply { fillType = Path.FillType.EVEN_ODD }.also { parts += it }
-                val g = t.glyphs[ch] ?: return@forEachIndexed
-                if (ch == ':' || ch == '^') {
-                    addColon(part, g, m, x, (sx * unit) / (sy * vy))
-                } else {
-                    val one = Path().also { addGlyph(it, g, m, x) }
-                    // Kontur yang tumpang tindih digabung supaya tepi kaca tidak bergaris di dalam angka.
-                    part.addPath(Path().apply { if (!op(one, Path(), Path.Op.UNION)) set(one) })
+            val parts = chars.map { ch ->
+                val part = Path().apply { fillType = Path.FillType.EVEN_ODD }
+                if (ch in '0'..'9') {
+                    RefDigits.add(part, ch - '0', x + SIDE, k)
+                } else if (ch == ':' || ch == '^') {
+                    val cx = x + SIDE + COLON_D / 2f
+                    part.addCircle(cx, -CAP_UNITS * 0.22f, COLON_D / 2f, Path.Direction.CW)
+                    part.addCircle(cx, -CAP_UNITS * 0.68f, COLON_D / 2f, Path.Direction.CW)
                 }
-                x += value(g, m, 0) + if (i + 1 < chars.size) space else 0f
-                if (i + 1 < chars.size) for ((k, w) in m) x += (t.kern[k]["$ch${chars[i + 1]}"] ?: 0f) * w
+                x += adv(ch) + space
+                part
             }
-            centerColon(parts, chars.indexOfFirst { it == ':' || it == '^' })
             val all = Path().apply { parts.forEach { addPath(it) } }
             val ink = RectF().also { all.computeBounds(it, true) }
             val fit = Matrix().apply {
-                setTranslate(-ink.centerX(), 0f)
-                postScale(sx * unit, sy * vy)
-                postTranslate(bw / 2f, (h - PAD_Y) * vy)
+                setTranslate(-ink.centerX(), CAP_UNITS / 2f)
+                postScale(scale * unit, scale * vy)
+                postTranslate(bw / 2f, h / 2f * vy)
             }
             parts.forEach { it.transform(fit) }
+            // Tebal bawaan (0 .. 0.2) tidak diubah sama sekali; slider hanya menebalkan / menipiskan di luar itu.
+            val extra = if (weight > 0.2f) (weight - 0.2f) * 8f else if (weight < 0f) weight * 5f else 0f
+            if (extra < 0f) thin(parts, -extra * unit) else if (extra > 0f) parts.forEach { part ->
+                val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = extra * unit; strokeJoin = Paint.Join.ROUND }
+                val ring = Path()
+                stroke.getFillPath(part, ring)
+                part.op(ring, Path.Op.UNION)
+            }
             return parts
         }
         if (isTall) tall(keys(text), weight, capH, unit, vy, bw).forEach { out.addPath(it) }
@@ -274,8 +284,9 @@ internal object SfVar {
     }
 
     private fun limits(screenW: Float, maxH: Float, isTall: Boolean): Triple<Float, Float, Float> {
-        val w = screenW * BOX_W / 604f
-        val small = w * minHeight(isTall) / BOX_W // batas terkecil jam
+        val base = screenW * BOX_W / 604f
+        val w = if (isTall) tallWidth(screenW) else base
+        val small = base * minHeight(isTall) / BOX_W // batas terkecil jam
         val tallest = if (isTall) maxOf(small, minOf(maxH, w * H1 / BOX_W)) else small
         return Triple(w, small, tallest)
     }
