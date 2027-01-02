@@ -217,11 +217,14 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val mediaList by MediaRepo.items.collectAsState()
     val notifications by NotifListener.items.collectAsState()
     val wallpaper by rememberLockScreenWallpaper()
+    // Selama warna digeser, pekerjaan berat (blur, tint, potong depth) tetap memakai gambar yang sudah tetap.
+    val sliding = HoislyWaves.live != null
+    val settled = if (sliding) HoislyWaves.shown else wallpaper
     // Dua wallpaper: lockscreen punya foto sendiri, home memakai wallpaper sistem.
     val ownWallVersion by LockScreenOwnWallpaper.version.collectAsState()
     val homeWall by rememberLockWallpaper("")
-    androidx.compose.runtime.LaunchedEffect(wallpaper) {
-        val image = wallpaper ?: return@LaunchedEffect
+    androidx.compose.runtime.LaunchedEffect(settled) {
+        val image = settled ?: return@LaunchedEffect
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             runCatching {
                 // A small software copy: hardware bitmaps cannot be read pixel by pixel.
@@ -235,7 +238,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             }
         }
     }
-    val adaptiveClockTint = remember(wallpaper) { adaptiveLockClockTint(wallpaper) }
+    val adaptiveClockTint = remember(settled) { adaptiveLockClockTint(settled) }
     // Depth effect (manual): the clock's rectangle on screen and the transparent PNG the user picked.
     var clockBounds by remember { mutableStateOf(Rect.Zero) }
     val lockDeck = remember { DeckScroll() }
@@ -416,8 +419,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     LaunchedEffect(editMode) { if (!editMode) { colorPanelOpen = false; otherPanel = null; depthTileOpen = false; galleryIndex = -1 } }
     // Depth effect: when it is on and there is no cut-out for the current wallpaper (new wallpaper, first time),
     // the wallpaper's subject is cut out automatically.
-    LaunchedEffect(prefs.clockDepth, Lock3d.on, wallpaper, subjectLayer) {
-        val wp = wallpaper
+    LaunchedEffect(prefs.clockDepth, Lock3d.on, settled, if (sliding) null else subjectLayer, sliding) {
+        if (sliding) return@LaunchedEffect
+        val wp = settled
         if ((prefs.clockDepth || Lock3d.on) && wp != null) {
             val soft = withContext(Dispatchers.Default) {
                 val b = wp.asAndroidBitmap()
@@ -449,8 +453,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
             delay((60_000L - (now.second * 1_000L + now.nano / 1_000_000L)).coerceIn(500L, 60_000L))
         }
     }
-    LaunchedEffect(wallpaper, launcherSettings.blurEffect, activeGlassMode) {
-        val source = wallpaper
+    LaunchedEffect(settled, launcherSettings.blurEffect, activeGlassMode) {
+        val source = settled
         // Lock Screen follows the selected global material: Liquid samples the sharp Home
         // wallpaper; only Frosted is allowed to generate a blurred backdrop.
         backdrop.blurred = if (source == null || !launcherSettings.blurEffect) {
@@ -496,8 +500,8 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
         ?: mediaList.firstOrNull()
     SideEffect { mediaKey = media?.key }
     LaunchedEffect(media == null) { if (media == null) musicFull = false }
-    LaunchedEffect(media?.art, wallpaper, musicFull) {
-        val src = media?.art ?: wallpaper
+    LaunchedEffect(media?.art, settled, musicFull) {
+        val src = media?.art ?: settled
         if (musicFull && src != null) musicBlur = withContext(Dispatchers.Default) { blurForGlass(src) }
     }
     val unlockThresholdPx = with(LocalDensity.current) { 115.dp.toPx() }
@@ -1301,6 +1305,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 val splitX = dateBounds.right - dateBounds.width * timeShare
                 LockEditOverlay(
                     compactClock = inline,
+                    swipeWallpaper = slotPreset && !colorPanelOpen && !depthTileOpen && otherPanel == null && galleryIndex < 0,
                     dateBounds = if (inline) Rect(dateBounds.left, dateBounds.top, splitX - 6f, dateBounds.bottom) else dateBounds,
                     clockBounds = if (inline) Rect(splitX + 6f, dateBounds.top, dateBounds.right + 24f, dateBounds.bottom) else if (frozenSize != null && !clockBounds.isEmpty) Rect(
                         clockBounds.center.x - clockSizeLive.first / 2f, clockBounds.top,

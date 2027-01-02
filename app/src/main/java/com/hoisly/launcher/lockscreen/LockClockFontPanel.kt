@@ -172,7 +172,7 @@ internal fun LockClockFontColorPanel(
                         onDragEnd = { if (drag > 70.dp.toPx()) close() else drag = 0f },
                         onDragCancel = { drag = 0f },
                     ) { change, dy -> change.consume(); drag = (drag + dy).coerceAtLeast(0f) }
-                }
+                },
                 contentAlignment = Alignment.Center,
             ) { Box(Modifier.width(40.dp).height(5.dp).clip(CircleShape).background(white.copy(alpha = 0.45f))) }
             Box(Modifier.fillMaxWidth().height(42.dp), contentAlignment = Alignment.Center) {

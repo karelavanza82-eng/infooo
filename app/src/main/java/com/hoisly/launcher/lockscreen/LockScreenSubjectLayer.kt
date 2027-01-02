@@ -136,7 +136,8 @@ object LockSubjectLayer {
 fun rememberSubjectLayer(): State<ImageBitmap?> {
     val context = LocalContext.current
     val v by LockSubjectLayer.version.collectAsState()
-    return produceState<ImageBitmap?>(initialValue = LockSubjectLayer.cached, v) { value = LockSubjectLayer.load(context).also { LockSubjectLayer.cached = it } }
+    val stored = produceState<ImageBitmap?>(initialValue = LockSubjectLayer.cached, v) { value = LockSubjectLayer.load(context).also { LockSubjectLayer.cached = it } }
+    return androidx.compose.runtime.rememberUpdatedState(HoislyWaves.live?.second?.takeIf { stored.value != null } ?: stored.value)
 }
 
 /**
@@ -490,6 +491,12 @@ object LockSubjectCutout {
         runCatching {
             val soft = if (wallpaper.config == Bitmap.Config.ARGB_8888 && !wallpaper.isRecycled) wallpaper
             else wallpaper.copy(Bitmap.Config.ARGB_8888, false)
+            // Gelombang bawaan: ML Kit tidak mengenalinya, jadi pakai garis lipatan yang sudah diukur.
+            if (HoislyWaves.isWave(context, soft)) {
+                val layer = HoislyWaves.cut(soft)
+                val key = LockSubjectLayer.fingerprint(soft)
+                return@runCatching save?.invoke(layer, key) ?: LockSubjectLayer.save(context, layer, key)
+            }
             val segmenter = SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundConfidenceMask().build())
             try {
                 // A side-loaded APK does not get the model from the Play Store: ask Google Play services to download it

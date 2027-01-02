@@ -171,5 +171,7 @@ fun rememberLockScreenWallpaper(): State<ImageBitmap?> {
     val own = produceState<ImageBitmap?>(initialValue = LockScreenOwnWallpaper.peek(version), version) {
         value = if (version > 0L) LockScreenOwnWallpaper.load(context, version) else null
     }
-    return rememberUpdatedState(if (version > 0L) (own.value ?: system) else system)
+    val current = if (version > 0L) (own.value ?: system) else system
+    HoislyWaves.shown = current
+    return rememberUpdatedState(HoislyWaves.live?.first ?: current)
 }

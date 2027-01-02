@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -153,6 +154,8 @@ internal fun LockEditOverlay(
     onWallpaper: ((Boolean) -> Unit)? = null,
     /** Lock screen editor: Cancel / Done, minus badges, widget area frame. */
     cancellable: Boolean = false,
+    /** Geser area kosong untuk ganti warna wallpaper; false saat panel/slider terbuka. */
+    swipeWallpaper: Boolean = false,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val savedPrefs = remember { LockScreenPreferences.state.value }
@@ -186,6 +189,9 @@ internal fun LockEditOverlay(
     val resize by rememberUpdatedState(onResize)
     val resizeEnd by rememberUpdatedState(onResizeEnd)
     val done by rememberUpdatedState(onDone)
+    val canSwipe by rememberUpdatedState(swipeWallpaper)
+    val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.runtime.LaunchedEffect(Unit) { HoislyWaves.keep() }
 
     Box(
         Modifier
@@ -270,6 +276,20 @@ internal fun LockEditOverlay(
                     } else {
                         val at = down.position
                         val onClock = !c.isEmpty && c.inflate(framePad).contains(at)
+                        val empty = !onClock && (listOf(date, widgets, shortcuts, extra) + slotsNow).none { !it.isEmpty && it.inflate(framePad).contains(at) }
+                        if (canSwipe && empty) {
+                            var swiping = false
+                            while (true) {
+                                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                if (!swiping && change.isConsumed) break
+                                val d = change.position - at
+                                if (!swiping && kotlin.math.abs(d.x) > viewConfiguration.touchSlop && kotlin.math.abs(d.x) > kotlin.math.abs(d.y)) swiping = true
+                                if (!change.pressed) break
+                                if (swiping) { change.consume(); HoislyWaves.drag(context, d.x, size.width.toFloat()) }
+                            }
+                            if (swiping) swipeScope.launch { HoislyWaves.release(context) }
+                            return@awaitEachGesture
+                        }
                         // A quick tap on the clock opens the colour tile (holding it does nothing: Depth Effect lives in the layers menu).
                         var held = false
                         val up = if (onClock) {
@@ -372,6 +392,7 @@ internal fun LockEditOverlay(
                     .height(34.dp)
                     .glass(CircleShape, profile = GlassProfile.SmallButton)
                     .clickable {
+                        HoislyWaves.cancel(context)
                         LockScreenPreferences.update(context) { savedPrefs }
                         LockWidgetSlotsPrefs.update(context) { savedSlots }
                         LockShortcutEdit.set(context, savedShortcuts.first, savedShortcuts.second)

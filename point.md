@@ -1454,3 +1454,39 @@ Dock v243 sudah pas, hanya ujungnya masih terlalu melengkung.
 - preview_ikon_v245.png: usulan 3 ikon rancangan sendiri (peta, galeri, dompet) + ukuran Search. Ikon BELUM dipasang di app.
 - Keputusan: ikon TIDAK diubah, usulan ikon dibatalkan. Versi terbaru tetap Hoisly-v245.zip.
 - Konfirmasi: hanya perubahan selain ikon yang dipakai; semuanya sudah ada di Hoisly-v245.zip.
+
+## Update v246 (Hoisly-v246.zip) - 2 Jan 2027
+Permintaan: perbaiki error build; ganti icon bawaan dengan icon kiriman (harus sama persis, tanpa pinggiran putih/hitam); foto iPhone hanya referensi; catat poin di point.md yang bisa diunduh.
+
+Dikerjakan:
+- Error `Unresolved reference 'contentAlignment'` (LockClockFontPanel.kt:176): ada koma yang hilang, sudah ditambahkan.
+- Icon diganti dari file kiriman: Maps, Galeri/Foto, Wallet, FaceTime, Pesan, Podcast, Email (di res/drawable-nodpi, 384x384). Pinggiran luar dibuang, sudut dibentuk sama dengan icon lain.
+
+Catatan / belum:
+- BELUM di-build (tidak bisa di sini). Jalankan GitHub Actions; kalau ada error baru, kirim screenshot-nya.
+- Gambar asli Wallet kecil (sekitar 260 px), jadi bisa sedikit kurang tajam.
+- Kalau tema icon "White Glass/Frosted" dipakai, sebagian icon tetap diputihkan oleh tema. Lihat dengan tema default.
+- Icon ini desain milik Apple: aman untuk pemakaian pribadi, berisiko kalau APK disebarkan.
+
+## Update v247 (Hoisly-v247.zip) - 2 Jan 2027
+Permintaan: kenapa depth effect hilang saat wallpaper default dipilih lagi; 7 warna baru disamakan lipatannya dengan default; ganti warna dengan geser kanan/kiri; slider tidak boleh ikut mengganti wallpaper; transisi menyatu, bukan fade.
+
+Temuan: wallpaper kiriman (coklat terang) sudah SAMA PERSIS dengan wallpaper default Hoisly. Depth default memakai garis lipatan yang diukur manual; saat dipilih lagi dari galeri dipakai ML Kit yang tidak mengenali gelombang, jadi "Gagal".
+
+Dikerjakan:
+- Gelombang bawaan sekarang dikenali walau dipilih dari galeri, depth memakai garis lipatan yang sama.
+- 7 warna (hoisly_wave_1..7) dibentuk ulang agar lipatannya pas dengan default.
+- Ganti warna: edit lock screen (preset dengan slot widget), geser area KOSONG ke kiri/kanan. Nonaktif saat panel/slider terbuka. Cancel mengembalikan.
+- Transisi: warna baru merembes mengikuti jari, tepi sangat lembut.
+
+Belum / perlu dicek:
+- BELUM di-build atau dites di HP.
+- Transisi dihitung di resolusi penuh, mungkin agak patah di HP lambat.
+- Hanya lock screen; Home tidak ikut berubah.
+
+## Update v248 (Hoisly-v248.zip) - 2 Jan 2027
+Permintaan: pakai icon Wallet baru; transisi ganti wallpaper jangan patah-patah.
+- Icon Wallet diganti dengan file kiriman (pinggiran putih dibuang).
+- Penyebab patah: tiap frame memicu ulang blur, tint, dan potong depth, plus alokasi gambar baru dan render di thread UI.
+- Perbaikan: pekerjaan berat ditahan selama digeser; render di thread latar; 3 buffer dipakai ulang; gambar warna tujuan dimuat di latar; kedip di akhir geseran dicegah.
+- BELUM di-build atau dites di HP. Setelah lepas jari ada jeda sekitar 1 detik (menyimpan) sebelum bisa geser lagi.
