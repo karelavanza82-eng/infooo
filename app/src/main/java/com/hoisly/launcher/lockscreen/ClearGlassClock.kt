@@ -144,20 +144,25 @@ internal fun ClearGlassClock(
                     // Hanya warna bawaan (swatch gradasi) yang dicerahkan.
                     params.lift = if (widget || custom != null || whitePicked()) 0f else CLOCK_LIFT
                     params.warm = if (params.lift > 0f) 1f else 0f
-                    params.wallLight = if (widget) 0f else 1f
+                    // Cahaya wallpaper memudarkan warna pilihan, jadi dimatikan untuk warna.
+                    val vivid = !widget && custom != null && maxOf(custom.red, custom.green, custom.blue) - minOf(custom.red, custom.green, custom.blue) > 0.12f
+                    params.wallLight = if (widget || vivid) 0f else 1f
                     val tint = custom ?: Color.White
                     params.tintR = tint.red; params.tintG = tint.green; params.tintB = tint.blue
                     // Putih / abu / hitam tidak dicampur; hanya warna yang jelas berwarna.
                     val colored = maxOf(tint.red, tint.green, tint.blue) - minOf(tint.red, tint.green, tint.blue) > 0.12f
                     params.tintA = when {
                         // Putih yang DIPILIH pengguna: sama putih susunya dengan widget jam Home (0.55).
-                        custom == null && !widget && whitePicked() -> 0.55f
+                        custom == null && !widget && whitePicked() -> 0.80f
                         custom == null -> 0f
                         tintStrength != null -> tintStrength
+                        // Lock screen / NC: warna pilihan penuh (gradasinya di shader).
+                        !widget && custom != null -> 0.86f
                         colored -> 0.30f + 0.36f * amount
                         else -> 0f
                     }
                     params.rimStrength = 1f
+                    params.liquid = if (widget) 0f else 1f
                     params.lightAngle = light.angle
                     val canvas = drawContext.canvas.nativeCanvas
                     canvas.saveLayer(0f, 0f, size.width, size.height, null)

@@ -259,7 +259,7 @@ internal fun WidgetColorPanel(forId: String? = null, onClose: () -> Unit = {}, e
             Box(Modifier.pointerInput(Unit) { detectTapGestures { } }) { panel() }
         }
     } else {
-        com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        com.hoisly.launcher.ui.glass.GlassDialogHost(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false), morph = false) {
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
             SideEffect {
                 window?.setDimAmount(0f)

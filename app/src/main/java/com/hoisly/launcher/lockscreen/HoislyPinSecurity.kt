@@ -20,10 +20,10 @@ object HoislyPinSecurity {
 
     /**
      * Whether the Hoisly PIN gate should be shown during Lock Screen unlock.
-     * Defaults to true to preserve the existing behavior for current installations.
+     * Bawaan OFF: PIN hanya aktif kalau pengguna menyalakannya atau membuat PIN.
      * Turning this off never deletes the saved PIN hash or salt.
      */
-    fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(ENABLED, true)
+    fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(ENABLED, false)
 
     fun setEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(ENABLED, enabled).apply()

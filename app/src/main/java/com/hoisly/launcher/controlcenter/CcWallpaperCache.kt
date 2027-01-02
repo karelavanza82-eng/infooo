@@ -14,17 +14,15 @@ import com.hoisly.launcher.ui.glass.WallpaperBlur
 object CcWallpaperCache {
     class Entry(val key: String, val source: GlassSource?, val full: ImageBitmap?, val blurred: ImageBitmap?)
 
-    /** Wallpaper pengganti (mis. saat layar direkam) diburamkan setara slider "Kekuatan blur" 80%. */
-    private const val FALLBACK_BLUR = 0.8f
-
     @Volatile var entry: Entry? = null
         private set
 
     @Volatile var liquid: Pair<GlassSource, LiquidBackdrop>? = null
 
-    suspend fun load(context: Context, version: Any?): Entry {
+    suspend fun load(context: Context, version: Any?, strength: Float): Entry {
         val custom = CcCustomBackground.version(context)
-        val key = "${WallpaperBlur.wallpaperId(context)}/$version/$custom"
+        // Kekuatan blur ikut kunci, supaya slider "Kekuatan blur" langsung membuat gambar baru.
+        val key = "${WallpaperBlur.wallpaperId(context)}/$version/$custom/${(strength * 100).toInt()}"
         entry?.let { if (it.key == key && it.source?.sharp != null) return it }
         val own = if (custom != 0L) withContext(Dispatchers.IO) { CcCustomBackground.load(context) } else null
         val source = if (own != null) withContext(Dispatchers.Default) {
@@ -33,10 +31,11 @@ object CcWallpaperCache {
         val full = own?.asImageBitmap() ?: WallpaperBlur.loadFull(context)
         val blurred = withContext(Dispatchers.Default) {
             full?.let { image ->
-                runCatching {
+                // 0% = latar tajam.
+                if (strength <= 0.005f) image else runCatching {
                     val bitmap = image.asAndroidBitmap()
                     val soft = if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
-                    CcOneShot.blur(soft, FALLBACK_BLUR)
+                    CcOneShot.blur(soft, strength)
                 }.getOrNull()
             }
         }

@@ -1034,8 +1034,10 @@ private fun NotificationCenterContent(
     // While a song plays the Notification Center stays plain: no player card, no notifications, no device-info widget and no
     // Spotify / TikTok shortcuts (only the date and the clock). The Lock Screen is not affected.
     val playingNow = mediaList.any { it.playing }
-    // The depth-effect PNG only shows while the sheet is completely open (it must not follow the pull).
-    val subjectAlpha by remember(state) { derivedStateOf { if (state.fraction >= 0.995f) 1f else 0f } }
+    // Depth seperti Lock Screen: potongan diam di layar, angka naik di belakangnya selama lembar digeser.
+    val sheetCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    var everArrived by remember(state) { mutableStateOf(false) }
+    LaunchedEffect(state) { snapshotFlow { state.fraction >= 0.995f }.first { it }; everArrived = true }
 
     // The clock copies the exact spot / size of the lock screen's clock only while the Notification Center clock is set up the same
     // way. Once it is customised here (size, thickness, font, position), it uses its own numbers.
@@ -1050,7 +1052,7 @@ private fun NotificationCenterContent(
         .let { if (com.hoisly.launcher.ui.icon.LockInk.dark && it == Color.White) Color.Black else it }
     val ncClockSolid = if (ncClockColor == Color.Black) Color.Black else Color.Unspecified
     BoxWithConstraints(
-        Modifier.fillMaxSize().pointerInput(canSpread) {
+        Modifier.fillMaxSize().onGloballyPositioned { sheetCoords[0] = it }.pointerInput(canSpread) {
             if (!canSpread) return@pointerInput
             var spreading = false
             var lastDelta = 0f
@@ -1158,7 +1160,10 @@ private fun NotificationCenterContent(
                     }
                     // The subject box itself never moves or fades; only the clock inside it does. It stays visible while the notifications
                     // spread (no "&& spread < 0.01" any more), so the clock keeps passing behind the subject the whole way.
-                    Box(Modifier.subjectInFront(if (ncLook.clockDepth && !musicOn) subjectLayer else null, liftPx = { 0f }, visible = { subjectAlpha > 0f }, follow3d = false)) {
+                    Box(Modifier.subjectInFront(if (ncLook.clockDepth && !musicOn) subjectLayer else null,
+                        liftPx = { (1f - state.fraction) * (sheetCoords[0]?.size?.height ?: 0) },
+                        // Saat menarik turun, potongan baru muncul begitu wallpaper lembar terlihat.
+                        visible = { everArrived || reveal.value > 0.01f }, follow3d = false, anchor = { sheetCoords[0] })) {
                     Box(Modifier.fillMaxWidth().height(with(ncDensity) { maxOf(ncBaseH, ncSize.second).toDp() }).graphicsLayer(clockFx), contentAlignment = Alignment.TopCenter) {
                         GlassClock(
                             clock.text, prefs.clockBrightness,

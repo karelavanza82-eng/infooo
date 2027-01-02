@@ -1,5 +1,6 @@
 package com.hoisly.launcher.lockscreen
 
+import com.hoisly.launcher.ui.glass.liquidMorphIn
 import org.iosclone.keyboard.theme.ccEdge
 import com.hoisly.launcher.ui.theme.rememberIosFling
 import androidx.compose.ui.graphics.graphicsLayer
@@ -755,7 +756,7 @@ internal fun LockWidgetStockSheet(index: Int, onClose: () -> Unit) {
         Column(
             Modifier.pointerInput(Unit) { detectTapGestures { } }
                 .fillMaxWidth().padding(6.dp)
-                .lockTile(RoundedCornerShape(36.dp))
+                .liquidMorphIn().lockTile(RoundedCornerShape(36.dp))
                 .padding(horizontal = 18.dp, vertical = 16.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -904,7 +905,7 @@ internal fun LockLayersLayer(depthOn: Boolean, depthBusy: Boolean, depthFailed: 
         if (step == 1) {
             Column(
                 Modifier.align(Alignment.TopStart).offset(x = 20.dp, y = (y - 150.dp).coerceAtLeast(70.dp)).width(290.dp)
-                    .lockTile(RoundedCornerShape(34.dp)).padding(vertical = 8.dp),
+                    .liquidMorphIn().lockTile(RoundedCornerShape(34.dp)).padding(vertical = 8.dp),
             ) {
                 val progress by LockSubjectCutout.status.collectAsState()
                 val depthNote = when {

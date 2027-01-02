@@ -1,5 +1,9 @@
 package com.hoisly.launcher.ui.home
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import com.hoisly.launcher.ui.glass.LiquidMorphPanel
+import com.hoisly.launcher.ui.glass.MORPH_OPEN_MS
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -95,13 +99,15 @@ fun EditTopBar(
         Box(Modifier.onGloballyPositioned { anchor = it.positionInWindow() }) {
             GlassPill(stringResource(R.string.edit_edit), onClick = { menuOpen = true })
             if (menuOpen) {
+                // Ruang 10dp supaya membal di akhir efek tidak terpotong jendela popup.
+                val pad = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.roundToPx() }
                 Popup(
-                    offset = IntOffset(0, 120),
+                    offset = IntOffset(-pad, 120 - pad),
                     onDismissRequest = { menuOpen = false },
                     properties = PopupProperties(focusable = true),
                 ) {
                     // The popup is its own window: tell the glass where it sits so it samples the right wallpaper slice.
-                    CompositionLocalProvider(LocalGlassWindowOrigin provides Offset(anchor.x, anchor.y + 120f)) {
+                    CompositionLocalProvider(LocalGlassWindowOrigin provides Offset(anchor.x - pad, anchor.y + 120f - pad)) {
                     EditMenu(
                         onAddWidget = { menuOpen = false; onAddWidget() },
                         onCustomize = { menuOpen = false; onCustomize() },
@@ -153,28 +159,21 @@ private fun EditMenu(
     performanceMode: Boolean,
     onPerformanceMode: (Boolean) -> Unit,
 ) {
-    val shape = ContinuousRoundedShape(Tokens.MenuRadius)
-    // Same entrance as the lock-screen tiles: a bouncy spring that swells a little past full size.
-    val appear = remember { Animatable(0f) }
+    // Sama dengan efek Add Shortcut di Control Center: gelembung cair yang melebar jadi tile.
+    val clock = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        appear.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+        clock.animateTo(MORPH_OPEN_MS.toFloat(), tween(MORPH_OPEN_MS, easing = LinearEasing))
     }
     LockGlassStyle {
-        Column(
-            Modifier
-                .graphicsLayer {
-                    val p = appear.value
-                    val scale = 0.6f + 0.4f * p
-                    scaleX = scale
-                    scaleY = scale
-                    alpha = (p * 1.5f).coerceIn(0f, 1f)
-                    transformOrigin = TransformOrigin(0f, 0f)
-                }
-                .width(260.dp)
-                .clip(shape)
-                .glass(shape, tint = Color.White.copy(alpha = 0.14f), profile = GlassProfile.Panel)
-                .padding(vertical = Tokens.MenuVerticalPadding),
+        LiquidMorphPanel(
+            ms = clock.value, closing = false, originX = 0f, originY = 0f, radius = Tokens.MenuRadius,
+            surface = { r ->
+                val shape = ContinuousRoundedShape(r)
+                Box(Modifier.clip(shape).glass(shape, tint = Color.White.copy(alpha = 0.14f), profile = GlassProfile.Panel))
+            },
+            modifier = Modifier.padding(10.dp),
         ) {
+            Column(Modifier.width(260.dp).padding(vertical = Tokens.MenuVerticalPadding)) {
             EditMenuRow(Icons.Rounded.Widgets, stringResource(R.string.edit_add_widget), onAddWidget)
             EditMenuRow(Icons.Rounded.Wallpaper, stringResource(R.string.edit_wallpapers), onWallpapers)
             EditMenuRow(Icons.Rounded.Palette, "Warna ikon", onCustomize)
@@ -182,6 +181,7 @@ private fun EditMenu(
             EditMenuRow(Icons.Rounded.DeleteSweep, stringResource(R.string.edit_remove_empty_pages), onRemoveEmptyPages)
             EditMenuRow(Icons.Rounded.Save, "Simpan preset", onSavePreset)
             EditMenuSwitchRow(Icons.Rounded.Speed, stringResource(R.string.edit_performance_mode), performanceMode, onPerformanceMode)
+            }
         }
     }
 }

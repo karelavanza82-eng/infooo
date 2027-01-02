@@ -49,13 +49,15 @@ fun Modifier.glassSurface(
 fun GlassDialogHost(
     onDismissRequest: () -> Unit,
     properties: DialogProperties = DialogProperties(),
+    /** false untuk tile warna: muncul biasa. */
+    morph: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismissRequest, properties = properties) {
         val view = LocalView.current
         var origin by remember { mutableStateOf(Offset.Zero) }
         Box(
-            Modifier.onGloballyPositioned {
+            (if (morph) Modifier.liquidMorphIn() else Modifier).onGloballyPositioned {
                 val loc = IntArray(2)
                 view.getLocationOnScreen(loc)
                 val now = Offset(loc[0].toFloat(), loc[1].toFloat())

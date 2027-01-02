@@ -1153,3 +1153,80 @@ Keluhan (video 1001359066.mp4): "Hiosly terus berhenti" saat buka lock screen / 
 - Cek juga jam kaca: tampilan v203 (warna ikut wallpaper, pembiasan) kemungkinan baru pertama kali tampil di HP.
 - Kalau masih force close: kirim log crash. Kalau build gagal: kirim screenshot "What went wrong".
 - Lanjut di akun lain: unggah Hoisly-v207.zip + point.md.
+
+## Tanya: apakah ada bagian lain yang diubah? (2 Jan 2027)
+- Dibandingkan v206 vs v207: hanya HoislyGlyphGlass.kt (kode) dan point.md (catatan) yang berbeda.
+
+## Perbandingan jam v207 dengan referensi (2 Jan 2027)
+Foto: 1001359079.jpg (HP) vs 1001358026 dan 1001357980 (referensi). Jam sudah tampil, tidak force close di screenshot.
+- Beda: kaca di HP lebih tembus (garis wallpaper kelihatan di dalam angka), kurang terang dan kurang padat; tepinya dobel/tebal; kilau vertikal di batang kurang; bentuk angka dan titik dua juga beda.
+- Kode jam BELUM diubah. Usul: naikkan buram + terang, perkaya warna, tipiskan tepi, tambah kilau batang (khusus warna bawaan). Menunggu persetujuan.
+
+## v208: efek kaca jam + depth Notification Center (2 Jan 2027)
+Permintaan: efek jam seperti referensi (1001358026, 1001357980); depth Notification Center sama seperti lock screen (saat swipe angka tidak keluar dari depth, langsung naik).
+- HoislyGlyphGlass.kt: warna bawaan jadi kaca susu krem lebih padat, ada kilau pita di batang, satu garis tepi tipis, tebal belakang dimatikan. Warna pilihan lain dan widget Home tetap.
+- Untuk warna bawaan: slider Tepi hitam tidak lagi berpengaruh; slider blur 0 = bening.
+- NotificationCenter.kt, LockClockGeometry.kt: potongan depth diam di layar selama lembar digeser.
+- Bentuk angka, titik dua, ukuran, wallpaper tidak diubah.
+- File: Hoisly-v208.zip, preview-v208-jam.png (simulasi komputer tanpa depth, BUKAN dari HP).
+- BELUM dikompilasi/dites di HP.
+- Berikutnya: build, cek jam + swipe Notification Center (buka dan tutup). Gagal build: kirim screenshot error.
+
+## v209: titik dua, warna gradasi, putih (2 Jan 2027)
+Permintaan: titik dua simetris di tengah; warna pilihan (mis. biru) penuh bergradasi; putih lebih putih; depth tetap diubah; efek liquid glass tidak usah.
+- Dibatalkan: efek kaca v208 (shader kembali ke v207). Depth Notification Center v208 tetap.
+- Titik dua: di tengah sisi terluar kedua angka (sebelumnya terdorong ke kanan oleh bagian tengah angka 3).
+- Warna pilihan di lock screen/NC: lebih pekat dengan gradasi terang ke penuh.
+- Swatch putih: selubung 55% -> 80%.
+- File: Hoisly-v209.zip. BELUM dikompilasi/dites di HP.
+- Perlu dipastikan: "putih" = swatch putih atau swatch bawaan (gradasi).
+
+## Preview v209 (2 Jan 2027)
+Permintaan: preview, dan titik dua tengah di semua angka.
+- Rumus titik dua berlaku untuk semua angka (bukan khusus 3). Dicek di simulasi 0-9: jarak kiri = kanan.
+- Pada angka 7 di kiri titik dua, titik bawah tampak lebih renggang karena batang 7 miring.
+- File: preview-v209.png (simulasi angka tinggi, warna tanpa efek kaca, BUKAN dari HP). Kode tidak berubah.
+
+## Preview liquid glass vs solid (2 Jan 2027), belum masuk kode
+Target (1001358952.jpg): liquid glass beda jelas dari solid; tebal ke belakang hanya di sebagian lengkung; kilau tepi berbeda tiap angka, bukan outline; warna = isi buram, sedikit lebih putih.
+- File: preview-liquid-vs-solid.png (simulasi komputer; angka ditebalkan sedikit). Kode tidak diubah (masih Hoisly-v209.zip).
+- Beda yang masih ada dari referensi: putih bercahaya di tengah kurang kuat, titik dua lebih kecil.
+- Menunggu persetujuan atau koreksi sebelum dipasang.
+
+## Preview v3 liquid glass (2 Jan 2027), belum masuk kode
+Keluhan: warna bawaan masih bergradasi/tidak rata; tebal belakang preview terlihat seperti 2 garis, belum menyatu; harus persis foto referensi.
+- Tebal belakang dilebur jadi satu bentuk dengan angka (tanpa garis kedua).
+- Warna bawaan: satu warna krem rata, sinar putih hanya di sebagian area.
+- File: preview-liquid-v3.png (simulasi komputer). Kode tidak diubah (masih v209).
+- Menunggu persetujuan ("pasang").
+
+## v210: liquid glass dipasang ke kode (2 Jan 2027)
+Permintaan: perbaiki lagi, preview baru, dan file. Tanya: preview bergerigi (hanya dari simulasi, bukan dari aplikasi).
+- Jam mode Glass di lock screen/NC: warna rata (satu warna dari wallpaper), sinar putih di sebagian area, tebal belakang menyatu, kilau tepi berbeda tiap angka. Warna pilihan tetap bergradasi. Solid dan widget Home tidak diubah.
+- Slider Tepi hitam tidak berpengaruh pada tampilan baru.
+- File: Hoisly-v210.zip, preview-liquid-v4.png (simulasi komputer; hasil HP bisa beda).
+- BELUM dikompilasi/dites. Jika jam tampil polos/lama: kemungkinan shader gagal, kirim screenshot.
+
+## v211: PIN default OFF, tombol galeri lock screen, preset baru (2 Jan 2027)
+Permintaan: PIN lock screen default off; kapsul "Sesuaikan" (model kapsul CC) dan "+" diberi tepi putih-hitam + frosted seperti CC; "+" di halaman Tambah Baru menghasilkan lock screen seperti foto bawaan (1001359087.jpg); berlaku Android 12-17, Android 12 jam otomatis solid.
+- HoislyPinSecurity.kt: default ENABLED = false. Pengguna yang pernah membuat PIN lewat Pengaturan tetap ON (matikan sakelar sekali).
+- LockThemes.kt: kapsul IosShape(50) + ccEdge, tombol + pakai ccEdge; isi putih 16% (frosted di latar hitam).
+- LockThemes.create + LockScreenOwnWallpaper.saveDefault: preset baru = wallpaper bawaan Hoisly, jam pendek (stretch 1.0), tanggal krem.
+- Jam kaca: Android 13+ saja; di bawah itu otomatis solid (sudah ada di LockScreenClock.kt).
+- File: Hoisly-v211.zip. BELUM dikompilasi/dites di HP.
+- Berikutnya: build (GitHub Actions release.yml), tes tombol galeri, "+", dan PIN. Lanjut di akun lain: unggah Hoisly-v211.zip + point.md.
+- Preview: preview-v211-tombol.png (simulasi komputer, BUKAN dari HP; tombol + layar galeri). Preset baru ditargetkan sama dengan 1001359087.jpg.
+
+## v212: Customize, efek cair, blur Control Center (2 Jan 2027)
+Permintaan: teks "Sesuaikan" -> "Customize" (user menulis "costumize"); semua tile/menu popup memakai efek morph cair seperti Add Shortcut CC, KECUALI tile warna; slider "Kekuatan blur" CC tidak berfungsi.
+- LockThemes.kt: "Customize".
+- Baru ui/glass/LiquidMorph.kt. Dipakai: menu Edit Home (EditModeParts.kt), menu tahan ikon/widget (ContextMenu.kt, buka+tutup), dialog kaca (GlassDialog.kt), sheet widget lock screen (LockWidgetStock.kt). Dikecualikan: WidgetColors.kt, IconColorCustomizePanel.kt, panel warna lock screen.
+- Dialog & sheet memakai versi skala (lebar/tinggi), menu memakai morph ukuran asli.
+- Blur CC: penyebab = CcWallpaperCache memakai angka tetap 80%. Sekarang ikut slider (0% = tajam, 72% bawaan sama seperti sebelumnya).
+- File: Hoisly-v212.zip. BELUM dikompilasi/dites di HP.
+- Preview efek cair: preview-efek-cair.gif (simulasi komputer, diperlambat ~2x, BUKAN dari HP).
+
+## v213: efek cair di tile Depth Effect (2 Jan 2027)
+Pertanyaan: tile Depth Effect bagaimana? Ternyata terlewat di v212.
+- LockScreenEditor.kt (LockDepthTile): morph ukuran asli, tumbuh dari tengah. Hanya animasi buka.
+- File: Hoisly-v213.zip. BELUM dikompilasi/dites di HP.

@@ -2,6 +2,7 @@ package com.hoisly.launcher.lockscreen
 
 import org.iosclone.keyboard.theme.ccEdge
 import com.hoisly.launcher.ui.shape.iosCorner
+import com.hoisly.launcher.ui.shape.IosShape
 import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
 import android.content.Intent
@@ -123,27 +124,34 @@ internal object LockThemes {
         ClockGlassParams.reload(c)
     }
 
-    /** New theme: default clock and widgets, ready for its own wallpaper. The current one is already saved. */
+    /** New theme: default clock, widgets and the Hoisly wallpaper. The current one is already saved. */
     fun create(c: Context) {
         meta(c).edit().putString("active", System.currentTimeMillis().toString().also { File(root(c), it).mkdirs() }).apply()
         // Jangan bawa apa pun dari preset sebelumnya.
         listOf("hoisly_widgets", "hoisly_clock_tune", "lock_shortcut_edit", "hoisly_clock_glass_v6").forEach { c.getSharedPreferences(it, 0).edit().clear().commit() }
         File(c.filesDir, WALL).delete()
+        LockScreenOwnWallpaper.saveDefault(c)
         reload(c)
         listOf(LOCK_CLOCK_COLOR_ID, LOCK_DATE_COLOR_ID, LOCK_WIDGET_COLOR_ID, LOCK_SHORTCUT_COLOR_ID).forEach {
-            WidgetColors.set(it, true, null)
+            // Tanggal memakai krem bawaan; yang lain ikut warna asli.
+            WidgetColors.set(it, true, if (it == LOCK_DATE_COLOR_ID) Color(HOISLY_DATE_ARGB) else null)
             WidgetColors.save(c, it)
         }
         // Preset baru = dari nol: semua setelan tampilan bawaan, hanya saklar kunci & area Notification Center dipertahankan.
         LockScreenPreferences.update(c) {
             LockScreenPreferences().copy(enabled = it.enabled, aodEnabled = it.aodEnabled, ncEnabled = it.ncEnabled,
-                ncZoneTopDp = it.ncZoneTopDp, ncZoneHeightDp = it.ncZoneHeightDp, ncShowGuide = it.ncShowGuide)
+                ncZoneTopDp = it.ncZoneTopDp, ncZoneHeightDp = it.ncZoneHeightDp, ncShowGuide = it.ncShowGuide,
+                // Jam ukuran pendek (belum ditarik). Jam kaca otomatis solid di bawah Android 13.
+                clockStretchX = 1f, clockStretchY = 1f)
         }
         LockWidgetSlotsPrefs.update(c) { emptyList() }
     }
 
     fun delete(c: Context, id: String) { if (id != active(c)) File(root(c), id).deleteRecursively() }
 }
+
+/** Selubung putih kaca buram Control Center (di atas latar hitam galeri). */
+private val GALLERY_GLASS = Color.White.copy(alpha = 0.16f)
 
 private fun pickLockWallpaper(c: Context) {
     c.startActivity(Intent(c, WallpaperPickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -240,12 +248,14 @@ internal fun LockThemeGallery(
             modifier = Modifier.clickable { LockThemes.delete(c, shown); revision++ }.padding(8.dp))
         Spacer(Modifier.height(14.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(170.dp, 48.dp).graphicsLayer { alpha = if (adding) 0f else 1f }.clip(CircleShape)
-                .background(Color(0xFF1C1C1E)).clickable(enabled = !adding) { use(onCustomize) }, contentAlignment = Alignment.Center) {
-                Text("Sesuaikan", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            // Kapsul dan tombol bulat memakai kaca buram + garis tepi yang sama dengan Control Center.
+            val pill = IosShape(50)
+            Box(Modifier.size(170.dp, 48.dp).graphicsLayer { alpha = if (adding) 0f else 1f }.clip(pill)
+                .background(GALLERY_GLASS).then(if (adding) Modifier else Modifier.ccEdge(pill)).clickable(enabled = !adding) { use(onCustomize) }, contentAlignment = Alignment.Center) {
+                Text("Customize", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
             // + di samping Sesuaikan: ganti wallpaper lock screen yang sedang ditampilkan.
-            if (!adding) Box(Modifier.align(Alignment.CenterEnd).padding(end = 36.dp).size(48.dp).clip(CircleShape).background(Color(0xFF1C1C1E))
+            if (!adding) Box(Modifier.align(Alignment.CenterEnd).padding(end = 36.dp).size(48.dp).clip(CircleShape).background(GALLERY_GLASS).ccEdge(CircleShape)
                 .clickable { use { onDismiss(); pickLockWallpaper(c) } }, contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 28.sp) }
         }
     }

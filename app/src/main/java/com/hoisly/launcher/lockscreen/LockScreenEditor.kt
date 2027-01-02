@@ -498,28 +498,41 @@ internal fun LockClockPanelExtras(
 @Composable
 internal fun LockDepthTile(enabled: Boolean, busy: Boolean, failed: Boolean, error: String, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val progress by LockSubjectCutout.status.collectAsState()
-    Row(
-        modifier
-            .heightIn(min = 54.dp)
-            .lockTile(RoundedCornerShape(24.dp))
-            .clickable { onToggle() }
-            .padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
-    ) {
-        Text("Depth Effect", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Text(
-            when {
-                busy -> progress.ifBlank { "Memproses…" }
-                failed -> if (error.isBlank()) "Gagal, ketuk lagi" else "Gagal: $error"
-                enabled -> "Aktif"
-                else -> "Mati"
-            },
-            color = Color.White.copy(alpha = if (enabled && !busy) 1f else 0.65f),
-            fontSize = 12.sp,
-            maxLines = 4,
-            modifier = Modifier.width(210.dp).padding(vertical = 8.dp),
+    // Efek gelembung cair yang sama dengan Add Shortcut di Control Center.
+    val clock = remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        clock.animateTo(
+            com.hoisly.launcher.ui.glass.MORPH_OPEN_MS.toFloat(),
+            androidx.compose.animation.core.tween(com.hoisly.launcher.ui.glass.MORPH_OPEN_MS, easing = androidx.compose.animation.core.LinearEasing),
         )
+    }
+    com.hoisly.launcher.ui.glass.LiquidMorphPanel(
+        ms = clock.value, closing = false, originX = 0.5f, originY = 0.5f, radius = 24.dp,
+        surface = { r -> androidx.compose.foundation.layout.Box(Modifier.lockTile(RoundedCornerShape(r))) },
+        modifier = modifier,
+    ) {
+            Row(
+                Modifier
+                    .heightIn(min = 54.dp)
+                    .clickable { onToggle() }
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
+            ) {
+                Text("Depth Effect", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    when {
+                        busy -> progress.ifBlank { "Memproses…" }
+                        failed -> if (error.isBlank()) "Gagal, ketuk lagi" else "Gagal: $error"
+                        enabled -> "Aktif"
+                        else -> "Mati"
+                    },
+                    color = Color.White.copy(alpha = if (enabled && !busy) 1f else 0.65f),
+                    fontSize = 12.sp,
+                    maxLines = 4,
+                    modifier = Modifier.width(210.dp).padding(vertical = 8.dp),
+                )
+            }
     }
 }
 

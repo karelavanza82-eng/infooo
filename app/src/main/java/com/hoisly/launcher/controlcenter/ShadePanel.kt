@@ -285,8 +285,8 @@ fun ShadePanel(controller: ShadeController, tiles: TileRepository, host: ShadeSe
     val shadeClosed by remember(controller) { derivedStateOf { controller.expansion.value < 0.01f } }
     if (trustedBackdrop != null) heldBackdrop = trustedBackdrop else if (shadeClosed) heldBackdrop = null
     // Satu latar tetap dari wallpaper: tidak ada screenshot, tidak ada blur live, jadi tidak berkedip.
-    val wallpaper by androidx.compose.runtime.produceState(CcWallpaperCache.entry, wallpaperVersion, controller.wantsOpenState.value) {
-        value = CcWallpaperCache.load(ctx, wallpaperVersion)
+    val wallpaper by androidx.compose.runtime.produceState(CcWallpaperCache.entry, wallpaperVersion, controller.wantsOpenState.value, ccPrefs.blurIntensity) {
+        value = CcWallpaperCache.load(ctx, wallpaperVersion, ccPrefs.blurIntensity)
     }
     val windowBlur by ShadeBackdrop.windowBlur.collectAsState()
     // Latar dibiarkan tajam; hanya isi kaca yang diburamkan.

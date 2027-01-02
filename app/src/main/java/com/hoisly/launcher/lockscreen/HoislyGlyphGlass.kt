@@ -100,6 +100,8 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         var warm: Float = 0f,
         /** Jam (style 2): 1 = cahaya wallpaper masuk ke dalam batang angka. */
         var wallLight: Float = 0f,
+        /** Jam lock screen / NC: 1 = tampilan liquid glass (warna rata, sinar sebagian, tebal menyatu). */
+        var liquid: Float = 0f,
     )
 
     /** Menggambar kaca di seluruh kotak; panggil di dalam aaClip supaya hanya digit yang terlihat. false = tidak bisa digambar. */
@@ -184,6 +186,9 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         shader.setFloatUniform("slopeStep", LiquidClock.SLOPE_STEP * 2.5f)
         shader.setFloatUniform("tint", p.tintR, p.tintG, p.tintB, p.tintA)
         shader.setFloatUniform("warm", p.warm)
+        shader.setFloatUniform("liquidOn", p.liquid)
+        shader.setFloatUniform("spanW", scope.size.width.coerceAtLeast(1f))
+        shader.setFloatUniform("spanH", scope.size.height.coerceAtLeast(1f))
         shader.setFloatUniform("rimColor", 1f, 1f, 1f, p.rimStrength)
         val angle = LIGHT_BASE + p.lightAngle
         shader.setFloatUniform("lightDir", sin(angle), -cos(angle))
@@ -247,6 +252,9 @@ uniform float2 origin;       // top-left of the clock box in the window
 uniform float2 lens;         // bevel width px, inward refraction px
 uniform float slopeStep;
 uniform float4 tint;
+uniform float liquidOn;
+uniform float spanW;
+uniform float spanH;         // tinggi kotak jam
 uniform float4 rimColor;
 uniform float2 lightDir;
 
@@ -274,7 +282,83 @@ float3 frosted(float2 q) {
     return 1.0 - (1.0 - c) * (1.0 - veil);
 }
 
+float2 outward(float2 p) {
+    float2 g = float2(
+        heightAt(p + float2(slopeStep, 0.0)) - heightAt(p - float2(slopeStep, 0.0)),
+        heightAt(p + float2(0.0, slopeStep)) - heightAt(p - float2(0.0, slopeStep)));
+    float l = length(g);
+    if (l < 0.0005) { return float2(0.0, 0.0); }
+    return -g / l;
+}
+
+// Sinar putih di satu area (posisi relatif kotak jam).
+float spot(float2 uv, float2 at, float2 size) {
+    float2 d = (uv - at) / size;
+    return exp(-pow(max(dot(d, d), 0.0001), 1.3));
+}
+
+// Isi kaca tanpa garis tepi; dipakai muka angka DAN tebal belakang supaya keduanya menyatu.
+float3 liquidBody(float2 p, float2 q) {
+    float2 w = origin + p;
+    float3 far = glowImage.eval(q * scaleG).rgb;
+    float3 soft = mix(frosted(q), far, 0.5);
+    // Satu warna untuk seluruh jam (diambil dari tengah kotak), jadi tidak belang.
+    float3 tone = mix(wallHue(origin + float2(spanW, spanH) * 0.5), float3(1.0), 0.68);
+    float chroma = max(max(tint.r, tint.g), tint.b) - min(min(tint.r, tint.g), tint.b);
+    if (tint.a > 0.5) {
+        tone = tint.rgb;
+        if (chroma > 0.12) {
+            float grey0 = dot(tint.rgb, float3(0.2126, 0.7152, 0.0722));
+            float3 full = clamp(mix(float3(grey0), tint.rgb, 1.35), 0.0, 1.0);
+            tone = mix(mix(full, float3(1.0), 0.45), full, smoothstep(0.05, 0.85, p.y / spanH));
+        }
+    }
+    float lum = dot(glowImage.eval(w * scaleG).rgb, float3(0.2126, 0.7152, 0.0722));
+    float3 body = tone * (0.90 + 0.12 * smoothstep(0.15, 0.80, lum));
+    float3 c = mix(1.0 - (1.0 - soft) * 0.60, body, clamp(amount * 3.0, 0.0, 1.0) * 0.72);
+    float2 uv = p / float2(spanW, spanH);
+    float s = spot(uv, float2(0.10, 0.45), float2(0.06, 0.28));
+    s = max(s, 0.65 * spot(uv, float2(0.36, 0.13), float2(0.11, 0.12)));
+    s = max(s, 0.90 * spot(uv, float2(0.64, 0.24), float2(0.12, 0.20)));
+    s = max(s, 0.50 * spot(uv, float2(0.93, 0.70), float2(0.06, 0.22)));
+    // Titik dua dibuat terang.
+    s = max(s, 0.80 * spot(uv, float2(0.50, 0.34), float2(0.06, 0.05)));
+    s = max(s, 0.75 * spot(uv, float2(0.50, 0.66), float2(0.06, 0.05)));
+    return clamp(mix(c, float3(1.0), 0.92 * s), 0.0, 1.0);
+}
+
+half4 liquidGlass(float2 p) {
+    float dp = glass.w;
+    float h = heightAt(p);
+    float2 diag = float2(0.707, 0.707);
+    if (backPass > 0.5) {
+        // Tebal ke belakang: hanya di lengkungan kanan bawah, warnanya sama dengan angka.
+        float2 s0 = p - diag * (4.0 * dp);
+        float hb = heightAt(s0);
+        if (h >= 0.62 || hb < 0.5) { return half4(0.0); }
+        float al = smoothstep(0.55, 0.98, dot(outward(s0), diag)) * smoothstep(0.50, 0.56, hb);
+        float lip = 1.0 - smoothstep(0.7 * dp, 1.8 * dp, (hb - 0.5) * 2.0 * lens.x);
+        float3 c = mix(liquidBody(p, origin + p) * 0.93, float3(1.0), 0.30 * lip);
+        return half4(half3(c * al), al);
+    }
+    if (h < 0.01) { return half4(0.0); }
+    float depth = max((h - 0.5) * 2.0 * lens.x, 0.0);
+    float e = 1.0 - clamp(depth / lens.x, 0.0, 1.0);
+    float2 n = outward(p);
+    float2 q = origin + p - n * (lens.y * 10.0 * edge.x * (1.0 - sqrt(max(1.0 - e * e, 0.0))));
+    float3 c = mix(liquidBody(p, q), float3(1.0), 0.14 * e * e);
+    // Kilau tepi: arahnya berbeda tiap angka, bukan garis keliling; hilang di bagian yang menyatu dengan tebal.
+    float a = -2.0 + 0.7 * sin(p.x / spanW * 11.0);
+    float facing = dot(n, float2(cos(a), sin(a)));
+    float merged = smoothstep(0.55, 0.98, dot(n, diag));
+    float line = 1.0 - smoothstep(0.7 * dp, 1.9 * dp, depth);
+    float rim = line * (0.14 + 0.80 * smoothstep(0.30, 0.95, facing) + 0.50 * smoothstep(0.60, 1.0, -facing));
+    c = mix(c, float3(1.0), clamp(rim * (1.0 - merged) * min(edge.y, 1.0), 0.0, 1.0));
+    return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
+}
+
 half4 main(float2 fragCoord) {
+    if (liquidOn > 0.5 && style > 1.5) { return liquidGlass(fragCoord); }
     float h = heightAt(fragCoord);
     if (backPass > 0.5) {
         // Tebal ke BELAKANG (kanan bawah), hanya di sudut/lengkungan; sisi lurus dibiarkan bersih.
@@ -325,7 +409,15 @@ half4 main(float2 fragCoord) {
         // Timbul halus tanpa garis: kiri atas sedikit terang, kanan bawah sedikit teduh.
         float side = dot(n, float2(0.707, 0.707));
         c += amount * e * e * (0.10 * max(-side, 0.0) - 0.09 * max(side, 0.0));
-        c = mix(c, tint.rgb, tint.a);
+        float chroma = max(max(tint.r, tint.g), tint.b) - min(min(tint.r, tint.g), tint.b);
+        float3 paintColor = tint.rgb;
+        if (tint.a > 0.7 && chroma > 0.12) {
+            // Gradasi: terang di atas, warna penuh di bawah.
+            float grey0 = dot(tint.rgb, float3(0.2126, 0.7152, 0.0722));
+            float3 full = clamp(mix(float3(grey0), tint.rgb, 1.35), 0.0, 1.0);
+            paintColor = mix(mix(full, float3(1.0), 0.45), full, smoothstep(0.05, 0.85, fragCoord.y / spanH));
+        }
+        c = mix(c, paintColor, tint.a);
         // Cerah seperti kaca iOS (screen): blur dan warna wallpaper tetap, hanya lebih terang.
         c = 1.0 - (1.0 - c) * (1.0 - lift);
         // Warna mengikuti wallpaper di belakang tiap bagian angka.

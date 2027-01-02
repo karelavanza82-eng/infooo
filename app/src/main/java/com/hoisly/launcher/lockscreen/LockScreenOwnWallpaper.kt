@@ -70,6 +70,22 @@ object LockScreenOwnWallpaper {
         }.getOrNull()
     }
 
+    /** Wallpaper bawaan Hoisly sebagai wallpaper lock screen (dipakai preset baru). */
+    fun saveDefault(context: Context) {
+        val app = context.applicationContext
+        runCatching {
+            val source = android.graphics.BitmapFactory.decodeResource(
+                app.resources, com.hoisly.launcher.R.drawable.hoisly_default_wallpaper,
+                android.graphics.BitmapFactory.Options().apply { inScaled = false },
+            )
+            val cropped = cropToScreen(app, source)
+            if (cropped !== source) source.recycle()
+            file(app).outputStream().use { cropped.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+            cache = null
+            init(app)
+        }
+    }
+
     fun remove(context: Context) {
         runCatching { file(context).delete() }
         cache = null

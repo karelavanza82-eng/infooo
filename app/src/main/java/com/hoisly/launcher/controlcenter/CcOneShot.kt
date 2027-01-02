@@ -14,7 +14,7 @@ object CcOneShot {
     internal fun blur(soft: Bitmap, strength: Float): ImageBitmap {
         val small = Bitmap.createScaledBitmap(soft, (soft.width / 6).coerceAtLeast(1), (soft.height / 6).coerceAtLeast(1), true)
         val density = android.content.res.Resources.getSystem().displayMetrics.density
-        val radius = (36f * strength.coerceIn(0f, 1f) * density / 6).toInt().coerceIn(1, 60)
+        val radius = (40f * strength.coerceIn(0f, 1f) * density / 6).toInt().coerceIn(1, 60)
         val blurred = WallpaperBlur.blurCopy(small, radius)
         val out = Bitmap.createBitmap(blurred.width, blurred.height, Bitmap.Config.ARGB_8888)
         val paint = Paint().apply {

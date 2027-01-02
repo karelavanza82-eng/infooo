@@ -57,10 +57,13 @@ internal fun Modifier.subjectInFront(
     zoom: () -> Float = { 1f },
     /** false = tidak ikut mode 3D Lock Screen (Notification Center punya depth sendiri). */
     follow3d: Boolean = true,
+    /** Lembar yang ikut bergeser: posisi dihitung di dalamnya, jadi tidak terpengaruh geserannya. */
+    anchor: (() -> androidx.compose.ui.layout.LayoutCoordinates?)? = null,
 ): Modifier {
     val view = LocalView.current
     var origin by remember { mutableStateOf(Offset.Zero) }
-    return onGloballyPositioned { if (liftPx() <= 0.5f) origin = it.positionInRoot() }
+    val own = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    return onGloballyPositioned { own[0] = it; if (anchor == null && liftPx() <= 0.5f) origin = it.positionInRoot() }
         .drawWithContent {
             // The object is CUT OUT of the clock itself (DstOut) instead of being painted over it: the wallpaper
             // underneath already shows the object, so the result does not depend on a second copy being drawn on top.
@@ -73,6 +76,9 @@ internal fun Modifier.subjectInFront(
             val scale = max(w / layer.width, h / layer.height)
             val dw = (layer.width * scale).roundToInt()
             val dh = (layer.height * scale).roundToInt()
+            val sheet = anchor?.invoke()
+            val mine = own[0]
+            if (sheet != null && mine != null && sheet.isAttached && mine.isAttached) origin = sheet.localPositionOf(mine, Offset.Zero)
             val left = -origin.x
             val top = -origin.y + liftPx()
             drawIntoCanvas { it.saveLayer(Rect(left, -origin.y, left + w, -origin.y + h), Paint()) }

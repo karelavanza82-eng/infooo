@@ -1,5 +1,12 @@
 package com.hoisly.launcher.ui.menu
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import com.hoisly.launcher.ui.glass.LiquidMorphPanel
+import com.hoisly.launcher.ui.glass.MORPH_OPEN_MS
+import com.hoisly.launcher.ui.glass.MORPH_CLOSE_MS
 import com.hoisly.launcher.ui.shape.iosCorner
 import android.content.pm.ShortcutInfo
 import androidx.compose.animation.core.animateFloatAsState
@@ -135,7 +142,14 @@ fun ContextMenuOverlay(
         animationSpec = Motion.pop(),
         label = "menu",
     )
-    val settled by remember { derivedStateOf { progress.value < 0.01f } }
+    // Jam efek cair (ms), sama dengan Add Shortcut di Control Center.
+    val morph = remember { Animatable(0f) }
+    LaunchedEffect(target != null) {
+        val end = if (target != null) MORPH_OPEN_MS.toFloat() else 0f
+        val time = if (target != null) (MORPH_OPEN_MS - morph.value).toInt() else MORPH_CLOSE_MS
+        morph.animateTo(end, tween(time.coerceAtLeast(1), easing = LinearEasing))
+    }
+    val settled by remember { derivedStateOf { progress.value < 0.01f && morph.value < 1f } }
     val current = target ?: lastTarget.value ?: return
     if (target == null && settled) return
 
@@ -199,14 +213,10 @@ fun ContextMenuOverlay(
                             }
                         }
                     },
-                    modifier = Modifier.graphicsLayer {
-                        val p = progress.value
-                        val scale = 0.5f + 0.5f * p
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = p.coerceIn(0f, 1f)
-                        transformOrigin = TransformOrigin(if (alignRight) 1f else 0f, if (above) 1f else 0f)
-                    },
+                    ms = morph.value,
+                    closing = target == null,
+                    originX = if (alignRight) 1f else 0f,
+                    originY = if (above) 1f else 0f,
                 )
             },
             modifier = Modifier.fillMaxSize(),
@@ -231,21 +241,27 @@ internal fun MenuCard(
     repository: AppRepository?,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
+    ms: Float = MORPH_OPEN_MS.toFloat(),
+    closing: Boolean = false,
+    originX: Float = 0f,
+    originY: Float = 0f,
 ) {
-    val shape = ContinuousRoundedShape(Tokens.MenuRadius)
     // Every item can be turned off in settings: then only the lifted icon is shown.
     if (entries.isEmpty() && header == null) return
     // Same liquid glass as the lock-screen tiles (blurred wallpaper + depth lens). The open/close animation is unchanged.
     LockGlassStyle {
-        Column(
-            modifier
-                .width(Tokens.MenuWidth)
-                .clip(shape)
-                .glass(shape, tint = Color.White.copy(alpha = 0.14f), profile = GlassProfile.Panel)
-                .padding(vertical = Tokens.MenuVerticalPadding),
+        LiquidMorphPanel(
+            ms = ms, closing = closing, originX = originX, originY = originY, radius = Tokens.MenuRadius,
+            surface = { r ->
+                val glassShape = ContinuousRoundedShape(r)
+                Box(Modifier.clip(glassShape).glass(glassShape, tint = Color.White.copy(alpha = 0.14f), profile = GlassProfile.Panel))
+            },
+            modifier = modifier,
         ) {
-            header?.invoke()
-            entries.forEach { MenuRow(it, repository) }
+            Column(Modifier.width(Tokens.MenuWidth).padding(vertical = Tokens.MenuVerticalPadding)) {
+                header?.invoke()
+                entries.forEach { MenuRow(it, repository) }
+            }
         }
     }
 }
