@@ -109,6 +109,17 @@ fun LockScreenSettingsScreen(onBack: () -> Unit, onOpenSmith: () -> Unit = {}) {
             SectionFooter("Geser ke atas atau ketuk cincin sidik jari untuk membuka.")
         }
         item {
+            var finger by remember { mutableStateOf(com.hoisly.launcher.lockscreen.FingerprintPref.isOn(context)) }
+            SettingsCard {
+                SwitchRow(
+                    title = "Sidik jari (gimik)",
+                    description = "Tahan logo sebentar untuk membuka. Notifikasi disembunyikan; geser ke atas untuk melihatnya, ke bawah untuk kembali. Bukan pengaman. Hoisly 1 dan 3.",
+                    checked = finger,
+                    onCheckedChange = { finger = it; com.hoisly.launcher.lockscreen.FingerprintPref.set(context, it) },
+                )
+            }
+        }
+        item {
             SettingsCard {
                 SwitchRow(
                     title = "Aktifkan AOD",

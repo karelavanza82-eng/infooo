@@ -60,7 +60,7 @@ fun HomeBehaviorScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     }
     val selected = binding
     if (selected != null) {
-        val options = listOf(HomeAction.None, HomeAction.Search, HomeAction.AppLibrary, HomeAction.Settings) +
+        val options = listOf(HomeAction.None, HomeAction.Search, HomeAction.AppLibrary, HomeAction.Settings, HomeAction.Lock) +
             if (selected == HomeBinding.RepeatHome) listOf(HomeAction.MainPage) else emptyList()
         SettingsPage(title = stringResource(selected.title), onBack = back) {
             item {
@@ -177,6 +177,7 @@ private fun actionTitle(action: HomeAction, apps: List<AppInfo>, unavailable: Se
     HomeAction.Search -> stringResource(R.string.search)
     HomeAction.AppLibrary -> if (library) stringResource(R.string.library_title) else stringResource(R.string.gesture_library_unavailable)
     HomeAction.Settings -> stringResource(R.string.settings_title)
+    HomeAction.Lock -> stringResource(R.string.gesture_lock)
     HomeAction.MainPage -> stringResource(R.string.home_main_page)
     is HomeAction.OpenApp -> {
         val app = apps.firstOrNull { it.key == action.target.key }

@@ -39,10 +39,15 @@ class LockScreenActivity : ComponentActivity() {
     private var torchOn by mutableStateOf(false)
     private var settingsSignal by mutableIntStateOf(0)
     private var torchId: String? = null
+    /** Naik setiap kali lockscreen dibuka dari Home (ketuk 2x); 0 = tanpa transisi masuk. */
+    private var enterRequest by mutableIntStateOf(0)
+    /** true selama lockscreen memudar ke Home setelah sidik jari disentuh. */
+    private var fadingOut by mutableStateOf(false)
 
     /** Set when the device was unlocked: the Compose screen then plays its half of the unlock animation. */
     private var unlockExit by mutableStateOf<UnlockExit?>(null)
     private var exitStarted = false
+    private var fingerClose = false
     private var closed = false
     private val handler = Handler(Looper.getMainLooper())
     private val closeRunnable = Runnable { closeNow() }
@@ -80,6 +85,10 @@ class LockScreenActivity : ComponentActivity() {
         pendingApp?.let { app -> pendingApp = null; HoislyLockGuard.openByUser(app.component?.packageName); runCatching { startActivity(app) } }
         HoislyLockGuard.pendingNotification?.let { n -> HoislyLockGuard.pendingNotification = null; n.sendOpening() }
         val settings = LauncherSettings.get(this).state.value
+        // Sidik jari memakai animasi buka asli (pegas Hoisly); hanya wallpaper-nya disimpan untuk kunci berikutnya.
+        fingerClose = LockEnter.byFinger
+        LockEnter.byFinger = false
+        fadingOut = true
         WallGlide.commit()
         UnlockHandoff.arm()
         unlockExit = UnlockExit(settings.unlockSpringPercent)
@@ -90,8 +99,10 @@ class LockScreenActivity : ComponentActivity() {
     private fun closeNow() {
         if (closed) return
         closed = true
+        LockEnter.out = 0f
         handler.removeCallbacks(closeRunnable)
-        LockWallpaperCache.clear()
+        // Setelah sidik jari, wallpaper disimpan supaya kunci berikutnya langsung muncul.
+        if (!fingerClose) LockWallpaperCache.clear()
         finishAndRemoveTask()
         UnlockHandoff.lockClosed()
         // The animation already ended on the last frame Home continues from: no system transition on top of it.
@@ -130,6 +141,7 @@ class LockScreenActivity : ComponentActivity() {
         super.onCreate(null)
         configureOverKeyguard()
         preview = isPreviewIntent(intent)
+        LockEnter.byFinger = false
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -158,8 +170,9 @@ class LockScreenActivity : ComponentActivity() {
         ScreenStateController.addListener(screenListener)
         if (intent?.getBooleanExtra(EXTRA_EDIT, false) == true) settingsSignal = 1
         pinSetup = pinSetupOf(intent)
+        takeEnterRequest(intent)
         setContent { com.hoisly.launcher.ui.theme.HoislyFontScope {
-            HoislyLockScreen(
+            LockEnterFrame(enterRequest, fadingOut, { relock() }) { HoislyLockScreen(
                 actions = LockActions(
                     unlock = { requestSystemUnlock() },
                     toggleTorch = { toggleTorch() },
@@ -173,7 +186,7 @@ class LockScreenActivity : ComponentActivity() {
                 pinSetup = pinSetup,
                 // Back to Settings once the PIN was created, changed, removed or the pad was dismissed.
                 onPinSetupDone = { pinSetup = null; finishAndRemoveTask() },
-            )
+            ) }
          }}
     }
 
@@ -189,6 +202,31 @@ class LockScreenActivity : ComponentActivity() {
         preview = isPreviewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_EDIT, false)) settingsSignal += 1
         pinSetupOf(intent)?.let { pinSetup = it }
+        takeEnterRequest(intent)
+    }
+
+    private fun takeEnterRequest(intent: Intent?) {
+        if (intent?.getBooleanExtra(LockEnter.EXTRA_FROM_HOME, false) != true) return
+        intent.removeExtra(LockEnter.EXTRA_FROM_HOME)
+        // Home (bukan wallpaper sistem) harus terlihat di bagian yang belum tertutup lockscreen.
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        if (exitStarted) relock() else enterRequest++
+    }
+
+    /** Dikunci lagi sebelum lockscreen sempat tertutup. */
+    private fun relock() {
+        if (closed) return
+        handler.removeCallbacks(closeRunnable)
+        exitStarted = false
+        fadingOut = false
+        unlockExit = null
+        UnlockHandoff.clear()
+        WallGlide.reset()
+        WallGlide.load(this)
+        HoislyLockGuard.engage()
+        LockScreenPreferences.sessionActive = true
+        LockEnter.relocked++
+        enterRequest++
     }
 
     override fun onResume() {

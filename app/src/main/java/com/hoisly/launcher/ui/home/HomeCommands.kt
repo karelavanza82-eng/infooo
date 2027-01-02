@@ -15,11 +15,13 @@ internal fun homeDispatcher(
     drag: DragController,
     pager: PagerState,
     scope: CoroutineScope,
+    view: android.view.View,
 ): HomeCommandDispatcher {
     fun pages(): HomePages = HomePages(vm.state.value.pages.size, vm.settings.state.value.homeBehavior.showToday, vm.settings.state.value.appLibrary)
     return HomeCommandDispatcher(object : HomeCommands {
         override fun search() = vm.openSearch(SearchMode.Spotlight)
         override fun settings() = actions.openSettings()
+        override fun lock() = openHoislyLock(view)
         override fun library() { scope.launch { pager.animateScrollToPage(pages().libraryPosition) } }
         override fun mainPage() { scope.launch { pager.animateScrollToPage(pages().main(vm.settings.state.value.homeBehavior.mainPage)) } }
         override fun launch(target: AppTarget) {
@@ -45,3 +47,19 @@ internal fun LauncherViewModel.globalGestureBlocked(drag: DragController): Boole
     editMode.value || drag.isDragging || menu.value != null || removeRequest.value != null ||
         openFolder.value != null || search.value != null || widgetGallery.value ||
         stacks.editing.value != null || library.openGroup.value != null || library.choosingCategory.value != null
+
+private fun openHoislyLock(view: android.view.View) {
+    val context = view.context
+    com.hoisly.launcher.lockscreen.LockScreenPreferences.init(context)
+    if (!com.hoisly.launcher.lockscreen.LockScreenPreferences.state.value.enabled) {
+        android.widget.Toast.makeText(context, "Aktifkan Lock Screen Hoisly di Setelan dulu", android.widget.Toast.LENGTH_SHORT).show()
+        return
+    }
+    val intent = android.content.Intent(context, com.hoisly.launcher.lockscreen.LockScreenActivity::class.java)
+        .addFlags(
+            android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION,
+        )
+        .putExtra(com.hoisly.launcher.lockscreen.LockEnter.EXTRA_FROM_HOME, true)
+    runCatching { context.startActivity(intent) }
+}

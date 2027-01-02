@@ -295,6 +295,7 @@
     <string name="gesture_swipe_down">Geser ke bawah</string>
     <string name="gesture_double_tap">Ketuk dua kali di area kosong</string>
     <string name="gesture_repeat_home">Tekan Beranda lagi</string>
+    <string name="gesture_lock">Layar kunci</string>
     <string name="gesture_none">Tidak ada tindakan</string>
     <string name="gesture_open_app">Buka aplikasi</string>
     <string name="home_main_page">Halaman beranda utama</string>

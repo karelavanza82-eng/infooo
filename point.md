@@ -1616,3 +1616,152 @@ Nama aplikasi default disamakan dengan foto ketiga: Facetime, Mail, Photo, Clock
 - Aplikasi asli Kalkulator/Kamera/Jam/Telepon/Pesan juga tampil dengan nama Inggris.
 - Nama yang pernah diganti manual di HP tetap dipakai.
 Status: BELUM di-build atau dites di HP.
+
+## Update v271 (Hoisly-v271.zip) - 2 Jan 2027
+Permintaan: sidik jari buatan Hoisly sendiri (gimik), seperti PIN Hoisly. Disebut bagian dari "project besar" (rincian lain belum dibahas).
+Dikerjakan:
+- Sakelar baru "Sidik jari Hoisly (gimik)" di Setelan > Lock Screen (bawaan mati).
+- Di layar PIN: tahan ikon sidik jari 0,9 detik, cincin hijau terisi, getar, terbuka.
+- Saat gimik aktif, dialog sidik jari Android di layar PIN tidak muncul. Setelah HP restart, PIN diminta sekali dulu.
+- Bukan pengaman: sentuhan siapa pun membuka PIN Hoisly. Kunci Android tidak berubah.
+Status: BELUM di-build atau dites di HP.
+
+## Preview ketuk 2x (belum masuk aplikasi) - 2 Jan 2027
+Permintaan: di home screen ketuk 2x untuk kembali ke lock screen, animasi seperti ColorOS; minta preview yang bisa dicoba.
+- Dibuat preview-ketuk-2x.html (tahan sidik jari / geser ke atas = buka, ketuk 2x area kosong = kunci).
+- Animasi: perkiraan gaya ColorOS (ikon tersedot ke titik ketuk, lock screen mekar melingkar).
+- Menunggu pendapat sebelum dipasang ke Hoisly (v272).
+
+## Preview ketuk 2x, revisi 2 - 2 Jan 2027
+- Sidik jari: tetap gimik, tanpa lingkaran; hanya logo yang bersinar dengan percikan cahaya saat ditekan.
+- Transisi ketuk 2x diminta super halus: dibuat ulang (ikon mengalir ke titik ketuk, cahaya menyebar, lock screen zoom masuk bertahap).
+- Belum dipasang ke Hoisly, menunggu persetujuan.
+
+## Preview ketuk 2x, revisi 3 - 2 Jan 2027
+- Gaya animasi disetujui. Animasi ikon aplikasi tetap spring, jangan diubah.
+- Efek tekan sidik jari warna putih.
+- Saat sidik jari aktif, notifikasi disembunyikan; geser ke atas memunculkan notifikasi dan sidik jari hilang sementara; geser ke bawah mengembalikan (arah tutup ini usulan Claude).
+- Belum dipasang ke Hoisly.
+
+## Preview ketuk 2x, revisi 4 - 2 Jan 2027
+- Diminta cepat dan responsif seperti HP flagship, tetap halus.
+- Tahan sidik jari 0,22 detik (dari 0,65); buka kunci sekitar 0,4-0,5 detik; ketuk 2x ke lock screen sekitar 0,5 detik.
+- Belum dipasang ke Hoisly.
+
+## Preview ketuk 2x, revisi 5 - 2 Jan 2027
+- Keluhan: animasi patah-patah. Mesin animasi ditulis ulang dengan spring yang bisa dipotong; efek berat (blur, glow filter) dibuang.
+- Sidik jari langsung membuka saat disentuh; seluruh siklus lock > home > ketuk 2x bisa dilakukan tanpa menunggu animasi.
+- File: preview-ketuk-2x-file.html. Belum dipasang ke aplikasi Hoisly (langkah berikutnya).
+
+## Update v272 (Hoisly-v272.zip) - 2 Jan 2027
+Permintaan: pasang logo sidik jari (gambar kiriman) + transisi Home <-> Lock Screen seperti ColorOS, tanpa efek lain.
+
+Dikerjakan (dasar: v270):
+- Ketuk 2x area kosong Home: Home mengecil ke titik ketuk, lock screen mekar melingkar (0,38 detik). Tanpa blur/cahaya.
+- Logo sidik jari putih di tengah, antara senter dan kamera (Hoisly 1/2). Sentuh = buka dengan animasi buka kunci yang sudah ada. Tersembunyi saat ada kapsul musik.
+- Pilihan gestur baru "Layar kunci". Pengguna lama yang ketuk 2x-nya kosong otomatis dipasang sekali.
+- Versi app 2.4.6.
+
+Catatan:
+- Ini bukan kunci Android; sidik jari hanya gimik. Kalau PIN Hoisly aktif, PIN tetap diminta.
+- Perlu Lock Screen Hoisly aktif di Setelan.
+- v271 (sakelar gimik di layar PIN) TIDAK ada di zip v270 yang dikirim, jadi tidak ada di v272.
+- Aturan "sembunyikan notifikasi saat sidik jari aktif" dari preview revisi 3 belum dipasang.
+- BELUM dikompilasi/dites di HP. Build lewat GitHub Actions (release.yml); jika gagal kirim screenshot error.
+
+Lanjut di akun lain: unggah Hoisly-v272.zip + point.md.
+
+## Lanjutan v272 - 2 Jan 2027
+Permintaan: pratinjau HTML + dicek; versi tetap 2.4.1.
+- versionName dikembalikan ke 2.4.1 (koreksi catatan "2.4.6"). versionCode tetap 20406 supaya bisa dipasang menimpa APK sebelumnya.
+- preview-hoisly-v272.html: tiruan browser (ikon dan jam contoh, bukan dari HP). Dites di Chromium: ketuk 2x dan sentuh sidik jari jalan, tanpa error.
+- Buka kunci di v272 memakai animasi lama gaya iOS (ikon membesar lalu mengendap), bukan ColorOS.
+- Kode Kotlin tetap BELUM dikompilasi.
+
+## Revisi v272 - transisi sesuai video (2 Jan 2027)
+Permintaan: transisi seperti video 1001359283.mp4; sidik jari di area notifikasi; notif disembunyikan sementara, geser ke atas untuk membuka, sidik jari hilang selama notif tampil.
+- Transisi lingkaran diganti pudar silang + zoom (lock 1,10x <-> 1x, Home 1x <-> 0,90x), dua arah: ketuk 2x dan sentuh sidik jari.
+- Sidik jari di area notifikasi (Hoisly 1 dan 3). Geser atas = notif, geser bawah = sidik jari kembali. Geser ke atas tidak lagi membuka kunci selama mode ini aktif.
+- Sakelar "Sidik jari (gimik)" di Setelan > Lock Screen, bawaan aktif.
+- Efek percikan/riak di video TIDAK dipasang (mengikuti "tanpa efek lain").
+- preview-hoisly-v272.html diperbarui dan dites di Chromium (tiruan browser).
+- versionName 2.4.1. Kode Kotlin BELUM dikompilasi/dites di HP.
+
+## Revisi v272 - responsif (2 Jan 2027)
+Permintaan: siklus lock > tahan sidik jari > home > ketuk 2x > lock tanpa menunggu animasi selesai; tahan sidik jari singkat.
+- Animasi bisa dibalik di tengah jalan dari posisi terakhirnya; sidik jari merespons begitu tampil.
+- Ketuk 2x saat memudar ke Home langsung mengunci lagi.
+- Tahan sidik jari 0,22 detik (logo mengecil sedikit saat ditahan). Lepas lebih cepat = batal.
+- Animasi dipercepat; wallpaper tidak dibuang setelah buka pakai sidik jari.
+- preview-hoisly-v272.html dites di Chromium: potong-balik dan 5 siklus beruntun tanpa error.
+- Di HP: kunci dari Home masih perlu membuat layar lock dulu, jadi jeda awalnya tergantung HP (belum diukur). Kalau PIN Hoisly aktif, PIN tetap muncul setelah tahan.
+- versionName 2.4.1. BELUM dikompilasi/dites di HP.
+
+## Update v273 (Hoisly-v273.zip) - 2 Jan 2027
+Permintaan: animasi ketuk 2x (ikon) dan masuk lock screen dibuat seperti video 1001359289.mp4 (ColorOS 17). Hanya animasinya; animasi ikon muncul tetap pegas asli Hoisly.
+
+Dikerjakan (dasar: v272):
+- Ketuk 2x: ikon Home memudar (tanpa mengecil), jam lock screen memanjang dari pendek ke tinggi, lalu layar meredup seperti AOD. Zoom lama dihapus.
+- Sentuh layar saat redup = terang lagi; sidik jari bisa langsung ditahan.
+- Buka pakai sidik jari: ikon muncul dengan pegas asli Hoisly (sebelumnya pudar silang).
+- File: LockEnter.kt, LockEnterFrame.kt, LockScreenActivity.kt, LockScreenRoot.kt. versionName tetap 2.4.1, versionCode 20407.
+- preview-hoisly-v273.html: tiruan browser (pegas ikon hanya perkiraan).
+
+Status: BELUM dikompilasi/dites di HP. Build lewat GitHub Actions (release.yml); jika gagal kirim screenshot error.
+Perlu dicek: pemanjangan jam, tingkat redup (DIM_ALPHA 0.78), kecepatan (ENTER_MS 420), ketuk 2x berulang.
+
+Lanjut di akun lain: unggah Hoisly-v273.zip + point.md.
+
+## Update v274 (Hoisly-v274.zip) - 2 Jan 2027
+Permintaan: ikon Home setelah ketuk 2x "pluppy" (membal halus sambil keluar ke samping), sinkron dengan lock screen masuk; jam tetap jam asli Hoisly (jam panjang + depth effect tidak diubah), hanya transisi turun; tidak boleh ada kedip/redup gelap.
+
+Dikerjakan:
+- Redup AOD dan pemanjangan jam dari v273 dihapus.
+- Ikon & widget Home: mengembang sedikit, tertarik halus ke dalam, lalu meluncur keluar ke kiri/kanan sambil memudar.
+- Lock screen: wallpaper memudar masuk; jam dan UI turun dari atas dengan membal kecil. Depth/wallpaper diam. Durasi 0,52 detik, satu progres untuk semua (sinkron).
+- Home tidak lagi dipudarkan seluruh layarnya (kemungkinan sumber kedip gelap).
+- File: LockEnter.kt, LockEnterFrame.kt, LockScreenRoot.kt, LockScreenActivity.kt, HomeIcon.kt, HomeWidget.kt, HomeScreen.kt, HomeCommands.kt. versionName 2.4.1, versionCode 20408.
+- preview-hoisly-v274.html: tiruan browser.
+
+Status: BELUM dikompilasi/dites di HP.
+Perlu dicek: jam kaca saat turun, depth effect, tidak ada kedip, jarak turun (96 dp), kecepatan (ENTER_MS 520).
+Lanjut di akun lain: unggah Hoisly-v274.zip + point.md.
+
+## Update v275 (Hoisly-v275.zip) - 2 Jan 2027
+Koreksi arah dari pengguna: ikon HANYA ke pojok KIRI bawah (tidak ke kanan); lock screen muncul dari pojok KANAN atas.
+
+Dikerjakan:
+- Semua ikon & widget Home meluncur ke pojok kiri bawah, membal halus, mengecil, memudar.
+- Lock screen mekar dari pojok kanan atas (tepi lembut); jam & UI meluncur turun miring dari kanan atas. Depth/wallpaper diam, tanpa redup.
+- Durasi tetap 0,52 detik. versionName 2.4.1, versionCode 20409.
+- preview-hoisly-v275.html: tiruan browser (centang "Lambatkan 5x" untuk lihat arahnya).
+
+Status: BELUM dikompilasi/dites di HP.
+Perlu dicek: arah dan kecepatan, jam kaca saat meluncur, kelancaran masker pojok.
+Lanjut di akun lain: unggah Hoisly-v275.zip + point.md.
+
+## Update v276 (Hoisly-v276.zip) - 2 Jan 2027
+v275 sudah mendekati. Koreksi: ikon jangan masuk terlalu jauh ke pojok kiri, cukup geser sedikit.
+- Ikon & widget: geser bersama ke kiri bawah (sekitar 16% lebar, 7% tinggi layar), lalu pudar; tidak menumpuk di pojok.
+- Lock screen dari pojok kanan atas tetap seperti v275.
+- File: LockEnter.kt, HomeIcon.kt, HomeWidget.kt. versionName 2.4.1, versionCode 20410.
+- preview-hoisly-v276.html: tiruan browser.
+Status: BELUM dikompilasi/dites di HP.
+Lanjut di akun lain: unggah Hoisly-v276.zip + point.md.
+
+## Tanya: versi masih 2.4.1? - 2 Jan 2027
+- Ya. versionName 2.4.1, versionCode 20410 (Hoisly-v276.zip). "v276" hanya nomor nama zip.
+
+## Koreksi versi - 2 Jan 2027
+Permintaan: version code jangan dinaikkan, kembalikan (2.4.1).
+- Hoisly-v276.zip: versionName 2.4.1, versionCode dikembalikan ke 20406 (seperti v272). Menggantikan angka 20410.
+- Aturan seterusnya: jangan naikkan versionCode / versionName kecuali diminta.
+- Jika di HP sudah terpasang APK build v273-v276 lama (kode 20407-20410), uninstall dulu sebelum memasang yang ini.
+
+## Samakan versi APK dan version code - 2 Jan 2027
+Permintaan: versi APK dan version code sama persis; sebelum rilis jangan sampai sudah dianggap ada update.
+- versionName tetap 2.4.1, versionCode 20406 > 20401 (pola 2.4.1 = 20401, sama seperti v86). File: app/build.gradle.kts.
+- Asumsi: "sama persis" = kode mengikuti angka versi, bukan 241.
+- Cek otomatis update sudah mati di kode; cek manual tidak menganggap tag v2.4.1-buildN sebagai versi baru.
+- HP yang memasang APK kode 20402-20410 harus uninstall dulu (data aplikasi hilang).
+- Hasil: Hoisly-v277.zip. BELUM dikompilasi/dites.

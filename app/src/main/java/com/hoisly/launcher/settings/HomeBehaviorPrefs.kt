@@ -7,6 +7,15 @@ private fun HomeBinding.key(): String = "home_action_${name}"
 
 /** Removes old direction keys atomically after filling only missing new bindings. */
 internal fun SharedPreferences.migrateHomeBehavior() {
+    // Sekali saja: pengguna lama yang ketuk 2x-nya masih kosong mendapat transisi ke lockscreen.
+    if (!getBoolean("home_double_tap_lock_v1", false)) {
+        val key = HomeBinding.EmptyDoubleTap.key()
+        val empty = contains(key) && getString(key, null) == HomeActionCodec.encode(HomeAction.None)
+        edit {
+            if (empty) putString(key, HomeActionCodec.encode(HomeAction.Lock))
+            putBoolean("home_double_tap_lock_v1", true)
+        }
+    }
     if (getBoolean("home_behavior_migrated", false)) return
     val old = SearchSwipe.fromStored(getString("search_swipe", null), getBoolean("swipe_down_search", true))
     edit {

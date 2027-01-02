@@ -41,7 +41,7 @@ class HomeBehaviorTest {
         val defaults = HomeBehavior()
         assertEquals(HomeAction.Search, defaults.swipeDown)
         assertEquals(HomeAction.None, defaults.swipeUp)
-        assertEquals(HomeAction.None, defaults.emptyDoubleTap)
+        assertEquals(HomeAction.Lock, defaults.emptyDoubleTap)
         assertEquals(HomeAction.MainPage, defaults.repeatHome)
         assertEquals(HomeReturn.Stay, defaults.returnPolicy)
         assertTrue(defaults.showToday && defaults.haptics)

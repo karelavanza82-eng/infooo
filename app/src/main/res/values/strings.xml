@@ -305,6 +305,7 @@
     <string name="gesture_swipe_down">Swipe down</string>
     <string name="gesture_double_tap">Double tap on empty space</string>
     <string name="gesture_repeat_home">Press Home again</string>
+    <string name="gesture_lock">Lock screen</string>
     <string name="gesture_none">No action</string>
     <string name="gesture_open_app">Open app</string>
     <string name="home_main_page">Main home page</string>

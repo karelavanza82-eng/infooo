@@ -12,6 +12,8 @@ sealed interface HomeAction {
     data object Search : HomeAction
     data object AppLibrary : HomeAction
     data object Settings : HomeAction
+    /** Lockscreen Hoisly dengan transisi; bukan kunci Android. */
+    data object Lock : HomeAction
     /** Only offered for Repeat Home. */
     data object MainPage : HomeAction
     data class OpenApp(val target: AppTarget) : HomeAction
@@ -23,7 +25,7 @@ enum class HomeReturn { Stay, MainPage }
 data class HomeBehavior(
     val swipeUp: HomeAction = HomeAction.None,
     val swipeDown: HomeAction = HomeAction.Search,
-    val emptyDoubleTap: HomeAction = HomeAction.None,
+    val emptyDoubleTap: HomeAction = HomeAction.Lock,
     val repeatHome: HomeAction = HomeAction.MainPage,
     val returnPolicy: HomeReturn = HomeReturn.Stay,
     /** Home ordinal, independent of Today. Missing pages fall back to the nearest ordinal. */
@@ -64,6 +66,7 @@ object HomeActionCodec {
         HomeAction.AppLibrary -> "library"
         HomeAction.Settings -> "settings"
         HomeAction.MainPage -> "main"
+        HomeAction.Lock -> "lock"
         is HomeAction.OpenApp -> "app1:${part(action.target.component)}:${part(action.target.profile)}"
     }
 
@@ -72,6 +75,7 @@ object HomeActionCodec {
         "library" -> HomeAction.AppLibrary
         "settings" -> HomeAction.Settings
         "main" -> HomeAction.MainPage
+        "lock" -> HomeAction.Lock
         else -> runCatching {
             val parts = value?.takeIf { it.length <= 4096 }?.split(':') ?: return HomeAction.None
             if (parts.size != 3 || parts[0] != "app1") return HomeAction.None

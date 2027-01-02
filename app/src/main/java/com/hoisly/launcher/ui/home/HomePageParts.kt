@@ -141,7 +141,9 @@ internal fun PageContent(
             .pointerInput(editMode, enabled, behavior.emptyDoubleTap) {
                 detectTapGestures(
                     onDoubleTap = if (enabled && behavior.emptyDoubleTap != HomeAction.None) ({ p ->
-                        if (!isOnIcon(p) && currentEnabled && !drag.isDragging) currentAction(currentBehavior.emptyDoubleTap)
+                        if (!isOnIcon(p) && currentEnabled && !drag.isDragging) {
+                            currentAction(currentBehavior.emptyDoubleTap)
+                        }
                     }) else null,
                     onLongPress = {
                         if (!editMode && !isOnIcon(it) && onEnterEdit()) haptic.performHapticFeedback(Haptics.Lift)

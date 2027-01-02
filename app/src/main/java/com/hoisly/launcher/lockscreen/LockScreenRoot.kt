@@ -271,8 +271,11 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var expanded by remember { mutableStateOf(false) }
     var notifHidden by remember { mutableStateOf(false) }
+    // Mode sidik jari (Hoisly 1 / 3): notifikasi tersembunyi sampai digeser ke atas.
+    val fingerMode = glassLike && remember { FingerprintPref.isOn(context) }
+    var fingerNotifOpen by remember { mutableStateOf(false) }
     val notifHide by androidx.compose.animation.core.animateFloatAsState(
-        if (notifHidden) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 260f), label = "notifHide",
+        if (if (fingerMode) !fingerNotifOpen else notifHidden) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 260f), label = "notifHide",
     )
     // 0 = stack under the music, 1 = every notification spread over the screen. The clock, the list and the
     // stack morph all follow this one value, so they move together and never jump.
@@ -314,7 +317,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     val cardShown by remember { derivedStateOf { musicCard.t.value > 0.001f } }
     DisposableEffect(Unit) {
         val listener = object : ScreenStateController.Listener {
-            override fun onScreenOff() { musicFull = false; scope.launch { musicCard.t.snapTo(0f) } }
+            override fun onScreenOff() { musicFull = false; fingerNotifOpen = false; scope.launch { musicCard.t.snapTo(0f) } }
         }
         ScreenStateController.addListener(listener)
         onDispose { ScreenStateController.removeListener(listener) }
@@ -340,6 +343,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
     }
     var showPinGate by remember { mutableStateOf(pinSetup != null) }
     LaunchedEffect(pinSetup) { if (pinSetup != null) showPinGate = true }
+    // Dikunci lagi di tengah animasi buka: kembali ke tampilan awal.
+    LaunchedEffect(LockEnter.relocked) {
+        if (pinSetup == null) { showPinGate = false; fingerNotifOpen = false }
+    }
     // PIN OFF skips only the app-level PIN gate; it does not disable or replace Android Keyguard.
     // The existing lock-screen exit and Home hand-off still run through the normal unlock action.
     val requestUnlock = {
@@ -465,7 +472,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 ?: withContext(Dispatchers.Default) { GlassBodyCache.compute(source, activeGlassMode == GlassMode.Liquid) }
         }
     }
-    LaunchedEffect(notifications.size) { if (notifications.size <= 1) expanded = false }
+    LaunchedEffect(notifications.size) {
+        if (notifications.size <= 1) expanded = false
+        if (notifications.isEmpty()) fingerNotifOpen = false
+    }
     // A new notification, or a fresh wake, shows the stack again.
     LaunchedEffect(notifications.firstOrNull()?.key, aodActive) { notifHidden = false }
 
@@ -578,31 +588,34 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                 // right away (then scroll; pull down at the top of the list to tuck them away). Unlock = swipe up
                 // starting in the bottom zone (home bar / flashlight / camera row), or anywhere when there is nothing to spread.
                 // Initial pass: sees the swipe before the cards do, and only takes it for hide / show.
-                .pointerInput(notifications.size, prefs.showNotifications, stacked, editMode, showPinGate) {
+                .pointerInput(notifications.size, prefs.showNotifications, stacked, editMode, showPinGate, fingerMode) {
                     if (stacked || editMode || showPinGate || !prefs.showNotifications || notifications.isEmpty()) return@pointerInput
                     val pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial
                     awaitPointerEventScope {
                         while (true) {
                             val down = awaitPointerEvent(pass).changes.firstOrNull { it.pressed && !it.previousPressed } ?: continue
                             val y = down.position.y
-                            if (expanded || spreadValue() > 0.001f || y < size.height * 0.35f || y > size.height - 150.dp.toPx()) continue
+                            if (expanded || spreadValue() > 0.001f) continue
+                            // Mode sidik jari: geser dari mana saja; biasa: hanya area notifikasi.
+                            if (!fingerMode && (y < size.height * 0.35f || y > size.height - 150.dp.toPx())) continue
                             var mine = false
                             while (true) {
                                 val c = awaitPointerEvent(pass).changes.firstOrNull { it.id == down.id } ?: break
                                 if (!c.pressed) { if (mine) c.consume(); break }
                                 val dy = c.position.y - down.position.y
                                 if (!mine && kotlin.math.abs(dy) > viewConfiguration.touchSlop) {
-                                    val wanted = if (notifHidden) dy < 0f else dy > 0f
+                                    val hidden = if (fingerMode) !fingerNotifOpen else notifHidden
+                                    val wanted = if (hidden) dy < 0f else dy > 0f
                                     if (!wanted || kotlin.math.abs(c.position.x - down.position.x) > kotlin.math.abs(dy)) break
                                     mine = true
-                                    notifHidden = !notifHidden
+                                    if (fingerMode) fingerNotifOpen = hidden else notifHidden = !notifHidden
                                 }
                                 if (mine) c.consume()
                             }
                         }
                     }
                 }
-                .pointerInput(notifications.size, prefs.showNotifications, stacked, editMode) {
+                .pointerInput(notifications.size, prefs.showNotifications, stacked, editMode, fingerMode) {
                     val canSpread = !stacked && prefs.showNotifications && notifications.size > 1
                     val bottomZonePx = 190.dp.toPx()
                     var startedInBottom = true
@@ -610,7 +623,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     val speed = androidx.compose.ui.input.pointer.util.VelocityTracker()
                     detectVerticalDragGestures(
                         onDragStart = { start ->
-                            startedInBottom = !canSpread || start.y > size.height - bottomZonePx
+                            startedInBottom = !fingerMode && (!canSpread || start.y > size.height - bottomZonePx)
                             lastDelta = 0f
                             speed.resetTracking()
                         },
@@ -962,6 +975,9 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         // The full player owns the screen: nothing of the lock UI shows through its blur.
                         // No fade while swiping: the clock just moves up behind the object.
                         alpha = (1f - musicT.value * 1.6f).coerceIn(0f, 1f)
+                        // Ketuk 2x: hanya UI yang turun dari atas; wallpaper dan depth diam.
+                        translationX = 120.dp.toPx() * LockEnter.slideLeft()
+                        translationY = -96.dp.toPx() * LockEnter.slideLeft()
                     },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -1042,7 +1058,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                         scaleY = previewScaleY * (1f - 0.055f * t)
                                         transformOrigin = TransformOrigin(0.5f, 0f)
                                     }
-                                    .onGloballyPositioned { c -> if (liftNow() == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
+                                    .onGloballyPositioned { c -> if (liftNow() == 0f && exit == null && LockEnter.enter >= 1f) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
                             )
                         }
                         // Hoisly 2: the slot widgets sit on the right, next to the stacked clock (a text widget on top, two round ones below).
@@ -1067,7 +1083,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 scaleX = 1f - 0.045f * t
                                 scaleY = 1f - 0.045f * t
                             }
-                                .onGloballyPositioned { c -> if (liftNow() == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
+                                .onGloballyPositioned { c -> if (liftNow() == 0f && exit == null && LockEnter.enter >= 1f) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r } },
                             fontRes = when (prefs.clockFont) {
                                 "custom" -> CustomClockFont.res
                                 "tall" -> R.font.hoisly_lock_tall
@@ -1142,7 +1158,7 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                                 klckText, prefs.clockBrightness,
                                 Modifier.size(with(clockDensity) { clockSize.first.toDp() }, with(clockDensity) { clockSize.second.toDp() })
                                     .graphicsLayer { scaleX = previewScaleX; scaleY = previewScaleY; transformOrigin = TransformOrigin(0.5f, 0f) }
-                                    .onGloballyPositioned { c -> if (liftNow() == 0f && exit == null) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r; if (!h3 && dragBase == null && musicT.value < 0.01f && spreadValue() < 0.01f && r.height >= clockSize.second - 2f) LockClockGeometry.save(context, r) } },
+                                    .onGloballyPositioned { c -> if (liftNow() == 0f && exit == null && LockEnter.enter >= 1f) { val r = c.boundsInRoot(); if (r != clockBounds) clockBounds = r; if (!h3 && dragBase == null && musicT.value < 0.01f && spreadValue() < 0.01f && r.height >= clockSize.second - 2f) LockClockGeometry.save(context, r) } },
                                 fontRes = clockFontRes,
                                 tint = clockColor,
                                 weight = clockWeight,
@@ -1230,7 +1246,10 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                         charging = battery.second,
                         onTorch = actions.toggleTorch,
                         onCamera = actions.openCamera,
-                        onNotifications = { if (notifications.size > 1) expanded = !expanded },
+                        onNotifications = {
+                            if (fingerMode && !fingerNotifOpen) fingerNotifOpen = notifications.isNotEmpty()
+                            else if (notifications.size > 1) expanded = !expanded
+                        },
                         onOpenApp = { packages -> if (actions.openApp(packages)) requestUnlock() },
                         // Hoisly 2 moves the battery widget and the logos to the right side of the screen.
                         shortcutApp1 = prefs.shortcutApp1,
@@ -1351,6 +1370,15 @@ private fun LockScreenContent(actions: LockActions, torchOn: Boolean, settingsSi
                     },
                     onDone = { editMode = false },
                     cancellable = true,
+                )
+            }
+            if (fingerMode && !aodActive && !showPinGate && !editMode && !presetPickerOpen && !musicFull && exit == null) {
+                // Di area notifikasi; hilang sementara selama notifikasi dibuka.
+                if (notifHide < 0.999f || !fingerNotifOpen) LockFingerprint(
+                    enabled = !fingerNotifOpen,
+                    onTouch = { LockEnter.byFinger = true; requestUnlock() },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 118.dp)
+                        .graphicsLayer { alpha = notifHide.coerceIn(0f, 1f) },
                 )
             }
             if (editMode && galleryIndex >= 0 && slotPreset) {

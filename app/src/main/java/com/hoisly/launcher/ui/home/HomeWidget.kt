@@ -185,9 +185,22 @@ fun HomeWidget(
                         // Tanpa blur per elemen saat unlock: bagian paling berat di GPU.
                         renderEffect = null
                     } else {
-                        alpha = if (hidden) 0f else 1f
-                        translationX = 0f
-                        translationY = 0f
+                        val base = if (hidden) 0f else 1f
+                        if (com.hoisly.launcher.lockscreen.LockEnter.out > 0f && rootView.width > 0 && rootView.height > 0) {
+                            // Ketuk 2x: geser sedikit ke kiri bawah lalu pudar.
+                            val cy = originHolder.origin.y + size.height / 2f
+                            val rw = rootView.width.toFloat()
+                            val o = com.hoisly.launcher.lockscreen.LockEnter.iconOut(cy / rootView.height)
+                            alpha = base * o.alpha
+                            scaleX = o.scale
+                            scaleY = o.scale
+                            translationX = o.dx * rw
+                            translationY = o.dy * rootView.height
+                        } else {
+                            alpha = base
+                            translationX = 0f
+                            translationY = 0f
+                        }
                         renderEffect = null
                     }
                 }

@@ -211,7 +211,8 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
     val todayWidgets = remember { widgetCallbacks(vm, actions, drag, onToday = true) }
     val widgetMenu = remember { widgetMenuActions(vm, actions) }
 
-    val dispatcher = remember(vm, actions, drag, pager, scope) { homeDispatcher(vm, actions, drag, pager, scope) }
+    val hostView = androidx.compose.ui.platform.LocalView.current
+    val dispatcher = remember(vm, actions, drag, pager, scope, hostView) { homeDispatcher(vm, actions, drag, pager, scope, hostView) }
     LaunchedEffect(dispatcher) {
         vm.homePressed.collect {
             val prefs = vm.settings.state.value
@@ -623,7 +624,7 @@ fun HomeScreen(vm: LauncherViewModel, actions: LauncherActions) {
                             } else 0f
                         },
                         background = settings.dockBackground,
-                        glassAlpha = { if (unlockActive.value) UnlockMotion.dockGlassAlpha(unlockProgress.value) else 1f },
+                        glassAlpha = { if (unlockActive.value) UnlockMotion.dockGlassAlpha(unlockProgress.value) else 1f - com.hoisly.launcher.lockscreen.LockEnter.out },
                         onBounds = { drag.dockBounds = it },
                         dropOrigin = drag::takeDropOrigin,
                     ) { entry, slot ->
