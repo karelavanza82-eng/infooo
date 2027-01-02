@@ -91,8 +91,8 @@ fun OnboardingFlow(vm: SettingsViewModel, actions: SettingsActions, mode: Onboar
     // On Hello and Language back is not handled: it leaves the app, the setup stays unfinished.
     BackHandler(enabled = previous != null) { go(previous) }
 
-    // Solid black: the wallpaper never shows through the setup.
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    // Solid white: the wallpaper never shows through the setup.
+    Box(Modifier.fillMaxSize().background(Color.White)) {
         AnimatedContent(
             targetState = current,
             transitionSpec = { stepTransition(initialState, targetState) },

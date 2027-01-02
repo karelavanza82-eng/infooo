@@ -1133,3 +1133,10 @@ Masih menunggu: apakah pembiasan 100% perlu dihaluskan.
 - Setelan Ikon > Badge: pilih "Tampil hanya saat ada notif" (bawaan) atau "Selalu tampil, tidak reset otomatis". Reset manual tetap ada.
 - Warna ikut wallpaper dan pembiasan v203 tetap.
 - File: Hoisly-v205.zip. BELUM dikompilasi/dites di HP. preview-v203.png sudah usang untuk titik dua dan pil notif.
+
+## v206: perbaikan force close dan onboarding putih (2 Jan 2027)
+Keluhan: force close saat buka lock screen / Notification Center; onboarding hitam.
+- Penyebab yang ditemukan di kode (bug dari v204): setelan badge dibaca saat layanan notifikasi baru dibuat, sebelum Context siap. Dipindah ke saat layanan tersambung. Belum dipastikan dengan log dari HP.
+- Onboarding: latar putih, teks dan "hello" hitam, kartu abu muda.
+- File: Hoisly-v206.zip. BELUM dikompilasi/dites di HP.
+- Kalau masih force close: kirim log crash.

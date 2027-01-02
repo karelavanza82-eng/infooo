@@ -61,7 +61,7 @@ import com.hoisly.launcher.ui.shape.SquircleShape
 /** Sizes and colors of the setup screens (iOS Setup Assistant proportions). */
 internal object OnboardingStyle {
     /** Behind the wallpaper while it decodes. */
-    val Background = Color.Black
+    val Background = Color.White
     val SideMargin = 24.dp
     val BottomMargin = 16.dp
     val ButtonHeight = 50.dp
@@ -160,7 +160,7 @@ internal fun StepScaffold(
 internal fun StepTitle(text: String, modifier: Modifier = Modifier, size: TextUnit = OnboardingStyle.TitleSize) {
     Text(
         text,
-        color = Color.White,
+        color = Color.Black,
         fontSize = size,
         lineHeight = size * 1.15f,
         fontWeight = FontWeight.Bold,

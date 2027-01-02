@@ -122,7 +122,7 @@ private fun LanguageRow(tag: String, selected: Boolean, onClick: () -> Unit) {
         Flag(tag)
         Spacer(Modifier.width(14.dp))
         RowTitle(native, modifier = Modifier.weight(1f))
-        if (selected) Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+        if (selected) Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(22.dp))
     }
 }
 

@@ -78,7 +78,6 @@ internal class BadgeTracker(private val service: NotificationListenerService) {
     private val flush = Runnable { publish() }
 
     init {
-        NotificationBadgeFeed.load(service)
         NotificationBadgeFeed.tracker = this
     }
 
@@ -94,12 +93,14 @@ internal class BadgeTracker(private val service: NotificationListenerService) {
     /** Badges turned on or off in settings. Off drops everything and ignores events. */
     fun enabled(value: Boolean, active: () -> Array<StatusBarNotification>?): Unit {
         if (enabled == value) return
+        NotificationBadgeFeed.load(service)
         enabled = value
         if (value && connected) reset(active()) else clear()
     }
 
     fun connected(active: Array<StatusBarNotification>?): Unit {
         connected = true
+        NotificationBadgeFeed.load(service)
         if (enabled) reset(active)
     }
 

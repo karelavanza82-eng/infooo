@@ -147,14 +147,14 @@ internal fun HelloScreen(onFinished: () -> Unit) {
                         segment.reset()
                         measure.getSegment(0f, measure.length * drawn, segment, startWithMoveTo = true)
                         scale(viewportScale, viewportScale, pivot = Offset.Zero) {
-                            drawPath(segment, Color.White, style = style)
+                            drawPath(segment, Color.Black, style = style)
                         }
                     }
                 },
         )
         Text(
             stringResource(R.string.onboarding_hello_hint),
-            color = Color.White.copy(alpha = 0.9f),
+            color = Color.Black.copy(alpha = 0.9f),
             fontSize = 17.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier

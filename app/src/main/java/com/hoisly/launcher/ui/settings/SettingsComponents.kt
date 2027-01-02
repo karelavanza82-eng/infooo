@@ -67,7 +67,7 @@ object SettingsStyle {
     /** Darkening of the blurred wallpaper behind every settings page. */
     val PageScrim = Color.Black.copy(alpha = 0.5f)
     /** Card on a solid black page (onboarding). */
-    val SolidCard = Color(0xFF1C1C1E)
+    val SolidCard = Color(0xFFF2F2F7)
     /** Tint of the glass cards, dark like the launcher's sheets so white text stays legible. */
     val CardTint = Color.Black.copy(alpha = 0.16f)
     /** Flat translucent fill for small capsules drawn over the page. */
