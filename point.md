@@ -1140,3 +1140,15 @@ Keluhan: force close saat buka lock screen / Notification Center; onboarding hit
 - Onboarding: latar putih, teks dan "hello" hitam, kartu abu muda.
 - File: Hoisly-v206.zip. BELUM dikompilasi/dites di HP.
 - Kalau masih force close: kirim log crash.
+
+## Tanya: apa saja yang disentuh? (2 Jan 2027)
+- Badge yang dimaksud: bulatan angka kecil di ikon aplikasi (ditegaskan lagi). v206 memang hanya mengatur badge ikon; pil di lock screen sudah dihapus di v204.
+- Daftar perubahan v206 dibanding v202 sudah dijelaskan di chat. Tidak ada perubahan kode baru.
+
+## v207: masih force close, lock screen dikembalikan ke v202 (2 Jan 2027)
+Keluhan: v206 masih force close saat buka lock screen / Notification Center. Penyebab belum ditemukan.
+- ClearGlassClock.kt, HoislyGlyphGlass.kt, LockScreenClock.kt dikembalikan ke v202 (warna ikut wallpaper, cahaya di batang, pembiasan 5x DILEPAS sementara). Pembiasan tersimpan dikembalikan ke 100% lama.
+- Badge ikon dan onboarding putih tetap; pemanggilan badge dibungkus agar tidak menjatuhkan aplikasi.
+- Crash dicatat ke Download/hoisly-crash.txt setelah aplikasi dibuka lagi (Android 10+).
+- File: Hoisly-v207.zip. BELUM dikompilasi/dites di HP.
+- Dibutuhkan: isi hoisly-crash.txt kalau masih force close.
