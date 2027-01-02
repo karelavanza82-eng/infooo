@@ -24,6 +24,39 @@ object NotificationBadgeFeed {
     internal fun publish(value: Map<String, Long>): Unit {
         mutable.value = value
     }
+
+    private const val OPTIONS = "notification_badge_options"
+    private const val FOLLOW = "follow_notifications"
+    private val followMutable = MutableStateFlow(true)
+    /** true = badge hanya menghitung notifikasi yang masih ada; false = total terus menumpuk. */
+    val follow: StateFlow<Boolean> = followMutable
+
+    internal var tracker: BadgeTracker? = null
+
+    fun load(context: Context) {
+        followMutable.value = context.getSharedPreferences(OPTIONS, Context.MODE_PRIVATE).getBoolean(FOLLOW, true)
+    }
+
+    fun setFollow(context: Context, value: Boolean) {
+        context.getSharedPreferences(OPTIONS, Context.MODE_PRIVATE).edit().putBoolean(FOLLOW, value).apply()
+        followMutable.value = value
+        tracker?.refresh()
+    }
+
+    /** Nolkan badge satu aplikasi ([key] = badgeKey), atau semua kalau null. */
+    fun reset(context: Context, key: String?) {
+        val prefs = context.getSharedPreferences("notification_badge_totals", Context.MODE_PRIVATE)
+        val editor = prefs.edit()
+        if (key != null) editor.remove(key)
+        else prefs.all.forEach { (name, value) -> if (value is Long) editor.remove(name) }
+        editor.apply()
+        val custom = com.hoisly.launcher.island.CustomBadgeStore
+        if (key != null) custom.set(context, key, null)
+        else custom.counts.value.keys.toList().forEach { custom.set(context, it, null) }
+        val live = tracker
+        if (live != null) live.forget(key)
+        else publish(if (key == null) emptyMap() else mutable.value - key)
+    }
 }
 
 /**
@@ -37,10 +70,26 @@ internal class BadgeTracker(private val service: NotificationListenerService) {
     private val entries = LinkedHashMap<String, BadgeNotification>()
     private val totals = LinkedHashMap<String, Long>()
     private val countedActiveKeys = LinkedHashSet<String>()
+    /** Notifikasi aktif yang dihitung badge: key notifikasi -> badgeKey aplikasi. */
+    private val unread = LinkedHashMap<String, String>()
     private val prefs by lazy { service.getSharedPreferences("notification_badge_totals", Context.MODE_PRIVATE) }
     private var enabled = false
     private var connected = false
     private val flush = Runnable { publish() }
+
+    init {
+        NotificationBadgeFeed.load(service)
+        NotificationBadgeFeed.tracker = this
+    }
+
+    fun refresh() {
+        if (enabled && connected) publish()
+    }
+
+    fun forget(key: String?) {
+        if (key == null) { totals.clear(); unread.clear() } else { totals.remove(key); unread.values.removeAll { it == key } }
+        if (enabled && connected) publish()
+    }
 
     /** Badges turned on or off in settings. Off drops everything and ignores events. */
     fun enabled(value: Boolean, active: () -> Array<StatusBarNotification>?): Unit {
@@ -65,29 +114,31 @@ internal class BadgeTracker(private val service: NotificationListenerService) {
         entries[sbn.key] = sbn.badgeNotification()
         if (fresh) {
             countedActiveKeys += sbn.key
-            val item = sbn.badgeNotification()
-            val currentRanking = runCatching { service.currentRanking }.getOrNull()
-            val ranking = NotificationListenerService.Ranking()
-            val canBadge = currentRanking == null ||
-                !currentRanking.getRanking(item.key, ranking) || ranking.canShowBadge()
-            val groupSummary = item.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0
-            val eligible = item.packageName != service.packageName && canBadge && !item.media &&
-                item.flags and (android.app.Notification.FLAG_ONGOING_EVENT or android.app.Notification.FLAG_FOREGROUND_SERVICE) == 0 &&
-                !groupSummary
-            if (eligible) {
-                val key = com.hoisly.launcher.data.badgeKey(sbn.packageName, com.hoisly.launcher.data.profileId(sbn.user))
-                val n = 1L
-                totals[key] = addSaturated(totals[key] ?: 0L, n)
+            eligibleKey(sbn)?.let { key ->
+                unread[sbn.key] = key
+                totals[key] = addSaturated(totals[key] ?: 0L, 1L)
                 persist()
             }
         }
         schedule()
     }
 
+    private fun eligibleKey(sbn: StatusBarNotification): String? {
+        val item = sbn.badgeNotification()
+        val currentRanking = runCatching { service.currentRanking }.getOrNull()
+        val ranking = NotificationListenerService.Ranking()
+        val canBadge = currentRanking == null ||
+            !currentRanking.getRanking(item.key, ranking) || ranking.canShowBadge()
+        val skip = Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE or Notification.FLAG_GROUP_SUMMARY
+        if (item.packageName == service.packageName || !canBadge || item.media || item.flags and skip != 0) return null
+        return com.hoisly.launcher.data.badgeKey(sbn.packageName, com.hoisly.launcher.data.profileId(sbn.user))
+    }
+
     fun removed(sbn: StatusBarNotification): Unit {
         if (!enabled || !connected) return
         if (entries.remove(sbn.key) != null) {
             countedActiveKeys.remove(sbn.key)
+            unread.remove(sbn.key)
             prefs.edit().putStringSet(ACTIVE_KEYS, countedActiveKeys.toSet()).apply()
             schedule()
         }
@@ -102,7 +153,9 @@ internal class BadgeTracker(private val service: NotificationListenerService) {
         entries.clear()
         loadTotals()
         countedActiveKeys.clear()
+        unread.clear()
         active?.forEach {
+            eligibleKey(it)?.let { key -> unread[it.key] = key }
             entries[it.key] = it.badgeNotification()
             countedActiveKeys += it.key
         }
@@ -124,8 +177,10 @@ internal class BadgeTracker(private val service: NotificationListenerService) {
     }
 
     private fun publish() {
-        // Keep every accumulated app total visible even after its notifications are dismissed.
-        NotificationBadgeFeed.publish(totals.toMap())
+        NotificationBadgeFeed.publish(
+            if (NotificationBadgeFeed.follow.value) unread.values.groupingBy { it }.eachCount().mapValues { it.value.toLong() }
+            else totals.toMap(),
+        )
     }
 
     private fun loadTotals() {

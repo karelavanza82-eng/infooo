@@ -1091,3 +1091,45 @@ Dikerjakan:
 Status: BELUM dikompilasi/dites di HP. File: Hoisly-v202.zip.
 Perlu dicek: jarak, depth NC, warna (hanya mode Glass, Android 13+).
 Lanjutan kalau warna kurang pas: atur warna champagne() di HoislyGlyphGlass.kt.
+
+## v203: warna ikut wallpaper, pembiasan 5x, titik dua, badge notifikasi (2 Jan 2027)
+Permintaan:
+- Gradasi warna lock screen dimaksimalkan dan mengikuti wallpaper (tidak permanen).
+- Bulatan titik dua dan jaraknya diperbaiki.
+- Cahaya wallpaper masuk ke dalam batang angka.
+- Pembiasan: 100% lama = 20% baru (bawaan 20%).
+- Badge notifikasi yang tampil hanya saat ada notifikasi.
+
+Dikerjakan:
+- HoislyGlyphGlass.kt: warna bawaan diambil dari wallpaper di belakang angka (gradasi champagne tetap dihapus); cahaya wallpaper di dalam batang.
+- Pembiasan: skala 0-100% = sampai 5x lama; di atas 20% jangkauan lebih dalam dan pantulan lebih tajam. Dipasang 20% sekali di pemasangan lama. Widget Home dijaga tetap kekuatannya.
+- Titik dua: sekitar 1,35-1,4x lebih besar, jarak atas-bawah lebih renggang (tafsiran "bulatan kecil, dan jarak").
+- Badge "● N Notifikasi" di antara senter dan kamera; hilang saat tidak ada notifikasi; saat ada musik, yang tampil kapsul musik.
+- File: ClearGlassClock.kt, LockScreenClock.kt, HoislyGlyphGlass.kt, SfVar.kt, TallClockGlyph.kt, MorphClockPath.kt, LockScreenRoot.kt, LockScreenWidgets.kt.
+
+Status: BELUM dikompilasi/dites di HP. File: Hoisly-v203.zip.
+Perlu dijawab: maksud "jadi off, ga riset, riset"; apakah "jarak" = jarak titik dua.
+Kalau build gagal: kirim log error.
+
+## Preview v203 (2 Jan 2027)
+- preview-v203.png: simulasi dari rumus kode (wallpaper bawaan 20% dan 100%, plus wallpaper bawaan yang warnanya dibalik jadi kebiruan), bukan screenshot HP.
+- Terlihat di simulasi: pada 100% tepi angka tampak bergaris/pecah dan titik dua bercincin.
+- Tidak ada perubahan kode. Menunggu pendapat: apakah 100% perlu dihaluskan.
+
+## v204: badge ikon aplikasi bisa reset (2 Jan 2027)
+Klarifikasi: "badge" = bulatan angka di ikon aplikasi, bukan pil di lock screen. Keluhan: angka tidak bisa hilang.
+- Penyebab: angka badge adalah total menumpuk yang disimpan, tidak dikurangi saat notif dihapus.
+- Pil "N Notifikasi" di lock screen dibatalkan.
+- Opsi "Hilang otomatis saat notif habis" (bawaan aktif; bisa dimatikan untuk perilaku lama).
+- "Reset semua badge" di setelan Ikon > Badge.
+- "Reset badge" di menu tahan ikon aplikasi (muncul kalau ada badge).
+- Reset juga mengosongkan angka badge Custom.
+- File: NotificationBadgeFeed.kt, MenuEntries.kt, IconParts.kt. File: Hoisly-v204.zip.
+Status: BELUM dikompilasi/dites di HP. preview-v203.png masih menampilkan pil lama.
+Masih menunggu: apakah pembiasan 100% perlu dihaluskan.
+
+## v205: titik dua dikembalikan, badge dua pilihan (2 Jan 2027)
+- Ukuran dan jarak titik dua jam dikembalikan seperti v202 (tafsiran "jarak jam gausah diubah").
+- Setelan Ikon > Badge: pilih "Tampil hanya saat ada notif" (bawaan) atau "Selalu tampil, tidak reset otomatis". Reset manual tetap ada.
+- Warna ikut wallpaper dan pembiasan v203 tetap.
+- File: Hoisly-v205.zip. BELUM dikompilasi/dites di HP. preview-v203.png sudah usang untuk titik dua dan pil notif.

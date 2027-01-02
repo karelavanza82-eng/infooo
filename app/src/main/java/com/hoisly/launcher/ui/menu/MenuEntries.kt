@@ -157,7 +157,15 @@ internal fun buildEntries(
     )
     val removeAt = menuItems.indexOfFirst { it.destructive }.let { if (it < 0) menuItems.size else it }
     val withEdit = menuItems.toMutableList().apply { add(removeAt, editIconPack) }
-    return withEdit + MenuItem(
+    // Muncul hanya saat aplikasi ini sedang punya badge.
+    val badgeShown = (com.hoisly.launcher.ui.icon.LocalBadges.current?.counts?.value?.get(app.badgeKey) ?: 0L) > 0L
+    val resetBadge = if (!badgeShown) emptyList() else listOf(
+        MenuItem(label = "Reset badge", icon = MenuIcon.Vector(Icons.Outlined.Close)) {
+            onDismiss()
+            com.hoisly.launcher.island.NotificationBadgeFeed.reset(context, app.badgeKey)
+        },
+    )
+    return withEdit + resetBadge + MenuItem(
         label = "Open in bubble",
         icon = MenuIcon.Vector(Icons.Outlined.Layers),
         onClick = {

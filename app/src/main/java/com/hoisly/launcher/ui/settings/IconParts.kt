@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Notifications
 import com.hoisly.launcher.island.IslandGrants
 import com.hoisly.launcher.settings.BadgeStyle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hoisly.launcher.settings.SettingsState
 import com.hoisly.launcher.ui.icon.AppIconImage
 import com.hoisly.launcher.ui.icon.IconAppearance
@@ -90,6 +91,12 @@ fun BadgeRows(
     if (selected == BadgeStyle.Custom) {
         NavRow(Icons.Rounded.Notifications, "Edit jumlah per aplikasi", onEditCustom, tileColor = SettingsStyle.Tile.Red)
     }
+    val badgeContext = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { com.hoisly.launcher.island.NotificationBadgeFeed.load(badgeContext) }
+    val follow = com.hoisly.launcher.island.NotificationBadgeFeed.follow.collectAsStateWithLifecycle().value
+    CheckRow("Tampil hanya saat ada notif", follow, onClick = { com.hoisly.launcher.island.NotificationBadgeFeed.setFollow(badgeContext, true) })
+    CheckRow("Selalu tampil, tidak reset otomatis", !follow, onClick = { com.hoisly.launcher.island.NotificationBadgeFeed.setFollow(badgeContext, false) })
+    NavRow(Icons.Rounded.Notifications, "Reset semua badge", { com.hoisly.launcher.island.NotificationBadgeFeed.reset(badgeContext, null) }, tileColor = SettingsStyle.Tile.Red)
     // Colour of the badge box: classic red, or the system colour of the wallpaper (the number is darker than the box).
     CheckRow("Warna badge: Merah", color == com.hoisly.launcher.settings.BadgeColor.Red, onClick = { onColor(com.hoisly.launcher.settings.BadgeColor.Red) })
     CheckRow("Warna badge: Sistem (ikut wallpaper)", color == com.hoisly.launcher.settings.BadgeColor.System, onClick = { onColor(com.hoisly.launcher.settings.BadgeColor.System) })
