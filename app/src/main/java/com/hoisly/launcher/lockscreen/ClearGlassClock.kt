@@ -130,7 +130,7 @@ internal fun ClearGlassClock(
                     val widget = levelOverride != null
                     // Jam lock screen / Notification Center punya slider sendiri; widget Home tetap seperti semula.
                     params.refractionPx = if (widget && !bend) 0f else bevelPx * 0.8f
-                    params.bias = if (widget) amount * 0.5f else ClockGlassParams.bias
+                    params.bias = if (widget) amount * 0.1f else ClockGlassParams.bias
                     // Slider 0..100%: putih 100% = 2.5x kekuatan lama, hitam 100% = 2x kekuatan lama.
                     val whiteK = ClockGlassParams.edgeWhite * 2.5f
                     // Di atas kekuatan lama 1x alpha sudah mentok, jadi sisanya menebalkan garis.
@@ -144,6 +144,7 @@ internal fun ClearGlassClock(
                     // Hanya warna bawaan (swatch gradasi) yang dicerahkan.
                     params.lift = if (widget || custom != null || whitePicked()) 0f else CLOCK_LIFT
                     params.warm = if (params.lift > 0f) 1f else 0f
+                    params.wallLight = if (widget) 0f else 1f
                     val tint = custom ?: Color.White
                     params.tintR = tint.red; params.tintG = tint.green; params.tintB = tint.blue
                     // Putih / abu / hitam tidak dicampur; hanya warna yang jelas berwarna.

@@ -949,7 +949,7 @@ internal object ClockGlassParams {
     /** Slider jam kaca: 0 = transparan, 1 = blur tebal. */
     var amount by mutableFloatStateOf(0.27f)
     /** Pembiasan tepi 0..1; tepi putih / hitam 0..1 (putih 1 = 2.5x, hitam 1 = 2x Control Center). */
-    var bias by mutableFloatStateOf(1f)
+    var bias by mutableFloatStateOf(0.2f)
     var edgeWhite by mutableFloatStateOf(0.8f)
     var edgeBlack by mutableFloatStateOf(0.2f)
     /** Pilihan "Kaca" (bening) atau "Padat". */
@@ -972,7 +972,7 @@ internal object ClockGlassParams {
         amount = sp.getFloat("amount", level.ordinal / 3f)
         rim = sp.getFloat("rim", 0f)
         refraction = sp.getBoolean("refraction", true)
-        bias = sp.getFloat("bias", 1f)
+        bias = sp.getFloat("bias", 0.2f)
         edgeWhite = sp.getFloat("edge_white2", 0.8f)
         edgeBlack = sp.getFloat("edge_black2", 0.2f)
         liquid = sp.getBoolean("liquid", true)
@@ -990,10 +990,10 @@ internal object ClockGlassParams {
             bias = 1f
             sp.edit().putBoolean("v201", true).putBoolean("liquid", true).putFloat("amount", amount).putFloat("bias", bias).apply()
         }
-        // v207: v203-v206 menyimpan pembiasan 0.2 dengan skala lain; kembalikan ke bawaan lama.
-        if (sp.getBoolean("v203", false) && !sp.getBoolean("v207", false)) {
-            bias = 1f
-            sp.edit().putBoolean("v207", true).putFloat("bias", bias).apply()
+        // v203: skala pembiasan berubah (20% sekarang = 100% lama); dipasang sekali.
+        if (!sp.getBoolean("v203", false)) {
+            bias = 0.2f
+            sp.edit().putBoolean("v203", true).putFloat("bias", bias).apply()
         }
     }
 

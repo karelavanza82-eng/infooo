@@ -54,25 +54,12 @@ object CrashLog {
             exits.maxOfOrNull { it.timestamp }?.let { prefs.edit().putLong("seen", it).apply() }
         }
         if (report.isNotEmpty()) save(c, report.toString())
-        // Crash (Java, native, atau ANR) ditaruh di Download/hoisly-crash.txt supaya bisa dikirim.
-        val text = report.toString()
-        if (crash.exists() || Regex("reason=[456] ").containsMatchIn(text)) runCatching { export(c, text) }
         crash.delete()
     }
 
     /** Laporan hanya ke logcat: tidak ada lagi file di penyimpanan HP. */
     private fun save(c: Context, text: String) {
         Log.w("HoislyCrash", text)
-    }
-
-    private fun export(c: Context, text: String) {
-        if (Build.VERSION.SDK_INT < 29) return
-        val values = android.content.ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, "hoisly-crash.txt")
-            put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
-        }
-        val uri = c.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
-        c.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
     }
 
     /** Hapus file hoisly-log-*.txt lama yang dibuat aplikasi ini. */

@@ -98,10 +98,18 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         var lift: Float = 0f,
         /** Jam (style 2): 1 = gradasi hangat champagne ke putih mutiara (warna bawaan). */
         var warm: Float = 0f,
+        /** Jam (style 2): 1 = cahaya wallpaper masuk ke dalam batang angka. */
+        var wallLight: Float = 0f,
     )
 
     /** Menggambar kaca di seluruh kotak; panggil di dalam aaClip supaya hanya digit yang terlihat. false = tidak bisa digambar. */
-    fun draw(scope: DrawScope, source: GlassSource, p: Params): Boolean {
+    fun draw(scope: DrawScope, source: GlassSource, p: Params): Boolean =
+        // Kesalahan uniform/bitmap tidak boleh mematikan launcher; cukup tidak digambar.
+        runCatching { drawGlass(scope, source, p) }
+            .onFailure { com.hoisly.launcher.CrashLog.note(it) }
+            .getOrDefault(false)
+
+    private fun drawGlass(scope: DrawScope, source: GlassSource, p: Params): Boolean {
         val sharp = source.sharp?.asAndroidBitmap() ?: return false
         val body = source.body?.asAndroidBitmap() ?: return false
         if (sharp !== boundSharp) {
@@ -136,6 +144,16 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
             shader.setInputShader("blurA", imageShader(clock)); shader.setInputShader("blurB", imageShader(clock))
             shader.setFloatUniform("scaleA", 1f); shader.setFloatUniform("scaleB", 1f); shader.setFloatUniform("blurMix", 0f)
         }
+        // Warna pantulan diambil dari wallpaper yang sedang terpasang (dibuat ulang otomatis saat wallpaper berganti).
+        if (p.style == 2) {
+            val glow = blurAt(sharp, source.sharpDownscale, GLOW_DP, scope.density)
+            shader.setInputShader("glowImage", imageShader(glow))
+            shader.setFloatUniform("scaleG", glow.width.toFloat() / (sharp.width * source.sharpDownscale))
+        } else {
+            shader.setInputShader("glowImage", imageShader(clock))
+            shader.setFloatUniform("scaleG", 1f)
+        }
+        shader.setFloatUniform("wallLight", p.wallLight)
         shader.setFloatUniform("amount", p.amount.coerceIn(0f, 1f))
         shader.setFloatUniform("edge", p.bias, p.edgeWhite, p.edgeBlack)
         shader.setFloatUniform("lineW", p.lineIn, p.lineOut)
@@ -166,7 +184,6 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         shader.setFloatUniform("slopeStep", LiquidClock.SLOPE_STEP * 2.5f)
         shader.setFloatUniform("tint", p.tintR, p.tintG, p.tintB, p.tintA)
         shader.setFloatUniform("warm", p.warm)
-        shader.setFloatUniform("spanW", scope.size.width.coerceAtLeast(1f))
         shader.setFloatUniform("rimColor", 1f, 1f, 1f, p.rimStrength)
         val angle = LIGHT_BASE + p.lightAngle
         shader.setFloatUniform("lightDir", sin(angle), -cos(angle))
@@ -188,8 +205,9 @@ internal class HoislyGlyphGlass(private val hm: GlassHeight) {
         BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }
 
     companion object {
+        private const val GLOW_DP = 48f
         private val BLUR_DP = floatArrayOf(0f, 4f, 11f, 26f)
-        private val amountCache = android.util.LruCache<Pair<Bitmap, Float>, Bitmap>(6)
+        private val amountCache = android.util.LruCache<Pair<Bitmap, Float>, Bitmap>(8)
 
         private val LIGHT_BASE: Float = Math.toRadians(LiquidGlassTokens.LightBaseDegrees.toDouble()).toFloat()
 
@@ -214,7 +232,9 @@ uniform float2 lineW;        // tebal garis tepi putih (dp)
 uniform float2 darkW;        // tebal garis tepi hitam (dp)
 uniform float lift;          // pencerahan isi angka
 uniform float warm;          // gradasi hangat warna bawaan
-uniform float spanW;         // lebar kotak jam, px
+uniform shader glowImage;     // wallpaper sangat buram: sumber warna pantulan
+uniform float scaleG;
+uniform float wallLight;
 uniform float imageScale;
 uniform float blurStrength;
 uniform float iosK;
@@ -233,11 +253,16 @@ uniform float2 lightDir;
 float sq(float x) { return x * x; }
 float heightAt(float2 p) { return heightMap.eval(p).a; }
 
-float3 champagne(float x) {
-    float t = clamp(x / spanW, 0.0, 1.0);
-    float3 k = mix(float3(1.00, 0.80, 0.56), float3(1.00, 0.91, 0.82), smoothstep(0.05, 0.50, t));
-    k = mix(k, float3(0.98, 0.96, 0.97), smoothstep(0.50, 0.95, t));
-    return mix(float3(1.0), k, warm);
+// Warna cahaya wallpaper di titik q (koordinat layar): rona diperkuat, dibuat terang.
+float3 wallHue(float2 q) {
+    float3 g = glowImage.eval(q * scaleG).rgb;
+    g /= max(max(g.r, g.g), max(g.b, 0.08));
+    float l = dot(g, float3(0.2126, 0.7152, 0.0722));
+    return clamp(mix(float3(l), g, 1.9), 0.0, 1.0);
+}
+
+float3 wallTint(float2 q) {
+    return mix(float3(1.0), mix(float3(1.0), wallHue(q), 0.75), warm);
 }
 
 float3 frosted(float2 q) {
@@ -266,7 +291,7 @@ half4 main(float2 fragCoord) {
         float al = corner * smoothstep(0.42, 0.52, hb) * min(amount * 1.6, 1.0) * 0.9;
         float3 c = mix(frosted(origin + s0) * 0.80, tint.rgb, tint.a);
         c = 1.0 - (1.0 - c) * (1.0 - lift * 0.8);
-        c *= champagne(s0.x);
+        c *= wallTint(origin + s0);
         return half4(half3(c * al), al);
     }
     if (h < 0.01) { return half4(0.0, 0.0, 0.0, 0.0); }
@@ -287,17 +312,30 @@ half4 main(float2 fragCoord) {
         float dp = glass.w;
         float e = 1.0 - clamp(depth / lens.x, 0.0, 1.0);
         // Bias hanya ikut naik bersama blur; di 0% tidak ada pembiasan sama sekali.
-        float2 q = w - n * (lens.y * 2.0 * edge.x * (1.0 - sqrt(max(1.0 - e * e, 0.0))));
-        float3 c = mix(frosted(q), float3(0.88, 0.90, 0.93), 0.08 * (1.0 - amount));
+        float2 q;
+        // K = 1 setara 100% versi lama (sekarang posisi 20%); 100% = 5x.
+        float K = edge.x * 5.0;
+        float extra = clamp((K - 1.0) / 4.0, 0.0, 1.0);
+        float bend = mix(1.0 - sqrt(max(1.0 - e * e, 0.0)), e, extra);
+        q = w - n * (lens.y * 2.0 * K * bend);
+        float3 seen = frosted(q);
+        // Di atas 20% pantulan dibuat lebih tajam supaya pembiasannya kelihatan.
+        seen = mix(seen, sharpImage.eval(q * imageScale).rgb, extra * smoothstep(0.0, 0.5, e));
+        float3 c = mix(seen, float3(0.88, 0.90, 0.93), 0.08 * (1.0 - amount));
         // Timbul halus tanpa garis: kiri atas sedikit terang, kanan bawah sedikit teduh.
         float side = dot(n, float2(0.707, 0.707));
         c += amount * e * e * (0.10 * max(-side, 0.0) - 0.09 * max(side, 0.0));
         c = mix(c, tint.rgb, tint.a);
         // Cerah seperti kaca iOS (screen): blur dan warna wallpaper tetap, hanya lebih terang.
         c = 1.0 - (1.0 - c) * (1.0 - lift);
-        // Warna hangat + kilap lembut di dalam batang angka, supaya tidak perak rata.
-        c *= champagne(fragCoord.x);
-        c = mix(c, float3(1.0, 0.97, 0.93), warm * 0.30 * e * e);
+        // Warna mengikuti wallpaper di belakang tiap bagian angka.
+        c *= wallTint(w);
+        // Cahaya wallpaper dari sekitar masuk ke dalam batang: kuat di tepi, tetap terasa di tengah.
+        float3 inLight = glowImage.eval((w + n * (28.0 * dp)) * scaleG).rgb;
+        float3 below = glowImage.eval((w + float2(0.0, 56.0 * dp)) * scaleG).rgb;
+        float3 beam = clamp(mix(inLight, below, 0.35) * 1.25, 0.0, 1.0) * mix(float3(1.0), wallHue(w + n * (28.0 * dp)), 0.5);
+        c = 1.0 - (1.0 - c) * (1.0 - beam * wallLight * (0.22 + 0.48 * e));
+        c = mix(c, mix(wallHue(w), float3(1.0), 0.75), warm * 0.30 * e * e);
         // Kilau tepi: letak dan rumusnya sama persis dengan mode Transparan lama.
         float part = smoothstep(0.55, 0.95, abs(dot(n, float2(-0.447, -0.894))));
         float line = 1.0 - smoothstep(lineW.x * dp, lineW.y * dp, depth);

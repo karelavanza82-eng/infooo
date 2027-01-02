@@ -61,7 +61,7 @@ class IslandListenerService : NotificationListenerService() {
         active?.forEach { sbn ->
             islandTimerEntry(sbn, packageName)?.let { timers[sbn.key] = it }
         }
-        runCatching { badges.connected(active) }.onFailure { com.hoisly.launcher.CrashLog.note(it) }
+        badges.connected(active)
         IslandAccess.connection(this, true)
         runtime?.timers(timers.values.toList())
     }
@@ -73,23 +73,23 @@ class IslandListenerService : NotificationListenerService() {
             true
         } else timers.remove(sbn.key) != null
         if (changed) runtime?.timers(timers.values.toList())
-        runCatching { badges.posted(sbn) }.onFailure { com.hoisly.launcher.CrashLog.note(it) }
+        badges.posted(sbn)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification): Unit {
         if (timers.remove(sbn.key) != null) runtime?.timers(timers.values.toList())
-        runCatching { badges.removed(sbn) }.onFailure { com.hoisly.launcher.CrashLog.note(it) }
+        badges.removed(sbn)
     }
 
     override fun onNotificationRankingUpdate(rankingMap: RankingMap): Unit {
-        runCatching { badges.rankingChanged() }.onFailure { com.hoisly.launcher.CrashLog.note(it) }
+        badges.rankingChanged()
     }
 
     override fun onListenerDisconnected(): Unit {
         runtime?.close()
         runtime = null
         timers.clear()
-        runCatching { badges.disconnected() }.onFailure { com.hoisly.launcher.CrashLog.note(it) }
+        badges.disconnected()
         IslandAccess.connection(this, false)
         super.onListenerDisconnected()
         runCatching { requestRebind(android.content.ComponentName(this, IslandListenerService::class.java)) }
@@ -99,7 +99,7 @@ class IslandListenerService : NotificationListenerService() {
         runtime?.close()
         runtime = null
         timers.clear()
-        runCatching { badges.disconnected() }.onFailure { com.hoisly.launcher.CrashLog.note(it) }
+        badges.disconnected()
         scope.cancel()
         IslandAccess.connection(this, false)
         super.onDestroy()
